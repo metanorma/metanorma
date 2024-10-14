@@ -2,7 +2,7 @@
 directives:
   # - documents-inline
   # to inject the XML into the collection manifest; 
-  - documents-external 
+  - documents-external
   # keeps them outside
 bibdata:
   title:
