@@ -1,5 +1,5 @@
 <doc-container id="doc000000000">
-   <iso-standard xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_">
+  <iso-standard xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_">
       <bibdata type="standard">
          <title language="en" format="text/plain" type="title-main">Evaluation of measurement data</title>
          <title language="en" format="text/plain" type="title-part">Guide to the expression of uncertainty in measurement</title>
@@ -2148,7 +2148,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                      <span class="fmt-autonum-delim">.</span>
                      <semx element="autonum" source="scls_2-3_ISO_JCGM_100_2008_EN_">3</semx>
                   </fmt-xref-label>
-                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document, 
+                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document,
     the following terms and definitions apply.</p>
                   <p id="" cross-align="true" element-number="sections_clause2_terms_p2_">
                      In general, terms that are specific to this
@@ -48887,7 +48887,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         <span class="stddocTitle">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</span>
                      </em>
                   </formattedref>
-                  <fetched>2025-09-16</fetched>
+                  <fetched>2025-09-26</fetched>
                   <title type="title-intro" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai</title>
                   <title type="title-main" format="text/plain" language="fr" script="Latn">Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
                   <title type="main" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
@@ -49917,82 +49917,82 @@ measurement result, it is prudent to obtain additional data for its further eval
             <semx element="title" source="_">Alphabetical index</semx>
          </fmt-title>
          <p id="">
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 </p>
          <ul>
             <li id="_">
@@ -55772,7 +55772,7 @@ measurement result, it is prudent to obtain additional data for its further eval
       </fmt-footnote-container>
    </iso-standard>
 </doc-container>
-    actual node  : 
+    actual node  :
     diff from    : <doc-container id="doc000000000">
    <iso-standard xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_">
       <bibdata type="standard">
@@ -57923,7 +57923,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                      <span class="fmt-autonum-delim">.</span>
                      <semx element="autonum" source="scls_2-3_ISO_JCGM_100_2008_EN_">3</semx>
                   </fmt-xref-label>
-                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document, 
+                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document,
     the following terms and definitions apply.</p>
                   <p id="" cross-align="true" element-number="sections_clause2_terms_p2_">
                      In general, terms that are specific to this
@@ -104662,7 +104662,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         <span class="stddocTitle">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</span>
                      </em>
                   </formattedref>
-                  <fetched>2025-09-16</fetched>
+                  <fetched>2025-09-26</fetched>
                   <title type="title-intro" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai</title>
                   <title type="title-main" format="text/plain" language="fr" script="Latn">Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
                   <title type="main" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
@@ -105692,82 +105692,82 @@ measurement result, it is prudent to obtain additional data for its further eval
             <semx element="title" source="_">Alphabetical index</semx>
          </fmt-title>
          <p id="">
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 </p>
          <ul>
             <li id="_">
