@@ -123,6 +123,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                prepared a detailed questionnaire covering the issues involved and distributed it to 32 national metrology laboratories known to have an interest in the subject (and, for information, to five international organizations). By early 1979 responses were received from 21 laboratories
                <eref type="inline" bibitemid="CIPM1980_ISO_JCGM_100_2008_EN_" citeas="[1]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1980_ISO_JCGM_100_2008_EN_">[1]</fmt-xref>
                </semx>
                <fn reference="1" id="_" original-reference="1" name="_">
@@ -160,6 +161,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                ), Expression of Experimental Uncertainties
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                </semx>
                . The CIPM
@@ -167,11 +169,13 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                approved the Recommendation in 1981
                <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_EN_" citeas="[3]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_EN_">[3]</fmt-xref>
                </semx>
                and reaffirmed it in 1986
                <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_EN_" citeas="[4]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_EN_">[4]</fmt-xref>
                </semx>
                .
@@ -469,6 +473,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   )
                   <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                   </semx>
                   of the Working Group on the Statement of Uncertainties
@@ -493,12 +498,14 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_EN_" citeas="[3]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_EN_">[3]</fmt-xref>
                   </semx>
                   and 1 (CI-1986)
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_EN_" citeas="[4]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_EN_">[4]</fmt-xref>
                   </semx>
                   ; the English translations of these CIPM
@@ -1208,6 +1215,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                            There may be situations in which the concept of uncertainty of measurement is believed not to be fully applicable, such as when the precision of a test method is determined (see Reference
                            <eref type="inline" bibitemid="ISO1986_ISO_JCGM_100_2008_EN_" citeas="[5]" id="_"/>
                            <semx element="eref" source="_">
+                              Reference
                               <fmt-xref type="inline" target="ISO1986_ISO_JCGM_100_2008_EN_">[5]</fmt-xref>
                            </semx>
                            for example).
@@ -1318,6 +1326,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   </fn>
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_EN_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_EN_">[6]</fmt-xref>
                   </semx>
                   . In addition,
@@ -1329,6 +1338,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="ISO_3534-1_ISO_JCGM_100_2008_EN_" citeas="[7]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="ISO_3534-1_ISO_JCGM_100_2008_EN_">[7]</fmt-xref>
                   </semx>
                   . When one of these metrological or statistical terms (or a closely related term) is first used in the text, starting with
@@ -1381,6 +1391,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   </fn>
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_FR_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_FR_">[6]</fmt-xref>
                   </semx>
                   . En complément, l’
@@ -1392,6 +1403,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="ISO_3534-1_ISO_JCGM_100_2008_FR_" citeas="[7]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="ISO_3534-1_ISO_JCGM_100_2008_FR_">[7]</fmt-xref>
                   </semx>
                   . À partir de l’
@@ -1774,6 +1786,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_EN_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_EN_">[6]</fmt-xref>
                   </semx>
                   (VIM:1993, definition 3.9) is as follows:
@@ -1790,6 +1803,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   :1993, définition 3.9
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_FR_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_FR_">[6]</fmt-xref>
                   </semx>
                   est la suivante:
@@ -2148,7 +2162,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                      <span class="fmt-autonum-delim">.</span>
                      <semx element="autonum" source="scls_2-3_ISO_JCGM_100_2008_EN_">3</semx>
                   </fmt-xref-label>
-                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document,
+                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document, 
     the following terms and definitions apply.</p>
                   <p id="" cross-align="true" element-number="sections_clause2_terms_p2_">
                      In general, terms that are specific to this
@@ -19243,6 +19257,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   and Reference
                   <eref type="inline" bibitemid="FULLER1987_ISO_JCGM_100_2008_EN_" citeas="[8]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="FULLER1987_ISO_JCGM_100_2008_EN_">[8]</fmt-xref>
                   </semx>
                   ).
@@ -19334,6 +19349,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   et
                   <eref type="inline" bibitemid="FULLER1987_ISO_JCGM_100_2008_FR_" citeas="[8]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="FULLER1987_ISO_JCGM_100_2008_FR_">[8]</fmt-xref>
                   </semx>
                   ).
@@ -19993,6 +20009,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                         Such specialized methods are used to treat measurements of frequency standards. However, it is possible that as one goes from short-term measurements to long-term measurements of other metrological quantities, the assumption of uncorrelated random variations may no longer be valid and the specialized methods could be used to treat these measurements as well. (See Reference
                         <eref type="inline" bibitemid="ALLAN1987_ISO_JCGM_100_2008_EN_" citeas="[9]" id="_"/>
                         <semx element="eref" source="_">
+                           Reference
                            <fmt-xref type="inline" target="ALLAN1987_ISO_JCGM_100_2008_EN_">[9]</fmt-xref>
                         </semx>
                         , for example, for a detailed discussion of the Allan variance
@@ -20100,6 +20117,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                         non corrélées ne soit plus valable et qu’on puisse aussi utiliser ces méthodes spéciales pour traiter ces mesurages. (Voir Référence
                         <eref type="inline" bibitemid="ALLAN1987_ISO_JCGM_100_2008_FR_" citeas="[9]" id="_"/>
                         <semx element="eref" source="_">
+                           Référence
                            <fmt-xref type="inline" target="ALLAN1987_ISO_JCGM_100_2008_FR_">[9]</fmt-xref>
                         </semx>
                         , par exemple, pour une présentation détaillée de la variance d’Allan
@@ -37445,6 +37463,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         of two rectangular distributions
                         <eref type="inline" bibitemid="DIETRICH1991_ISO_JCGM_100_2008_EN_" citeas="[10]" id="_"/>
                         <semx element="eref" source="_">
+                           Reference
                            <fmt-xref type="inline" target="DIETRICH1991_ISO_JCGM_100_2008_EN_">[10]</fmt-xref>
                         </semx>
                         , one with a half-width
@@ -38386,6 +38405,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         de deux lois rectangulaires
                         <eref type="inline" bibitemid="DIETRICH1991_ISO_JCGM_100_2008_FR_" citeas="[10]" id="_"/>
                         <semx element="eref" source="_">
+                           Référence
                            <fmt-xref type="inline" target="DIETRICH1991_ISO_JCGM_100_2008_FR_">[10]</fmt-xref>
                         </semx>
                         , de demi-largeur
@@ -47521,6 +47541,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                ) was convened in October 1980 by the Bureau International des Poids et Mesures (BIPM) in response to a request of the Comité International des Poids et Mesures (CIPM). It prepared a detailed report for consideration by the CIPM that concluded with Recommendation INC-1 (1980)
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                </semx>
                . The English translation of this Recommendation is given in
@@ -47539,6 +47560,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                and the French text, which is authoritative, is as follows
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                </semx>
                :
@@ -47569,6 +47591,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                , rapport qui se conclut par la Recommandation INC-1 (1980)
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_FR_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_FR_">[2]</fmt-xref>
                </semx>
                . Le texte français, qui fait autorité, déjà donné en
@@ -47585,6 +47608,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                de la présente version française, est reproduit ci-après
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_FR_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_FR_">[2]</fmt-xref>
                </semx>
                :
@@ -48099,6 +48123,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                and adopted the following recommendation at its 70th meeting held in October 1981
                <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_EN_" citeas="[3]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_EN_">[3]</fmt-xref>
                </semx>
                :
@@ -48114,6 +48139,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                et il a adopté la recommandation suivante à sa 70e réunion tenue en octobre 1981
                <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_FR_" citeas="[3]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_FR_">[3]</fmt-xref>
                </semx>
                :
@@ -48360,6 +48386,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                further considered the matter of the expression of uncertainties at its 75th meeting held in October 1986 and adopted the following recommendation
                <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_EN_" citeas="[4]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_EN_">[4]</fmt-xref>
                </semx>
                :
@@ -48375,6 +48402,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                a encore examiné le sujet de l’expression des incertitudes lors de sa 75e réunion tenue en octobre 1986 et il a adopté la recommandation suivante
                <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_FR_" citeas="[4]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_FR_">[4]</fmt-xref>
                </semx>
                :
@@ -48887,7 +48915,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         <span class="stddocTitle">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</span>
                      </em>
                   </formattedref>
-                  <fetched>2025-09-26</fetched>
+                  <fetched>2025-09-28</fetched>
                   <title type="title-intro" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai</title>
                   <title type="title-main" format="text/plain" language="fr" script="Latn">Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
                   <title type="main" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
@@ -49917,82 +49945,82 @@ measurement result, it is prudent to obtain additional data for its further eval
             <semx element="title" source="_">Alphabetical index</semx>
          </fmt-title>
          <p id="">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
 </p>
          <ul>
             <li id="_">
@@ -55772,7 +55800,7 @@ measurement result, it is prudent to obtain additional data for its further eval
       </fmt-footnote-container>
    </iso-standard>
 </doc-container>
-    actual node  :
+    actual node  : 
     diff from    : <doc-container id="doc000000000">
    <iso-standard xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_">
       <bibdata type="standard">
@@ -55898,6 +55926,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                prepared a detailed questionnaire covering the issues involved and distributed it to 32 national metrology laboratories known to have an interest in the subject (and, for information, to five international organizations). By early 1979 responses were received from 21 laboratories
                <eref type="inline" bibitemid="CIPM1980_ISO_JCGM_100_2008_EN_" citeas="[1]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1980_ISO_JCGM_100_2008_EN_">[1]</fmt-xref>
                </semx>
                <fn reference="1" id="_" original-reference="1" name="_">
@@ -55935,6 +55964,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                ), Expression of Experimental Uncertainties
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                </semx>
                . The CIPM
@@ -55942,11 +55972,13 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                approved the Recommendation in 1981
                <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_EN_" citeas="[3]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_EN_">[3]</fmt-xref>
                </semx>
                and reaffirmed it in 1986
                <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_EN_" citeas="[4]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_EN_">[4]</fmt-xref>
                </semx>
                .
@@ -56244,6 +56276,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   )
                   <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                   </semx>
                   of the Working Group on the Statement of Uncertainties
@@ -56268,12 +56301,14 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_EN_" citeas="[3]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_EN_">[3]</fmt-xref>
                   </semx>
                   and 1 (CI-1986)
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_EN_" citeas="[4]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_EN_">[4]</fmt-xref>
                   </semx>
                   ; the English translations of these CIPM
@@ -56983,6 +57018,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                            There may be situations in which the concept of uncertainty of measurement is believed not to be fully applicable, such as when the precision of a test method is determined (see Reference
                            <eref type="inline" bibitemid="ISO1986_ISO_JCGM_100_2008_EN_" citeas="[5]" id="_"/>
                            <semx element="eref" source="_">
+                              Reference
                               <fmt-xref type="inline" target="ISO1986_ISO_JCGM_100_2008_EN_">[5]</fmt-xref>
                            </semx>
                            for example).
@@ -57093,6 +57129,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   </fn>
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_EN_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_EN_">[6]</fmt-xref>
                   </semx>
                   . In addition,
@@ -57104,6 +57141,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="ISO_3534-1_ISO_JCGM_100_2008_EN_" citeas="[7]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="ISO_3534-1_ISO_JCGM_100_2008_EN_">[7]</fmt-xref>
                   </semx>
                   . When one of these metrological or statistical terms (or a closely related term) is first used in the text, starting with
@@ -57156,6 +57194,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   </fn>
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_FR_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_FR_">[6]</fmt-xref>
                   </semx>
                   . En complément, l’
@@ -57167,6 +57206,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="ISO_3534-1_ISO_JCGM_100_2008_FR_" citeas="[7]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="ISO_3534-1_ISO_JCGM_100_2008_FR_">[7]</fmt-xref>
                   </semx>
                   . À partir de l’
@@ -57549,6 +57589,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   <bookmark id="_"/>
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_EN_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_EN_">[6]</fmt-xref>
                   </semx>
                   (VIM:1993, definition 3.9) is as follows:
@@ -57565,6 +57606,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   :1993, définition 3.9
                   <eref type="inline" bibitemid="International1993_ISO_JCGM_100_2008_FR_" citeas="[6]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="International1993_ISO_JCGM_100_2008_FR_">[6]</fmt-xref>
                   </semx>
                   est la suivante:
@@ -57923,7 +57965,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                      <span class="fmt-autonum-delim">.</span>
                      <semx element="autonum" source="scls_2-3_ISO_JCGM_100_2008_EN_">3</semx>
                   </fmt-xref-label>
-                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document,
+                  <p id="" cross-align="true" element-number="sections_clause2_terms_p1_">For the purposes of this document, 
     the following terms and definitions apply.</p>
                   <p id="" cross-align="true" element-number="sections_clause2_terms_p2_">
                      In general, terms that are specific to this
@@ -75018,6 +75060,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   and Reference
                   <eref type="inline" bibitemid="FULLER1987_ISO_JCGM_100_2008_EN_" citeas="[8]" id="_"/>
                   <semx element="eref" source="_">
+                     Reference
                      <fmt-xref type="inline" target="FULLER1987_ISO_JCGM_100_2008_EN_">[8]</fmt-xref>
                   </semx>
                   ).
@@ -75109,6 +75152,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                   et
                   <eref type="inline" bibitemid="FULLER1987_ISO_JCGM_100_2008_FR_" citeas="[8]" id="_"/>
                   <semx element="eref" source="_">
+                     Référence
                      <fmt-xref type="inline" target="FULLER1987_ISO_JCGM_100_2008_FR_">[8]</fmt-xref>
                   </semx>
                   ).
@@ -75768,6 +75812,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                         Such specialized methods are used to treat measurements of frequency standards. However, it is possible that as one goes from short-term measurements to long-term measurements of other metrological quantities, the assumption of uncorrelated random variations may no longer be valid and the specialized methods could be used to treat these measurements as well. (See Reference
                         <eref type="inline" bibitemid="ALLAN1987_ISO_JCGM_100_2008_EN_" citeas="[9]" id="_"/>
                         <semx element="eref" source="_">
+                           Reference
                            <fmt-xref type="inline" target="ALLAN1987_ISO_JCGM_100_2008_EN_">[9]</fmt-xref>
                         </semx>
                         , for example, for a detailed discussion of the Allan variance
@@ -75875,6 +75920,7 @@ IFCC, ILAC, ISO, IUPAC, IUPAP and OIML).</p>
                         non corrélées ne soit plus valable et qu’on puisse aussi utiliser ces méthodes spéciales pour traiter ces mesurages. (Voir Référence
                         <eref type="inline" bibitemid="ALLAN1987_ISO_JCGM_100_2008_FR_" citeas="[9]" id="_"/>
                         <semx element="eref" source="_">
+                           Référence
                            <fmt-xref type="inline" target="ALLAN1987_ISO_JCGM_100_2008_FR_">[9]</fmt-xref>
                         </semx>
                         , par exemple, pour une présentation détaillée de la variance d’Allan
@@ -93220,6 +93266,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         of two rectangular distributions
                         <eref type="inline" bibitemid="DIETRICH1991_ISO_JCGM_100_2008_EN_" citeas="[10]" id="_"/>
                         <semx element="eref" source="_">
+                           Reference
                            <fmt-xref type="inline" target="DIETRICH1991_ISO_JCGM_100_2008_EN_">[10]</fmt-xref>
                         </semx>
                         , one with a half-width
@@ -94161,6 +94208,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         de deux lois rectangulaires
                         <eref type="inline" bibitemid="DIETRICH1991_ISO_JCGM_100_2008_FR_" citeas="[10]" id="_"/>
                         <semx element="eref" source="_">
+                           Référence
                            <fmt-xref type="inline" target="DIETRICH1991_ISO_JCGM_100_2008_FR_">[10]</fmt-xref>
                         </semx>
                         , de demi-largeur
@@ -103296,6 +103344,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                ) was convened in October 1980 by the Bureau International des Poids et Mesures (BIPM) in response to a request of the Comité International des Poids et Mesures (CIPM). It prepared a detailed report for consideration by the CIPM that concluded with Recommendation INC-1 (1980)
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                </semx>
                . The English translation of this Recommendation is given in
@@ -103314,6 +103363,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                and the French text, which is authoritative, is as follows
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_EN_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_EN_">[2]</fmt-xref>
                </semx>
                :
@@ -103344,6 +103394,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                , rapport qui se conclut par la Recommandation INC-1 (1980)
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_FR_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_FR_">[2]</fmt-xref>
                </semx>
                . Le texte français, qui fait autorité, déjà donné en
@@ -103360,6 +103411,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                de la présente version française, est reproduit ci-après
                <eref type="inline" bibitemid="KAARLS1981_ISO_JCGM_100_2008_FR_" citeas="[2]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="KAARLS1981_ISO_JCGM_100_2008_FR_">[2]</fmt-xref>
                </semx>
                :
@@ -103874,6 +103926,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                and adopted the following recommendation at its 70th meeting held in October 1981
                <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_EN_" citeas="[3]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_EN_">[3]</fmt-xref>
                </semx>
                :
@@ -103889,6 +103942,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                et il a adopté la recommandation suivante à sa 70e réunion tenue en octobre 1981
                <eref type="inline" bibitemid="CIPM1982_ISO_JCGM_100_2008_FR_" citeas="[3]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="CIPM1982_ISO_JCGM_100_2008_FR_">[3]</fmt-xref>
                </semx>
                :
@@ -104135,6 +104189,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                further considered the matter of the expression of uncertainties at its 75th meeting held in October 1986 and adopted the following recommendation
                <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_EN_" citeas="[4]" id="_"/>
                <semx element="eref" source="_">
+                  Reference
                   <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_EN_">[4]</fmt-xref>
                </semx>
                :
@@ -104150,6 +104205,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                a encore examiné le sujet de l’expression des incertitudes lors de sa 75e réunion tenue en octobre 1986 et il a adopté la recommandation suivante
                <eref type="inline" bibitemid="CIPM1987_ISO_JCGM_100_2008_FR_" citeas="[4]" id="_"/>
                <semx element="eref" source="_">
+                  Référence
                   <fmt-xref type="inline" target="CIPM1987_ISO_JCGM_100_2008_FR_">[4]</fmt-xref>
                </semx>
                :
@@ -104662,7 +104718,7 @@ measurement result, it is prudent to obtain additional data for its further eval
                         <span class="stddocTitle">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</span>
                      </em>
                   </formattedref>
-                  <fetched>2025-09-26</fetched>
+                  <fetched>2025-09-28</fetched>
                   <title type="title-intro" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai</title>
                   <title type="title-main" format="text/plain" language="fr" script="Latn">Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
                   <title type="main" format="text/plain" language="fr" script="Latn">Fidélité des méthodes d’essai — Détermination de la répétabilité et de la reproductibilité d’une méthode d’essai normalisée par essais interlaboratoires</title>
@@ -105692,82 +105748,82 @@ measurement result, it is prudent to obtain additional data for its further eval
             <semx element="title" source="_">Alphabetical index</semx>
          </fmt-title>
          <p id="">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
 </p>
          <ul>
             <li id="_">
