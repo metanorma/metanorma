@@ -1,5 +1,5 @@
 <doc-container id="doc000000000">
-  <iso-standard xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_">
+  <metanorma xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_" flavor="iso">
       <bibdata type="standard">
          <title language="en" format="text/plain" type="title-main">Evaluation of measurement data</title>
          <title language="en" format="text/plain" type="title-part">Guide to the expression of uncertainty in measurement</title>
@@ -55798,11 +55798,11 @@ measurement result, it is prudent to obtain additional data for its further eval
             </semx>
          </fmt-fn-body>
       </fmt-footnote-container>
-   </iso-standard>
+   </metanorma>
 </doc-container>
     actual node  : 
     diff from    : <doc-container id="doc000000000">
-   <iso-standard xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_">
+   <metanorma xmlns="https://www.metanorma.org/ns/bipm" cross-align="true" first="" type="presentation" version="2.4.10" document_suffix="ISO_JCGM_100_2008_EN_" flavor="iso">
       <bibdata type="standard">
          <title language="en" format="text/plain" type="title-main">Evaluation of measurement data</title>
          <title language="en" format="text/plain" type="title-part">Guide to the expression of uncertainty in measurement</title>
@@ -111601,6 +111601,6 @@ measurement result, it is prudent to obtain additional data for its further eval
             </semx>
          </fmt-fn-body>
       </fmt-footnote-container>
-   </iso-standard>
+   </metanorma>
 </doc-container>
 
