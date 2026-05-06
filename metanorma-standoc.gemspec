@@ -32,7 +32,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "crass", "~> 1.0.0"
   # spec.add_dependency "iev", "~> 0.3.5"
-  spec.add_dependency "isodoc", "~> 3.4.0"
+  spec.add_dependency "isodoc", "~> 3.5.0"
   spec.add_dependency "metanorma", ">= 1.6.0"
   spec.add_dependency "metanorma-plugin-glossarist", "~> 0.3.0"
   spec.add_dependency "metanorma-plugin-lutaml", "~> 0.7.31"
@@ -45,7 +45,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "rake", "~> 13.0"
   spec.add_dependency "relaton-cli", "~> 2.0.0"
   spec.add_dependency "relaton-iev", "~> 1.2.0"
-  spec.add_dependency "svg_conform", "~> 0.1.0"
+  spec.add_dependency "svg_conform", "~> 0.2.0"
 
   spec.add_development_dependency "benchmark"
   spec.add_development_dependency "canon", "= 0.1.3"

@@ -11,10 +11,10 @@ module Metanorma
         init_processing(node) # feeds init_i18n
         init_log(node)
         init_image(node)
-        init_reqt(node)
         init_toc(node)
         init_output(node) # feeds init_biblio
         init_i18n(node)
+        init_reqt(node)
         init_biblio(node)
         init_math(node)
         init_xref(node)
@@ -110,7 +110,9 @@ module Metanorma
         @default_requirement_model = node.attr("requirements-model") ||
           default_requirement_model
         @reqt_models = requirements_processor
-          .new({ default: @default_requirement_model })
+          .new({ default: @default_requirement_model,
+                 conv: @isodoc,
+                 lang: @lang, script: @script, locale: @locale })
       end
 
       def init_toc(node)

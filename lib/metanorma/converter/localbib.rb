@@ -1,4 +1,4 @@
-require "relaton_bib"
+require "relaton/bib"
 
 module Metanorma
   module Standoc
