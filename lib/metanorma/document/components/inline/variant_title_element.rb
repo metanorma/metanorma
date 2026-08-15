@@ -7,6 +7,7 @@ module Metanorma
         class VariantTitleElement < Lutaml::Model::Serializable
           attribute :type, :string
           attribute :id, :string
+          attribute :anchor, :string
           attribute :text, :string, collection: true
           attribute :span, SpanElement, collection: true
           attribute :semx, SemxElement, collection: true
@@ -17,6 +18,7 @@ module Metanorma
             mixed_content
             map_attribute "type", to: :type
             map_attribute "id", to: :id
+            map_attribute "anchor", to: :anchor
             map_content to: :text
             map_element "span", to: :span
             map_element "semx", to: :semx
