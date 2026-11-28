@@ -68,10 +68,16 @@ module Metanorma
         # in place, and the alias must map that original raw value.
         original = config.identifier
         no_id = populate_id_from_doc(config)
+        # The fingerprint branch manufactures an id for a structural node
+        # that never declared one; nothing user-visible maps through it,
+        # so it records no alias — consumers reading identifier_aliases
+        # expect only meaningful raw→resolved pairs.
+        derived = false
         config.identifier =
           if no_id && config.file # make file name be id
             @collection.class.resolve_identifier(File.basename(config.file))
           elsif no_id
+            derived = true
             # The random-UUID attribute default is the "no id supplied"
             # sentinel; when nothing anchors a real id (no file, no doc
             # id) the sentinel itself must not leak into collection
@@ -82,7 +88,7 @@ module Metanorma
           else
             @collection.class.resolve_identifier(config.identifier)
           end
-        if original && original != config.identifier
+        if original && original != config.identifier && !derived
           @identifier_aliases[original] = config.identifier
         end
         Array(config.entry).each do |f|
