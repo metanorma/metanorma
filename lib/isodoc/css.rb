@@ -61,10 +61,19 @@ module IsoDoc
       }
     end
 
+    # Font names reach font-family declarations through SCSS variables;
+    # a raw multi-word name ("Source Sans 3") or a stack ("Arial, sans-serif")
+    # emits unquoted and browsers reject or mis-parse it. Quote unless the
+    # flavor already brings its own quoting.
+    def quote_css_font(value)
+      v = value.to_s.strip
+      v.start_with?("\"", "'") ? v : "\"#{v}\""
+    end
+
     def scss_fontheader(is_html_css)
-      b = options[:bodyfont] || "Arial"
-      h = options[:headerfont] || "Arial"
-      m = options[:monospacefont] || "Courier New"
+      b = quote_css_font(options[:bodyfont] || "Arial")
+      h = quote_css_font(options[:headerfont] || "Arial")
+      m = quote_css_font(options[:monospacefont] || "Courier New")
       ns = options[:normalfontsize] || (is_html_css ? "1.0em" : "12.0pt")
       ms = options[:monospacefontsize] || (is_html_css ? "0.8em" : "11.0pt")
       ss = options[:smallerfontsize] || (is_html_css ? "0.9em" : "10.0pt")
