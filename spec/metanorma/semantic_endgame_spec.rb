@@ -15,8 +15,8 @@ require "spec_helper"
 RSpec.describe Metanorma::Standoc do
   let(:normalize_stamps) do
     lambda do |xml|
-      xml.sub(%r{ version="[^"]+"},
-              %( version="#{Metanorma::Standoc::VERSION}"))
+      xml.sub(%r{(<metanorma [^>]*?) version="[^"]+"},
+              %(\\1 version="#{Metanorma::Standoc::VERSION}"))
         .sub(%r{<from>[^<]+</from>}, "<from>#{Time.now.year}</from>")
     end
   end
