@@ -27,14 +27,8 @@ gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"
 gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
 gem "plurimath", "~> 0.11"
 gem "pubid", "~> 2.0"
-# TEMPORARY pins: ladl@main now declares rhoella ~> 0.1 (the renamed
-# fluent-min), which is git-only until its rubygems publish
-# (metanorma/fluent-min carries rhoella.gemspec at main). Without a
-# rhoella pin every fresh bundle fails resolution ("rhoella ~> 0.1
-# could not be found", 2026-11-28 CI breakage). Drop the rhoella pin
-# (and the ladl branch pin per its own comment) once rhoella 0.1.0
-# publishes.
-gem "rhoella", github: "metanorma/fluent-min", branch: "main"
+# rhoella 0.1.x is on rubygems (0.1.2 current): the TEMPORARY git pin
+# and its drop-on-publish note (PR #211) are retired.
 
 # Dependency sources. Default (no env vars): released gems, exactly the
 # contract downstream users get — CI and local dev must test that.
