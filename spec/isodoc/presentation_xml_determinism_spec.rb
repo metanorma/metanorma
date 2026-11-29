@@ -84,6 +84,21 @@ RSpec.describe "Presentation XML id determinism" do
     expect(ids.uniq.length).to eq(ids.length)
   end
 
+  # collection section split keeps only those fmt-fn-body elements whose
+  # id is cited by an fn target (Collection::SectionSplit
+  # #sectionfile_fn_filter): the ref-to-body pairing is the contract that
+  # footnotes survive a split, under any id derivation
+  it "pairs every fn target with a fmt-fn-body id" do
+    xml = Nokogiri::XML(compile)
+    body_ids = xml.xpath("//*[local-name() = 'fmt-fn-body']")
+      .map { |x| x["id"] }
+    targets = xml.xpath("//*[local-name() = 'fn' and @target]")
+      .map { |x| x["target"] }
+
+    expect(targets).not_to be_empty
+    expect(targets - body_ids).to be_empty
+  end
+
   it "derives bibitem date-note fn ids from the note content" do
     xml = Nokogiri::XML(compile)
     fn = xml.at_xpath("//*[local-name() = 'fn']")
