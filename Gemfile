@@ -15,7 +15,7 @@ gemspec
 gem "isodoc", github: "metanorma/isodoc", branch: "main"
 # TEMPORARY pin: the Html::Labeller labels: kwarg ships on main (ladl#7);
 # flip to "~> 0.2" when released
-gem "ladl", github: "metanorma/ladl", branch: "main"
+gem "kaleidl", github: "kaleidl/kaleidl", branch: "main"
 gem "metanorma-cc"
 gem "metanorma-core", "~> 0.2.7" # published flavor/taste table (metanorma-core#18)
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"

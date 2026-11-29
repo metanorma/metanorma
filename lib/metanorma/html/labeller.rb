@@ -3,7 +3,7 @@
 module Metanorma
   module Html
     # LADL labeling over the parsed document model: projects the
-    # document's nodes onto the LADL content tree (Ladl::ContentElement)
+    # document's nodes onto the LADL content tree (Kaleidl::ContentElement)
     # and labels it through the configured profile.
     #
     # The projection is metanorma-document's own node-to-numbering-tree
@@ -125,15 +125,15 @@ module Metanorma
         # Only consumers configuring a labeling profile need ladl; it
         # stays undeclared (see the gemspec census's soft-require rule).
         begin
-          require "ladl" # soft-require: LoadError-guarded optional integration
+          require "kaleidl" # soft-require: LoadError-guarded optional integration
         rescue LoadError
           raise "the labeling profile needs the ladl gem; add it to your bundle"
         end
         @numbered_preface_introduction = numbered_preface_introduction
         @hoisted_ids = {}
-        profile = Ladl.load_profile(profile_path)
+        profile = Kaleidl.load_profile(profile_path)
         content = build_content_tree(root)
-        @result = Ladl::Runtime::Engine.new(profile, labels: labels).label(content)
+        @result = Kaleidl::Runtime::Engine.new(profile, labels: labels).label(content)
       end
 
       # The local label for a model element (looked up by its id), or
@@ -161,7 +161,7 @@ module Metanorma
 
       def project(element, depth:, annex:)
         kind, type = classify(element, depth, annex)
-        node = Ladl::ContentElement.new(id: element_id(element), type: type)
+        node = Kaleidl::ContentElement.new(id: element_id(element), type: type)
         children_of(element, kind).each do |child|
           node.add_child(project(child, **child_params_for(kind, type, depth, annex)))
         end
