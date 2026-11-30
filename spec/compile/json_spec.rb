@@ -54,8 +54,6 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "serializes semantic XML input as Metanorma JSON" do
-    require "metanorma-iso"
-
     doc = compile_json("spec/fixtures/mko/iso-semantic.xml")
 
     expect(doc["attrs"]).to include("flavor" => "iso", "type" => "semantic")
@@ -63,8 +61,6 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "serializes AsciiDoc input, which writes no XML to disk" do
-    require "metanorma-iso"
-
     adoc = File.join(out, "sample.adoc")
     File.write(adoc, <<~ADOC)
       = Sample Title
