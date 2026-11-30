@@ -150,6 +150,8 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "YAML collection with docs inline" do
+      require "metanorma-iso"
+
       mock_pdf
       xml_file = "#{INPATH}/collection_docinline.xml"
       mc = Metanorma::Collection
@@ -492,6 +494,8 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "XML collection with docs inline" do
+      require "metanorma-iso"
+
       mock_pdf
       file = "#{INPATH}/collection_docinline.xml"
       mc = Metanorma::Collection.parse file
@@ -645,6 +649,8 @@ RSpec.describe Metanorma::Collection do
   end
 
   it "processes flavor directive" do
+    require "metanorma-iso"
+
     Dir.chdir("spec")
     yaml = File.read "../#{INPATH}/collection_solo.yml"
     of = File.join(FileUtils.pwd, "../#{OUTPATH}")

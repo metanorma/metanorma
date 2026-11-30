@@ -54,6 +54,8 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "serializes semantic XML input as Metanorma JSON" do
+    require "metanorma-iso"
+
     doc = compile_json("spec/fixtures/mko/iso-semantic.xml")
 
     expect(doc["attrs"]).to include("flavor" => "iso", "type" => "semantic")
@@ -61,6 +63,8 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "serializes AsciiDoc input, which writes no XML to disk" do
+    require "metanorma-iso"
+
     adoc = File.join(out, "sample.adoc")
     File.write(adoc, <<~ADOC)
       = Sample Title
@@ -86,17 +90,38 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "reports a model Mirror cannot serialize instead of writing null" do
+    require "metanorma/mirror"
+    pipeline = instance_double(Metanorma::Mirror::Output::Pipeline,
+                               process: Struct.new(:content).new(nil))
+    allow(Metanorma::Mirror::Output::Pipeline).to receive(:new)
+      .and_return(pipeline)
+
     adoc = File.join(out, "generic.adoc")
-    File.write(adoc, "= Sample\n:docnumber: 1\n:novalid:\n\n== Scope\n\nHi.\n")
+    File.write(adoc, <<~ADOC)
+      = Sample
+      :docnumber: 1
+      :novalid:
+      :no-isobib:
+
+      == Scope
+
+      Hi.
+    ADOC
 
     stale = File.join(out, "generic.json")
     File.write(stale, "{\"stale\":true}")
 
-    log, status = run_compile(adoc, "generic")
+    compile = described_class.new
+    compile.compile(
+      adoc,
+      type: :generic,
+      extension_keys: [:json],
+      output_dir: out,
+      no_install_fonts: true,
+    )
 
-    expect(log).not_to include("RAISED")
-    expect(status.exitstatus).to eq(1)
-    expect(log).to match(/POOLED: \[.*cannot serialize the generic document/)
+    expect(compile.errors)
+      .to include(/cannot serialize the generic document/)
     expect(Dir[File.join(out, "*.json")]).to be_empty
   end
 

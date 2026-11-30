@@ -17,6 +17,8 @@ OUTPATH = "spec/fixtures/output".freeze
 RSpec.describe Metanorma::Collection do
   context "render html & build doc, pdf, xml files from" do
     it "YAML collection" do
+      require "metanorma-iso"
+
       mock_pdf
       FileUtils.rm_f "#{OUTPATH}/collection.err.html"
       FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
@@ -415,6 +417,8 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "YAML collection with renamed outputs" do
+      require "metanorma-iso"
+
       mock_pdf
       FileUtils.rm_f "#{OUTPATH}/collection.err.html"
       FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
