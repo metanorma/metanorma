@@ -405,4 +405,66 @@ RSpec.describe Metanorma::Input::Asciidoc do
       end
     end
   end
+  describe "header extraction" do
+    it "spans blank lines between the doctitle and the attributes" do
+      input = <<~INPUT
+        = Document title
+
+        :mn-document-class: iho
+        :mn-output-extensions: xml,html,pdf
+
+        == Scope
+        Text.
+      INPUT
+      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      expect(hdr).to include(":mn-document-class: iho")
+      expect(Metanorma::Input::Asciidoc.new.extract_metanorma_options(input)[:type])
+        .to eq("iho")
+      expect(rest).to start_with("== Scope")
+    end
+
+    it "spans blank lines and comments between attribute entries" do
+      input = <<~INPUT
+        = Document title
+        :mn-document-class: iho
+
+        // flavor note
+        :mn-output-extensions: xml,html,pdf
+
+        == Scope
+      INPUT
+      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      expect(hdr).to include(":mn-output-extensions: xml,html,pdf")
+      opts = Metanorma::Input::Asciidoc.new.extract_metanorma_options(input)
+      expect(opts[:type]).to eq("iho")
+      expect(opts[:extensions]).to eq("xml,html,pdf")
+      expect(rest).to start_with("== Scope")
+    end
+
+    it "keeps attribute continuation lines in the header" do
+      input = <<~INPUT
+        = Document title
+        :remark: line one
+        +
+        line two
+
+        == Scope
+      INPUT
+      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      expect(hdr).to include("line two")
+      expect(rest).to start_with("== Scope")
+    end
+
+    it "falls back to the first block for files without a doctitle" do
+      input = ":mn-document-class: iho
+
+content
+"
+      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      expect(hdr).to eq(":mn-document-class: iho
+")
+      expect(rest).to eq("content
+")
+    end
+  end
 end
