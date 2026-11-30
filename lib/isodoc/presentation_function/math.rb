@@ -1,4 +1,3 @@
-require "twitter_cldr"
 require "bigdecimal"
 require "plurimath"
 
@@ -200,6 +199,14 @@ module IsoDoc
       [significant - integer_len, 0].max
     end
 
+    # Number-symbol injection hook, consulted by the Plurimath formatter
+    # wiring above. Named for the twitter_cldr heritage of the option
+    # names, but it is NOT twitter_cldr: it is a plain-hash override
+    # point that metanorma-iso (presentation_xml_convert.rb) overrides
+    # with ISO's NBSP group separator and comma decimal mark, and the
+    # numberformat specs stub. Retained through the twitter_cldr
+    # retirement (metanorma/isodoc#949); renaming it would break the
+    # metanorma-iso override silently.
     def twitter_cldr_localiser_symbols
       {}
     end
