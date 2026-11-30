@@ -133,9 +133,11 @@ RSpec.describe Metanorma::Standoc::Processor do
       ==== Level 3
     INPUT
     html = File.read("test.html", encoding: "utf-8")
-    expect(html).to match(%r[pre[^{]+\{[^{]+font-family: Andale Mono;]m)
-    expect(html).to match(%r[p[^{]+\{[^{]+font-family: Zapf Chancery;]m)
-    expect(html).to match(%r[h1[^{]+\{[^{]+font-family: Comic Sans;]m)
+    # isodoc quotes multi-word font names in generated CSS; the
+    # optional-quote patterns accept both shapes
+    expect(html).to match(%r[pre[^{]+\{[^{]+font-family: "?Andale Mono"?;]m)
+    expect(html).to match(%r[p[^{]+\{[^{]+font-family: "?Zapf Chancery"?;]m)
+    expect(html).to match(%r[h1[^{]+\{[^{]+font-family: "?Comic Sans"?;]m)
     expect(html).to include("an empty html cover page")
     expect(html).to include("an empty html intro page")
     expect(html).to include("This is > a script")
@@ -168,9 +170,9 @@ RSpec.describe Metanorma::Standoc::Processor do
       ==== Level 3
     INPUT
     html = File.read("test.doc", encoding: "utf-8")
-    expect(html).to match(%r[pre[^{]+\{[^{]+font-family: Andale Mono;]m)
-    expect(html).to match(%r[p[^{]+\{[^{]+font-family: Zapf Chancery;]m)
-    expect(html).to match(%r[h1[^{]+\{[^{]+font-family: Comic Sans;]m)
+    expect(html).to match(%r[pre[^{]+\{[^{]+font-family: "?Andale Mono"?;]m)
+    expect(html).to match(%r[p[^{]+\{[^{]+font-family: "?Zapf Chancery"?;]m)
+    expect(html).to match(%r[h1[^{]+\{[^{]+font-family: "?Comic Sans"?;]m)
     expect(html).to include("an empty word cover page")
     expect(html).to include("an empty word intro page")
     expect(html).to include("word-override")
