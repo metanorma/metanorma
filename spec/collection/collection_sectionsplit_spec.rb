@@ -16,6 +16,34 @@ OUTPATH = "spec/fixtures/output".freeze
 
 # rubocop:disable Layout/LineLength
 RSpec.describe Metanorma::Collection do
+  describe "standalone sectionsplit scratch" do
+    let(:compile) { Metanorma::Compile.new }
+    let(:input) { "#{INPATH}/test_sectionsplit.xml" }
+    let(:build) { instance_double(Metanorma::Collection::Sectionsplit, build_collection: nil) }
+    let(:scratch_dirs) { [] }
+
+    before do
+      allow(Metanorma::Collection::Sectionsplit).to receive(:new) do |dir:, **|
+        scratch_dirs << dir
+        build
+      end
+    end
+
+    it "puts scratch under the compile work root without loading ISO" do
+      root = compile.init_work_root(File.read(input), work_dir: File.expand_path("work"))
+      compile.sectionsplit_convert(input, nil)
+      expect(scratch_dirs).to contain_exactly(a_string_starting_with("#{root}#{File::SEPARATOR}"))
+    end
+  end
+
+  it "matches content-hash footnote references to their bodies" do
+    first = "f09ab518-67b4-541f-80e5-000000000000"
+    second = "a415b67a-0c7a-5449-a060-000000000000"
+    xml = %(<a href="#fn:_#{first}_doc"/><a href="#fn:_#{second}_doc"/><aside id="fn:_#{first}_doc"/>)
+    expected = %(<a href="#fn:_FN1_doc"/><a href="#fn:_FN2_doc"/><aside id="fn:_FN1_doc"/>)
+    expect(normalize_footnote_anchor_nums(xml)).to eq([expected, [first, second]])
+  end
+
   it "processes section split HTML" do
     FileUtils.rm_rf "test_collection"
     FileUtils.rm_rf "test_files"
@@ -560,7 +588,7 @@ RSpec.describe Metanorma::Collection do
     xml1 = Nokogiri::XML(file1)
     xml2 = Nokogiri::XML(file2)
     xml = "<xml>#{xml0.xpath('//a[@class = "FootnoteRef"] | //aside').to_xml}</xml>"
-    xml, base0 = normalize_footnote_anchor_nums(xml)
+    xml, ids0 = normalize_footnote_anchor_nums(xml)
     output = <<~OUTPUT
          <xml>
           <a class="FootnoteRef" href="#fn:_FN1_ISO_17301-1_2016_ISO_17301-1_2016_1_Clause_1" id="fnref:1">
@@ -605,7 +633,7 @@ RSpec.describe Metanorma::Collection do
     expect(cleanup_guid(xml).gsub(/#{GUID}/o, ""))
       .to be_xml_equivalent_to output
     xml = "<xml>#{xml1.xpath('//a[@class = "FootnoteRef"] | //aside').to_xml}</xml>"
-    xml, base1 = normalize_footnote_anchor_nums(xml)
+    xml, ids1 = normalize_footnote_anchor_nums(xml)
     output = <<~OUTPUT
          <xml>
           <a class="FootnoteRef" href="#fn:_FN1_ISO_17301-1_2016_ISO_17301-1_2016_2_Clause_2" id="fnref:1">
@@ -642,7 +670,7 @@ RSpec.describe Metanorma::Collection do
     OUTPUT
     expect(cleanup_guid(xml).gsub(/#{GUID}/o, ""))
       .to be_xml_equivalent_to output
-    expect(base1).to be > base0
+    expect(ids1 & ids0).to be_empty
     expect(file1).not_to include("First annotation")
     expect(file1).not_to include("Second annotation")
     expect(file1).to include("Third annotation")
@@ -651,7 +679,7 @@ RSpec.describe Metanorma::Collection do
     expect(file1).not_to include("Sixth annotation")
 
     xml = "<xml>#{xml2.xpath('//a[@class = "FootnoteRef"] | //aside').to_xml}</xml>"
-    xml, base2 = normalize_footnote_anchor_nums(xml)
+    xml, ids2 = normalize_footnote_anchor_nums(xml)
     output = <<~OUTPUT
          <xml>
           <a class="FootnoteRef" href="#fn:_FN1_ISO_17301-1_2016_ISO_17301-1_2016_3_Clause_3" id="fnref:1">
@@ -688,7 +716,7 @@ RSpec.describe Metanorma::Collection do
     OUTPUT
     expect(cleanup_guid(xml).gsub(/#{GUID}/o, ""))
       .to be_xml_equivalent_to output
-    expect(base2).to be > base1
+    expect(ids2 & (ids0 | ids1)).to be_empty
     expect(file2).not_to include("First annotation")
     expect(file2).not_to include("Second annotation")
     expect(file2).not_to include("Third annotation")
@@ -699,26 +727,24 @@ RSpec.describe Metanorma::Collection do
 
   private
 
-  # Section-split footnote body anchors are "fn:_<num>_<docid>_<docid>_<n>
-  # _Clause_<n>": <num> is the value of the sequential identifier counter
-  # when isodoc assigned the footnote body id. That counter value is not
-  # stable across run contexts or gem versions: the same working tree
-  # yields _98 when this example runs alone and _93 when the whole file
-  # runs, because the number of identifier draws upstream of the footnote
-  # assignment (FileLookup#read_anchors UUID keys for label-less anchors,
-  # generated clause/TOC ids) shifts with warmed process state
-  # (metanorma#644). What IS stable, and what this spec pins: exactly two
-  # anchors per split file, numbered consecutively in footnote order, and
-  # strictly increasing across the split files. Normalize the volatile
-  # numbers to positional tokens (FN1, FN2) and return the file's first
-  # number for the cross-file monotonicity check.
+  # Section-split footnote body anchors are "fn:_<id>_<docid>_<docid>_<n>
+  # _Clause_<n>", where <id> is the footnote body id isodoc assigned in
+  # the presentation XML. Under isodoc 3.7.25 that id came from the
+  # sequential identifier counter, so <id> was a bare number, volatile
+  # across run contexts (metanorma#644); since isodoc 3.7.26 (isodoc#939,
+  # the byte-determinism campaign) the id is the content-derived
+  # MD5/UUID-shape contenthash of the footnote body. What IS stable, and
+  # what this spec pins under both regimes: exactly two distinct anchors
+  # per split file, appearing in footnote order, with no anchor id reused
+  # across split files. Normalize the volatile ids to positional tokens
+  # (FN1, FN2) in order of appearance, and return the file's id list for
+  # the cross-file disjointness check.
   def normalize_footnote_anchor_nums(xml)
-    nums = xml.scan(/fn:_(\d+)_/).flatten.map(&:to_i).uniq.sort
-    expect(nums.size).to eq(2)
-    expect(nums.last).to eq(nums.first + 1)
-    subs = nums.each_with_index.to_h { |n, i| [n, "FN#{i + 1}"] }
-    [xml.gsub(/fn:_(\d+)_/) { "fn:_#{subs[Regexp.last_match[1].to_i]}_" },
-     nums.first]
+    ids = xml.scan(/fn:_([0-9a-f][0-9a-f-]*)_/).flatten.uniq
+    expect(ids.size).to eq(2)
+    subs = ids.each_with_index.to_h { |n, i| [n, "FN#{i + 1}"] }
+    [xml.gsub(/fn:_([0-9a-f][0-9a-f-]*)_/) { "fn:_#{subs[Regexp.last_match[1]]}_" },
+     ids]
   end
 
   def mock_render
