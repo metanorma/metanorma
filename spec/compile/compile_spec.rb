@@ -564,9 +564,9 @@ RSpec.describe Metanorma::Compile do
                                    extension_keys: [:html],
                                    agree_to_terms: true)
     html = File.read("spec/assets/test.html", encoding: "utf-8")
-    expect(html).to include "font-family: body-font;"
-    expect(html).to include "font-family: header-font;"
-    expect(html).to include "font-family: monospace-font;"
+    expect(html).to match(/font-family:\s*(["']?)body-font\1;/)
+    expect(html).to match(/font-family:\s*(["']?)header-font\1;/)
+    expect(html).to match(/font-family:\s*(["']?)monospace-font\1;/)
   end
 
   it "inserts RXL extension key" do
