@@ -44,9 +44,14 @@ RSpec.describe Metanorma::Html::Theme do
 
   describe ".load" do
     context "with unknown flavor" do
-      it "rejects an unknown theme" do
+      it "rejects an unknown theme, listing the available themes" do
         expect { described_class.load(:nonexistent) }
-          .to raise_error(ArgumentError, /Unknown HTML theme/)
+          .to raise_error(ArgumentError) do |error|
+            expect(error.message).to match(/Unknown HTML theme: nonexistent/)
+            expect(error.message).to include("available themes:")
+            expect(error.message).to include("iso")
+            expect(error.message).to include("m3aawg")
+          end
       end
     end
 
@@ -333,9 +338,17 @@ RSpec.describe Metanorma::Html::Theme do
       expect(theme.theme_dir).to be_nil
     end
 
-    it "rejects an unknown flavor" do
+    it "rejects an unknown flavor, listing the themes it can see" do
+      flat_dir = File.join(Dir.tmpdir, "metanorma_flat_theme_#{Process.pid}")
+      FileUtils.mkdir_p(flat_dir)
+      File.write(File.join(flat_dir, "flatflavor.yaml"),
+                 { "primary" => "#123456" }.to_yaml)
+      stub_const("Metanorma::Html::Theme::THEMES_DIR", flat_dir)
       expect { described_class.load(:nonexistent) }
-        .to raise_error(ArgumentError, /Unknown HTML theme/)
+        .to raise_error(ArgumentError) do |error|
+          expect(error.message).to match(/Unknown HTML theme: nonexistent/)
+          expect(error.message).to match(/available themes:.*\bflatflavor\b/)
+        end
     end
   end
 

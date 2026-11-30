@@ -174,7 +174,25 @@ module Metanorma
           dir = path == directory ? File.dirname(path) : nil
           return from_config(path, dir, chain + [name])
         end
-        raise ArgumentError, "Unknown HTML theme: #{name}"
+        raise ArgumentError,
+              "Unknown HTML theme: #{name} (available themes: "                \
+              "#{available_theme_names.join(', ')})"
+      end
+
+      # Every theme name load can resolve, across all registered theme
+      # directories: directory themes (name/theme.yaml) and flat themes
+      # (name.yaml). Diagnostic companion to the unknown-theme error.
+      def self.available_theme_names
+        themes_dirs.flat_map do |root|
+          entries = Dir.children(root)
+          directory = entries.select do |entry|
+            File.file?(File.join(root, entry, "theme.yaml"))
+          end
+          flat = entries.select do |entry|
+            entry.end_with?(".yaml") && File.file?(File.join(root, entry))
+          end.map { |entry| entry.delete_suffix(".yaml") }
+          directory + flat
+        end.sort.uniq
       end
 
       def self.from_file(path)
