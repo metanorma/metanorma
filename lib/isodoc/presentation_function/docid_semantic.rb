@@ -1,5 +1,15 @@
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
+    # pubid_parse is a pure function of its input (the flavor registry is
+    # process-static), and the same docidentifier strings repeat across a
+    # document's references. Each miss runs every registered pubid flavor
+    # - and the IEEE-family parses re-register their parsanol grammar per
+    # call (profiled at ~54% of a warm smol collection build). Results
+    # memoize process-wide; the cap bounds memory on adversarial input.
+    PUBID_PARSE_MEMO = {}
+    PUBID_PARSE_MEMO_LOCK = Mutex.new
+    PUBID_PARSE_MEMO_MAX = 100_000
+
     # Wrap token sub-spans of a standard docidentifier (publisher, document
     # number, part, year, ...) in <span class="..."> markers for CSS styling.
     # Flavors opt in by overriding `annotate_docid?`; they customise span
@@ -42,6 +52,17 @@ module IsoDoc
     #      the caller uses the regex fallback, which preserves the
     #      original string (1.x's ParseError path).
     def pubid_parse(string)
+      PUBID_PARSE_MEMO_LOCK.synchronize do
+        return PUBID_PARSE_MEMO[string] if PUBID_PARSE_MEMO.key?(string)
+      end
+      result = pubid_parse_uncached(string)
+      PUBID_PARSE_MEMO_LOCK.synchronize do
+        PUBID_PARSE_MEMO[string] = result if PUBID_PARSE_MEMO.size < PUBID_PARSE_MEMO_MAX
+      end
+      result
+    end
+
+    def pubid_parse_uncached(string)
       Pubid.eager_load_flavors!
       parsed_any = false
       plain_roundtrip = false
