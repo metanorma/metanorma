@@ -1,5 +1,5 @@
 require "date"
-require "twitter_cldr"
+require "rhoella"
 
 module IsoDoc
   # Extended strftime-style date formatter on top of Ruby's +Date#strftime+.
@@ -73,8 +73,8 @@ module IsoDoc
     def initialize(lang:, script: nil, calendar: nil, calendar_en: nil)
       @lang = lang.to_s
       @script = script
-      @cal = calendar || twitter_cldr_calendar
-      @cal_en = calendar_en || TwitterCldr::Shared::Calendar.new(:en)
+      @cal = calendar || rhoella_calendar
+      @cal_en = calendar_en || Rhoella.calendar_symbols("en")
     end
 
     def format(value, fmt)
@@ -131,13 +131,15 @@ module IsoDoc
     def render_localised_name(time, upcase, letter)
       day = DAY_KEYS[time.wday]
       raw = case letter
-            when "B" then @cal.calendar_data[:months][:format][:wide][time.month]
+            when "B" then @cal.dig("months", "format", "wide", time.month.to_s)
             when "b", "h"
-              @cal.calendar_data[:months][:format][:abbreviated][time.month]
-            when "A" then @cal.calendar_data[:days][:format][:wide][day]
-            when "a" then @cal.calendar_data[:days][:format][:abbreviated][day]
-            when "P" then @cal.periods[am_pm(time)].downcase
-            when "p" then @cal.periods[am_pm(time)].upcase
+              @cal.dig("months", "format", "abbreviated", time.month.to_s)
+            when "A" then @cal.dig("days", "format", "wide", day.to_s)
+            when "a" then @cal.dig("days", "format", "abbreviated", day.to_s)
+            when "P" then @cal.dig("dayPeriods", "format", "wide",
+                                   am_pm(time).to_s).downcase
+            when "p" then @cal.dig("dayPeriods", "format", "wide",
+                                   am_pm(time).to_s).upcase
             end
       upcase ? raw.upcase : raw
     end
@@ -210,8 +212,12 @@ module IsoDoc
     end
 
     def spellout(num)
-      num.to_i.localize(twitter_cldr_lang)
-        .to_rbnf_s("SpelloutRules", "spellout-cardinal")
+      Rhoella.spellout(num.to_i, locale: rhoella_lang)
+    rescue Rhoella::CldrError
+      # twitter_cldr served locales missing from its resources out of its
+      # English fallback data; rhoella fails loudly instead, so resolve
+      # that fallback here to keep the long-standing behaviour.
+      Rhoella.spellout(num.to_i, locale: "en")
     end
 
     def roman(num)
@@ -239,18 +245,20 @@ module IsoDoc
       @lang == "ja" ? :japanese : :gregorian
     end
 
-    def twitter_cldr_lang
+    # The rhoella-cldr package keys its locale data by CLDR locale id;
+    # map the lang/script pair onto the identifiers the package bakes
+    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant" — twitter_cldr served
+    # these as zh-cn/zh-tw).
+    def rhoella_lang
       case [@lang, @script]
-      when ["zh", "Hans"] then :"zh-cn"
-      when ["zh", "Hant"] then :"zh-tw"
-      else @lang.to_sym
+      when ["zh", "Hans"] then "zh"
+      when ["zh", "Hant"] then "zh-Hant"
+      else @lang
       end
     end
 
-    def twitter_cldr_calendar
-      TwitterCldr::Shared::Calendar.new(twitter_cldr_lang)
-    rescue StandardError
-      TwitterCldr::Shared::Calendar.new(:en)
+    def rhoella_calendar
+      Rhoella.calendar_symbols(rhoella_lang) || Rhoella.calendar_symbols("en")
     end
   end
 end

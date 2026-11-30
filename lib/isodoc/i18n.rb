@@ -1,5 +1,5 @@
 require "htmlentities"
-require "twitter_cldr"
+require "rhoella"
 require_relative "i18n-yaml"
 require_relative "date"
 require_relative "l10n"
@@ -18,7 +18,7 @@ module IsoDoc
       @script = script
       @locale = locale
       @cal = calendar_data
-      @cal_en = TwitterCldr::Shared::Calendar.new(:en)
+      @cal_en = Rhoella.calendar_symbols("en")
       @c = HTMLEntities.new
       init_labels(i18nyaml, i18nhash)
       liquid_init
@@ -31,10 +31,12 @@ module IsoDoc
       ::Liquid::Environment.default.register_filter(::IsoDoc::I18n::Liquid)
     end
 
+    # The gregorian calendar symbol tables (months, days, dayPeriods in
+    # their CLDR keys) for this instance's locale, falling back to
+    # English data when the sealed rhoella-cldr package does not carry
+    # the locale — the same fallback law twitter_cldr applied.
     def calendar_data
-      TwitterCldr::Shared::Calendar.new(tw_cldr_lang)
-    rescue StandardError
-      TwitterCldr::Shared::Calendar.new(:en)
+      Rhoella.calendar_symbols(cldr_lang) || Rhoella.calendar_symbols("en")
     end
 
     def init_labels(i18nyaml, i18nhash)
@@ -86,21 +88,28 @@ module IsoDoc
       end
     end
 
-    # ord class is either SpelloutRules or OrdinalRules
+    # ord class is either SpelloutRules or OrdinalRules; the label
+    # dictionaries name the CLDR RBNF ruleset to render through. The
+    # ruleset names are passed to rhoella unchanged — its baked rbnf
+    # artifacts carry the full SpelloutRules/OrdinalRules groups under
+    # the same CLDR names twitter_cldr served (owner directive
+    # 2026-11-30; rhoella/rhoella#24, metanorma/isodoc#949).
     def inflect_ordinal(num, term, ord_class)
       lbl = if @labels["ordinal_keys"].nil? || @labels["ordinal_keys"].empty?
               @labels[ord_class]
             else @labels[ord_class][ordinal_key(term)]
             end
-      tw_cldr_localize(num).to_rbnf_s(ord_class, lbl)
-    rescue StandardError
-      num.localize(@lang.to_sym).to_rbnf_s(ord_class, lbl)
+      rhoella_ordinal(num, lbl, ord_class)
+    rescue Rhoella::CldrError
+      # twitter_cldr served locales missing from its resources out of its
+      # English fallback data; rhoella fails loudly instead, so resolve
+      # that fallback here to keep the long-standing behaviour.
+      rhoella_ordinal(num, lbl, ord_class, "en")
     end
 
-    def tw_cldr_localize(num)
-      num.localize(tw_cldr_lang)
-    rescue StandardError
-      num.localize(:en)
+    def rhoella_ordinal(num, lbl, ord_class, lang = cldr_lang)
+      fn = ord_class == "OrdinalRules" ? :ordinal : :spellout
+      Rhoella.public_send(fn, num, locale: lang, ruleset: lbl)
     end
 
     INFLECTIONS = {
@@ -121,10 +130,14 @@ module IsoDoc
       end.join(".")
     end
 
-    def tw_cldr_lang
-      if @lang == "zh" && @script == "Hans" then :"zh-cn"
-      elsif @lang == "zh" && @script == "Hant" then :"zh-tw"
-      else @lang.to_sym
+    # The rhoella-cldr package keys the locale data by CLDR locale id;
+    # map the lang/script pair onto the identifiers the package bakes
+    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant" — twitter_cldr served
+    # these as zh-cn/zh-tw).
+    def cldr_lang
+      if @lang == "zh" && @script == "Hans" then "zh"
+      elsif @lang == "zh" && @script == "Hant" then "zh-Hant"
+      else @lang
       end
     end
 

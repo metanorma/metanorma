@@ -27,8 +27,12 @@ Gem::Specification.new do |spec|
   spec.add_dependency "japanese_calendar"
   spec.add_dependency "liquid", "~> 5"
   spec.add_dependency "metanorma-utils", "~> 2.0" # contenthash (2.0.0+) required by isodoc 3.7.23+
+  # rhoella-cldr is the sealed CLDR data package rhoella reads; both are
+  # declared because the ordinal/calendar paths address the package
+  # directly (twitter_cldr retirement, metanorma/isodoc#949)
+  spec.add_dependency "rhoella", "~> 0.1"
+  spec.add_dependency "rhoella-cldr", "~> 0.1"
   spec.add_dependency "roman-numerals"
-  spec.add_dependency "twitter_cldr"
 
   spec.add_development_dependency "debug"
   spec.add_development_dependency "canon", "~> 0.3"
