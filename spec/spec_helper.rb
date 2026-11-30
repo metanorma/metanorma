@@ -22,15 +22,6 @@ require_relative "support/uuid_mock"
 
 Canon::Config.instance.profile = :metanorma
 
-def stale_iso_twitter_cldr_require?(error)
-  return false unless error.is_a?(LoadError) &&
-    error.message == "cannot load such file -- twitter_cldr"
-
-  error.backtrace_locations&.any? do |location|
-    location.path.end_with?("/metanorma/iso/front_id.rb")
-  end
-end
-
 RSpec.configure do |config|
   # TRUNCATION-PROBE (metanorma#706): no-op unless MN_TRUNCATION_PROBE=1.
   Metanorma::TruncationProbe.configure_rspec(config)
@@ -58,27 +49,6 @@ RSpec.configure do |config|
   end
 
   config.include RSpecCommand
-
-  # Keep the flavor loader's fatal exit from ending the entire spec run.
-  config.before do
-    allow(Metanorma::Core::FlavorLoader)
-      .to receive(:write_flavor_error_log)
-      .and_wrap_original do |original, error, gem|
-        raise error if stale_iso_twitter_cldr_require?(error)
-
-        original.call(error, gem)
-      end
-  end
-
-  config.after do |example|
-    error = example.exception
-    if stale_iso_twitter_cldr_require?(error)
-      pending "needs metanorma-iso fix: front_id.rb requires unused " \
-              "twitter_cldr (load error); see " \
-              "https://github.com/metanorma/metanorma-iso/pull/1933"
-      example.display_exception = error
-    end
-  end
 
   # Fontist's install/location work is the dominant cost of most specs that
   # exercise Compile or the Collection renderer, and is irrelevant to all

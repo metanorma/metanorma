@@ -137,8 +137,6 @@ RSpec.describe Metanorma::Compile do
     end
 
   it "overrides asciidoc options in icc" do
-    require "metanorma-iso"
-
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
                                      type: :icc,
@@ -150,8 +148,6 @@ RSpec.describe Metanorma::Compile do
   end
 
   context "fontist integration", :fontist do
-    attr_reader :iso_load_error
-
   before(:all) do
     require "metanorma-iso"
     iso = Metanorma::Registry.instance.find_processor(:iso)
@@ -159,15 +155,7 @@ RSpec.describe Metanorma::Compile do
       confirmation: "yes",
       no_progress: true,
     )
-  rescue LoadError => e
-    raise unless stale_iso_twitter_cldr_require?(e)
-
-    @iso_load_error = e
   end
-
-    before do
-      raise iso_load_error if iso_load_error
-    end
 
   it "fontist_install called" do
     mock_pdf
@@ -885,8 +873,6 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "allow mapping of virtual flavors to implemented flavors" do
-    require "metanorma-iso"
-
     registry_instance = Metanorma::Registry.instance
     allow(registry_instance).to receive(:alias).and_return(nil)
     allow(registry_instance).to receive(:alias)
@@ -902,8 +888,6 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "allow mapping of tastes to implemented flavors" do
-    require "metanorma-iso"
-
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
                                      type: "oiml",

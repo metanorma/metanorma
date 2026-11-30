@@ -41,8 +41,6 @@ RSpec.describe "collection base-dir directive" do
   end
 
   it "keeps the working-directory jail when the directive is absent" do
-    require "metanorma-iso"
-
     Dir.mktmpdir do |tmp|
       coll = File.join(tmp, "collection")
       FileUtils.cp_r(FIXTURE, coll)

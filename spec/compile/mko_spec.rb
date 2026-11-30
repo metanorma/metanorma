@@ -4,8 +4,6 @@ require "tmpdir"
 
 RSpec.describe "mko output format" do
   it "exports an MKO bundle via the compile pipeline" do
-    require "metanorma-iso"
-
     skip "metanorma-document not in the bundle" unless begin
       require "metanorma/document"
       true

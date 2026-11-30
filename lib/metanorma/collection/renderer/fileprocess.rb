@@ -3,13 +3,6 @@
 require "isodoc"
 require "metanorma-utils"
 require "concurrent-ruby"
-# eprun sets its active Unicode version as a
-# thread-local at require time, on whichever thread first loads it. Load it
-# here, before the member pool starts, so that require happens once on the
-# main thread and the pool workers can then set their own thread-local
-# (initialise_pool_thread) instead of racing over who first requires the
-# gem mid-render.
-require "eprun"
 require_relative "fileparse"
 require_relative "filelocation"
 require_relative "../artifact_store"
@@ -235,7 +228,6 @@ module Metanorma
       # its worker thread down or abort the pool, so the remaining members
       # still render and the run reports all failures (#586).
       def render_member(index, ident, internal_refs)
-        initialise_pool_thread
         file, fname = @files.targetfile_id(ident, read: true)
         @preserve_unresolved && member_stored?(ident, file) and return
         warn "\n\n\n\n\nProcess #{fname}: #{DateTime.now.strftime('%H:%M:%S')}"
@@ -279,19 +271,6 @@ module Metanorma
                                         "#{collection_filename}.xml")
         File.write(collection_xml_path, collection_xml, encoding: "UTF-8")
         collection_xml_path
-      end
-
-      # Re-establish the per-thread gem defaults a fresh worker thread
-      # lacks. eprun keeps the active Unicode version in a thread-local
-      # that require time sets only on the loading thread (eprun.rb's
-      # `Eprun.current_version = Eprun::UcdVersion.latest`); on any other
-      # thread it reads nil and isodoc's index collation crashes with
-      # NoMethodError inside Eprun::UcdVersion.get. The gem itself is
-      # required up front (see the require block above), so every worker
-      # starts its job by giving its thread the same latest version the
-      # loading thread received.
-      def initialise_pool_thread
-        Eprun.current_version ||= Eprun::UcdVersion.latest
       end
 
       # Persist an isolated member's stub-bearing Semantic XML and its anchor
