@@ -12,7 +12,7 @@ module Metanorma
       BOOLEAN_VALUES = [true, false].freeze
 
       # Explicit composition: defaults belong to the selected parent, never to
-      # an unregistered flavor fallback. Child logo maps replace parent maps.
+      # an unregistered flavor fallback. Child logo collections replace the parent's.
       attribute :extends, :string
 
       # --- Primary palette ---
