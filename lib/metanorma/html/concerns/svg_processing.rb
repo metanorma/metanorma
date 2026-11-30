@@ -22,7 +22,9 @@ module Metanorma
                 else
                   svg.sub(/(<svg\b)/, "\\1 height=\"#{height}\"")
                 end
-          svg.sub(/(<svg[^>]*?)\swidth="[^"]*"/, '\1')
+          # Scoped to the opening tag so the quantifier cannot nest and
+          # blow up polynomially on hostile input (CodeQL poly-regex).
+          svg.sub(/<svg\b[^>]*/) { |tag| tag.sub(/\swidth="[^"]*"/, "") }
         rescue StandardError
           nil
         end
