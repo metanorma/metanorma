@@ -564,7 +564,6 @@ RSpec.describe Metanorma::Collection do
   end
 
   it "deals with footnotes and annotations in section split" do
-    RSpec.current_example.metadata[:require_working_iso] = true
     require "metanorma-iso"
 
     mock_uuid_increment
