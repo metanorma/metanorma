@@ -17,7 +17,8 @@ module Metanorma
         # in this renderer are Nokogiri-native (fileparse parses them
         # with it), so the facade is pinned to that engine at this
         # boundary; the pin disappears when #747 migrates the lane.
-        newbib = Moxml.parse(hidden_bibitem_xml(docid), adapter: :nokogiri).root
+        newbib = Moxml.parse(hidden_bibitem_xml(docid), adapter: :nokogiri)
+          .root
         newbib["id"] = bib["id"]
         bib["anchor"] and newbib["anchor"] = bib["anchor"]
         newbib
