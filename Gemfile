@@ -35,3 +35,10 @@ gem "svg_conform", "~> 0.2.6" # 0.2.6 ships the corrected metadata
 # process's global XML adapter, so UnitsML -> MathML keeps the host
 # lane's namespace declarations (the 1.2.3/1.2.4 pin reason).
 gem "ogc-gml", ">= 1.2.5"
+
+# >= 0.8.195: the namespace collector's merge-once optimization keyed
+# on member class, dropping a nested model's namespace declaration when
+# a value-divergent sibling shared the parent - the UnitsML <math>
+# xmlns loss on the leptris lane (lutaml/lutaml-model#1268, fixed
+# #1269).
+gem "lutaml-model", ">= 0.8.195"
