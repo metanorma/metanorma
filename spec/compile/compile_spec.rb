@@ -148,6 +148,8 @@ RSpec.describe Metanorma::Compile do
   end
 
   context "fontist integration", :fontist do
+    attr_reader :iso_load_error
+
   before(:all) do
     require "metanorma-iso"
     iso = Metanorma::Registry.instance.find_processor(:iso)
@@ -155,6 +157,14 @@ RSpec.describe Metanorma::Compile do
       confirmation: "yes",
       no_progress: true,
     )
+  rescue LoadError => e
+    raise unless stale_iso_twitter_cldr_require?(e)
+
+    @iso_load_error = e
+  end
+
+  before do
+    raise iso_load_error if iso_load_error
   end
 
   it "fontist_install called" do
