@@ -67,5 +67,29 @@ RSpec.describe Metanorma::Collection::XrefProcess do
         expect(entry["type"]).to eq("internal")
       end
     end
+
+    it "keeps per-document memoization from leaking across documents" do
+      xml_a = document_with_bibliography(<<~XML)
+        <bibliography>
+          <references normative="true">
+            <bibitem id="bib_a" type="internal">
+              <docidentifier type="repository">iso-10303/ref_a</docidentifier>
+            </bibitem>
+          </references>
+        </bibliography>
+      XML
+      xml_b = document_with_bibliography("<bibliography/>")
+      described_class.xref_preprocess(xml_a, IsoNsStub.new)
+      described_class.xref_preprocess(xml_b, IsoNsStub.new)
+
+      hidden_a = hidden_references(xml_a)
+      hidden_b = hidden_references(xml_b)
+      described_class.insert_indirect_biblio(hidden_b, ["summ_bib_a"],
+                                             "summ", xml_b)
+
+      entry = hidden_b.at("//xmlns:bibitem[@id='summ_bib_a']")
+      expect(entry).not_to be_nil
+      expect(entry.at("./xmlns:docidentifier").text).to eq("summ/bib_a")
+    end
   end
 end
