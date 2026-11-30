@@ -47,7 +47,7 @@ RSpec.describe Metanorma::Html::Theme do
       it "rejects an unknown theme, listing the available themes" do
         expect { described_class.load(:nonexistent) }
           .to raise_error(ArgumentError) do |error|
-            expect(error.message).to match(/Unknown HTML theme: nonexistent/)
+            expect(error.message).to include("Unknown HTML theme: nonexistent")
             expect(error.message).to include("available themes:")
             expect(error.message).to include("iso")
             expect(error.message).to include("m3aawg")
@@ -346,7 +346,7 @@ RSpec.describe Metanorma::Html::Theme do
       stub_const("Metanorma::Html::Theme::THEMES_DIR", flat_dir)
       expect { described_class.load(:nonexistent) }
         .to raise_error(ArgumentError) do |error|
-          expect(error.message).to match(/Unknown HTML theme: nonexistent/)
+          expect(error.message).to include("Unknown HTML theme: nonexistent")
           expect(error.message).to match(/available themes:.*\bflatflavor\b/)
         end
     end
