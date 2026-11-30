@@ -3,13 +3,13 @@
 require "isodoc"
 require "metanorma-utils"
 require "concurrent-ruby"
-# eprun (via twitter_cldr, via isodoc) sets its active Unicode version as a
-# thread-local at require time, on whichever thread first loads it. Load it
-# here, before the member pool starts, so that require happens once on the
-# main thread and the pool workers can then set their own thread-local
-# (initialise_pool_thread) instead of racing over who first requires the
-# gem mid-render.
-require "eprun"
+# Older IsoDoc bundles bring in eprun through twitter_cldr. Load it before
+# starting the pool so workers don't race to initialize the gem.
+begin
+  require "eprun"
+rescue LoadError => e
+  raise unless e.path == "eprun"
+end
 require_relative "fileparse"
 require_relative "filelocation"
 require_relative "../artifact_store"
@@ -285,11 +285,11 @@ module Metanorma
       # that require time sets only on the loading thread (eprun.rb's
       # `Eprun.current_version = Eprun::UcdVersion.latest`); on any other
       # thread it reads nil and isodoc's index collation crashes with
-      # NoMethodError inside Eprun::UcdVersion.get. The gem itself is
-      # required up front (see the require block above), so every worker
-      # starts its job by giving its thread the same latest version the
-      # loading thread received.
+      # NoMethodError inside Eprun::UcdVersion.get. Bundles without eprun
+      # don't need this initialization.
       def initialise_pool_thread
+        return unless defined?(Eprun)
+
         Eprun.current_version ||= Eprun::UcdVersion.latest
       end
 
