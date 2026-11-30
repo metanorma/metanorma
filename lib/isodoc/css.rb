@@ -63,11 +63,20 @@ module IsoDoc
 
     # Font names reach font-family declarations through SCSS variables;
     # a raw multi-word name ("Source Sans 3") or a stack ("Arial, sans-serif")
-    # emits unquoted and browsers reject or mis-parse it. Quote unless the
-    # flavor already brings its own quoting.
+    # emits unquoted and browsers reject or mis-parse it. Quote per
+    # comma-separated segment: whole-value wrapping mangles stacks whose
+    # segments carry their own quotes (the string token ends at the first
+    # embedded quote), and generic family keywords must never be quoted.
+    GENERIC_CSS_FAMILIES = /\A(?:inherit|serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-sans-serif|ui-serif|ui-monospace|ui-rounded|math|fangsong)\z/i.freeze
+
     def quote_css_font(value)
-      v = value.to_s.strip
-      v.start_with?("\"", "'") ? v : "\"#{v}\""
+      value.to_s.split(",").map do |segment|
+        s = segment.strip
+        next s if s.empty? || GENERIC_CSS_FAMILIES.match?(s) ||
+                  s.start_with?("\"", "'")
+
+        "\"#{s}\""
+      end.join(", ")
     end
 
     def scss_fontheader(is_html_css)

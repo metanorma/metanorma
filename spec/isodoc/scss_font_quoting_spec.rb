@@ -26,6 +26,22 @@ RSpec.describe IsoDoc::Convert do
         .to include("$bodyfont: 'Arial', sans-serif;")
     end
 
+    it "quotes each segment of a stack whose segments carry their own quotes" do
+      # whole-value wrapping produces font-family: "Lato, "Source Sans
+      # Pro", sans-serif"; the string token ends at the embedded quote
+      klass = described_class.new(
+        bodyfont: "Lato, \"Source Sans Pro\", sans-serif",
+      )
+      expect(klass.scss_fontheader(true))
+        .to include('$bodyfont: "Lato", "Source Sans Pro", sans-serif;')
+    end
+
+    it "quotes a plain stack and leaves generic keywords bare" do
+      klass = described_class.new(bodyfont: "Arial, sans-serif")
+      expect(klass.scss_fontheader(true))
+        .to include('$bodyfont: "Arial", sans-serif;')
+    end
+
     it "compiles to a quoted font-family declaration" do
       require "sassc"
       vars = subject.scss_fontheader(true)
