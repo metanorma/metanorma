@@ -54,15 +54,39 @@ module Metanorma
       end
 
       # Split a raw Asciidoc file into its header and body. The header
-      # is everything up to the first blank line.
+      # spans the doctitle line and the attribute entries that follow
+      # it; Asciidoctor permits blank lines and comments between the
+      # entries, so a split at the first blank line would silently drop
+      # every attribute after it (metanorma-cli#528: "Please specify a
+      # standard type" on the second document of a site generate).
       #
       # @param file [String] raw Asciidoc source.
       # @return [Array<(String, String), (nil, nil)>] +[header, body]+;
       #   +[nil, nil]+ if +file+ does not split.
       def header(file)
-        ret = file.split("\n\n", 2) or return [nil, nil]
-        ret[0] and ret[0] += "\n"
-        [ret[0], ret[1]]
+        file or return [nil, nil]
+        lines = file.split("\n", -1)
+        blank = ->(l) { l.match?(/\A\s*\z/) }
+        attr_like = ->(l) { l.match?(%r{\A//}) || l.match?(/\A:/) }
+        # the header block runs to the first blank line; the block then
+        # extends across each run of (blank line + attribute entries),
+        # so entries separated from the block by blank lines are not
+        # dropped (metanorma-cli#528: "Please specify a standard type"
+        # on the second document of a site generate)
+        idx = lines.index { |l| blank.(l) } || lines.length
+        while blank.(lines[idx].to_s) && attr_like.(lines[idx + 1].to_s)
+          idx += 1
+          while attr_like.(lines[idx].to_s)
+            idx += 1
+            # a `+` continuation marker: the next line belongs to the
+            # attribute value
+            idx += 1 if lines[idx].to_s.match?(/\A\+\s*\z/)
+          end
+        end
+        hdr_end = blank.(lines[idx].to_s) ? idx + 1 : idx
+        hdr = lines[0...hdr_end]
+        hdr.pop while !hdr.empty? && blank.(hdr[-1])
+        [hdr.join("\n") + "\n", lines[hdr_end..].join("\n")]
       end
 
       # Read metanorma-specific attributes from an Asciidoc header.
