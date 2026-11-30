@@ -9,7 +9,21 @@ module Metanorma
     module Flavors
       class << self
         def table
-          @table ||= FlavorRegistry.new
+          @table ||= begin
+            # Pull the metanorma-taste registrations when the table is
+            # first consulted: this gem depends on metanorma-taste, but
+            # the taste's own boot may have run before Core::Flavors
+            # was defined, in which case its register! early-returns.
+            # Without this pull the table stays empty and every taste
+            # fails to resolve ("Please specify a standard type").
+            # Assign the table before the pull: the registration itself
+            # consults it, and re-entering the ||= would recurse.
+            table = FlavorRegistry.new
+            @table = table
+            defined?(Metanorma::Taste::FlavorRegistration) &&
+              Metanorma::Taste::FlavorRegistration.register!
+            @table
+          end
         end
 
         def register(flavor)
