@@ -11,11 +11,12 @@ module Metanorma
   #
   # This singleton class provides a centralized registry for:
   # - Metanorma processors (document format processors)
-  # - Flavor aliases (mapping legacy/alternative names to canonical flavors)
+  # - Flavor aliases registered at runtime (processor short names, tastes)
   # - Taste configurations (via TasteRegister integration)
   #
-  # The registry maintains backward compatibility with legacy flavor names while
-  # integrating with the modern TasteRegister system for dynamic taste management.
+  # Each flavor carries exactly one canonical name; the former
+  # legacy-alias table (csd, m3d, mpfd, csand) is deleted — an unknown
+  # flavor name resolves to nothing rather than to a canonical flavor.
   #
   # @example Basic usage
   #   registry = Metanorma::Registry.instance
@@ -24,7 +25,7 @@ module Metanorma
   #   registry.register(MyProcessor)
   #
   #   # Look up flavor aliases
-  #   registry.alias(:csd)  # => :cc
+  #   registry.alias(:icc)  # => :iso
   #
   #   # Register custom aliases
   #   registry.register_alias(:my_flavor, :iso)
@@ -38,26 +39,22 @@ module Metanorma
 
     attr_reader :processors, :tastes
 
-    # Default legacy aliases for backward compatibility
-    # Maps old flavor names to their canonical equivalents
-    DEFAULT_ALIASES = { csd: :cc, m3d: :m3aawg, mpfd: :mpfa, csand: :csa }.freeze
-
     # Initialize the registry with processors, tastes, and aliases
     #
     # Sets up the registry by:
     # 1. Initializing empty processors hash
     # 2. Connecting to the TasteRegister instance
-    # 3. Initializing custom aliases with defaults
+    # 3. Initializing empty runtime aliases
     def initialize
       @processors = {}
       @tastes = Metanorma::TasteRegister.instance
-      @custom_aliases = DEFAULT_ALIASES.dup
+      @custom_aliases = {}
     end
 
     # Look up the canonical flavor name for a given alias
     #
     # Checks aliases in priority order:
-    # 1. Custom registered aliases (highest priority)
+    # 1. Runtime-registered aliases (processor short names, register_alias)
     # 2. Taste-based aliases from TasteRegister
     # 3. Returns nil if no alias found
     #
@@ -65,7 +62,6 @@ module Metanorma
     # @return [Symbol, nil] The canonical flavor name, or nil if no alias exists
     #
     # @example
-    #   registry.alias(:csd)  # => :cc (from DEFAULT_ALIASES)
     #   registry.alias(:icc)  # => :iso (from taste configuration)
     #   registry.alias(:unknown)  # => nil
     #   registry.alias(nil)  # => nil
@@ -74,7 +70,7 @@ module Metanorma
 
       flavour_sym = flavour.to_sym
 
-      # Check custom aliases first (includes defaults)
+      # Check runtime aliases first
       return @custom_aliases[flavour_sym] if @custom_aliases.key?(flavour_sym)
 
       # Then check taste aliases
