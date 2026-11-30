@@ -14,6 +14,7 @@ gem "metanorma-standoc", "~> 3.5.7"
 gem "metanorma-plugin-lutaml", github: "metanorma/metanorma-plugin-lutaml", branch: "main"
 
 gem "metanorma-document", "~> 0.5.15" # SvgmapElement and the base component tree
+gem "kaleidl", "~> 0.1" # LADL label-style profile engine (metanorma-document#215 item 5)
 
 # canonical line: relaton 3 finals over the α engine line
 gem "relaton", "~> 3.1.8"
