@@ -86,7 +86,10 @@ module Metanorma
         hdr_end = blank.(lines[idx].to_s) ? idx + 1 : idx
         hdr = lines[0...hdr_end]
         hdr.pop while !hdr.empty? && blank.(hdr[-1])
-        [hdr.join("\n") + "\n", lines[hdr_end..].join("\n")]
+        # hdr_end can pass the last index (an attribute entry ending the
+        # file without a trailing newline walks idx to lines.length);
+        # past-the-end slicing returns nil, not [].
+        [hdr.join("\n") + "\n", lines[hdr_end..].to_a.join("\n")]
       end
 
       # Read metanorma-specific attributes from an Asciidoc header.
