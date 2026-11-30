@@ -89,6 +89,42 @@ RSpec.describe Metanorma::Compile do
     expect(clause_titles(doc)).to include("Scope", "General")
   end
 
+  describe "JSON compatibility with Mirror" do
+    let(:input) { File.join(out, "generic.adoc") }
+
+    before do
+      File.write(input, <<~ADOC)
+        = Sample
+        :docnumber: 1
+        :novalid:
+        :no-isobib:
+
+        == Scope
+
+        This document covers JSON export.
+      ADOC
+      described_class.new.compile(
+        input,
+        type: :generic,
+        extension_keys: %i[xml json],
+      )
+    end
+
+    def mirror_json
+      guide = Metanorma::Mirror::Output::Pipeline
+        .new(xml_path: File.join(out, "generic.xml"), flavor: "generic").process
+      Metanorma::Mirror::Serialization::JsonSerializer
+        .serialize_pretty(guide.content)
+    end
+
+    it "exports the same JSON as Mirror for a real Generic document",
+       :aggregate_failures do
+      json = File.read(File.join(out, "generic.json"))
+      expect(json).to eq(mirror_json)
+      expect(clause_titles(JSON.parse(json))).to include("Scope")
+    end
+  end
+
   it "reports a model Mirror cannot serialize instead of writing null" do
     require "metanorma/mirror"
     pipeline = instance_double(Metanorma::Mirror::Output::Pipeline,
