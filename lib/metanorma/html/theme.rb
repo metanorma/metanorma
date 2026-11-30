@@ -175,7 +175,7 @@ module Metanorma
           return from_config(path, dir, chain + [name])
         end
         raise ArgumentError,
-              "Unknown HTML theme: #{name} (available themes: "                \
+              "Unknown HTML theme: #{name} (available themes: " \
               "#{available_theme_names.join(', ')})"
       end
 
