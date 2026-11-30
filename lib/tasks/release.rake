@@ -6,11 +6,12 @@ require "tsort"
 namespace :release do
   desc "Print family gems in dependency-first order (optional lockfile path)"
   task :order, [:lockfile] do |_task, args|
-    lock = if args[:lockfile]
-             Bundler::LockfileParser.new(File.read(args[:lockfile]))
-           else
-             Bundler.locked_gems
-           end
+    lock = Bundler.locked_gems unless args[:lockfile]
+    # bundle exec can write the lockfile after caching its absence.
+    path = args[:lockfile] || Bundler.default_lockfile unless lock
+    if path && (args[:lockfile] || File.file?(path))
+      lock = Bundler::LockfileParser.new(File.read(path))
+    end
     raise ArgumentError, "No resolved bundle lockfile found" unless lock
 
     specs = lock.specs.select do |spec|

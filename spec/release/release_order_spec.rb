@@ -41,6 +41,13 @@ RSpec.describe "release:order" do # rubocop:disable RSpec/DescribeClass
     expect { task.invoke }.to output(expected_order).to_stdout
   end
 
+  it "reads the newly written lockfile when Bundler cached no lock data" do
+    allow(Bundler).to receive_messages(locked_gems: nil,
+                                       default_lockfile: Pathname.new(fixture))
+
+    expect { task.invoke }.to output(expected_order).to_stdout
+  end
+
   context "with a dependency cycle" do
     let(:cycle_lock) do
       File.read(fixture).sub(/^    lutaml-model \([^)]+\)$/) do |line|
