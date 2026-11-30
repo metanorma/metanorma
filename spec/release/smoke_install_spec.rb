@@ -61,7 +61,7 @@ RSpec.describe SmokeInstall do
     compiles = %w[iso iec oiml iala wmo].map do |flavor|
       %W[compile -t #{flavor} -x xml,html]
     end
-    [%w[gem --norc install metanorma-cli], %w[metanorma --version], *compiles]
+    [%w[gem install --norc metanorma-cli], %w[metanorma --version], *compiles]
   end
 
   def run_with_fake_install(failure = "", *arguments)
@@ -87,7 +87,7 @@ RSpec.describe SmokeInstall do
     output, _, status = invoke("--dry-run", "--gem", "custom-cli",
                                "--version", "1.19.0.rc1", "--pre")
     expect(status).to be_success
-    expect(output).to include("install custom-cli",
+    expect(output).to include("install --norc custom-cli",
                               "--version 1.19.0.rc1 --pre")
   end
 

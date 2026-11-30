@@ -90,7 +90,7 @@ class SmokeInstall
 
   def install(home)
     puts "GEM_HOME=#{home} GEM_PATH=#{home}"
-    step("gem install", "gem", "--norc", "install", @gem,
+    step("gem install", "gem", "install", "--norc", @gem,
          "--no-document", "--no-user-install", "--clear-sources",
          "--source", "https://rubygems.org", *@install_options)
   end
