@@ -3,7 +3,7 @@
 require "isodoc"
 require "metanorma-utils"
 require "concurrent-ruby"
-# eprun (via twitter_cldr, via isodoc) sets its active Unicode version as a
+# eprun sets its active Unicode version as a
 # thread-local at require time, on whichever thread first loads it. Load it
 # here, before the member pool starts, so that require happens once on the
 # main thread and the pool workers can then set their own thread-local
@@ -434,9 +434,10 @@ module Metanorma
       end
 
       def prepend_uri(dest, type, url)
-        require "moxml"
-        dest.previous = Moxml.new(:nokogiri)
-          .parse_fragment("<uri type='#{type}'>#{url}</uri>")
+        uri = Nokogiri::XML::Node.new("uri", dest.native.document)
+        uri["type"] = type
+        uri.content = url
+        dest.native.add_previous_sibling(uri)
       end
 
       def update_bibitem_prep(bib, identifier)
