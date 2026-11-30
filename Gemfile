@@ -30,4 +30,8 @@ gem "moxml", github: "lutaml/moxml", branch: "main" # GcBudget (utils#54) + the 
 gem "svg_conform", "~> 0.2.6" # 0.2.6 ships the corrected metadata
 
 
-gem "ogc-gml", "1.2.3"
+# >= 1.2.5: the require-time Lutaml::Model::Config.configure hijack is
+# gone (lutaml/ogc-gml#36) - requiring ogc-gml no longer switches the
+# process's global XML adapter, so UnitsML -> MathML keeps the host
+# lane's namespace declarations (the 1.2.3/1.2.4 pin reason).
+gem "ogc-gml", ">= 1.2.5"
