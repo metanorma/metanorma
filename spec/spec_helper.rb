@@ -71,12 +71,11 @@ RSpec.configure do |config|
   end
 
   config.after do |example|
-    next if example.metadata[:require_working_iso]
-
     error = example.exception
     if stale_iso_twitter_cldr_require?(error)
-      pending "needs metanorma-iso fix (card #282): " \
-              "stale twitter_cldr require in front_id.rb"
+      pending "needs metanorma-iso fix: front_id.rb requires unused " \
+              "twitter_cldr (load error); see " \
+              "https://github.com/metanorma/metanorma-iso/pull/1933"
       example.display_exception = error
     end
   end
