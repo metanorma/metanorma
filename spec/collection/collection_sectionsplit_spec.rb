@@ -16,6 +16,11 @@ OUTPATH = "spec/fixtures/output".freeze
 
 # rubocop:disable Layout/LineLength
 RSpec.describe Metanorma::Collection do
+  it "normalizes embedded image CIDs without losing their extensions" do
+    content = "cid:deadbeef01234567.png cid:abcdef1234567890.emf cid:cover.png"
+    expect(cleanup_id(content)).to eq("cid:_.png cid:_.emf cid:cover.png")
+  end
+
   describe "standalone sectionsplit scratch" do
     let(:compile) { Metanorma::Compile.new }
     let(:input) { "#{INPATH}/test_sectionsplit.xml" }
