@@ -43,7 +43,7 @@ RSpec.describe "release:order" do # rubocop:disable RSpec/DescribeClass
 
   context "with a dependency cycle" do
     let(:cycle_lock) do
-      File.read(fixture).sub(/lutaml-model \(0\.7\.0\)$/) do |line|
+      File.read(fixture).sub(/^    lutaml-model \([^)]+\)$/) do |line|
         "#{line}\n      metanorma"
       end
     end
@@ -56,6 +56,13 @@ RSpec.describe "release:order" do # rubocop:disable RSpec/DescribeClass
     it "reports the cycle" do
       message = /Cycle in release dependencies:.*metanorma/
       expect { task.invoke }.to raise_error(ArgumentError, message)
+    end
+
+    it "adds a dependency from lutaml-model back to metanorma" do
+      lock = Bundler::LockfileParser.new(cycle_lock)
+      lutaml = lock.specs.find { |spec| spec.name == "lutaml-model" }
+
+      expect(lutaml.dependencies.map(&:name)).to include("metanorma")
     end
 
     it "prints no partial list" do
