@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Runner files stay under each checkout's _site.
+# Metanorma uses and updates its normal global caches (Fontist, Relaton, etc.).
+
 require "open3"
 require "yaml"
 require "fileutils"
