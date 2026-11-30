@@ -139,8 +139,9 @@ module Metanorma
       # separator (oiml, iho) and retires on the next asset touch.
       attribute :publishers, :string, collection: true, default: -> { [] }
       attribute :publisher_name, :string
-      attribute :logos, ThemeLogo, collection: true
-      attribute :logo_slots, ThemeLogoSlot, collection: true
+      attribute :logos, ThemeLogo, collection: true, default: -> { [] }
+      attribute :logo_slots, ThemeLogoSlot, collection: true,
+                                            default: -> { [] }
       attribute :doctype_labels, :hash, default: -> { {} }
 
       # --- Document identifier formatting ---
@@ -248,6 +249,9 @@ module Metanorma
         theme
       end
 
+      LOGO_RECORD_KEYS = %w[publisher use style file].freeze
+      LOGO_SLOT_KEYS = %w[slot use style].freeze
+
       def self.validate_config!(config, path)
         raise ArgumentError, "Theme must be a mapping: #{path}" unless config.is_a?(Hash)
 
@@ -257,7 +261,7 @@ module Metanorma
           next if value.nil?
 
           record = definition.type.is_a?(Class) &&
-                   definition.type < Lutaml::Model::Serializable
+            definition.type < Lutaml::Model::Serializable
           valid = if record
                     value.is_a?(Array) && value.all? do |item|
                       item.is_a?(Hash) && item.keys.all?(String) &&
@@ -280,8 +284,9 @@ module Metanorma
       # Record entries are string-keyed string-valued mappings carrying
       # their required dimensions explicitly — nothing implicit.
       def self.validate_logo_records!(config, path)
+        record_keys = LOGO_RECORD_KEYS
         Array(config["logos"]).each do |entry|
-          missing = %w[publisher use style file].select do |key|
+          missing = record_keys.select do |key|
             entry[key].nil? || entry[key].empty?
           end
           next if missing.empty?
@@ -289,8 +294,9 @@ module Metanorma
           raise ArgumentError,
                 "logo record missing #{missing.join(', ')}: #{path}"
         end
+        slot_keys = LOGO_SLOT_KEYS
         Array(config["logo_slots"]).each do |entry|
-          missing = %w[slot use style].select do |key|
+          missing = slot_keys.select do |key|
             entry[key].nil? || entry[key].empty?
           end
           next if missing.empty?

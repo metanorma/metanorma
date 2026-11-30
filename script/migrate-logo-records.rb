@@ -8,6 +8,8 @@ require "yaml"
 
 root = "data/themes"
 
+RETIRED_KEYS = %w[logos_light logos_dark header_logos].freeze
+
 Dir.children(root).sort.each do |e|
   path = File.join(root, e)
   yaml_path = if File.directory?(path)
@@ -20,9 +22,8 @@ Dir.children(root).sort.each do |e|
   text = File.read(yaml_path)
   cfg = YAML.safe_load_file(yaml_path, aliases: false)
 
-  records = []
-  (cfg["logos_light"] || {}).each do |p, f|
-    records << { "publisher" => p, "use" => "cover", "style" => "color-light", "file" => f }
+  records = (cfg["logos_light"] || {}).map do |p, f|
+    { "publisher" => p, "use" => "cover", "style" => "color-light", "file" => f }
   end
   (cfg["logos_dark"] || {}).each do |p, f|
     records << { "publisher" => p, "use" => "cover", "style" => "color-dark", "file" => f }
@@ -31,19 +32,18 @@ Dir.children(root).sort.each do |e|
     records << { "publisher" => p, "use" => "header", "style" => "color-light", "file" => f }
   end
 
-  slots = []
-  records.select { |r| r["use"] == "cover" }.map { |r| r["style"] }.uniq.each do |s|
-    slots << { "slot" => "cover", "use" => "cover", "style" => s }
+  slots = records.select { |r| r["use"] == "cover" }.map { |r| r["style"] }.uniq.map do |s|
+    { "slot" => "cover", "use" => "cover", "style" => s }
   end
   records.select { |r| r["use"] == "header" }.map { |r| r["style"] }.uniq.each do |s|
     slots << { "slot" => "header", "use" => "header", "style" => s }
   end
 
-  had_keys = %w[logos_light logos_dark header_logos].any? do |k|
+  had_keys = RETIRED_KEYS.any? do |k|
     text.match?(/^#{k}:/)
   end
 
-  block = String.new
+  block = +""
   if records.empty?
     if cfg["extends"] && had_keys
       # Explicit child cut: the extending theme replaces the parent's
@@ -69,7 +69,7 @@ Dir.children(root).sort.each do |e|
 
   next if !had_keys && block.empty?
 
-  %w[logos_light logos_dark header_logos].each do |k|
+  RETIRED_KEYS.each do |k|
     text = text.sub(/^#{k}: \{\}\n/, "")
     text = text.sub(/^#{k}:\n(?:[ \t]+.*\n)*/, "")
   end

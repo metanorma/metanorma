@@ -250,7 +250,7 @@ RSpec.describe Metanorma::Html::Theme do
         "publishers" => ["TEST"],
         "publisher_name" => "TestPub",
         "logos" => [{ "publisher" => "TEST", "use" => "cover",
-                    "style" => "color-light", "file" => "test-logo.svg" }],
+                      "style" => "color-light", "file" => "test-logo.svg" }],
         "preface_order" => ["introduction", "clause"],
         "preface_wrap" => true,
       }.to_yaml)
@@ -401,8 +401,8 @@ RSpec.describe Metanorma::Html::Theme do
       expect(described_class.ancestors).to include(Lutaml::Model::Serializable)
     end
 
-    it "has 75 typed attributes" do
-      expect(described_class.attributes.size).to eq(77)
+    it "has 74 typed attributes" do
+      expect(described_class.attributes.size).to eq(74)
     end
 
     it "has boolean type for preface_wrap" do

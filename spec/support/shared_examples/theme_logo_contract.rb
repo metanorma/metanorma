@@ -48,7 +48,7 @@ RSpec.shared_examples "theme logo contract" do
       [record.publisher, record.use, record.style, record.lang]
     end
     expect(keys.uniq.size).to eq(keys.size),
-      "duplicate (publisher x use x style x lang) records: #{keys.tally.select { |_, n| n > 1 }.keys.inspect}"
+                              "duplicate (publisher x use x style x lang) records: #{keys.tally.select { |_, n| n > 1 }.keys.inspect}"
   end
 
   it "has an existing file for every record" do
@@ -57,7 +57,7 @@ RSpec.shared_examples "theme logo contract" do
       path if path.nil? || !File.exist?(path)
     end
     expect(missing).to be_empty,
-      "records reference missing files: #{missing.inspect}"
+                       "records reference missing files: #{missing.inspect}"
   end
 
   it "resolves every logo_slots entry to a record, via its declared fallback when needed" do
@@ -73,14 +73,12 @@ RSpec.shared_examples "theme logo contract" do
       end
     end
     expect(dead.map { |e| [e.slot, e.use, e.style] }).to be_empty,
-      "logo_slots entries resolving to no record: #{dead.map { |e| [e.slot, e.use, e.style] }.inspect}"
+                                                         "logo_slots entries resolving to no record: #{dead.map { |e| [e.slot, e.use, e.style] }.inspect}"
   end
 
   it "follows the filename convention" do
-    violations = records.map(&:file).uniq.reject do |file|
-      file.match?(%r{\A[a-z0-9]+[-_](?:logo|logos)(?:[-_][a-z0-9]+)*\.svg\z})
-    end
+    violations = records.map(&:file).uniq.grep_v(%r{\A[a-z0-9]+[-_](?:logo|logos)(?:[-_][a-z0-9]+)*\.svg\z})
     expect(violations).to be_empty,
-      "filenames outside the <org>-logo[-<qualifier>...].svg convention: #{violations.inspect}"
+                          "filenames outside the <org>-logo[-<qualifier>...].svg convention: #{violations.inspect}"
   end
 end

@@ -187,7 +187,7 @@ RSpec.describe "HTML flavor/taste theme matrix" do
     it "merges explicit values without injecting child defaults or parent logos" do
       with_configs("parent" => { "primary" => "#112233",
                                  "logos" => [{ "publisher" => "Parent", "use" => "cover",
-                                              "style" => "color-light", "file" => "logo.svg" }] },
+                                               "style" => "color-light", "file" => "logo.svg" }] },
                    "child" => { "extends" => "parent", "accent" => "#445566", "logos" => [] }) do
         theme = Metanorma::Html::Theme.load(:child)
         expect(theme.primary).to eq("#112233")

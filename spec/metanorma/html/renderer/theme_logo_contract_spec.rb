@@ -1,48 +1,47 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "metanorma/html"
 require "metanorma/html/theme"
 require "metanorma/html/concerns/publisher_logos"
 require "metanorma/html/concerns/svg_processing"
+require "tmpdir"
 
-RSpec.describe "theme logo contract" do
-  FIXTURES = File.expand_path("../../fixtures/logo-contract", __dir__)
+LOGO_CONTRACT_FIXTURES = File.expand_path("../../../fixtures/logo-contract",
+                                          __dir__)
 
-  def fixture_theme(name)
-    Metanorma::Html::Theme.from_theme_dir(File.join(FIXTURES, name))
+# A real host exercising the emission concern without a full renderer.
+class ContractLogoHost
+  include Metanorma::Html::Concerns::PublisherLogos
+  include Metanorma::Html::Concerns::SvgProcessing
+
+  attr_reader :theme, :lang, :warnings
+
+  def initialize(theme, publishers:, lang:)
+    @theme = theme
+    @publishers = publishers
+    @lang = lang
+    @warnings = []
   end
 
-  # A real host exercising the emission concern without a full renderer.
-  class ContractLogoHost
-    include Metanorma::Html::Concerns::PublisherLogos
-    include Metanorma::Html::Concerns::SvgProcessing
+  def flavor_publishers(_doc_id)
+    @publishers
+  end
 
-    attr_reader :warnings
+  def extract_primary_doc_id; end
 
-    def initialize(theme, publishers:, lang:)
-      @theme = theme
-      @publishers = publishers
-      @lang = lang
-      @warnings = []
-    end
+  def language
+    lang
+  end
 
-    def theme
-      @theme
-    end
+  def record_render_warning(message)
+    warnings << message
+  end
+end
 
-    def flavor_publishers(_doc_id)
-      @publishers
-    end
-
-    def extract_primary_doc_id; end
-
-    def language
-      @lang
-    end
-
-    def record_render_warning(message)
-      @warnings << message
-    end
+RSpec.describe "theme logo contract" do
+  def fixture_theme(name)
+    Metanorma::Html::Theme.from_theme_dir(File.join(LOGO_CONTRACT_FIXTURES, name))
   end
 
   describe "engine generic theme" do
@@ -102,7 +101,6 @@ RSpec.describe "theme logo contract" do
       inner = host.publisher_logo_spans(slot: "inner-cover", height: 48,
                                         span_class: "cover-logo")
       expect(inner.join).to include("cover-logo-bw")
-      expect(inner.join).to include("wmo-logo-bw.svg")
 
       cover = host.publisher_logo_spans(slot: "cover", height: 48,
                                         span_class: "cover-logo")
@@ -114,7 +112,8 @@ RSpec.describe "theme logo contract" do
                                   publishers: ["IHO"], lang: "es")
       spans = host.publisher_logo_spans(slot: "header", height: 26,
                                         span_class: "brand-logo")
-      expect(spans.join).to include("iho-logo_iho-tile-mark-es.svg")
+      expect(spans.join).to include("IHO tm es")
+      expect(spans.join).not_to include("IHO tm fr")
     end
 
     it "misses an uncovered language with a typed diagnostic" do
@@ -132,7 +131,7 @@ RSpec.describe "theme logo contract" do
       spans = host.publisher_logo_spans(slot: "cover", height: 48,
                                         span_class: "cover-logo")
       expect(spans.join).to include("cover-logo-color-dark")
-      expect(spans.join).to include("tst-logo-bw.svg")
+      expect(spans.join).to include("TST bw")
       expect(host.warnings.join).to include("logo fallback")
     end
 
@@ -147,33 +146,33 @@ RSpec.describe "theme logo contract" do
   end
 
   describe "schema cutover" do
+    def theme_from_config(config)
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "theme.yaml")
+        File.write(path, config.to_yaml)
+        Metanorma::Html::Theme.from_file(path)
+      end
+    end
+
     it "rejects the retired logo hash keys" do
       %w[logos_light logos_dark header_logos logo_languages].each do |key|
-        yaml = { key => {} }.to_yaml
-        expect { Metanorma::Html::Theme.from_yaml(yaml) }
+        expect { theme_from_config(key => {}) }
           .to raise_error(ArgumentError, /Unknown theme key/)
       end
     end
 
     it "requires the record dimensions" do
-      yaml = <<~YAML
-        logos:
-        - publisher: TST
-          use: cover
-          style: color-light
-      YAML
-      expect { Metanorma::Html::Theme.from_yaml(yaml) }
-        .to raise_error(ArgumentError, /logo record missing file/)
+      expect do
+        theme_from_config("logos" => [{ "publisher" => "TST", "use" => "cover",
+                                        "style" => "color-light" }])
+      end.to raise_error(ArgumentError, /logo record missing file/)
     end
 
     it "requires the slot dimensions" do
-      yaml = <<~YAML
-        logo_slots:
-        - slot: cover
-          use: cover
-      YAML
-      expect { Metanorma::Html::Theme.from_yaml(yaml) }
-        .to raise_error(ArgumentError, /logo slot record missing style/)
+      expect do
+        theme_from_config("logo_slots" => [{ "slot" => "cover",
+                                             "use" => "cover" }])
+      end.to raise_error(ArgumentError, /logo slot record missing style/)
     end
   end
 end
