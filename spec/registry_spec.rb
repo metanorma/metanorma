@@ -45,4 +45,13 @@ RSpec.describe Metanorma::Registry do
     registry = Metanorma::Registry.instance
     expect { registry.register(Metanorma) }.to raise_error(Error)
   end
+
+  it "resolves no legacy flavor names: each flavor has one name" do
+    registry = Metanorma::Registry.instance
+    %i[csd m3d mpfd csand].each do |legacy|
+      expect(registry.alias(legacy)).to be_nil
+    end
+    expect(registry.alias(:unknown_flavor)).to be_nil
+    expect(registry.alias(nil)).to be_nil
+  end
 end
