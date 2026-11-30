@@ -35,9 +35,8 @@ RSpec.describe "Config-driven flavor metadata" do
       expect(renderer.theme.publisher_name).to eq("ISO")
     end
 
-    it "resolves logo map from theme config" do
-      expect(renderer.theme.logos).to be_a(Hash)
-      expect(renderer.theme.logos["ISO"]).to eq("iso-logo.svg")
+    it "resolves logo records from theme config" do
+      expect(renderer.theme.logos.map(&:publisher)).to include("ISO")
     end
   end
 
@@ -53,9 +52,9 @@ RSpec.describe "Config-driven flavor metadata" do
     end
   end
 
-  describe "publisher_logo_map" do
-    it "returns logos from theme config" do
-      expect(renderer.publisher_logo_map).to be_a(Hash)
+  describe "publisher logo records" do
+    it "returns records from theme config" do
+      expect(renderer.theme.logos).to all(be_a(Metanorma::Html::ThemeLogo))
     end
   end
 

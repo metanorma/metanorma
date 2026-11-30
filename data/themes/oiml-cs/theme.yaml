@@ -2,9 +2,15 @@ extends: oiml
 publishers:
 - OIML-CS
 publisher_name: OIML Certification System
-logos_light:
-  OIML-CS: oiml-logo-cs-light.svg
-logos_dark: {}
+logos:
+- publisher: OIML-CS
+  use: cover
+  style: color-light
+  file: oiml-logo-cs-light.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 cover_template: cover.html.liquid
 intro_template: intro.html.liquid
 boilerplate_placement: intro

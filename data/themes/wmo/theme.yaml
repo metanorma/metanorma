@@ -2,13 +2,24 @@ extends: iho
 publishers:
 - WMO
 publisher_name: World Meteorological Organization
-logos_light:
-  WMO: logo-wmo.svg
+logos:
+- publisher: WMO
+  use: cover
+  style: color-light
+  file: logo-wmo.svg
 # Header bar uses the compact emblem mark; the full lockup stays on
 # print/cover surfaces.
-header_logos:
-  WMO: logo-wmo-emblem.svg
-logos_dark: {}
+- publisher: WMO
+  use: header
+  style: color-light
+  file: logo-wmo-emblem.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
+- slot: header
+  use: header
+  style: color-light
 cover_template: cover.html.liquid
 intro_template: intro.html.liquid
 boilerplate_placement: intro

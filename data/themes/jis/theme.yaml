@@ -2,8 +2,7 @@ extends: iso
 publishers:
 - 日本産業規格
 publisher_name: 日本産業規格
-logos_light: {}
-logos_dark: {}
+logos: []
 primary: '#000000'
 accent: '#000000'
 gradient: 'linear-gradient(135deg, #000000, #000000)'

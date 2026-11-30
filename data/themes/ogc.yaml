@@ -40,8 +40,15 @@ extra_css: |
 publishers:
   - "OGC"
 publisher_name: "OGC"
-logos_light:
-  "OGC": "ogc-logo.svg"
+logos:
+- publisher: OGC
+  use: cover
+  style: color-light
+  file: ogc-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 
 # Section ordering
 preface_order:

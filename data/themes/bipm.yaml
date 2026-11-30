@@ -46,8 +46,15 @@ doc_id_strip_prefix: "BIPM"
 publishers:
   - "BIPM"
 publisher_name: "BIPM"
-logos_light:
-  "BIPM": "bipm-logo.svg"
+logos:
+- publisher: BIPM
+  use: cover
+  style: color-light
+  file: bipm-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 
 # Section ordering
 preface_order:

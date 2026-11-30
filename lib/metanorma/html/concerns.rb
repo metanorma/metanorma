@@ -11,6 +11,7 @@ module Metanorma
                "metanorma/html/concerns/metadata_extraction"
       autoload :PresentationValidation,
                "metanorma/html/concerns/presentation_validation"
+      autoload :PublisherLogos, "metanorma/html/concerns/publisher_logos"
       autoload :SvgProcessing, "metanorma/html/concerns/svg_processing"
       autoload :TextExtraction, "metanorma/html/concerns/text_extraction"
       autoload :TocRegistry, "metanorma/html/concerns/toc_registry"

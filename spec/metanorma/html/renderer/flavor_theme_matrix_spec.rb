@@ -144,7 +144,7 @@ RSpec.describe "HTML flavor/taste theme matrix" do
           template = theme.public_send(slot)
           expect(File.file?(theme.resolve_template(template))).to be(true) if template
         end
-        (theme.logos_light.values + theme.logos_dark.values).each do |asset|
+        theme.logos.map(&:file).each do |asset|
           local = theme.resolve_asset(asset)
           shared = File.join(Metanorma::Html::BaseRenderer::LOGO_DIR, asset)
           expect(File.file?(local || shared)).to be(true), "#{name}: missing #{asset}"
@@ -185,12 +185,14 @@ RSpec.describe "HTML flavor/taste theme matrix" do
     end
 
     it "merges explicit values without injecting child defaults or parent logos" do
-      with_configs("parent" => { "primary" => "#112233", "logos_light" => { "Parent" => "logo.svg" } },
-                   "child" => { "extends" => "parent", "accent" => "#445566", "logos_light" => {} }) do
+      with_configs("parent" => { "primary" => "#112233",
+                                 "logos" => [{ "publisher" => "Parent", "use" => "cover",
+                                              "style" => "color-light", "file" => "logo.svg" }] },
+                   "child" => { "extends" => "parent", "accent" => "#445566", "logos" => [] }) do
         theme = Metanorma::Html::Theme.load(:child)
         expect(theme.primary).to eq("#112233")
         expect(theme.accent).to eq("#445566")
-        expect(theme.logos_light).to eq({})
+        expect(theme.logos).to eq([])
       end
     end
 
@@ -226,7 +228,7 @@ RSpec.describe "HTML flavor/taste theme matrix" do
     end
   end
 
-  describe "header_logos" do
+  describe "header slot" do
     it "renders the header brand with the theme's compact header emblem" do
       Dir.mktmpdir do |dir|
         %w[templates assets].each do |sub|
@@ -234,8 +236,16 @@ RSpec.describe "HTML flavor/taste theme matrix" do
         end
         File.write(File.join(dir, "theme.yaml"), {
           "publishers" => ["TEST"],
-          "logos_light" => { "TEST" => "test-lockup.svg" },
-          "header_logos" => { "TEST" => "test-emblem.svg" },
+          "logos" => [
+            { "publisher" => "TEST", "use" => "cover", "style" => "color-light",
+              "file" => "test-lockup.svg" },
+            { "publisher" => "TEST", "use" => "header", "style" => "color-light",
+              "file" => "test-emblem.svg" },
+          ],
+          "logo_slots" => [
+            { "slot" => "cover", "use" => "cover", "style" => "color-light" },
+            { "slot" => "header", "use" => "header", "style" => "color-light" },
+          ],
         }.to_yaml)
         File.write(File.join(dir, "assets", "test-lockup.svg"),
                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle r="4"/></svg>')

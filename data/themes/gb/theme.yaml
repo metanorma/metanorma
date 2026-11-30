@@ -2,8 +2,7 @@ extends: generic
 publishers:
 - 中华人民共和国国家标准
 publisher_name: 中华人民共和国国家标准
-logos_light: {}
-logos_dark: {}
+logos: []
 primary: '#000000'
 accent: '#000000'
 gradient: 'linear-gradient(135deg, #000000, #000000)'

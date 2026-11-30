@@ -1,8 +1,36 @@
 publishers:
 - Generic
 publisher_name: Generic
-logos_light: {}
-logos_dark: {}
+logos:
+- publisher: Generic
+  use: cover
+  style: color-light
+  file: generic-logo.svg
+- publisher: Generic
+  use: cover
+  style: color-dark
+  file: generic-logo-dark.svg
+- publisher: Generic
+  use: header
+  style: color-light
+  file: generic-logo.svg
+- publisher: Generic
+  use: header
+  style: color-dark
+  file: generic-logo-dark.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
+- slot: cover
+  use: cover
+  style: color-dark
+- slot: header
+  use: header
+  style: color-light
+- slot: header
+  use: header
+  style: color-dark
 primary: '#1661AD'
 accent: '#1661AD'
 gradient: 'linear-gradient(135deg, #1661AD, #1661AD)'

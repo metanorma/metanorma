@@ -31,8 +31,15 @@ cover_separator_color: "rgba(14,153,213,0.25)"
 publishers:
   - "ITU"
 publisher_name: "ITU"
-logos_light:
-  "ITU": "itu-logo.svg"
+logos:
+- publisher: ITU
+  use: cover
+  style: color-light
+  file: itu-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 
 # Section ordering
 preface_order:

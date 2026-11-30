@@ -19,7 +19,11 @@ gem "kaleidl", github: "kaleidl/kaleidl", branch: "main"
 gem "metanorma-cc"
 gem "metanorma-core", "~> 0.2.7" # published flavor/taste table (metanorma-core#18)
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
-gem "metanorma-iso", github: "metanorma/metanorma-iso", branch: "main"
+# TEMPORARY pin: the logo records schema wave — the iso theme yamls and
+# the cover renderer cutover (metanorma-iso coordinated PR) live on that
+# branch; flip to main once it merges.
+gem "metanorma-iso", github: "metanorma/metanorma-iso",
+                     branch: "feat/theme-logo-records"
 gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
 gem "metanorma-mirror", "~> 1.0", github: "metanorma/metanorma-mirror", branch: "main"
 gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"

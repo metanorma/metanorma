@@ -2,9 +2,15 @@ extends: iso
 publishers:
 - OIML
 publisher_name: International Organization of Legal Metrology
-logos_light:
-  OIML: oiml-logo_icon-light.svg
-logos_dark: {}
+logos:
+- publisher: OIML
+  use: cover
+  style: color-light
+  file: oiml-logo_icon-light.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 cover_template: cover.html.liquid
 intro_template: intro.html.liquid
 boilerplate_placement: intro

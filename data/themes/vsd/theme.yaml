@@ -2,8 +2,7 @@ extends: generic
 publishers:
 - Vita Green
 publisher_name: Vita Green
-logos_light: {}
-logos_dark: {}
+logos: []
 primary: '#007864'
 accent: '#007864'
 gradient: 'linear-gradient(135deg, #007864, #007864)'

@@ -20,6 +20,8 @@ module Metanorma
     autoload :RendererDelegation, "metanorma/html/renderer_delegation"
     autoload :Renderers, "metanorma/html/renderers"
     autoload :Theme, "metanorma/html/theme"
+    autoload :ThemeLogo, "metanorma/html/theme_logo"
+    autoload :ThemeLogoSlot, "metanorma/html/theme_logo_slot"
     autoload :AssetPipeline, "metanorma/html/asset_pipeline"
     autoload :Component, "metanorma/html/component"
     autoload :Drops, "metanorma/html/drops"

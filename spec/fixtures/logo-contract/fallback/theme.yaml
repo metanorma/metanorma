@@ -1,0 +1,16 @@
+# Declared-fallback fixture: the cover slot's color-dark combo has no
+# record, so the slot falls back to its explicitly declared
+# (inner-cover, bw) combo. The header slot declares a combo with no
+# record and no fallback: a miss, skipped with a diagnostic.
+publishers:
+- TST
+publisher_name: Test Organization
+logos:
+- { publisher: TST, use: cover, style: color-light, file: tst-logo.svg }
+- { publisher: TST, use: inner-cover, style: bw, file: tst-logo-bw.svg }
+logo_slots:
+- { slot: cover, use: cover, style: color-light }
+- { slot: cover, use: cover, style: color-dark, fallback_use: inner-cover, fallback_style: bw }
+- { slot: header, use: header, style: color-light }
+primary: '#1661AD'
+accent: '#1661AD'

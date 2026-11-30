@@ -30,8 +30,15 @@ cover_separator_color: "rgba(207,156,29,0.25)"
 publishers:
   - "PDF Association"
 publisher_name: "PDF Association"
-logos_light:
-  "PDF Association": "pdfa-logo.svg"
+logos:
+- publisher: PDF Association
+  use: cover
+  style: color-light
+  file: pdfa-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 
 # Section ordering
 preface_order:

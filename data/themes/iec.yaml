@@ -30,8 +30,15 @@ cover_separator_color: "rgba(0,97,169,0.25)"
 publishers:
   - "IEC"
 publisher_name: "IEC"
-logos_light:
-  "IEC": "iec-logo.svg"
+logos:
+- publisher: IEC
+  use: cover
+  style: color-light
+  file: iec-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 
 # Section ordering
 preface_order:

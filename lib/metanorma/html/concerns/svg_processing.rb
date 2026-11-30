@@ -9,7 +9,7 @@ module Metanorma
       # and width/height are normalized to the requested display height.
       module SvgProcessing
         def load_logo_svg(filename, height: 32)
-          path = theme.resolve_asset(filename) || File.join(BaseRenderer::LOGO_DIR, filename)
+          path = theme.resolve_logo_asset(filename)
           return nil unless File.exist?(path)
 
           svg = File.read(path)

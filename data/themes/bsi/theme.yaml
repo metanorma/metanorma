@@ -2,8 +2,7 @@ extends: iso
 publishers:
 - BSI
 publisher_name: BSI
-logos_light: {}
-logos_dark: {}
+logos: []
 primary: '#e60000'
 accent: '#e60000'
 gradient: 'linear-gradient(135deg, #e60000, #e60000)'

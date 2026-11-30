@@ -20,11 +20,12 @@ module Metanorma
     class BaseRenderer
       include Concerns::MetadataExtraction
       include Concerns::PresentationValidation
+      include Concerns::PublisherLogos
       include Concerns::SvgProcessing
       include Concerns::TextExtraction
       include Concerns::TocRegistry
 
-      LOGO_DIR = File.expand_path("../../../data/logos", __dir__)
+      LOGO_DIR = Theme::LOGO_DIR
 
       SPAN_ROLE_CLASSES = {
         "boldtitle" => "title-text",
@@ -262,10 +263,6 @@ module Metanorma
         theme.publisher_name
       end
 
-      def publisher_logo_map
-        theme.logos_light
-      end
-
       def flavor_font_url
         theme.font_url
       end
@@ -342,34 +339,8 @@ module Metanorma
       end
 
       def build_publisher_logos
-        publishers = flavor_publishers(extract_primary_doc_id)
-        logo_map = publisher_logo_map
-        header_map = theme.header_logos || {}
-        return "" if publishers.empty? && logo_map.empty? && header_map.empty?
-
-        dark_logo_map = theme.logos_dark
-        display_pubs = publishers.empty? ? (logo_map.keys | header_map.keys) : publishers
-
-        display_pubs.filter_map do |pub|
-          filename = header_map[pub] || logo_map[pub]
-          next unless filename
-
-          svg = load_logo_svg(filename, height: 26)
-          next unless svg
-
-          light_span = "<span class=\"brand-logo brand-logo-light\" aria-label=\"#{pub} logo\">#{svg}</span>"
-
-          dark_span = ""
-          dark_filename = dark_logo_map[pub]
-          if dark_filename
-            dark_svg = load_logo_svg(dark_filename, height: 26)
-            if dark_svg
-              dark_span = "<span class=\"brand-logo brand-logo-dark\" aria-label=\"#{pub} logo\">#{dark_svg}</span>"
-            end
-          end
-
-          "#{light_span}\n#{dark_span}"
-        end.join("\n")
+        publisher_logo_spans(slot: "header", height: 26,
+                             span_class: "brand-logo").join("\n")
       end
 
       def build_footer

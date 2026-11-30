@@ -507,32 +507,12 @@ module SpecFlavors
     end
 
     def publisher_logos_html(_doc)
-      publishers = flavor_publishers(extract_primary_doc_id)
-      logo_map = publisher_logo_map
-      return [] if publishers.empty? && logo_map.empty?
-
-      dark_logo_map = theme.logos_dark
-      display_pubs = publishers.empty? ? logo_map.keys : publishers
-      display_pubs.filter_map do |pub|
-        filename = logo_map[pub]
-        next unless filename
-
-        svg = load_logo_svg(filename, height: 48)
-        next unless svg
-
-        light_span = "<span class=\"cover-logo cover-logo-light\">#{svg}</span>"
-
-        dark_span = ""
-        dark_filename = dark_logo_map[pub]
-        if dark_filename
-          dark_svg = load_logo_svg(dark_filename, height: 48)
-          if dark_svg
-            dark_span = "<span class=\"cover-logo cover-logo-dark\">#{dark_svg}</span>"
-          end
-        end
-
-        dark_span.empty? ? light_span : "#{light_span}\n#{dark_span}"
-      end
+      # Cover marks resolve through the shared records engine: the slot
+      # draws exactly the (use × style) combos the theme's logo_slots
+      # declare, every style emitted as a tagged span for CSS to select.
+      # Misses skip the slot with a typed diagnostic.
+      publisher_logo_spans(slot: "cover", height: 48,
+                           span_class: "cover-logo")
     end
   end
 

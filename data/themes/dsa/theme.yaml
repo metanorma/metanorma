@@ -2,9 +2,15 @@ extends: iso
 publishers:
 - DSA
 publisher_name: Digital Standards Alliance
-logos_light:
-  DSA: logo.svg
-logos_dark: {}
+logos:
+- publisher: DSA
+  use: cover
+  style: color-light
+  file: logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 font_body: '''Source Sans Pro'', ''Helvetica Neue'', Helvetica, sans-serif'
 font_sans: '''Source Sans Pro'', ''Helvetica Neue'', Helvetica, sans-serif'
 accent: '#005893'

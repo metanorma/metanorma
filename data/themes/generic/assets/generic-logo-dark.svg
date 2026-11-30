@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="48" viewBox="0 0 232 48" role="img" aria-label="Generic">
+  <title>Generic</title>
+  <rect x="1" y="1" width="46" height="46" rx="8" fill="#fff"/>
+  <path d="M24 10a14 14 0 1 0 0 28c7.7 0 14-6.3 14-14h-14v6h7.2A8 8 0 1 1 24 16a8 8 0 0 1 6.1 2.9l4.6-3.8A14 14 0 0 0 24 10Z" fill="#1661AD"/>
+  <text x="58" y="31" font-family="'Source Sans Pro', Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#fff">Generic</text>
+</svg>

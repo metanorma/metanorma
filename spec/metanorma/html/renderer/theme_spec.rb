@@ -37,8 +37,9 @@ RSpec.describe Metanorma::Html::Theme do
       expect(theme.publisher_name).to be_nil
     end
 
-    it "has empty logos by default" do
-      expect(theme.logos).to eq({})
+    it "has empty logo records and slots by default" do
+      expect(theme.logos).to eq([])
+      expect(theme.logo_slots).to eq([])
     end
   end
 
@@ -99,8 +100,8 @@ RSpec.describe Metanorma::Html::Theme do
         expect(theme.publisher_name).to eq("ISO")
       end
 
-      it "has logo map" do
-        expect(theme.logos).to include("ISO")
+      it "has a cover record for the publisher" do
+        expect(theme.logos.map(&:publisher)).to include("ISO")
       end
     end
 
@@ -248,7 +249,8 @@ RSpec.describe Metanorma::Html::Theme do
         "accent" => "#00ff00",
         "publishers" => ["TEST"],
         "publisher_name" => "TestPub",
-        "logos_light" => { "TEST" => "test-logo.svg" },
+        "logos" => [{ "publisher" => "TEST", "use" => "cover",
+                    "style" => "color-light", "file" => "test-logo.svg" }],
         "preface_order" => ["introduction", "clause"],
         "preface_wrap" => true,
       }.to_yaml)
@@ -400,7 +402,7 @@ RSpec.describe Metanorma::Html::Theme do
     end
 
     it "has 75 typed attributes" do
-      expect(described_class.attributes.size).to eq(75)
+      expect(described_class.attributes.size).to eq(77)
     end
 
     it "has boolean type for preface_wrap" do
@@ -411,14 +413,15 @@ RSpec.describe Metanorma::Html::Theme do
 
     it "has collection flag on array attributes" do
       %i[publishers preface_order clause_order
-         toc_filter_types].each do |name|
+         toc_filter_types logo_slots].each do |name|
         expect(described_class.attributes[name].collection?).to be(true)
       end
     end
 
-    it "has hash type for logos" do
-      attr = described_class.attributes[:logos_light]
-      expect(attr.type).to eq(Lutaml::Model::Type::Hash)
+    it "has record type for the logo collection" do
+      attr = described_class.attributes[:logos]
+      expect(attr.type).to eq(Metanorma::Html::ThemeLogo)
+      expect(attr.collection?).to be(true)
     end
 
     it "has string type for color attributes" do
@@ -433,8 +436,11 @@ RSpec.describe Metanorma::Html::Theme do
         accent: "#ff6600"
         publishers:
           - ISO
-        logos_light:
-          ISO: iso-logo.svg
+        logos:
+          - publisher: ISO
+            use: cover
+            style: color-light
+            file: iso-logo.svg
         preface_wrap: true
         toc_filter_types:
           - toc
@@ -443,7 +449,8 @@ RSpec.describe Metanorma::Html::Theme do
       expect(theme.primary).to eq("#b3000c")
       expect(theme.accent).to eq("#ff6600")
       expect(theme.publishers).to eq(["ISO"])
-      expect(theme.logos_light).to eq({ "ISO" => "iso-logo.svg" })
+      expect(theme.logos.map { |r| [r.publisher, r.use, r.style, r.file] })
+        .to eq([%w[ISO cover color-light iso-logo.svg]])
       expect(theme.preface_wrap).to be(true)
       expect(theme.toc_filter_types).to eq(["toc"])
       expect(theme.text_color).to eq("#1a1a2e")

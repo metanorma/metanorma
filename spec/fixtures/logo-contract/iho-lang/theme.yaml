@@ -1,0 +1,26 @@
+# Language-keyed fixture, iho-shaped: the marks differ per document
+# language (IHO's official languages), across the cover and header uses
+# and the color-light / color-dark styles.
+publishers:
+- IHO
+publisher_name: IHO
+logos:
+- { publisher: IHO, use: cover, style: color-light, lang: en, file: iho-logo_iho-en.svg }
+- { publisher: IHO, use: cover, style: color-light, lang: fr, file: iho-logo_iho-fr.svg }
+- { publisher: IHO, use: cover, style: color-light, lang: es, file: iho-logo_iho-es.svg }
+- { publisher: IHO, use: cover, style: color-dark, lang: en, file: iho-logo_iho-dark-en.svg }
+- { publisher: IHO, use: cover, style: color-dark, lang: fr, file: iho-logo_iho-dark-fr.svg }
+- { publisher: IHO, use: cover, style: color-dark, lang: es, file: iho-logo_iho-dark-es.svg }
+- { publisher: IHO, use: header, style: color-light, lang: en, file: iho-logo_iho-tile-mark-en.svg }
+- { publisher: IHO, use: header, style: color-light, lang: fr, file: iho-logo_iho-tile-mark-fr.svg }
+- { publisher: IHO, use: header, style: color-light, lang: es, file: iho-logo_iho-tile-mark-es.svg }
+- { publisher: IHO, use: header, style: color-dark, lang: en, file: iho-logo_iho-tile-mark-dark-en.svg }
+- { publisher: IHO, use: header, style: color-dark, lang: fr, file: iho-logo_iho-tile-mark-dark-fr.svg }
+- { publisher: IHO, use: header, style: color-dark, lang: es, file: iho-logo_iho-tile-mark-dark-es.svg }
+logo_slots:
+- { slot: cover, use: cover, style: color-light }
+- { slot: cover, use: cover, style: color-dark }
+- { slot: header, use: header, style: color-light }
+- { slot: header, use: header, style: color-dark }
+primary: '#05164D'
+accent: '#00AAA9'

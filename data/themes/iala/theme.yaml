@@ -2,9 +2,15 @@ extends: iho
 publishers:
 - IALA
 publisher_name: International Organization for Marine Aids to Navigation
-logos_light:
-  IALA: iala-logo.svg
-logos_dark: {}
+logos:
+- publisher: IALA
+  use: cover
+  style: color-light
+  file: iala-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 font_body: Carlito, Calibri, Arial, sans-serif
 font_sans: Carlito, Calibri, Arial, sans-serif
 font_mono: '"Source Code Pro", monospace'

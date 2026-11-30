@@ -28,8 +28,15 @@ cover_separator_color: rgba(74,144,196,0.25)
 publishers:
 - ICC
 publisher_name: International Color Consortium
-logos_light:
-  ICC: icc-full.svg
+logos:
+- publisher: ICC
+  use: cover
+  style: color-light
+  file: icc-full.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 preface_order:
 - foreword
 - introduction
@@ -39,7 +46,6 @@ preface_order:
 - executivesummary
 toc_filter_types: []
 extends: iso
-logos_dark: {}
 font_body: Arial, 'Helvetica Neue', Helvetica, sans-serif
 font_sans: Arial, 'Helvetica Neue', Helvetica, sans-serif
 cover_template: cover.html.liquid

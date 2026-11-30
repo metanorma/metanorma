@@ -8,6 +8,7 @@ module Metanorma
       THEMES_DIR = File.join(File.dirname(__FILE__), "..", "..", "..", "data",
                              "themes")
       TEMPLATES_ROOT = File.join(File.dirname(__FILE__), "templates")
+      LOGO_DIR = File.expand_path("../../../data/logos", __dir__)
       BOOLEAN_VALUES = [true, false].freeze
 
       # Explicit composition: defaults belong to the selected parent, never to
@@ -105,14 +106,41 @@ module Metanorma
       attribute :extra_css, :string
 
       # --- Publisher metadata ---
+      #
+      # Publisher marks are a RECORDS collection (`logos`), one record per
+      # file, with the dimensions publisher × use × style × lang as data
+      # values (see ThemeLogo). Layout consumption is declared per slot in
+      # `logo_slots` (see ThemeLogoSlot): each render slot names the
+      # (use × style) combos it draws, with an optional explicitly
+      # declared fallback combo. There are no fallbacks and no color or
+      # style vocabularies in the mechanism.
+      #
+      # The logo contract (shared example in
+      # spec/support/shared_examples/theme_logo_contract.rb) validates the
+      # DECLARED matrix: a non-empty `publishers` list; every record's
+      # publisher among the declared names; every declared
+      # (publisher × use × style × lang) combination covered exactly
+      # once; every referenced file present; every `logo_slots` entry and
+      # its fallback resolving to a record; one filename convention
+      # across all themes.
+      #
+      # Filename convention (derived from the installed corpus, where the
+      # dominant family is `<org>-logo.svg` — bipm, iec, iho, iso, itu,
+      # ogc, iala, pdfa, swf, oiml):
+      #
+      #   <org>-logo[-<qualifier>...].svg
+      #
+      # `<org>` is the lowercase publisher slug, the `logo` token is
+      # mandatory, and qualifiers are lowercase kebab tokens ordered
+      # variant, then style, then language — the language token is LAST
+      # (iho's `iho-logo_iho-tile-desc-en.svg`, oiml's
+      # `oiml-logo_icon-light.svg`). `-` is the canonical separator; `_`
+      # is tolerated inside the qualifier chain as the legacy flavor
+      # separator (oiml, iho) and retires on the next asset touch.
       attribute :publishers, :string, collection: true, default: -> { [] }
       attribute :publisher_name, :string
-      attribute :logos_light, :hash, default: -> { {} }
-      attribute :logos_dark, :hash, default: -> { {} }
-      # Compact publisher marks for the fixed-height header bar; the
-      # full lockups in logos_light stay on the cover. Falls back to
-      # logos_light per publisher when unset.
-      attribute :header_logos, :hash, default: -> { {} }
+      attribute :logos, ThemeLogo, collection: true
+      attribute :logo_slots, ThemeLogoSlot, collection: true
       attribute :doctype_labels, :hash, default: -> { {} }
 
       # --- Document identifier formatting ---
@@ -228,7 +256,14 @@ module Metanorma
           raise ArgumentError, "Unknown theme key #{key.inspect}: #{path}" unless definition
           next if value.nil?
 
-          valid = if definition.collection?
+          record = definition.type.is_a?(Class) &&
+                   definition.type < Lutaml::Model::Serializable
+          valid = if record
+                    value.is_a?(Array) && value.all? do |item|
+                      item.is_a?(Hash) && item.keys.all?(String) &&
+                        item.values.all?(String)
+                    end
+                  elsif definition.collection?
                     value.is_a?(Array) && value.all?(String)
                   elsif definition.type == Lutaml::Model::Type::Hash
                     value.is_a?(Hash) && value.all? { |k, v| k.is_a?(String) && v.is_a?(String) }
@@ -239,6 +274,30 @@ module Metanorma
                   end
           raise ArgumentError, "Invalid theme value for #{key}: #{path}" unless valid
         end
+        validate_logo_records!(config, path)
+      end
+
+      # Record entries are string-keyed string-valued mappings carrying
+      # their required dimensions explicitly — nothing implicit.
+      def self.validate_logo_records!(config, path)
+        Array(config["logos"]).each do |entry|
+          missing = %w[publisher use style file].select do |key|
+            entry[key].nil? || entry[key].empty?
+          end
+          next if missing.empty?
+
+          raise ArgumentError,
+                "logo record missing #{missing.join(', ')}: #{path}"
+        end
+        Array(config["logo_slots"]).each do |entry|
+          missing = %w[slot use style].select do |key|
+            entry[key].nil? || entry[key].empty?
+          end
+          next if missing.empty?
+
+          raise ArgumentError,
+                "logo slot record missing #{missing.join(', ')}: #{path}"
+        end
       end
 
       # Theme resource APIs search the same composition chain as the data.
@@ -246,8 +305,28 @@ module Metanorma
         [theme_dir, *inherited_theme_dirs].compact.uniq
       end
 
-      def logos
-        logos_light
+      # The (use × style) combos a render slot draws, in declared order.
+      def logo_slots_for(slot)
+        logo_slots.select { |entry| entry.slot == slot }
+      end
+
+      # Exact-match resolution of one mark file against the records:
+      # publisher, use and style must match, and the language dimension
+      # must match — a record without lang covers every document language,
+      # a record with lang matches that language only. A miss returns nil:
+      # the caller skips the slot and raises a typed diagnostic. There are
+      # no fallbacks in the mechanism.
+      def logo_file(publisher:, use:, style:, lang: nil)
+        logos.find do |record|
+          record.publisher == publisher && record.use == use &&
+            record.style == style && (record.lang.nil? || record.lang == lang)
+        end&.file
+      end
+
+      # Logo assets resolve through the theme's asset directory, then the
+      # engine's shared logos directory (flat themes carry no theme_dir).
+      def resolve_logo_asset(filename)
+        resolve_asset(filename) || File.join(LOGO_DIR, filename)
       end
 
       def theme_templates_dir

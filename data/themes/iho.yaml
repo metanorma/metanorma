@@ -32,8 +32,15 @@ cover_separator_color: "rgba(0,170,169,0.3)"
 publishers:
   - "IHO"
 publisher_name: "IHO"
-logos_light:
-  "IHO": "iho-logo.svg"
+logos:
+- publisher: IHO
+  use: cover
+  style: color-light
+  file: iho-logo.svg
+logo_slots:
+- slot: cover
+  use: cover
+  style: color-light
 
 # Section ordering
 preface_order:
