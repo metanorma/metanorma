@@ -1,0 +1,156 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "open3"
+require "yaml"
+require "fileutils"
+require "tmpdir"
+
+module FullFlowCheck
+  CONFIG = File.join(__dir__, "full_flow_flavors.yml")
+  OUTPUT = "_site"
+
+  def self.run?(args)
+    abort "Usage: full_flow_check flavor=path [flavor=path ...]" if args.empty?
+
+    flavors = YAML.safe_load_file(CONFIG)
+    puts "Flavor | Formats | Result | First error"
+    args.map { |arg| check?(arg, flavors) }.all?
+  end
+
+  def self.check?(arg, flavors)
+    flavor, path = arg.split("=", 2)
+    formats = flavors.dig(flavor, "formats")
+    error = checkout_error(path, formats) ||
+      build(File.realpath(path), flavor, formats)
+    puts [flavor, Array(formats).join(","), error ? "FAIL" : "PASS",
+          error.to_s.gsub(/\s+/, " ")[0, 180]].join(" | ").rstrip
+    error.nil?
+  end
+
+  def self.checkout_error(path, formats)
+    return "unknown flavor" unless formats
+    return "expected flavor=path" if path.nil? || path.empty?
+    return "missing checkout: #{path}" unless File.directory?(path)
+
+    nil
+  end
+
+  def self.build(path, flavor, formats)
+    output = File.join(path, OUTPUT)
+    return "output directory is a symlink" if File.symlink?(output)
+
+    FileUtils.mkdir_p(output)
+    # Compilation can write beside its input (e.g. local bibliography caches).
+    # Keep a fresh working copy and all artifacts below the checkout's _site.
+    compile_checkout(copy_checkout(path, output), flavor, formats)
+  rescue SystemCallError => e
+    e.message
+  end
+
+  def self.compile_checkout(path, flavor, formats)
+    output = File.join(path, OUTPUT)
+    FileUtils.mkdir_p(output)
+    if flavor == "wmo"
+      compile_wmo(path, output, formats)
+    else
+      invoke(path, output, "site", "generate", "-x", formats.join(","))
+    end
+  end
+
+  def self.copy_checkout(path, output)
+    run = Dir.mktmpdir("full-flow-", output)
+    target = File.join(run, File.basename(path))
+    copy_tree(path, target, exclude: [".git", OUTPUT])
+    target
+  end
+
+  def self.copy_tree(source, target, exclude: [])
+    FileUtils.mkdir_p(target)
+    (Dir.children(source) - exclude).each do |name|
+      copy_entry(File.join(source, name), File.join(target, name))
+    end
+  end
+
+  def self.copy_entry(source, target)
+    # Do not leave links through which compilation could modify originals.
+    if File.symlink?(source)
+      raise Errno::EINVAL,
+            "symlink in checkout: #{source}"
+    end
+
+    if File.directory?(source)
+      copy_tree(source, target, exclude: [".git"])
+    else
+      FileUtils.cp(source, target)
+    end
+  end
+
+  def self.compile_wmo(path, output, formats)
+    documents = wmo_documents(path)
+    return "no WMO sample documents found under sources/" if documents.empty?
+
+    documents.each do |file|
+      error = compile_wmo_document(path, output, file, formats)
+      return "#{file}: #{error}" if error
+    end
+    nil
+  end
+
+  def self.wmo_documents(path)
+    Dir.glob("sources/**/*.adoc", base: path).select do |file|
+      attributes = header(File.join(path, file))
+      attributes.match?(/^:(mn-document-class|flavor):[ \t]+wmo[ \t]*$/)
+    end
+  end
+
+  def self.compile_wmo_document(path, output, file, formats)
+    target = File.join(output, file.delete_suffix(".adoc"))
+    # Refuse symlinks along the nested output path before creating it.
+    return "symlink in output path" unless prepare_output(output, target)
+
+    extensions = wmo_extensions(File.join(path, file), formats)
+    error = invoke(path, target, "compile", file, "-x", extensions)
+    error && font_error?(error) ? "font setup: #{error}" : error
+  end
+
+  def self.prepare_output(output, target)
+    target.delete_prefix("#{output}/").split("/").all? do |part|
+      output = File.join(output, part)
+      !File.symlink?(output) && FileUtils.mkdir_p(output)
+    end
+  end
+
+  def self.header(file)
+    File.foreach(file).take_while { |line| !line.strip.empty? }.join
+      .gsub("\r\n", "\n")
+  end
+
+  def self.wmo_extensions(file, formats)
+    attribute = /^:(?:mn-output-extensions|output-extensions|formats): *(.*)$/
+    header(file)[attribute, 1] || formats.join(",")
+  end
+
+  def self.invoke(path, output, *command)
+    log, status = Open3.capture2e({ "TMPDIR" => output },
+                                  "metanorma", *command, "-o", output,
+                                  "--strict", chdir: path)
+    File.write(File.join(output, "full-flow.log"), log)
+    return if status.success?
+
+    lines = log.lines.map(&:strip).reject(&:empty?)
+    first_error(lines) || "compiler #{status}"
+  end
+
+  def self.first_error(lines)
+    lines.find { |line| line.match?(/error|fatal|failed|exception/i) } ||
+      lines.first
+  end
+
+  def self.font_error?(line)
+    line.match?(/font.*(missing|not found|unavailable)|missing.*font/i) ||
+      line.match?(/(cannot find|could not find).*font|FontNotFound/i)
+  end
+end
+
+exit(FullFlowCheck.run?(ARGV)) if $PROGRAM_NAME == __FILE__

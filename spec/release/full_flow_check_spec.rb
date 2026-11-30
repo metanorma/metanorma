@@ -1,0 +1,179 @@
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+load File.expand_path("../../script/full_flow_check", __dir__)
+
+RSpec.describe FullFlowCheck do
+  let(:script) { File.expand_path("../../script/full_flow_check", __dir__) }
+
+  let(:root) { Dir.mktmpdir("full-flow") }
+
+  after { FileUtils.remove_entry(root) }
+
+  def stub_compiler(source)
+    bin = File.join(root, "bin")
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, "metanorma"), "#!/usr/bin/env ruby\n#{source}")
+    File.chmod(0o755, File.join(bin, "metanorma"))
+    bin
+  end
+
+  def run_check(bin, *args)
+    path = [bin, ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
+    # RubyGems can prepend its executable directory during Ruby startup.
+    launcher = 'ENV["PATH"] = ARGV.shift; load ARGV.shift; ' \
+               "exit(FullFlowCheck.run?(ARGV))"
+    Open3.capture2e(RbConfig.ruby, "-e", launcher, path, script, *args,
+                    chdir: root)
+  end
+
+  # These subprocess examples include the compiler stub and fixture setup.
+  # rubocop:disable RSpec/ExampleLength
+  it "reports each checkout, keeps the first failure, and exits nonzero" do
+    %w[iso iec].each { |flavor| Dir.mkdir(File.join(root, flavor)) }
+    bin = stub_compiler(<<~RUBY)
+      expected = File.join(Dir.pwd, "_site")
+      abort "Error: wrong invocation" unless ARGV.first(2) == %w[site generate] &&
+        ARGV[ARGV.index("-o") + 1] == expected && ARGV.include?("--strict")
+      formats = ARGV[ARGV.index("-x") + 1].split(",")
+      if File.basename(Dir.pwd) == "iso"
+        abort "Error: missing ISO STS" unless formats.include?("sts")
+      else
+        warn "Compiling IEC"
+        warn "Error: IEC sample failed"
+        abort "Error: another error"
+      end
+    RUBY
+
+    output, status = run_check(bin, "iso=iso", "iec=iec", "iala=missing")
+
+    expected = [
+      "Flavor | Formats | Result | First error",
+      "iso | html,doc,html_alt,pdf,rxl,sts | PASS |",
+      "iec | doc,html,pdf,rxl | FAIL | Error: IEC sample failed",
+      "iala | html,doc,pdf,rxl | FAIL | missing checkout: missing",
+    ]
+    expect([status.exitstatus, output.lines.map(&:strip)]).to eq([1, expected])
+  end
+
+  it "uses the WMO override and confines output to _site" do
+    source = File.join(root, "wmo/sources/PS")
+    FileUtils.mkdir_p(source)
+    File.write(File.join(source, "document.adoc"), <<~ADOC)
+      = WMO sample
+      :mn-document-class: wmo
+      :mn-output-extensions: xml,html,pdf
+
+      Sample text.
+    ADOC
+    bin = stub_compiler(<<~RUBY)
+      expected = File.join(Dir.pwd, "_site/sources/PS/document")
+      abort "Error: wrong invocation" unless ARGV == [
+        "compile", "sources/PS/document.adoc", "-x", "xml,html,pdf",
+        "-o", expected, "--strict",
+      ] && File.directory?(expected)
+    RUBY
+
+    output, status = run_check(bin, "wmo=wmo")
+
+    expect([status.exitstatus, output.lines.last.strip])
+      .to eq([0, "wmo | html,doc,pdf | PASS |"])
+  end
+
+  it "keeps compiler side effects and logs under output", :aggregate_failures do
+    checkout = File.join(root, "iso")
+    FileUtils.mkdir_p(File.join(checkout, "_site"))
+    File.write(File.join(checkout, "source.adoc"), "original")
+    File.write(File.join(checkout, "_site/stale.html"), "previous run")
+    bin = stub_compiler(<<~RUBY)
+      abort "Error: stale output copied" if File.exist?("_site/stale.html")
+      File.write("source.adoc", "compiler side effect")
+      File.write("local-cache", "bibliography cache")
+      puts "Compile complete"
+    RUBY
+
+    output, status = run_check(bin, "iso=#{checkout}")
+    logs = Dir.glob(File.join(checkout, "_site/**/full-flow.log"))
+
+    expect(status.exitstatus).to eq(0), output
+    expect(File.read(File.join(checkout, "source.adoc"))).to eq("original")
+    expect(File.exist?(File.join(checkout, "local-cache"))).to be(false)
+    expect(logs.map { |log| File.read(log) }).to eq(["Compile complete\n"])
+  end
+
+  it "rejects an output symlink and checks the next flavor",
+     :aggregate_failures do
+    checkout = File.join(root, "iso")
+    outside = File.join(root, "outside")
+    [checkout, outside, File.join(root, "iec")].each { |dir| Dir.mkdir(dir) }
+    File.symlink(outside, File.join(checkout, "_site"))
+    bin = stub_compiler(<<~RUBY)
+      abort "Error: ran ISO" if File.basename(Dir.pwd) == "iso"
+    RUBY
+
+    output, status = run_check(bin, "iso=iso", "iec=iec")
+
+    expect(status.exitstatus).to eq(1)
+    expect(output).to include("FAIL | output directory is a symlink",
+                              "iec | doc,html,pdf,rxl | PASS |")
+    expect(Dir.children(outside)).to be_empty
+  end
+
+  it "rejects source symlinks to protect originals", :aggregate_failures do
+    checkout = File.join(root, "iso")
+    Dir.mkdir(checkout)
+    source = File.join(root, "original.adoc")
+    File.write(source, "original")
+    File.symlink(source, File.join(checkout, "document.adoc"))
+    bin = stub_compiler('File.write("document.adoc", "modified")')
+
+    output, status = run_check(bin, "iso=iso")
+
+    expect(status.exitstatus).to eq(1)
+    expect(output).to include("FAIL |", "symlink in checkout")
+    expect(File.read(source)).to eq("original")
+  end
+
+  it "uses WMO CRLF defaults and reports missing fonts", :aggregate_failures do
+    source = File.join(root, "wmo/sources")
+    FileUtils.mkdir_p(source)
+    File.write(File.join(source, "document.adoc"),
+               "= WMO sample\r\n:mn-document-class: wmo\r\n\r\nText.\r\n")
+    bin = stub_compiler(<<~RUBY)
+      abort "Error: wrong formats" unless ARGV[ARGV.index("-x") + 1] == "html,doc,pdf"
+      abort "Error: MissingFontError: Stone Sans ITC TT"
+    RUBY
+
+    output, status = run_check(bin, "wmo=wmo")
+
+    expect(status.exitstatus).to eq(1)
+    expect(output).to include("FAIL | sources/document.adoc: font setup:",
+                              "MissingFontError: Stone Sans ITC TT")
+  end
+
+  it "fails an empty WMO checkout", :aggregate_failures do
+    Dir.mkdir(File.join(root, "wmo"))
+    bin = stub_compiler('abort "Error: compiler should not run"')
+
+    output, status = run_check(bin, "wmo=wmo")
+
+    expect(status.exitstatus).to eq(1)
+    expect(output)
+      .to include("FAIL | no WMO sample documents found under sources/")
+  end
+
+  it "reports unknown flavors and malformed arguments" do
+    bin = stub_compiler('abort "Error: compiler should not run"')
+
+    output, status = run_check(bin, "unknown=missing", "iso")
+
+    expected = [
+      "Flavor | Formats | Result | First error",
+      "unknown |  | FAIL | unknown flavor",
+      "iso | html,doc,html_alt,pdf,rxl,sts | FAIL | expected flavor=path",
+    ]
+    expect([status.exitstatus, output.lines.map(&:strip)]).to eq([1, expected])
+  end
+  # rubocop:enable RSpec/ExampleLength
+end
