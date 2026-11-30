@@ -508,8 +508,10 @@ module Metanorma
             collected = @table_fns.pop
             parts = [body]
             unless collected.empty?
-              tfoot_cells = collected.map do |fn_body|
-                cell = render_element("p", escape(fn_body))
+              tfoot_cells = collected.map do |fn|
+                label = fn["label"]
+                text = label.empty? ? fn["body"] : "#{label} #{fn['body']}"
+                cell = render_element("p", escape(text))
                 inner_div = %(<div class="TableFootnote">#{cell}</div>)
                 %(<td colspan="4">#{inner_div}</td>)
               end.join
@@ -692,7 +694,7 @@ module Metanorma
             body_text = body_parts.join(" ")
             unless body_text.empty?
               if @table_fns&.last
-                @table_fns.last.push(body_text)
+                @table_fns.last.push({ "label" => label_text, "body" => body_text })
               else
                 @deferred_footnotes << { "label" => display_label, "body" => body_text }
               end

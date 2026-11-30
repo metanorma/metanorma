@@ -170,7 +170,7 @@ module Metanorma
           end
 
           def build_fn(fn_element)
-            paragraphs = Array(fn_element.p).map.with_index { |p, i| build_fn_paragraph(p, fn_element, first: i.zero?) }
+            paragraphs = Array(fn_element.p).map { |p| build_fn_paragraph(p) }
             return nil if paragraphs.empty?
 
             attrs = { id: fn_element.id, paragraph: paragraphs }
@@ -182,14 +182,11 @@ module Metanorma
           # Fn#p is typed as Sts::NisoSts::Paragraph (uses :text attr).
           # Our paragraph_transformer produces Sts::NisoSts::Paragraph.
           # Convert by extracting text — footnote bodies in MN table
-          # cells drop inline math, so we accept text-only. The fn's
-          # reference letter prefixes the first paragraph to match
-          # MN's "<sup>a</sup> body" rendering.
-          def build_fn_paragraph(mn_p, fn_element, first:)
+          # cells drop inline math, so we accept text-only. The reference
+          # letter is carried separately by the fn label.
+          def build_fn_paragraph(mn_p)
             iso_p = paragraph_transformer.transform(mn_p)
             text = extract_paragraph_text(iso_p)
-            label = fn_label(fn_element)
-            text = "#{label} #{text}" if first && label && !text.empty?
             ::Sts::NisoSts::Paragraph.new(text: [text])
           end
 
