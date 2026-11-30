@@ -163,9 +163,9 @@ RSpec.describe Metanorma::Compile do
     @iso_load_error = e
   end
 
-  before do
-    raise iso_load_error if iso_load_error
-  end
+    before do
+      raise iso_load_error if iso_load_error
+    end
 
   it "fontist_install called" do
     mock_pdf
