@@ -48,6 +48,8 @@ RSpec.describe "incremental build survives sectionsplit" do
   end
 
   it "preserves and stores a sectionsplit member's cross-doc stub without crashing" do
+    require "metanorma-iso"
+
     FileUtils.cp "#{INPATH}/action_schemaexpg1.svg", "action_schemaexpg1.svg"
     of = File.join(FileUtils.pwd, "spec/fixtures/output")
     col = Metanorma::Collection.parse "#{INPATH}/collection_sectionsplit_solo.yml"

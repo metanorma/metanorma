@@ -137,6 +137,8 @@ RSpec.describe Metanorma::Compile do
     end
 
   it "overrides asciidoc options in icc" do
+    require "metanorma-iso"
+
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
                                      type: :icc,
@@ -883,6 +885,8 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "allow mapping of virtual flavors to implemented flavors" do
+    require "metanorma-iso"
+
     registry_instance = Metanorma::Registry.instance
     allow(registry_instance).to receive(:alias).and_return(nil)
     allow(registry_instance).to receive(:alias)
@@ -898,6 +902,8 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "allow mapping of tastes to implemented flavors" do
+    require "metanorma-iso"
+
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
                                      type: "oiml",
