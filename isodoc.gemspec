@@ -46,6 +46,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency "metanorma-utils", "~> 2.0"
   spec.add_dependency "mn2pdf", ">= 2.13"
   spec.add_dependency "mn-requirements", "~> 0.5.0"
+  # rhoella-cldr is the sealed CLDR data package rhoella reads; both are
+  # declared because the spellout paths address the package directly
+  # (twitter_cldr retirement, metanorma/isodoc#949)
+  spec.add_dependency "rhoella", "~> 0.1"
+  spec.add_dependency "rhoella-cldr", "~> 0.1"
   spec.add_dependency "roman-numerals"
   spec.add_dependency "rouge", "~> 5.0"
   # lib/isodoc/css.rb requires sassc-embedded (SassC::Engine) at
@@ -53,7 +58,6 @@ Gem::Specification.new do |spec|
   # bundles crash at populate_css (metanorma/isodoc#862)
   spec.add_dependency "sassc-embedded"
   spec.add_dependency "thread_safe"
-  spec.add_dependency "twitter_cldr", ">= 6.6.0"
   spec.add_dependency "uuidtools"
 
   # spec.metadata["rubygems_mfa_required"] = "true"

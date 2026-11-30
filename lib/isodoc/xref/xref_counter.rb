@@ -1,5 +1,5 @@
 require "roman-numerals"
-require "twitter_cldr"
+require "rhoella"
 require_relative "ol_type_provider"
 
 module IsoDoc
@@ -172,7 +172,9 @@ module IsoDoc
         num.nil? and return num
         case @style
         when :roman then RomanNumerals.to_roman(num)
-        when :japanese then num.localize(:ja).spellout
+        # ja spellout-cardinal is byte-identical between twitter_cldr and
+        # rhoella (the twitter_cldr retirement equivalence gate)
+        when :japanese then Rhoella.spellout(num, locale: "ja")
         else num
         end
       end
@@ -214,7 +216,7 @@ module IsoDoc
         when :alphabet_upper then (64 + @num).chr.to_s
         when :roman then RomanNumerals.to_roman(@num).downcase
         when :roman_upper then RomanNumerals.to_roman(@num).upcase
-        when :japanese then num.localize(:ja).spellout
+        when :japanese then Rhoella.spellout(@num, locale: "ja")
         end
       end
     end

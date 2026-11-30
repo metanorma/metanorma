@@ -873,19 +873,6 @@ RSpec.describe IsoDoc do
                   <fmt-name id="_">
                      <semx element="autonum" source="_">—</semx>
                   </fmt-name>
-                  élongé,
-                  <xref target="_" pagenumber="true" id="_"/>
-                  <semx element="xref" source="_">
-                     <fmt-xref target="_" pagenumber="true">
-                        <span class="fmt-element-name">Clause</span>
-                        <semx element="autonum" source="A">1</semx>
-                     </fmt-xref>
-                  </semx>
-               </li>
-               <li id="_">
-                  <fmt-name id="_">
-                     <semx element="autonum" source="_">—</semx>
-                  </fmt-name>
                   <em>Eman</em>
                   cipation,
                   <xref target="_" pagenumber="true" id="_"/>
@@ -965,6 +952,19 @@ RSpec.describe IsoDoc do
                         </semx>
                      </li>
                   </ul>
+               </li>
+               <li id="_">
+                  <fmt-name id="_">
+                     <semx element="autonum" source="_">—</semx>
+                  </fmt-name>
+                  élongé,
+                  <xref target="_" pagenumber="true" id="_"/>
+                  <semx element="xref" source="_">
+                     <fmt-xref target="_" pagenumber="true">
+                        <span class="fmt-element-name">Clause</span>
+                        <semx element="autonum" source="A">1</semx>
+                     </fmt-xref>
+                  </semx>
                </li>
                <li id="_">
                   <fmt-name id="_">
@@ -1060,10 +1060,6 @@ RSpec.describe IsoDoc do
                            cipation, être
                         </li>
                         <li id="_">
-                           élongé,
-                           <a href="#_">Clause 1</a>
-                        </li>
-                        <li id="_">
                            <i>Eman</i>
                            cipation,
                            <a href="#_">Clause 1</a>
@@ -1093,6 +1089,10 @@ RSpec.describe IsoDoc do
                                  </li>
                               </ul>
                            </div>
+                        </li>
+                        <li id="_">
+                           élongé,
+                           <a href="#_">Clause 1</a>
                         </li>
                         <li id="_">
                            être
@@ -1142,13 +1142,12 @@ RSpec.describe IsoDoc do
               <h1>Index</h1>
               <div class="ul_wrap">
                 <p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a><i>Dasein</i>, see <i>Eman</i>cipation, être</p>
-                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a>élongé,  <a href="#_">Clause 1</a></p>
-                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a><i>Eman</i>cipation,  <a href="#_">Clause 1</a>, <a href="#_">Clause 1.1</a></p>
-                <div class="ul_wrap"><p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>dans la France,  <a href="#_">Clause 1</a></p>
+                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a><i>Eman</i>cipation,  <a href="#_">Clause 1</a>, <a href="#_">Clause 1.1</a></p><div class="ul_wrap"><p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>dans la France,  <a href="#_">Clause 1</a></p>
                  <div class="ul_wrap">
                      <p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>à Paris,  <a href="#_">Clause 1.1</a></p><p class="MsoListParagraphCxSpLast"><a name="_" id="_"></a>en Bretagne,  <a href="#_">Clause 1</a></p>
                </div><p></a>
                <p class="MsoListParagraphCxSpLast"><a name="_" id="_"></a>dans les États-Unis,  <a href="#_">Clause 1.1</a></p></div><p></p>
+                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a>élongé,  <a href="#_">Clause 1</a></p>
                 <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a>être</p>
                  <div class="ul_wrap">
                  <p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>Husserl, see zebra, see also <i>Eman</i>cipation, zebra</p>

@@ -24,11 +24,21 @@ module IsoDoc
       c = indexsect.add_child("<ul></ul>").first
       index.keys.sort.each do |k|
         words = index_sort_buckets(index[k].keys)
-        words.keys.localize(@lang.to_sym).sort.to_a.each do |w|
+        index_sorted_keys(words.keys).each do |w|
           words[w].each { |w1| c.add_child index_entries(w1, index[k]) }
         end
       end
       index1_cleanup(docxml)
+    end
+
+    # Ordering semantics changed with the twitter_cldr retirement (owner
+    # directive 2026-11-30, documented in rhoella/rhoella#24 §5 and
+    # metanorma/isodoc#949): entries sort by their NFD-normalized form,
+    # tie-broken by the raw string. Deterministic, normalization-stable,
+    # stdlib-only; approximates the CLDR primary strength for accented
+    # Latin. CLDR tailoring can be revisited later as packaged data.
+    def index_sorted_keys(keys)
+      keys.sort_by { |w| [w.unicode_normalize(:nfd), w] }
     end
 
     # Sorting is case-insensitive, so entries differing only in case (or
@@ -63,7 +73,7 @@ module IsoDoc
       words2 = index_sort_buckets(index[primary].keys)
       unless words2.empty?
         ret += "<ul>"
-        words2.keys.localize(@lang.to_sym).sort.to_a.each do |w|
+        index_sorted_keys(words2.keys).each do |w|
           words2[w].each { |w1| ret += index_entries2(w1, index[primary]) }
         end
         ret += "</ul>"
@@ -77,7 +87,7 @@ module IsoDoc
       words3 = index_sort_buckets(index[secondary].keys)
       unless words3.empty?
         ret += "<ul>"
-        words3.keys.localize(@lang.to_sym).sort.to_a.each do |w|
+        index_sorted_keys(words3.keys).each do |w|
           words3[w].each do |w1|
             ret += "#{index_entries_head(w1, index[secondary][w1],
                                          index_entries_opt)}</li>"
@@ -102,7 +112,7 @@ module IsoDoc
     def index_entries_see(entries, label)
       see_sort = entries&.dig(label) or return nil
       x = index_sort_buckets(see_sort)
-      x.keys.localize(@lang.to_sym).sort.to_a.flat_map do |k|
+      index_sorted_keys(x.keys).flat_map do |k|
         @index_fold_case ? [index_fold_head(x[k])] : x[k].uniq
       end.join(", ")
     end
@@ -121,8 +131,15 @@ module IsoDoc
       index = extract_indexsee(index, also, :also)
       @index_fold_case and index_fold_case(index)
       index.keys.sort.each_with_object({}) do |k, v|
-        v[sortable(k)[0].upcase.transliterate] ||= {}
-        v[sortable(k)[0].upcase.transliterate][k] = index[k]
+        # Index-term bucket key: the first letter, upcased and
+        # NFD-decomposed so accented letters fold onto their base letter
+        # ("É" and "E" share a bucket). Replaces the twitter_cldr
+        # transliterate monkey patch retired with the twitter_cldr
+        # dependency (rhoella/rhoella#24 §5, metanorma/isodoc#949);
+        # letters that do not decompose to ASCII keep their own bucket.
+        letter = sortable(k)[0].upcase.unicode_normalize(:nfd)[0]
+        v[letter] ||= {}
+        v[letter][k] = index[k]
       end
     end
 
