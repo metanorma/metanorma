@@ -142,4 +142,42 @@ RSpec.describe Metanorma::Compile do
     expect(Metanorma::Mirror::Output::Pipeline)
       .to have_received(:new).with(hash_including(flavor: "cc"))
   end
+
+  describe "#export_json" do
+    subject(:compile) { described_class.new }
+
+    let(:output) { File.join(out, "deep.json") }
+    let(:pipeline) { Metanorma::Mirror::Output::Pipeline }
+    let(:deep_model) do
+      Array.new(120).reduce("leaf") { |node, _| { "child" => node } }
+    end
+
+    before do
+      require "metanorma/mirror"
+      processor = instance_double(Metanorma::Processor, short: :iso)
+      compile.instance_variable_set(:@processor, processor)
+    end
+
+    def stub_mirror_content(content)
+      guide = instance_double(Metanorma::Mirror::Model::Guide,
+                              content: content)
+      allow(pipeline).to receive(:new)
+        .and_return(instance_double(pipeline, process: guide))
+    end
+
+    it "writes a Mirror model nested more than 100 levels deep" do
+      stub_mirror_content(deep_model)
+      compile.export_json("<metanorma/>", out: output)
+      parsed = JSON.parse(File.read(output), max_nesting: false)
+      expect(parsed).to eq(deep_model)
+    end
+
+    it "records a model stack overflow and removes stale JSON" do
+      File.write(output, "{}")
+      allow(pipeline).to receive(:new).and_raise(SystemStackError, "deep")
+      compile.export_json("<metanorma/>", out: output)
+      expect([compile.errors, File.exist?(output)])
+        .to eq([["the json output failed: SystemStackError: deep"], false])
+    end
+  end
 end
