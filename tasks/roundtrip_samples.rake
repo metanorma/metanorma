@@ -22,7 +22,7 @@ module RoundtripSamples
   METANORMA_ROOTS = %w[
     iso-standard ogc-standard nist-standard ieee-standard
     ietf-standard iho-standard bipm-standard rsd-standard
-    itu-standard jis-standard m3d-standard iec-standard
+    itu-standard jis-standard m3aawg-standard iec-standard
     unece-standard metanorma metanorma-collection
   ].freeze
 
@@ -298,7 +298,7 @@ module RoundtripSamples
     "cc-standard"        => "Metanorma::Cc::Document::Root",
     "metanorma"          => "Metanorma::Iso::Document::Root",
     "metanorma-collection" => "Metanorma::Collection::Root",
-    "m3d-standard"        => "Metanorma::Iso::Document::Root",
+    "m3aawg-standard"    => "Metanorma::M3aawg::Document::Root",
   }.freeze
 
   def resolve_model(xml, repo_name)

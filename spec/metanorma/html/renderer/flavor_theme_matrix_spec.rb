@@ -93,7 +93,8 @@ RSpec.describe "HTML flavor/taste theme matrix" do
   end
 
   it "claims a render theme only while its theme files are preserved" do
-    # A pruned or renamed theme (55a1fce: csand/m3d/mpfa/mpfd/vg) must
+    # A pruned or renamed theme (55a1fce: csand/m3d/mpfa/mpfd/vg;
+    # single-name SSOT: csd) must
     # lose its "theme" key in the same change, or the render legs raise
     # "Unknown HTML theme" for a directory that no longer exists.
     missing = rows.filter_map do |name, row|
@@ -110,16 +111,16 @@ RSpec.describe "HTML flavor/taste theme matrix" do
                        "rows claim themes that are not preserved: #{missing.join(', ')}")
   end
 
-  it "covers every measured model registration and taste, including aliases" do
+  it "covers every measured model registration and taste" do
     registrations = manifest.fetch("source_inventory").values
       .flat_map { |source| source.fetch("model_registrations") }
     expect(registrations - rows.keys).to eq([])
     expect(manifest.fetch("taste_inventory").keys.sort)
       .to eq(rows.select { |_, row| row["kind"] == "taste" }.keys.sort)
-    Metanorma::Registry::DEFAULT_ALIASES.each do |name, target|
-      expect(rows.fetch(name.to_s).fetch("target")).to eq(target.to_s)
-    end
-    expect(rows.fetch("csd")).to include("target" => "cc")
+    # Single-name SSOT: legacy flavor names are not aliases. The m3aawg,
+    # mpfa and csa rows carry the flavor identity; the csd/m3d/mpfd/csand
+    # rows are retired-name documentation (reason fields), asserted only
+    # through their documented targets.
     expect(rows.fetch("plateau")).to include("kind" => "flavor")
     expect(rows.fetch("vsd")).to include("kind" => "flavor")
     expect(rows.fetch("mko")).to include("kind" => "infrastructure")

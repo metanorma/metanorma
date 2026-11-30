@@ -80,7 +80,7 @@ source_inventory:
   metanorma-m3aawg:
     revision: 141bcc472288d97e3115c310240606b48fbbf519
     model_registrations:
-    - m3d
+    - m3aawg
   metanorma-mbxif:
     revision: 75b4c68df188664c1f148ee53e5715a70a1f2b1f
     model_registrations: []
@@ -511,9 +511,10 @@ rows:
     - browser review
   csd:
     kind: alias
-    theme: csd
     target: cc
     status: parity_pending
+    reason: Renamed to cc; cc carries the renderable theme, csd theme pruned
+      (single-name SSOT, 2026-11-30)
     gates:
     - canonical flavor parity
   m3d:
