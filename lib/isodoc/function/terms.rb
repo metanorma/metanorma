@@ -82,7 +82,9 @@ module IsoDoc
             end
           para&.name == "p" and children_parse(para, p)
         end
-        para&.name != "p" and parse(para, div)
+        # para is nil for a termnote whose block body has no elements;
+        # the name-based guard must not pass that nil into parse.
+        para and para.name != "p" and parse(para, div)
       end
 
       def semx_termref_parse(node, out); end

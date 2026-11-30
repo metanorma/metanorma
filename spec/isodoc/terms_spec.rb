@@ -98,6 +98,34 @@ RSpec.describe IsoDoc do
       .to be_html5_equivalent_to html
   end
 
+  it "renders a termnote whose block body has no elements" do
+    presxml = <<~PRESXML
+      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
+         <sections>
+            <terms id="H" obligation="normative" displayorder="2">
+               <title id="_">Terms and Definitions</title>
+               <term id="J">
+                  <fmt-name id="_">Term2</fmt-name>
+                  <termnote id="_" autonum="1">
+                     <fmt-name id="_">
+                        <span class="fmt-caption-label">
+                           Note
+                           <semx element="autonum" source="_">1</semx>
+                           to entry
+                        </span>
+                        <span class="fmt-label-delim">: </span>
+                     </fmt-name>
+                  </termnote>
+               </term>
+            </terms>
+         </sections>
+      </iso-standard>
+    PRESXML
+
+    html = IsoDoc::HtmlConvert.new({}).convert("test", presxml, true)
+    expect(html).to include("Note")
+  end
+
   it "processes IsoXML terms" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
