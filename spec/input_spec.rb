@@ -455,6 +455,13 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(rest).to start_with("== Scope")
     end
 
+    it "handles an attribute entry ending the file without a newline" do
+      input = "= Document title\n:mn-a: 1\n\n:mn-b: 2"
+      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      expect(hdr).to include(":mn-b: 2")
+      expect(rest).to eq("")
+    end
+
     it "falls back to the first block for files without a doctitle" do
       input = ":mn-document-class: iho
 
