@@ -194,22 +194,50 @@ module Metanorma
 
         def copy_repo_items_biblio(ins, section, xml)
           bibitems = ::Metanorma::Collection::Util::gather_bibitems(section)
-          xml.xpath(ns("//references/bibitem[docidentifier/@type = 'repository']"))
-            .each_with_object([]) do |b, m|
-              bibitems[b["id"]] or next
-              # section.at("//*[@bibitemid = '#{b['id']}']") or next
-              ins << b.dup
-              m << b["id"]
+          repo_bibitems(xml).each_with_object([]) do |b, m|
+            bibitems[b["id"]] or next
+            # section.at("//*[@bibitemid = '#{b['id']}']") or next
+            ins << b.dup
+            m << b["id"]
+          end
+        end
+
+        # The whole-document scans behind these two lookups run once per
+        # section file during sectionsplit; their inputs (the member's
+        # presentation XML) are read-only after xref_preprocess, so the
+        # results memoize per document for the life of the node tree.
+        # Keyed through a WeakMap: entries die with their documents.
+        def repo_bibitems(xml)
+          @repo_bibitems ||= ObjectSpace::WeakMap.new
+          memo_mutex.synchronize do
+            @repo_bibitems[xml] ||= xml.xpath(
+              ns("//references/bibitem[docidentifier/@type = 'repository']"),
+            )
+          end
+        end
+
+        def internal_bibitems(xml)
+          @internal_bibitems ||= ObjectSpace::WeakMap.new
+          memo_mutex.synchronize do
+            @internal_bibitems[xml] ||= begin
+              bibitems = ::Metanorma::Collection::Util::gather_bibitems(xml)
+              [bibitems.select { |_, v| internal_bib?(v) },
+               bibitems.reject { |_, v| internal_bib?(v) }]
             end
+          end
+        end
+
+        def memo_mutex
+          @memo_mutex ||= Mutex.new
         end
 
         def insert_indirect_biblio(ins, refs, key, xml)
           refs.empty? and return
-          internal_bibitems, = insert_indirect_biblio_prep(xml)
+          internal, = internal_bibitems(xml)
           refs.compact.reject do |x|
             # external_bibitems[x.sub(/^#{key}_/, "")]
           end.each do |x|
-            ins << if b = internal_bibitems[x.sub(/^#{key}_/, "")]
+            ins << if b = internal[x.sub(/^#{key}_/, "")]
                      b.dup.tap do |m|
                        m["id"] = x
                        # The anchor belongs to the original bibitem: the
@@ -220,13 +248,6 @@ module Metanorma
                    else new_indirect_bibitem(x, key)
                    end
           end
-        end
-
-        def insert_indirect_biblio_prep(xml)
-          bibitems = ::Metanorma::Collection::Util::gather_bibitems(xml)
-          internal_bibitems = bibitems.select { |_, v| internal_bib?(v) }
-          external_bibitems = bibitems.reject { |_, v| internal_bib?(v) }
-          [internal_bibitems, external_bibitems]
         end
 
         def new_indirect_bibitem(ident, prefix)
