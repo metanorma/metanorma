@@ -377,9 +377,11 @@ rows:
     base: generic
     publisher: Cloud Security Alliance
     status: parity_pending
-    reason: Engine copy retained — csa is a retired flavor; deleting its
-      theme pends an owner decision (metanorma-document#219 flag-only
-      residual)
+    reason: Theme homed in the metanorma-taste data dir (owner ruling
+      2026-12-01: csa is a taste, KEEP not retired) - theme.yaml plus
+      templates are byte-identical to the engine copies they replace,
+      the cover mark was already homed under data/csa/assets/; the
+      engine copy is stripped
     gates:
     - base renderer taste selection/adoption
     - legacy comparison
@@ -489,9 +491,12 @@ rows:
     base: oiml
     publisher: OIML Certification System
     status: parity_pending
-    reason: Engine copy retained — no theme home exists (no oiml-cs gem;
-      the metanorma-oiml gem hosts no oiml-cs theme); the strip pends an
-      owner home decision (metanorma-document#219)
+    reason: Theme homed in the metanorma-taste data dir (owner ruling
+      2026-12-01: a taste of oiml; the earlier "no theme home exists"
+      flag was wrong - data/oiml-cs carried the taste layout, only the
+      theme files were missing) - theme.yaml (extends oiml, resolved in
+      the metanorma-oiml gem home) plus templates are byte-identical to
+      the engine copies; the engine copy is stripped
     gates:
     - base renderer taste selection/adoption
     - legacy comparison

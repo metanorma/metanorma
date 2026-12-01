@@ -46,7 +46,7 @@ gem "metanorma-oiml", "~> 0.1.8"
 # (lib/metanorma-m3aawg.rb); the matrix spec's render leg needs it.
 gem "metanorma", "~> 2.5"
 gem "metanorma-plateau", "~> 1.3.9"
-gem "metanorma-taste", "~> 1.1.30"
+gem "metanorma-taste", "~> 1.1.31"
 # TEMPORARY pin: svgmap/imagemap/columnbreak section wiring
 gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
 gem "plurimath", "~> 0.11"
