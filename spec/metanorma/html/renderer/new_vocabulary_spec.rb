@@ -14,7 +14,7 @@ RSpec.describe "new vocabulary rendering" do
               <bibdata type="standard"><title>Test</title></bibdata>
               <sections><clause id="_c1" obligation="normative">
                 <title>Content</title>#{body_xml}</clause></sections>
-            </standard-document>
+            </iso-standard>
     XML
     doc = Metanorma::Iso::Document::Root.from_xml(xml)
     Metanorma::Html::Generator.generate(doc)
