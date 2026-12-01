@@ -288,8 +288,8 @@ RSpec.describe FullFlowCheck do
   it "uses WMO CRLF defaults and reports missing fonts", :aggregate_failures do
     source = File.join(root, "wmo/sources")
     FileUtils.mkdir_p(source)
-    File.write(File.join(source, "document.adoc"),
-               "= WMO sample\r\n:mn-document-class: wmo\r\n\r\nText.\r\n")
+    File.binwrite(File.join(source, "document.adoc"),
+                  "= WMO sample\r\n:mn-document-class: wmo\r\n\r\nText.\r\n")
     bin = stub_compiler(<<~RUBY)
       abort "Error: wrong formats" unless ARGV[ARGV.index("-x") + 1] == "html,doc,pdf"
       abort "Error: MissingFontError: Stone Sans ITC TT"
