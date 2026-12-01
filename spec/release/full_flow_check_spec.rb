@@ -8,23 +8,31 @@ RSpec.describe FullFlowCheck do
   let(:script) { File.expand_path("../../script/full_flow_check", __dir__) }
 
   let(:root) { Dir.mktmpdir("full-flow") }
+  # Invoke the Ruby stub explicitly because Windows cannot run a shebang.
+  let(:launcher) do
+    file = File.join(root, "launcher.rb")
+    File.write(file, <<~'RUBY')
+      compiler = ARGV.shift
+      load ARGV.shift
+      Open3.singleton_class.prepend(Module.new do
+        define_method(:capture2e) do |env, executable, *args, **options|
+          abort "Unexpected compiler: #{executable}" unless executable == "metanorma"
+          super(env, RbConfig.ruby, compiler, *args, **options)
+        end
+      end)
+      exit(FullFlowCheck.run?(ARGV))
+    RUBY
+    file
+  end
 
   after { FileUtils.remove_entry(root) }
 
   def stub_compiler(source)
-    bin = File.join(root, "bin")
-    FileUtils.mkdir_p(bin)
-    File.write(File.join(bin, "metanorma"), "#!/usr/bin/env ruby\n#{source}")
-    File.chmod(0o755, File.join(bin, "metanorma"))
-    bin
+    File.join(root, "compiler.rb").tap { |file| File.write(file, source) }
   end
 
-  def run_check(bin, *args)
-    path = [bin, ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
-    # RubyGems can prepend its executable directory during Ruby startup.
-    launcher = 'ENV["PATH"] = ARGV.shift; load ARGV.shift; ' \
-               "exit(FullFlowCheck.run?(ARGV))"
-    Open3.capture2e(RbConfig.ruby, "-e", launcher, path, script, *args,
+  def run_check(compiler, *args)
+    Open3.capture2e(RbConfig.ruby, launcher, compiler, script, *args,
                     chdir: root)
   end
 
@@ -161,6 +169,20 @@ RSpec.describe FullFlowCheck do
     expect(status.exitstatus).to eq(1)
     expect(output)
       .to include("FAIL | no WMO sample documents found under sources/")
+  end
+
+  it "reports a system error ahead of compiler progress" do
+    Dir.mkdir(File.join(root, "iso"))
+    compiler = stub_compiler(<<~RUBY)
+      warn "Resolving dependencies..."
+      abort "Operation not permitted - fontist index (Errno::EPERM)"
+    RUBY
+
+    output, status = run_check(compiler, "iso=iso")
+
+    expected = "iso | html,doc,html_alt,pdf,rxl,sts | FAIL | " \
+               "Operation not permitted - fontist index (Errno::EPERM)"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
   end
 
   it "reports unknown flavors and malformed arguments" do

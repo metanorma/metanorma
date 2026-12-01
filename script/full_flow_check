@@ -146,7 +146,9 @@ module FullFlowCheck
   end
 
   def self.first_error(lines)
-    lines.find { |line| line.match?(/error|fatal|failed|exception/i) } ||
+    lines.find do |line|
+      line.match?(/error|fatal|failed|exception|Errno::/i)
+    end ||
       lines.first
   end
 
