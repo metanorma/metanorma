@@ -55,9 +55,14 @@ module FullFlowCheck
     formats = flavors.dig(flavor, "formats")
     error = checkout_error(path, formats) ||
       build(File.realpath(path), flavor, formats, output)
-    puts [flavor, Array(formats).join(","), error ? "FAIL" : "PASS",
-          error.to_s.gsub(/\s+/, " ")[0, 180]].join(" | ").rstrip
+    print_result(flavor, formats, error)
     error.nil?
+  end
+
+  def self.print_result(flavor, formats, error)
+    cells = [flavor, Array(formats).join(","), error ? "FAIL" : "PASS",
+             error.to_s.gsub(/\s+/, " ")[0, 180]]
+    puts cells.map { |cell| cell.to_s.gsub("|", "&#124;") }.join(" | ").rstrip
   end
 
   def self.checkout_error(path, formats)
@@ -155,23 +160,43 @@ module FullFlowCheck
   end
 
   def self.missing_outputs(directory, formats)
-    artifacts = Dir.glob("**/*", base: directory).select do |file|
-      output_file?(File.join(directory, file))
+    documents = document_outputs(directory, formats | ["xml"])
+    return "missing output formats: #{formats.join(',')}" if documents.empty?
+
+    documents.each do |stem, produced|
+      missing = formats - produced
+      next if missing.empty?
+
+      prefix = documents.size > 1 ? "#{stem}: " : ""
+      return "#{prefix}missing output formats: #{missing.join(',')}"
     end
-    missing = formats.reject do |format|
-      artifacts.any? { |path| artifact_for?(path, format) }
+    nil
+  end
+
+  def self.document_outputs(directory, formats)
+    documents = Hash.new { |hash, stem| hash[stem] = [] }
+    Dir.glob("**/*", base: directory).each do |file|
+      next unless output_file?(File.join(directory, file))
+
+      format, suffix = artifact_format(file, formats)
+      documents[file.delete_suffix(suffix)] << format if suffix
     end
-    "missing output formats: #{missing.join(',')}" unless missing.empty?
+    documents
   end
 
   def self.output_file?(path)
     !File.symlink?(path) && File.file?(path) && File.size?(path)
   end
 
-  def self.artifact_for?(path, format)
-    return false if path.end_with?(*OTHER_FORMAT_SUFFIXES.fetch(format, []))
+  def self.artifact_format(path, formats)
+    formats.each do |format|
+      next if path.end_with?(*OTHER_FORMAT_SUFFIXES.fetch(format, []))
 
-    path.end_with?(*ARTIFACT_SUFFIXES.fetch(format) { [".#{format}"] })
+      suffixes = ARTIFACT_SUFFIXES.fetch(format) { [".#{format}"] }
+      suffix = suffixes.find { |ending| path.end_with?(ending) }
+      return [format, suffix] if suffix
+    end
+    nil
   end
 
   def self.prepare_output(output, target)

@@ -93,6 +93,33 @@ RSpec.describe FullFlowCheck do
     expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
   end
 
+  it "fails when only one of two site documents produces a PDF" do
+    Dir.mkdir(File.join(root, "iec"))
+    compiler = stub_compiler(<<~'RUBY')
+      write_artifacts("_site/documents", %w[html doc pdf rxl])
+      %w[html doc rxl].each do |suffix|
+        File.write("_site/documents/b.#{suffix}", "output")
+      end
+    RUBY
+
+    output, status = run_check(compiler, "iec=iec")
+
+    expected = "iec | doc,html,pdf,rxl | FAIL | b: missing output formats: pdf"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
+  end
+
+  it "keeps pipes in compiler errors within one report column" do
+    Dir.mkdir(File.join(root, "iec"))
+    compiler = stub_compiler('abort "Error: bad | column"')
+
+    output, status = run_check(compiler, "iec=iec")
+    cells = output.lines.last.strip.split(" | ")
+
+    expect([status.exitstatus, cells]).to eq(
+      [1, ["iec", "doc,html,pdf,rxl", "FAIL", "Error: bad &#124; column"]],
+    )
+  end
+
   it "rejects HTML error logs as document HTML for ISO and WMO" do
     FileUtils.mkdir_p(File.join(root, "iso"))
     source = File.join(root, "wmo/sources")
