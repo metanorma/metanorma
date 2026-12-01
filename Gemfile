@@ -17,6 +17,10 @@ gem "isodoc", github: "metanorma/isodoc", branch: "main"
 # flip to "~> 0.2" when released
 gem "kaleidl", github: "kaleidl/kaleidl", branch: "main"
 gem "metanorma-cc"
+# Flavor/taste theme homes (metanorma-document#219 strip): the taste gem
+# registers its complete data-dir theme homes as single-theme dirs and
+# owns the IALA/ICC/JCGM/MBx-IF/DSA marks.
+gem "metanorma-taste"
 gem "metanorma-core", "~> 0.2.7" # published flavor/taste table (metanorma-core#18)
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
 # TEMPORARY pin: the logo records schema wave — the iso theme yamls and

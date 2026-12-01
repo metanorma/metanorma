@@ -9,6 +9,11 @@ require_relative "../lib/metanorma/document"
 # The Html/Mirror subsystems render flavor documents; their specs
 # exercise Standoc/ISO/ITU models. The gems are dev-time Gemfile pins.
 require "metanorma/standoc"
+# The cc flavor and the taste gem carry theme homes for their matrix
+# rows (metanorma-document#219 strip); loading them registers the homes
+# with the theme system.
+require "metanorma/cc/document"
+require "metanorma/taste"
 require "metanorma/iso/document"
 require "metanorma/itu/document"
 require "metanorma/ogc/document"

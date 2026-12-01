@@ -1,8 +1,6 @@
 schema: 1
 baseline_themes:
 - bipm
-- cc
-- icc
 - iec
 - ieee
 - ietf
@@ -361,7 +359,6 @@ rows:
     - browser review
   vsd:
     kind: flavor
-    theme: vsd
     status: parity_pending
     gates:
     - flavor model/renderer adoption
@@ -369,6 +366,11 @@ rows:
     - browser review
     source_resolution: metanorma-vsd source registers VG processor; vg is an explicit
       theme alias.
+    reason: Theme pruned from the engine with the asset-free strip (metanorma-document#219).
+      The flavor's gem home metanorma/metanorma-vg is archived read-only, so the
+      theme cannot move there, and vsd is deprecated per the flavor map. The render
+      leg retires with the theme; restoring it needs the owner to unarchive the gem
+      or retire the flavor.
   csa:
     kind: taste
     theme: csa
@@ -580,8 +582,6 @@ limits:
 - UN plenary and GB alternative cover selection remain pending owner contracts.
 baseline_sha256:
   bipm: b8ecfb481908516aee9de1bcf93be23c111a154b3f14c2a814b1400ec46500f6
-  cc: d626fb8dc45e762bd678ee27d96fdf5281b42da54d06df93b8a6fc35208b9126
-  icc: c13d72e293c4ab3d1f60a5fbccde3c398a4e8aa6282e3007a9e8c3e483f9a6fd
   iec: 0603869b7a04c893f31f6ee895d4914844485c0b8740e4dd342d7544f5f0dd03
   ieee: 6c2ef08417c73471a949513d25d47a9b4897617fa3c2b6d814ecde1a1c488d3d
   ietf: a61232b069ab039f390cc0f4d3c084b32b68cbb6bdf2d252db6eef40359659ae
