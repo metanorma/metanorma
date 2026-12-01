@@ -43,7 +43,8 @@ RSpec.describe FullFlowCheck do
   end
 
   def run_check(compiler, *args)
-    Open3.capture2e(RbConfig.ruby, launcher, compiler, script, *args,
+    Open3.capture2e({ "TMPDIR" => root }, RbConfig.ruby, launcher, compiler,
+                    script, *args,
                     chdir: root)
   end
 
@@ -147,10 +148,14 @@ RSpec.describe FullFlowCheck do
     RUBY
 
     statuses = Array.new(2) { run_check(compiler, "iso=iso").last.exitstatus }
-    copies = Dir.glob(File.join(checkout, "_site/full-flow-*/**/source.adoc"))
-    artifacts = Dir.glob(File.join(checkout, "_site/full-flow-*/**/sample.pdf"))
+    copies = runner_files("source.adoc")
+    artifacts = runner_files("sample.pdf")
 
     expect([statuses, copies.size, artifacts.size]).to eq([[0, 0], 0, 2])
+  end
+
+  def runner_files(name)
+    Dir.glob(File.join(root, "metanorma-full-flow-*/**/#{name}"))
   end
 
   it "uses the WMO override and confines output to _site" do
@@ -208,29 +213,32 @@ RSpec.describe FullFlowCheck do
     RUBY
 
     output, status = run_check(bin, "iso=#{checkout}")
-    logs = Dir.glob(File.join(checkout, "_site/**/full-flow.log"))
+    logs = runner_files("full-flow.log")
 
     expect(status.exitstatus).to eq(0), output
     expect(File.read(File.join(checkout, "source.adoc"))).to eq("original")
     expect(File.exist?(File.join(checkout, "local-cache"))).to be(false)
+    expect(Dir.children(File.join(checkout, "_site"))).to eq(["stale.html"])
     expect(logs.map { |log| File.read(log) }).to eq(["Compile complete\n"])
   end
 
-  it "rejects an output symlink and checks the next flavor",
+  it "leaves checkout output symlinks alone and checks both flavors",
      :aggregate_failures do
     checkout = File.join(root, "iso")
     outside = File.join(root, "outside")
     [checkout, outside, File.join(root, "iec")].each { |dir| Dir.mkdir(dir) }
     File.symlink(outside, File.join(checkout, "_site"))
     bin = stub_compiler(<<~RUBY)
-      abort "Error: ran ISO" if File.basename(Dir.pwd) == "iso"
+      if File.basename(Dir.pwd) == "iso"
+        write_artifacts("_site/documents", %w[html doc alt.html pdf rxl sts.xml])
+      end
       write_artifacts("_site/documents", %w[html doc pdf rxl])
     RUBY
 
     output, status = run_check(bin, "iso=iso", "iec=iec")
 
-    expect(status.exitstatus).to eq(1)
-    expect(output).to include("FAIL | output directory is a symlink",
+    expect(status.exitstatus).to eq(0)
+    expect(output).to include("iso | html,doc,html_alt,pdf,rxl,sts | PASS |",
                               "iec | doc,html,pdf,rxl | PASS |")
     expect(Dir.children(outside)).to be_empty
   end

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Runner files stay under each checkout's _site.
+# Runner files stay in a temporary output folder outside sample checkouts.
 # Metanorma uses and updates its normal global caches (Fontist, Relaton, etc.).
 
 require "open3"
@@ -30,15 +30,31 @@ module FullFlowCheck
     abort "Usage: full_flow_check flavor=path [flavor=path ...]" if args.empty?
 
     flavors = YAML.safe_load_file(CONFIG)
+    output = Dir.mktmpdir("metanorma-full-flow-", output_parent(args))
+    yield output if block_given?
     puts "Flavor | Formats | Result | First error"
-    args.map { |arg| check?(arg, flavors) }.all?
+    args.map { |arg| check?(arg, flavors, output) }.all?
   end
 
-  def self.check?(arg, flavors)
+  def self.output_parent(args)
+    parent = File.realpath(Dir.tmpdir)
+    args.each do |arg|
+      path = arg.partition("=").last
+      next unless File.directory?(path)
+
+      checkout = File.realpath(path)
+      if parent == checkout || parent.start_with?(File.join(checkout, ""))
+        abort "Temporary output is inside a sample checkout: #{parent}"
+      end
+    end
+    parent
+  end
+
+  def self.check?(arg, flavors, output)
     flavor, path = arg.split("=", 2)
     formats = flavors.dig(flavor, "formats")
     error = checkout_error(path, formats) ||
-      build(File.realpath(path), flavor, formats)
+      build(File.realpath(path), flavor, formats, output)
     puts [flavor, Array(formats).join(","), error ? "FAIL" : "PASS",
           error.to_s.gsub(/\s+/, " ")[0, 180]].join(" | ").rstrip
     error.nil?
@@ -52,11 +68,7 @@ module FullFlowCheck
     nil
   end
 
-  def self.build(path, flavor, formats)
-    output = File.join(path, OUTPUT)
-    return "output directory is a symlink" if File.symlink?(output)
-
-    FileUtils.mkdir_p(output)
+  def self.build(path, flavor, formats, output)
     # Compilation can write beside its input (e.g. local bibliography caches).
     with_working_copy(path, output) do |copy|
       compile_checkout(copy, flavor, formats)
@@ -216,4 +228,6 @@ module FullFlowCheck
   end
 end
 
-exit(FullFlowCheck.run?(ARGV)) if $PROGRAM_NAME == __FILE__
+if $PROGRAM_NAME == __FILE__
+  exit FullFlowCheck.run?(ARGV) { |output| warn "Full-flow output: #{output}" }
+end
