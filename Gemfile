@@ -21,9 +21,9 @@ gem "metanorma-cc"
 # of the flavor gems so its lib path precedes the flavor gems' legacy
 # lib/relaton/render shadow copies (the #219 strip loads the cc flavor
 # in-process for its theme home).
-gem "relaton-render", "~> 3.0"
 gem "metanorma-core", "~> 0.2.7" # published flavor/taste table (metanorma-core#18)
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
+gem "relaton-render", "~> 3.0"
 # TEMPORARY pin: the logo records schema wave — the iso theme yamls and
 # the cover renderer cutover (metanorma-iso coordinated PR) live on that
 # branch; flip to main once it merges.
