@@ -64,7 +64,6 @@ RSpec.describe IsoDoc do
             </preface>
          </iso-standard>
       OUTPUT
-      TwitterCldr.reset_locale_fallbacks
       expect(strip_guid(IsoDoc::PresentationXMLConvert
         .new({ localizenumber: "##0;###" }
         .merge(presxml_options))
@@ -134,7 +133,6 @@ RSpec.describe IsoDoc do
            </preface>
         </iso-standard>
       OUTPUT
-      TwitterCldr.reset_locale_fallbacks
       expect(strip_guid(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
@@ -311,7 +309,7 @@ RSpec.describe IsoDoc do
 
     it "with data-metanorma-numberformat attributes and default precision" do
       allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-        .to(receive(:twitter_cldr_localiser_symbols)
+        .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
                       fraction_group: "'",
@@ -742,7 +740,6 @@ RSpec.describe IsoDoc do
          </fmt-stem>
        </p>
       OUTPUT
-      TwitterCldr.reset_locale_fallbacks
 
       expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
@@ -754,7 +751,7 @@ RSpec.describe IsoDoc do
 
     it "with data-metanorma-numberformat attributes and no default precision" do
       allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-        .to(receive(:twitter_cldr_localiser_symbols)
+        .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
                       fraction_group: "'",
@@ -1184,7 +1181,6 @@ RSpec.describe IsoDoc do
          </fmt-stem>
        </p>
       OUTPUT
-      TwitterCldr.reset_locale_fallbacks
 
       expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
@@ -1196,7 +1192,7 @@ RSpec.describe IsoDoc do
 
     it "with large-notation attribute and implicit minimum and maximum" do
       allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-        .to(receive(:twitter_cldr_localiser_symbols)
+        .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
                       fraction_group: "'",
@@ -1627,7 +1623,6 @@ RSpec.describe IsoDoc do
          </fmt-stem>
        </p>
       OUTPUT
-      TwitterCldr.reset_locale_fallbacks
 
       expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
         .new({ localizenumber: "#=#0;##$#" }
@@ -1639,7 +1634,7 @@ RSpec.describe IsoDoc do
 
     it "with large-notation attribute and explicit minimum and maximum" do
       allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-        .to(receive(:twitter_cldr_localiser_symbols)
+        .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
                       fraction_group: "'",
@@ -2072,7 +2067,6 @@ RSpec.describe IsoDoc do
          </fmt-stem>
        </p>
       OUTPUT
-      TwitterCldr.reset_locale_fallbacks
 
       expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
@@ -2084,7 +2078,7 @@ RSpec.describe IsoDoc do
 
     it "with numbers within formulas" do
       allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-        .to(receive(:twitter_cldr_localiser_symbols)
+        .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
                       fraction_group: "'",

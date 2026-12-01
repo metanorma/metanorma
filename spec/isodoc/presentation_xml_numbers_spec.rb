@@ -813,7 +813,7 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to output
   end
 
-  context "when twitter_cldr_localiser_symbols has additional options" do
+  context "when number_formatter_symbols has additional options" do
     let(:input) do
       <<~INPUT
         <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -1163,11 +1163,11 @@ RSpec.describe IsoDoc do
 
     before do
       allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-        .to(receive(:twitter_cldr_localiser_symbols)
+        .to(receive(:number_formatter_symbols)
         .and_return(additional_symbols))
     end
 
-    it "Supports twitter_cldr_localiser_symbols fraction options" do
+    it "Supports number_formatter_symbols fraction options" do
       expect(strip_guid(IsoDoc::PresentationXMLConvert
         .new(presxml_options)
         .convert("test", input, true))
@@ -1195,6 +1195,6 @@ RSpec.describe IsoDoc do
 
   def mock_symbols
     allow_any_instance_of(IsoDoc::PresentationXMLConvert)
-      .to receive(:twitter_cldr_localiser_symbols).and_return(group: "'")
+      .to receive(:number_formatter_symbols).and_return(group: "'")
   end
 end

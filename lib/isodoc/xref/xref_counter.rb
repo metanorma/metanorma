@@ -172,8 +172,8 @@ module IsoDoc
         num.nil? and return num
         case @style
         when :roman then RomanNumerals.to_roman(num)
-        # ja spellout-cardinal is byte-identical between twitter_cldr and
-        # rhoella (the twitter_cldr retirement equivalence gate)
+        # ja spellout-cardinal is byte-identical between the previous
+        # CLDR engine and rhoella (the retirement equivalence gate)
         when :japanese then Rhoella.spellout(num, locale: "ja")
         else num
         end
