@@ -8,9 +8,9 @@
 :copyright-year: 2026
 :language: en
 :script: Latn
-:status: published
 :docstage: 60
 :docsubstage: 60
+:no-isobib:
 
 == Scope
 

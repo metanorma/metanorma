@@ -105,6 +105,27 @@ RSpec.describe SmokeInstall do
     )
   end
 
+  %w[iso iec].each do |flavor|
+    it "compiles the #{flavor.upcase} fixture's ISO stage metadata" do
+      # IEC inherits ISO conversion. The core bundle includes ISO, and the
+      # release smoke run exercises the IEC processor itself.
+      sample = "spec/fixtures/release/smoke/#{flavor}.adoc"
+      compile_sample(sample)
+      expect(Dir.glob(sample.sub(/\.adoc\z/, ".{xml,html}")))
+        .to contain_exactly(sample.sub(/\.adoc\z/, ".xml"),
+                            sample.sub(/\.adoc\z/, ".html"))
+    end
+  end
+
+  def compile_sample(sample)
+    compiler = Metanorma::Compile.new
+    compiler.load_flavor("iso")
+    compiler.compile(sample, type: "iso", extension_keys: %i[xml html],
+                             install_fonts: false)
+  rescue SystemExit => e
+    raise "Compilation of #{sample} exited with status #{e.status}"
+  end
+
   { "install" => ["gem install", []],
     "version" => ["version check", %w[version]],
     "oiml" => ["compile oiml", %w[version iso iec oiml]] }
