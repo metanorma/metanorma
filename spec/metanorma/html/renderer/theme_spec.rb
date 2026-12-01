@@ -466,4 +466,56 @@ RSpec.describe Metanorma::Html::Theme do
       expect(theme.toc_filter_types).to eq([])
     end
   end
+
+  describe ".register_theme_dir" do
+    # The registry is class-level global state; every registered home
+    # is removed again so the suite-wide resolution stays untouched.
+    def with_single_theme_dir(name)
+      Dir.mktmpdir do |parent|
+        dir = File.join(parent, name)
+        FileUtils.mkdir_p(dir)
+        File.write(File.join(dir, "theme.yaml"), {
+          "primary" => "#ABCDEF",
+          "publishers" => ["TST"],
+          "publisher_name" => "TST",
+        }.to_yaml)
+        described_class.register_theme_dir(dir)
+        begin
+          yield dir
+        ensure
+          described_class.single_theme_dirs.delete(File.expand_path(dir))
+        end
+      end
+    end
+
+    it "resolves the home directory as a theme by its basename" do
+      with_single_theme_dir("tst") do |dir|
+        expect(described_class.single_theme_dirs).to include(dir)
+        expect(described_class.available_theme_names).to include("tst")
+        expect(described_class.load(:tst).primary).to eq("#ABCDEF")
+        expect(described_class.load(:tst).theme_dir).to eq(dir)
+      end
+    end
+
+    it "outranks the engine-hosted copy of the same name" do
+      with_single_theme_dir("iso") do
+        expect(described_class.load(:iso).publisher_name).to eq("TST")
+      end
+      expect(described_class.load(:iso).publishers).to include("ISO")
+    end
+
+    it "ignores a home that carries no theme.yaml" do
+      Dir.mktmpdir do |parent|
+        dir = File.join(parent, "tst")
+        FileUtils.mkdir_p(dir)
+        described_class.register_theme_dir(dir)
+        begin
+          expect(described_class.available_theme_names).not_to include("tst")
+          expect { described_class.load(:tst) }.to raise_error(ArgumentError)
+        ensure
+          described_class.single_theme_dirs.delete(File.expand_path(dir))
+        end
+      end
+    end
+  end
 end

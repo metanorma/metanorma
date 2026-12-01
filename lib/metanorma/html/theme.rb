@@ -173,11 +173,24 @@ module Metanorma
       # form, with assets/templates/custom.css alongside) outside this gem.
       @extra_themes_dirs = []
 
+      # Single-theme directories registered by homes whose registered
+      # directory IS the theme directory (a taste's data/<taste>/ carrying
+      # theme.yaml directly), rather than a parent of <name>/theme.yaml
+      # children. The directory's basename is the theme name. Searched
+      # before the extra themes dirs: a homed theme outranks every
+      # engine-hosted copy, which lets the asset-free-engine migration
+      # (metanorma-document#219) move one home at a time.
+      @single_theme_dirs = []
+
       class << self
-        attr_reader :extra_themes_dirs
+        attr_reader :extra_themes_dirs, :single_theme_dirs
 
         def register_themes_dir(dir)
           @extra_themes_dirs.unshift(File.expand_path(dir))
+        end
+
+        def register_theme_dir(dir)
+          @single_theme_dirs.unshift(File.expand_path(dir))
         end
 
         def themes_dirs
@@ -194,6 +207,14 @@ module Metanorma
           raise ArgumentError, "Theme inheritance cycle: #{(chain + [name]).join(' -> ')}"
         end
 
+        single_theme_dirs.each do |dir|
+          next unless File.basename(dir) == name
+
+          path = File.join(dir, "theme.yaml")
+          next unless File.file?(path)
+
+          return from_config(path, dir, chain + [name])
+        end
         themes_dirs.each do |root|
           directory = File.join(root, name, "theme.yaml")
           flat = File.join(root, "#{name}.yaml")
@@ -209,10 +230,15 @@ module Metanorma
       end
 
       # Every theme name load can resolve, across all registered theme
-      # directories: directory themes (name/theme.yaml) and flat themes
-      # (name.yaml). Diagnostic companion to the unknown-theme error.
+      # directories: single-theme homes (registered <dir>/theme.yaml
+      # where the dir basename is the name), directory themes
+      # (name/theme.yaml) and flat themes (name.yaml). Diagnostic
+      # companion to the unknown-theme error.
       def self.available_theme_names
-        themes_dirs.flat_map do |root|
+        singles = single_theme_dirs
+          .select { |dir| File.file?(File.join(dir, "theme.yaml")) }
+          .map { |dir| File.basename(dir) }
+        (singles + themes_dirs.flat_map do |root|
           entries = Dir.children(root)
           directory = entries.select do |entry|
             File.file?(File.join(root, entry, "theme.yaml"))
@@ -221,7 +247,7 @@ module Metanorma
             entry.end_with?(".yaml") && File.file?(File.join(root, entry))
           end.map { |entry| entry.delete_suffix(".yaml") }
           directory + flat
-        end.sort.uniq
+        end).sort.uniq
       end
 
       def self.from_file(path)
