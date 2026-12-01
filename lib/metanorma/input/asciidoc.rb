@@ -65,7 +65,8 @@ module Metanorma
       #   +[nil, nil]+ if +file+ does not split.
       def header(file)
         file or return [nil, nil]
-        lines = file.split("\n", -1)
+        lines = file.split("\n")
+        trailing = file.end_with?("\n") ? "\n" : ""
         blank = ->(l) { l.match?(/\A\s*\z/) }
         attr_like = ->(l) { l.match?(%r{\A//}) || l.match?(/\A:/) }
         # the header block runs to the first blank line; the block then
@@ -74,6 +75,16 @@ module Metanorma
         # dropped (metanorma-cli#528: "Please specify a standard type"
         # on the second document of a site generate)
         idx = lines.index { |l| blank.(l) } || lines.length
+        # documents in the wild start with a blank line before the
+        # doctitle: the first blank is then not the header boundary.
+        # Advance to the next blank until the one whose following line
+        # is an attribute entry, or the file ends.
+        while blank.(lines[idx].to_s) && lines[idx + 1] &&
+            !attr_like.(lines[idx + 1].to_s)
+          nxt = ((idx + 1)...lines.length).find { |i| blank.(lines[i]) }
+          nxt or break
+          idx = nxt
+        end
         while blank.(lines[idx].to_s) && attr_like.(lines[idx + 1].to_s)
           idx += 1
           while attr_like.(lines[idx].to_s)
@@ -89,7 +100,7 @@ module Metanorma
         # hdr_end can pass the last index (an attribute entry ending the
         # file without a trailing newline walks idx to lines.length);
         # past-the-end slicing returns nil, not [].
-        [hdr.join("\n") + "\n", lines[hdr_end..].to_a.join("\n")]
+        [hdr.join("\n") + "\n", lines[hdr_end..].to_a.join("\n") + trailing]
       end
 
       # Read metanorma-specific attributes from an Asciidoc header.
