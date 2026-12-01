@@ -39,6 +39,9 @@ gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"
 # needs the homing versions for the matrix render legs.
 gem "metanorma-jis", "~> 1.2.9"
 gem "metanorma-m3aawg", "~> 2.2.10"
+# The m3aawg flavor gem requires the metanorma umbrella at load
+# (lib/metanorma-m3aawg.rb); the matrix spec's render leg needs it.
+gem "metanorma", "~> 2.5"
 gem "metanorma-plateau", "~> 1.3.9"
 gem "metanorma-taste", "~> 1.1.30"
 # TEMPORARY pin: svgmap/imagemap/columnbreak section wiring
