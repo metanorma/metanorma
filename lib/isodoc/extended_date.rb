@@ -214,9 +214,9 @@ module IsoDoc
     def spellout(num)
       Rhoella.spellout(num.to_i, locale: rhoella_lang)
     rescue Rhoella::CldrError
-      # twitter_cldr served locales missing from its resources out of its
-      # English fallback data; rhoella fails loudly instead, so resolve
-      # that fallback here to keep the long-standing behaviour.
+      # The retired CLDR engine served locales missing from its resources
+      # out of English fallback data; rhoella fails loudly instead, so
+      # resolve that fallback here to keep the long-standing behaviour.
       Rhoella.spellout(num.to_i, locale: "en")
     end
 
@@ -247,8 +247,8 @@ module IsoDoc
 
     # The rhoella-cldr package keys its locale data by CLDR locale id;
     # map the lang/script pair onto the identifiers the package bakes
-    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant" — twitter_cldr served
-    # these as zh-cn/zh-tw).
+    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant"; the retired engine
+    # served these as zh-cn/zh-tw).
     def rhoella_lang
       case [@lang, @script]
       when ["zh", "Hans"] then "zh"

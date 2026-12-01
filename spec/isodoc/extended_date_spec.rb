@@ -25,7 +25,7 @@ RSpec.describe IsoDoc::ExtendedDateFormatter do
       expect(en.format("2011-02-03", "%h")).to eq "Feb"
       # ga is not in the rhoella-cldr 0.1.0 locale set (12 locales), so
       # the formatter falls back to English data — the same fallback law
-      # twitter_cldr applied for locales it did not carry. twitter_cldr
+      # the retired engine applied for locales it did not carry, and it
       # served Irish natively ("Feabhra"/"Feabh"); restoring Irish month
       # names requires re-baking the package with ga.
       expect(ga.format("2011-02-03", "%B")).to eq "February"
@@ -52,7 +52,7 @@ RSpec.describe IsoDoc::ExtendedDateFormatter do
       ga = described_class.new(lang: "ga", script: "Latn")
       expect(en.format("2011-02-03T09:04:05", "%p")).to eq "AM"
       expect(en.format("2011-02-03T21:04:05", "%P")).to eq "pm"
-      # ga falls back to English data; twitter_cldr served Irish
+      # ga falls back to English data; the retired engine served Irish
       # "R.N."/"i.n." natively.
       expect(ga.format("2011-02-03T09:04:05", "%p")).to eq "AM"
       expect(ga.format("2011-02-03T21:04:05", "%P")).to eq "pm"

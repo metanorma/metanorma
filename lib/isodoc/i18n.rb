@@ -34,7 +34,7 @@ module IsoDoc
     # The gregorian calendar symbol tables (months, days, dayPeriods in
     # their CLDR keys) for this instance's locale, falling back to
     # English data when the sealed rhoella-cldr package does not carry
-    # the locale — the same fallback law twitter_cldr applied.
+    # the locale — the same fallback law the retired engine applied.
     def calendar_data
       Rhoella.calendar_symbols(cldr_lang) || Rhoella.calendar_symbols("en")
     end
@@ -92,7 +92,7 @@ module IsoDoc
     # dictionaries name the CLDR RBNF ruleset to render through. The
     # ruleset names are passed to rhoella unchanged — its baked rbnf
     # artifacts carry the full SpelloutRules/OrdinalRules groups under
-    # the same CLDR names twitter_cldr served (owner directive
+    # the same CLDR names the retired engine served (owner directive
     # 2026-11-30; rhoella/rhoella#24, metanorma/isodoc#949).
     def inflect_ordinal(num, term, ord_class)
       lbl = if @labels["ordinal_keys"].nil? || @labels["ordinal_keys"].empty?
@@ -101,9 +101,9 @@ module IsoDoc
             end
       rhoella_ordinal(num, lbl, ord_class)
     rescue Rhoella::CldrError
-      # twitter_cldr served locales missing from its resources out of its
-      # English fallback data; rhoella fails loudly instead, so resolve
-      # that fallback here to keep the long-standing behaviour.
+      # The retired CLDR engine served locales missing from its resources
+      # out of English fallback data; rhoella fails loudly instead, so
+      # resolve that fallback here to keep the long-standing behaviour.
       rhoella_ordinal(num, lbl, ord_class, "en")
     end
 
@@ -132,8 +132,8 @@ module IsoDoc
 
     # The rhoella-cldr package keys the locale data by CLDR locale id;
     # map the lang/script pair onto the identifiers the package bakes
-    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant" — twitter_cldr served
-    # these as zh-cn/zh-tw).
+    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant"; the retired engine
+    # served these as zh-cn/zh-tw).
     def cldr_lang
       if @lang == "zh" && @script == "Hans" then "zh"
       elsif @lang == "zh" && @script == "Hant" then "zh-Hant"

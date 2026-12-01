@@ -509,11 +509,12 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "parses dates in a locale rhoella-cldr does not carry (ga falls back to English)" do
-    # twitter_cldr served Irish calendar data natively ("Déardaoin
-    # Feabhra", "R.N."/"i.n."); rhoella-cldr 0.1.0 carries 12 locales
-    # and ga is not one of them, so the calendar falls back to English —
-    # the same fallback law twitter_cldr applied for locales it did not
-    # carry. Re-baking the package with ga restores the Irish names.
+    # The retired CLDR engine served Irish calendar data natively
+    # ("Déardaoin Feabhra", "R.N."/"i.n."); rhoella-cldr 0.1.0 carries
+    # 12 locales and ga is not one of them, so the calendar falls back
+    # to English — the same fallback law the retired engine applied for
+    # locales it did not carry. Re-baking the package with ga restores
+    # the Irish names.
     c = IsoDoc::I18n.new("ga", "Latn")
     expect(c.date("2011-02-03", "%F")).to eq "2011-02-03"
     expect(c.date("2011-02-03", "%-m%_%Y")).to eq "2 2011"
