@@ -31,7 +31,7 @@ module IsoDoc
       index1_cleanup(docxml)
     end
 
-    # Ordering semantics changed with the twitter_cldr retirement (owner
+    # Ordering semantics changed with the CLDR library retirement (owner
     # directive 2026-11-30, documented in rhoella/rhoella#24 §5 and
     # metanorma/isodoc#949): entries sort by their NFD-normalized form,
     # tie-broken by the raw string. Deterministic, normalization-stable,
@@ -133,9 +133,9 @@ module IsoDoc
       index.keys.sort.each_with_object({}) do |k, v|
         # Index-term bucket key: the first letter, upcased and
         # NFD-decomposed so accented letters fold onto their base letter
-        # ("É" and "E" share a bucket). Replaces the twitter_cldr
-        # transliterate monkey patch retired with the twitter_cldr
-        # dependency (rhoella/rhoella#24 §5, metanorma/isodoc#949);
+        # ("É" and "E" share a bucket). Replaces the CLDR transliterate
+        # monkey patch retired with the CLDR library retirement
+        # (rhoella/rhoella#24 §5, metanorma/isodoc#949);
         # letters that do not decompose to ASCII keep their own bucket.
         letter = sortable(k)[0].upcase.unicode_normalize(:nfd)[0]
         v[letter] ||= {}

@@ -48,7 +48,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mn-requirements", "~> 0.5.0"
   # rhoella-cldr is the sealed CLDR data package rhoella reads; both are
   # declared because the spellout paths address the package directly
-  # (twitter_cldr retirement, metanorma/isodoc#949)
+  # (CLDR library retirement, metanorma/isodoc#949)
   spec.add_dependency "rhoella", "~> 0.1"
   spec.add_dependency "rhoella-cldr", "~> 0.1"
   spec.add_dependency "roman-numerals"
