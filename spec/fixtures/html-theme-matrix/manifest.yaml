@@ -214,8 +214,8 @@ rows:
     - browser review
   bsi:
     kind: flavor
-    theme: bsi
     status: parity_pending
+    reason: Theme homed in metanorma-bsi (metanorma-document#219)
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -230,8 +230,8 @@ rows:
     - browser review
   gb:
     kind: flavor
-    theme: gb
     status: parity_pending
+    reason: Theme homed in metanorma-gb (metanorma-document#219)
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -296,6 +296,9 @@ rows:
     kind: flavor
     theme: jis
     status: parity_pending
+    reason: Engine copy retained — data/themes/plateau extends jis; the jis
+      theme is homed in metanorma-jis and the plateau row drops its theme
+      key when the plateau lane re-homes (metanorma-document#219)
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -318,8 +321,8 @@ rows:
     - browser review
   nist:
     kind: flavor
-    theme: nist
     status: parity_pending
+    reason: Theme homed in metanorma-nist (metanorma-document#219)
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -350,8 +353,8 @@ rows:
     - browser review
   un:
     kind: flavor
-    theme: un
     status: parity_pending
+    reason: Theme homed in metanorma-un (metanorma-document#219)
     gates:
     - flavor model/renderer adoption
     - legacy comparison
