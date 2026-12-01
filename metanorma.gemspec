@@ -37,6 +37,9 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "metanorma-plugin-lutaml", "~> 0.7.46"
   spec.add_runtime_dependency "metanorma-standoc", "~> 3.5"
   spec.add_runtime_dependency "mn2pdf", "~> 2"
+  # lib/metanorma/collection/renderer/fileprocess.rb requires "eprun"
+  # (the camertron-eprun gem) at load time
+  spec.add_runtime_dependency "camertron-eprun"
   spec.add_runtime_dependency "nokogiri"
   spec.add_development_dependency "canon" #, "= 0.2.3"
   spec.add_development_dependency "metanorma-iho"
