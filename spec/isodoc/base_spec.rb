@@ -508,14 +508,11 @@ RSpec.describe IsoDoc::I18n do
     expect(c.date("2011-02-03", "%^a%_%^h")).to eq "THU FEB"
   end
 
-  it "parses dates in a locale rhoella-cldr does not carry (ga falls back to English)" do
-    # The retired CLDR engine served Irish calendar data natively
-    # ("Déardaoin Feabhra", "R.N."/"i.n."); rhoella-cldr 0.1.0 carries
-    # 12 locales and ga is not one of them, so the calendar falls back
-    # to English — the same fallback law the retired engine applied for
-    # locales it did not carry. Re-baking the package with ga restores
-    # the Irish names.
-    c = IsoDoc::I18n.new("ga", "Latn")
+  it "parses dates in a locale rhoella-cldr does not carry (gd falls back to English)" do
+    # rhoella-cldr does not bake gd, so the calendar falls back to
+    # English data — the fallback the formatter resolves at the
+    # CldrError boundary to keep the long-standing behaviour.
+    c = IsoDoc::I18n.new("gd", "Latn")
     expect(c.date("2011-02-03", "%F")).to eq "2011-02-03"
     expect(c.date("2011-02-03", "%-m%_%Y")).to eq "2 2011"
     expect(c.date("2011-02-03T09:04:05", "%F%_%T")).to eq "2011-02-03 09:04:05"
@@ -533,6 +530,25 @@ RSpec.describe IsoDoc::I18n do
     expect(c.date("2011-02-03", "%^a%_%^b")).to eq "THU FEB"
     expect(c.date("2011-02-03", "%a%_%h")).to eq "Thu Feb"
     expect(c.date("2011-02-03", "%^a%_%^h")).to eq "THU FEB"
+  end
+
+  it "parses dates in a locale rhoella-cldr bakes natively (ga)" do
+    # rhoella-cldr 0.2 bakes ga: Irish month, day and period data.
+    c = IsoDoc::I18n.new("ga", "Latn")
+    expect(c.date("2011-02-03", "%B")).to eq "Feabhra"
+    expect(c.date("2011-02-03", "%b")).to eq "Feabh"
+    expect(c.date("2011-02-03T09:04:05",
+                  "%F%_%l%_%p")).to eq "2011-02-03  9 R.N."
+    expect(c.date("2011-02-03T21:04:05",
+                  "%F%_%l%_%p")).to eq "2011-02-03  9 I.N."
+    expect(c.date("2011-02-03T09:04:05",
+                  "%F%_%l%_%P")).to eq "2011-02-03  9 r.n."
+    expect(c.date("2011-02-03T21:04:05",
+                  "%F%_%l%_%P")).to eq "2011-02-03  9 i.n."
+    expect(c.date("2011-02-03", "%A%_%B")).to eq "Déardaoin Feabhra"
+    expect(c.date("2011-02-03", "%^A%_%^B")).to eq "DÉARDAOIN FEABHRA"
+    expect(c.date("2011-02-03", "%a%_%b")).to eq "Déar Feabh"
+    expect(c.date("2011-02-03", "%^a%_%^b")).to eq "DÉAR FEABH"
   end
 
   it "populates variables through Liquid" do

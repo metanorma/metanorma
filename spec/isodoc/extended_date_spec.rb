@@ -20,42 +20,47 @@ RSpec.describe IsoDoc::ExtendedDateFormatter do
     it "localises %B/%b/%h month names via the CLDR package" do
       en = described_class.new(lang: "en", script: "Latn")
       ga = described_class.new(lang: "ga", script: "Latn")
+      gd = described_class.new(lang: "gd", script: "Latn")
       expect(en.format("2011-02-03", "%B")).to eq "February"
       expect(en.format("2011-02-03", "%b")).to eq "Feb"
       expect(en.format("2011-02-03", "%h")).to eq "Feb"
-      # ga is not in the rhoella-cldr 0.1.0 locale set (12 locales), so
-      # the formatter falls back to English data — the same fallback law
-      # the retired engine applied for locales it did not carry, and it
-      # served Irish natively ("Feabhra"/"Feabh"); restoring Irish month
-      # names requires re-baking the package with ga.
-      expect(ga.format("2011-02-03", "%B")).to eq "February"
-      expect(ga.format("2011-02-03", "%b")).to eq "Feb"
+      # rhoella-cldr 0.2 bakes ga natively; gd is not in the package, so
+      # it falls back to English data.
+      expect(ga.format("2011-02-03", "%B")).to eq "Feabhra"
+      expect(ga.format("2011-02-03", "%b")).to eq "Feabh"
+      expect(gd.format("2011-02-03", "%B")).to eq "February"
+      expect(gd.format("2011-02-03", "%b")).to eq "Feb"
     end
 
     it "localises %A/%a day names via the CLDR package" do
       en = described_class.new(lang: "en", script: "Latn")
       ga = described_class.new(lang: "ga", script: "Latn")
+      gd = described_class.new(lang: "gd", script: "Latn")
       expect(en.format("2011-02-03", "%A")).to eq "Thursday"
       expect(en.format("2011-02-03", "%a")).to eq "Thu"
-      # ga falls back to English data; see the month-names test above.
-      expect(ga.format("2011-02-03", "%A")).to eq "Thursday"
-      expect(ga.format("2011-02-03", "%a")).to eq "Thu"
+      expect(ga.format("2011-02-03", "%A")).to eq "Déardaoin"
+      expect(ga.format("2011-02-03", "%a")).to eq "Déar"
+      expect(gd.format("2011-02-03", "%A")).to eq "Thursday"
+      expect(gd.format("2011-02-03", "%a")).to eq "Thu"
     end
 
     it "upcases %^B / %^A etc." do
       ga = described_class.new(lang: "ga", script: "Latn")
-      expect(ga.format("2011-02-03", "%^A%_%^B")).to eq "THURSDAY FEBRUARY"
+      gd = described_class.new(lang: "gd", script: "Latn")
+      expect(ga.format("2011-02-03", "%^A%_%^B")).to eq "DÉARDAOIN FEABHRA"
+      expect(gd.format("2011-02-03", "%^A%_%^B")).to eq "THURSDAY FEBRUARY"
     end
 
     it "localises %P/%p periods" do
       en = described_class.new(lang: "en", script: "Latn")
       ga = described_class.new(lang: "ga", script: "Latn")
+      gd = described_class.new(lang: "gd", script: "Latn")
       expect(en.format("2011-02-03T09:04:05", "%p")).to eq "AM"
       expect(en.format("2011-02-03T21:04:05", "%P")).to eq "pm"
-      # ga falls back to English data; the retired engine served Irish
-      # "R.N."/"i.n." natively.
-      expect(ga.format("2011-02-03T09:04:05", "%p")).to eq "AM"
-      expect(ga.format("2011-02-03T21:04:05", "%P")).to eq "pm"
+      expect(ga.format("2011-02-03T09:04:05", "%p")).to eq "R.N."
+      expect(ga.format("2011-02-03T21:04:05", "%P")).to eq "i.n."
+      expect(gd.format("2011-02-03T09:04:05", "%p")).to eq "AM"
+      expect(gd.format("2011-02-03T21:04:05", "%P")).to eq "pm"
     end
   end
 
