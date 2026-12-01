@@ -95,7 +95,18 @@ module IsoDoc
         firstex["language"] == secondex["language"] &&
         !orig_first.at(ns("./pronunciation | ./grammar | ./graphical-symbol")) &&
         !orig_second.at(ns("./pronunciation | ./grammar | ./graphical-symbol")) &&
-        orig_first.name == "preferred" && orig_second.name == "preferred"
+        orig_first.name == "preferred" && orig_second.name == "preferred" &&
+        !abbreviated?(firstex) && !abbreviated?(secondex)
+    end
+
+    # An abbreviated designation (expression carrying abbreviation-type,
+    # ISO 10241-1's abbreviation sense - e.g. "IT" for "standard
+    # tolerance") renders on its own line under the term per the ISO/IEC
+    # Directives, Part 2 term-entry layout; it never merges into the
+    # term's line with the synonym separator.
+    def abbreviated?(expression)
+      expression.is_a?(Nokogiri::XML::Element) &&
+        !expression.at(ns("./abbreviation-type")).nil?
     end
 
     def merge_preferred_eligible_prep(first, second)
