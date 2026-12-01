@@ -12,6 +12,16 @@ require "tmpdir"
 module FullFlowCheck
   CONFIG = File.join(__dir__, "full_flow_flavors.yml")
   OUTPUT = "_site"
+  ARTIFACT_SUFFIXES = {
+    "doc" => %w[.doc .docx].freeze,
+    "html_alt" => %w[.alt.html].freeze,
+    "sts" => %w[.sts.xml].freeze,
+  }.freeze
+  OTHER_FORMAT_SUFFIXES = {
+    "html" => %w[.alt.html].freeze,
+    "sts" => %w[.iso.sts.xml].freeze,
+    "xml" => %w[.presentation.xml .sts.xml .rxl.xml].freeze,
+  }.freeze
 
   def self.run?(args)
     abort "Usage: full_flow_check flavor=path [flavor=path ...]" if args.empty?
@@ -57,7 +67,8 @@ module FullFlowCheck
     if flavor == "wmo"
       compile_wmo(path, output, formats)
     else
-      invoke(path, output, "site", "generate", "-x", formats.join(","))
+      invoke(path, output, "site", "generate", "-x", formats.join(",")) ||
+        missing_outputs(File.join(output, "documents"), formats)
     end
   end
 
@@ -113,8 +124,29 @@ module FullFlowCheck
     return "symlink in output path" unless prepare_output(output, target)
 
     extensions = wmo_extensions(File.join(path, file), formats)
-    error = invoke(path, target, "compile", file, "-x", extensions)
+    error = invoke(path, target, "compile", file, "-x", extensions) ||
+      missing_outputs(target, extensions.split(",").map(&:strip))
     error && font_error?(error) ? "font setup: #{error}" : error
+  end
+
+  def self.missing_outputs(directory, formats)
+    artifacts = Dir.glob("**/*", base: directory).select do |file|
+      output_file?(File.join(directory, file))
+    end
+    missing = formats.reject do |format|
+      artifacts.any? { |path| artifact_for?(path, format) }
+    end
+    "missing output formats: #{missing.join(',')}" unless missing.empty?
+  end
+
+  def self.output_file?(path)
+    !File.symlink?(path) && File.file?(path) && File.size?(path)
+  end
+
+  def self.artifact_for?(path, format)
+    return false if path.end_with?(*OTHER_FORMAT_SUFFIXES.fetch(format, []))
+
+    path.end_with?(*ARTIFACT_SUFFIXES.fetch(format) { [".#{format}"] })
   end
 
   def self.prepare_output(output, target)

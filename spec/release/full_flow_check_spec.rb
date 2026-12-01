@@ -28,7 +28,18 @@ RSpec.describe FullFlowCheck do
   after { FileUtils.remove_entry(root) }
 
   def stub_compiler(source)
-    File.join(root, "compiler.rb").tap { |file| File.write(file, source) }
+    helper = <<~'RUBY'
+      require "fileutils"
+      def write_artifacts(directory, suffixes)
+        FileUtils.mkdir_p(directory)
+        suffixes.each do |suffix|
+          File.write(File.join(directory, "sample.#{suffix}"), "output")
+        end
+      end
+    RUBY
+    File.join(root, "compiler.rb").tap do |file|
+      File.write(file, helper + source)
+    end
   end
 
   def run_check(compiler, *args)
@@ -47,6 +58,7 @@ RSpec.describe FullFlowCheck do
       formats = ARGV[ARGV.index("-x") + 1].split(",")
       if File.basename(Dir.pwd) == "iso"
         abort "Error: missing ISO STS" unless formats.include?("sts")
+        write_artifacts("_site/documents", %w[html docx alt.html pdf rxl sts.xml])
       else
         warn "Compiling IEC"
         warn "Error: IEC sample failed"
@@ -65,6 +77,21 @@ RSpec.describe FullFlowCheck do
     expect([status.exitstatus, output.lines.map(&:strip)]).to eq([1, expected])
   end
 
+  it "fails a successful site build missing required document formats" do
+    Dir.mkdir(File.join(root, "iso"))
+    compiler = stub_compiler(<<~RUBY)
+      write_artifacts("_site", %w[html])
+      write_artifacts("_site/documents", %w[docx alt.html pdf rxl iso.sts.xml])
+      File.write("_site/documents/empty.sts.xml", "")
+    RUBY
+
+    output, status = run_check(compiler, "iso=iso")
+
+    expected = "iso | html,doc,html_alt,pdf,rxl,sts | FAIL | " \
+               "missing output formats: html,sts"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
+  end
+
   it "uses the WMO override and confines output to _site" do
     source = File.join(root, "wmo/sources/PS")
     FileUtils.mkdir_p(source)
@@ -81,12 +108,29 @@ RSpec.describe FullFlowCheck do
         "compile", "sources/PS/document.adoc", "-x", "xml,html,pdf",
         "-o", expected, "--strict",
       ] && File.directory?(expected)
+      write_artifacts(expected, %w[xml html pdf])
     RUBY
 
     output, status = run_check(bin, "wmo=wmo")
 
     expect([status.exitstatus, output.lines.last.strip])
       .to eq([0, "wmo | html,doc,pdf | PASS |"])
+  end
+
+  it "checks the overridden WMO formats even when compilation exits zero" do
+    source = File.join(root, "wmo/sources")
+    FileUtils.mkdir_p(source)
+    File.write(File.join(source, "sample.adoc"),
+               "= WMO sample\n:mn-document-class: wmo\n:formats: html,pdf\n")
+    compiler = stub_compiler(<<~RUBY)
+      write_artifacts(ARGV[ARGV.index("-o") + 1], %w[html])
+    RUBY
+
+    output, status = run_check(compiler, "wmo=wmo")
+
+    expected = "wmo | html,doc,pdf | FAIL | sources/sample.adoc: " \
+               "missing output formats: pdf"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
   end
 
   it "keeps compiler side effects and logs under output", :aggregate_failures do
@@ -98,6 +142,7 @@ RSpec.describe FullFlowCheck do
       abort "Error: stale output copied" if File.exist?("_site/stale.html")
       File.write("source.adoc", "compiler side effect")
       File.write("local-cache", "bibliography cache")
+      write_artifacts("_site/documents", %w[html doc alt.html pdf rxl sts.xml])
       puts "Compile complete"
     RUBY
 
@@ -118,6 +163,7 @@ RSpec.describe FullFlowCheck do
     File.symlink(outside, File.join(checkout, "_site"))
     bin = stub_compiler(<<~RUBY)
       abort "Error: ran ISO" if File.basename(Dir.pwd) == "iso"
+      write_artifacts("_site/documents", %w[html doc pdf rxl])
     RUBY
 
     output, status = run_check(bin, "iso=iso", "iec=iec")
