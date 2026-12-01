@@ -33,12 +33,15 @@ gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
 gem "metanorma-mirror", "~> 1.0", github: "metanorma/metanorma-mirror", branch: "main"
 gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"
 # Theme homes (metanorma-document#219): the elf/enosema/swf and
-# oiml/pdfa/wmo themes live in the metanorma-taste data dirs (registered
+# pdfa/wmo themes live in the metanorma-taste data dirs (registered
 # as single-theme homes at boot by metanorma-taste itself, >= 1.1.30) and
 # the jis/m3aawg/plateau themes in their flavor gems; the dev bundle
-# needs the homing versions for the matrix render legs.
+# needs the homing versions for the matrix render legs. oiml is a
+# proper flavor: its theme home is the metanorma-oiml gem
+# (lib/metanorma/oiml/themes/oiml/, registered at gem load) >= 0.1.8.
 gem "metanorma-jis", "~> 1.2.9"
 gem "metanorma-m3aawg", "~> 2.2.10"
+gem "metanorma-oiml", "~> 0.1.8"
 # The m3aawg flavor gem requires the metanorma umbrella at load
 # (lib/metanorma-m3aawg.rb); the matrix spec's render leg needs it.
 gem "metanorma", "~> 2.5"

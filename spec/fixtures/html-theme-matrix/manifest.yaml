@@ -473,8 +473,12 @@ rows:
     base: iso
     publisher: International Organization of Legal Metrology
     status: parity_pending
-    reason: Theme homed in the metanorma-taste data dir (metanorma-document#219);
-      the engine copy is stripped
+    reason: Theme homed in the metanorma-oiml flavor gem
+      (lib/metanorma/oiml/themes/oiml/, registered at gem load, >= 0.1.8;
+      owner ruling 2026-12-01 closing metanorma-oiml#92 and
+      metanorma-taste#362) - oiml is a proper flavor, not a taste; the
+      engine copy is stripped and the transient taste data-dir home is
+      retired in metanorma-taste >= 1.1.31
     gates:
     - base renderer taste selection/adoption
     - legacy comparison

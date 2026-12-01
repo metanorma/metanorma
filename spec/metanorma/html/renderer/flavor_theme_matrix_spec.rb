@@ -11,10 +11,13 @@ require "open3"
 require "metanorma-plateau"
 # The jis and m3aawg themes live in their flavor-gem homes
 # (metanorma-document#219): m3aawg registers its themes dir at gem
-# require, jis at its html-slice load.
+# require, jis at its html-slice load. The oiml theme lives in the
+# metanorma-oiml gem home (lib/metanorma/oiml/themes/oiml/, registered
+# at gem load, >= 0.1.8).
 require "metanorma-m3aawg"
 require "metanorma-jis"
 require "metanorma/jis/html"
+require "metanorma-oiml"
 
 module HtmlThemeMatrix
   FIXTURES = File.expand_path("../../../fixtures/html-theme-matrix", __dir__)
