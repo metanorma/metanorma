@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
+require "tmpdir"
 require "nokogiri"
 require "htmlentities"
 require "yaml"
@@ -49,15 +51,18 @@ module Metanorma
     # @param filename [String] path to the input file
     # @param options [Hash] compilation options
     def compile(filename, options = {})
+      @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       process_options!(filename, options)
       @timer = PhaseTimer.new(PhaseTimer.enabled?(options))
       @processor = @registry.find_processor(options[:type].to_sym)
+      remove_stale_json(filename, options)
 
       # Step 1: Generate Semantic XML
       semantic_result = @timer.time("semantic") do
         generate_semantic_xml(filename, options)
       end or return nil
       source_file, semantic_xml = semantic_result
+      retention_probe("semantic-generated") if @retention_probe
       # All lutaml macros have expanded by the end of conversion; the
       # plugin's retained XMI graphs (LRU-bounded, gigabytes for large
       # models) are dead weight for every later phase. Flush them.
@@ -71,6 +76,14 @@ module Metanorma
       # phase. Re-root the fragment into its own tiny document so the
       # full DOM is collectable once this parse goes out of scope.
       bibdata = reroot_bibdata(bibdata)
+      # bibdata is re-rooted and `semantic_xml` carries everything the
+      # output phase needs: the full parsed DOM is dead weight from here
+      # to the end of the method, and its live slots are what every GC
+      # marking pass walks (#748). Drop the reference explicitly -
+      # Ruby's method-scoped locals keep it alive through
+      # `generate_outputs` otherwise.
+      xml = nil
+      retention_probe("bibdata-rerooted") if @retention_probe
       output_paths = prepare_output_paths(filename, bibdata, options)
 
       # Step 3: Determine which output formats to generate
@@ -88,13 +101,55 @@ module Metanorma
       # collect this phase's temporaries first so they stack on the
       # live set, not on the converter phase's high-water mark.
       GC.start
+      retention_probe("pre-outputs") if @retention_probe
+      init_work_root(semantic_xml, options)
       generate_outputs(
         source_file, semantic_xml, bibdata, extensions, output_paths,
         options
       )
+      retention_probe("outputs-written") if @retention_probe
     ensure
+      teardown_work_root(options)
       @timer&.report
       clean_exit(options)
+    end
+
+    # Stage-boundary retention probe (metanorma#748), enabled with
+    # METANORMA_RETENTION_PROBE=1: one full GC, then the live slot
+    # count and RSS - the numbers that tell which stage pins how much
+    # of the document graph the marking passes walk.
+    def retention_probe(step)
+      GC.start
+      rss = File.read("/proc/self/status")[/VmRSS:\s+(\d+)/, 1] rescue "?"
+      warn format("[retention] %-22s live_slots=%-10d rss_kb=%s",
+                  step, GC.stat[:heap_live_slots], rss)
+    end
+
+    # The work root hosts the output converters' shared asset store and
+    # scratch directories for the duration of the build (isodoc#920). It
+    # is keyed by the document's semantic XML, so identical documents
+    # reuse the identical root and parallel documents never collide; the
+    # converters derive no work paths of their own. `work_dir` overrides
+    # the derivation, `keep_workdir` skips the teardown for debugging.
+    def init_work_root(semantic_xml, options)
+      @work_root = options[:work_dir]
+      derived = @work_root.nil?
+      @work_root ||= File.join(
+        Dir.tmpdir, "metanorma",
+        "work-#{Digest::SHA256.hexdigest(semantic_xml.to_s)}",
+      )
+      FileUtils.mkdir_p @work_root
+      # a derived root is shared /tmp real estate like the converters'
+      # scratch; a user-supplied work_dir is left with its own permissions
+      FileUtils.chmod 0o777, @work_root if derived
+      options[:workdir] = @work_root
+      @work_root
+    end
+
+    def teardown_work_root(options)
+      @work_root or return
+      FileUtils.rm_rf @work_root unless options[:keep_workdir]
+      @work_root = nil
     end
 
     def process_options!(filename, options)
@@ -103,6 +158,17 @@ module Metanorma
       validate_options!(options)
       @log.save_to(filename, options[:output_dir])
       options[:log] = @log
+    end
+
+    # A filename template names the JSON from the bibliographic data, which
+    # is unknown until the run has parsed the document, so only the
+    # source-derived name is removed up front.
+    def remove_stale_json(filename, options)
+      Array(options[:extension_keys]).include?(:json) or return
+      options[:filename_template].nil? or return
+      basename = filename.sub(/\.[^.]+$/, "")
+      output = OutputFilename.new(basename, options[:output_dir], @processor)
+      FileUtils.rm_f(output.with_extension("json"))
     end
 
     def clean_exit(options)

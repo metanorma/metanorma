@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "metanorma-core"
 
 module Metanorma
@@ -67,18 +68,56 @@ module Metanorma
         # in place, and the alias must map that original raw value.
         original = config.identifier
         no_id = populate_id_from_doc(config)
+        # The fingerprint branch manufactures an id for a structural node
+        # that never declared one; nothing user-visible maps through it,
+        # so it records no alias — consumers reading identifier_aliases
+        # expect only meaningful raw→resolved pairs.
+        derived = false
         config.identifier =
           if no_id && config.file # make file name be id
             @collection.class.resolve_identifier(File.basename(config.file))
+          elsif no_id
+            derived = true
+            # The random-UUID attribute default is the "no id supplied"
+            # sentinel; when nothing anchors a real id (no file, no doc
+            # id) the sentinel itself must not leak into collection
+            # output. Derive from the manifest's own content, so
+            # identical manifests carry identical identifiers across
+            # runs (byte-determinism, isodoc#920 acceptance class).
+            @collection.class.resolve_identifier(content_fingerprint_id(config))
           else
             @collection.class.resolve_identifier(config.identifier)
           end
-        if original && original != config.identifier
+        if original && original != config.identifier && !derived
           @identifier_aliases[original] = config.identifier
         end
         Array(config.entry).each do |f|
           manifest_identifier(f)
         end
+      end
+
+      # Deterministic stand-in identifier for manifests that declare
+      # neither an id nor a file: a UUID (v5-shaped) digest over the raw
+      # distinguishing fields of the subtree. UUID-shaped on purpose —
+      # the sentinel contract is GUID-shaped ("no id supplied"), and
+      # downstream scrubbing and shape checks keep working; the value is
+      # just stable across runs now. Never reads derived identifiers —
+      # nested entries resolve after their parent in the recursion.
+      def content_fingerprint_id(config)
+        bytes = Digest::SHA256.digest(fingerprint(config))[0, 16].bytes
+        bytes[6] = (bytes[6] & 0x0f) | 0x50 # version 5 (name-based)
+        bytes[8] = (bytes[8] & 0x3f) | 0x80 # RFC 4122 variant
+        u = bytes.pack("C*").unpack1("H*")
+        [u[0, 8], u[8, 4], u[12, 4], u[16, 4], u[20, 12]].join("-")
+      end
+
+      def fingerprint(config)
+        [
+          config.id, config.title, config.type, config.url,
+          Array(config.entry).map do |e|
+            [e.id, e.title, e.type, e.url, e.file]
+          end,
+        ].flatten.join(" ")
       end
 
       def populate_id_from_doc(config)
@@ -148,7 +187,10 @@ module Metanorma
         currdir = File.dirname(f)
         @collection.class.check_file_existence(f)
         entry.file = nil
-        entry.entry = ::Metanorma::Collection::Config::Config.from_yaml(File.read(f)).manifest
+        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+          ::Metanorma::Collection::Config::Config
+            .from_yaml(File.read(f)).manifest
+        end
         if currdir != dir
           prefix = Pathname.new(currdir).relative_path_from(Pathname.new(dir))
           update_filepaths(entry.entry, prefix.to_s)
@@ -250,10 +292,13 @@ module Metanorma
 
       def to_xml(builder = nil)
         clean_manifest(@config)
-        if builder
-          builder.parent.add_child(@config.to_xml)
-        else
+        xml = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
           @config.to_xml
+        end
+        if builder
+          builder.parent.add_child(xml)
+        else
+          xml
         end
       end
 

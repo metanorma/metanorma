@@ -2,6 +2,10 @@ require "spec_helper"
 require "tmpdir"
 
 RSpec.describe Metanorma::Compile::PhaseTimer do
+  let(:timing_lines) do
+    /Timing: semantic: \d+\.\d{3}s\n.*Timing: total: \d+\.\d{3}s\n/m
+  end
+
   describe ".enabled?" do
     around do |example|
       saved = ENV.fetch("METANORMA_PROFILE", nil)
@@ -27,15 +31,18 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
       end
     end
 
-    it "lets the :profile option override the environment" do
+    it "lets the :profile option turn off profiling" do
       ENV["METANORMA_PROFILE"] = "1"
       expect(described_class.enabled?(profile: false)).to be false
+    end
+
+    it "lets the :profile option turn on profiling" do
       ENV.delete("METANORMA_PROFILE")
       expect(described_class.enabled?(profile: true)).to be true
     end
   end
 
-  it "prints nothing when disabled" do
+  it "prints nothing when disabled", :aggregate_failures do
     timer = described_class.new(false)
     expect do
       expect(timer.time("x") { 42 }).to eq 42
@@ -46,11 +53,15 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
   it "prints one line per phase and a total when enabled" do
     timer = described_class.new(true)
     expect do
-      expect(timer.time("semantic") { :ok }).to eq :ok
+      timer.time("semantic") { :ok }
       timer.report
-    end.to output(
-      /Timing: semantic: \d+\.\d{3}s\n.*Timing: total: \d+\.\d{3}s\n/m,
-    ).to_stdout
+    end.to output(timing_lines).to_stdout
+  end
+
+  it "returns the timed block's result when enabled" do
+    timer = described_class.new(true)
+    allow(Metanorma::Util).to receive(:log)
+    expect(timer.time("semantic") { :ok }).to eq :ok
   end
 
   describe "log routing" do
@@ -61,15 +72,19 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
       Metanorma.configuration.logs = saved
     end
 
-    it "sends each timing line through Util.log at :info" do
-      allow(Metanorma::Util).to receive(:log)
-      timer = described_class.new(true)
-      timer.time("semantic") { :ok }
-      timer.report
-      expect(Metanorma::Util).to have_received(:log)
-        .with(/Timing: semantic: /, :info)
-      expect(Metanorma::Util).to have_received(:log)
-        .with(/Timing: total: /, :info)
+    context "with profiling enabled" do
+      let(:timer) { described_class.new(true) }
+
+      before { allow(Metanorma::Util).to receive(:log) }
+
+      %w[semantic total].each do |phase|
+        it "sends the #{phase} timing through Util.log at :info" do
+          timer.time("semantic") { :ok }
+          timer.report
+          expect(Metanorma::Util).to have_received(:log)
+            .with(/Timing: #{phase}: /, :info)
+        end
+      end
     end
 
     it "still prints under the default log configuration" do
