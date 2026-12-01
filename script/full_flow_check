@@ -217,6 +217,7 @@ module FullFlowCheck
   def self.first_error(lines)
     lines.find do |line|
       line.match?(/\A(?:\[(?:error|fatal)\]|(?:error|fatal(?: error)?):)/i) ||
+        line.match?(/\A\[mn2pdf\]\s+fatal\b/i) ||
         line.match?(/\((?:Errno::\w+|[\w:]+(?:Error|Exception))\)\z/)
     end ||
       lines.first

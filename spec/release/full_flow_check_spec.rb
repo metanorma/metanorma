@@ -345,6 +345,21 @@ RSpec.describe FullFlowCheck do
     expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
   end
 
+  it "reports the first mn2pdf failure ahead of compiler progress" do
+    Dir.mkdir(File.join(root, "iso"))
+    compiler = stub_compiler(<<~RUBY)
+      warn "[info]: Compiling iso/document.adoc ..."
+      warn "[mn2pdf] Fatal error!"
+      abort "StandardError: mn2pdf failed!"
+    RUBY
+
+    output, status = run_check(compiler, "iso=iso")
+
+    expected = "iso | html,doc,html_alt,pdf,rxl,sts | FAIL | " \
+               "[mn2pdf] Fatal error!"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
+  end
+
   it "reports unknown flavors and malformed arguments" do
     bin = stub_compiler('abort "Error: compiler should not run"')
 
