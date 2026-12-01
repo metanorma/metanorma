@@ -62,6 +62,17 @@ RSpec.describe "theme logo contract" do
     end
   end
 
+  # Taste themes homed in their taste data dirs (metanorma-document#219):
+  # the contract validates them exactly like the engine-hosted ones,
+  # through the flavor table's branding_dir resolution.
+  %w[elf enosema swf].each do |taste|
+    describe "#{taste} taste theme (home: metanorma-taste data)" do
+      it_behaves_like "theme logo contract" do
+        let(:theme) { Metanorma::Html::Theme.load(taste) }
+      end
+    end
+  end
+
   describe "exact-match language resolution" do
     let(:theme) { fixture_theme("iho-lang") }
 

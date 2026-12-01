@@ -6,6 +6,9 @@ require "digest"
 require "tmpdir"
 require "fileutils"
 require "open3"
+# The plateau theme lives in its flavor-gem home (metanorma-document#219);
+# loading the gem registers its themes dir with the theme system.
+require "metanorma-plateau"
 
 module HtmlThemeMatrix
   FIXTURES = File.expand_path("../../../fixtures/html-theme-matrix", __dir__)
@@ -97,12 +100,21 @@ RSpec.describe "HTML flavor/taste theme matrix" do
     # single-name SSOT: csd) must
     # lose its "theme" key in the same change, or the render legs raise
     # "Unknown HTML theme" for a directory that no longer exists.
+    # Themes homed in their flavor gem or taste data dir
+    # (metanorma-document#219: elf/enosema/swf/plateau) resolve through
+    # a registered single-theme home or an extra themes dir, not this
+    # gem's THEMES_DIR — those homes count as preserved.
     missing = rows.filter_map do |name, row|
       theme = row["theme"] or next
 
-      preserved = File.file?(File.join(Metanorma::Html::Theme::THEMES_DIR,
-                                       theme, "theme.yaml")) ||
-        File.file?(File.join(Metanorma::Html::Theme::THEMES_DIR, "#{theme}.yaml"))
+      preserved = Metanorma::Html::Theme.single_theme_dirs.any? do |dir|
+        File.basename(dir) == theme &&
+          File.file?(File.join(dir, "theme.yaml"))
+      end ||
+        Metanorma::Html::Theme.themes_dirs.any? do |root|
+          File.file?(File.join(root, theme, "theme.yaml")) ||
+            File.file?(File.join(root, "#{theme}.yaml"))
+        end
       next if preserved
 
       "#{name} -> #{theme}"
