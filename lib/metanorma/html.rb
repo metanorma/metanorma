@@ -1,20 +1,15 @@
 # frozen_string_literal: true
 
-require "liquid"
-
-# The namespace is defined BEFORE metanorma-core loads: metanorma-core
-# self-registers metanorma-taste, which requires this file back — when
-# this file is the load entry, a mid-load re-require would otherwise
-# hand the taste gem a Metanorma::Html that does not exist yet.
 module Metanorma
   module Html
-  end
-end
+    # The requires live inside the namespace so the module exists before
+    # metanorma-core loads: metanorma-core self-registers metanorma-taste,
+    # which requires this file back — when this file is the load entry, a
+    # mid-load re-require would otherwise hand the taste gem a
+    # Metanorma::Html that does not exist yet.
+    require "liquid"
+    require "metanorma-core"
 
-require "metanorma-core"
-
-module Metanorma
-  module Html
     unless defined?(TEMPLATES_ROOT)
       TEMPLATES_ROOT = File.join(__dir__, "html", "templates")
 
