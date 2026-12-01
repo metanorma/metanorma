@@ -8,7 +8,6 @@ baseline_themes:
 - iso
 - itu
 - ogc
-- pdfa
 - ribose
 source_inventory:
   metanorma-bipm:
@@ -294,9 +293,8 @@ rows:
     kind: flavor
     theme: jis
     status: parity_pending
-    reason: Engine copy retained — data/themes/plateau extends jis; the jis
-      theme is homed in metanorma-jis and the plateau row drops its theme
-      key when the plateau lane re-homes (metanorma-document#219)
+    reason: Theme homed in metanorma-jis (metanorma-document#219); the
+      engine copy is stripped
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -305,6 +303,8 @@ rows:
     kind: flavor
     theme: m3aawg
     status: parity_pending
+    reason: Theme homed in metanorma-m3aawg (metanorma-document#219); the
+      engine copy is stripped
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -377,6 +377,9 @@ rows:
     base: generic
     publisher: Cloud Security Alliance
     status: parity_pending
+    reason: Engine copy retained — csa is a retired flavor; deleting its
+      theme pends an owner decision (metanorma-document#219 flag-only
+      residual)
     gates:
     - base renderer taste selection/adoption
     - legacy comparison
@@ -470,6 +473,8 @@ rows:
     base: iso
     publisher: International Organization of Legal Metrology
     status: parity_pending
+    reason: Theme homed in the metanorma-taste data dir (metanorma-document#219);
+      the engine copy is stripped
     gates:
     - base renderer taste selection/adoption
     - legacy comparison
@@ -480,6 +485,9 @@ rows:
     base: oiml
     publisher: OIML Certification System
     status: parity_pending
+    reason: Engine copy retained — no theme home exists (no oiml-cs gem;
+      the metanorma-oiml gem hosts no oiml-cs theme); the strip pends an
+      owner home decision (metanorma-document#219)
     gates:
     - base renderer taste selection/adoption
     - legacy comparison
@@ -490,6 +498,8 @@ rows:
     base: ribose
     publisher: PDF Association
     status: parity_pending
+    reason: Theme homed in the metanorma-taste data dir (metanorma-document#219);
+      the engine copy and the dead flat pdfa.yaml shadow are stripped
     gates:
     - base renderer taste selection/adoption
     - legacy comparison
@@ -510,6 +520,9 @@ rows:
     base: iho
     publisher: World Meteorological Organization
     status: parity_pending
+    reason: Theme homed in the metanorma-taste data dir (metanorma-taste#344
+      records body + the templates landed with the strip); the engine copy
+      is stripped
     gates:
     - base renderer taste selection/adoption
     - legacy comparison
@@ -589,7 +602,6 @@ baseline_sha256:
   iso: cffc8a4cfafcc2444fc48d40357ae161c463da9ac6e4c981e9aec84f9e3d0025
   itu: 15caea04a3ef4b85b23c99c8e0fedd4f5b2233774468bbdbc858b86fee7d772c
   ogc: d1f0d1c94d810131a9eefb10aa6c01fdab3ff5103a6fa05626a8e2aeda44f7b6
-  pdfa: 1b46f81d8708a7d70e689fb2baa22ce0b43907d757727e2c492b841559b4828c
   ribose: 41d29779e2ed5a7ad1e84ebdce0ebce540cb433bb90a97d5093400841eb8c276
 legacy_template_gates:
 - source: metanorma-bipm/lib/isodoc/bipm/html/html_bipm_intro.html

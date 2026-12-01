@@ -32,12 +32,15 @@ gem "metanorma-iso", github: "metanorma/metanorma-iso",
 gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
 gem "metanorma-mirror", "~> 1.0", github: "metanorma/metanorma-mirror", branch: "main"
 gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"
-# Theme homes (metanorma-document#219): the elf/enosema/swf themes live
-# in the metanorma-taste data dirs (registered as single-theme homes at
-# boot by metanorma-taste itself, >= 1.1.29) and the plateau theme in its
-# flavor gem; the dev bundle needs the homing versions for the matrix render legs.
+# Theme homes (metanorma-document#219): the elf/enosema/swf and
+# oiml/pdfa/wmo themes live in the metanorma-taste data dirs (registered
+# as single-theme homes at boot by metanorma-taste itself, >= 1.1.30) and
+# the jis/m3aawg/plateau themes in their flavor gems; the dev bundle
+# needs the homing versions for the matrix render legs.
+gem "metanorma-jis", "~> 1.2.9"
+gem "metanorma-m3aawg", "~> 2.2.10"
 gem "metanorma-plateau", "~> 1.3.9"
-gem "metanorma-taste", "~> 1.1.29"
+gem "metanorma-taste", "~> 1.1.30"
 # TEMPORARY pin: svgmap/imagemap/columnbreak section wiring
 gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
 gem "plurimath", "~> 0.11"

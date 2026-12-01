@@ -9,6 +9,12 @@ require "open3"
 # The plateau theme lives in its flavor-gem home (metanorma-document#219);
 # loading the gem registers its themes dir with the theme system.
 require "metanorma-plateau"
+# The jis and m3aawg themes live in their flavor-gem homes
+# (metanorma-document#219): m3aawg registers its themes dir at gem
+# require, jis at its html-slice load.
+require "metanorma-m3aawg"
+require "metanorma-jis"
+require "metanorma/jis/html"
 
 module HtmlThemeMatrix
   FIXTURES = File.expand_path("../../../fixtures/html-theme-matrix", __dir__)
