@@ -1,0 +1,2 @@
+version: "1.18.7" # pending Q1
+flavors: [iso, iec, oiml, iala, wmo] # pending Q1
