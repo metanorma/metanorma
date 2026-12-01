@@ -278,6 +278,51 @@ RSpec.describe FullFlowCheck do
       .to include("FAIL | no WMO sample documents found under sources/")
   end
 
+  it "builds WMO documents after leading comments and blank lines" do
+    source = File.join(root, "wmo/sources")
+    FileUtils.mkdir_p(source)
+    header = "= WMO sample\n:mn-document-class: wmo\n\nText.\n"
+    File.write(File.join(source, "a.adoc"), header)
+    File.write(File.join(source, "b.adoc"), "// Copyright WMO\n\n#{header}")
+    compiler = stub_compiler(<<~RUBY)
+      abort "Error: B failed" if ARGV[1] == "sources/b.adoc"
+      write_artifacts(ARGV[ARGV.index("-o") + 1], %w[html doc pdf])
+    RUBY
+
+    output, status = run_check(compiler, "wmo=wmo")
+
+    expected = "wmo | html,doc,pdf | FAIL | sources/b.adoc: Error: B failed"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
+  end
+
+  it "checks default WMO formats when the header override is empty" do
+    source = File.join(root, "wmo/sources")
+    FileUtils.mkdir_p(source)
+    File.write(File.join(source, "doc.adoc"),
+               "= WMO\n:mn-document-class: wmo\n:formats:\n\nText.\n")
+    compiler = stub_compiler("")
+
+    output, status = run_check(compiler, "wmo=wmo")
+
+    expected = "wmo | html,doc,pdf | FAIL | sources/doc.adoc: " \
+               "missing output formats: html,doc,pdf"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
+  end
+
+  it "reports a fatal diagnostic instead of a progress line naming a file" do
+    Dir.mkdir(File.join(root, "iec"))
+    compiler = stub_compiler(<<~RUBY)
+      warn "Compiling sources/error-codes.adoc"
+      abort "Fatal: Relaton fetch timeout for ISO 1234"
+    RUBY
+
+    output, status = run_check(compiler, "iec=iec")
+
+    expected = "iec | doc,html,pdf,rxl | FAIL | " \
+               "Fatal: Relaton fetch timeout for ISO 1234"
+    expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
+  end
+
   it "reports a system error ahead of compiler progress" do
     Dir.mkdir(File.join(root, "iso"))
     compiler = stub_compiler(<<~RUBY)
