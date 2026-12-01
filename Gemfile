@@ -17,12 +17,17 @@ gem "isodoc", github: "metanorma/isodoc", branch: "main"
 # flip to "~> 0.2" when released
 gem "kaleidl", github: "kaleidl/kaleidl", branch: "main"
 gem "metanorma-cc"
+# The cc flavor's isodoc chain requires relaton/render; declared ahead
+# of the flavor gems so its lib path precedes the flavor gems' legacy
+# lib/relaton/render shadow copies (metanorma-document#219 strip loads
+# the cc flavor in-process for its theme home).
+gem "relaton-render", "~> 3.0"
 # Flavor/taste theme homes (metanorma-document#219 strip): the taste gem
 # registers its complete data-dir theme homes as single-theme dirs and
 # owns the IALA/ICC/JCGM/MBx-IF/DSA marks.
-gem "metanorma-taste"
 gem "metanorma-core", "~> 0.2.7" # published flavor/taste table (metanorma-core#18)
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
+gem "metanorma-taste"
 # TEMPORARY pin: the logo records schema wave — the iso theme yamls and
 # the cover renderer cutover (metanorma-iso coordinated PR) live on that
 # branch; flip to main once it merges.
