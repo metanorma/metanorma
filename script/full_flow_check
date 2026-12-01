@@ -18,10 +18,11 @@ module FullFlowCheck
     "sts" => %w[.sts.xml].freeze,
   }.freeze
   OTHER_FORMAT_SUFFIXES = {
-    "html" => %w[.alt.html].freeze,
+    "html" => %w[.alt.html .err.html].freeze,
     "sts" => %w[.iso.sts.xml].freeze,
     "xml" => %w[.presentation.xml .sts.xml .rxl.xml].freeze,
   }.freeze
+  class InvalidHeaderError < StandardError; end
 
   def self.run?(args)
     abort "Usage: full_flow_check flavor=path [flavor=path ...]" if args.empty?
@@ -55,9 +56,10 @@ module FullFlowCheck
 
     FileUtils.mkdir_p(output)
     # Compilation can write beside its input (e.g. local bibliography caches).
-    # Keep a fresh working copy and all artifacts below the checkout's _site.
-    compile_checkout(copy_checkout(path, output), flavor, formats)
-  rescue SystemCallError => e
+    with_working_copy(path, output) do |copy|
+      compile_checkout(copy, flavor, formats)
+    end
+  rescue SystemCallError, InvalidHeaderError => e
     e.message
   end
 
@@ -72,11 +74,20 @@ module FullFlowCheck
     end
   end
 
-  def self.copy_checkout(path, output)
+  def self.with_working_copy(path, output)
     run = Dir.mktmpdir("full-flow-", output)
     target = File.join(run, File.basename(path))
     copy_tree(path, target, exclude: [".git", OUTPUT])
-    target
+    yield target
+  ensure
+    clean_working_copy(target) if target && File.directory?(target)
+  end
+
+  def self.clean_working_copy(target)
+    # Leave the artifacts and logs at the paths used during the build.
+    (Dir.children(target) - [OUTPUT]).each do |name|
+      FileUtils.remove_entry(File.join(target, name))
+    end
   end
 
   def self.copy_tree(source, target, exclude: [])
@@ -157,8 +168,14 @@ module FullFlowCheck
   end
 
   def self.header(file)
-    File.foreach(file).take_while { |line| !line.strip.empty? }.join
-      .gsub("\r\n", "\n")
+    contents = File.foreach(file, mode: "rb")
+      .take_while { |line| !line.strip.empty? }.join.force_encoding("UTF-8")
+    unless contents.valid_encoding?
+      raise InvalidHeaderError,
+            "invalid UTF-8 in WMO header: #{File.basename(file)}"
+    end
+
+    contents.gsub("\r\n", "\n")
   end
 
   def self.wmo_extensions(file, formats)

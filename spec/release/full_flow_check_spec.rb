@@ -92,6 +92,67 @@ RSpec.describe FullFlowCheck do
     expect([status.exitstatus, output.lines.last.strip]).to eq([1, expected])
   end
 
+  it "rejects HTML error logs as document HTML for ISO and WMO" do
+    FileUtils.mkdir_p(File.join(root, "iso"))
+    source = File.join(root, "wmo/sources")
+    FileUtils.mkdir_p(source)
+    File.write(File.join(source, "sample.adoc"),
+               "= WMO sample\n:mn-document-class: wmo\n")
+    compiler = stub_compiler(<<~RUBY)
+      if ARGV.first == "site"
+        write_artifacts("_site/documents", %w[doc alt.html pdf rxl sts.xml err.html])
+      else
+        write_artifacts(ARGV[ARGV.index("-o") + 1], %w[doc pdf err.html])
+      end
+    RUBY
+
+    output, status = run_check(compiler, "iso=iso", "wmo=wmo")
+
+    missing = "missing output formats: html"
+    expected = [
+      "iso | html,doc,html_alt,pdf,rxl,sts | FAIL | #{missing}",
+      "wmo | html,doc,pdf | FAIL | sources/sample.adoc: #{missing}",
+    ]
+    expect([status.exitstatus, output.lines.drop(1).map(&:strip)])
+      .to eq([1, expected])
+  end
+
+  it "reports invalid UTF-8 in a WMO header and continues to the next flavor" do
+    source = File.join(root, "wmo/sources")
+    FileUtils.mkdir_p(source)
+    Dir.mkdir(File.join(root, "iso"))
+    File.binwrite(File.join(source, "sample.adoc"),
+                  "= WMO sample\n:mn-document-class: wmo\n:author: Ren\xE9\n")
+    compiler = stub_compiler(<<~RUBY)
+      write_artifacts("_site/documents", %w[html doc alt.html pdf rxl sts.xml])
+    RUBY
+
+    output, status = run_check(compiler, "wmo=wmo", "iso=iso")
+
+    expected = [
+      "wmo | html,doc,pdf | FAIL | invalid UTF-8 in WMO header: sample.adoc",
+      "iso | html,doc,html_alt,pdf,rxl,sts | PASS |",
+    ]
+    expect([status.exitstatus, output.lines.drop(1).map(&:strip)])
+      .to eq([1, expected])
+  end
+
+  it "removes working copies after repeated builds and keeps their artifacts" do
+    checkout = File.join(root, "iso")
+    Dir.mkdir(checkout)
+    File.write(File.join(checkout, "source.adoc"), "original")
+    compiler = stub_compiler(<<~RUBY)
+      abort "missing input" unless File.exist?("source.adoc")
+      write_artifacts("_site/documents", %w[html doc alt.html pdf rxl sts.xml])
+    RUBY
+
+    statuses = Array.new(2) { run_check(compiler, "iso=iso").last.exitstatus }
+    copies = Dir.glob(File.join(checkout, "_site/full-flow-*/**/source.adoc"))
+    artifacts = Dir.glob(File.join(checkout, "_site/full-flow-*/**/sample.pdf"))
+
+    expect([statuses, copies.size, artifacts.size]).to eq([[0, 0], 0, 2])
+  end
+
   it "uses the WMO override and confines output to _site" do
     source = File.join(root, "wmo/sources/PS")
     FileUtils.mkdir_p(source)
