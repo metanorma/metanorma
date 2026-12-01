@@ -27,16 +27,16 @@ than a re-specification.
 
 == Background and dependencies
 
-=== twitter_cldr
+=== rhoella and rhoella-cldr
 
-`twitter_cldr` is the Ruby port of the
-https://cldr.unicode.org/[Unicode Common Locale Data Repository (CLDR)] — the canonical
+https://cldr.unicode.org/[Unicode Common Locale Data Repository (CLDR)] is the canonical
 multilingual data set for month names, day names, period markers
 (am/pm), spell-out numbering rules, and so on. Anything in this
 formatter that depends on a locale (the localised-name directives,
 the `spellout` numbering system, the `hanidec`-friendly digit table)
-is ultimately a query against CLDR through twitter_cldr. Repository
-and API docs: https://github.com/twitter/twitter-cldr-rb.
+is ultimately a query against CLDR through `rhoella`, reading the
+sealed `rhoella-cldr` data package. Repository and API docs:
+https://github.com/rhoella/rhoella.
 
 === japanese_calendar
 
@@ -178,13 +178,12 @@ reference at
 https://docs.ruby-lang.org/en/master/strftime_formatting_rdoc.html.
 `isodoc-i18n` does not change their syntax; it changes their
 *output* by reading the localised month/day/period names from CLDR
-via `twitter_cldr` for the configured `lang`/`script`. The CLDR data
+via `rhoella` for the configured `lang`/`script`. The CLDR data
 keys consulted are
 `calendar_data[:months][:format][:wide|:abbreviated]`,
 `calendar_data[:days][:format][:wide|:abbreviated]`, and
-`periods[:am|:pm]`; see the twitter_cldr README at
-https://github.com/twitter/twitter-cldr-rb#calendars-amp-dates for
-the underlying API.
+`periods[:am|:pm]`; `Rhoella.calendar_symbols` serves them from the
+sealed `rhoella-cldr` package.
 
 `%^B`, `%^A`, etc. uppercase the localised result. Behaviour is
 byte-identical to the previous `IsoDoc::I18n#date` implementation,
@@ -217,7 +216,8 @@ supported set:
 
 `roc`, `buddhist`, `persian`, `islamic`, `indian`, `hebrew`.
 
-These map to CLDR data already shipped by `twitter_cldr`. They are
+These map to CLDR calendar systems beyond the ones the formatter
+currently serves. They are
 documented as future-friendly entry points so user code can be
 written against the eventual API; wiring is a configuration matter,
 not a research project, and will be added on demand.
@@ -232,13 +232,13 @@ cover adjacent surface area:
 |===
 | Resource | Scope | Limitation relative to isodoc-i18n
 
-| https://github.com/twitter/twitter-cldr-rb[`twitter_cldr`]
-| CLDR locale data; CLDR-skeleton formatting (`to_additional_s`); spell-out numbering (`to_rbnf_s`)
-| No POSIX `%E*`/`%O*` surface; alternative numbering systems not exposed cleanly per date component
+| https://github.com/rhoella/rhoella[`rhoella`]
+| CLDR locale data through the sealed `rhoella-cldr` package; spell-out and ordinal RBNF rendering
+| No POSIX `%E*`/`%O*` surface; locale number-symbols artifacts not yet baked (rhoella#26)
 
 | https://github.com/junmt/japanese_calendar[`japanese_calendar`]
 | `Date#era_year` plus `%JN`/`%Jy`/`%JH` strftime tokens
-| Japan-only; no alternative numbering for the regnal year (we layer twitter_cldr on top)
+| Japan-only; no alternative numbering for the regnal year (the formatter layers CLDR localisation on top)
 
 | https://github.com/sho-h/era_ja[`era_ja`]
 | Like `japanese_calendar`, plus `%K` for the "元年" first-year convention
@@ -269,7 +269,7 @@ cover adjacent surface area:
 | No era, no alternative numbering; not relevant to a Ruby pipeline but listed for completeness
 
 | https://cldr.unicode.org/[CLDR]
-| The data source `twitter_cldr` re-exposes
+| The data source the sealed `rhoella-cldr` package bakes
 | Data spec, not a formatting API
 
 | https://unicode-org.github.io/icu/[ICU]
