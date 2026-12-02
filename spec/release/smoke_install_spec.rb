@@ -10,38 +10,15 @@ load File.expand_path("../../script/smoke_install", __dir__)
 RSpec.describe SmokeInstall do
   let(:script) { File.expand_path("../../script/smoke_install", __dir__) }
 
-  def invoke(*arguments, env: {})
-    Open3.capture3({ "RUBYOPT" => nil }.merge(env), RbConfig.ruby, script,
-                   *arguments)
+  let(:smoke) { described_class.new }
+  let(:install_homes) { [] }
+  let(:result) do
+    { output: +"", error: +"", success: true, calls: [],
+      isolated: nil, cleaned: nil }
   end
 
-  def with_fake_install(failure = "")
-    Dir.mktmpdir("smoke-spec-") do |dir|
-      cli = File.join(dir, "fake-cli")
-      File.write(cli, <<~SH)
-        #!/bin/sh
-        if [ "$1" = "--version" ]; then step=version; else step="$3"; fi
-        echo "$step" >> "$SMOKE_LOG"
-        [ "$SMOKE_FAIL" != "$step" ]
-      SH
-      File.write(File.join(dir, "gem"), <<~SH)
-        #!/bin/sh
-        echo "install $GEM_HOME $GEM_PATH" >> "$SMOKE_LOG"
-        [ "$SMOKE_FAIL" != install ] || exit 7
-        [ -z "$BUNDLE_GEMFILE$RUBYOPT$RUBYLIB" ] || exit 8
-        [ ! -e "$GEM_HOME" ] || exit 9
-        mkdir -p "$GEM_HOME/bin"
-        cp "$SMOKE_CLI" "$GEM_HOME/bin/metanorma"
-        chmod +x "$GEM_HOME/bin/metanorma"
-      SH
-      FileUtils.chmod(0o755, File.join(dir, "gem"))
-      log = File.join(dir, "commands.log")
-      env = { "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
-              "SMOKE_CLI" => cli, "SMOKE_LOG" => log,
-              "SMOKE_FAIL" => failure,
-              "BUNDLE_GEMFILE" => File.expand_path("../../Gemfile", __dir__) }
-      yield env, log
-    end
+  def invoke(*arguments)
+    Open3.capture3({ "RUBYOPT" => nil }, RbConfig.ruby, script, *arguments)
   end
 
   def dry_run_commands(output)
@@ -65,14 +42,55 @@ RSpec.describe SmokeInstall do
   end
 
   def run_with_fake_install(failure = "", *arguments)
-    with_fake_install(failure) do |env, log|
-      output, error, status = invoke(*arguments, env: env)
-      lines = File.exist?(log) ? File.readlines(log, chomp: true) : []
-      _, home, path = lines.shift.to_s.split
-      return { output: output, error: error, success: status.success?,
-               calls: lines, isolated: home && home == path,
-               cleaned: home && !File.exist?(home) }
+    capture_messages
+    stub_commands(failure)
+    result[:success] = run_smoke(arguments)
+    result[:cleaned] = !File.exist?(install_homes.first) if install_homes.any?
+    result
+  end
+
+  def run_smoke(arguments)
+    smoke.parse(arguments)
+    smoke.run
+    true
+  rescue SystemExit => e
+    e.success?
+  end
+
+  def capture_messages
+    allow(smoke).to receive(:puts) { |line| result[:output] << "#{line}\n" }
+    allow(smoke).to receive(:warn) { |line| result[:error] << "#{line}\n" }
+  end
+
+  def stub_commands(failure)
+    allow(smoke).to receive(:system) do |env, *command, chdir:|
+      step = command_step(command)
+      record_command(step, env, chdir)
+      step != failure
     end
+  end
+
+  def record_command(step, env, directory)
+    if step == "install"
+      install_homes << env.fetch("GEM_HOME")
+      result[:isolated] = isolated_install?(env, directory)
+    else
+      result[:calls] << step
+    end
+  end
+
+  def command_step(command)
+    return "install" if command.first == "gem"
+    return "version" if command[1] == "--version"
+
+    command.fetch(3)
+  end
+
+  def isolated_install?(env, directory)
+    home = env.fetch("GEM_HOME")
+    home == env["GEM_PATH"] && File.dirname(home) == directory &&
+      !File.exist?(home) && env.values_at("RUBYOPT", "RUBYLIB",
+                                          "BUNDLE_GEMFILE").all?(&:nil?)
   end
 
   it "prints the default install, version and all five compile commands",
