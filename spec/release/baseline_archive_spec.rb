@@ -82,6 +82,10 @@ RSpec.describe BaselineArchive do
     flavors.map { |flavor| "#{flavor}=#{source}" }
   end
 
+  it "selects only the four flavors eligible for G01 capture" do
+    expect(flavors).to contain_exactly("iso", "iec", "oiml", "iala")
+  end
+
   def manifest_hashes(flavor)
     path = "./manifests/mn-samples-#{flavor}.ndjson"
     command("tar", "-xOzf", archive, path).lines.to_h do |line|
