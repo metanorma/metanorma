@@ -34,6 +34,10 @@ Gem::Specification.new do |spec|
   spec.add_dependency "csv"
   spec.add_dependency "singleton"
   spec.add_dependency "html2doc", "~> 1.12"
+  # The presentation math path calls Plurimath::NumberFormatter with the
+  # symbols: kwarg, which plurimath 0.12 introduced (0.11 raises
+  # ArgumentError). Direct call in this gem: the floor is a true gap.
+  spec.add_dependency "plurimath", "~> 0.12"
   # spec.add_dependency "isodoc-i18n", "~> 1.5" # already in mn-requirements
   spec.add_dependency "relaton", "~> 3.1.1"
   # std_docid_semantic parses through the pubid monogem's flavor
