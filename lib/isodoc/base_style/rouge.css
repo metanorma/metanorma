@@ -36,4 +36,59 @@ sourcecode .nb, sourcecode .bp {
 sourcecode .nt {
   color: #0000FF;
 }
+/* Rouge 5 lexer token classes beyond the original Rouge 4-era set.
+   Grouped as in the reference theme at https://rouge.jneen.ca/css/theme.css;
+   colors reuse the palette above. Only color, font-style, font-weight and
+   background-color are used, as those are the properties the PDF stylesheet
+   maps to XSL-FO (metanorma#base.standard.xsl, mode="css" allow-list). */
+sourcecode .err {
+  color: #FEFEEC;
+  background-color: #CC0000;
+}
+sourcecode .esc {
+  color: #009C00;
+}
+sourcecode .m, sourcecode .mb, sourcecode .mf, sourcecode .mh, sourcecode .mi, sourcecode .il, sourcecode .mo, sourcecode .mx, sourcecode .l {
+  color: #C34E00;
+}
+sourcecode .dl {
+  color: #009C00;
+}
+sourcecode .n, sourcecode .na, sourcecode .nc, sourcecode .nd, sourcecode .ne, sourcecode .nf, sourcecode .fm, sourcecode .ni, sourcecode .nl, sourcecode .nn, sourcecode .no, sourcecode .nx, sourcecode .py, sourcecode .nv, sourcecode .vc, sourcecode .vg, sourcecode .vi, sourcecode .vm {
+  color: #007575;
+}
+sourcecode .o, sourcecode .ow {
+  font-weight: bold;
+}
+sourcecode .p, sourcecode .pi, sourcecode .g, sourcecode .x {
+  color: #444444;
+}
+sourcecode .ge {
+  font-style: italic;
+}
+sourcecode .ges {
+  font-weight: bold;
+  font-style: italic;
+}
+sourcecode .gs {
+  font-weight: bold;
+}
+sourcecode .gh, sourcecode .gu, sourcecode .gp {
+  font-weight: bold;
+  color: #C34E00;
+}
+sourcecode .gd {
+  color: #FF0000;
+}
+sourcecode .gi {
+  color: #009C00;
+}
+sourcecode .gl, sourcecode .go, sourcecode .gt {
+  color: #808080;
+}
+sourcecode .gr {
+  font-weight: bold;
+  font-style: italic;
+  color: #FF0000;
+}
 

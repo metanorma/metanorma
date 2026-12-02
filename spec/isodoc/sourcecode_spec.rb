@@ -1,4 +1,5 @@
 require "spec_helper"
+require "rouge"
 
 RSpec.describe IsoDoc do
   it "does not leak leading blank lines from a sourcecode title with inline "\
@@ -197,6 +198,61 @@ RSpec.describe IsoDoc do
       }
       sourcecode .nt {
         color: #0000FF;
+      }
+      /* Rouge 5 lexer token classes beyond the original Rouge 4-era set.
+         Grouped as in the reference theme at https://rouge.jneen.ca/css/theme.css;
+         colors reuse the palette above. Only color, font-style, font-weight and
+         background-color are used, as those are the properties the PDF stylesheet
+         maps to XSL-FO (metanorma#base.standard.xsl, mode="css" allow-list). */
+      sourcecode .err {
+        color: #FEFEEC;
+        background-color: #CC0000;
+      }
+      sourcecode .esc {
+        color: #009C00;
+      }
+      sourcecode .m, sourcecode .mb, sourcecode .mf, sourcecode .mh, sourcecode .mi, sourcecode .il, sourcecode .mo, sourcecode .mx, sourcecode .l {
+        color: #C34E00;
+      }
+      sourcecode .dl {
+        color: #009C00;
+      }
+      sourcecode .n, sourcecode .na, sourcecode .nc, sourcecode .nd, sourcecode .ne, sourcecode .nf, sourcecode .fm, sourcecode .ni, sourcecode .nl, sourcecode .nn, sourcecode .no, sourcecode .nx, sourcecode .py, sourcecode .nv, sourcecode .vc, sourcecode .vg, sourcecode .vi, sourcecode .vm {
+        color: #007575;
+      }
+      sourcecode .o, sourcecode .ow {
+        font-weight: bold;
+      }
+      sourcecode .p, sourcecode .pi, sourcecode .g, sourcecode .x {
+        color: #444444;
+      }
+      sourcecode .ge {
+        font-style: italic;
+      }
+      sourcecode .ges {
+        font-weight: bold;
+        font-style: italic;
+      }
+      sourcecode .gs {
+        font-weight: bold;
+      }
+      sourcecode .gh, sourcecode .gu, sourcecode .gp {
+        font-weight: bold;
+        color: #C34E00;
+      }
+      sourcecode .gd {
+        color: #FF0000;
+      }
+      sourcecode .gi {
+        color: #009C00;
+      }
+      sourcecode .gl, sourcecode .go, sourcecode .gt {
+        color: #808080;
+      }
+      sourcecode .gr {
+        font-weight: bold;
+        font-style: italic;
+        color: #FF0000;
       }
 
       </source-highlighter-css>
@@ -513,6 +569,61 @@ RSpec.describe IsoDoc do
        }
        sourcecode .nt {
          color: #0000FF;
+       }
+       /* Rouge 5 lexer token classes beyond the original Rouge 4-era set.
+          Grouped as in the reference theme at https://rouge.jneen.ca/css/theme.css;
+          colors reuse the palette above. Only color, font-style, font-weight and
+          background-color are used, as those are the properties the PDF stylesheet
+          maps to XSL-FO (metanorma#base.standard.xsl, mode="css" allow-list). */
+       sourcecode .err {
+         color: #FEFEEC;
+         background-color: #CC0000;
+       }
+       sourcecode .esc {
+         color: #009C00;
+       }
+       sourcecode .m, sourcecode .mb, sourcecode .mf, sourcecode .mh, sourcecode .mi, sourcecode .il, sourcecode .mo, sourcecode .mx, sourcecode .l {
+         color: #C34E00;
+       }
+       sourcecode .dl {
+         color: #009C00;
+       }
+       sourcecode .n, sourcecode .na, sourcecode .nc, sourcecode .nd, sourcecode .ne, sourcecode .nf, sourcecode .fm, sourcecode .ni, sourcecode .nl, sourcecode .nn, sourcecode .no, sourcecode .nx, sourcecode .py, sourcecode .nv, sourcecode .vc, sourcecode .vg, sourcecode .vi, sourcecode .vm {
+         color: #007575;
+       }
+       sourcecode .o, sourcecode .ow {
+         font-weight: bold;
+       }
+       sourcecode .p, sourcecode .pi, sourcecode .g, sourcecode .x {
+         color: #444444;
+       }
+       sourcecode .ge {
+         font-style: italic;
+       }
+       sourcecode .ges {
+         font-weight: bold;
+         font-style: italic;
+       }
+       sourcecode .gs {
+         font-weight: bold;
+       }
+       sourcecode .gh, sourcecode .gu, sourcecode .gp {
+         font-weight: bold;
+         color: #C34E00;
+       }
+       sourcecode .gd {
+         color: #FF0000;
+       }
+       sourcecode .gi {
+         color: #009C00;
+       }
+       sourcecode .gl, sourcecode .go, sourcecode .gt {
+         color: #808080;
+       }
+       sourcecode .gr {
+         font-weight: bold;
+         font-style: italic;
+         color: #FF0000;
        }
 
 
@@ -1555,5 +1666,34 @@ RSpec.describe IsoDoc do
     expect do
       IsoDoc::HtmlConvert.new({}).convert("test", input, true)
     end.not_to raise_error
+  end
+
+  # Every token class the released Rouge can emit must map to a style rule in
+  # rouge.css: the same stylesheet drives HTML (embedded as code_css) and the
+  # PDF render (parsed by the XSL into fo:inline properties), so an uncovered
+  # class renders unstyled in both (metanorma-pdfa#127).
+  it "styles every token class the released Rouge lexers can emit" do
+    css = File.read(
+      File.join(File.dirname(__FILE__), "../../lib/isodoc/base_style/rouge.css"),
+    )
+    covered = css.scan(/\.([a-z][a-z0-9]*)\b/).flatten.uniq
+    tokens = []
+    seen = {}
+    walk = lambda do |tok|
+      next if seen[tok.qualname]
+
+      seen[tok.qualname] = true
+      tokens << tok.shortname.to_s
+      tok.sub_tokens.each_value { |st| walk.call(st) }
+    end
+    Rouge::Token::Tokens.constants.map do |c|
+      Rouge::Token::Tokens.const_get(c)
+    end.uniq.each do |t|
+      next unless t.is_a?(Class)
+
+      walk.call(t)
+    end
+    missing = tokens.uniq.reject(&:empty?).sort - covered
+    expect(missing).to be_empty
   end
 end
