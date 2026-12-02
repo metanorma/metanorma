@@ -1,7 +1,8 @@
 # Local render archive
 
-The version and flavor list in `baseline_archive.yml` are the approved
-G01 baseline settings.
+The config records the Q1 baseline version and the four flavors eligible
+for capture. G01 remains on hold. WMO moved to 1.20 and needs an approved
+root `metanorma.yml` before it can be included.
 
 Use Docker with the configured `metanorma/metanorma` tag already pulled for `linux/amd64`, the ci#504 runner platform.
 Supply a fresh checkout of each sample repo at its intended source commit
@@ -14,8 +15,7 @@ and source SHAs in `MANIFEST.md`.
 ```sh
 ruby script/baseline_archive /tmp/g01-baseline.tar.gz \
   iso=/path/to/mn-samples-iso iec=/path/to/mn-samples-iec \
-  oiml=/path/to/mn-samples-oiml iala=/path/to/mn-samples-iala \
-  wmo=/path/to/mn-samples-wmo
+  oiml=/path/to/mn-samples-oiml iala=/path/to/mn-samples-iala
 ```
 
 The command requires a new output filename. It writes the archive only
