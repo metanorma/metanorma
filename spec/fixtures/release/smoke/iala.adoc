@@ -1,0 +1,16 @@
+= Release smoke sample
+:title-intro-en: Release smoke sample
+:title-main-en: Basic compilation
+:docnumber: 1
+:doctype: standard
+:edition: 1
+:revdate: 2026-01-01
+:copyright-year: 2026
+:language: en
+:script: Latn
+:status: published
+:series: S
+
+== Scope
+
+This document checks compilation of a small IALA document.
