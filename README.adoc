@@ -44,6 +44,63 @@ Metanorma has threaded execution, to generate output documents from the same Pre
 Similar to https://github.com/relaton/relaton[relaton], the `METANORMA_PARALLEL` environment variable 
 can be used to override the default number of parallel fetches used.
 
+=== Profiling compilation
+
+Set `METANORMA_PROFILE` to log the wall-clock time of each compile phase. Any
+value other than empty, `0`, `false`, `no` or `off` turns it on; the `:profile`
+option to `Metanorma::Compile#compile` overrides the variable.
+
+[source,sh]
+----
+METANORMA_PROFILE=1 metanorma compile --type iso document.adoc
+----
+
+Each phase logs one `info` line when it ends, and a total when the run ends:
+
+[source]
+----
+[metanorma] Timing: semantic: 12.345s
+[metanorma] Timing: relaton/extract: 0.210s
+[metanorma] Timing: font install: 0.000s
+[metanorma] Timing: presentation: 20.100s
+[metanorma] Timing: html: 3.500s
+[metanorma] Timing: total: 36.200s
+----
+
+`semantic` is the Asciidoc to Semantic XML step; the other phases are font
+installation, and each output format (`xml`, `presentation`, `html`, `doc`,
+`pdf`, ...). Output formats can run in parallel (see `METANORMA_PARALLEL`), so
+phase times can add up to more than `total`.
+
+To run the synthetic table-heavy benchmark (ISO, 450 subsections and 362 table
+rows by default, output to `xml`, `presentation`, `html` and `doc`) with
+profiling on:
+
+[source,sh]
+----
+bundle exec rake bench:tables
+bundle exec rake "bench:tables[100,50]"  # subsections, rows
+----
+
+To compare against an older release, such as the 1.18.6 baseline, compile the
+same generated document under a Gemfile that pins that version. That release
+has no `METANORMA_PROFILE`, so compare its wall-clock time with the `total`
+line of the current run:
+
+[source,sh]
+----
+mkdir /tmp/mn-baseline && cd /tmp/mn-baseline
+printf 'source "https://rubygems.org"\ngem "metanorma", "1.18.6"\ngem "metanorma-iso"\n' > Gemfile
+bundle install
+bundle exec ruby -e '
+  require "metanorma"
+  require "/path/to/metanorma/spec/support/bench/table_heavy_doc"
+  Metanorma::Bench::TableHeavyDoc.new.write("tables.adoc")
+  t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  Metanorma::Compile.new.compile("tables.adoc", type: "iso", install_fonts: false,
+                                 extension_keys: %i[xml presentation html doc])
+  puts format("wall-clock: %.3fs", Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0)'
+----
 
 == Origin of name
 
