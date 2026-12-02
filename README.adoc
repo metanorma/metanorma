@@ -102,6 +102,10 @@ bundle exec ruby -e '
   puts format("wall-clock: %.3fs", Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0)'
 ----
 
+== Releasing
+
+See the link:docs/release/1.19-checklist.adoc[1.19 release checklist].
+
 == Origin of name
 
 *Meta-* is a prefix of Greek origin ("μετα") for "`with`" "`after`".
