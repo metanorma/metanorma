@@ -82,8 +82,8 @@ RSpec.describe BaselineArchive do
     flavors.map { |flavor| "#{flavor}=#{source}" }
   end
 
-  it "selects only the four flavors eligible for G01 capture" do
-    expect(flavors).to contain_exactly("iso", "iec", "oiml", "iala")
+  it "selects all five flavors approved for G01 capture" do
+    expect(flavors).to contain_exactly("iso", "iec", "oiml", "iala", "wmo")
   end
 
   def manifest_hashes(flavor)
