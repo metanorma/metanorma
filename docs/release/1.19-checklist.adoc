@@ -23,7 +23,10 @@ yet says so; do not treat it as passed until its command exists and is green.
 
 | Harness (metanorma#691)
 | The new rendering path matches the legacy output for each launch flavor.
-| Parity runs as described in metanorma#691. No command on `main` yet.
+| Parity runs as described in metanorma#691; the scripts live outside this
+  repo. On `main`, only the IALA slice is automated:
+  `bundle exec rspec spec/iala_parity_spec.rb`. The other flavors have no
+  command yet.
 
 | DOCX round-trip (metanorma#138)
 | ISO DOCX round-trips cleanly.
@@ -32,8 +35,9 @@ yet says so; do not treat it as passed until its command exists and is green.
 
 | STS self-validation
 | STS output validates for ISO and OIML samples.
-| No command on `main` yet. See the `sts` formats in
-  `script/full_flow_flavors.yml`.
+| No validation command on `main` yet. `script/full_flow_check` only
+  confirms that the `sts` output is produced for iso and oiml, not that it
+  validates.
 |===
 
 Two checks on `main` support the gates:
@@ -44,13 +48,18 @@ Two checks on `main` support the gates:
 ----
 script/smoke_install               # add --pre for .pre and .rc versions
 ----
-* Full flow over the launch flavors (iso, iec, oiml, iala, wmo). Pass one
-  `flavor=path` per local mn-samples checkout; flavors and formats come from
-  `script/full_flow_flavors.yml`:
+* Full flow over all five launch flavors. The runner checks only the
+  flavors you pass, so pass every one; a missing flavor is not checked.
+  Flavors and formats come from `script/full_flow_flavors.yml`:
 +
 [source,sh]
 ----
-script/full_flow_check iso=~/metanorma/mn-samples-iso
+script/full_flow_check \
+  iso=~/metanorma/mn-samples-iso \
+  iec=~/metanorma/mn-samples-iec \
+  oiml=~/metanorma/mn-samples-oiml \
+  iala=~/metanorma/mn-samples-iala \
+  wmo=~/metanorma/mn-samples-wmo
 ----
 
 Both report failures and exit non-zero; neither fixes anything.
@@ -74,14 +83,14 @@ All run by Hassan.
 . `.pre`: release each gem in order as a prerelease, then run
   `script/smoke_install --pre`.
 . `.rc` (2026-12-02): cut the `.rc`, run the gates above, and finalise the
-  feature table below under rule 1.
+  feature table below.
 . Final (2026-12-04): release in the same order, then run
   `script/smoke_install` against the released gems.
 
 == Features
 
 Status is provisional. OIML official, WMO alpha and IALA beta are at risk
-and will be finalised at the `.rc` cut under rule 1.
+and are finalised by Hassan at the `.rc` cut.
 
 [cols="2,1,2",options="header"]
 |===
