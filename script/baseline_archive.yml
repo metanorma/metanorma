@@ -1,2 +1,3 @@
-version: "1.18.7" # pending Q1
-flavors: [iso, iec, oiml, iala, wmo] # pending Q1
+# G01 baseline approved in Q1.
+version: "1.18.7"
+flavors: [iso, iec, oiml, iala, wmo]

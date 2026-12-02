@@ -1,18 +1,18 @@
 # Local render archive
 
-The version and flavor list in `baseline_archive.yml` are **pending Q1**.
-Use them only for local trials. After Q1, update those two settings.
+The version and flavor list in `baseline_archive.yml` are the approved
+G01 baseline settings.
 
 Use Docker with the configured `metanorma/metanorma` tag already pulled for `linux/amd64`, the ci#504 runner platform.
 Supply a fresh checkout of each sample repo at its intended source commit
-(for the release, use fresh checkouts of upstream main). The script clones
+(for the release, use fresh checkouts of upstream default branches). The script clones
 each checkout's committed HEAD into a temporary directory, including
 submodules, and renders its root `metanorma.yml`. Submodule URLs must be
 reachable. It runs the image by repository digest and records the digest
 and source SHAs in `MANIFEST.md`.
 
 ```sh
-ruby script/baseline_archive /tmp/g01-trial.tar.gz \
+ruby script/baseline_archive /tmp/g01-baseline.tar.gz \
   iso=/path/to/mn-samples-iso iec=/path/to/mn-samples-iec \
   oiml=/path/to/mn-samples-oiml iala=/path/to/mn-samples-iala \
   wmo=/path/to/mn-samples-wmo
@@ -25,5 +25,5 @@ configuration. A sample without a root site manifest stops the capture.
 Each `mn-samples-<flavor>/` directory contains the rendered site.
 `manifests/mn-samples-<flavor>.ndjson` uses the
 [ci#504 comparison format](https://github.com/metanorma/ci/blob/0275ae687e7d8766f793f45a58471c59a0b01a6d/.github/workflows/render-baseline.yml).
-To inspect a local archive, use `tar -tzf /tmp/g01-trial.tar.gz`. The script
+To inspect a local archive, use `tar -tzf /tmp/g01-baseline.tar.gz`. The script
 has no upload step and does not update any CI baseline ref.
