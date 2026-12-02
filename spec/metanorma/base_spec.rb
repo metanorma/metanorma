@@ -1503,6 +1503,52 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  it "populates cover images with alt text" do
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :nodoc:
+      :novalid:
+      :no-isobib:
+      :docnumber: 1000
+      :coverpage-image: image:images/image1.gif[Cover alt text],images/image2.gif
+      :innercoverpage-image: images/image1.gif[Inner cover alt text]
+      :tocside-image: image:images/image1.gif[TOC side alt text]
+      :backpage-image: images/image1.gif
+    INPUT
+    output = <<~OUTPUT
+      <metanorma-extension>
+            <semantic-metadata>
+         <stage-published>true</stage-published>
+      </semantic-metadata>
+          <presentation-metadata>
+             <coverpage-image>
+                <image src="images/image1.gif" alt="Cover alt text"/>
+                <image src="images/image2.gif"/>
+             </coverpage-image>
+             <innercoverpage-image>
+                <image src="images/image1.gif" alt="Inner cover alt text"/>
+             </innercoverpage-image>
+             <tocside-image>
+                <image src="images/image1.gif" alt="TOC side alt text"/>
+             </tocside-image>
+             <backpage-image>
+                <image src="images/image1.gif"/>
+             </backpage-image>
+                <toc-heading-levels>2</toc-heading-levels>
+                <html-toc-heading-levels>2</html-toc-heading-levels>
+                <doc-toc-heading-levels>2</doc-toc-heading-levels>
+                <pdf-toc-heading-levels>2</pdf-toc-heading-levels>
+             </presentation-metadata>
+      </metanorma-extension>
+    OUTPUT
+    expect(strip_guid(Nokogiri::XML(Asciidoctor
+      .convert(input, *OPTIONS))
+      .at("//xmlns:metanorma-extension").to_xml))
+      .to be_xml_equivalent_to output
+  end
+
   it "test submitting-organizations with delimiter in end" do
     FileUtils.rm_f "test.doc"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)

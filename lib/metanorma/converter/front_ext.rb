@@ -42,11 +42,24 @@ module Metanorma
           if a = node.attr(n)
             xml.send n do |c|
               a.split(",").each do |x|
-                c.image src: x
+                c.image **document_attribute_image_attrs(x)
               end
             end
           end
         end
+      end
+
+      # The image attributes of a document attribute: the image path,
+      # optionally carrying an alt text in the image macro's positional
+      # attribute position, as "img.png[Alt text]" or
+      # "image:img.png[Alt text]" (metanorma-pdfa#86). A value without
+      # brackets is a bare image path, and keeps its literal value as
+      # the src.
+      def document_attribute_image_attrs(value)
+        m = value.match(/\A(?:image:)?(?<src>[^\[]+)\[(?<alt>[^\]]*)\]\z/)
+        return { src: value } unless m
+
+        { src: m[:src], alt: m[:alt] }
       end
     end
   end
