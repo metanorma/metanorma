@@ -149,6 +149,10 @@ module Metanorma
         svg_classupdate(xmldoc)
       end
 
+      # An SVG file's XML prolog: the declaration and an optional
+      # document type, either of which must not ride into the embed.
+      SVG_PROLOG_RE = /\A\s*(<\?xml[^>]*\?>\s*)?(<!DOCTYPE[^>]*(?:\[[^\]]*\])?>\s*)?/u.freeze
+
       def read_in_if_svg?(img, localdir)
         img["src"] or return false
         path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
@@ -156,12 +160,15 @@ module Metanorma
         types = MIME::Types.type_for(path) or return false
         types.first == "image/svg+xml" or return false
         svg = File.read(path, encoding: "utf-8") or return false
-        # Pass the source string: both node backends parse the embed
-        # themselves, so no raw Nokogiri node crosses into a Moxml
-        # document under :sectioned-semantic: (the strict-document
-        # parse above it is also dropped - the fragment parse is the
-        # lenient form both backends share).
-        img.add_first_child svg
+        # Strip the file's XML prolog before the string embed: an SVG
+        # carries its own XML declaration, and embedding the raw string
+        # materializes it as a processing-instruction node inside the
+        # image element - the FO parser rejects a mid-body "xml" PI
+        # target. The Nokogiri root embed this replaced dropped the
+        # prolog implicitly; the strip restores that shape for both
+        # node backends, and no raw Nokogiri node crosses into a Moxml
+        # document.
+        img.add_first_child svg.sub(SVG_PROLOG_RE, "")
         true
       end
 
