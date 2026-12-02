@@ -90,14 +90,16 @@ line of the current run:
 [source,sh]
 ----
 mkdir /tmp/mn-baseline && cd /tmp/mn-baseline
-printf 'source "https://rubygems.org"\ngem "metanorma", "1.18.6"\n' > Gemfile
+printf 'source "https://rubygems.org"\ngem "metanorma", "1.18.6"\ngem "metanorma-iso"\n' > Gemfile
 bundle install
 bundle exec ruby -e '
   require "metanorma"
   require "/path/to/metanorma/spec/support/bench/table_heavy_doc"
   Metanorma::Bench::TableHeavyDoc.new.write("tables.adoc")
+  t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   Metanorma::Compile.new.compile("tables.adoc", type: "iso", install_fonts: false,
-                                 extension_keys: %i[xml presentation html doc])'
+                                 extension_keys: %i[xml presentation html doc])
+  puts format("wall-clock: %.3fs", Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0)'
 ----
 
 == Origin of name
