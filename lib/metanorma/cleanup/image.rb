@@ -156,7 +156,12 @@ module Metanorma
         types = MIME::Types.type_for(path) or return false
         types.first == "image/svg+xml" or return false
         svg = File.read(path, encoding: "utf-8") or return false
-        img.add_first_child Nokogiri::XML(svg).root
+        # Pass the source string: both node backends parse the embed
+        # themselves, so no raw Nokogiri node crosses into a Moxml
+        # document under :sectioned-semantic: (the strict-document
+        # parse above it is also dropped - the fragment parse is the
+        # lenient form both backends share).
+        img.add_first_child svg
         true
       end
 
