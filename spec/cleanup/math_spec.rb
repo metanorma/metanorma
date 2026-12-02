@@ -45,13 +45,11 @@ RSpec.describe Metanorma::Standoc do
        <sections>
           <p id="_">
             <stem type="MathML" block="false">
-              <math xmlns="http://www.w3.org/1998/Math/MathML">
-                <mstyle displaystyle="false">
-                  <mfrac>
-                    <mn>1</mn>
-                    <mi>r</mi>
-                  </mfrac>
-                </mstyle>
+              <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                <mfrac>
+                  <mn>1</mn>
+                  <mi>r</mi>
+                </mfrac>
               </math>
               <asciimath>1/r</asciimath>
             </stem>
@@ -169,48 +167,40 @@ RSpec.describe Metanorma::Standoc do
           <sections>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn>1</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn>1</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>1 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='basic',exponent_sign='plus',precision='4'">2</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='basic',exponent_sign='plus',precision='4'">2</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>2 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='basic'">3</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='basic'">3</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>3 + x</asciimath>
                 </stem>
              </formula>
               <p id="_">
                 <stem block="false" type="MathML">
-                  <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <mn data-metanorma-numberformat="notation='basic,exponent_sign=%,precision=4'">1</mn>
-                        <mo>×</mo>
-                        <mn data-metanorma-numberformat="notation='basic,exponent_sign=%,precision=4'">3</mn>
-                      </mstyle>
+                  <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <mn data-metanorma-numberformat="notation='basic,exponent_sign=%,precision=4'">1</mn>
+                      <mo>×</mo>
+                      <mn data-metanorma-numberformat="notation='basic,exponent_sign=%,precision=4'">3</mn>
                   </math>
                   <asciimath> 1 xx 3</asciimath>
                 </stem>
@@ -270,72 +260,60 @@ RSpec.describe Metanorma::Standoc do
         <sections>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">1</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">1</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>1 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>2 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>3 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>4 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>5 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn>6</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn>6</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>6 + x</asciimath>
                 </stem>
@@ -351,72 +329,60 @@ RSpec.describe Metanorma::Standoc do
        <sections>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="precision='6',decimal=':'">1</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="precision='6',decimal=':'">1</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>1 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>2 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>3 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>4 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>5 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn>6</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn>6</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>6 + x</asciimath>
                 </stem>
@@ -435,72 +401,60 @@ RSpec.describe Metanorma::Standoc do
         <sections>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">1</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">1</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>1 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>2 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>3 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>4 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>5 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn>6</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn>6</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>6 + x</asciimath>
                 </stem>
@@ -519,72 +473,60 @@ RSpec.describe Metanorma::Standoc do
         <sections>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn>1</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn>1</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>1 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='basic',group='\\u2009',exponent_sign='plus',precision='4',significant='7'">2</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>2 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='e',group='\\u2009',exponent_sign='plus',precision='4'">3</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>3 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='scientific',group='\\u2009',precision='4',decimal=','">4</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>4 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn data-metanorma-numberformat="notation='engineering',group='\\u2009',exponent_sign='plus',precision='4',times=','">5</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>5 + x</asciimath>
                 </stem>
              </formula>
              <formula id="_">
                 <stem block="true" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="true">
-                         <mn>6</mn>
-                         <mo>+</mo>
-                         <mi>x</mi>
-                      </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                       <mn>6</mn>
+                       <mo>+</mo>
+                       <mi>x</mi>
                    </math>
                    <asciimath>6 + x</asciimath>
                 </stem>
@@ -631,17 +573,15 @@ RSpec.describe Metanorma::Standoc do
           <sections>
         <p id="_">
           <stem type="MathML" block="false">
-            <math xmlns="http://www.w3.org/1998/Math/MathML">
-              <mstyle displaystyle="false">
-                <mstyle mathvariant="sans-serif">
-                <mo rspace="thickmathspace">⁢</mo>
-              <mrow xref="U_NISTu7">
-                   <mstyle mathvariant="sans-serif">
-                     <mi>cd</mi>
-                   </mstyle>
+            <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+              <mrow mathvariant="sans-serif">
+              <mo rspace="0.2778em">⁢</mo>
+            <mrow xref="U_NISTu7">
+                 <mrow mathvariant="sans-serif">
+                   <mi>cd</mi>
                  </mrow>
-                 </mstyle>
-              </mstyle>
+                 </mrow>
+              </mrow>
             </math>
             <asciimath>sf "unitsml(cd)"</asciimath>
           </stem>
@@ -766,32 +706,28 @@ RSpec.describe Metanorma::Standoc do
           <sections>
              <p id="_">
                 <stem block="false" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                         <mn>1</mn>
-                         <mo rspace="thickmathspace">⁢</mo>
-                         <mrow xref="U_NISTu7">
-                            <mstyle mathvariant="normal">
-                               <mi>cd</mi>
-                            </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                       <mn>1</mn>
+                       <mo rspace="0.2778em">⁢</mo>
+                       <mrow xref="U_NISTu7">
+                          <mrow mathvariant="normal">
+                             <mi>cd</mi>
                          </mrow>
-                      </mstyle>
+                      </mrow>
                    </math>
                    <asciimath>1 "unitsml(cd)"</asciimath>
                 </stem>
              </p>
              <p id="_">
                 <stem block="false" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                         <mn>1</mn>
-                         <mo rspace="thickmathspace">⁢</mo>
-                         <mrow xref="U_NISTu7">
-                            <mstyle mathvariant="normal">
-                               <mi>cd</mi>
-                            </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                       <mn>1</mn>
+                       <mo rspace="0.2778em">⁢</mo>
+                       <mrow xref="U_NISTu7">
+                          <mrow mathvariant="normal">
+                             <mi>cd</mi>
                          </mrow>
-                      </mstyle>
+                      </mrow>
                    </math>
                    <asciimath>1
        "unitsml(cd)"</asciimath>
@@ -799,45 +735,43 @@ RSpec.describe Metanorma::Standoc do
              </p>
              <p id="_">
                 <stem block="false" type="MathML">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                         <mn>7</mn>
-                         <mo rspace="thickmathspace">⁢</mo>
-                         <mrow xref="U_m.kg-2">
-                            <mstyle mathvariant="normal">
-                               <mi>m</mi>
-                            </mstyle>
-                            <mo rspace="thickmathspace">⁢</mo>
-                            <msup>
-                               <mstyle mathvariant="normal">
-                                  <mi>kg</mi>
-                               </mstyle>
-                               <mrow>
-                                  <mo>−</mo>
-                                  <mn>2</mn>
-                               </mrow>
-                            </msup>
-                         </mrow>
-                         <mo>+</mo>
-                         <mn>8</mn>
-                         <mo rspace="thickmathspace">⁢</mo>
-                         <mrow xref="U_m.kg-3">
-                            <mstyle mathvariant="normal">
-                               <mi>m</mi>
-                            </mstyle>
-                            <mo rspace="thickmathspace">⁢</mo>
-                            <msup>
-                               <mstyle mathvariant="normal">
-                                  <mi>kg</mi>
-                               </mstyle>
-                               <mrow>
-                                  <mo>−</mo>
-                                  <mn>3</mn>
-                               </mrow>
-                            </msup>
-                         </mrow>
-                      </mstyle>
-                   </math>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                       <mn>7</mn>
+                       <mo rspace="0.2778em">⁢</mo>
+                       <mrow xref="U_m.kg-2">
+                          <mrow mathvariant="normal">
+                             <mi>m</mi>
+                          </mrow>
+                          <mo rspace="thickmathspace">⁢</mo>
+                          <msup>
+                             <mrow mathvariant="normal">
+                                <mi>kg</mi>
+                             </mrow>
+                             <mrow>
+                                <mo>−</mo>
+                                <mn>2</mn>
+                             </mrow>
+                          </msup>
+                       </mrow>
+                       <mo>+</mo>
+                       <mn>8</mn>
+                       <mo rspace="0.2778em">⁢</mo>
+                       <mrow xref="U_m.kg-3">
+                          <mrow mathvariant="normal">
+                             <mi>m</mi>
+                          </mrow>
+                          <mo rspace="thickmathspace">⁢</mo>
+                          <msup>
+                             <mrow mathvariant="normal">
+                                <mi>kg</mi>
+                             </mrow>
+                             <mrow>
+                                <mo>−</mo>
+                                <mn>3</mn>
+                             </mrow>
+                          </msup>
+                       </mrow>
+                    </math>
                    <asciimath>7 "unitsml(m*kg^-2)" + 8 "unitsml(m*kg^-3)"</asciimath>
                 </stem>
              </p>
@@ -866,11 +800,11 @@ RSpec.describe Metanorma::Standoc do
         <mi>α</mi>
         <mo>+</mo>
         <mi>AB</mi>
-        <mstyle mathvariant="italic">
+        <mrow mathvariant="italic">
         <mrow>
         <mi>Α</mi>
         </mrow>
-        </mstyle>
+        </mrow>
       </math>
       ++++
     INPUT
@@ -881,7 +815,7 @@ RSpec.describe Metanorma::Standoc do
                  <sections>
             <formula id="_">
               <stem type="MathML" block="true"><math xmlns="http://www.w3.org/1998/Math/MathML">
-          <mi>A</mi><mo>+</mo><mi>a</mi><mo>+</mo><mi>Α</mi><mo>+</mo><mi>α</mi><mo>+</mo><mi>AB</mi><mstyle mathvariant="italic"><mrow><mi>Α</mi></mrow></mstyle></math></stem>
+          <mi>A</mi><mo>+</mo><mi>a</mi><mo>+</mo><mi>Α</mi><mo>+</mo><mi>α</mi><mo>+</mo><mi>AB</mi><mrow mathvariant="italic"><mrow><mi>Α</mi></mrow></mrow></math></stem>
             </formula>
           </sections>
         </metanorma>
@@ -904,11 +838,11 @@ RSpec.describe Metanorma::Standoc do
                   <mi>α</mi>
                   <mo>+</mo>
                   <mi>AB</mi>
-                  <mstyle mathvariant='italic'>
+                  <mrow mathvariant='italic'>
           <mrow>
             <mi>Α</mi>
           </mrow>
-        </mstyle>
+        </mrow>
                 </math>
               </stem>
             </formula>
@@ -933,11 +867,11 @@ RSpec.describe Metanorma::Standoc do
                   <mi>α</mi>
                   <mo>+</mo>
                   <mi>AB</mi>
-                  <mstyle mathvariant='italic'>
+                  <mrow mathvariant='italic'>
           <mrow>
             <mi>Α</mi>
           </mrow>
-        </mstyle>
+        </mrow>
                 </math>
               </stem>
             </formula>
@@ -962,11 +896,11 @@ RSpec.describe Metanorma::Standoc do
                   <mi mathvariant="normal">α</mi>
                   <mo>+</mo>
                   <mi>AB</mi>
-                  <mstyle mathvariant='italic'>
+                  <mrow mathvariant='italic'>
           <mrow>
             <mi>Α</mi>
           </mrow>
-        </mstyle>
+        </mrow>
                 </math>
               </stem>
             </formula>
@@ -991,11 +925,11 @@ RSpec.describe Metanorma::Standoc do
                   <mi>α</mi>
                   <mo>+</mo>
                   <mi>AB</mi>
-                  <mstyle mathvariant='italic'>
+                  <mrow mathvariant='italic'>
           <mrow>
             <mi>Α</mi>
           </mrow>
-        </mstyle>
+        </mrow>
                 </math>
               </stem>
             </formula>

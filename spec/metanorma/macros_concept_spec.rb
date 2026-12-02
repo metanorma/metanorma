@@ -683,33 +683,29 @@ RSpec.describe Metanorma::Standoc do
              <dl id="_">
                <dt id="_" anchor="symbol-___-x-___">
                  <stem type="MathML" block="false">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                     <mstyle displaystyle="false">
-                       <mo>⌊</mo>
-                       <mi>x</mi>
-                       <mo>⌋</mo>
-                     </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                     <mo>⌊</mo>
+                     <mi>x</mi>
+                     <mo>⌋</mo>
                    </math>
                    <asciimath>|__ x __|</asciimath>
                  </stem>
                </dt>
                <dd id="_">
-                 <p id="_">A function that returns the largest integer less than or equal to <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><mi>x</mi></mstyle></math><asciimath>x</asciimath></stem>; also known as the <em>floor</em> function.</p>
+                 <p id="_">A function that returns the largest integer less than or equal to <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mi>x</mi></math><asciimath>x</asciimath></stem>; also known as the <em>floor</em> function.</p>
                </dd>
                <dt id="_" anchor="symbol-__-x-__">
                  <stem type="MathML" block="false">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-                     <mstyle displaystyle="false">
-                       <mo>⌈</mo>
-                       <mi>x</mi>
-                       <mo>⌉</mo>
-                     </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                     <mo>⌈</mo>
+                     <mi>x</mi>
+                     <mo>⌉</mo>
                    </math>
                    <asciimath>|~ x ~|</asciimath>
                  </stem>
                </dt>
                <dd id="_">
-                 <p id="_">A function that returns the smallest integer greater than or equal to <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><mi>x</mi></mstyle></math><asciimath>x</asciimath></stem>; also known as the <em>ceiling</em> function.</p>
+                 <p id="_">A function that returns the smallest integer greater than or equal to <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mi>x</mi></math><asciimath>x</asciimath></stem>; also known as the <em>ceiling</em> function.</p>
                </dd>
              </dl>
            </definitions>

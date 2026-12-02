@@ -301,17 +301,15 @@ RSpec.describe Metanorma::Standoc do
                      <sections>
           <formula id="_">
             <stem type="MathML" block="true">
-              <math xmlns="http://www.w3.org/1998/Math/MathML">
-                <mstyle displaystyle="true">
-                  <mi>r</mi>
-                  <mo>=</mo>
-                  <mn>1</mn>
-                  <mi>%</mi>
-                  <mi>r</mi>
-                  <mo>=</mo>
-                  <mn>1</mn>
-                  <mi>%</mi>
-                </mstyle>
+              <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                <mi>r</mi>
+                <mo>=</mo>
+                <mn>1</mn>
+                <mi>%</mi>
+                <mi>r</mi>
+                <mo>=</mo>
+                <mn>1</mn>
+                <mi>%</mi>
               </math>
               <asciimath>r = 1 %
       r = 1 %</asciimath>
@@ -350,17 +348,15 @@ RSpec.describe Metanorma::Standoc do
                      <sections>
           <formula id="_">
             <stem type="MathML" block="true">
-              <math xmlns="http://www.w3.org/1998/Math/MathML">
-                <mstyle displaystyle="true">
-                  <mi>r</mi>
-                  <mo>=</mo>
-                  <mn>1</mn>
-                  <mi>%</mi>
-                  <mi>r</mi>
-                  <mo>=</mo>
-                  <mn>1</mn>
-                  <mi>%</mi>
-                </mstyle>
+              <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                <mi>r</mi>
+                <mo>=</mo>
+                <mn>1</mn>
+                <mi>%</mi>
+                <mi>r</mi>
+                <mo>=</mo>
+                <mn>1</mn>
+                <mi>%</mi>
               </math>
               <asciimath>r = 1 %
       r = 1 %</asciimath>
@@ -752,17 +748,15 @@ RSpec.describe Metanorma::Standoc do
                <sections>
            <formula id="_">
              <stem type="MathML" block="true">
-               <math xmlns="http://www.w3.org/1998/Math/MathML">
-                 <mstyle displaystyle="true">
-                   <mi>F</mi>
-                   <mi>o</mi>
-                   <mstyle mathvariant="normal">
-                     <munder>
-                       <mi>a</mi>
-                       <mo>̲</mo>
-                     </munder>
-                   </mstyle>
-                 </mstyle>
+               <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                 <mi>F</mi>
+                 <mi>o</mi>
+                 <mrow mathvariant="normal">
+                   <munder>
+                     <mi>a</mi>
+                     <mo>̲</mo>
+                   </munder>
+                 </mrow>
                </math>
                <asciimath>Formula</asciimath>
              </stem>
@@ -777,17 +771,15 @@ RSpec.describe Metanorma::Standoc do
            </formula>
            <formula id="_">
              <stem type="MathML" block="true">
-               <math xmlns="http://www.w3.org/1998/Math/MathML">
-                 <mstyle displaystyle="true">
-                   <mi>F</mi>
-                   <mi>o</mi>
-                   <mstyle mathvariant="normal">
-                     <munder>
-                       <mi>a</mi>
-                       <mo>̲</mo>
-                     </munder>
-                   </mstyle>
-                 </mstyle>
+               <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                 <mi>F</mi>
+                 <mi>o</mi>
+                 <mrow mathvariant="normal">
+                   <munder>
+                     <mi>a</mi>
+                     <mo>̲</mo>
+                   </munder>
+                 </mrow>
                </math>
                <asciimath>Formula</asciimath>
              </stem>
@@ -802,17 +794,15 @@ RSpec.describe Metanorma::Standoc do
            </formula>
            <formula id="_">
              <stem type="MathML" block="true">
-               <math xmlns="http://www.w3.org/1998/Math/MathML">
-                 <mstyle displaystyle="true">
-                   <mi>F</mi>
-                   <mi>o</mi>
-                   <mstyle mathvariant="normal">
-                     <munder>
-                       <mi>a</mi>
-                       <mo>̲</mo>
-                     </munder>
-                   </mstyle>
-                 </mstyle>
+               <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                 <mi>F</mi>
+                 <mi>o</mi>
+                 <mrow mathvariant="normal">
+                   <munder>
+                     <mi>a</mi>
+                     <mo>̲</mo>
+                   </munder>
+                 </mrow>
                </math>
                <asciimath>Formula</asciimath>
              </stem>
@@ -1473,10 +1463,8 @@ RSpec.describe Metanorma::Standoc do
         ]
       }</body></sourcecode>
 
-       <p id="_">We do not preserve line breaks in Maths though (<stem block="false" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML">
-         <mstyle displaystyle="false">
-           <mi>x</mi>
-         </mstyle>
+       <p id="_">We do not preserve line breaks in Maths though (<stem block="false" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+         <mi>x</mi>
        </math><asciimath>x</asciimath></stem>)</p>
 
        </example>

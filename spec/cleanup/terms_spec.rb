@@ -358,13 +358,11 @@ RSpec.describe Metanorma::Standoc do
                 <letter-symbol>
                 <name>
                                       <stem type="MathML" block="false">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <msub>
-                              <mi>t</mi>
-                              <mn>90</mn>
-                            </msub>
-                          </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <msub>
+                            <mi>t</mi>
+                            <mn>90</mn>
+                          </msub>
                         </math>
                         <asciimath>t_90</asciimath>
                       </stem>
@@ -716,13 +714,11 @@ RSpec.describe Metanorma::Standoc do
                 <letter-symbol>
                   <name>
                     <stem type="MathML" block="false">
-                      <math xmlns="http://www.w3.org/1998/Math/MathML">
-                        <mstyle displaystyle="false">
-                          <msub>
-                            <mi>t</mi>
-                            <mn>90</mn>
-                          </msub>
-                        </mstyle>
+                      <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                        <msub>
+                          <mi>t</mi>
+                          <mn>90</mn>
+                        </msub>
                       </math>
                       <asciimath>t_90</asciimath>
                     </stem>
@@ -739,7 +735,7 @@ RSpec.describe Metanorma::Standoc do
               <preferred>
                 <expression>
                   <name><stem type="MathML" block="false">
-                  <math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><msub><mi>t</mi><mn>90</mn></msub></mstyle></math><asciimath>t_90</asciimath></stem>-sensitivity</name>
+                  <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><msub><mi>t</mi><mn>90</mn></msub></math><asciimath>t_90</asciimath></stem>-sensitivity</name>
                 </expression>
               </preferred>
               <definition id="_">
@@ -751,7 +747,7 @@ RSpec.describe Metanorma::Standoc do
             <term id="_" anchor="term-sensitivity-to-t_90">
               <preferred>
                 <expression>
-                  <name>sensitivity to <stem type="MathML"  block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><msub><mi>t</mi><mn>90</mn></msub></mstyle></math><asciimath>t_90</asciimath></stem></name>
+                  <name>sensitivity to <stem type="MathML"  block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><msub><mi>t</mi><mn>90</mn></msub></math><asciimath>t_90</asciimath></stem></name>
                 </expression>
               </preferred>
               <definition id="_">
@@ -844,13 +840,11 @@ RSpec.describe Metanorma::Standoc do
                <p id="_">For the purposes of this document, the following terms and definitions apply.</p>
                <term id="_" anchor="term-t_90"><preferred><letter-symbol><name>
                                      <stem type="MathML" block="false">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <msub>
-                              <mi>t</mi>
-                              <mn>90</mn>
-                            </msub>
-                          </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <msub>
+                            <mi>t</mi>
+                            <mn>90</mn>
+                          </msub>
                         </math>
                         <asciimath>t_90</asciimath>
                       </stem>
@@ -859,13 +853,11 @@ RSpec.describe Metanorma::Standoc do
          <letter-symbol>
            <name>
                                  <stem type="MathML"  block="false">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <msub>
-                              <mi>t</mi>
-                              <mi>A</mi>
-                            </msub>
-                          </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <msub>
+                            <mi>t</mi>
+                            <mi>A</mi>
+                          </msub>
                         </math>
                         <asciimath>t_A</asciimath>
                       </stem>
@@ -1070,12 +1062,10 @@ RSpec.describe Metanorma::Standoc do
                     </figure>
                     <formula id='_'>
                       <stem type='MathML' block="true">
-                        <math xmlns='http://www.w3.org/1998/Math/MathML'>
-                        <mstyle displaystyle="true">
+                        <math xmlns='http://www.w3.org/1998/Math/MathML' displaystyle="true">
                           <mi>x</mi>
                           <mo>=</mo>
                           <mi>y</mi>
-                          </mstyle>
                         </math>
                         <asciimath>x = y</asciimath>
                       </stem>
@@ -1140,10 +1130,8 @@ RSpec.describe Metanorma::Standoc do
                 </preferred>
                     <p id="_">
                       <stem type="MathML" block="false">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <mi>λ</mi>
-                          </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <mi>λ</mi>
                         </math>
                         <asciimath>lambda</asciimath>
                       </stem>
@@ -1153,10 +1141,8 @@ RSpec.describe Metanorma::Standoc do
                     <p id="_">Definition</p>
                     <p id="_">
                       <stem type="MathML" block="false">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <mi>μ</mi>
-                          </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <mi>μ</mi>
                         </math>
                         <asciimath>mu</asciimath>
                       </stem>
@@ -1167,10 +1153,8 @@ RSpec.describe Metanorma::Standoc do
                   <verbal-definition id="_">
                     <p id="_">
                       <stem type="MathML" block="false">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <mi>ν</mi>
-                          </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <mi>ν</mi>
                         </math>
                         <asciimath>nu</asciimath>
                       </stem>
@@ -1235,10 +1219,8 @@ RSpec.describe Metanorma::Standoc do
               </preferred>
                   <formula id="_">
                     <stem type="MathML" block="true">
-                      <math xmlns="http://www.w3.org/1998/Math/MathML">
-                        <mstyle displaystyle="true">
-                          <mi>λ</mi>
-                        </mstyle>
+                      <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                        <mi>λ</mi>
                       </math>
                       <asciimath>lambda</asciimath>
                     </stem>
@@ -1248,10 +1230,8 @@ RSpec.describe Metanorma::Standoc do
                   <p id="_">Definition</p>
                   <formula id="_">
                     <stem type="MathML" block="true">
-                      <math xmlns="http://www.w3.org/1998/Math/MathML">
-                        <mstyle displaystyle="true">
-                          <mi>μ</mi>
-                        </mstyle>
+                      <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                        <mi>μ</mi>
                       </math>
                       <asciimath>mu</asciimath>
                     </stem>
@@ -1260,10 +1240,8 @@ RSpec.describe Metanorma::Standoc do
                 <non-verbal-representation id="_">
                   <formula id="_">
                     <stem type="MathML" block="true">
-                      <math xmlns="http://www.w3.org/1998/Math/MathML">
-                        <mstyle displaystyle="true">
-                          <mi>ν</mi>
-                        </mstyle>
+                      <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                        <mi>ν</mi>
                       </math>
                       <asciimath>nu</asciimath>
                     </stem>
@@ -1324,10 +1302,8 @@ RSpec.describe Metanorma::Standoc do
                  <non-verbal-representation id="_">
                    <formula id="_">
                      <stem type="MathML" block="true">
-                       <math xmlns="http://www.w3.org/1998/Math/MathML">
-                         <mstyle displaystyle="true">
-                           <mi>λ</mi>
-                         </mstyle>
+                       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                         <mi>λ</mi>
                        </math>
                        <asciimath>lambda</asciimath>
                      </stem>
@@ -1345,30 +1321,26 @@ RSpec.describe Metanorma::Standoc do
                  <letter-symbol>
                    <name>
                      <stem type="MathML" block="false">
-                       <math xmlns="http://www.w3.org/1998/Math/MathML">
-                         <mstyle displaystyle="false">
-                           <msub>
-                             <mi>μ</mi>
-                             <mn>0</mn>
-                           </msub>
-                           <mo>/</mo>
-                           <mn>2</mn>
-                         </mstyle>
+                       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                         <msub>
+                           <mi>μ</mi>
+                           <mn>0</mn>
+                         </msub>
+                         <mo>/</mo>
+                         <mn>2</mn>
                        </math>
                        <asciimath>mu_0 // 2</asciimath>
                      </stem>
                      <index>
                        <primary>
                          <stem type="MathML"  block="false">
-                           <math xmlns="http://www.w3.org/1998/Math/MathML">
-                             <mstyle displaystyle="false">
-                               <msub>
-                                 <mi>μ</mi>
-                                 <mn>0</mn>
-                               </msub>
-                               <mo>/</mo>
-                               <mn>2</mn>
-                             </mstyle>
+                           <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                             <msub>
+                               <mi>μ</mi>
+                               <mn>0</mn>
+                             </msub>
+                             <mo>/</mo>
+                             <mn>2</mn>
                            </math>
                            <asciimath>mu_0 // 2</asciimath>
                          </stem>

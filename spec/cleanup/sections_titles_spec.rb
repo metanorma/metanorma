@@ -1387,14 +1387,14 @@ RSpec.describe Metanorma::Standoc do
              <clause id="_" inline-header="false" obligation="normative">
                <title id="_">Subclause</title>
                <variant-title id="_" type="sub">“A” ‘B’</variant-title>
-               <variant-title id="_" type="toc">Clause <em>A</em><stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><mi>x</mi></mstyle></math><asciimath>x</asciimath></stem></variant-title>
+               <variant-title id="_" type="toc">Clause <em>A</em><stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mi>x</mi></math><asciimath>x</asciimath></stem></variant-title>
                <p id="_">Text</p>
              </clause>
            </clause>
          </sections>
          <annex id="_" inline-header="false" obligation="normative">
            <title id="_">Clause</title>
-           <variant-title id="_" type="toc">Clause <em>A</em><stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><mi>y</mi></mstyle></math><asciimath>y</asciimath></stem></variant-title>
+           <variant-title id="_" type="toc">Clause <em>A</em><stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mi>y</mi></math><asciimath>y</asciimath></stem></variant-title>
            <p id="_">Text</p>
          </annex>
        </metanorma>

@@ -1925,13 +1925,11 @@ RSpec.describe Metanorma::Standoc do
       <title id="_">Section</title>
       <p id="_"><eref type="inline" bibitemid="reference" citeas="ISO\\u00a0123"><display-text><em>reference</em></display-text></eref>
       <eref type="inline" bibitemid="reference" citeas="ISO\\u00a0123"><display-text><em><strong>reference</strong></em></display-text></eref>
-      <eref type="inline" bibitemid="reference" citeas="ISO\\u00a0123"><display-text><em>A</em> <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML">
-      <mstyle displaystyle="false">
-        <msup>
-          <mi>x</mi>
-          <mn>2</mn>
-        </msup>
-      </mstyle>
+      <eref type="inline" bibitemid="reference" citeas="ISO\\u00a0123"><display-text><em>A</em> <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+      <msup>
+        <mi>x</mi>
+        <mn>2</mn>
+      </msup>
       </math><asciimath>x^2</asciimath></stem></display-text>
       </eref>
       <eref type="inline" bibitemid="reference" citeas="ISO\\u00a0123"><display-text><em>A</em><fn id="_" reference="1"><p id="_"><em>B</em></p></fn></display-text></eref>

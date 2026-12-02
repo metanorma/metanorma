@@ -137,187 +137,183 @@ RSpec.describe Metanorma::Standoc do
     INPUT
     output = <<~OUTPUT
   #{BLANK_HDR}
-  <sections><formula id="_" anchor="ABC" tag="X" columns="1" multilingual-rendering="common" number="3" keep-with-next="true" keep-lines-together="true" inequality="true"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML">
-    <mstyle displaystyle="true">
-      <mi>r</mi>
-      <mo>=</mo>
-      <mn>1</mn>
-      <mi>%</mi>
-      <mi>r</mi>
-      <mo>=</mo>
-      <mn>1</mn>
-      <mi>%</mi>
-    </mstyle>
+  <sections><formula id="_" anchor="ABC" tag="X" columns="1" multilingual-rendering="common" number="3" keep-with-next="true" keep-lines-together="true" inequality="true"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+    <mi>r</mi>
+    <mo>=</mo>
+    <mn>1</mn>
+    <mi>%</mi>
+    <mi>r</mi>
+    <mo>=</mo>
+    <mn>1</mn>
+    <mi>%</mi>
   </math><asciimath>r = 1 %
   r = 1 %</asciimath></stem></formula>
 
   <formula id="_" unnumbered="true"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML"><msub> <mrow> <mrow> <mi mathvariant="bold-italic">F</mi> </mrow> </mrow> <mrow> <mrow> <mi mathvariant="bold-italic">Α</mi> </mrow> </mrow> </msub> </math></stem></formula>
 
-  <formula id="_" subsequence="A"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML">
-    <mstyle displaystyle="true">
-      <mi>M</mi>
-      <mo>=</mo>
-      <mrow>
-        <mo>[</mo>
-        <mtable>
-          <mtr>
-            <mtd>
-              <mrow>
-                <mo>−</mo>
-                <msub>
-                  <mrow>
-                    <mo rspace="thickmathspace"/>
-                    <mrow>
-                      <mi>sin</mi>
-                      <mi>λ</mi>
-                    </mrow>
-                  </mrow>
-                  <mn>0</mn>
-                </msub>
-              </mrow>
-            </mtd>
-            <mtd>
+  <formula id="_" subsequence="A"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+    <mi>M</mi>
+    <mo>=</mo>
+    <mrow>
+      <mo>[</mo>
+      <mtable>
+        <mtr>
+          <mtd>
+            <mrow>
+              <mo>−</mo>
               <msub>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
+                  <mo rspace="0.2778em"/>
                   <mrow>
-                    <mi>cos</mi>
+                    <mi>sin</mi>
                     <mi>λ</mi>
                   </mrow>
                 </mrow>
                 <mn>0</mn>
               </msub>
-            </mtd>
-            <mtd>
+            </mrow>
+          </mtd>
+          <mtd>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
+                <mrow>
+                  <mi>cos</mi>
+                  <mi>λ</mi>
+                </mrow>
+              </mrow>
               <mn>0</mn>
-            </mtd>
-          </mtr>
-          <mtr>
-            <mtd>
+            </msub>
+          </mtd>
+          <mtd>
+            <mn>0</mn>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd>
+            <mrow>
+              <mo>−</mo>
+              <msub>
+                <mrow>
+                  <mo rspace="0.2778em"/>
+                  <mrow>
+                    <mi>sin</mi>
+                    <mi>φ</mi>
+                  </mrow>
+                </mrow>
+                <mn>0</mn>
+              </msub>
+            </mrow>
+            <msub>
               <mrow>
-                <mo>−</mo>
-                <msub>
-                  <mrow>
-                    <mo rspace="thickmathspace"/>
-                    <mrow>
-                      <mi>sin</mi>
-                      <mi>φ</mi>
-                    </mrow>
-                  </mrow>
-                  <mn>0</mn>
-                </msub>
+                <mo rspace="0.2778em"/>
+                <mrow>
+                  <mi>cos</mi>
+                  <mi>λ</mi>
+                </mrow>
               </mrow>
+              <mn>0</mn>
+            </msub>
+          </mtd>
+          <mtd>
+            <mrow>
+              <mo>−</mo>
               <msub>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
+                  <mo rspace="0.2778em"/>
                   <mrow>
-                    <mi>cos</mi>
-                    <mi>λ</mi>
+                    <mi>sin</mi>
+                    <mi>φ</mi>
                   </mrow>
                 </mrow>
                 <mn>0</mn>
               </msub>
-            </mtd>
-            <mtd>
+            </mrow>
+            <msub>
               <mrow>
-                <mo>−</mo>
-                <msub>
-                  <mrow>
-                    <mo rspace="thickmathspace"/>
-                    <mrow>
-                      <mi>sin</mi>
-                      <mi>φ</mi>
-                    </mrow>
-                  </mrow>
-                  <mn>0</mn>
-                </msub>
+                <mo rspace="0.2778em"/>
+                <mrow>
+                  <mi>sin</mi>
+                  <mi>λ</mi>
+                </mrow>
               </mrow>
-              <msub>
+              <mn>0</mn>
+            </msub>
+          </mtd>
+          <mtd>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>sin</mi>
-                    <mi>λ</mi>
-                  </mrow>
+                  <mi>cos</mi>
+                  <mi>φ</mi>
                 </mrow>
-                <mn>0</mn>
-              </msub>
-            </mtd>
-            <mtd>
-              <msub>
+              </mrow>
+              <mn>0</mn>
+            </msub>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>cos</mi>
-                    <mi>φ</mi>
-                  </mrow>
+                  <mi>cos</mi>
+                  <mi>φ</mi>
                 </mrow>
-                <mn>0</mn>
-              </msub>
-            </mtd>
-          </mtr>
-          <mtr>
-            <mtd>
-              <msub>
+              </mrow>
+              <mn>0</mn>
+            </msub>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>cos</mi>
-                    <mi>φ</mi>
-                  </mrow>
+                  <mi>cos</mi>
+                  <mi>λ</mi>
                 </mrow>
-                <mn>0</mn>
-              </msub>
-              <msub>
+              </mrow>
+              <mn>0</mn>
+            </msub>
+          </mtd>
+          <mtd>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>cos</mi>
-                    <mi>λ</mi>
-                  </mrow>
+                  <mi>cos</mi>
+                  <mi>φ</mi>
                 </mrow>
-                <mn>0</mn>
-              </msub>
-            </mtd>
-            <mtd>
-              <msub>
+              </mrow>
+              <mn>0</mn>
+            </msub>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>cos</mi>
-                    <mi>φ</mi>
-                  </mrow>
+                  <mi>sin</mi>
+                  <mi>λ</mi>
                 </mrow>
-                <mn>0</mn>
-              </msub>
-              <msub>
+              </mrow>
+              <mn>0</mn>
+            </msub>
+          </mtd>
+          <mtd>
+            <msub>
+              <mrow>
+                <mo rspace="0.2778em"/>
                 <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>sin</mi>
-                    <mi>λ</mi>
-                  </mrow>
+                  <mi>sin</mi>
+                  <mi>φ</mi>
                 </mrow>
-                <mn>0</mn>
-              </msub>
-            </mtd>
-            <mtd>
-              <msub>
-                <mrow>
-                  <mo rspace="thickmathspace"/>
-                  <mrow>
-                    <mi>sin</mi>
-                    <mi>φ</mi>
-                  </mrow>
-                </mrow>
-                <mn>0</mn>
-              </msub>
-            </mtd>
-          </mtr>
-        </mtable>
-        <mo>]</mo>
-      </mrow>
-    </mstyle>
+              </mrow>
+              <mn>0</mn>
+            </msub>
+          </mtd>
+        </mtr>
+      </mtable>
+      <mo>]</mo>
+    </mrow>
   </math><latexmath>M =
   \\begin{bmatrix}
   -\\sin λ_0  \\cos λ_0  0 \\\\
@@ -518,21 +514,19 @@ RSpec.describe Metanorma::Standoc do
                  </p>
                  <formula id="_31" anchor="formulaA-1">
                     <stem block="true" type="MathML">
-                       <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="true">
-                             <mi>w</mi>
-                             <mo>=</mo>
-                             <mfrac>
-                                <msub>
-                                   <mi>m</mi>
-                                   <mi>D</mi>
-                                </msub>
-                                <msub>
-                                   <mi>m</mi>
-                                   <mi>s</mi>
-                                </msub>
-                             </mfrac>
-                          </mstyle>
+                       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                           <mi>w</mi>
+                           <mo>=</mo>
+                           <mfrac>
+                              <msub>
+                                 <mi>m</mi>
+                                 <mi>D</mi>
+                              </msub>
+                              <msub>
+                                 <mi>m</mi>
+                                 <mi>s</mi>
+                              </msub>
+                           </mfrac>
                        </math>
                        <asciimath>w = (m_D) / (m_s)</asciimath>
                     </stem>
@@ -540,10 +534,8 @@ RSpec.describe Metanorma::Standoc do
                     <dl id="_33">
                        <dt>
                           <stem block="false" type="MathML">
-                             <math xmlns="http://www.w3.org/1998/Math/MathML">
-                                <mstyle displaystyle="false">
-                                   <mi>w</mi>
-                                </mstyle>
+                             <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                                 <mi>w</mi>
                              </math>
                              <asciimath>w</asciimath>
                           </stem>
@@ -563,21 +555,19 @@ RSpec.describe Metanorma::Standoc do
                  </p>
                  <formula id="_40" anchor="formulaA-1">
                     <stem block="true" type="MathML">
-                       <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="true">
-                             <mi>w</mi>
-                             <mo>=</mo>
-                             <mfrac>
-                                <msub>
-                                   <mi>m</mi>
-                                   <mi>D</mi>
-                                </msub>
-                                <msub>
-                                   <mi>m</mi>
-                                   <mi>s</mi>
-                                </msub>
-                             </mfrac>
-                          </mstyle>
+                       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                           <mi>w</mi>
+                           <mo>=</mo>
+                           <mfrac>
+                              <msub>
+                                 <mi>m</mi>
+                                 <mi>D</mi>
+                              </msub>
+                              <msub>
+                                 <mi>m</mi>
+                                 <mi>s</mi>
+                              </msub>
+                           </mfrac>
                        </math>
                        <asciimath>w = (m_D) / (m_s)</asciimath>
                     </stem>
