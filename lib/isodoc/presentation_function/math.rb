@@ -10,7 +10,7 @@ module IsoDoc
       locale = @lang.to_sym
       @numfmt = Plurimath::NumberFormatter
         .new(locale, localize_number: @localizenumber,
-                     localizer_symbols: number_formatter_symbols)
+                     symbols: number_formatter_symbols)
       docxml.xpath("//m:math", MATHML).each do |f| # rubocop:disable Style/CombinableLoops
         f.parent&.parent&.name == "fmt-stem" or next
         mathml1(f, locale)
@@ -200,7 +200,7 @@ module IsoDoc
 
     # Number-symbol injection hook, consulted by the Plurimath formatter
     # wiring above: a plain-hash override point passed to Plurimath
-    # as `localizer_symbols:`. metanorma-iso (presentation_xml_convert.rb)
+    # as `symbols:`. metanorma-iso (presentation_xml_convert.rb)
     # overrides it with ISO's NBSP group separator and comma decimal
     # mark, and the numberformat specs stub it. Renaming it again would
     # break the metanorma-iso override silently.
