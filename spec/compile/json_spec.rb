@@ -117,17 +117,26 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "reports a model Mirror cannot serialize instead of writing null" do
-    adoc = File.join(out, "generic.adoc")
-    File.write(adoc, "= Sample\n:docnumber: 1\n:novalid:\n\n== Scope\n\nHi.\n")
+    require "metanorma/mirror"
+    compile = described_class.new
+    compile.instance_variable_set(:@processor,
+                                  instance_double(Metanorma::Processor,
+                                                  short: %i[generic]))
+    # Generic can now serialize; exercise Mirror's no-content result directly.
+    pipeline = instance_double(Metanorma::Mirror::Output::Pipeline,
+                               process: Struct.new(:content).new(nil))
+    allow(Metanorma::Mirror::Output::Pipeline).to receive(:new)
+      .and_return(pipeline)
 
     stale = File.join(out, "generic.json")
     File.write(stale, "{\"stale\":true}")
 
-    log, status = run_compile(adoc, "generic")
+    expect do
+      compile.send(:export_json, "<metanorma/>", out: stale)
+    end.not_to raise_error
 
-    expect(log).not_to include("RAISED")
-    expect(status.exitstatus).to eq(1)
-    expect(log).to match(/POOLED: \[.*cannot serialize the generic document/)
+    expect(compile.errors)
+      .to eq(["metanorma-mirror cannot serialize the generic document model"])
     expect(Dir[File.join(out, "*.json")]).to be_empty
   end
 
