@@ -1,0 +1,102 @@
+= Metanorma 1.19 release checklist
+:toc:
+
+Ship Friday 2026-12-04; `.rc` Wednesday 2026-12-02. Hassan runs every
+release step below by hand. Tracked in card #228.
+
+== Gates
+
+Each gate has the command that checks it. A gate with no command on `main`
+yet says so; do not treat it as passed until its command exists and is green.
+
+[cols="1,2,2",options="header"]
+|===
+| Gate | What it proves | Check
+
+| c2
+| Gate c2 of the 1.19 plan.
+| No command on `main` yet. Hassan to fill in.
+
+| c3
+| Gate c3 of the 1.19 plan.
+| No command on `main` yet. Hassan to fill in.
+
+| Harness (metanorma#691)
+| The new rendering path matches the legacy output for each launch flavor.
+| Parity runs as described in metanorma#691 (legacy 1.18.7 isodoc HTML against
+  metanorma-document `to-html`); the scripts live outside this repo. No
+  command on `main` yet. `spec/iala_parity_spec.rb` compares IALA with its IHO
+  base, so it is not evidence for this gate.
+
+| DOCX round-trip (metanorma#138)
+| ISO DOCX round-trips cleanly.
+| No command on `main` yet. ISO DOCX moved to 1.20, so confirm whether this
+  gate still applies to 1.19.
+
+| STS self-validation
+| STS output validates for ISO and OIML samples.
+| No validation command on `main` yet. `script/full_flow_check` only
+  confirms that the `sts` output is produced for iso and oiml, not that it
+  validates.
+|===
+
+Two checks on `main` support the gates:
+
+* Install smoke test (release gate 4):
++
+[source,sh]
+----
+script/smoke_install               # add --pre for .pre and .rc versions
+----
+* Full flow over all five launch flavors. The runner checks only the
+  flavors you pass, so pass every one; a missing flavor is not checked.
+  Flavors and formats come from `script/full_flow_flavors.yml`:
++
+[source,sh]
+----
+script/full_flow_check \
+  iso=~/metanorma/mn-samples-iso \
+  iec=~/metanorma/mn-samples-iec \
+  oiml=~/metanorma/mn-samples-oiml \
+  iala=~/metanorma/mn-samples-iala \
+  wmo=~/metanorma/mn-samples-wmo
+----
+
+Both report failures and exit non-zero; neither fixes anything.
+
+== Release order
+
+Print the family gems in dependency-first order from the resolved bundle:
+
+[source,sh]
+----
+bundle exec rake release:order
+----
+
+Release the gems in that order. Add a release step for `sts-ruby` before
+S06 and S07, since both depend on it.
+
+== Release steps
+
+All run by Hassan.
+
+. `.pre`: release each gem in order as a prerelease, then run
+  `script/smoke_install --pre`.
+. `.rc` (2026-12-02): cut the `.rc`, run the gates above, and finalise the
+  feature table below.
+. Final (2026-12-04): release in the same order, then run
+  `script/smoke_install` against the released gems.
+
+== Features
+
+Status is provisional. OIML official, WMO alpha and IALA beta are at risk
+and are finalised by Hassan at the `.rc` cut.
+
+[cols="2,1,2",options="header"]
+|===
+| Feature | Status | Notes
+
+| OIML official | At risk | Finalise at the `.rc` cut.
+| WMO alpha | At risk | Finalise at the `.rc` cut.
+| IALA beta | At risk | Finalise at the `.rc` cut.
+|===
