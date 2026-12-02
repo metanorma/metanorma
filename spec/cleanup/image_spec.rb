@@ -152,4 +152,30 @@ RSpec.describe Metanorma::Standoc::Image do
       expect(ids).to eq %w(Layer_1 Layer_1_inject_1 Layer_1_inject_1_inject_2)
     end
   end
+  describe "#read_in_if_svg?" do
+    let(:svg_with_decl) do
+      <<~SVG
+        <?xml version="1.0" encoding="utf-8"?>
+        <!-- Generator: test -->
+        <svg #{xmlns} id="Layer_1"><rect id="r"/></svg>
+      SVG
+    end
+    let(:svg_path) { File.join(Dir.tmpdir, "read_in_if_svg_decl_#{Process.pid}.svg") }
+
+    before { File.write(svg_path, svg_with_decl) }
+
+    after { File.delete(svg_path) }
+
+    it "embeds the root element without the file's XML declaration" do
+      doc = Nokogiri::XML(format('<root><image src="%s" id="i"/></root>',
+                                  File.basename(svg_path)))
+      img = doc.at_xpath("//image")
+      embedded = harness.read_in_if_svg?(img, Dir.tmpdir + "/")
+      expect(embedded).to be true
+      out = doc.root.to_xml
+      expect(out).to include("<svg")
+      expect(out).to include("<rect")
+      expect(out).not_to include("<?xml")
+    end
+  end
 end
