@@ -16,27 +16,41 @@ module BaselineArchive
   VERSION = /\A\d[\w.-]{0,127}\z/
   FLAVOR = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   OUTPUT = "_site"
+  WMO_DEFAULTS = %w[xml html pdf doc].freeze
+  WMO_FONTS = /Stone Sans(?: ITC TT)?|PF Bague Sans Pro|Univers LT Std/i
+  WMO_INDEX_NOTE = "mn-samples-wmo has no metanorma.yml; " \
+                   "documents enumerated from sources/"
+  TASTE_COMMIT = /\A[0-9a-f]{40}\z/
 
   def self.run(args)
-    config = read_config(args)
-    raise ArgumentError, "missing output path" if args.empty?
+    load File.join(__dir__, "full_flow_check") unless defined?(FullFlowCheck)
+    config, taste_commit = read_config(args)
+    output = output_path(args.shift)
+    sources = checkouts(args, config.fetch("flavors"))
+    validate_capture(output, sources, taste_commit)
+    build(output, "#{IMAGE}:#{config.fetch('version')}", sources, taste_commit)
+  end
 
-    output = File.expand_path(args.shift)
+  def self.output_path(path)
+    raise ArgumentError, "missing output path" unless path
+
+    output = File.expand_path(path)
     raise ArgumentError, "archive exists: #{output}" if File.exist?(output)
 
-    sources = checkouts(args, config.fetch("flavors"))
-    build(output, "#{IMAGE}:#{config.fetch('version')}", sources)
+    output
   end
 
   def self.read_config(args)
     path = CONFIG
+    taste_commit = nil
     OptionParser.new do |opts|
       opts.banner = "Usage: baseline_archive [--config PATH] OUT flavor=path"
       opts.on("--config PATH") { |value| path = value }
+      opts.on("--taste-commit SHA") { |value| taste_commit = value }
     end.parse!(args)
     config = YAML.safe_load_file(path)
     validate(config)
-    config
+    [config, taste_commit]
   end
 
   def self.validate(config)
@@ -74,6 +88,16 @@ module BaselineArchive
     raise ArgumentError, "invalid flavor=checkout argument: #{arg}"
   end
 
+  def self.validate_capture(output, sources, taste_commit)
+    parent = File.realpath(File.dirname(output))
+    if sources.values.any? { |path| "#{parent}/".start_with?("#{path}/") }
+      raise ArgumentError, "archive output must be outside sample checkouts"
+    end
+    return unless sources.key?("wmo") && !TASTE_COMMIT.match?(taste_commit.to_s)
+
+    raise ArgumentError, "WMO requires the image's taste SHA (--taste-commit)"
+  end
+
   def self.command(*args)
     stdout, stderr, status = Open3.capture3(*args)
     unless status.success?
@@ -93,55 +117,153 @@ module BaselineArchive
     end || raise(ArgumentError, "no repository digest for #{tag}")
   end
 
-  def self.build(output, tag, sources)
+  def self.build(output, tag, sources, taste_commit)
     image = image_digest(tag)
     Dir.mktmpdir(".baseline-", File.dirname(output)) do |work|
       stage = File.join(work, "stage")
       FileUtils.mkdir_p(File.join(stage, "manifests"))
       revisions = sources.to_h do |flavor, source|
-        [flavor, capture(work, stage, flavor, source, image)]
+        [flavor, capture(stage, flavor, source, image, taste_commit)]
       end
       write_provenance(stage, tag, image, revisions)
       package(work, stage, output)
     end
   end
 
-  def self.capture(work, stage, flavor, source, image)
-    checkout = File.join(work, "samples", flavor)
+  def self.capture(stage, flavor, source, image, taste_commit)
+    checkout = File.join(File.dirname(stage), "samples", flavor)
     revision = clone_sample(source, checkout)
-    rendered = File.join(checkout, OUTPUT)
-    FileUtils.rm_rf(rendered)
-    render(checkout, image)
+    FileUtils.rm_rf(File.join(checkout, OUTPUT))
+    provenance = { "samples_commit" => revision,
+                   "taste_commit" => taste_commit }
+    capture_sample(checkout, stage, flavor, image, provenance)
+    archive_rendered(stage, flavor, File.join(checkout, OUTPUT))
+    revision
+  rescue ArgumentError, SystemCallError, FullFlowCheck::InvalidHeaderError => e
+    raise ArgumentError, "#{flavor}: #{e.message}"
+  end
+
+  def self.archive_rendered(stage, flavor, rendered)
     write_manifest(stage, flavor, rendered)
     FileUtils.mv(rendered, File.join(stage, "mn-samples-#{flavor}"))
-    revision
-  rescue ArgumentError, SystemCallError => e
-    raise ArgumentError, "#{flavor}: #{e.message}"
   end
 
   def self.clone_sample(source, checkout)
     command("git", "clone", "--quiet", "--no-hardlinks", "--recurse-submodules",
             "--", source, checkout)
-    unless File.file?(File.join(checkout, "metanorma.yml"))
-      raise ArgumentError, "missing root metanorma.yml"
-    end
-
     command("git", "-C", checkout, "rev-parse", "HEAD").strip
   end
 
-  def self.render(checkout, image)
-    # Match ci#504's invocation and return bind-mounted files to the caller.
+  def self.capture_sample(checkout, stage, flavor, image, provenance)
+    if flavor == "wmo"
+      capture_wmo(checkout, stage, image, provenance)
+    elsif File.file?(File.join(checkout, "metanorma.yml"))
+      render!(checkout, image, "site", "generate", "--agree-to-terms")
+    else
+      raise ArgumentError, "missing root metanorma.yml"
+    end
+  end
+
+  def self.capture_wmo(checkout, stage, image, provenance)
+    files = FullFlowCheck.wmo_documents(checkout)
+    raise ArgumentError, "no compilable WMO documents" if files.empty?
+
+    entries = files.map do |file|
+      capture_wmo_document(checkout, image, file).merge(provenance)
+    end
+    index = { "note" => WMO_INDEX_NOTE, "documents" => entries }
+    File.write(File.join(stage, "manifests", "mn-samples-wmo.documents.yml"),
+               YAML.dump(index))
+  end
+
+  def self.capture_wmo_document(checkout, image, file)
+    source = File.join(checkout, file)
+    formats = FullFlowCheck.wmo_extensions(source, WMO_DEFAULTS)
+    target = File.join(checkout, OUTPUT, file)
+    primary = formats - ["pdf"]
+    compile_wmo!(checkout, image, file, target, primary) unless primary.empty?
+    pdf = capture_pdf(checkout, image, file, target) if formats.include?("pdf")
+    document_index(file, formats, pdf)
+  rescue ArgumentError => e
+    raise ArgumentError, "#{file}: #{e.message}"
+  end
+
+  def self.document_index(file, formats, pdf_error)
+    captured = pdf_error ? formats - ["pdf"] : formats.dup
+    entry = { "path" => file, "formats" => formats,
+              "captured_formats" => captured }
+    entry["pdf_failure"] = pdf_error if pdf_error
+    entry
+  end
+
+  def self.compile_wmo!(checkout, image, file, target, formats)
+    log, status = compile_wmo(checkout, image, file, target, formats)
+    raise ArgumentError, "docker run failed:\n#{log}" unless status.success?
+
+    error = FullFlowCheck.missing_outputs(target, formats)
+    raise ArgumentError, error if error
+  end
+
+  def self.capture_pdf(checkout, image, file, target)
+    Dir.mktmpdir("pdf-", checkout) do |temp|
+      log, status = compile_wmo(checkout, image, file, temp, ["pdf"])
+      error = FullFlowCheck.missing_outputs(temp, ["pdf"])
+      if status.success? && !error
+        move_pdfs(temp, target)
+      else
+        return pdf_failure(log, error)
+      end
+    end
+    nil
+  end
+
+  def self.move_pdfs(temp, target)
+    Dir.glob("**/*.pdf", base: temp).each do |path|
+      source = File.join(temp, path)
+      next unless FullFlowCheck.output_file?(source)
+
+      dest = File.join(target, path)
+      FileUtils.mkdir_p(File.dirname(dest))
+      FileUtils.mv(source, dest)
+    end
+  end
+
+  def self.pdf_failure(log, error)
+    first = FullFlowCheck.first_error(log.lines.map(&:strip).reject(&:empty?))
+    if first && FullFlowCheck.font_error?(first) && WMO_FONTS.match?(log)
+      return log.strip
+    end
+
+    raise ArgumentError, "PDF render failed: #{error}\n#{log}"
+  end
+
+  def self.compile_wmo(checkout, image, file, target, formats)
+    FileUtils.mkdir_p(target)
+    relative = target.delete_prefix("#{checkout}/")
+    render(checkout, image, "compile", file, "-x", formats.join(","),
+           "-o", "/samples/#{relative}", "--strict", "--agree-to-terms")
+  end
+
+  def self.render!(checkout, image, *)
+    log, status = render(checkout, image, *)
+    raise ArgumentError, "docker run failed:\n#{log}" unless status.success?
+  end
+
+  def self.render(checkout, image, *)
+    # Match ci#504's gem lookup and return bind-mounted files to the caller.
     shell = <<~SH
       PATH="$PATH:$(ruby -e 'puts Gem.user_dir')/bin"
-      metanorma site generate --agree-to-terms
+      uid=$1 gid=$2
+      shift 2
+      metanorma "$@"
       result=$?
-      if [ "$(id -u)" = 0 ]; then chown -Rh "$1:$2" . || exit 1; fi
+      if [ "$(id -u)" = 0 ]; then chown -Rh "$uid:$gid" . || exit 1; fi
       exit "$result"
     SH
-    command("docker", "run", "--rm", "--volume", "#{checkout}:/samples",
-            "--workdir", "/samples", "--entrypoint", "sh",
-            "--platform", "linux/amd64", image,
-            "-c", shell, "baseline-archive", Process.uid.to_s, Process.gid.to_s)
+    Open3.capture2e("docker", "run", "--rm", "--volume", "#{checkout}:/samples",
+                    "--workdir", "/samples", "--entrypoint", "sh",
+                    "--platform", "linux/amd64", image, "-c", shell,
+                    "baseline-archive", Process.uid.to_s, Process.gid.to_s, *)
   end
 
   def self.rendered_files(rendered)
