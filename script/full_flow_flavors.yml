@@ -1,0 +1,30 @@
+# Semantic XML is implicit. The lists describe the other build outputs.
+iso:
+  repo: metanorma/mn-samples-iso
+  # generate.yml builds metanorma.yml sources with their header extensions
+  # sources/international-standard/rice-2023/document-en.adoc
+  # (blob fba4f416906e01e4ca137188337adb0c72cefefd). S07 also requires STS.
+  formats: [html, doc, html_alt, pdf, rxl, sts]
+iec:
+  repo: metanorma/mn-samples-iec
+  # generate.yml builds both IEC rice samples with their mn-output-extensions.
+  # sources/iec-rice-en.adoc (blob a6fb0d8775ba84d1805c33e6f7b9067cbc6f4a35).
+  formats: [doc, html, pdf, rxl]
+oiml:
+  repo: metanorma/mn-samples-oiml
+  # generate.yml builds the sample site (e.g. r060/1/document.adoc
+  # requests HTML, PDF and RXL; blob 9409150619ed327348dadcd8a9a3e8e637ec02b6).
+  # O02 also requires STS.
+  formats: [html, pdf, rxl, sts]
+iala:
+  repo: metanorma/mn-samples-iala
+  # The README builds the site with IALA taste defaults (HTML, DOC, PDF, RXL).
+  # README.adoc, Usage (blob de7eb95ff3ec6e43a4aed5d4b111c8ce20918cce).
+  formats: [html, doc, pdf, rxl]
+wmo:
+  repo: metanorma/mn-samples-wmo
+  # No site manifest or CI. From metanorma-taste data/wmo/config.yaml
+  # output-extensions @ 04c740cbac3884911e3a9aa16821b6bccb3b720f.
+  # Sample headers override this list, e.g. sources/1.1.0/PS/document.adoc
+  # requests XML, HTML and PDF.
+  formats: [html, doc, pdf]
