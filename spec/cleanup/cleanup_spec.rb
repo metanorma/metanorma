@@ -141,10 +141,8 @@ RSpec.describe Metanorma::Standoc do
       </dd>
       <dt id="_" anchor="symbol-n">
         <stem type='MathML' block="false">
-          <math xmlns='http://www.w3.org/1998/Math/MathML'>
-          <mstyle displaystyle="false">
+          <math xmlns='http://www.w3.org/1998/Math/MathML' displaystyle="false">
             <mi>n</mi>
-            </mstyle>
           </math>
            <asciimath>n</asciimath>
         </stem>
@@ -211,13 +209,11 @@ RSpec.describe Metanorma::Standoc do
                 </dd>
                 <dt id="_" anchor="symbol-x_m">
                   <stem type="MathML" block="false">
-                    <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <msub>
-                          <mi>x</mi>
-                          <mi>m</mi>
-                        </msub>
-                      </mstyle>
+                    <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <msub>
+                        <mi>x</mi>
+                        <mi>m</mi>
+                      </msub>
                     </math>
                     <asciimath>x_m</asciimath>
                   </stem>
@@ -227,13 +223,11 @@ RSpec.describe Metanorma::Standoc do
                 </dd>
                 <dt id="_" anchor="symbol-x_1">
                   <stem type="MathML" block="false">
-                    <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <msub>
-                          <mi>x</mi>
-                          <mn>1</mn>
-                        </msub>
-                      </mstyle>
+                    <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <msub>
+                        <mi>x</mi>
+                        <mn>1</mn>
+                      </msub>
                     </math>
                     <asciimath>x_1</asciimath>
                   </stem>
@@ -247,10 +241,8 @@ RSpec.describe Metanorma::Standoc do
                 </dd>
                 <dt id="_" anchor="symbol-α">
                   <stem type="MathML" block="false">
-                    <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <mi>α</mi>
-                      </mstyle>
+                    <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <mi>α</mi>
                     </math>
                     <asciimath>alpha</asciimath>
                   </stem>
@@ -270,34 +262,28 @@ RSpec.describe Metanorma::Standoc do
     expect(strip_guid(sym)).to be_xml_equivalent_to <<~OUTPUT
           <dt id="_" anchor="symbol-x">x</dt><dt id="_" anchor="symbol-x_m">
         <stem type="MathML" block="false">
-          <math xmlns="http://www.w3.org/1998/Math/MathML">
-        <mstyle displaystyle="false">
-          <msub>
-            <mi>x</mi>
-            <mi>m</mi>
-          </msub>
-        </mstyle>
+          <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+        <msub>
+          <mi>x</mi>
+          <mi>m</mi>
+        </msub>
       </math>
           <asciimath>x_m</asciimath>
         </stem>
       </dt><dt id="_" anchor="symbol-x_1">
         <stem type="MathML" block="false">
-          <math xmlns="http://www.w3.org/1998/Math/MathML">
-        <mstyle displaystyle="false">
-          <msub>
-            <mi>x</mi>
-            <mn>1</mn>
-          </msub>
-        </mstyle>
+          <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+        <msub>
+          <mi>x</mi>
+          <mn>1</mn>
+        </msub>
       </math>
           <asciimath>x_1</asciimath>
         </stem>
       </dt><dt id="_" anchor="symbol-xa">xa</dt><dt id="_" anchor="symbol-α">
         <stem type="MathML" block="false">
-          <math xmlns="http://www.w3.org/1998/Math/MathML">
-        <mstyle displaystyle="false">
-          <mi>α</mi>
-        </mstyle>
+          <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+        <mi>α</mi>
       </math>
           <asciimath>alpha</asciimath>
         </stem>

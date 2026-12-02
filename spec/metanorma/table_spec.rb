@@ -278,15 +278,15 @@ RSpec.describe Metanorma::Standoc do
                   <tr id="_">
                     <th id="_" rowspan="2" valign="middle" align="left">Defect</th>
                     <th id="_" colspan="4" valign="top" align="center">Maximum permissible mass fraction of defects in husked rice<br/>
-                    <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false">
+                    <stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
                       <msub>
                           <mi>w</mi>
                                  <mrow>
-                                 <mo rspace="thickmathspace"/>
+                                 <mo rspace="0.2778em"/>
                                  <mi>max</mi>
                               </mrow>
                       </msub>
-                      </mstyle></math><asciimath>w_max</asciimath></stem></th>
+                      </math><asciimath>w_max</asciimath></stem></th>
                   </tr>
                 <tr id="_">
                     <th id="_" valign="middle" align="left">in husked rice</th>

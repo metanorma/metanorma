@@ -668,34 +668,32 @@ RSpec.describe Metanorma::Standoc do
            <figure id="_" class="pseudocode">
              <formula id="_">
                             <stem type="MathML" block="true">
-                 <math xmlns="http://www.w3.org/1998/Math/MathML">
-                   <mstyle displaystyle="true">
-                     <mover>
-                       <mi>X</mi>
-                       <mo>¯</mo>
-                     </mover>
-                     <mo>′</mo>
-                     <mo>=</mo>
-                     <mfrac>
-                       <mn>1</mn>
-                       <mi>v</mi>
-                     </mfrac>
-                     <mrow>
-                       <munderover>
-                         <mo>∑</mo>
-                         <mrow>
-                           <mi>i</mi>
-                           <mo>=</mo>
-                           <mn>1</mn>
-                         </mrow>
-                         <mi>v</mi>
-                       </munderover>
-                       <msub>
-                         <mi>t</mi>
+                 <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                   <mover>
+                     <mi>X</mi>
+                     <mo>¯</mo>
+                   </mover>
+                   <mo>′</mo>
+                   <mo>=</mo>
+                   <mfrac>
+                     <mn>1</mn>
+                     <mi>v</mi>
+                   </mfrac>
+                   <mrow>
+                     <munderover>
+                       <mo>∑</mo>
+                       <mrow>
                          <mi>i</mi>
-                       </msub>
-                     </mrow>
-                   </mstyle>
+                         <mo>=</mo>
+                         <mn>1</mn>
+                       </mrow>
+                       <mi>v</mi>
+                     </munderover>
+                     <msub>
+                       <mi>t</mi>
+                       <mi>i</mi>
+                     </msub>
+                   </mrow>
                  </math>
                  <asciimath>bar X' = (1)/(v) sum_(i = 1)^(v) t_(i)</asciimath>
                </stem>

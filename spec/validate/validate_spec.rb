@@ -423,15 +423,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   # pretty-print whitespace before validation.
   it "mathml_sanitise strips inter-element pretty-print whitespace" do
     node = Nokogiri::XML(<<~MML).root
-      <math xmlns="http://www.w3.org/1998/Math/MathML">
-        <mstyle displaystyle="true">
-          <msup>
-            <mi>y</mi>
-            <mn>2</mn>
-          </msup>
-          <mo>=</mo>
-          <mi>x</mi>
-        </mstyle>
+      <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+        <msup>
+          <mi>y</mi>
+          <mn>2</mn>
+        </msup>
+        <mo>=</mo>
+        <mi>x</mi>
       </math>
     MML
     out = Metanorma::Standoc::Validate.allocate.send(:mathml_sanitise, node)

@@ -98,13 +98,11 @@ RSpec.describe Metanorma::Standoc do
         <sections>
           <p id='_'>
             <stem type='MathML' block="false">
-                   <math xmlns="http://www.w3.org/1998/Math/MathML">
-         <mstyle displaystyle="false">
-           <mi>n</mi>
-           <mo>&lt;</mo>
-           <mn>1</mn>
-           <mtext>\\u00a0for all text\\u00a0</mtext>
-         </mstyle>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+         <mi>n</mi>
+         <mo>&lt;</mo>
+         <mn>1</mn>
+         <mtext>\\u00a0for all text\\u00a0</mtext>
        </math>
               <asciimath>n &lt; 1 " for all text "</asciimath>
             </stem>
@@ -129,38 +127,32 @@ RSpec.describe Metanorma::Standoc do
         <sections>
           <p id="_">
             <stem type="MathML" block="false">
-              <math xmlns="http://www.w3.org/1998/Math/MathML">
-                <mstyle displaystyle="false">
-                  <mi>n</mi>
-                  <mo>&lt;</mo>
-                  <mn>1</mn>
-                </mstyle>
+              <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                <mi>n</mi>
+                <mo>&lt;</mo>
+                <mn>1</mn>
               </math>
               <asciimath>n &lt; 1</asciimath>
             </stem>
             <br/>
             <stem type="MathML" block="false">
-              <math xmlns="http://www.w3.org/1998/Math/MathML">
-                <mstyle displaystyle="false">
-                  <mi>n</mi>
-                  <mo>&lt;</mo>
-                  <mn>1</mn>
-                </mstyle>
+              <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                <mi>n</mi>
+                <mo>&lt;</mo>
+                <mn>1</mn>
               </math>
               <latexmath>n &lt; 1</latexmath>
             </stem>
             <stem type="MathML" block="false">
-              <math xmlns="http://www.w3.org/1998/Math/MathML">
-                <mstyle displaystyle="false">
-                  <msup>
-                    <mtext>‌</mtext>
-                    <mn>199</mn>
-                  </msup>
-                  <msup>
-                    <mtext>Hg</mtext>
-                    <mo>+</mo>
-                  </msup>
-                </mstyle>
+              <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                <msup>
+                  <mtext>‌</mtext>
+                  <mn>199</mn>
+                </msup>
+                <msup>
+                  <mtext>Hg</mtext>
+                  <mo>+</mo>
+                </msup>
               </math>
               <asciimath>"‌"^199 "Hg"^+</asciimath>
             </stem>
@@ -440,13 +432,11 @@ RSpec.describe Metanorma::Standoc do
        <p id="_"><xref target="reference"><display-text><em>reference</em></display-text></xref>
        <xref target="reference"><display-text><em><strong>reference</strong></em></display-text></xref>
        <xref target="reference"><display-text><em>A</em> <stem type="MathML" block="false">
-                           <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <msup>
-                          <mi>x</mi>
-                          <mn>2</mn>
-                        </msup>
-                      </mstyle>
+                           <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <msup>
+                        <mi>x</mi>
+                        <mn>2</mn>
+                      </msup>
                     </math>
           <asciimath>x^2</asciimath></stem></display-text></xref>
        <xref target="reference"><display-text><em>A</em><fn id="_" reference="1"><p id="_"><em>B</em></p></fn></display-text></xref></p>
@@ -476,13 +466,11 @@ RSpec.describe Metanorma::Standoc do
        <p id="_"><xref target="reference"><display-text><em>reference</em></display-text></xref>
        <xref target="reference"><display-text><em><strong>reference</strong></em></display-text></xref>
        <xref target="reference"><display-text><em>A</em> <stem type="MathML" block="false">
-                           <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <msup>
-                          <mi>x</mi>
-                          <mn>2</mn>
-                        </msup>
-                      </mstyle>
+                           <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <msup>
+                        <mi>x</mi>
+                        <mn>2</mn>
+                      </msup>
                     </math>
         <asciimath>x^2</asciimath></stem></display-text></xref>
        <xref target="reference"><display-text><em>A</em><fn id="_" reference="1"><p id="_"><em>B</em></p></fn></display-text></xref></p>
@@ -811,13 +799,11 @@ RSpec.describe Metanorma::Standoc do
        <p id="_"><eref type="inline" bibitemid="reference" citeas="ABC"><display-text><em>reference</em></display-text></eref>
        <eref type="inline" bibitemid="reference" citeas="ABC"><display-text><em><strong>reference</strong></em></display-text></eref>
        <eref type="inline" bibitemid="reference" citeas="ABC"><display-text><em>A</em> <stem type="MathML" block="false">
-                    <math xmlns="http://www.w3.org/1998/Math/MathML">
-                      <mstyle displaystyle="false">
-                        <msup>
-                          <mi>x</mi>
-                          <mn>2</mn>
-                        </msup>
-                      </mstyle>
+                    <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                      <msup>
+                        <mi>x</mi>
+                        <mn>2</mn>
+                      </msup>
                     </math>
         <asciimath>x^2</asciimath></stem></display-text></eref>
        <eref type="inline" bibitemid="reference" citeas="ABC"><display-text><em>A</em><fn id="_" reference="1"><p id="_"><em>B</em></p></fn></display-text></eref>
@@ -924,13 +910,11 @@ RSpec.describe Metanorma::Standoc do
        </source><source status="identical" type="authoritative">
        <origin bibitemid="reference" type="inline" citeas="ABC">
         <display-text><em>A</em> <stem type="MathML" block="false">
-                               <math xmlns="http://www.w3.org/1998/Math/MathML">
-                          <mstyle displaystyle="false">
-                            <msup>
-                              <mi>x</mi>
-                              <mn>2</mn>
-                            </msup>
-                          </mstyle>
+                               <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                          <msup>
+                            <mi>x</mi>
+                            <mn>2</mn>
+                          </msup>
                         </math>
                         <asciimath>x^2</asciimath>
                       </stem>
@@ -1038,7 +1022,7 @@ RSpec.describe Metanorma::Standoc do
     output = <<~OUTPUT
          #{BLANK_HDR}
         <sections>
-        <p id="_">See<index><primary>See</primary></index> Index <em>term</em><index><primary><em>term</em></primary></index> and<index><primary>A<sub>B</sub></primary><secondary><stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="false"><mi>α</mi></mstyle></math><asciimath>alpha</asciimath></stem></secondary><tertiary>Ⲁ</tertiary></index>.</p>
+        <p id="_">See<index><primary>See</primary></index> Index <em>term</em><index><primary><em>term</em></primary></index> and<index><primary>A<sub>B</sub></primary><secondary><stem type="MathML" block="false"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mi>α</mi></math><asciimath>alpha</asciimath></stem></secondary><tertiary>Ⲁ</tertiary></index>.</p>
         <p id="_">Raw brackets: <index><primary>energy &lt;thermodynamics&gt;</primary></index> and<index><primary>alpha</primary><secondary>beta &lt;foo&gt;</secondary><tertiary>gamma<sub>x</sub></tertiary></index>.</p>
         </sections>
       </metanorma>
