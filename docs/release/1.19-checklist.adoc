@@ -23,10 +23,10 @@ yet says so; do not treat it as passed until its command exists and is green.
 
 | Harness (metanorma#691)
 | The new rendering path matches the legacy output for each launch flavor.
-| Parity runs as described in metanorma#691; the scripts live outside this
-  repo. On `main`, only the IALA slice is automated:
-  `bundle exec rspec spec/iala_parity_spec.rb`. The other flavors have no
-  command yet.
+| Parity runs as described in metanorma#691 (legacy 1.18.7 isodoc HTML against
+  metanorma-document `to-html`); the scripts live outside this repo. No
+  command on `main` yet. `spec/iala_parity_spec.rb` compares IALA with its IHO
+  base, so it is not evidence for this gate.
 
 | DOCX round-trip (metanorma#138)
 | ISO DOCX round-trips cleanly.

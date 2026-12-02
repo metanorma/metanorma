@@ -35,6 +35,11 @@ RSpec.describe "1.19 release checklist" do # rubocop:disable RSpec/DescribeClass
     flavors.each { |f| expect(command).to match(/\b#{f}=/) }
   end
 
+  it "does not offer the IALA-vs-IHO spec as the #691 harness command" do
+    row = checklist[/\| Harness \(metanorma#691\).*?(?=^\| DOCX)/m]
+    expect(row).not_to include("bundle exec rspec")
+  end
+
   it "has no unexplained rule reference" do
     expect(checklist).not_to match(/rule 1/i)
   end
