@@ -30,31 +30,22 @@ module Metanorma
         def install_fonts_safe(manifest, agree, continue, no_progress)
           fontist_install(manifest, agree, no_progress)
         rescue Fontist::Errors::LicensingError
+          # The refusal is recorded so that the verification and the locate leg
+          # name it, instead of reporting the font as never provided.
+          record_failure(manifest.keys.first, "its licence was refused")
           license_error_log(agree, continue)
-        rescue Fontist::Errors::FontError, *size_limit_errors => e
-          record_failure(e.font, cause_of(e))
-          log_font_unavailable(e.font, "could not be installed")
         rescue Fontist::Errors::FormulaIndexNotFoundError
           fontist_update_repo(manifest, agree, continue, no_progress)
-        rescue Fontist::Errors::GeneralError => e
-          # A fontist failure that carries no font of its own, of which a
-          # download that cannot complete is the common case: left alone it
-          # used to end the build with a raw trace from inside fontist.
+        rescue Fontist::Errors::FontError, Fontist::Errors::GeneralError => e
+          # The leg installs one font per call, so the font is the manifest's
+          # own entry: the error classes do not all carry it (SizeLimitError
+          # has no reader; FontError's can be nil), and an unnamed failure
+          # used to surface as a bare '' in the warning. A download that
+          # cannot complete and an over-sized formula land here too; left
+          # alone they used to end the build with a raw trace from fontist.
           font = manifest.keys.first
           record_failure(font, cause_of(e))
           log_font_unavailable(font, "could not be installed")
-        end
-
-        # fontist 3 rejects formulas above its size limit (Fontist::Errors::
-        # SizeLimitError); fontist 2.x, which metanorma still supports, does
-        # not define the class, so rescue on an empty list rather than raise
-        # the dependency floor.
-        def size_limit_errors
-          if defined?(Fontist::Errors::SizeLimitError)
-            [Fontist::Errors::SizeLimitError]
-          else
-            []
-          end
         end
 
         def fontist_install(manifest, agree, no_progress)

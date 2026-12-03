@@ -276,12 +276,34 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::LicensingError)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
-      .exactly(iso_manifest_size).times
+    # The refusal is fatal, so it ends the leg at the first font.
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
 
     expect do
       compile.compile("spec/assets/test.adoc", type: "iso")
     end.to raise_error SystemExit
+  end
+
+  it "names a refused licence as the cause, and reports the font once" do
+    mock_pdf
+    mock_sts
+    compile = Metanorma::Compile.new
+
+    allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .and_raise(Fontist::Errors::LicensingError)
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(Fontist::Errors::MissingFontError.new("Cambria"))
+    allow(Metanorma::Util::FontistHelper).to receive(:location_manifest)
+      .and_return({})
+
+    expect(Metanorma::Util).to receive(:log)
+      .with(/A font licence was refused/, any_args)
+      .exactly(iso_manifest_size).times
+    expect(Metanorma::Util).not_to receive(:log)
+      .with(/install as complete/, any_args)
+
+    compile.compile("spec/assets/test.adoc", type: "iso",
+                                             continue_without_fonts: true)
   end
 
   it "reports a font it cannot provide without the flag, and continues" do
@@ -417,7 +439,7 @@ RSpec.describe Metanorma::Compile do
 
     allow(Fontist::Manifest).to receive(:from_hash)
     expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
-      .with(anything, false, true)
+      .with(anything, false, true).exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso", progress: false)
   end
@@ -428,7 +450,6 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-      .with(hash_including("MS Gothic"), false, false, true)
       .and_return(nil)
 
     allow(Metanorma::Util::FontistHelper).to receive(:location_manifest)
@@ -436,6 +457,9 @@ RSpec.describe Metanorma::Compile do
       .and_return({})
 
     compile.compile("spec/assets/custom_fonts.adoc", type: "iso")
+
+    expect(Metanorma::Util::FontistHelper).to have_received(:install_fonts_safe)
+      .with({ "MS Gothic" => nil }, false, false, true)
   end
 
   it "installs fonts before performing any location_manifest lookup" do
