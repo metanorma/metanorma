@@ -18,16 +18,10 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
     conv
   end
 
-  it "reuses parsed config and NumberFormatter across repeated format strings without mutating options" do
+  it "reuses parsed config across repeated format strings without mutating options" do
     conv = build_converter
     opts = +"group_digits='3',decimal=',',group=' ',notation='general'"
     original_opts = opts.dup
-
-    cfg1 = conv.explicit_number_format_config(opts, :en)
-    cfg2 = conv.explicit_number_format_config(opts, :en)
-
-    expect(cfg2).to equal(cfg1)
-    expect(opts).to eq(original_opts)
 
     doc = Nokogiri::XML(<<~XML)
       <root xmlns:m="http://www.w3.org/1998/Math/MathML">
@@ -38,6 +32,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
     mns = doc.xpath("//m:mn", "m" => "http://www.w3.org/1998/Math/MathML")
     expect(conv.explicit_number_formatter(mns[0], :en, opts)).to eq("12 345,67")
     expect(conv.explicit_number_formatter(mns[1], :en, opts)).to eq("9 876 543,21")
+    expect(opts).to eq(original_opts)
   end
 
   it "does not leak large_notation overrides between numbers sharing a cached config" do

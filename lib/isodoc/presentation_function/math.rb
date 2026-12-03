@@ -153,55 +153,6 @@ module IsoDoc
       )
     end
 
-    def explicit_number_format_config(options, locale)
-      key = [options, locale, @number_authority, number_formatter_symbols]
-      (@explicit_numfmt_configs ||= {})[key] ||=
-        build_explicit_number_format_config(options, locale)
-    end
-
-    def build_explicit_number_format_config(options, locale)
-      ret = numberformat_type(csv_attribute_extract(options.dup))
-      authority = ret.delete(:authority) || @number_authority
-      named_format = ret.delete(:format)
-      l = ret[:locale] || locale
-      ret = number_authority_named_format(ret, authority, named_format)
-      symbols = decoded_formatter_symbols(authority).merge(ret)
-      large_notation, large_min, large_max = extract_large_notation(symbols)
-      formatter = (@explicit_numfmts ||= {})[[l, authority]] ||=
-        Plurimath::NumberFormatter.new(l, authority: authority)
-      ExplicitNumberFormatConfig.new(
-        symbols: symbols.freeze,
-        locale: l,
-        authority: authority,
-        authority_format: !named_format.nil?,
-        large_notation: large_notation,
-        large_min: large_min,
-        large_max: large_max,
-        base: (symbols[:base] || 10).to_i,
-        has_budget: symbols.key?(:precision) || symbols.key?(:digit_count),
-        formatter: formatter,
-      )
-    end
-
-    def decoded_formatter_symbols(authority)
-      decoder = @c || (@html_entities_decoder ||= HTMLEntities.new)
-      effective_number_formatter_symbols(authority)
-        .transform_values { |v| v.is_a?(String) ? decoder.decode(v) : v }
-    end
-
-    def extract_large_notation(symbols)
-      notation = symbols.delete(:large_notation)
-      min_str = symbols.delete(:large_notation_min)
-      max_str = symbols.delete(:large_notation_max)
-      return [nil, nil, nil] if notation.nil? || notation == "nil"
-
-      [
-        notation,
-        min_str ? BigDecimal(min_str) : DEFAULT_LARGE_NOTATION_MIN,
-        max_str ? BigDecimal(max_str) : DEFAULT_LARGE_NOTATION_MAX,
-      ]
-    end
-
     # The flavor's number symbols are defaults: an authority the document
     # opts into IS the choice, so it replaces them.
     def effective_number_formatter_symbols(authority = nil)
@@ -409,6 +360,57 @@ module IsoDoc
       (node.elements.size == 1 && node.elements.first.name == "mn") or return
       repl = node.at("./m:mn", MATHML).children
       node.replace(repl)
+    end
+
+    private
+
+    def explicit_number_format_config(options, locale)
+      key = [options, locale, @number_authority, number_formatter_symbols]
+      (@explicit_numfmt_configs ||= {})[key] ||=
+        build_explicit_number_format_config(options, locale)
+    end
+
+    def build_explicit_number_format_config(options, locale)
+      ret = numberformat_type(csv_attribute_extract(options.dup))
+      authority = ret.delete(:authority) || @number_authority
+      named_format = ret.delete(:format)
+      l = ret[:locale] || locale
+      ret = number_authority_named_format(ret, authority, named_format)
+      symbols = decoded_formatter_symbols(authority).merge(ret)
+      large_notation, large_min, large_max = extract_large_notation(symbols)
+      formatter = (@explicit_numfmts ||= {})[[l, authority]] ||=
+        Plurimath::NumberFormatter.new(l, authority: authority)
+      ExplicitNumberFormatConfig.new(
+        symbols: symbols.freeze,
+        locale: l,
+        authority: authority,
+        authority_format: !named_format.nil?,
+        large_notation: large_notation,
+        large_min: large_min,
+        large_max: large_max,
+        base: (symbols[:base] || 10).to_i,
+        has_budget: symbols.key?(:precision) || symbols.key?(:digit_count),
+        formatter: formatter,
+      )
+    end
+
+    def decoded_formatter_symbols(authority)
+      decoder = @c || (@html_entities_decoder ||= HTMLEntities.new)
+      effective_number_formatter_symbols(authority)
+        .transform_values { |v| v.is_a?(String) ? decoder.decode(v) : v }
+    end
+
+    def extract_large_notation(symbols)
+      notation = symbols.delete(:large_notation)
+      min_str = symbols.delete(:large_notation_min)
+      max_str = symbols.delete(:large_notation_max)
+      return [nil, nil, nil] if notation.nil? || notation == "nil"
+
+      [
+        notation,
+        min_str ? BigDecimal(min_str) : DEFAULT_LARGE_NOTATION_MIN,
+        max_str ? BigDecimal(max_str) : DEFAULT_LARGE_NOTATION_MAX,
+      ]
     end
   end
 end
