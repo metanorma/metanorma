@@ -36,13 +36,14 @@ module Metanorma
           license_error_log(agree, continue)
         rescue Fontist::Errors::FormulaIndexNotFoundError
           fontist_update_repo(manifest, agree, continue, no_progress)
-        rescue Fontist::Errors::FontError, Fontist::Errors::GeneralError => e
-          # The leg installs one font per call, so the font is the manifest's
-          # own entry: the error classes do not all carry it (SizeLimitError
-          # has no reader; FontError's can be nil), and an unnamed failure
-          # used to surface as a bare '' in the warning. A download that
-          # cannot complete and an over-sized formula land here too; left
-          # alone they used to end the build with a raw trace from fontist.
+        rescue StandardError => e
+          # Any other failure of the install is the font's own. The leg
+          # installs one font per call, so the font is the manifest's entry:
+          # the error classes do not all carry it (SizeLimitError has no
+          # reader, FontError's can be nil), and a formula that does not load
+          # comes back from fontist's index as nil and fails inside fontist
+          # with a bare NoMethodError. Left alone, each used to end the build
+          # with a raw trace from fontist.
           font = manifest.keys.first
           record_failure(font, cause_of(e))
           log_font_unavailable(font, "could not be installed")
@@ -162,6 +163,11 @@ module Metanorma
           record_failure(font, "fontist reported the install as complete " \
                                "but did not provide the font")
           log_font_unavailable(font, "could not be installed")
+        rescue StandardError => e
+          return if failures.key?(font)
+
+          record_failure(font, cause_of(e))
+          log_font_unavailable(font, "could not be verified")
         end
 
         # One font that cannot be provided must not cost the build the other
@@ -192,6 +198,17 @@ module Metanorma
           log_font_unavailable(e.font, "is not available")
           rest = manifest.reject { |name, _| name == e.font }
           rest.empty? ? {} : locate_manifest(rest, continue_without_fonts)
+        rescue StandardError => e
+          # A lookup that fails inside fontist, as one does for a formula
+          # that does not load, names no single font: the render proceeds
+          # without a font manifest, on the fallbacks the stylesheet names.
+          raise unless continue_without_fonts
+
+          Util.log("[fontist] The font lookup failed (#{cause_of(e)}). The " \
+                   "render proceeds without a font manifest; pass " \
+                   "--no-continue-without-fonts to make it fatal.",
+                   :warning)
+          nil
         end
       end
 
@@ -199,6 +216,9 @@ module Metanorma
         return unless validate_install_fonts(processor, options)
 
         @@updated_formulas_repo = false
+        # The records explain this leg's own outcome to the locate leg, and
+        # must not carry a previous compile's causes into this one.
+        failures.clear
         manifest = if processor.respond_to?(:fonts_manifest) &&
             !processor.fonts_manifest.nil?
                      processor.fonts_manifest.dup

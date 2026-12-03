@@ -295,6 +295,7 @@ RSpec.describe Metanorma::Compile do
       .and_raise(Fontist::Errors::MissingFontError.new("Cambria"))
     allow(Metanorma::Util::FontistHelper).to receive(:location_manifest)
       .and_return({})
+    allow(Metanorma::Util).to receive(:log).and_call_original
 
     expect(Metanorma::Util).to receive(:log)
       .with(/A font licence was refused/, any_args)
@@ -304,6 +305,54 @@ RSpec.describe Metanorma::Compile do
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
+  end
+
+  it "reports a font that fails inside fontist without the flag, and continues" do
+    mock_pdf
+    mock_sts
+    compile = Metanorma::Compile.new
+
+    allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+
+    expect do
+      compile.compile("spec/assets/test.adoc", type: "iso")
+    end.not_to raise_error
+  end
+
+  it "reports a font whose verification fails inside fontist" do
+    mock_pdf
+    mock_sts
+    compile = Metanorma::Compile.new
+
+    allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .and_return({})
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+    allow(Metanorma::Util).to receive(:log).and_call_original
+
+    expect(Metanorma::Util).to receive(:log)
+      .with(/'Cambria' could not be verified \(NoMethodError/, any_args)
+    compile.compile("spec/assets/test.adoc", type: "iso")
+  end
+
+  it "answers a lookup that fails inside fontist without a manifest" do
+    processor = Metanorma::Registry.instance.find_processor(:iso)
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+    allow(Metanorma::Util).to receive(:log).and_call_original
+
+    expect(Metanorma::Util).to receive(:log)
+      .with(/font lookup failed \(NoMethodError/, any_args)
+    expect(Metanorma::Util::FontistHelper.location_manifest(processor, {},
+                                                             continue_without_fonts: true))
+      .to be_nil
+    expect do
+      Metanorma::Util::FontistHelper.location_manifest(processor, {},
+                                                       continue_without_fonts: false)
+    end.to raise_error NoMethodError
   end
 
   it "reports a font it cannot provide without the flag, and continues" do
