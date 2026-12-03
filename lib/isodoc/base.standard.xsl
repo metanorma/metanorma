@@ -1721,8 +1721,8 @@
 		</xsl:choose>
 	</xsl:template>
 
-	<xsl:template match="ns:table/ns:name"/>
-	<xsl:template match="ns:table/ns:name" mode="presentation">
+	<xsl:template match="ns:table/ns:name | ns:table/ns:fmt-name"/>
+	<xsl:template match="ns:table/ns:name | ns:table/ns:fmt-name" mode="presentation">
 		<xsl:param name="continued"/>
 		<xsl:if test="normalize-space() != ''">
 			<fo:block xsl:use-attribute-sets="table-name-style">
@@ -1885,9 +1885,18 @@
 		<!-- row for title -->
 		<fo:table-row>
 			<fo:table-cell number-columns-spanned="{$cols-count}" border-left="1.5pt solid white" border-right="1.5pt solid white" border-top="1.5pt solid white" border-bottom="1.5pt solid black">
-				<xsl:apply-templates select="ancestor::ns:table/ns:name" mode="presentation">
-					<xsl:with-param name="continued">true</xsl:with-param>
-				</xsl:apply-templates>
+				<xsl:choose>
+					<xsl:when test="ancestor::ns:table/ns:fmt-name">
+						<xsl:apply-templates select="ancestor::ns:table/ns:fmt-name" mode="presentation">
+							<xsl:with-param name="continued">true</xsl:with-param>
+						</xsl:apply-templates>
+					</xsl:when>
+					<xsl:otherwise>
+						<xsl:apply-templates select="ancestor::ns:table/ns:name" mode="presentation">
+							<xsl:with-param name="continued">true</xsl:with-param>
+						</xsl:apply-templates>
+					</xsl:otherwise>
+				</xsl:choose>
 				<xsl:for-each select="ancestor::ns:table[1]">
 					<xsl:call-template name="fn_name_display"/>
 				</xsl:for-each>
@@ -2331,13 +2340,59 @@
 		</fo:inline>
 	</xsl:template>
 
-	<!-- The presentation XML carries fmt-fn-body elements: mirror copies
-	     of footnote bodies collected at table level. This stylesheet
-	     renders fn bodies from the semantic fn elements (fn_display in
-	     the table footer), so the mirrors would double-render and, in
-	     table scope, emit bare fo:block children of fo:table — invalid
-	     FO that FOP rejects (metanorma-standoc#1446). -->
-	<xsl:template match="ns:fmt-fn-body"/>
+	<!-- The fmt-era presentation XML carries presentation constructs
+	     alongside the semantic elements this stylesheet renders. Left to
+	     XSLT's built-in rules they fall through: a mirror double-renders
+	     its text, and its children hit the generic block templates at the
+	     mirror's tree position — a table-scoped fn body became a bare
+	     fo:block child of fo:table, which FOP rejects
+	     (metanorma-standoc#1446).
+
+	     Only the constructs whose content is rendered elsewhere are
+	     suppressed here; each was verified lossless against the
+	     mn-samples-standoc presentation tree. The mirrors that are the
+	     sole carrier of rendered content (fmt-definition/preferred hold
+	     the resolved concept cross-references; fmt-xref holds the
+	     cross-reference text beside an empty semantic xref) still fall
+	     through until the stylesheet resolves placeholders from the fmt
+	     layer by id — see the issue for that design.
+
+	     * fmt-fn-body / fmt-footnote-container: footnote bodies
+	       collected at table level; the bodies render from the semantic
+	       fn elements (fn_display in the table footer).
+	     * fmt-xref-label: the cross-reference label cached inside each
+	       labelled element for other documents to resolve against — pure
+	       display noise here (it printed "Clause 3.2" ahead of every
+	       heading and a second "Table 1" after each caption).
+	     * fmt-identifier: a mirror of the semantic identifier siblings
+	       rendered here. fmt-stem is NOT a mirror in effect: its copy is
+	       the only layer that reaches the MathML (the semantic stems
+	       render no math here), so it keeps falling through.
+	     * fmt-name on table, dl, figure, and example is suppressed in default
+	       mode and routed through mode="presentation" (with fallback to
+	       ns:name) so bare text never leaks into fo:table / fo:table-body
+	       and captions render once; fmt-name on term/note/formula/admonition
+	       still falls through as the sole label carrier.
+	     * fmt-title duplicates the semantic title's text but is the only
+	       carrier of the clause number (its caption-label span) and, on an
+	       annex, of the obligation marker: keep those, drop the text. A
+	       fmt-title without a semantic title (the TOC heading) renders
+	       whole. -->
+	<xsl:template match="ns:fmt-fn-body | ns:fmt-footnote-container"/>
+	<xsl:template match="ns:fmt-xref-label"/>
+	<xsl:template match="ns:fmt-identifier"/>
+	<xsl:template match="ns:dl/ns:name | ns:dl/ns:fmt-name"/>
+	<xsl:template match="ns:dl/ns:name | ns:dl/ns:fmt-name" mode="presentation">
+		<xsl:apply-templates/>
+	</xsl:template>
+	<xsl:template match="ns:fmt-title[../ns:title]">
+		<xsl:apply-templates select=".//ns:span[@class = 'fmt-caption-label']"/>
+		<xsl:for-each select=".//ns:span[@class = 'fmt-obligation']">
+			<fo:block>
+				<xsl:apply-templates select="."/>
+			</fo:block>
+		</xsl:for-each>
+	</xsl:template>
 
 	<xsl:template match="ns:dl">
 		<xsl:variable name="isAdded" select="@added"/>
@@ -2408,6 +2463,18 @@
 								</xsl:call-template>
 							</xsl:variable>
 							<xsl:value-of select="$title-key"/>
+						</fo:block>
+					</xsl:when>
+					<xsl:when test="ns:fmt-name | ns:name">
+						<fo:block font-weight="bold" text-align="left" font-size="10pt" margin-bottom="0" keep-with-next="always">
+							<xsl:choose>
+								<xsl:when test="ns:fmt-name">
+									<xsl:apply-templates select="ns:fmt-name" mode="presentation"/>
+								</xsl:when>
+								<xsl:otherwise>
+									<xsl:apply-templates select="ns:name" mode="presentation"/>
+								</xsl:otherwise>
+							</xsl:choose>
 						</fo:block>
 					</xsl:when>
 				</xsl:choose>
@@ -3293,7 +3360,14 @@
 
 	<xsl:template match="ns:appendix//ns:example" priority="2">
 		<fo:block id="{@id}" xsl:use-attribute-sets="appendix-example-style">
-			<xsl:apply-templates select="ns:name" mode="presentation"/>
+			<xsl:choose>
+				<xsl:when test="ns:fmt-name">
+					<xsl:apply-templates select="ns:fmt-name" mode="presentation"/>
+				</xsl:when>
+				<xsl:otherwise>
+					<xsl:apply-templates select="ns:name" mode="presentation"/>
+				</xsl:otherwise>
+			</xsl:choose>
 		</fo:block>
 		<xsl:apply-templates/>
 	</xsl:template>
@@ -3542,7 +3616,14 @@
 			<xsl:for-each select="ns:note">
 				<xsl:call-template name="note"/>
 			</xsl:for-each>
-			<xsl:apply-templates select="ns:name" mode="presentation"/>
+			<xsl:choose>
+				<xsl:when test="ns:fmt-name">
+					<xsl:apply-templates select="ns:fmt-name" mode="presentation"/>
+				</xsl:when>
+				<xsl:otherwise>
+					<xsl:apply-templates select="ns:name" mode="presentation"/>
+				</xsl:otherwise>
+			</xsl:choose>
 		</fo:block-container>
 	</xsl:template>
 
@@ -3550,7 +3631,14 @@
 		<fo:block id="{@id}">
 			<xsl:apply-templates/>
 		</fo:block>
-		<xsl:apply-templates select="ns:name" mode="presentation"/>
+		<xsl:choose>
+			<xsl:when test="ns:fmt-name">
+				<xsl:apply-templates select="ns:fmt-name" mode="presentation"/>
+			</xsl:when>
+			<xsl:otherwise>
+				<xsl:apply-templates select="ns:name" mode="presentation"/>
+			</xsl:otherwise>
+		</xsl:choose>
 	</xsl:template>
 
 	<xsl:template match="ns:figure[@class = 'pseudocode']//ns:p">
@@ -3902,7 +3990,7 @@
 		</fo:block-container>
 	</xsl:template>
 
-	<xsl:template match="ns:figure/ns:name"/>
+	<xsl:template match="ns:figure/ns:name | ns:figure/ns:fmt-name"/>
 	
 
 	<xsl:template match="ns:figure/ns:name |
@@ -3921,6 +4009,7 @@
 	</xsl:template>
 
 	<xsl:template match="ns:figure/ns:name |
+								ns:figure/ns:fmt-name |
 								ns:image/ns:name" mode="presentation">
 		<xsl:if test="normalize-space() != ''">
 			<fo:block xsl:use-attribute-sets="figure-name-style">
@@ -4496,7 +4585,14 @@
 
 	<xsl:template match="ns:example">
 		<fo:block id="{@id}" xsl:use-attribute-sets="example-style">
-			<xsl:apply-templates select="ns:name" mode="presentation"/>
+			<xsl:choose>
+				<xsl:when test="ns:fmt-name">
+					<xsl:apply-templates select="ns:fmt-name" mode="presentation"/>
+				</xsl:when>
+				<xsl:otherwise>
+					<xsl:apply-templates select="ns:name" mode="presentation"/>
+				</xsl:otherwise>
+			</xsl:choose>
 			<xsl:variable name="element">
 								
 				inline
@@ -4517,8 +4613,8 @@
 		</fo:block>
 	</xsl:template>
 
-	<xsl:template match="ns:example/ns:name"/>
-	<xsl:template match="ns:example/ns:name" mode="presentation">
+	<xsl:template match="ns:example/ns:name | ns:example/ns:fmt-name"/>
+	<xsl:template match="ns:example/ns:name | ns:example/ns:fmt-name" mode="presentation">
 		<xsl:variable name="element">
 			inline
 			<xsl:if test="following-sibling::*[1][local-name() = 'table']">block</xsl:if>
