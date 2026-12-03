@@ -8,9 +8,14 @@ module IsoDoc
     def mathml(docxml)
       docxml.xpath(ns("//stem")).each { |s| stem_dup(s) }
       locale = @lang.to_sym
+      # number-authority / number-authority-format: the opt-in publication
+      # conventions (ISO 80000-1, ITU, SI Brochure, ISO 2533 formats) the
+      # formatter merges over the locale config (plurimath#657); unset, the
+      # output is unchanged.
       @numfmt = Plurimath::NumberFormatter
         .new(locale, localize_number: @localizenumber,
-                     symbols: number_formatter_symbols)
+                     symbols: effective_number_formatter_symbols(@number_authority),
+                     authority: @number_authority)
       docxml.xpath("//m:math", MATHML).each do |f| # rubocop:disable Style/CombinableLoops
         f.parent&.parent&.name == "fmt-stem" or next
         mathml1(f, locale)
@@ -43,30 +48,50 @@ module IsoDoc
       num.ancestors("formula").empty? or return
       ## by default, no formatting in formulas
       fmt = { significant: num_totaldigits(num.text, 10) }.compact
+      fmt = number_authority_format(fmt)
       n = normalise_number(num.text)
-      @numfmt.localized_number(n, locale:, format: fmt,
-                                  precision: num_precision(num.text))
+      # a format of the authority that states its precision owns it; the
+      # source's fraction width must not override the named budget
+      precision = fmt.key?(:precision) || fmt.key?(:digit_count) ? nil : num_precision(num.text)
+      @numfmt.localized_number(n, locale:, format: fmt, precision: precision)
+    end
+
+    # number-authority-format names a format the number authority declares
+    # ("iso-5" under iso-2533): its options layer under the per-number ones.
+    def number_authority_format(fmt)
+      return fmt unless @number_authority && @number_authority_format
+
+      profile = Plurimath::Formatter::Numbers::Authorities.fetch(@number_authority)
+      profile.format(@number_authority_format).merge(fmt)
     end
 
     # The `data-metanorma-numberformat` options metanorma types, by target
     # type. The single source of truth lives here in isodoc (metanorma's
     # concern), not in plurimath.
     NUMBERFORMAT_INTEGER = %i(precision significant digit_count group_digits
+                              secondary_group_digits minimum_grouping_digits
                               fraction_group_digits base).freeze
     NUMBERFORMAT_SYMBOL = %i(notation exponent_sign number_sign locale
-                             hex_capital).freeze
+                             hex_capital hanging).freeze
     NUMBERFORMAT_NULLABLE = %i(base_prefix base_suffix).freeze
     # plurimath options metanorma deliberately passes through unchanged (string)
     NUMBERFORMAT_PASSTHROUGH = %i(fraction_group decimal group times e
                                   padding).freeze
+    # not formatter options: the number authority a document opts into and
+    # the name of a format it declares (plurimath#657)
+    NUMBERFORMAT_AUTHORITY = %i(authority format).freeze
     NUMBERFORMAT_KNOWN = (NUMBERFORMAT_INTEGER + NUMBERFORMAT_SYMBOL +
-                          NUMBERFORMAT_NULLABLE + NUMBERFORMAT_PASSTHROUGH).freeze
+                          NUMBERFORMAT_NULLABLE + NUMBERFORMAT_PASSTHROUGH +
+                          NUMBERFORMAT_AUTHORITY).freeze
 
     def numberformat_type(ret)
       numberformat_unclassified_warn
       NUMBERFORMAT_INTEGER.each { |i| ret[i] &&= ret[i].to_i }
       NUMBERFORMAT_SYMBOL.each { |i| ret[i] &&= ret[i].to_sym }
       NUMBERFORMAT_NULLABLE.each do |i|
+        ["", "nil"].include?(ret[i]) and ret[i] = nil
+      end
+      NUMBERFORMAT_AUTHORITY.each do |i|
         ["", "nil"].include?(ret[i]) and ret[i] = nil
       end
       ret
@@ -91,23 +116,50 @@ module IsoDoc
 
     def explicit_number_formatter(num, locale, options)
       ret = numberformat_type(csv_attribute_extract(options))
+      authority = ret.delete(:authority) || @number_authority
+      named_format = ret.delete(:format)
       l = ret[:locale] || locale
-      precision, symbols, significant = explicit_number_formatter_cfg(num, ret)
+      ret = number_authority_named_format(ret, authority, named_format)
+      precision, symbols, significant = explicit_number_formatter_cfg(
+        num, ret, authority: authority, authority_format: !named_format.nil?,
+      )
       n = normalise_number(num.text)
-      Plurimath::NumberFormatter.new(l)
-        .localized_number(n, precision:,
-                             format: symbols.merge(significant:))
+      Plurimath::NumberFormatter.new(l, authority: authority)
+        .localized_number(n, precision:, format: symbols.merge(significant:))
     end
 
-    def explicit_number_formatter_cfg(num, fmt)
-      symbols = number_formatter_symbols.dup.transform_values do |v|
-        v.is_a?(String) ? HTMLEntities.new.decode(v) : v
-      end.merge(fmt)
+    # The flavor's number symbols are defaults: an authority the document
+    # opts into IS the choice, so it replaces them.
+    def effective_number_formatter_symbols(authority = nil)
+      authority ? {} : number_formatter_symbols
+    end
+
+    # format=<name> on an mn selects a format the authority declares; its
+    # options layer under the per-number options that follow it in the
+    # attribute. Without an authority the name is ignored (nothing to
+    # resolve against) — the document author's contract is the pair.
+    def number_authority_named_format(ret, authority, named_format)
+      return ret unless authority && named_format
+
+      Plurimath::Formatter::Numbers::Authorities.fetch(authority)
+        .format(named_format).merge(ret)
+    end
+
+    def explicit_number_formatter_cfg(num, fmt, authority: nil, authority_format: false)
+      symbols = effective_number_formatter_symbols(authority)
+        .dup.transform_values do |v|
+          v.is_a?(String) ? HTMLEntities.new.decode(v) : v
+        end.merge(fmt)
       symbols = large_notation_fmt(symbols, num.text)
       significant = explicit_number_formatter_signif(num, symbols)
-      precision = symbols[:precision] || num_precision(num.text) ||
-        num_precision_from_significant(num.text, significant,
-                                       (symbols[:base] || 10).to_i)
+      # a named format of the authority carries its own digit budget; the
+      # source's fraction width must not narrow it
+      precision = if authority_format then symbols[:precision]
+                  else
+                    symbols[:precision] || num_precision(num.text) ||
+                      num_precision_from_significant(num.text, significant,
+                                                     (symbols[:base] || 10).to_i)
+                  end
       [precision, symbols, significant]
     end
 

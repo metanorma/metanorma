@@ -110,6 +110,10 @@ module IsoDoc
       @script = options[:script] || "Latn"
       @locale = options[:locale]
       @localizenumber = options[:localizenumber]
+      # number-authority / number-authority-format: the opt-in publication
+      # conventions for numbers (plurimath#657); unset, output is unchanged
+      @number_authority = options[:number_authority]
+      @number_authority_format = options[:number_authority_format]
       @relatonrenderconfig = options[:relatonrenderconfig]
     end
 
