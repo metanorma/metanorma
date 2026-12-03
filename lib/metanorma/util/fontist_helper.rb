@@ -7,9 +7,10 @@ module Metanorma
 
         def validate_options(options)
           agree_to_terms = options[:agree_to_terms] || false
+          continue_without_fonts = options[:continue_without_fonts] || false
           no_progress = !options[:progress]
 
-          [agree_to_terms, no_progress]
+          [agree_to_terms, continue_without_fonts, no_progress]
         end
 
         def validate_install_fonts(processor, options)
@@ -26,15 +27,15 @@ module Metanorma
           true
         end
 
-        def install_fonts_safe(manifest, agree, no_progress)
+        def install_fonts_safe(manifest, agree, continue, no_progress)
           fontist_install(manifest, agree, no_progress)
         rescue Fontist::Errors::LicensingError
-          license_error_log(agree)
+          license_error_log(agree, continue)
         rescue Fontist::Errors::FontError, *size_limit_errors => e
           record_failure(e.font, cause_of(e))
           log_font_unavailable(e.font, "could not be installed")
         rescue Fontist::Errors::FormulaIndexNotFoundError
-          fontist_update_repo(manifest, agree, no_progress)
+          fontist_update_repo(manifest, agree, continue, no_progress)
         rescue Fontist::Errors::GeneralError => e
           # A fontist failure that carries no font of its own, of which a
           # download that cannot complete is the common case: left alone it
@@ -69,11 +70,12 @@ module Metanorma
           ).to_hash
         end
 
-        def license_error_log(agree_to_terms)
-          if agree_to_terms
+        def license_error_log(agree_to_terms, continue_without_fonts)
+          if agree_to_terms || continue_without_fonts
             Util.log(
-              "[fontist] A font licence was refused although the terms were " \
-              "accepted; that font is skipped.",
+              "[fontist] A font licence was refused, so that font is skipped. " \
+              "--agree-to-terms accepts the licences, and " \
+              "--continue-without-fonts proceeds without the font.",
               :warning,
             )
           else
@@ -90,7 +92,7 @@ module Metanorma
           )
         end
 
-        def fontist_update_repo(manifest, agree, no_progress)
+        def fontist_update_repo(manifest, agree, continue, no_progress)
           if @@updated_formulas_repo
             Util.log(
               "[fontist] Bug: formula index not found after 'fontist update'",
@@ -100,7 +102,7 @@ module Metanorma
           Util.log("[fontist] Missing formula index. Fetching it...", :debug)
           Fontist::Formula.update_formulas_repo
           @@updated_formulas_repo = true
-          install_fonts_safe(manifest, agree, no_progress)
+          install_fonts_safe(manifest, agree, continue, no_progress)
         end
 
         # Why each font is unavailable, recorded by the install leg so that the
@@ -176,10 +178,10 @@ module Metanorma
         # outcome is verified separately. Fontist returns from an install whose
         # download failed without raising, which is how a manifest font used to
         # travel undetected as far as the render and stop the build there.
-        def install_manifest_fonts(manifest, agree, no_progress)
+        def install_manifest_fonts(manifest, agree, continue, no_progress)
           manifest.each_with_object({}) do |(font, style), installed|
             entry = { font => style }
-            response = install_fonts_safe(entry, agree, no_progress)
+            response = install_fonts_safe(entry, agree, continue, no_progress)
             installed.merge!(response) if response.is_a?(Hash)
             verify_installed(entry)
           end
@@ -213,9 +215,11 @@ module Metanorma
                      {}
                    end
         append_source_fonts(manifest, options)
-        agree_to_terms, no_progress = validate_options(options)
+        agree_to_terms, can_without_fonts, no_progress = validate_options(options)
 
-        install_manifest_fonts(manifest, agree_to_terms, no_progress)
+        install_manifest_fonts(
+          manifest, agree_to_terms, can_without_fonts, no_progress
+        )
       end
 
       def self.has_custom_fonts?(processor, options, source_attributes)
