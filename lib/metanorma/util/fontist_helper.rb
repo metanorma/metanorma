@@ -156,14 +156,18 @@ module Metanorma
 
         # The verification is the lookup the render itself performs, so a font
         # that would have stopped the render is caught here, where the cause of
-        # its absence is still known.
+        # its absence is still known. A font that arrives later clears its
+        # record, and a font the install leg already reported is not reported
+        # twice.
         def verify_installed(entry)
           font = entry.keys.first
           Fontist::Manifest.from_hash(entry, locations: true)
           failures.delete(font)
         rescue Fontist::Errors::MissingFontError
-          failures[font] ||= "fontist reported the install as complete " \
-                             "but did not provide the font"
+          return if failures.key?(font)
+
+          record_failure(font, "fontist reported the install as complete " \
+                               "but did not provide the font")
           log_font_unavailable(font, "could not be installed")
         end
 
@@ -177,7 +181,7 @@ module Metanorma
             entry = { font => style }
             response = install_fonts_safe(entry, agree, no_progress)
             installed.merge!(response) if response.is_a?(Hash)
-            verify_installed(entry) unless failures.key?(font)
+            verify_installed(entry)
           end
         end
 
