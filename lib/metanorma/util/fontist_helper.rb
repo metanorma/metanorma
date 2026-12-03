@@ -7,10 +7,9 @@ module Metanorma
 
         def validate_options(options)
           agree_to_terms = options[:agree_to_terms] || false
-          continue_without_fonts = options[:continue_without_fonts] || false
           no_progress = !options[:progress]
 
-          [agree_to_terms, continue_without_fonts, no_progress]
+          [agree_to_terms, no_progress]
         end
 
         def validate_install_fonts(processor, options)
@@ -27,22 +26,15 @@ module Metanorma
           true
         end
 
-        def install_fonts_safe(manifest, agree, continue, no_progress)
+        def install_fonts_safe(manifest, agree, no_progress)
           fontist_install(manifest, agree, no_progress)
         rescue Fontist::Errors::LicensingError
-          license_error_log(continue)
-        rescue Fontist::Errors::FontError => e
-          log_level = continue ? :warning : :fatal
-          Util.log("[fontist] '#{e.font}' font is not supported. " \
-                   "Please report this issue at " \
-                   "https://github.com/metanorma/metanorma/issues", log_level)
-        rescue *size_limit_errors => e
-          log_level = continue ? :warning : :fatal
-          Util.log("[fontist] #{e.message}. " \
-                   "Please report this issue at " \
-                   "https://github.com/metanorma/metanorma/issues", log_level)
+          license_error_log(agree)
+        rescue Fontist::Errors::FontError, *size_limit_errors => e
+          record_failure(e.font, cause_of(e))
+          log_font_unavailable(e.font, "could not be installed")
         rescue Fontist::Errors::FormulaIndexNotFoundError
-          fontist_update_repo(manifest, agree, continue, no_progress)
+          fontist_update_repo(manifest, agree, no_progress)
         end
 
         # fontist 3 rejects formulas above its size limit (Fontist::Errors::
@@ -70,11 +62,12 @@ module Metanorma
           ).to_hash
         end
 
-        def license_error_log(continue)
-          if continue
+        def license_error_log(agree_to_terms)
+          if agree_to_terms
             Util.log(
-              "[fontist] Processing will continue without fonts installed",
-              :debug,
+              "[fontist] A font licence was refused although the terms were " \
+              "accepted; that font is skipped.",
+              :warning,
             )
           else
             Util.log("[fontist] Aborting without proper fonts installed, " \
@@ -90,7 +83,7 @@ module Metanorma
           )
         end
 
-        def fontist_update_repo(manifest, agree, continue, no_progress)
+        def fontist_update_repo(manifest, agree, no_progress)
           if @@updated_formulas_repo
             Util.log(
               "[fontist] Bug: formula index not found after 'fontist update'",
@@ -100,24 +93,97 @@ module Metanorma
           Util.log("[fontist] Missing formula index. Fetching it...", :debug)
           Fontist::Formula.update_formulas_repo
           @@updated_formulas_repo = true
-          install_fonts_safe(manifest, agree, continue, no_progress)
+          install_fonts_safe(manifest, agree, no_progress)
+        end
+
+        # Why each font is unavailable, recorded by the install leg so that the
+        # locate leg names the cause of an absence instead of reporting a bare
+        # "missing" when the render reaches for the font.
+        def failures
+          @failures ||= {}
+        end
+
+        def record_failure(font, cause)
+          failures[font] = cause
+        end
+
+        def cause_of_failure(font)
+          failures.fetch(font, "it was not installed")
+        end
+
+        # Fontist's error classes differ between the versions the toolchains
+        # bundle, so they are matched by name rather than referenced.
+        def cause_of(error)
+          name = error.class.name
+          return "its download failed: #{error.message}" if download_error?(name)
+
+          static_causes.fetch(name) do
+            "#{name.split('::').last}: #{error.message}"
+          end
+        end
+
+        def download_error?(name)
+          %w(Fontist::Errors::InvalidResourceError
+             Fontist::Errors::TimeoutError).include?(name)
+        end
+
+        def static_causes
+          unsupported = "Fontist::Errors::UnsupportedFontError"
+          size_limit = "Fontist::Errors::SizeLimitError"
+
+          {
+            unsupported => "no fontist formula provides it",
+            size_limit => "its formula exceeds the size limit fontist accepts",
+          }
+        end
+
+        def log_font_unavailable(font, outcome)
+          Util.log("[fontist] '#{font}' #{outcome} " \
+                   "(#{cause_of_failure(font)}). The render uses the " \
+                   "fallback the stylesheet names; pass " \
+                   "--no-continue-without-fonts to make it fatal.",
+                   :warning)
+        end
+
+        # The verification is the lookup the render itself performs, so a font
+        # that would have stopped the render is caught here, where the cause of
+        # its absence is still known.
+        def verify_installed(entry)
+          font = entry.keys.first
+          Fontist::Manifest.from_hash(entry, locations: true)
+          failures.delete(font)
+        rescue Fontist::Errors::MissingFontError
+          failures[font] ||= "fontist reported the install as complete " \
+                             "but did not provide the font"
+          log_font_unavailable(font, "could not be installed")
+        end
+
+        # One font that cannot be provided must not cost the build the other
+        # fonts of the manifest, so each font installs on its own and its
+        # outcome is verified separately. Fontist returns from an install whose
+        # download failed without raising, which is how a manifest font used to
+        # travel undetected as far as the render and stop the build there.
+        def install_manifest_fonts(manifest, agree, no_progress)
+          manifest.each_with_object({}) do |(font, style), installed|
+            entry = { font => style }
+            response = install_fonts_safe(entry, agree, no_progress)
+            installed.merge!(response) if response.is_a?(Hash)
+            verify_installed(entry) unless failures.key?(font)
+          end
         end
 
         # Fontist raises MissingFontError for any manifest font that is not
-        # installed locally, even after install_fonts_safe has honoured
-        # --continue-without-fonts for the install itself (#595): the flag's
-        # promise would be defeated one call later. Drop the missing font
-        # from the manifest with a warning, so mn2pdf renders with
-        # substituted fonts; without the flag the error stays fatal.
+        # installed locally, which is where a font the install leg could not
+        # provide used to end the build. The font is dropped with a warning that
+        # names the cause, and the render uses the fallback the stylesheet
+        # names; --no-continue-without-fonts keeps the error fatal.
         def locate_manifest(manifest, continue_without_fonts)
           instance = Fontist::Manifest.from_hash(manifest, locations: true)
           instance&.to_hash
         rescue Fontist::Errors::MissingFontError => e
           raise unless continue_without_fonts
 
-          Util.log("[fontist] '#{e.font}' font is missing. " \
-                   "Continuing without it (--continue-without-fonts).",
-                   :warning)
+          log_font_unavailable(e.font, "is not available")
           rest = manifest.reject { |name, _| name == e.font }
           rest.empty? ? {} : locate_manifest(rest, continue_without_fonts)
         end
@@ -134,14 +200,9 @@ module Metanorma
                      {}
                    end
         append_source_fonts(manifest, options)
-        agree_to_terms, can_without_fonts, no_progress = validate_options(options)
+        agree_to_terms, no_progress = validate_options(options)
 
-        install_fonts_safe(
-          manifest,
-          agree_to_terms,
-          can_without_fonts,
-          no_progress,
-        )
+        install_manifest_fonts(manifest, agree_to_terms, no_progress)
       end
 
       def self.has_custom_fonts?(processor, options, source_attributes)
@@ -151,8 +212,12 @@ module Metanorma
           || source_attributes[:fonts]
       end
 
+      # A font the install leg could not provide must not stop the build: the
+      # manifest is returned without it and the render uses the fallback the
+      # stylesheet names. A caller that wants the error fatal passes false,
+      # which is what --no-continue-without-fonts does.
       def self.location_manifest(processor, source_attributes,
-                                 continue_without_fonts: false)
+                                 continue_without_fonts: nil)
         base = if processor.respond_to?(:fonts_manifest) &&
             !processor.fonts_manifest.nil?
                  processor.fonts_manifest.dup
@@ -163,7 +228,7 @@ module Metanorma
         return nil if base.empty? && !source_attributes[:fonts]
 
         locate_manifest(append_source_fonts(base, source_attributes),
-                        continue_without_fonts)
+                        continue_without_fonts.nil? || continue_without_fonts)
       end
 
       def self.append_source_fonts(manifest, source_attributes)
