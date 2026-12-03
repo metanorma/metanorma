@@ -239,8 +239,31 @@ module IsoDoc
         processed
       end
 
+      def quote_csv_attribute_keys(options)
+        parts = options.split("='", -1)
+        return options if parts.size == 1
+
+        out = +""
+        parts[0...-1].each do |part|
+          start = part.length
+          while start.positive?
+            ch = part[start - 1]
+            break unless (ch >= "a" && ch <= "z") || ch == "_"
+
+            start -= 1
+          end
+          if start < part.length
+            out << part[0...start] << "'" << part[start..] << "="
+          else
+            out << part << "='"
+          end
+        end
+        out << parts[-1]
+        options.replace(out)
+      end
+
       def csv_attribute_extract(options)
-        options.gsub!(/(?<![a-z_])([a-z_]+)='/, %('\\1=))
+        quote_csv_attribute_keys(options)
         processed = comma_placeholder(options)
         CSV.parse_line(processed, quote_char: "'")
           .each_with_object({}) do |x, acc|
