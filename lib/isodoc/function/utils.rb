@@ -240,7 +240,7 @@ module IsoDoc
       end
 
       def csv_attribute_extract(options)
-        options.gsub!(/([a-z_]+)='/, %('\\1=))
+        options.gsub!(/(?<![a-z_])([a-z_]+)='/, %('\\1=))
         processed = comma_placeholder(options)
         CSV.parse_line(processed, quote_char: "'")
           .each_with_object({}) do |x, acc|
