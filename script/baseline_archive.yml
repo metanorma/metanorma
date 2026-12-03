@@ -1,0 +1,3 @@
+# G01 baseline approved in Q1.
+version: "1.18.7"
+flavors: [iso, iec, oiml, iala, wmo]
