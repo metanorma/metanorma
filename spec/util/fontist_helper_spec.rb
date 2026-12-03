@@ -61,10 +61,13 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
   end
 
   # Real fontist against a family the suite installs as compile_spec does for
-  # the ISO manifest: Cambria ships Regular and Italic at 400, Bold and Bold
-  # Italic at 700, so a declared weight selects among real cuts.
+  # the ISO manifest. Fira Code resolves to Bold at 700 and Regular at 400
+  # whichever formula fontist's picker takes on a platform or cache (the
+  # corpus ships a Google formula with those two files, and the tonsky one
+  # beside it), so a declared weight selects among cuts that are there in
+  # every install; 800 is a cut no variant of the family ships.
   describe "a weights declaration" do
-    let(:family) { "Cambria" }
+    let(:family) { "Fira Code" }
     let(:processor) { Struct.new(:fonts_manifest).new({ family => weights }) }
     let(:options) { { install_fonts: true, agree_to_terms: true } }
 
@@ -73,7 +76,7 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
     end
 
     before(:all) do
-      Fontist::Manifest.from_hash({ "Cambria" => nil }).install(
+      Fontist::Manifest.from_hash({ "Fira Code" => nil }).install(
         confirmation: "yes", no_progress: true,
       )
     end
@@ -84,21 +87,34 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
       it "hands over the cuts at that weight, each carrying it" do
         manifest = described_class.location_manifest(processor, {})
 
-        expect(weights_of(manifest)).to eq("Bold" => 700, "Bold Italic" => 700)
+        expect(weights_of(manifest)).to eq("Bold" => 700)
+      end
+
+      context "when the style groups files that disagree on the weight" do
+        # The warm install indexes the variable font beside the static Regular
+        # under one style, at 300 and 400: the style must stay for a declared
+        # 400 all the same, instead of being dropped for its last file's weight.
+        let(:weights) { [400] }
+
+        it "keeps the style whose static sits at the declared weight" do
+          manifest = described_class.location_manifest(processor, {})
+
+          expect(weights_of(manifest)).to eq("Regular" => 400)
+        end
       end
     end
 
     context "naming a cut the family lacks" do
-      let(:weights) { [500] }
+      let(:weights) { [800] }
 
       it "hands over the nearest cut by the CSS rule, and says so" do
         manifest = nil
 
         expect do
           manifest = described_class.location_manifest(processor, {})
-        end.to output(/'Cambria' has no 500 cut .* uses its 400 cut/).to_stdout
+        end.to output(/'Fira Code' has no 800 cut .* uses its 700 cut/).to_stdout
 
-        expect(weights_of(manifest)).to eq("Regular" => 400, "Italic" => 400)
+        expect(weights_of(manifest)).to eq("Bold" => 700)
       end
     end
 
@@ -108,10 +124,7 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
       it "hands over every cut at those weights" do
         manifest = described_class.location_manifest(processor, {})
 
-        expect(weights_of(manifest)).to eq(
-          "Regular" => 400, "Italic" => 400,
-          "Bold" => 700, "Bold Italic" => 700,
-        )
+        expect(weights_of(manifest)).to eq("Bold" => 700, "Regular" => 400)
       end
 
       it "installs the family's whole default set" do
@@ -127,8 +140,7 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
       it "hands the family over as located, without weights" do
         manifest = described_class.location_manifest(processor, {})
 
-        expect(manifest[family].keys)
-          .to contain_exactly("Regular", "Italic", "Bold", "Bold Italic")
+        expect(manifest[family].keys).to include("Bold", "Regular")
         expect(weights_of(manifest).values).to all(be_nil)
       end
     end
@@ -150,8 +162,7 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
       it "hands the family over as located, without weights" do
         manifest = described_class.location_manifest(processor, {})
 
-        expect(manifest[family].keys)
-          .to contain_exactly("Regular", "Italic", "Bold", "Bold Italic")
+        expect(manifest[family].keys).to include("Bold", "Regular")
         expect(weights_of(manifest).values).to all(be_nil)
       end
     end

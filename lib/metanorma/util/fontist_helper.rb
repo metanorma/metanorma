@@ -271,20 +271,30 @@ module Metanorma
 
         def weighted_styles(family, styles, weights)
           cuts = Fontist::Font.weights_for(family)
-          cut_weights = cuts.to_h { |cut| [cut[:style], cut[:weight]] }
-          if cut_weights.values.compact.empty?
+          by_style = weights_by_style(cuts)
+          if by_style.values.flatten.empty?
             return unweighed_styles(family, styles, weights)
           end
 
           weights.each_with_object({}) do |weight, kept|
-            kept.merge!(cuts_at(styles, cut_weights,
+            kept.merge!(cuts_at(styles, by_style,
                                 nearest_weight(family, weight, cuts)))
           end
         end
 
-        # The located entries whose cut sits at +weight+, each carrying it.
-        def cuts_at(styles, cut_weights, weight)
-          styles.select { |style, _| cut_weights[style] == weight }
+        # The weights of each style's cuts, a style grouping several files
+        # (a variable font beside its static instance, say) that need not
+        # agree on the weight.
+        def weights_by_style(cuts)
+          cuts.group_by { |cut| cut[:style] }.transform_values do |group|
+            group.filter_map { |cut| cut[:weight] }
+          end
+        end
+
+        # The located entries with a cut at +weight+, each carrying it: the
+        # style stays when any of its cuts sits at the resolved weight.
+        def cuts_at(styles, by_style, weight)
+          styles.select { |style, _| by_style[style].to_a.include?(weight) }
             .transform_values { |entry| entry.merge("weight" => weight) }
         end
 
