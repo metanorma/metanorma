@@ -6,6 +6,14 @@ module Metanorma
       # this version on; 3.0.44 raised on every call.
       WEIGHTS_FOR_FONTIST_VERSION = Gem::Version.new("3.0.45")
 
+      # A fonts_manifest outside the grammar (nil | Array<Integer> per family).
+      # Its own class, and raised before either leg reaches fontist, because
+      # the legs rescue StandardError for fontist's own failures when the
+      # reader asked to continue without fonts (metanorma#788): a malformed
+      # declaration is the flavor's mistake and must not pass for one of those
+      # and leave the render without a font manifest.
+      class ManifestError < ArgumentError; end
+
       class << self
         private
 
@@ -198,11 +206,18 @@ module Metanorma
 
           weights = value.grep(Integer)
           unless weights.empty? || weights.size == value.size
-            raise ArgumentError,
+            raise ManifestError,
                   "fonts_manifest: #{value.inspect} mixes font weights and " \
                   "style names; declare nil or an array of weights"
           end
           weights.empty? ? nil : weights
+        end
+
+        # The grammar as a precondition of both legs, checked on the whole
+        # manifest before any fontist call, hence outside every rescue.
+        def validated(manifest)
+          manifest.each_value { |value| weights_of(value) }
+          manifest
         end
 
         # What fontist is asked for, family by family: a weights declaration
@@ -337,7 +352,7 @@ module Metanorma
                    else
                      {}
                    end
-        append_source_fonts(manifest, options)
+        manifest = validated(append_source_fonts(manifest, options))
         agree_to_terms, can_without_fonts, no_progress = validate_options(options)
 
         install_manifest_fonts(
@@ -367,7 +382,8 @@ module Metanorma
 
         return nil if base.empty? && !source_attributes[:fonts]
 
-        locate_manifest(append_source_fonts(base, source_attributes),
+        manifest = validated(append_source_fonts(base, source_attributes))
+        locate_manifest(manifest,
                         continue_without_fonts.nil? || continue_without_fonts)
       end
 

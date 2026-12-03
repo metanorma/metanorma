@@ -147,10 +147,30 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
 
     context "mixing weights and style names" do
       let(:weights) { [400, "Bold"] }
+      let(:refusal) { /mixes font weights and style names/ }
 
       it "is refused before any lookup" do
         expect { described_class.location_manifest(processor, {}) }
-          .to raise_error(ArgumentError, /mixes font weights and style names/)
+          .to raise_error(ArgumentError, refusal)
+      end
+
+      # Both legs rescue StandardError for fontist's own failures when the
+      # reader asked to continue without fonts (metanorma#788). The grammar is
+      # checked before them, so the refusal stays a named error there too
+      # instead of becoming a silent render without a font manifest.
+      it "is refused on the locate leg with continue_without_fonts on" do
+        expect do
+          described_class.location_manifest(processor, {},
+                                            continue_without_fonts: true)
+        end.to raise_error(described_class::ManifestError, refusal)
+      end
+
+      it "is refused on the install leg with continue_without_fonts on" do
+        expect do
+          described_class.install_fonts(
+            processor, options.merge(continue_without_fonts: true)
+          )
+        end.to raise_error(described_class::ManifestError, refusal)
       end
     end
 
