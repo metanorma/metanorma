@@ -30,10 +30,30 @@ module Metanorma
       <body> </body> </html>
     HERE
 
+    # Calls a NOKOHEAD template serves before it is retired and re-parsed.
+    # A Nokogiri document keeps every node wrapper built against it for
+    # the document's lifetime (its node cache), and noko's nodes are garbage
+    # the moment the fragment is serialised to a string — so a template
+    # shared for the whole process retained every node ever built through
+    # noko: tens of millions of slots across a collection render, the GC
+    # marking set every worker thread walked (metanorma/metanorma#748).
+    # Retiring the template drops its whole cache at once; a node still in
+    # use keeps its own document alive. Re-parsing costs ~8µs, amortised
+    # over 256 calls to under 0.1% of a 13µs noko call.
+    NOKO_TEMPLATE_CALLS = 256
+
     class << self
-      # The parsed NOKOHEAD scaffold, shared by every noko fragment.
+      # The parsed NOKOHEAD scaffold, shared by noko fragments for
+      # NOKO_TEMPLATE_CALLS calls, then re-parsed (see the constant).
+      # The counter is approximate under concurrent callers (the member
+      # render pool), which only shifts a retirement by a few calls.
       def noko_template
-        @noko_template ||= ::Nokogiri::XML.parse(NOKOHEAD)
+        if @noko_template.nil? || @noko_template_calls >= NOKO_TEMPLATE_CALLS
+          @noko_template = ::Nokogiri::XML.parse(NOKOHEAD)
+          @noko_template_calls = 0
+        end
+        @noko_template_calls += 1
+        @noko_template
       end
 
       def attr_code(attributes)
@@ -45,13 +65,14 @@ module Metanorma
       # block for processing XML document fragments as XHTML,
       # to allow for HTMLentities
       # Unescape special chars used in Asciidoctor substitution processing
-      # The template document is parsed once per process: noko runs for
-      # every inline element and block a converter emits (a metanorma
-      # plateau compile measured 73k calls), and re-parsing NOKOHEAD
-      # minted a fresh HTML-skeleton Document per call — 75k retained
-      # documents with their node caches, a top memory consumer of
-      # large compiles. Fragments off the shared document are
-      # independent trees; conversion is single-threaded.
+      # The template document is parsed once per NOKO_TEMPLATE_CALLS calls
+      # (see the constant): noko runs for every inline element and block a
+      # converter emits (a metanorma plateau compile measured 73k calls),
+      # and re-parsing NOKOHEAD per call minted a fresh HTML-skeleton
+      # Document per call — 75k retained documents with their node caches,
+      # a top memory consumer of large compiles — while never re-parsing
+      # retained every noko node in one cache (metanorma#748). Fragments
+      # off the shared document are independent trees.
       def noko(_script = "Latn", &block)
         # DocumentFragment.new without input skips the per-call parse:
         # fragment("") minted a ParseOptions and ran a parse pass on
