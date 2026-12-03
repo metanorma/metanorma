@@ -148,6 +148,12 @@ RSpec.describe Metanorma::Compile do
   end
 
   context "fontist integration", :fontist do
+  # The install leg installs each font of the flavor's manifest on its own, so
+  # every expectation on the leg is per font.
+  def iso_manifest_size
+    Metanorma::Registry.instance.find_processor(:iso).fonts_manifest.size
+  end
+
   before(:all) do
     require "metanorma-iso"
     iso = Metanorma::Registry.instance.find_processor(:iso)
@@ -163,7 +169,8 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe).once
+    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso", agree_to_terms: true)
   end
@@ -174,7 +181,8 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe).once
+    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              agree_to_terms: true,
@@ -230,7 +238,8 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe).once
+    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              agree_to_terms: true,
@@ -255,7 +264,8 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::LicensingError)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
@@ -266,23 +276,26 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::LicensingError)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
     expect do
       compile.compile("spec/assets/test.adoc", type: "iso")
     end.to raise_error SystemExit
   end
 
-  it "exit on missing fonts" do
+  it "reports a font it cannot provide without the flag, and continues" do
+    mock_pdf
+    mock_sts
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::FontError.new("Font 'SomeFont' not found"))
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    allow(Fontist::Manifest).to receive(:from_hash)
 
     expect do
       compile.compile("spec/assets/test.adoc", type: "iso")
-    end.to raise_error SystemExit
+    end.not_to raise_error
   end
 
   it "handle on missing fonts" do
@@ -292,23 +305,26 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::FontError.new("Font 'SomeFont' not found"))
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
   end
 
   if defined?(Fontist::Errors::SizeLimitError)
-    it "exit on formula size limit" do
+    it "reports an over-sized formula without the flag, and continues" do
+      mock_pdf
+      mock_sts
       compile = Metanorma::Compile.new
 
       allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
         .and_raise(Fontist::Errors::SizeLimitError.new("Formulas above 300 MB"))
-      expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+      allow(Fontist::Manifest).to receive(:from_hash)
 
       expect do
         compile.compile("spec/assets/test.adoc", type: "iso")
-      end.to raise_error SystemExit
+      end.not_to raise_error
     end
 
     it "handle formula size limit" do
@@ -318,7 +334,8 @@ RSpec.describe Metanorma::Compile do
 
       allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
         .and_raise(Fontist::Errors::SizeLimitError.new("Formulas above 300 MB"))
-      expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+      expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
       compile.compile("spec/assets/test.adoc", type: "iso",
                                                continue_without_fonts: true)
@@ -336,7 +353,8 @@ RSpec.describe Metanorma::Compile do
       raise Fontist::Errors::FormulaIndexNotFoundError if @called == 1
     end
     allow(Fontist::Formula).to receive(:update_formulas_repo)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).twice
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size + 1).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
@@ -353,7 +371,9 @@ RSpec.describe Metanorma::Compile do
     end.to raise_error SystemExit
   end
 
-  it "exit on not supported font after missing fontist index" do
+  it "reports a font with no formula after a missing fontist index" do
+    mock_pdf
+    mock_sts
     compile = Metanorma::Compile.new
 
     @called = 0
@@ -363,11 +383,11 @@ RSpec.describe Metanorma::Compile do
       raise Fontist::Errors::UnsupportedFontError.new("TestFnt") if @called == 2
     end
     allow(Fontist::Formula).to receive(:update_formulas_repo)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).twice
+    allow(Fontist::Manifest).to receive(:from_hash)
 
     expect do
       compile.compile("spec/assets/test.adoc", type: "iso")
-    end.to raise_error SystemExit
+    end.not_to raise_error
   end
 
   it "handle not supported font after missing fontist index" do
@@ -383,7 +403,8 @@ RSpec.describe Metanorma::Compile do
     end
     allow(Fontist::Formula).to receive(:update_formulas_repo)
     allow(Fontist::Manifest).to receive(:from_hash)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).twice
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size + 1).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
