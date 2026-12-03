@@ -35,6 +35,13 @@ module Metanorma
           log_font_unavailable(e.font, "could not be installed")
         rescue Fontist::Errors::FormulaIndexNotFoundError
           fontist_update_repo(manifest, agree, no_progress)
+        rescue Fontist::Errors::GeneralError => e
+          # A fontist failure that carries no font of its own, of which a
+          # download that cannot complete is the common case: left alone it
+          # used to end the build with a raw trace from inside fontist.
+          font = manifest.keys.first
+          record_failure(font, cause_of(e))
+          log_font_unavailable(font, "could not be installed")
         end
 
         # fontist 3 rejects formulas above its size limit (Fontist::Errors::
@@ -115,7 +122,9 @@ module Metanorma
         # bundle, so they are matched by name rather than referenced.
         def cause_of(error)
           name = error.class.name
-          return "its download failed: #{error.message}" if download_error?(name)
+          if download_error?(name)
+            return "its download failed: #{error.message}"
+          end
 
           static_causes.fetch(name) do
             "#{name.split('::').last}: #{error.message}"
