@@ -2,6 +2,10 @@ require "fontist"
 module Metanorma
   module Util
     class FontistHelper
+      # Fontist resolves an installed family's cuts to numeric weights from
+      # this version on; 3.0.44 raised on every call.
+      WEIGHTS_FOR_FONTIST_VERSION = Gem::Version.new("3.0.45")
+
       class << self
         private
 
@@ -177,11 +181,35 @@ module Metanorma
         # travel undetected as far as the render and stop the build there.
         def install_manifest_fonts(manifest, agree, continue, no_progress)
           manifest.each_with_object({}) do |(font, style), installed|
-            entry = { font => style }
+            entry = fontist_styles(font => style)
             response = install_fonts_safe(entry, agree, continue, no_progress)
             installed.merge!(response) if response.is_a?(Hash)
             verify_installed(entry)
           end
+        end
+
+        # The fonts_manifest grammar: a family maps to nil, its default set,
+        # or to the array of weights the flavor needs. A style name or an
+        # array of style names is what fontist reads directly and passes
+        # through untouched, so an existing declaration keeps its meaning; an
+        # array mixing weights and style names is neither and is refused.
+        def weights_of(value)
+          return nil unless value.is_a?(Array)
+
+          weights = value.grep(Integer)
+          unless weights.empty? || weights.size == value.size
+            raise ArgumentError,
+                  "fonts_manifest: #{value.inspect} mixes font weights and " \
+                  "style names; declare nil or an array of weights"
+          end
+          weights.empty? ? nil : weights
+        end
+
+        # What fontist is asked for, family by family: a weights declaration
+        # names cuts of the family's default set, and fontist reads an array
+        # as a list of style names.
+        def fontist_styles(manifest)
+          manifest.transform_values { |value| weights_of(value) ? nil : value }
         end
 
         # Fontist raises MissingFontError for any manifest font that is not
@@ -190,8 +218,9 @@ module Metanorma
         # names the cause, and the render uses the fallback the stylesheet
         # names; --no-continue-without-fonts keeps the error fatal.
         def locate_manifest(manifest, continue_without_fonts)
-          instance = Fontist::Manifest.from_hash(manifest, locations: true)
-          instance&.to_hash
+          instance = Fontist::Manifest.from_hash(fontist_styles(manifest),
+                                                 locations: true)
+          resolve_weights(instance&.to_hash, manifest)
         rescue Fontist::Errors::MissingFontError => e
           raise unless continue_without_fonts
 
@@ -209,6 +238,79 @@ module Metanorma
                    "--no-continue-without-fonts to make it fatal.",
                    :warning)
           nil
+        end
+
+        # Narrows each located family to the cuts its weights declaration
+        # asks for, every cut carrying its resolved weight for the renderer.
+        # The family is located whole as before, since fontist weighs the cuts
+        # that are on disk and the declaration selects among them. With a
+        # fontist that cannot weigh cuts, or for a family fontist weighed not
+        # at all, the manifest is handed over exactly as before.
+        def resolve_weights(located, manifest)
+          return located if located.nil? || !weights_resolution_supported?
+
+          declared = weights_declarations(manifest)
+          return located if declared.empty?
+
+          Fontist::Manifest.with_performance_optimizations do
+            located.merge(resolve_families(located, declared))
+          end
+        end
+
+        # A declared family the locate leg dropped stays dropped.
+        def resolve_families(located, declared)
+          declared.filter_map do |family, weights|
+            styles = located[family] or next
+            [family, weighted_styles(family, styles, weights)]
+          end.to_h
+        end
+
+        def weights_declarations(manifest)
+          manifest.select { |_, value| weights_of(value) }
+        end
+
+        def weighted_styles(family, styles, weights)
+          cuts = Fontist::Font.weights_for(family)
+          cut_weights = cuts.to_h { |cut| [cut[:style], cut[:weight]] }
+          if cut_weights.values.compact.empty?
+            return unweighed_styles(family, styles, weights)
+          end
+
+          weights.each_with_object({}) do |weight, kept|
+            kept.merge!(cuts_at(styles, cut_weights,
+                                nearest_weight(family, weight, cuts)))
+          end
+        end
+
+        # The located entries whose cut sits at +weight+, each carrying it.
+        def cuts_at(styles, cut_weights, weight)
+          styles.select { |style, _| cut_weights[style] == weight }
+            .transform_values { |entry| entry.merge("weight" => weight) }
+        end
+
+        # A family fontist weighed not at all: its declaration cannot select
+        # anything, so it is handed over whole as before, and said so.
+        def unweighed_styles(family, styles, weights)
+          Util.log("[fontist] '#{family}' declares weights #{weights} but " \
+                   "fontist could not weigh its installed fonts; the whole " \
+                   "family is handed over", :warning)
+          styles
+        end
+
+        # The cut serving one declared weight: the exact one, else the nearest
+        # by the CSS rule, with the substitution named.
+        def nearest_weight(family, weight, cuts)
+          nearest = FontWeights.match(cuts, weight)
+          if nearest && nearest != weight
+            Util.log("[fontist] '#{family}' has no #{weight} cut among its " \
+                     "installed fonts; the render uses its #{nearest} cut, " \
+                     "the nearest by the CSS font matching rule", :warning)
+          end
+          nearest
+        end
+
+        def weights_resolution_supported?
+          Gem::Version.new(Fontist::VERSION) >= WEIGHTS_FOR_FONTIST_VERSION
         end
       end
 
