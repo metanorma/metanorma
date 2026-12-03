@@ -45,6 +45,8 @@ module Metanorma
           fonts: flex_attr_name(node, "fonts"),
           fontlicenseagreement: flex_attr_name(node, "font-license-agreement"),
           localizenumber: flex_attr_name(node, "localize-number"),
+          number_authority: flex_attr_name(node, "number-authority"),
+          number_authority_format: flex_attr_name(node, "number-authority-format"),
           modspecidentifierbase: flex_attr_name(node,
                                                 "modspec-identifier-base"),
           sourcehighlighter: flex_attr_name(node,
