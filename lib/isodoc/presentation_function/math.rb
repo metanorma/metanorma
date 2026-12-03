@@ -4,6 +4,13 @@ require "plurimath"
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
     MATHML = { "m" => "http://www.w3.org/1998/Math/MathML" }.freeze
+    DEFAULT_LARGE_NOTATION_MIN = BigDecimal("1e-6")
+    DEFAULT_LARGE_NOTATION_MAX = BigDecimal("1e6")
+    ExplicitNumberFormatConfig = Struct.new(
+      :symbols, :locale, :authority, :authority_format, :large_notation,
+      :large_min, :large_max, :base, :has_budget, :formatter,
+      keyword_init: true,
+    )
 
     def mathml(docxml)
       docxml.xpath(ns("//stem")).each { |s| stem_dup(s) }
@@ -27,11 +34,16 @@ module IsoDoc
       node.xpath(".//m:mn", MATHML).each do |x|
         fmt = x["data-metanorma-numberformat"]
         x.delete("data-metanorma-numberformat")
-        x.children =
+        res =
           if !fmt.nil? && !fmt.empty?
             explicit_number_formatter(x, locale, fmt)
           else implicit_number_formatter(x, locale)
           end
+        if res.is_a?(String) && !res.include?("<") && !res.include?("&")
+          x.content = res
+        else
+          x.children = res
+        end
       rescue ArgumentError
       rescue StandardError, RuntimeError => e
         warn "Failure to localise MathML/mn\n#{node.parent.to_xml}\n#{e}"
@@ -47,12 +59,13 @@ module IsoDoc
     def implicit_number_formatter(num, locale)
       num.ancestors("formula").empty? or return
       ## by default, no formatting in formulas
-      fmt = { significant: num_totaldigits(num.text, 10) }.compact
+      text = num.text
+      fmt = { significant: num_totaldigits(text, 10) }.compact
       fmt = number_authority_format(fmt)
-      n = normalise_number(num.text)
+      n = normalise_number(text)
       # a format of the authority that states its precision owns it; the
       # source's fraction width must not override the named budget
-      precision = fmt.key?(:precision) || fmt.key?(:digit_count) ? nil : num_precision(num.text)
+      precision = fmt.key?(:precision) || fmt.key?(:digit_count) ? nil : num_precision(text)
       @numfmt.localized_number(n, locale:, format: fmt, precision: precision)
     end
 
@@ -61,8 +74,11 @@ module IsoDoc
     def number_authority_format(fmt)
       return fmt unless @number_authority && @number_authority_format
 
-      profile = Plurimath::Formatter::Numbers::Authorities.fetch(@number_authority)
-      profile.format(@number_authority_format).merge(fmt)
+      opts = (@number_authority_format_opts ||= {})[
+        [@number_authority, @number_authority_format]
+      ] ||= Plurimath::Formatter::Numbers::Authorities
+        .fetch(@number_authority).format(@number_authority_format).freeze
+      opts.merge(fmt)
     end
 
     # The `data-metanorma-numberformat` options metanorma types, by target
@@ -115,17 +131,75 @@ module IsoDoc
     end
 
     def explicit_number_formatter(num, locale, options)
-      ret = numberformat_type(csv_attribute_extract(options))
+      cfg = explicit_number_format_config(options, locale)
+      text = num.text
+      n = normalise_number(text)
+      symbols = cfg.symbols
+      if cfg.large_notation
+        n1 = large_notation_fmt1(text, cfg.large_notation,
+                                 cfg.large_min, cfg.large_max)
+        symbols = symbols.merge(notation: n1) if n1
+      end
+      significant = symbols[:significant]
+      significant ||= num_totaldigits(text, cfg.base) unless cfg.has_budget
+      precision = if cfg.authority_format
+                    symbols[:precision]
+                  else
+                    symbols[:precision] || num_precision(text) ||
+                      num_precision_from_significant(text, significant, cfg.base)
+                  end
+      cfg.formatter.localized_number(
+        n, precision: precision, format: symbols.merge(significant: significant)
+      )
+    end
+
+    def explicit_number_format_config(options, locale)
+      key = [options, locale, @number_authority, number_formatter_symbols]
+      (@explicit_numfmt_configs ||= {})[key] ||=
+        build_explicit_number_format_config(options, locale)
+    end
+
+    def build_explicit_number_format_config(options, locale)
+      ret = numberformat_type(csv_attribute_extract(options.dup))
       authority = ret.delete(:authority) || @number_authority
       named_format = ret.delete(:format)
       l = ret[:locale] || locale
       ret = number_authority_named_format(ret, authority, named_format)
-      precision, symbols, significant = explicit_number_formatter_cfg(
-        num, ret, authority: authority, authority_format: !named_format.nil?,
+      symbols = decoded_formatter_symbols(authority).merge(ret)
+      large_notation, large_min, large_max = extract_large_notation(symbols)
+      formatter = (@explicit_numfmts ||= {})[[l, authority]] ||=
+        Plurimath::NumberFormatter.new(l, authority: authority)
+      ExplicitNumberFormatConfig.new(
+        symbols: symbols.freeze,
+        locale: l,
+        authority: authority,
+        authority_format: !named_format.nil?,
+        large_notation: large_notation,
+        large_min: large_min,
+        large_max: large_max,
+        base: (symbols[:base] || 10).to_i,
+        has_budget: symbols.key?(:precision) || symbols.key?(:digit_count),
+        formatter: formatter,
       )
-      n = normalise_number(num.text)
-      Plurimath::NumberFormatter.new(l, authority: authority)
-        .localized_number(n, precision:, format: symbols.merge(significant:))
+    end
+
+    def decoded_formatter_symbols(authority)
+      decoder = @c || (@html_entities_decoder ||= HTMLEntities.new)
+      effective_number_formatter_symbols(authority)
+        .transform_values { |v| v.is_a?(String) ? decoder.decode(v) : v }
+    end
+
+    def extract_large_notation(symbols)
+      notation = symbols.delete(:large_notation)
+      min_str = symbols.delete(:large_notation_min)
+      max_str = symbols.delete(:large_notation_max)
+      return [nil, nil, nil] if notation.nil? || notation == "nil"
+
+      [
+        notation,
+        min_str ? BigDecimal(min_str) : DEFAULT_LARGE_NOTATION_MIN,
+        max_str ? BigDecimal(max_str) : DEFAULT_LARGE_NOTATION_MAX,
+      ]
     end
 
     # The flavor's number symbols are defaults: an authority the document
@@ -274,7 +348,11 @@ module IsoDoc
     def maths_just_numeral(node)
       mn = node.at(".//m:mn", MATHML).children.text
         .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
-      node.replace(mn)
+      if !mn.include?("<") && !mn.include?("&")
+        node.replace(Nokogiri::XML::Text.new(mn, node.document))
+      else
+        node.replace(mn)
+      end
     end
 
     def mathml1(node, locale)
