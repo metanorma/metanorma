@@ -35,7 +35,6 @@ on:
         default: 'skip'
   repository_dispatch:
     types: [ do-release ]
-    types: [ do-release ]
   # The publish leg: when the release PR (head branch release/v*) merges,
   # metanorma/ci tags the merge commit and publishes (metanorma/ci#515).
   # Ordinary PR closes are skipped inside the reusable workflow.
@@ -44,10 +43,13 @@ on:
       - closed
 
 # Least-privilege ceiling for the called rubygems-release.yml: its release job
-# needs contents:write (git tag push) and id-token:write (OIDC Trusted Publishing).
+# needs contents:write (git tag push), id-token:write (OIDC Trusted Publishing),
+# and pull-requests:write (the release-PR leg opens and auto-merges the release
+# PR — ci#515; reusable workflows are capped by the caller's permissions).
 permissions:
   contents: write
   id-token: write
+  pull-requests: write
   pull-requests: write
 
 jobs:
