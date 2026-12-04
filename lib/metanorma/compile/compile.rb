@@ -12,6 +12,11 @@ require "metanorma-taste"
 require "metanorma/plugin/lutaml"
 require_relative "writeable"
 require_relative "validator"
+# metanorma-core defines Util without this gem's members, and a flavour
+# reaches the compile legs without loading this gem's entry file: the
+# namespace file is loaded here, so FontistHelper and FontWeights are
+# registered on every path that compiles.
+require_relative "../../util"
 require_relative "compile_options"
 require "metanorma-core"
 require_relative "extract"

@@ -4,17 +4,13 @@ class Array
   alias orig_filter filter
 end
 
-# Metanorma module. Declared before the requires: metanorma-core opens the
-# Util namespace when it loads, which resolves this autoload, so
-# metanorma/util can register this gem's own Util members (FontistHelper,
-# FontWeights) the same way. Registered after the module exists, an autoload
-# is a no-op.
-module Metanorma
-  autoload :Util, "metanorma/util"
-end
-
 require "metanorma/version"
 require "metanorma-core"
+# metanorma-core ships a file at the same path, so a load-path require of
+# metanorma/util loads only whichever gem comes first on $LOAD_PATH. Loading
+# this file by relative path registers this gem's own Util members
+# (FontistHelper, FontWeights) whatever the order.
+require_relative "util"
 require "metanorma/compile/compile"
 require "metanorma/collection/collection"
 require "metanorma/collection/manifest/manifest"
