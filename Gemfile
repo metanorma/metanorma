@@ -47,8 +47,7 @@ gem "metanorma-oiml", "~> 0.1.8"
 gem "metanorma", "~> 2.5"
 gem "metanorma-plateau", "~> 1.3.9"
 gem "metanorma-taste", "~> 1.1.31"
-# TEMPORARY pin: svgmap/imagemap/columnbreak section wiring
-gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
+gem "metanorma-standoc", "~> 3.5.42"
 gem "plurimath", "~> 0.11"
 gem "pubid", "~> 2.0"
 # rhoella 0.1.x is on rubygems (0.1.2 current): the TEMPORARY git pin
