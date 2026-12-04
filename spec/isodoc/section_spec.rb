@@ -1227,8 +1227,8 @@ RSpec.describe IsoDoc do
       EXT
       entries = case_index_entries(case_index_input(ext))
       expect(entries)
-        .to eq ["Activity", "ARM EXPRESS-G", "ARM object definition",
-                "mapping specification", "activity", "term"]
+        .to eq ["activity", "term", "Activity", "ARM EXPRESS-G",
+                "ARM object definition", "mapping specification"]
     end
   end
 end
