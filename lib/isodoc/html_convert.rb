@@ -14,12 +14,20 @@ module IsoDoc
       super
     end
 
-    # Apply empty_tags even when postprocess is skipped (debug mode),
-    # so convert1's output is valid HTML5 (non-void self-closing tags
-    # expanded: <a id="_"/> -> <a id="_"></a>). Idempotent: running
-    # again in postprocess#toHTML is a no-op.
+    # Apply empty_tags even when postprocess is skipped (debug mode or direct
+    # convert1 calls), so convert1's output is valid HTML5 (non-void
+    # self-closing tags expanded: <a id="_"/> -> <a id="_"></a>). When convert
+    # runs postprocess, toHTML applies empty_tags once on the final output.
+    def convert(input_filename, file = nil, debug = false, output_filename = nil)
+      @skip_convert1_empty_tags = !debug
+      super
+    ensure
+      @skip_convert1_empty_tags = false
+    end
+
     def convert1(docxml, filename, dir)
-      empty_tags(super)
+      result = super
+      @skip_convert1_empty_tags ? result : empty_tags(result)
     end
 
     # The HTML artifact is published beside the output file and outlives
