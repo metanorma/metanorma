@@ -1,4 +1,7 @@
 require "marcel"
+# The renderer reaches FontistHelper without this gem's entry file; the
+# namespace file is loaded here so the member is registered on this path.
+require_relative "../../../util"
 
 module Metanorma
   class Collection
