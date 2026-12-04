@@ -290,10 +290,26 @@ module IsoDoc
       math = node.to_xml.gsub(/ xmlns=["'][^"']*["']/, "")
         .gsub(%r{<[^:/>]*:}, "<").gsub(%r{</[^:/>]*:}, "</")
         .gsub(%r{ data-metanorma-numberformat="[^"]*"}, "")
-      ret = Plurimath::Math.parse(math, "mathml").to_asciimath
+      # Formula numbers follow the same authority as text numbers
+      # (metanorma/isodoc#976): the AsciiMath duplicate feeds the text
+      # outputs, so an opt-in authority (or named format) typesets its
+      # numbers through a Plurimath formatter. Unset, the conversion is
+      # the raw parse as before — the default output stays byte-identical.
+      ret = if @number_authority || @number_authority_format
+              Plurimath::Math.parse(math, "mathml")
+                .to_asciimath(formatter: formula_number_formatter,
+                              authority: @number_authority,
+                              format: @number_authority_format)
+            else
+              Plurimath::Math.parse(math, "mathml").to_asciimath
+            end
       node.next = "<asciimath>#{@c.encode(ret, :basic)}</asciimath>"
     rescue StandardError => e
       warn "Failure to convert MathML to AsciiMath\n#{node.parent.to_xml}\n#{e}"
+    end
+
+    def formula_number_formatter
+      @formula_number_formatter ||= Plurimath::Formatter::Standard.new
     end
 
     def maths_just_numeral(node)
