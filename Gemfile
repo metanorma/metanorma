@@ -9,7 +9,7 @@ gemspec
 eval_gemfile("Gemfile.devel") rescue nil
 
 # standoc α line: the Document model tree
-gem "metanorma-standoc", "~> 3.5.7"
+gem "metanorma-standoc", "~> 3.5.42"
 # the released plugin line dropped the preprocessor names standoc main registers
 gem "metanorma-plugin-lutaml", github: "metanorma/metanorma-plugin-lutaml", branch: "main"
 
