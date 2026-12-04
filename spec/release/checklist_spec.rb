@@ -40,6 +40,40 @@ RSpec.describe "1.19 release checklist" do # rubocop:disable RSpec/DescribeClass
     expect(row).not_to include("bundle exec rspec")
   end
 
+  describe "struck gates" do
+    let(:struck) { checklist[/^=== Struck for 1\.19.*?(?=^Two checks)/m] }
+    let(:rows) do
+      {
+        "c2" => /^\| c2$.*?(?=^\| c3)/m,
+        "c3" => /^\| c3$.*?(?=^\| Harness)/m,
+        "Harness" => /^\| Harness \(metanorma#691\).*?(?=^\| DOCX)/m,
+        "DOCX" => /^\| DOCX round-trip.*?(?=^\| STS)/m,
+      }
+    end
+    let(:reasons) do
+      {
+        "c2" => /^\* c2: .*metanorma#798/,
+        "c3" => /^\* c3: .*metanorma#798/,
+        "DOCX" => /^\* DOCX round-trip \(metanorma#138\): .*1\.20/,
+        "Harness" => /^\* Harness \(metanorma#691\): .*release-engineering#4/m,
+      }
+    end
+
+    it "no longer says the c2, c3, Harness and DOCX rows have no command" do
+      rows.each_value do |pattern|
+        expect(checklist[pattern]).not_to include("No command on `main` yet")
+      end
+    end
+
+    it "gives a reason for each struck gate" do
+      reasons.each_value { |reason| expect(struck).to match(reason) }
+    end
+
+    it "leaves the STS row alone" do
+      expect(checklist).to include("| STS self-validation")
+    end
+  end
+
   it "has no unexplained rule reference" do
     expect(checklist).not_to match(/rule 1/i)
   end
