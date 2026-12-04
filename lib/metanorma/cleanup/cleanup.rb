@@ -266,9 +266,12 @@ module Metanorma
       def run_cleanup_pass(name, xmldoc)
         cleanup_profile? or return public_send(name, xmldoc)
 
+        # RSS is sampled before the clock starts: on platforms without
+        # /proc the sample spawns `ps`, and that cost belongs to the
+        # instrument, not to the pass being measured.
+        rss_start = current_rss_kb
         start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         gc_start = GC.stat(:time)
-        rss_start = current_rss_kb
         result = public_send(name, xmldoc)
         record_cleanup_pass(name, start, gc_start, rss_start)
         result
