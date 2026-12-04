@@ -36,9 +36,20 @@ Gates struck for 1.19 are listed under <<struck>>.
 
 | STS self-validation
 | STS output validates for ISO and OIML samples.
-| No validation command on `main` yet. `script/full_flow_check` only
-  confirms that the `sts` output is produced for iso and oiml, not that it
-  validates.
+| Run `script/full_flow_check` for iso and oiml (see below). It prints
+  `Full-flow output: <folder>` on stderr. Then validate that folder against
+  the NISO STS 1.2 Extended (MathML 3) RNG:
++
+[source,sh]
+----
+script/sts_validate --schema /path/to/NISO-STS-extended-1-mathml3.rng <folder>
+----
++
+Or set `STS_RNG` to the same path instead of passing `--schema`. Download the
+Extended RNG MathML3 v1.2 archive from
+https://www.niso-sts.org/DTDs-XSDs-RNGs-1-2.html. `jing` must be on `PATH`
+(or set `JING`). The script checks every `*.sts.xml` under the folder and
+exits non-zero on any error.
 |===
 
 [[struck]]
