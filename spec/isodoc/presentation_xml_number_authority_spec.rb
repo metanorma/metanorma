@@ -52,4 +52,26 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
     expect(described_class::NUMBERFORMAT_SYMBOL).to include(:hanging)
     expect(described_class::NUMBERFORMAT_KNOWN).to include(:authority, :format)
   end
+
+  # isodoc#976: the AsciiMath duplicate of a stem feeds the text outputs,
+  # and its formula numbers follow the same authority as text numbers.
+  # Unset, the duplicate stays the raw parse.
+  it "typesets formula numbers in the converted syntax under the authority" do
+    stem = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata><title language="en">test</title><language>en</language></bibdata>
+      <preface><p>
+      <stem type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>60007.12345</mn><mn>2</mn></mfrac></math></stem>
+      </p></preface></iso-standard>
+    INPUT
+    asciimath = lambda do |options|
+      converted(options, stem).scan(%r{<asciimath>([^<]*)</asciimath>}).flatten
+    end
+    expect(asciimath.call({})).to eq(["frac(60007.12345)(2)"])
+    expect(asciimath.call({ number_authority: "iso-80000-1" }))
+      .to eq(["frac(60 007,123 45)(2)"])
+    expect(asciimath.call({ number_authority: "iso-2533",
+                            number_authority_format: "iso-5" }))
+      .to eq(["frac(6,000 7 +4)(2,000 0 0)"])
+  end
 end
