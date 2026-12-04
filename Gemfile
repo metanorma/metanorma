@@ -17,8 +17,7 @@ gem "metanorma-mirror", github: "metanorma/metanorma-mirror", branch: "main"
 gem "metanorma-document", github: "metanorma/metanorma-document",
     branch: "main"
 gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"
-# TEMPORARY pin: svgmap/imagemap/columnbreak section wiring
-gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
+gem "metanorma-standoc", "~> 3.5.42"
 #
 # Dependency sources: released gems from rubygems.org, exactly the
 # contract downstream users get — CI and local dev must test that.
