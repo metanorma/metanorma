@@ -8,30 +8,31 @@ release step below by hand. Tracked in card #228.
 
 Each gate has the command that checks it. A gate with no command on `main`
 yet says so; do not treat it as passed until its command exists and is green.
+Gates struck for 1.19 are listed under <<struck>>.
 
 [cols="1,2,2",options="header"]
 |===
 | Gate | What it proves | Check
 
 | c2
-| Gate c2 of the 1.19 plan.
-| No command on `main` yet. Hassan to fill in.
+| Struck for 1.19.
+| Not a gate: c2 is not defined in the repository (metanorma#798).
 
 | c3
-| Gate c3 of the 1.19 plan.
-| No command on `main` yet. Hassan to fill in.
+| Struck for 1.19.
+| Not a gate: c3 is not defined in the repository (metanorma#798).
 
 | Harness (metanorma#691)
 | The new rendering path matches the legacy output for each launch flavor.
-| Parity runs as described in metanorma#691 (legacy 1.18.7 isodoc HTML against
-  metanorma-document `to-html`); the scripts live outside this repo. No
-  command on `main` yet. `spec/iala_parity_spec.rb` compares IALA with its IHO
-  base, so it is not evidence for this gate.
+| Replaced for 1.19 by the Tier-3 samples gate
+  (metanorma/release-engineering#4); the #691 parity runs (legacy 1.18.7
+  isodoc HTML against metanorma-document `to-html`) are not a 1.19 gate.
+  `spec/iala_parity_spec.rb` compares IALA with its IHO base, so it is not
+  evidence for this gate.
 
 | DOCX round-trip (metanorma#138)
-| ISO DOCX round-trips cleanly.
-| No command on `main` yet. ISO DOCX moved to 1.20, so confirm whether this
-  gate still applies to 1.19.
+| Struck for 1.19.
+| Not a gate: ISO DOCX moved to 1.20.
 
 | STS self-validation
 | STS output validates for ISO and OIML samples.
@@ -39,6 +40,18 @@ yet says so; do not treat it as passed until its command exists and is green.
   confirms that the `sts` output is produced for iso and oiml, not that it
   validates.
 |===
+
+[[struck]]
+=== Struck for 1.19
+
+These gates are not required for 1.19. They stay listed so the removal is
+visible.
+
+* c2: not defined in the repository (metanorma#798).
+* c3: not defined in the repository (metanorma#798).
+* DOCX round-trip (metanorma#138): ISO DOCX moved to 1.20.
+* Harness (metanorma#691): replaced by the Tier-3 samples gate
+  (metanorma/release-engineering#4).
 
 Two checks on `main` support the gates:
 
