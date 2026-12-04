@@ -46,8 +46,8 @@ gem "metanorma-oiml", "~> 0.1.8"
 # (lib/metanorma-m3aawg.rb); the matrix spec's render leg needs it.
 gem "metanorma", "~> 2.5"
 gem "metanorma-plateau", "~> 1.3.9"
-gem "metanorma-taste", "~> 1.1.31"
 gem "metanorma-standoc", "~> 3.5.42"
+gem "metanorma-taste", "~> 1.1.31"
 gem "plurimath", "~> 0.11"
 gem "pubid", "~> 2.0"
 # rhoella 0.1.x is on rubygems (0.1.2 current): the TEMPORARY git pin
