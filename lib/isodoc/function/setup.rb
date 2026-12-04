@@ -70,27 +70,64 @@ module IsoDoc
         @asset_store
       end
 
+      INFO_EXCLUDED_SECTIONS = %w[
+        preface sections annex bibliography colophon indexsect
+        fmt-footnote-container
+      ].freeze
+
       def info(isoxml, out)
+        meta_xml = metadata_only_xml(isoxml)
         @meta.localdir = @localdir
-        @meta.presentation isoxml, out
-        @meta.bibdata isoxml, out
-        @meta.code_css isoxml, out
-        @meta.title isoxml, out
-        @meta.subtitle isoxml, out
-        @meta.docstatus isoxml, out
-        @meta.docid isoxml, out
-        @meta.otherid isoxml, out
-        @meta.docnumeric isoxml, out
-        @meta.doctype isoxml, out
-        @meta.author isoxml, out
-        @meta.bibdate isoxml, out
-        @meta.relations isoxml, out
-        @meta.version isoxml, out
-        @meta.url isoxml, out
-        @meta.keywords isoxml, out
-        @meta.note isoxml, out
-        @meta.images isoxml, out
+        @meta.presentation meta_xml, out
+        @meta.bibdata meta_xml, out
+        @meta.code_css meta_xml, out
+        @meta.title meta_xml, out
+        @meta.subtitle meta_xml, out
+        @meta.docstatus meta_xml, out
+        @meta.docid meta_xml, out
+        @meta.otherid meta_xml, out
+        @meta.docnumeric meta_xml, out
+        @meta.doctype meta_xml, out
+        @meta.author meta_xml, out
+        @meta.bibdate meta_xml, out
+        @meta.relations meta_xml, out
+        @meta.version meta_xml, out
+        @meta.url meta_xml, out
+        @meta.keywords meta_xml, out
+        @meta.note meta_xml, out
+        @meta.images meta_xml, out
         @meta.get
+      end
+
+      private
+
+      # Build a lightweight header-only Nokogiri document for @meta lookups so
+      # descendant //bibdata/... and //metanorma-extension/... XPaths do not
+      # walk the entire document body 100+ times per compile.
+      def metadata_only_xml(isoxml)
+        return isoxml unless isoxml.is_a?(Nokogiri::XML::Document) && isoxml.root
+
+        root = isoxml.root
+        has_body = root.children.any? do |el|
+          el.element? && INFO_EXCLUDED_SECTIONS.include?(el.name)
+        end
+        return isoxml unless has_body
+
+        shell = Nokogiri::XML::Document.new
+        new_root = Nokogiri::XML::Node.new(root.name, shell)
+        root.namespace_definitions.each do |ns_def|
+          new_root.add_namespace_definition(ns_def.prefix, ns_def.href)
+        end
+        root.attributes.each { |name, attr| new_root[name] = attr.value }
+        shell.root = new_root
+        root.children.each do |el|
+          next unless el.element?
+          next if INFO_EXCLUDED_SECTIONS.include?(el.name)
+
+          new_root.add_child(el.dup(1))
+        end
+        shell.root.default_namespace = root.namespace.href if root.namespace
+        shell
       end
     end
   end

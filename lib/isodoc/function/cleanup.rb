@@ -90,16 +90,20 @@ module IsoDoc
 
       def symbols_cleanup(docxml); end
 
+      VOID_ELEMENTS = %w[area base br col embed hr img input link meta
+                         source track wbr wrapblock]
+        .each_with_object({}) { |e, h| h[e] = true }.freeze
+
       # Atomic group (?>...) prevents catastrophic backtracking across `>`
       # characters. Quoted alternatives listed first so `/` inside
       # attribute values (e.g. URLs in href="...") is consumed as part
       # of the quoted string, not rejected by [^>/].
       # Includes Word HTML tags
       def empty_tags(html)
-        void_elements = %w[area base br col embed hr img input link meta
-                           source track wbr wrapblock]
+        return html unless html.include?("/>")
+
         html.gsub(%r{<([\w:.-]+)((?>"[^"]*"|'[^']*'|[^>/])*)\s*/>}) do
-          if void_elements.include?($1)
+          if VOID_ELEMENTS[$1]
             $&
           else
             "<#{$1}#{$2}></#{$1}>"

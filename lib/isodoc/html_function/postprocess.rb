@@ -7,16 +7,17 @@ module IsoDoc
   module HtmlFunction
     module Html
       def postprocess(result, filename, _dir)
-        result = from_xhtml(cleanup(to_xhtml(textcleanup(result))))
-        result = toHTML(result, filename)
+        doc = cleanup(to_xhtml(textcleanup(result)))
+        result = toHTML(doc, filename)
         @files_to_delete.each { |f| FileUtils.rm_rf f }
         result
       end
 
       def toHTML(result, filename)
-        result = from_xhtml(html_cleanup(to_xhtml(result)))
-        result = from_xhtml(move_images(resize_images(to_xhtml(result)),
-                                        File.dirname(filename)))
+        doc = result.is_a?(Nokogiri::XML::Node) ? result : to_xhtml(result)
+        doc = html_cleanup(doc)
+        doc = move_images(resize_images(doc), File.dirname(filename))
+        result = from_xhtml(doc)
         result = html5(empty_tags(script_cdata(inject_script(result))))
         # Unescape &#x26; to & in href attributes after all Nokogiri processing
         result = unescape_amp_in_hrefs(result)
