@@ -32,10 +32,21 @@ module IsoDoc
         Metanorma::Utils::noko_html(&)
       end
 
+      # Entity-decode attribute values. Values without "&" cannot carry an
+      # entity, so they are returned as they are: this runs once per table
+      # cell and paragraph, and the decoder plus a new Hash per call were a
+      # measurable share of math-heavy documents' HTML build.
       def attr_code(attributes)
-        attributes.compact.transform_values do |v|
-          v.is_a?(String) ? HTMLEntities.new.decode(v) : v
+        ret = attributes.compact
+        return ret unless ret.values.any? { |v| v.is_a?(String) && v.include?("&") }
+
+        ret.transform_values! do |v|
+          v.is_a?(String) && v.include?("&") ? html_entities.decode(v) : v
         end
+      end
+
+      def html_entities
+        @c || (@html_entities_decoder ||= HTMLEntities.new)
       end
 
       # metanorma/metanorma-standoc#1197: render an author's custom @class
