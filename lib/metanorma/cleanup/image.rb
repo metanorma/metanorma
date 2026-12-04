@@ -5,6 +5,7 @@ module Metanorma
   module Standoc
     module Image
       def svgmap_cleanup(xmldoc)
+        xmldoc.at("//svgmap") or return xmldoc
         svgmap_moveattrs(xmldoc)
         svgmap_populate(xmldoc)
         processed = Vectory::SvgMapping.new(xmldoc, @localdir).call.to_xml
