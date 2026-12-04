@@ -1,0 +1,71 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "open3"
+require "optparse"
+
+module StsValidate
+  MISSING_SCHEMA = "missing schema: set --schema or STS_RNG"
+
+  def self.run?(args)
+    schema = ENV.fetch("STS_RNG", nil)
+    parser = option_parser { |path| schema = path }
+    directories = parser.parse(args)
+    abort parser.to_s if directories.empty?
+
+    puts "File | Result | First error"
+    directories.map { |directory| check?(directory, schema) }.all?
+  rescue OptionParser::ParseError => e
+    abort "#{e.message}\n#{parser}"
+  end
+
+  def self.option_parser(&set_schema)
+    OptionParser.new do |options|
+      options.banner = <<~USAGE
+        Usage: sts_validate [--schema PATH] OUTPUT_DIR [OUTPUT_DIR ...]
+        Validates against NISO STS 1.2 Extended (MathML 3) RNG.
+        Extract the Extended RNG MathML3 v1.2 archive from
+        https://www.niso-sts.org/DTDs-XSDs-RNGs-1-2.html and pass
+        NISO-STS-extended-1-mathml3.rng via --schema or STS_RNG.
+        Set JING to override the jing executable on PATH.
+      USAGE
+      options.on("--schema PATH", &set_schema)
+    end
+  end
+
+  def self.check?(directory, schema)
+    files = Dir.glob("**/*.sts.xml", base: directory)
+      .map { |file| File.join(directory, file) }.select { |f| File.file?(f) }
+    return report?(directory, "no .sts.xml files found") if files.empty?
+
+    files.map { |file| report?(file, validate(file, schema)) }.all?
+  end
+
+  def self.validate(file, schema)
+    return MISSING_SCHEMA unless File.file?(schema.to_s)
+
+    jing = ENV.fetch("JING", "jing")
+    log, status = Open3.capture2e(jing, File.expand_path(schema),
+                                  File.expand_path(file))
+    first_error(log) || "jing #{status}" unless status.success?
+  rescue Errno::ENOENT
+    "jing not found: #{jing}"
+  rescue SystemCallError => e
+    e.message
+  end
+
+  def self.first_error(log)
+    lines = log.lines.map(&:strip).reject(&:empty?)
+    lines.find { |line| line.match?(/(?:\A|:\s+)(?:fatal )?error:/i) } ||
+      lines.first
+  end
+
+  def self.report?(file, error)
+    cells = [file, error ? "FAIL" : "PASS", error.to_s]
+    puts cells.map { |cell| cell.gsub(/[\r\n]/, " ").gsub("|", "&#124;") }
+      .join(" | ").rstrip
+    error.nil?
+  end
+end
+
+exit StsValidate.run?(ARGV) if $PROGRAM_NAME == __FILE__
