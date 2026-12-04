@@ -233,6 +233,7 @@ module Metanorma
            referenceTo docidentifier docnumber prefix initial addition forename
            title draft secretariat title-main title-intro title-part
            verbal-definition non-verbal-representation}.freeze
+      TEXT_ELEMS_SET = TEXT_ELEMS.each_with_object({}) { |e, h| h[e] = true }.freeze
 
       # it seems Nokogiri::XML is treating the content of <script> as cdata,
       # because of its use in HTML. Bad Nokogiri. Undoing that, since we use
@@ -242,15 +243,17 @@ module Metanorma
       end
 
       def empty_element_cleanup(xmldoc)
-        xmldoc.xpath("//#{TEXT_ELEMS.join(' | //')}").each do |x|
-          x.name == "name" && x.parent.name == "expression" and next
-          x.children.empty? and x.remove
+        xmldoc.xpath("//*[not(node())]").each do |x|
+          next unless TEXT_ELEMS_SET[x.name]
+          next if x.name == "name" && x.parent&.name == "expression"
+
+          x.remove
         end
       end
 
       def element_name_cleanup(xmldoc)
         i = 0
-        xmldoc.traverse do |n|
+        xmldoc.xpath("//*[contains(local-name(), '_')]").each do |n|
           Metanorma::Utils::GcBudget.gc_when_bloated! if ((i += 1) % 1000).zero?
           n.name = n.name.tr("_", "-")
         end

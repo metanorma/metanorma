@@ -160,6 +160,7 @@ module Metanorma
 
       # overwrite xmldoc, so must assign result to xmldoc
       def passthrough_metanorma_cleanup(doc)
+        doc.at("//passthrough[@formats = 'metanorma']") or return
         ret = to_xml(doc)
           .gsub(%r{<passthrough formats="metanorma">([^<]*)</passthrough>}) do
             encoded = $1

@@ -60,11 +60,35 @@ module Metanorma
         @isodoc
       end
 
+      METADATA_SHELL_EXCLUDED = %w[
+        preface sections annex bibliography colophon indexsect
+      ].freeze
+
       def isodoc_bibdata_parse(xmldoc)
-        # initialise @isodoc.xrefs, for @isodoc.xrefs.info
-        x = dup_with_namespace(xmldoc.root)
-        xml = Nokogiri::XML(x.to_xml)
+        # initialise @isodoc.xrefs, for @isodoc.xrefs.info without
+        # deep-copying, serializing, and re-parsing the whole body tree.
+        xml = Nokogiri::XML(metadata_shell_xml(xmldoc))
         @isodoc.bibdata(xml) # do i18n
+      end
+
+      def metadata_shell_xml(xmldoc)
+        root = xmldoc.root
+        ns = @conv.xml_namespace ||
+          (root.is_a?(Nokogiri::XML::Node) ? root.namespace&.href : nil)
+        has_xmlns = false
+        attrs = root.attributes.map do |entry|
+          name, val = entry.is_a?(Array) ? [entry[0], entry[1].value] : [entry.name, entry.value]
+          has_xmlns = true if name == "xmlns"
+          %( #{name}=#{val.encode(xml: :attr)})
+        end.join
+        ns_attr = ns && !has_xmlns ? %( xmlns=#{ns.encode(xml: :attr)}) : ""
+        children = root.children.filter_map do |el|
+          next unless el.element?
+          next if METADATA_SHELL_EXCLUDED.include?(el.name)
+
+          el.to_xml
+        end.join
+        "<#{root.name}#{ns_attr}#{attrs}>#{children}</#{root.name}>"
       end
 
       def unwrap_boilerplate_clauses(xmldoc, xpath)
