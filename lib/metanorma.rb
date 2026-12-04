@@ -10,7 +10,7 @@ require "metanorma-core"
 # metanorma/util loads only whichever gem comes first on $LOAD_PATH. Loading
 # this file by relative path registers this gem's own Util members
 # (FontistHelper, FontWeights) whatever the order.
-require_relative "util"
+require_relative "metanorma/util"
 require "metanorma/compile/compile"
 require "metanorma/collection/collection"
 require "metanorma/collection/manifest/manifest"
