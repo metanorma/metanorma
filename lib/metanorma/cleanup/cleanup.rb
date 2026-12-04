@@ -134,84 +134,96 @@ module Metanorma
       include TermsDesignations
       include Metadata
 
+      # The cleanup suite, in application order. Passes are whole-document
+      # mutators; several run more than once by design
+      # (element_name_cleanup, xref_cleanup). The "feeds:" notes record
+      # which later passes consume a pass's output, so a reorder can be
+      # reasoned about. This table is also the profile's spine: with
+      # METANORMA_CLEANUP_PROFILE set, every entry is timed (wall, GC,
+      # RSS) so the suite can be measured pass by pass instead of as one
+      # opaque block.
+      CLEANUP_PASSES = [
+        :element_name_cleanup,
+        :source_include_cleanup, # feeds: misccontainer_cleanup
+        :passthrough_cleanup, # feeds: smartquotes_cleanup
+        :annotation_cleanup,
+        :unnumbered_blocks_cleanup,
+        :termdocsource_cleanup, # feeds: metadata_cleanup
+        :metadata_cleanup, # feeds: boilerplate_cleanup, bibdata_cleanup,
+        # docidentifier_cleanup
+        :misccontainer_cleanup,
+        :sections_cleanup, # feeds: obligations_cleanup, toc_cleanup,
+        # floatingtitle_cleanup
+        :obligations_cleanup,
+        :index_cleanup,
+        :key_cleanup, # feeds: table_cleanup, figure_cleanup, formula_cleanup
+        :table_cleanup, # feeds: blocksource_cleanup
+        :formula_cleanup,
+        :form_cleanup,
+        :sourcecode_cleanup, # feeds: callout_cleanup
+        :figure_cleanup,
+        :blocksource_cleanup,
+        :requirement_cleanup, # feeds: xref_cleanup
+        :element_name_cleanup,
+        :ref_cleanup, # feeds: bibitem_cleanup
+        :note_cleanup,
+        :clausebefore_cleanup, # feeds: floatingtitle_cleanup
+        :floatingtitle_cleanup,
+        :bibitem_cleanup, # feeds: normref_cleanup, biblio_cleanup,
+        # reference_names, bpart_cleanup, attachment_cleanup
+        :normref_cleanup,
+        :biblio_cleanup,
+        :reference_names,
+        :terms_terms_cleanup, # feeds: boilerplate_cleanup
+        :asciimath_cleanup, # feeds: mathml_cleanup, termdef_cleanup,
+        # symbols_cleanup
+        :symbols_cleanup, # feeds: termdef_cleanup
+        :xref_cleanup, # feeds: concept_cleanup, origin_cleanup
+        :concept_cleanup, # feeds: related_cleanup, termdef_cleanup
+        :related_cleanup, # feeds: termdef_cleanup
+        :origin_cleanup, # feeds: termdef_cleanup
+        :bookmark_cleanup,
+        :termdef_cleanup, # feeds: relaton_iev_cleanup, term_index_cleanup
+        :relaton_iev_cleanup,
+        :relaton_log_cleanup,
+        :element_name_cleanup,
+        :term_index_relocate, # feeds: term_index_cleanup
+        :term_index_cleanup,
+        :bpart_cleanup,
+        :quotesource_cleanup,
+        :callout_cleanup,
+        :footnote_cleanup,
+        :ol_cleanup,
+        :mathml_cleanup,
+        :script_cleanup,
+        :docidentifier_cleanup, # feeds: bibdata_cleanup
+        :ext_contributor_cleanup, # feeds: bibdata_cleanup
+        :ext_dochistory_cleanup, # feeds: bibdata_cleanup
+        :bibdata_cleanup, # feeds: boilerplate_cleanup
+        :boilerplate_cleanup, # feeds: xref_cleanup for new <<>>,
+        # pres_metadata_cleanup
+        :pres_metadata_cleanup,
+        :xref_cleanup,
+        :svgmap_cleanup, # feeds: img_cleanup
+        :review_cleanup,
+        :toc_cleanup,
+        :smartquotes_cleanup,
+        :linebreak_cleanup,
+        :variant_cleanup,
+        :para_cleanup,
+        :source_id_cleanup,
+        :empty_element_cleanup,
+        :img_cleanup,
+        :anchor_cleanup,
+        :link_cleanup,
+        :passthrough_metanorma_cleanup,
+        :metadata_cleanup_final,
+      ].freeze
+
       def cleanup(xmldoc)
         @doctype = xmldoc.at("//bibdata/ext/doctype")&.text
-        element_name_cleanup(xmldoc)
-        source_include_cleanup(xmldoc) # feeds: misccontainer_cleanup
-        passthrough_cleanup(xmldoc) # feeds: smartquotes_cleanup
-        annotation_cleanup(xmldoc)
-        unnumbered_blocks_cleanup(xmldoc)
-        termdocsource_cleanup(xmldoc) # feeds: metadata_cleanup
-        metadata_cleanup(xmldoc) # feeds: boilerplate_cleanup, bibdata_cleanup,
-        # docidentifier_cleanup
-        misccontainer_cleanup(xmldoc)
-        sections_cleanup(xmldoc) # feeds: obligations_cleanup, toc_cleanup,
-        # floatingtitle_cleanup
-        obligations_cleanup(xmldoc)
-        index_cleanup(xmldoc)
-        key_cleanup(xmldoc) # feeds: table_cleanup, figure_cleanup,
-        # formula_cleanup
-        table_cleanup(xmldoc) # feeds: blocksource_cleanup
-        formula_cleanup(xmldoc)
-        form_cleanup(xmldoc)
-        sourcecode_cleanup(xmldoc) # feeds: callout_cleanup
-        figure_cleanup(xmldoc)
-        blocksource_cleanup(xmldoc)
-        requirement_cleanup(xmldoc) # feeds: xref_cleanup
-        element_name_cleanup(xmldoc)
-        ref_cleanup(xmldoc) # feeds: bibitem_cleanup
-        note_cleanup(xmldoc)
-        clausebefore_cleanup(xmldoc) # feeeds: floatingtitle_cleanup
-        floatingtitle_cleanup(xmldoc)
-        bibitem_cleanup(xmldoc) # feeds: normref_cleanup, biblio_cleanup,
-        # reference_names, bpart_cleanup, attachment_cleanup
-        normref_cleanup(xmldoc)
-        biblio_cleanup(xmldoc)
-        reference_names(xmldoc)
-        terms_terms_cleanup(xmldoc) # feeds: boilerplate_cleanup
-        asciimath_cleanup(xmldoc) # feeds: mathml_cleanup, termdef_cleanup,
-        # symbols_cleanup
-        symbols_cleanup(xmldoc) # feeds: termdef_cleanup
-        xref_cleanup(xmldoc) # feeds: concept_cleanup, origin_cleanup
-        concept_cleanup(xmldoc) # feeds: related_cleanup, termdef_cleanup
-        related_cleanup(xmldoc) # feeds: termdef_cleanup
-        origin_cleanup(xmldoc) # feeds: termdef_cleanup
-        bookmark_cleanup(xmldoc)
-        termdef_cleanup(xmldoc) # feeds: relaton_iev_cleanup, term_index_cleanup
-        relaton_iev_cleanup(xmldoc)
-        relaton_log_cleanup(xmldoc)
-        element_name_cleanup(xmldoc)
-        term_index_relocate(xmldoc) # feeds: term_index_cleanup
-        term_index_cleanup(xmldoc)
-        bpart_cleanup(xmldoc)
-        quotesource_cleanup(xmldoc)
-        callout_cleanup(xmldoc)
-        footnote_cleanup(xmldoc)
-        ol_cleanup(xmldoc)
-        mathml_cleanup(xmldoc)
-        script_cleanup(xmldoc)
-        docidentifier_cleanup(xmldoc) # feeds: bibdata_cleanup
-        ext_contributor_cleanup(xmldoc) # feeds: bibdata_cleanup
-        ext_dochistory_cleanup(xmldoc) # feeds: bibdata_cleanup
-        bibdata_cleanup(xmldoc) # feeds: boilerplate_cleanup
-        boilerplate_cleanup(xmldoc) # feeds: xref_cleanup for new <<>>
-        # introduced, pres_metadata_cleanup
-        pres_metadata_cleanup(xmldoc)
-        xref_cleanup(xmldoc)
-        svgmap_cleanup(xmldoc) # feeds: img_cleanup
-        review_cleanup(xmldoc)
-        toc_cleanup(xmldoc)
-        smartquotes_cleanup(xmldoc)
-        linebreak_cleanup(xmldoc)
-        variant_cleanup(xmldoc)
-        para_cleanup(xmldoc)
-        source_id_cleanup(xmldoc)
-        empty_element_cleanup(xmldoc)
-        img_cleanup(xmldoc)
-        anchor_cleanup(xmldoc)
-        link_cleanup(xmldoc)
-        passthrough_metanorma_cleanup(xmldoc)
-        metadata_cleanup_final(xmldoc)
+        CLEANUP_PASSES.each { |name| run_cleanup_pass(name, xmldoc) }
+        dump_cleanup_profile if cleanup_profile?
         xmldoc
       end
 
@@ -241,6 +253,60 @@ module Metanorma
         xmldoc.traverse do |n|
           Metanorma::Utils::GcBudget.gc_when_bloated! if ((i += 1) % 1000).zero?
           n.name = n.name.tr("_", "-")
+        end
+      end
+
+      private
+
+      # Opt-in per-pass statistics (METANORMA_CLEANUP_PROFILE=1): wall,
+      # GC time, and RSS delta for every entry in CLEANUP_PASSES, plus a
+      # summary of the heaviest passes. Each pass is a whole-document
+      # mutation, so this is the data needed to decide what to merge,
+      # skip, or rewrite.
+      def run_cleanup_pass(name, xmldoc)
+        cleanup_profile? or return public_send(name, xmldoc)
+
+        start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        gc_start = GC.stat(:time)
+        rss_start = current_rss_kb
+        result = public_send(name, xmldoc)
+        record_cleanup_pass(name, start, gc_start, rss_start)
+        result
+      end
+
+      def record_cleanup_pass(name, start, gc_start, rss_start)
+        wall = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000
+        gc_used = GC.stat(:time) - gc_start
+        rss_used = (current_rss_kb - rss_start) / 1024.0
+        @cleanup_profile << [name, wall, gc_used, rss_used]
+        warn format("[cleanup-profile] %-34s %9.2fms gc=%9.2fms rss=%+7.1fMB",
+                    name, wall, gc_used, rss_used)
+      end
+
+      def dump_cleanup_profile
+        warn format("[cleanup-profile] total=%.1fms gc=%.1fms passes=%d",
+                    @cleanup_profile.sum { |entry| entry[1] },
+                    @cleanup_profile.sum { |entry| entry[2] },
+                    @cleanup_profile.size)
+        @cleanup_profile.sort_by { |entry| -entry[1] }.first(10).each do |name, wall, gc_used, rss|
+          warn format("[cleanup-profile]   top %-30s %9.2fms gc=%9.2fms rss=%+7.1fMB",
+                      name, wall, gc_used, rss)
+        end
+      end
+
+      def cleanup_profile?
+        return @cleanup_profile_enabled unless @cleanup_profile_enabled.nil?
+
+        @cleanup_profile_enabled = !ENV["METANORMA_CLEANUP_PROFILE"].to_s.empty?
+        @cleanup_profile = [] if @cleanup_profile_enabled
+        @cleanup_profile_enabled
+      end
+
+      def current_rss_kb
+        if File.exist?("/proc/self/status")
+          File.read("/proc/self/status")[/VmRSS:\s+(\d+)/, 1].to_i
+        else
+          `ps -o rss= -p #{Process.pid}`.to_i
         end
       end
     end
