@@ -89,7 +89,7 @@ module IsoDoc
       end
 
       def stem_parse(node, out)
-        ret = node.at(ns("./semx[@element = 'stem']")) || node
+        ret = stem_content_node(node)
         ooml, text_only = stem_parse1(ret, node["type"])
         klass = text_only ? {} : { class: "stem" }
         out.span(**klass) do |span|
@@ -97,12 +97,24 @@ module IsoDoc
         end
       end
 
+      # The presentation layer wraps the stem's content in a
+      # semx[@element = 'stem'] child; the stem itself otherwise. This is
+      # the first element child in practice, so a direct scan replaces the
+      # per-stem namespaced XPath (one evaluation per stem, and a
+      # math-heavy table document carries one stem per cell).
+      def stem_content_node(node)
+        c = node.element_children.find do |e|
+          e.name == "semx" && e["element"] == "stem"
+        end
+        c || node
+      end
+
       def stem_parse1(ret, type)
         case type
         when "AsciiMath" then asciimath_parse(ret)
         when "MathML" then mathml_parse(ret)
         when "LaTeX" then latexmath_parse(ret)
-        else [HTMLEntities.new.encode(ret.text),
+        else [html_entities.encode(ret.text),
               /^[[0-9,.+-]]*$/.match?(ret.text)]
         end
       end
@@ -110,21 +122,26 @@ module IsoDoc
       MATHML = { "m" => "http://www.w3.org/1998/Math/MathML" }.freeze
 
       def mathml_parse(node)
-        # node.xpath("./m:math", MATHML).map(&:to_xml).join
-        node.xpath(ns("./asciimath | ./latexmath")).each(&:remove)
-        node.xpath(ns("./br")).each { |e| e.namespace = nil }
+        # Direct child scan: the two namespaced XPaths this replaces ran
+        # once per stem and matched nothing on the common MathML-only stem.
+        node.element_children.each do |e|
+          case e.name
+          when "asciimath", "latexmath" then e.remove
+          when "br" then e.namespace = nil
+          end
+        end
         [node.children, node.elements.empty?]
       end
 
       def asciimath_parse(node)
         a = node.at(ns("./asciimath"))&.text || node.text
-        ["#{@openmathdelim}#{HTMLEntities.new.encode(a)}" \
+        ["#{@openmathdelim}#{html_entities.encode(a)}" \
          "#{@closemathdelim}", /^[[0-9,.+-]]*$/.match?(a)]
       end
 
       def latexmath_parse(node)
         a = node.at(ns("./latexmath"))&.text || node.text
-        [HTMLEntities.new.encode(a), /^[[0-9,.+-]]*$/.match?(a)]
+        [html_entities.encode(a), /^[[0-9,.+-]]*$/.match?(a)]
       end
 
       def image_attrs(node)
