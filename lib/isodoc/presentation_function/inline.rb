@@ -166,8 +166,14 @@ module IsoDoc
     def custom_charset(docxml)
       charsets = extract_custom_charsets(docxml)
       docxml.xpath(ns("//span[@custom-charset]")).each do |s|
+        # An unmapped charset leaves the span in the document's default font;
+        # emitting an empty font-family declaration there produces FO that FOP
+        # rejects with "font-triplet without name".
+        font = charsets[s["custom-charset"]]
+        next if font.nil? || font.empty?
+
         s["style"] ||= ""
-        s["style"] += ";font-family:#{charsets[s['custom-charset']]}"
+        s["style"] += ";font-family:#{font}"
       end
     end
 
