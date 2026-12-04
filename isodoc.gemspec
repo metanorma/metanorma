@@ -40,7 +40,11 @@ Gem::Specification.new do |spec|
   # 0.12.5 carries the Math-side option surface (plurimath#664/#665):
   # the stem writers take formatter/authority/format, which the
   # AsciiMath duplicate of each stem passes (metanorma/isodoc#976).
-  spec.add_dependency "plurimath", "~> 0.12.5"
+  # 0.12.6 declares the ISO 80000-1 English profile as the named
+  # format en (plurimath#669), which the taste config documents
+  # (metanorma/metanorma-taste#371): without it an opt-in raises
+  # unknown number format.
+  spec.add_dependency "plurimath", "~> 0.12.6"
   # spec.add_dependency "isodoc-i18n", "~> 1.5" # already in mn-requirements
   spec.add_dependency "relaton", "~> 3.1.1"
   # std_docid_semantic parses through the pubid monogem's flavor
