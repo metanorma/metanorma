@@ -52,9 +52,12 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mn-requirements", "~> 0.5.0"
   # rhoella-cldr is the sealed CLDR data package rhoella reads; both are
   # declared because the spellout paths address the package directly
-  # (CLDR library retirement, metanorma/isodoc#949)
-  spec.add_dependency "rhoella", "~> 0.1"
-  spec.add_dependency "rhoella-cldr", "~> 0.1"
+  # (CLDR library retirement, metanorma/isodoc#949). The floors are the
+  # locale-tailored collation: index sorting passes the document
+  # language to Rhoella::Collation.compare (metanorma/isodoc#975) and
+  # reads the per-locale tailorings rhoella-cldr carries.
+  spec.add_dependency "rhoella", "~> 0.3.0"
+  spec.add_dependency "rhoella-cldr", "~> 0.2.4"
   spec.add_dependency "roman-numerals"
   spec.add_dependency "rouge", "~> 5.0"
   # lib/isodoc/css.rb requires sassc-embedded (SassC::Engine) at

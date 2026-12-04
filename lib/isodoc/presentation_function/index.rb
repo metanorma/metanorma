@@ -1,3 +1,5 @@
+require "rhoella"
+
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
     def strip_index(docxml)
@@ -22,7 +24,7 @@ module IsoDoc
 
     def index1(docxml, indexsect, index)
       c = indexsect.add_child("<ul></ul>").first
-      index.keys.sort.each do |k|
+      collation_sorted(index.keys).each do |k|
         words = index_sort_buckets(index[k].keys)
         index_sorted_keys(words.keys).each do |w|
           words[w].each { |w1| c.add_child index_entries(w1, index[k]) }
@@ -31,14 +33,22 @@ module IsoDoc
       index1_cleanup(docxml)
     end
 
-    # Ordering semantics changed with the CLDR library retirement (owner
-    # directive 2026-11-30, documented in rhoella/rhoella#24 §5 and
-    # metanorma/isodoc#949): entries sort by their NFD-normalized form,
-    # tie-broken by the raw string. Deterministic, normalization-stable,
-    # stdlib-only; approximates the CLDR primary strength for accented
-    # Latin. CLDR tailoring can be revisited later as packaged data.
+    # Locale-tailored ordering (CLDR 49 via rhoella, isodoc#975): index
+    # entries sort under the document language's own collation — sv
+    # places å/ä/ö after z, da places æ/ø/å after z, de keeps umlauts
+    # adjacent to their base letter, and so on per CLDR tailoring.
+    # Equal weights tie-break on the raw string so the order stays
+    # deterministic for distinct entries with the same weight (the
+    # case-insensitive bucketing below relies on that).
+    def collation_sorted(strings)
+      strings.sort do |a, b|
+        c = Rhoella::Collation.compare(sortable(a), sortable(b), locale: @lang)
+        c.zero? ? (a <=> b) : c
+      end
+    end
+
     def index_sorted_keys(keys)
-      keys.sort_by { |w| [w.unicode_normalize(:nfd), w] }
+      collation_sorted(keys)
     end
 
     # Sorting is case-insensitive, so entries differing only in case (or
@@ -48,7 +58,7 @@ module IsoDoc
     def index_sort_buckets(keys)
       keys.compact.each_with_object({}) do |w, v|
         (v[sortable(w).downcase] ||= []) << w
-      end.transform_values(&:sort)
+      end.transform_values { |group| collation_sorted(group) }
     end
 
     def index1_cleanup(docxml)
@@ -131,13 +141,11 @@ module IsoDoc
       index = extract_indexsee(index, also, :also)
       @index_fold_case and index_fold_case(index)
       index.keys.sort.each_with_object({}) do |k, v|
-        # Index-term bucket key: the first letter, upcased and
-        # NFD-decomposed so accented letters fold onto their base letter
-        # ("É" and "E" share a bucket). Replaces the CLDR transliterate
-        # monkey patch retired with the CLDR library retirement
-        # (rhoella/rhoella#24 §5, metanorma/isodoc#949);
-        # letters that do not decompose to ASCII keep their own bucket.
-        letter = sortable(k)[0].upcase.unicode_normalize(:nfd)[0]
+        # Index-term bucket: the first letter, upcased, kept UNFOLDED —
+        # the locale's own collation orders the buckets (isodoc#975), so
+        # a letter the locale orders apart from its base (sv å/ä/ö after
+        # z) stays its own bucket instead of being merged away.
+        letter = sortable(k)[0].upcase
         v[letter] ||= {}
         v[letter][k] = index[k]
       end
