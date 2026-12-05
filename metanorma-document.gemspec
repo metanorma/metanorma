@@ -43,7 +43,7 @@ Gem::Specification.new do |spec|
   # metanorma/mirror in lib/metanorma/document.rb (metanorma-document#129).
   spec.add_dependency "base64"
   spec.add_dependency "isodoc-i18n", "~> 1.5"
-  spec.add_dependency "liquid", ">= 5.4"
+  spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml-model", "~> 0.8.164"
   spec.add_dependency "metanorma-core"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
