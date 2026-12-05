@@ -9,6 +9,24 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
   let(:processor) { Struct.new(:fonts_manifest).new(nil) }
   let(:source_attributes) { { fonts: missing_font } }
 
+  # Real fontist against a family the suite installs as compile_spec does for
+  # the ISO manifest. Fira Code resolves to Bold at 700 and Regular at 400
+  # whichever formula fontist's picker takes on a platform or cache (the
+  # corpus ships a Google formula with those two files, and the tonsky one
+  # beside it), so a declared weight selects among cuts that are there in
+  # every install; 800 is a cut no variant of the family ships.
+  let(:family) { "Fira Code" }
+
+  def weights_of(manifest)
+    manifest[family].transform_values { |entry| entry["weight"] }
+  end
+
+  before(:all) do
+    Fontist::Manifest.from_hash({ "Fira Code" => nil }).install(
+      confirmation: "yes", no_progress: true,
+    )
+  end
+
   describe ".location_manifest" do
     it "drops the missing font from the manifest, and names the cause" do
       manifest = nil
@@ -60,26 +78,9 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
     end
   end
 
-  # Real fontist against a family the suite installs as compile_spec does for
-  # the ISO manifest. Fira Code resolves to Bold at 700 and Regular at 400
-  # whichever formula fontist's picker takes on a platform or cache (the
-  # corpus ships a Google formula with those two files, and the tonsky one
-  # beside it), so a declared weight selects among cuts that are there in
-  # every install; 800 is a cut no variant of the family ships.
   describe "a weights declaration" do
-    let(:family) { "Fira Code" }
     let(:processor) { Struct.new(:fonts_manifest).new({ family => weights }) }
     let(:options) { { install_fonts: true, agree_to_terms: true } }
-
-    def weights_of(manifest)
-      manifest[family].transform_values { |entry| entry["weight"] }
-    end
-
-    before(:all) do
-      Fontist::Manifest.from_hash({ "Fira Code" => nil }).install(
-        confirmation: "yes", no_progress: true,
-      )
-    end
 
     context "naming a cut the family ships" do
       let(:weights) { [700] }
@@ -184,6 +185,101 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
 
         expect(manifest[family].keys).to include("Bold", "Regular")
         expect(weights_of(manifest).values).to all(be_nil)
+      end
+    end
+  end
+
+  describe "a taste's fonts-manifest" do
+    let(:taste) { :widget }
+
+    before do
+      allow(Metanorma::TasteRegister).to receive(:fonts_manifest)
+        .with(taste).and_return({ family => [700] })
+    end
+
+    it "locates the taste's family at the weights it declares" do
+      manifest = described_class.location_manifest(processor, {}, taste: taste)
+
+      expect(weights_of(manifest)).to eq("Bold" => 700)
+    end
+
+    it "wins over the flavor's entry for a family both declare" do
+      both = Struct.new(:fonts_manifest).new({ family => nil })
+      manifest = described_class.location_manifest(both, {}, taste: taste)
+
+      expect(weights_of(manifest)).to eq("Bold" => 700)
+    end
+
+    it "is read from the taste the compile carries when none is named" do
+      manifest = described_class.location_manifest(processor,
+                                                   { supplied_type: taste })
+
+      expect(weights_of(manifest)).to eq("Bold" => 700)
+    end
+
+    it "counts as custom fonts for a flavor that declares none" do
+      custom = described_class.has_custom_fonts?(
+        processor, { install_fonts: true }, {}, taste: taste
+      )
+
+      expect(custom).to be true
+    end
+
+    it "is installed with the document's own fonts" do
+      options = { install_fonts: true, agree_to_terms: true,
+                  supplied_type: taste }
+      installed = described_class.install_fonts(processor, options)
+
+      expect(installed[family].keys).to include("Regular", "Bold")
+    end
+  end
+
+  describe "a weights declaration on the install leg" do
+    let(:processor) { Struct.new(:fonts_manifest).new({ family => [700] }) }
+    let(:options) { { install_fonts: true, agree_to_terms: true } }
+
+    def install
+      described_class.install_fonts(processor, options)
+    end
+
+    def request
+      { family => { "weights" => [700] } }
+    end
+
+    context "with a fontist that reads a weights request" do
+      before do
+        response =
+          Fontist::Manifest.new([Fontist::ManifestFont.new(name: family)])
+        stub_const("Fontist::Manifest::FONT_OPTIONS",
+                   Fontist::Manifest::FONT_OPTIONS + ["weights"])
+        allow(response).to receive(:install).and_return({})
+        allow(Fontist::Manifest).to receive(:from_hash).and_return(response)
+      end
+
+      it "asks fontist for the family's cuts at the declared weights" do
+        install
+
+        expect(Fontist::Manifest).to have_received(:from_hash).with(request)
+      end
+
+      it "verifies the same request" do
+        install
+
+        expect(Fontist::Manifest).to have_received(:from_hash)
+          .with(request, locations: true)
+      end
+    end
+
+    context "with a fontist that reads no weights request" do
+      before do
+        allow(Fontist::Manifest).to receive(:from_hash).and_call_original
+      end
+
+      it "asks for the family's default set" do
+        install
+
+        expect(Fontist::Manifest).to have_received(:from_hash)
+          .with({ family => nil })
       end
     end
   end

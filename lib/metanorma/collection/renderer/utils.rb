@@ -150,7 +150,9 @@ module Metanorma
           .join(";")
         opts = @compile_options.merge(added_options.merge(taste_opts))
         opts[:fonts] = fonts
-        x.converter.pdf_converter(PdfOptionsNode.new(flavor, opts))
+        x.converter.pdf_converter(
+          PdfOptionsNode.new(flavor, opts, taste: @flavor),
+        )
       end
 
       def pdfconv_prep
@@ -248,12 +250,13 @@ module Metanorma
       end
 
       class PdfOptionsNode
-        def initialize(flavor, options)
+        def initialize(flavor, options, taste: nil)
           p = Metanorma::Registry.instance.find_processor(Util::taste2flavor(flavor))
-          if ::Metanorma::Util::FontistHelper.has_custom_fonts?(p, options, {})
+          if ::Metanorma::Util::FontistHelper
+              .has_custom_fonts?(p, options, {}, taste: taste)
             @fonts_manifest =
               ::Metanorma::Util::FontistHelper.location_manifest(
-                p, options,
+                p, options, taste: taste,
                 continue_without_fonts: options[:continue_without_fonts],
               )
           end
