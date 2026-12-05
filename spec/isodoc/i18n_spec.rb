@@ -2726,6 +2726,12 @@ RSpec.describe IsoDoc do
     expect(xml.at("//xmlns:localized-string[@language = 'en'][@key = 'scope']").text).to eq "Scope"
   end
 
+
+  it "names the term source in Chinese" do
+    expect(IsoDoc::I18n.new("zh", "Hans").source).to eq("来源")
+    expect(IsoDoc::I18n.new("zh", "Hant").source).to eq("來源")
+  end
+
   private
 
   def mock_i18n
