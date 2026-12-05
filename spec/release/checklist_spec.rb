@@ -18,9 +18,14 @@ RSpec.describe "1.19 release checklist" do # rubocop:disable RSpec/DescribeClass
     expect(scripts.reject { |s| File.exist?(File.join(root, s)) }).to be_empty
   end
 
-  it "names the smoke and full-flow scripts" do
+  it "names the smoke, full-flow and STS validation scripts" do
     expect(checklist).to include("script/smoke_install",
-                                 "script/full_flow_check")
+                                 "script/full_flow_check",
+                                 "script/sts_validate")
+  end
+
+  it "has no gate row without a command" do
+    expect(checklist).not_to include("No command on `main` yet")
   end
 
   it "names the release:order rake task" do
