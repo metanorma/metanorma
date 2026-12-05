@@ -715,12 +715,12 @@ RSpec.describe Metanorma::Standoc do
                   <title language="eo" type="intro">Enkonduko</title>
                   <title language="el" type="title-part-prefix">Part\\u00a01–1</title>
                   <uri>A</uri>
+                  <uri type="doi">G</uri>
                   <uri type="xml">B</uri>
                   <uri type="html">C</uri>
                   <uri type="pdf">D</uri>
                   <uri type="doc">E</uri>
                   <uri type="relaton">F</uri>
-                  <uri type="doi">G</uri>
                   <docidentifier primary="true">1000-1-1</docidentifier>
                   <docnumber>1000</docnumber>
                   <date type='published'>
