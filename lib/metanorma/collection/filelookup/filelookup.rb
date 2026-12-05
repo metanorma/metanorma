@@ -11,6 +11,20 @@ module Metanorma
     class FileLookup
       attr_accessor :files_to_delete, :parent
 
+      # Header options that a compile resolves against the document's own
+      # directory: the stylesheets isodoc opens through localpath, and the
+      # two file parameters Compile anchors at the input's directory.
+      HEADER_FILE_OPTIONS =
+        %i(htmlstylesheet wordstylesheet standardstylesheet
+           htmlstylesheet_override wordstylesheet_override i18nyaml
+           relatonrenderconfig).freeze
+
+      # Header options that belong to the collection rather than to one
+      # member: how a member is split into sections, and where its assets
+      # resolve (the collection relocates them).
+      COLLECTION_HEADER_OPTIONS =
+        %i(sectionsplit sectionsplit_filename baseassetpath).freeze
+
       # hash for each document in collection of document identifier to:
       # document reference (fileref or id), type of document reference,
       # and bibdata entry for that file
@@ -128,12 +142,15 @@ module Metanorma
         # by combining sectionsplit_filename directory with ref.file basename
         sso = ref.respond_to?(:sectionsplit_output) && ref.sectionsplit_output
         out_path, rel_path = file_entry_paths(ref, idx, sso)
+        adoc = abs.sub(/\.xml$/, ".adoc")
         ret = if ref.file
                 { type: "fileref", ref: abs, rel_path: rel_path, url: ref.url,
                   out_path: out_path, idx: idx,
                   output_filename: ref.output_filename,
                   sectionsplit_filename: ref.sectionsplit_filename,
-                  pdffile: ref.pdffile, format: ref.format&.map(&:to_sym) }
+                  pdffile: ref.pdffile,
+                  format: ref.format&.map(&:to_sym),
+                  header_options: self.class.header_options(adoc) }
                   .compact
               else { type: "id", ref: ref.id }
               end
@@ -141,22 +158,24 @@ module Metanorma
         ret.compact
       end
 
+      # A member is compiled from its XML, which carries no header, so the
+      # document attributes that configure its output travel with the member
+      # and stand in for the ones the flavour processor would have read from
+      # that header. There are none when the file is no adoc.
+      def self.header_options(adoc)
+        return unless adoc.end_with?(".adoc") && File.exist?(adoc)
 
-      # ref is the absolute source file address
-      # rel_path is the relative source file address, relative to the YAML location
-      # out_path is the destination file address, with any references outside
-      # the working directory (../../...) truncated, and based on relative path
-      # identifier is the id with only spaces, no nbsp
-      # extract_opts are the compilation options extracted as document attributes
-      def file_entry_struct(ref, abs)
-        adoc = abs.sub(/\.xml$/, ".adoc")
-        if adoc.end_with?(".adoc") && File.exist?(adoc)
-          opts = Metanorma::Input::Asciidoc.new.extract_options(File.read(adoc))
+        dir = File.dirname(adoc)
+        options = Metanorma::Input::Asciidoc.new.extract_options(File.read(adoc))
+        options.except(*COLLECTION_HEADER_OPTIONS).to_h do |k, v|
+          [k, HEADER_FILE_OPTIONS.include?(k) ? document_file(v, dir) : v]
         end
-        { type: "fileref", ref: abs, rel_path: ref.file, url: ref.url,
-          out_path: output_file_path(ref), pdffile: ref.pdffile,
-          format: ref.format&.map(&:to_sym), extract_opts: opts }.compact
       end
+
+      def self.document_file(path, dir)
+        File.absolute_path?(path) ? path : File.expand_path(path, dir)
+      end
+      private_class_method :document_file
 
       def file_entry_paths(ref, idx, sso)
         base = File.basename(ref.file, ".xml")
