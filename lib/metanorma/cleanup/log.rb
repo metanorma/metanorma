@@ -16,11 +16,20 @@ module Metanorma
         @relaton_log or return
         @relaton_log.rewind
         @relaton_log.string.split(/(?<=})\n(?={)/).each do |l|
-          e = JSON.parse(l)
+          e = relaton_log_entry(l) or next
           relaton_log_add?(e) and
             @log.add(RELATON_SEVERITIES[e["severity"].to_sym], e["key"],
                      params: [e["message"]])
         end
+      end
+
+      # A line the logger wrote in a shape that cannot be read back is
+      # reported verbatim: a log entry never ends the compile.
+      def relaton_log_entry(line)
+        JSON.parse(line)
+      rescue JSON::ParserError
+        @log.add("RELATON_4", nil, params: [line.strip])
+        nil
       end
 
       def relaton_log_add?(entry)
