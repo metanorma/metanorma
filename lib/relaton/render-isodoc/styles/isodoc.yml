@@ -14,6 +14,10 @@
 # authoritative enough to be machine-resolved (isodoc#882).
 name: "IsoDoc (ISO 690, presentation markup)"
 extends: author-date
+# A standard's designation is the biblio-tag ahead of the formattedref;
+# the composition renders it through the report form and never repeats it
+types:
+  standard: report
 scheme:
   locale:
     availableAt: "Available at:"
