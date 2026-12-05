@@ -21,10 +21,16 @@ module Metanorma
         end
       end
 
+      # Wrap each keyed element in a key node in place. The element is moved,
+      # not serialized and reparsed, which keeps a nested keyed element in the
+      # tree for its own turn (the reparse replaced the outer element, leaving
+      # the inner node detached and unwrapped).
       def key_cleanup(xmldoc)
         xmldoc.xpath("//*[@key = 'true']").each do |x|
           x.delete("key")
-          x.replace("<key>#{to_xml(x)}</key>")
+          key = x.document.create_element("key")
+          x.add_previous_sibling(key)
+          key.add_child(x)
         end
         key_concatenate(xmldoc)
         xmldoc.xpath("//key//key").each { |x| x.replace(x.children) }
