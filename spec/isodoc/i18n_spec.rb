@@ -2732,6 +2732,26 @@ RSpec.describe IsoDoc do
     expect(IsoDoc::I18n.new("zh", "Hant").source).to eq("來源")
   end
 
+
+  it "keeps a short CJK bibdata title as authored, spacing its presentation slots" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><language>zh</language><script>Hans</script>
+          <title language="zh" type="title-main">棉短绒</title>
+        </bibdata>
+        <preface><foreword obligation="informative"><title>前言</title>
+          <p id="A">Text</p></foreword></preface>
+        <sections><clause id="D" obligation="normative" type="scope">
+          <title>范围</title><p id="E">Text</p></clause></sections>
+      </iso-standard>
+    INPUT
+    presxml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new({})
+      .convert("test", input, true))
+    presxml.remove_namespaces!
+    expect(presxml.at("//bibdata/title").text).to eq("棉短绒")
+    expect(presxml.at("//foreword/fmt-title").text).to eq("前\u3000言")
+  end
+
   private
 
   def mock_i18n
