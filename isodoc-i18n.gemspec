@@ -25,7 +25,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "base64", ">= 0.1.0"
   spec.add_dependency "htmlentities", "~> 4.3.4"
   spec.add_dependency "japanese_calendar"
-  spec.add_dependency "liquid", "~> 5"
+  spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "metanorma-utils", "~> 2.0" # contenthash (2.0.0+) required by isodoc 3.7.23+
   # rhoella-cldr is the sealed CLDR data package rhoella reads; both are
   # declared because the ordinal/calendar paths address the package
