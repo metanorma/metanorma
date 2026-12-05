@@ -189,7 +189,7 @@ module Metanorma
         # travel undetected as far as the render and stop the build there.
         def install_manifest_fonts(manifest, agree, continue, no_progress)
           manifest.each_with_object({}) do |(font, style), installed|
-            entry = fontist_styles(font => style)
+            entry = { font => fontist_request(style) }
             response = install_fonts_safe(entry, agree, continue, no_progress)
             installed.merge!(response) if response.is_a?(Hash)
             verify_installed(entry)
@@ -220,11 +220,48 @@ module Metanorma
           manifest
         end
 
-        # What fontist is asked for, family by family: a weights declaration
-        # names cuts of the family's default set, and fontist reads an array
-        # as a list of style names.
+        # What the install leg asks fontist for: a weights declaration is the
+        # request itself where fontist reads one, and otherwise installs the
+        # family's default set. Anything else is a style name fontist reads.
+        def fontist_request(value)
+          weights = weights_of(value)
+          return value unless weights
+          return nil unless weights_request_supported?
+
+          { "weights" => weights }
+        end
+
+        def weights_request_supported?
+          Fontist::Manifest::FONT_OPTIONS.include?("weights")
+        end
+
+        # What the locate leg asks fontist for, family by family: the whole
+        # family, whose cuts on disk the weights declaration then selects
+        # among. Fontist reads an array as a list of style names.
         def fontist_styles(manifest)
           manifest.transform_values { |value| weights_of(value) ? nil : value }
+        end
+
+        # What the flavor's stylesheets need, as its processor declares it.
+        def flavour_fonts(processor)
+          return {} unless processor.respond_to?(:fonts_manifest)
+
+          processor.fonts_manifest.to_h
+        end
+
+        # What the active taste's stylesheets need: the fonts-manifest of its
+        # config, which wins over the flavor's entry for a family both declare.
+        def taste_fonts(taste)
+          return {} unless taste && defined?(Metanorma::TasteRegister) &&
+            Metanorma::TasteRegister.respond_to?(:fonts_manifest)
+
+          Metanorma::TasteRegister.fonts_manifest(taste)
+        end
+
+        # What the render needs before the document's own additions: the
+        # flavor's declaration overlaid with the taste's.
+        def declared_fonts(processor, taste)
+          flavour_fonts(processor).merge(taste_fonts(taste))
         end
 
         # Fontist raises MissingFontError for any manifest font that is not
@@ -339,20 +376,15 @@ module Metanorma
         end
       end
 
-      def self.install_fonts(processor, options)
+      def self.install_fonts(processor, options, taste: options[:supplied_type])
         return unless validate_install_fonts(processor, options)
 
         @@updated_formulas_repo = false
         # The records explain this leg's own outcome to the locate leg, and
         # must not carry a previous compile's causes into this one.
         failures.clear
-        manifest = if processor.respond_to?(:fonts_manifest) &&
-            !processor.fonts_manifest.nil?
-                     processor.fonts_manifest.dup
-                   else
-                     {}
-                   end
-        manifest = validated(append_source_fonts(manifest, options))
+        fonts = declared_fonts(processor, taste)
+        manifest = validated(append_source_fonts(fonts, options))
         agree_to_terms, can_without_fonts, no_progress = validate_options(options)
 
         install_manifest_fonts(
@@ -360,10 +392,13 @@ module Metanorma
         )
       end
 
-      def self.has_custom_fonts?(processor, options, source_attributes)
+      def self.has_custom_fonts?(processor, options, source_attributes,
+                                 taste: nil)
+        taste = source_attributes[:supplied_type] if taste.nil?
         (install_fonts?(options) \
           && processor.respond_to?(:fonts_manifest) \
           && !processor.fonts_manifest.nil?) \
+          || taste_fonts(taste).any? \
           || source_attributes[:fonts]
       end
 
@@ -372,13 +407,9 @@ module Metanorma
       # stylesheet names. A caller that wants the error fatal passes false,
       # which is what --no-continue-without-fonts does.
       def self.location_manifest(processor, source_attributes,
+                                 taste: source_attributes[:supplied_type],
                                  continue_without_fonts: nil)
-        base = if processor.respond_to?(:fonts_manifest) &&
-            !processor.fonts_manifest.nil?
-                 processor.fonts_manifest.dup
-               else
-                 {}
-               end
+        base = declared_fonts(processor, taste)
 
         return nil if base.empty? && !source_attributes[:fonts]
 
