@@ -17,6 +17,7 @@ RSpec.describe IsoDoc do
         <uri type="xml">URL C</uri>
         <uri type="pdf">URL D</uri>
         <uri type="doc">URL E</uri>
+        <uri type="doi">URL F</uri>
         <docidentifier>17301-1</docidentifier>
         <docidentifier type="ISBN">ISBN 13</docidentifier>
         <docidentifier type="ISBN10">ISBN 10</docidentifier>
@@ -174,6 +175,7 @@ RSpec.describe IsoDoc do
         createddate: "2010&#x2013;2011",
         doc: "URL E",
         docnumber: "17301-1",
+        doi: "URL F",
         docnumeric: "17301",
         doctitle: "Cereals and pulses H<sup>2</sup>O",
         doctype: "International Standard CAPITAL",
