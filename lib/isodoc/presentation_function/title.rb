@@ -72,9 +72,14 @@ module IsoDoc
       lang
     end
 
+    # Short titles in CJK take the letter-spaced form in the
+    # presentation slots: the fmt-titles of clauses and the floating
+    # titles. The bibdata title stays as authored — the spacing is a
+    # convention of the rendered heading, not a property of the title,
+    # and a cover that sets it does so in its own stylesheet.
     def cjk_extended_title(doc)
       l = cjk_search
-      doc.xpath(ns("//bibdata/title[#{l}] | //floating-title[#{l}] | " \
+      doc.xpath(ns("//floating-title[#{l}] | " \
                    "//fmt-title[@depth = '1' or not(@depth)][#{l}]"))
         .each do |t|
         t.text.size < 4 or next
