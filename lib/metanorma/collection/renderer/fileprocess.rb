@@ -137,11 +137,12 @@ module Metanorma
       end
 
       def compile_options_base(identifier)
-        e = @files.get(identifier, :extract_opts)
+        header_options = @files.get(identifier, :header_options).to_h
         {
           format: :asciidoc,
           extension_keys: @files.get(identifier, :format),
-          fonts: e&.dig(:fonts),
+          fonts: header_options[:fonts],
+          header_options: header_options,
           output_dir: @outdir,
           pdffile: @files.get(identifier, :pdffile),
           type: Util::taste2flavor(@flavor),

@@ -171,7 +171,11 @@ module Metanorma
       end
 
       def get_isodoc_options(file, options, ext)
-        ret = @processor.extract_options(file)
+        # An XML input carries no AsciiDoc header: the header options read
+        # from the document's source stand in for the ones the processor
+        # would have extracted from it.
+        ret = options[:header_options].to_h
+          .merge(@processor.extract_options(file))
         get_isodoc_fileparams(options, ret)
         copy_isodoc_options_attrs(options, ret)
         font_manifest_mn2pdf(options, ret, ext)
