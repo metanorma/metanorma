@@ -655,6 +655,7 @@ RSpec.describe Metanorma::Standoc do
       :locale: CY
       :publisher: IEC;IETF;ISO
       :uri: A
+      :doi: G
       :xml-uri: B
       :html-uri: C
       :pdf-uri: D
@@ -719,6 +720,7 @@ RSpec.describe Metanorma::Standoc do
                   <uri type="pdf">D</uri>
                   <uri type="doc">E</uri>
                   <uri type="relaton">F</uri>
+                  <uri type="doi">G</uri>
                   <docidentifier primary="true">1000-1-1</docidentifier>
                   <docnumber>1000</docnumber>
                   <date type='published'>

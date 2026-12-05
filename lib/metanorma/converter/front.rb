@@ -87,6 +87,7 @@ module Metanorma
 
       def metadata_source(node, xml)
         add_noko_elem(xml, "uri", node.attr("uri"))
+        add_noko_elem(xml, "uri", node.attr("doi"), type: "doi")
         %w(xml html pdf doc relaton).each do |t|
           add_noko_elem(xml, "uri", node.attr("#{t}-uri"), type: t)
         end
