@@ -41,14 +41,23 @@ module Metanorma
           MATH
         else
           expr.strip.empty? and return
-          unitsml = if expr.include?("unitsml")
-                      { unitsml: { xml: true, multiplier: :space } }
-                    else {}
-                    end
-          Plurimath::Math.parse(expr, "asciimath")
-            .to_mathml(**{ display_style: elem["block"] }.merge(unitsml))
-            .gsub(XML_NS_DECL, "")
+          unitsml = expr.include?("unitsml") ?
+                      { unitsml: { xml: true, multiplier: :space } } : {}
+          asciimath_to_mathml(expr, elem["block"], unitsml)
         end
+      end
+
+      # Plurimath's AsciiMath parse is the expensive step of
+      # asciimath_cleanup (tens of milliseconds per formula), and
+      # standards reuse the same symbols many times over: the smoke
+      # sample carries 32 stems but 19 distinct expressions. Identical
+      # formulas in one conversion are parsed once. The value is frozen:
+      # callers compose new strings from it.
+      def asciimath_to_mathml(expr, block, unitsml)
+        (@asciimath_mathml ||= {})[[expr, block, unitsml]] ||=
+          Plurimath::Math.parse(expr, "asciimath")
+            .to_mathml(**{ display_style: block }.merge(unitsml))
+            .gsub(XML_NS_DECL, "").freeze
       end
 
       def asciimath2mathml_err(text, expr)

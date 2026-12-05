@@ -20,10 +20,30 @@ module Metanorma
       def linebreak_cleanup(xmldoc)
         xmldoc.xpath(STRIP_LINEBREAK_ELEMENTS.map { |e| "//#{e}" }.join(" | "))
           .each do |b|
-            b.xpath(STRIP_LINEBREAK_ELEMENTS.map { |e| ".//#{e}" }.join(" | "))
-              .empty? or next
+            # a nested strip element leaves this block's line breaks to
+            # the inner block's own pass
+            nested_strip_element?(b) and next
             linebreak_cleanup_block(gather_text_for_linebreak_cleanup(b))
           end
+      end
+
+      # The same question as the 31-branch `.//a | .//b | ...` union
+      # XPath this replaces, which ran once per paragraph and table cell:
+      # does the block contain a descendant strip element? An XPath name
+      # test without a prefix matches only namespace-less elements, so
+      # namespaced namesakes (MathML/SVG `title`, `annotation`) do not
+      # count, exactly as before.
+      def nested_strip_element?(block)
+        stack = block.children.to_a
+        until stack.empty?
+          n = stack.pop
+          next unless n.element?
+
+          return true if n.namespace.nil? && STRIP_LINEBREAK_ELEMENTS_SET.key?(n.name)
+
+          stack.concat(n.children.to_a)
+        end
+        false
       end
 
       def linebreak_cleanup_block(block)
@@ -67,7 +87,7 @@ module Metanorma
                     ".//link[not(text())] ").map do |e|
           # x = block.xpath(".//text()").map do |e|
           { elem: e, text: e.text, stem: ancestor_include?(e, %w(stem)),
-            skip: ancestor_include?(e, PRESERVE_LINEBREAK_ELEMENTS) }
+            skip: ancestor_include?(e, PRESERVE_LINEBREAK_ELEMENTS_SET) }
         end
       end
 
@@ -102,9 +122,17 @@ module Metanorma
       IGNORE_QUOTES_ELEMENTS =
         %w(pre tt sourcecode stem asciimath figure bibdata passthrough
            identifier metanorma-extension boilerplate).freeze
+      # Membership copies of the element lists below: the smart-quote and
+      # line-break passes test every text node against them, and an
+      # Array scan per node was a measurable share of cleanup on large
+      # documents.
+      IGNORE_QUOTES_ELEMENTS_SET =
+        IGNORE_QUOTES_ELEMENTS.to_h { |e| [e, true] }.freeze
 
       PRESERVE_LINEBREAK_ELEMENTS =
         %w(pre sourcecode passthrough metanorma-extension stem).freeze
+      PRESERVE_LINEBREAK_ELEMENTS_SET =
+        PRESERVE_LINEBREAK_ELEMENTS.to_h { |e| [e, true] }.freeze
 
       STRIP_LINEBREAK_ELEMENTS =
         %w(title name variant-title figure example annotation admonition
@@ -113,10 +141,12 @@ module Metanorma
            usage-info expression pronunciation grammar-value domain
            definition termnote termexample modification description
            newcontent floating-title).freeze
+      STRIP_LINEBREAK_ELEMENTS_SET =
+        STRIP_LINEBREAK_ELEMENTS.to_h { |e| [e, true] }.freeze
 
       def uninterrupt_quotes_around_xml_skip(elem)
         !(/\A['"]/.match?(elem.text) &&
-        !ancestor_include?(elem.previous, IGNORE_QUOTES_ELEMENTS) &&
+        !ancestor_include?(elem.previous, IGNORE_QUOTES_ELEMENTS_SET) &&
           ((elem.previous.text.strip.empty? &&
             !empty_tag_with_text_content?(elem.previous)) ||
            ignoretext?(elem.previous)))
@@ -134,24 +164,30 @@ module Metanorma
         prev.content = "#{prev.text}#{m[1]}"
       end
 
-      IGNORE_TEXT_ELEMENTS = %w(index fn).freeze
+      IGNORE_TEXT_ELEMENTS = %w(index fn).to_h { |e| [e, true] }.freeze
 
       def ignoretext?(elem)
-        IGNORE_TEXT_ELEMENTS.include? elem.name
+        IGNORE_TEXT_ELEMENTS.key? elem.name
       end
 
-      def block?(elem)
+      BLOCK_ELEMENTS =
         %w(title name variant-title clause figure annex example introduction
            foreword acknowledgements executivesummary note li th td dt dd p
            quote label abstract preferred admitted related deprecates
            field-of-application usage-info expression pronunciation
            grammar-value domain definition termnote termexample modification
            description newcontent floating-title tab annotation admonition
-           callout-annotation).include? elem.name
+           callout-annotation).to_h { |e| [e, true] }.freeze
+
+      def block?(elem)
+        BLOCK_ELEMENTS.key? elem.name
       end
 
+      EMPTY_TAG_WITH_TEXT_ELEMENTS =
+        %w(eref xref termref link).to_h { |e| [e, true] }.freeze
+
       def empty_tag_with_text_content?(elem)
-        %w(eref xref termref link).include? elem.name
+        EMPTY_TAG_WITH_TEXT_ELEMENTS.key? elem.name
       end
 
       def dumb2smart_quotes(xmldoc)
@@ -162,7 +198,7 @@ module Metanorma
           block?(x) and prev = ""
           empty_tag_with_text_content?(x) and prev = "dummy"
           x.text? or next
-          ancestor_include?(x, IGNORE_QUOTES_ELEMENTS) and next
+          ancestor_include?(x, IGNORE_QUOTES_ELEMENTS_SET) and next
           dumb2smart_quotes1(x, prev)
           prev = x.text
         end
