@@ -192,6 +192,7 @@ module IsoDoc
 
     def url(xml, _out)
       (a = xml.at(ns("//bibdata/uri[not(@type)]"))) && set(:url, a.text)
+      (a = xml.at(ns("//bibdata/uri[@type = 'doi']"))) && set(:doi, a.text)
       (a = xml.at(ns("//bibdata/uri[@type = 'html']"))) && set(:html, a.text)
       (a = xml.at(ns("//bibdata/uri[@type = 'xml']"))) && set(:xml, a.text)
       (a = xml.at(ns("//bibdata/uri[@type = 'pdf']"))) && set(:pdf, a.text)
