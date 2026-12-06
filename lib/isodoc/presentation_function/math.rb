@@ -50,9 +50,12 @@ module IsoDoc
       end
     end
 
+    # BigDecimal#to_s("F") always carries a fraction; an integer the source
+    # wrote without one keeps none. A fraction the source carries — in its
+    # digits or through its exponent ("5e-1") — is the value and stays.
     def normalise_number(num)
       n = BigDecimal(num).to_s("F")
-      /\.\d/.match?(num) or n.sub!(/\.\d+$/, "")
+      /\.\d/.match?(num) or n.sub!(/\.0+\z/, "")
       n
     end
 
@@ -96,6 +99,11 @@ module IsoDoc
     # not formatter options: the number authority a document opts into and
     # the name of a format it declares (plurimath#657)
     NUMBERFORMAT_AUTHORITY = %i(authority format).freeze
+    # The notations Plurimath renders through an exponent
+    # (Plurimath::Formatter::Numbers::FormattedNotation::STYLES). Compared
+    # by name: a notation switching in through large_notation arrives as
+    # the attribute's string.
+    EXPONENT_NOTATION_NAMES = %w(e scientific engineering).freeze
     NUMBERFORMAT_KNOWN = (NUMBERFORMAT_INTEGER + NUMBERFORMAT_SYMBOL +
                           NUMBERFORMAT_NULLABLE + NUMBERFORMAT_PASSTHROUGH +
                           NUMBERFORMAT_AUTHORITY).freeze
@@ -145,8 +153,8 @@ module IsoDoc
       precision = if cfg.authority_format
                     symbols[:precision]
                   else
-                    symbols[:precision] || num_precision(text) ||
-                      num_precision_from_significant(text, significant, cfg.base)
+                    symbols[:precision] ||
+                      source_precision(text, symbols, significant, cfg.base)
                   end
       cfg.formatter.localized_number(
         n, precision: precision, format: symbols.merge(significant: significant)
@@ -157,6 +165,19 @@ module IsoDoc
     # opts into IS the choice, so it replaces them.
     def effective_number_formatter_symbols(authority = nil)
       authority ? {} : number_formatter_symbols
+    end
+
+    # The precision an <mn> carries by its own shape when the format states
+    # none: the source's fraction width is the author's statement of
+    # precision for positional rendering. Under an exponent notation it
+    # does not apply — the coefficient's fraction follows the digit budget
+    # or the source's own significant digits — and handed to the formatter
+    # as a precision it truncates the coefficient: 216.65 under
+    # notation=e,digit_count=6 renders 2,160 00 +2 instead of 2,166 50 +2.
+    def source_precision(text, symbols, significant, base)
+      return nil if EXPONENT_NOTATION_NAMES.include?(symbols[:notation].to_s)
+
+      num_precision(text) || num_precision_from_significant(text, significant, base)
     end
 
     # format=<name> on an mn selects a format the authority declares; its
