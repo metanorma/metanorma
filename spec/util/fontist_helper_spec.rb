@@ -263,9 +263,18 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
                    Fontist::Manifest::FONT_OPTIONS + ["weights"])
         allow(response).to receive(:install).and_return({})
         allow(Fontist::Manifest).to receive(:from_hash).and_return(response)
+        allow(Fontist::Font).to receive(:install)
       end
 
-      it "asks fontist for the family's cuts at the declared weights" do
+      it "asks Font.install for the family's cuts at the declared weights" do
+        install
+
+        expect(Fontist::Font).to have_received(:install)
+          .with(family, weights: [700], confirmation: "yes",
+                no_progress: true)
+      end
+
+      it "hands the same request to the manifest install" do
         install
 
         expect(Fontist::Manifest).to have_received(:from_hash).with(request)
@@ -286,6 +295,7 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
         stub_const("Fontist::Manifest::FONT_OPTIONS",
                    Fontist::Manifest::FONT_OPTIONS.grep_v("weights"))
         allow(Fontist::Manifest).to receive(:from_hash).and_call_original
+        allow(Fontist::Font).to receive(:install)
       end
 
       it "asks for the family's default set" do
@@ -293,6 +303,8 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
 
         expect(Fontist::Manifest).to have_received(:from_hash)
           .with({ family => nil })
+        expect(Fontist::Font).not_to have_received(:install)
+          .with(anything, hash_including(weights: [700]))
       end
     end
   end

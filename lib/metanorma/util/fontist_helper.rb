@@ -68,10 +68,27 @@ module Metanorma
             # Shutting up Fontist 2.0's verbose logging of installation locations
             Fontist.log_level = :fatal
           end
+          confirmation = agree ? "yes" : "no"
+          install_weights(manifest, confirmation, no_progress)
           Fontist::Manifest.from_hash(manifest).install(
-            confirmation: agree ? "yes" : "no",
+            confirmation: confirmation,
             no_progress: no_progress,
           ).to_hash
+        end
+
+        # A weights declaration is read by Font.install. The manifest built
+        # from the request is a response whose fonts carry none of its
+        # options, so an install through it asks for the family's default
+        # set and a cut the family ships as its own named instance never
+        # arrives.
+        def install_weights(manifest, confirmation, no_progress)
+          manifest.each do |font, request|
+            next unless request.is_a?(Hash) && request["weights"]
+
+            Fontist::Font.install(font, weights: request["weights"],
+                                  confirmation: confirmation,
+                                  no_progress: no_progress)
+          end
         end
 
         def license_error_log(agree_to_terms, continue_without_fonts)
