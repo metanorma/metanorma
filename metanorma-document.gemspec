@@ -19,8 +19,6 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "https://github.com/metanorma/metanorma-document/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  # Specify which files should be added to the gem when it is released.
-  # The `git ls-files -z` loads the files in the RubyGem that have been added into git.
   gemspec = File.basename(__FILE__)
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__,
                                              err: IO::NULL) do |ls|
@@ -31,16 +29,11 @@ Gem::Specification.new do |spec|
                           lib/data/])
     end
   end
-  # Include frontend dist assets (built locally, not committed to git)
   Dir.glob("frontend/dist/*").each { |f| spec.files << f }
   spec.bindir        = "exe"
   spec.executables   = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  # Uncomment to register a new dependency of your gem
-  # Bundled gems required directly by lib code (gemspec-declares-requires spec):
-  # base64 in html/renderers/block_renderer.rb (metanorma/metanorma#669),
-  # metanorma/mirror in lib/metanorma/document.rb (metanorma-document#129).
   spec.add_dependency "base64"
   spec.add_dependency "isodoc-i18n", "~> 1.5"
   spec.add_dependency "liquid", "~> 5.14"
@@ -48,18 +41,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency "metanorma-core"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
   spec.add_dependency "mml", "~> 2.4"
-  spec.add_dependency "mn-requirements", ">= 0.2.1" # requirement labels & ModSpec semantics
+  spec.add_dependency "mn-requirements", ">= 0.2.1"
   spec.add_dependency "moxml", "~> 0.6"
   spec.add_dependency "pubid", "~> 2.0.3"
-  # relaton v3 monogem provides Relaton::Bib (require "relaton/bib");
-  # the former standalone relaton-bib gem is consolidated into it.
   spec.add_dependency "relaton", "~> 3.1.1"
-  # Native object-model decomposition (Glossarist concepts, Relaton
-  # bibdata, Plurimath formulas) is a model-layer capability.
   spec.add_dependency "glossarist", "~> 2.14"
   spec.add_dependency "plurimath", "~> 0.12.1"
-  # STS engine (metanorma-document#165): the shared ISO/OIML STS
-  # transformer trunk emits sts-ruby models (Sts::NisoSts::Standard)
-  # as its output type — a declared runtime dependency, like mml.
   spec.add_dependency "sts", "~> 0.6.15"
 end
