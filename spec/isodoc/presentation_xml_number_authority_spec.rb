@@ -70,8 +70,10 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
     expect(asciimath.call({})).to eq(["frac(60007.12345)(2)"])
     expect(asciimath.call({ number_authority: "iso-80000-1" }))
       .to eq(["frac(60 007,123 45)(2)"])
+    # ISO 2533 typesets every exponent with its sign, the zero one included
+    # (plurimath#678: `exponent_sign: :plus` covers a zero exponent since 0.12.9).
     expect(asciimath.call({ number_authority: "iso-2533",
                             number_authority_format: "iso-5" }))
-      .to eq(["frac(6,000 7 +4)(2,000 0 0)"])
+      .to eq(["frac(6,000 7 +4)(2,000 0 +0)"])
   end
 end
