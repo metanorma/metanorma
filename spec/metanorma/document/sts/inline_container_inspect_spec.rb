@@ -2,12 +2,13 @@
 
 require "spec_helper"
 
-# Content-only inline containers (sup/sub/monospace) accept string
-# children only: a model child (e.g. a fmt-xref mirrored inside a sup)
-# must be skipped, never stringified. Lutaml::Model::Serializable#to_s
-# falls back to Object#to_s (#inspect), which would leak a
-# non-deterministic object address into the published XML.
-RSpec.describe "Metanorma::Document::Sts inline containers never stringify model children" do
+# Model children are never stringified. Content-only inline containers
+# (sup/sub/monospace) accept string children only: a model child (e.g. a
+# fmt-xref mirrored inside a sup) must be skipped. A stem's asciimath
+# attribute is a collection of model elements whose tokens are read, not
+# interpolated. Lutaml::Model::Serializable#to_s falls back to
+# Object#to_s (#inspect), which would put an object dump on the wire.
+RSpec.describe "Metanorma::Document::Sts never stringifies model children" do
   let(:reader) { Metanorma::Iso::Document::Root }
 
   let(:input_xml) do
@@ -29,7 +30,7 @@ RSpec.describe "Metanorma::Document::Sts inline containers never stringify model
   end
 
   let(:profile_name) do
-    name = :"sup_inspect_#{object_id}"
+    name = :"inspect_#{object_id}"
     Metanorma::Document::Sts::Profiles.register(
       Metanorma::Document::Sts::Profile.new(
         name: name, dtd_version: "1.0", reader_class: reader,
@@ -57,5 +58,36 @@ RSpec.describe "Metanorma::Document::Sts inline containers never stringify model
     expect(first).to eq(second)
   ensure
     Metanorma::Document::Sts::Profiles.delete(profile_name)
+  end
+
+  context "with a stem in a section title" do
+    let(:input_xml) do
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="iso">
+          <bibdata type="standard">
+            <title language="en" type="main">Title stem inspect regression</title>
+            <docidentifier primary="true" type="ISO">ISO 3</docidentifier>
+            <language>en</language>
+          </bibdata>
+          <sections>
+            <clause id="c1" type="scope">
+              <title>Load cell errors (<stem block="false" type="MathML"><asciimath>E_L =</asciimath></stem> Error Load test)</title>
+              <p id="p1">Text.</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
+    end
+
+    it "emits the formula's tokens in the section title" do
+      output = Metanorma::Document::Sts.convert(input_xml, profile: profile_name)
+
+      titles = Nokogiri::XML(output).xpath("//sec/title").map(&:text).join(" ")
+      expect(titles).to include("E L")
+      expect(titles).not_to include("AsciimathElement")
+      expect(titles).not_to include("#<")
+    ensure
+      Metanorma::Document::Sts::Profiles.delete(profile_name)
+    end
   end
 end
