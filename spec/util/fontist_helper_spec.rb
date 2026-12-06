@@ -138,11 +138,16 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
     context "absent, the default set" do
       let(:weights) { nil }
 
-      it "hands the family over as located, without weights" do
+      # Fontist weighs the cuts it locates itself (fontist/fontist#591), so
+      # the family comes over exactly as located: every style, each with
+      # the weight its file carries, and no narrowing.
+      it "hands the family over as located, without narrowing" do
         manifest = described_class.location_manifest(processor, {})
+        located = Fontist::Manifest.from_hash({ family => nil },
+                                              locations: true).to_hash
 
+        expect(manifest).to eq(located)
         expect(manifest[family].keys).to include("Bold", "Regular")
-        expect(weights_of(manifest).values).to all(be_nil)
       end
     end
 
@@ -180,11 +185,15 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
 
       before { stub_const("Fontist::VERSION", "3.0.44") }
 
-      it "hands the family over as located, without weights" do
+      # No narrowing and no weight of metanorma's own: the family is handed
+      # over exactly as fontist located it, whatever weights fontist reports.
+      it "hands the family over as located, without narrowing" do
         manifest = described_class.location_manifest(processor, {})
+        located = Fontist::Manifest.from_hash({ family => nil },
+                                              locations: true).to_hash
 
+        expect(manifest).to eq(located)
         expect(manifest[family].keys).to include("Bold", "Regular")
-        expect(weights_of(manifest).values).to all(be_nil)
       end
     end
   end
@@ -272,6 +281,10 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
 
     context "with a fontist that reads no weights request" do
       before do
+        # The install leg asks for weights only when the fontist it talks to
+        # lists the option; an older fontist's list is simulated by removing it.
+        stub_const("Fontist::Manifest::FONT_OPTIONS",
+                   Fontist::Manifest::FONT_OPTIONS.grep_v("weights"))
         allow(Fontist::Manifest).to receive(:from_hash).and_call_original
       end
 
