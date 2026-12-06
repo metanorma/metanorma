@@ -1,3 +1,3 @@
 module Metanorma
-  VERSION = "2.5.39".freeze
+  VERSION = "2.5.40".freeze
 end
