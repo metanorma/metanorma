@@ -418,9 +418,36 @@ module Metanorma
                         continue_without_fonts.nil? || continue_without_fonts)
       end
 
+      SOURCE_FONT = /\A\s*(?<name>.+?)\s*
+                      (?:\[\s*(?<weights>\d+(?:\s*,\s*\d+)*)\s*\])?\s*\z/x.freeze
+
+      # The document's own `:fonts:`: a `;`-separated list of families, each
+      # for its default set, or for the cuts the document asks of it in
+      # brackets ("Source Sans 3[600,800]") — the weights of a figure or a
+      # stylesheet that the family's default set lacks
       def self.append_source_fonts(manifest, source_attributes)
-        source_attributes[:fonts]&.split(";")&.each { |f| manifest[f] = nil }
+        source_attributes[:fonts]&.split(";")&.each do |entry|
+          name, weights = parse_source_font(entry)
+          next if name.empty?
+
+          manifest[name] = merge_source_font(manifest[name], weights)
+        end
         manifest
+      end
+
+      def self.parse_source_font(entry)
+        m = SOURCE_FONT.match(entry.to_s) or return ["", nil]
+
+        [m[:name], m[:weights]&.split(/\s*,\s*/)&.map(&:to_i)]
+      end
+
+      # An entry's weights add to what the flavor and the taste declare for
+      # the family; an entry without weights leaves their declaration
+      def self.merge_source_font(declared, weights)
+        return declared if weights.nil?
+        return weights unless weights_of(declared)
+
+        (weights_of(declared) | weights).sort
       end
 
       def self.install_fonts?(options)

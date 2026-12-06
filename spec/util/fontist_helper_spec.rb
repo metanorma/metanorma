@@ -284,3 +284,44 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
     end
   end
 end
+
+RSpec.describe Metanorma::Util::FontistHelper do
+  describe ".append_source_fonts" do
+    def append(manifest, fonts)
+      described_class.append_source_fonts(manifest.dup, { fonts: fonts })
+    end
+
+    it "names a family for its default set" do
+      expect(append({}, "STIX Two Math")).to eq("STIX Two Math" => nil)
+    end
+
+    it "strips the separators' whitespace from each name" do
+      expect(append({}, " D050000L ; TeXGyreTermes "))
+        .to eq("D050000L" => nil, "TeXGyreTermes" => nil)
+    end
+
+    it "lets an entry ask for cuts by their weights" do
+      expect(append({}, "Source Sans 3[600,800]"))
+        .to eq("Source Sans 3" => [600, 800])
+    end
+
+    it "adds an entry's weights to what the flavor and the taste declare" do
+      expect(append({ "Source Sans 3" => [400, 700] }, "Source Sans 3[600,800]"))
+        .to eq("Source Sans 3" => [400, 600, 700, 800])
+    end
+
+    it "leaves the flavor's declaration when the entry names no weights" do
+      expect(append({ "Source Sans 3" => [400, 700] }, "Source Sans 3"))
+        .to eq("Source Sans 3" => [400, 700])
+    end
+
+    it "reads a cut list with either spacing and ignores an empty entry" do
+      expect(append({}, "A[ 300 , 400 ];;B"))
+        .to eq("A" => [300, 400], "B" => nil)
+    end
+
+    it "leaves a malformed bracket to the manifest's own validation" do
+      expect(append({}, "A[abc]")).to eq("A[abc]" => nil)
+    end
+  end
+end
