@@ -349,7 +349,7 @@ RSpec.describe IsoDoc do
                </fmt-title>
                <bibitem id="rfc2616" type="standard">
                  <biblio-tag>[1]<tab/>IETF RFC 2616, </biblio-tag>
-                 <formattedref>R. Fielding, J. Gettys, J. Mogul, H. Frystyk, L. Masinter, P. Leach, and T. Berners-Lee. <em>Hypertext Transfer Protocol — HTTP/1.1</em>. <em>RFC</em>, no. 2616. Fremont, CA, 1999.</formattedref>
+                 <formattedref>R. Fielding, J. Gettys, J. Mogul, H. Frystyk, L. Masinter, P. Leach, and T. Berners-Lee. <em>Hypertext Transfer Protocol — HTTP/1.1</em>. Fremont, CA, 1999. <em>RFC</em>, no. 2616.</formattedref>
                  <fetched>2020-03-27</fetched>
                  <title format="text/plain" language="en" script="Latn">Hypertext Transfer Protocol — HTTP/1.1</title>
                  <docidentifier type="metanorma-ordinal">[1]</docidentifier>
@@ -531,7 +531,7 @@ RSpec.describe IsoDoc do
         <br />
         <div>
           <h1 class="Section3">Bibliography</h1>
-          <p id="rfc2616" class="Biblio">[1]&#xA0; IETF&#xA0;RFC&#xA0;2616, R. Fielding, J. Gettys, J. Mogul, H. Frystyk, L. Masinter, P. Leach, and T. Berners-Lee. <i>Hypertext Transfer Protocol&#x2009;&#x2014;&#x2009;HTTP/1.1</i>. <i>RFC</i>, no. 2616. Fremont, CA, 1999.</p>
+          <p id="rfc2616" class="Biblio">[1]&#xA0; IETF&#xA0;RFC&#xA0;2616, R. Fielding, J. Gettys, J. Mogul, H. Frystyk, L. Masinter, P. Leach, and T. Berners-Lee. <i>Hypertext Transfer Protocol&#x2009;&#x2014;&#x2009;HTTP/1.1</i>. Fremont, CA, 1999. <i>RFC</i>, no. 2616.</p>
         </div>
       </div>
   </body>

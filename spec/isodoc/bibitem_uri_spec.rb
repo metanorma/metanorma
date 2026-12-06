@@ -61,7 +61,7 @@ RSpec.describe IsoDoc do
   it "renders a resolved bibitem's <uri type='src'> as the Available at link" do
     pres_output, para = biblio_paragraph("RFC1738")
     expect(para.to_xml).to be_html5_equivalent_to <<~PARA
-      <p id="RFC1738" class="Biblio">[1]  IETF RFC 1738, T. Berners-Lee, L. Masinter, and M. McCahill. <i>Uniform Resource Locators (URL)</i>. Report no. RFC1738. RFC Publisher, 1994. Available at: <a href="https://www.rfc-editor.org/info/rfc1738">https://www.rfc-editor.org/info/rfc1738</a>.</p>
+      <p id="RFC1738" class="Biblio">[1]  IETF RFC 1738, T. Berners-Lee, L. Masinter, and M. McCahill. <i>Uniform Resource Locators (URL)</i>. RFC Publisher, 1994. Available at: <a href="https://www.rfc-editor.org/info/rfc1738">https://www.rfc-editor.org/info/rfc1738</a>.</p>
     PARA
     # the title is cited as text, not hyperlinked: exactly one anchor
     expect(para.xpath(".//a").size).to eq(1)
@@ -70,14 +70,14 @@ RSpec.describe IsoDoc do
     formattedref = Nokogiri::XML(pres_output)
       .at("//xmlns:bibitem[@id = 'RFC1738']/xmlns:formattedref")
     expect(strip_guid(formattedref.to_xml)).to be_xml_equivalent_to <<~XML
-      <formattedref>T. Berners-Lee, L. Masinter, and M. McCahill. <em>Uniform Resource Locators (URL)</em>. Report no. RFC1738. RFC Publisher, 1994. Available at: <link target="https://www.rfc-editor.org/info/rfc1738" id="_">https://www.rfc-editor.org/info/rfc1738</link><semx element="link" source="_"><fmt-link target="https://www.rfc-editor.org/info/rfc1738">https://www.rfc-editor.org/info/rfc1738</fmt-link></semx>.</formattedref>
+      <formattedref>T. Berners-Lee, L. Masinter, and M. McCahill. <em>Uniform Resource Locators (URL)</em>. RFC Publisher, 1994. Available at: <link target="https://www.rfc-editor.org/info/rfc1738" id="_">https://www.rfc-editor.org/info/rfc1738</link><semx element="link" source="_"><fmt-link target="https://www.rfc-editor.org/info/rfc1738">https://www.rfc-editor.org/info/rfc1738</fmt-link></semx>.</formattedref>
     XML
   end
 
   it "renders a resolved bibitem without any uri unchanged" do
     _pres_output, para = biblio_paragraph("RFC1738NOURI")
     expect(para.to_xml).to be_html5_equivalent_to <<~PARA
-      <p id="RFC1738NOURI" class="Biblio">[2]  IETF RFC 1738, T. Berners-Lee. <i>Uniform Resource Locators (URL)</i>. Report no. RFC1738. RFC Publisher, 1994.</p>
+      <p id="RFC1738NOURI" class="Biblio">[2]  IETF RFC 1738, T. Berners-Lee. <i>Uniform Resource Locators (URL)</i>. RFC Publisher, 1994.</p>
     PARA
     expect(para.xpath(".//a")).to be_empty
     expect(para.text).not_to include("Available at")
