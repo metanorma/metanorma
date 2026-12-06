@@ -232,10 +232,22 @@ module Metanorma
             end
           end
 
+          # The asciimath attribute is a typed Asciiml, a string, or a
+          # collection of inline elements carrying the tokens; a model
+          # object stringified with to_s would put its inspect on the wire
           def asciimath_value(asciiml)
             return nil unless asciiml
 
-            asciiml.is_a?(Metanorma::Document::Components::TextElements::Asciiml) ? asciiml.value : asciiml.to_s
+            case asciiml
+            when Metanorma::Document::Components::TextElements::Asciiml
+              asciiml.value
+            when String
+              asciiml
+            when Array
+              asciiml.filter_map { |item| asciimath_value(item) }.join
+            when Metanorma::Document::Components::Inline::AsciimathElement
+              asciiml.text
+            end
           end
 
           def xref_visible_text(xref)
