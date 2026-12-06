@@ -29,9 +29,20 @@ templates:
 perType:
   - type: monograph
     template: "{{creator}}. {{title}}. {{edition}}. {{series}}. {{production}}, {{date}}. {{location}}."
+  # 8.11 reports: the series follows the date, as the standard's examples
+  # cite it; the numeration and the pages cited follow (7.9)
   - type: report
-    template: "{{creator}}. {{title}}. {{numeration}}. {{edition}}. {{series}}. {{production}}, {{date}}. {{location}}."
+    template: "{{creator}}. {{title}}. {{edition}}. {{production}}, {{date}}. {{series}}. {{extent}}. {{location}}."
   - type: continuing
-    template: "{{creator}}. {{title}}. {{componentPart}}. {{medium}}. {{edition}}. {{production}}, {{date}}. {{numeration}}. {{location}}."
+    template: "{{creator}}. {{title}}. {{componentPart}}. {{medium}}. {{edition}}. {{production}}, {{date}}. {{extent}}. {{location}}."
+  # 8.3 a component part of a monograph
+  - type: component_part
+    template: "{{creator}}. {{title}}. {{componentPart}}. {{medium}}. {{edition}}. {{series}}. {{production}}, {{date}}. {{extent}}. {{location}}."
+  # 8.4 a component part within a serial
+  - type: serial_part
+    template: "{{creator}}. {{title}}. {{componentPart}}. {{medium}}. {{edition}}. {{production}}, {{date}}. {{extent}}. {{location}}."
+  # 8.14 web sites and their component parts
+  - type: webdoc
+    template: "{{creator}}. {{title}}. {{componentPart}}. {{edition}}. {{production}}, {{date}}. {{updated}}. {{location}}."
   - type: online
     template: "{{creator}}. {{title}}. {{date}}. {{location}}."
