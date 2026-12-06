@@ -140,15 +140,41 @@ module IsoDoc
       index = extract_indexsee(index, see, :see)
       index = extract_indexsee(index, also, :also)
       @index_fold_case and index_fold_case(index)
-      index.keys.sort.each_with_object({}) do |k, v|
-        # Index-term bucket: the first letter, upcased, kept UNFOLDED —
-        # the locale's own collation orders the buckets (isodoc#975), so
-        # a letter the locale orders apart from its base (sv å/ä/ö after
-        # z) stays its own bucket instead of being merged away.
+      buckets = index.keys.sort.each_with_object({}) do |k, v|
+        # Index-term bucket: the first letter, upcased. The locale's own
+        # collation then decides whether a letter is its base letter's
+        # bucket or its own (isodoc#975): sv å/ä/ö keep a primary weight
+        # after z, while fr ê shares e's primary and folds into it
+        # (metanorma/metanorma-bipm#738).
         letter = sortable(k)[0].upcase
         v[letter] ||= {}
         v[letter][k] = index[k]
       end
+      index_fold_letter_buckets(buckets)
+    end
+
+    # Root-collation locales (no baked tailoring) treat an accent as a
+    # secondary difference on its base letter, so é and ê share e's
+    # bucket (metanorma/metanorma-bipm#738). A tailored locale may give
+    # a letter its own place — sv å/ä/ö after z — and its buckets stay
+    # as the collation orders them (isodoc#975).
+    def index_fold_letter_buckets(buckets)
+      return buckets if Rhoella::Collation.tailoring_for(@lang)
+
+      buckets.keys.group_by { |letter| index_letter_base(letter) }
+        .each_value do |letters|
+          head = letters.min_by { |l| [l.unicode_normalize(:nfd).length, l] }
+          letters.each do |letter|
+            next if letter == head
+
+            buckets[head].merge!(buckets.delete(letter))
+          end
+        end
+      buckets
+    end
+
+    def index_letter_base(letter)
+      letter.unicode_normalize(:nfd).gsub(/\p{Mn}/, "")
     end
 
     # Entries differing only in case merge into a single headword, the
