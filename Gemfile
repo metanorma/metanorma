@@ -15,7 +15,7 @@ gem "isodoc", "~> 3.7.46"
 # moved to lutaml-store ~> 0.3, which conflicts with glossarist 2.14's
 # lutaml-store ~> 0.2.0 and makes this bundle unresolvable.
 gem "parsanol", "~> 1.5"
-gem "relaton", "~> 3.1.22", ">= 3.1.14"
+gem "relaton", "~> 3.1.24", ">= 3.1.14"
 gem "pubid", "~> 2.0" # 2.0.3+: edition-2 iso artifact
 
 gem "metanorma-plugin-lutaml", "~> 0.7"
