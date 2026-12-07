@@ -73,7 +73,7 @@ gem "leptris", "~> 1.9"
 # the json 3.0 to_json fix (lutaml-model#769) ships in the released line
 # (GeneratorOptions filter, >= 0.8.103) — the fleet convention floors at
 # the latest patch
-gem "lutaml-model", "~> 0.8.164"
+gem "lutaml-model", "~> 0.8.211"
 # 0.2.6 (2026-09-08) carries the moxml-0.5 range (plurimath/omml#11)
 gem "omml", "~> 0.2.6"
 gem "rake", "~> 13.0"
@@ -88,4 +88,4 @@ gem "benchmark-ips"
 gem "concurrent-ruby", "~> 1.3"
 gem "simplecov", require: false
 # monogem lockstep pair (α3–α6 were yanked; α14 is the current pairing)
-gem "relaton", "~> 3.0"
+gem "relaton", "~> 3.1.22"
