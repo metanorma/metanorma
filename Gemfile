@@ -14,7 +14,7 @@ gem "isodoc", "~> 3.7.46"
 # release. Prefer the released gem over a git pin: relaton main has since
 # moved to lutaml-store ~> 0.3, which conflicts with glossarist 2.14's
 # lutaml-store ~> 0.2.0 and makes this bundle unresolvable.
-gem "parsanol", "~> 1.5"
+gem "parsanol", "~> 1.7"
 gem "relaton", "~> 3.1.24", ">= 3.1.14"
 gem "pubid", "~> 2.0" # 2.0.3+: edition-2 iso artifact
 
