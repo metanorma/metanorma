@@ -46,6 +46,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "moxml", "~> 0.6"
   spec.add_dependency "plurimath", "~> 0.12.1"
   spec.add_dependency "pubid", "~> 2.0.3"
-  spec.add_dependency "relaton", "~> 3.1.24"
+  spec.add_dependency "relaton", "~> 3.1.26"
   spec.add_dependency "sts", "~> 0.6.15"
 end
