@@ -1088,13 +1088,13 @@ RSpec.describe IsoDoc do
                 \u2005
                 <semx element="autonum" source="ref1">1</semx>
              </fmt-xref>
-             <span class="fmt-enum-comma">、</span>
+             <span class="fmt-enum-comma">，</span>
              <fmt-xref target="ref2">
                 <span class="fmt-element-name">箇条</span>
                 \u2005
                 <semx element="autonum" source="ref2">2</semx>
              </fmt-xref>
-             <span class="fmt-enum-comma">、</span>
+             <span class="fmt-enum-comma">，</span>
              <fmt-xref target="ref3">
                 <span class="fmt-element-name">箇条</span>
                 \u2005
@@ -1142,13 +1142,13 @@ RSpec.describe IsoDoc do
                 \u2005
                 <semx element="autonum" source="ref1">1</semx>
              </fmt-xref>
-             <span class="fmt-enum-comma">、</span>
+             <span class="fmt-enum-comma">，</span>
              <fmt-xref target="ref2">
                 <span class="fmt-element-name">箇条</span>
                 \u2005
                 <semx element="autonum" source="ref2">2</semx>
              </fmt-xref>
-             <span class="fmt-enum-comma">、</span>
+             <span class="fmt-enum-comma">，</span>
              <span class="fmt-conn">または</span>
              <fmt-xref target="ref3">
                 <span class="fmt-element-name">箇条</span>

@@ -182,8 +182,8 @@ doctype_dict:
   directive: 指令
 punct:
   colon: "："
-  comma: "、"
-  enum-comma: "、"
+  comma: "，"
+  enum-comma: "，"
   semicolon: "；"
   period: "。"
   close-paren: "）"
@@ -194,8 +194,8 @@ punct:
   exclamation-mark: "！"
   emphasis-mark: •
   em-dash: ⸺
-  en-dash: "〜"
-  number-en-dash: "〜"
+  en-dash: "～"
+  number-en-dash: "～"
   open-quote: "「"
   close-quote: "」"
   open-nested-quote: "『"
