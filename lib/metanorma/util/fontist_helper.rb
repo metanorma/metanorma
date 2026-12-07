@@ -88,6 +88,45 @@ module Metanorma
             Fontist::Font.install(font, weights: request["weights"],
                                   confirmation: confirmation,
                                   no_progress: no_progress)
+            install_cut_families(font, request["weights"], confirmation,
+                                 no_progress)
+          end
+        end
+
+        # The words a formula gives the family of a cut it ships on its own
+        CUT_NAMES = {
+          100 => %w[Thin Hairline],
+          200 => ["ExtraLight", "Extra Light"],
+          300 => ["Light"],
+          400 => ["Regular"],
+          500 => ["Medium"],
+          600 => ["SemiBold", "Semi Bold", "DemiBold", "Demi Bold"],
+          700 => ["Bold"],
+          800 => ["ExtraBold", "Extra Bold"],
+          900 => ["Black", "Heavy"],
+        }.freeze
+
+        # A formula that declares no weight for a cut cannot serve it by
+        # weight: it ships the cut as its own family ("Lato Light",
+        # "Nacelle SemiBold"), and that is how the tastes provisioned it
+        # before they declared weights. A declared weight the request left
+        # unreached asks for that family, and the cut joins the family's
+        # locate through its typographic family. A family the formula names
+        # differently for that cut stays unreached, and the locate leg names
+        # the nearest weight as it does for any missing cut.
+        def install_cut_families(font, weights, confirmation, no_progress)
+          reached = Fontist::Font.weights_for(font).map { |cut| cut[:weight] }
+          (weights - reached).each do |weight|
+            CUT_NAMES.fetch(weight, []).each do |word|
+              begin
+                Fontist::Font.install("#{font} #{word}",
+                                      confirmation: confirmation,
+                                      no_progress: no_progress)
+                break
+              rescue Fontist::Errors::UnsupportedFontError
+                next
+              end
+            end
           end
         end
 

@@ -274,6 +274,46 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
                 no_progress: true)
       end
 
+      context "asking for a cut the formula ships as its own family" do
+        before do
+          allow(Fontist::Font).to receive(:weights_for)
+            .and_return([{ weight: 700 }])
+        end
+
+        let(:processor) do
+          Struct.new(:fonts_manifest).new({ family => [300, 700] })
+        end
+
+        it "asks the cut's family for the weight the request did not reach" do
+          install
+
+          expect(Fontist::Font).to have_received(:install)
+            .with("#{family} Light", confirmation: "yes", no_progress: true)
+        end
+      end
+
+      context "when the formula names the cut's family differently" do
+        before do
+          allow(Fontist::Font).to receive(:weights_for).and_return([])
+          allow(Fontist::Font).to receive(:install) do |name, **|
+            if name.end_with?("SemiBold")
+              raise Fontist::Errors::UnsupportedFontError.new(name)
+            end
+          end
+        end
+
+        let(:processor) do
+          Struct.new(:fonts_manifest).new({ family => [600] })
+        end
+
+        it "tries the next spelling" do
+          install
+
+          expect(Fontist::Font).to have_received(:install)
+            .with("#{family} Semi Bold", confirmation: "yes", no_progress: true)
+        end
+      end
+
       it "hands the same request to the manifest install" do
         install
 
