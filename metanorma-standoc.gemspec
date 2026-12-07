@@ -43,7 +43,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "leptris", "~> 1.9.440"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
-  spec.add_dependency "relaton", "~> 3.1.22"
+  spec.add_dependency "relaton", "~> 3.1.24"
   spec.add_dependency "relaton-iev", "~> 2.0"
   spec.add_dependency "svg_conform", "~> 0.2.7"
 
