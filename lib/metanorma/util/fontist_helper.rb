@@ -115,7 +115,7 @@ module Metanorma
         # differently for that cut stays unreached, and the locate leg names
         # the nearest weight as it does for any missing cut.
         def install_cut_families(font, weights, confirmation, no_progress)
-          reached = Fontist::Font.weights_for(font).map { |cut| cut[:weight] }
+          reached = cut_weights(font).map { |cut| cut[:weight] }
           (weights - reached).each do |weight|
             CUT_NAMES.fetch(weight, []).each do |word|
               begin
@@ -378,7 +378,7 @@ module Metanorma
         end
 
         def weighted_styles(family, styles, weights)
-          cuts = Fontist::Font.weights_for(family)
+          cuts = located_cuts(styles) || Fontist::Font.weights_for(family)
           by_style = weights_by_style(cuts)
           if by_style.values.flatten.empty?
             return unweighed_styles(family, styles, weights)
@@ -388,6 +388,36 @@ module Metanorma
             kept.merge!(cuts_at(styles, by_style,
                                 nearest_weight(family, weight, cuts)))
           end
+        end
+
+        # The installed cuts of one family, weighed as the locate leg
+        # weighs them: a family not installed yet, or an older fontist, is
+        # asked through Fontist::Font.weights_for.
+        def cut_weights(font)
+          located_cuts(located_styles(font)) ||
+            Fontist::Font.weights_for(font)
+        end
+
+        def located_styles(font)
+          Fontist::Manifest.from_hash({ font => nil },
+                                      locations: true).to_hash[font]
+        rescue Fontist::Errors::MissingFontError
+          nil
+        end
+
+        # The locate response's cuts: from fontist 3.0.46 it carries the
+        # weight of the cut it returns, one static cut per style (the set
+        # the render uses, fontist#597), and the declaration narrows by
+        # those. A response without weights names an older fontist, asked
+        # for the family's cuts instead.
+        def located_cuts(styles)
+          return nil unless styles
+
+          cuts = styles.filter_map do |style, entry|
+            weight = entry["weight"]
+            { style: style, weight: weight } if weight.is_a?(Integer)
+          end
+          cuts.empty? ? nil : cuts
         end
 
         # The weights of each style's cuts, a style grouping several files

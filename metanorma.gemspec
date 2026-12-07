@@ -26,7 +26,7 @@ Gem::Specification.new do |spec|
 
   spec.add_runtime_dependency "asciidoctor"
   spec.add_runtime_dependency "concurrent-ruby"
-  spec.add_runtime_dependency "fontist", "~> 3.0"
+  spec.add_runtime_dependency "fontist", "~> 3.0", ">= 3.0.29"
   spec.add_runtime_dependency "htmlentities"
   spec.add_runtime_dependency "isodoc", "~> 3.7.36"
   spec.add_runtime_dependency "marcel"
