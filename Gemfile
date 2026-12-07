@@ -88,4 +88,4 @@ gem "benchmark-ips"
 gem "concurrent-ruby", "~> 1.3"
 gem "simplecov", require: false
 # monogem lockstep pair (α3–α6 were yanked; α14 is the current pairing)
-gem "relaton", "~> 3.1.22"
+gem "relaton", "~> 3.1.24"
