@@ -34,7 +34,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "singleton"
   spec.add_dependency "html2doc", "~> 1.12"
   spec.add_dependency "plurimath", "~> 0.12.6"
-  spec.add_dependency "relaton", "~> 3.1.1"
+  spec.add_dependency "relaton", "~> 3.1.24"
   spec.add_dependency "pubid", "~> 2.0.3"
   spec.add_dependency "metanorma-utils", "~> 2.0"
   spec.add_dependency "mn2pdf", ">= 2.13"
