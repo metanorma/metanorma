@@ -1290,69 +1290,37 @@ RSpec.describe Metanorma::Compile do
     end
 
     it "demonstrates dynamic extension processing with taste overrides" do
+      require "metanorma-iso"
+
       compile = Metanorma::Compile.new
-
-      # Mock processor
-      processor = double("processor")
-      allow(processor).to receive(:output_formats).and_return({
-                                                                xml: "xml",
-                                                                html: "html",
-                                                                doc: "doc",
-                                                                custom: "custom.ext",
-                                                              })
-      allow(processor).to receive(:use_presentation_xml).and_return(false)
-      allow(processor).to receive(:input_to_isodoc).and_return("<root><bibdata/></root>")
+      processor = Metanorma::Registry.instance.find_processor(:iso)
+      allow(processor).to receive(:input_to_isodoc)
+        .and_return("<root><bibdata/></root>")
       allow(processor).to receive(:output)
-      allow(processor).to receive(:extract_options).and_return({})
 
-      # Mock the registry to include iso in supported backends
-      registry_instance = Metanorma::Registry.instance
-      allow(registry_instance).to receive(:find_processor).and_return(processor)
-      allow(registry_instance).to receive(:supported_backends).and_return([:iso])
+      # A taste of its own: it narrows the extension set, the way a real
+      # taste's overrides do
+      taste = Class.new(Metanorma::Taste::Base) do
+        def process_input_adoc_overrides(attrs, options)
+          attrs << ":mn-output-extensions: xml,rxl"
+          options[:extension_keys] = %i[xml rxl]
+          attrs
+        end
+      end.new(:iso, Metanorma::Taste::TasteConfig.new(flavor: "iso"),
+              directory: Dir.pwd)
 
-      # Mock the XML parsing and bibdata extraction
-      allow_any_instance_of(Metanorma::Compile).to receive(:extract_relaton_metadata) do
-        Nokogiri::XML("<bibdata/>").root
-      end
+      register = Metanorma::TasteRegister.instance
+      allow(register).to receive(:available_tastes).and_return([:iso])
+      allow(register).to receive(:get).with(:iso).and_return(taste)
 
-      # Mock file operations
-      allow(File).to receive(:read).and_return("= Test Document\n\nContent")
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:save_to)
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:write)
-
-      # Mock taste register to simulate dynamic extension modification
-      taste_instance = double("taste_instance")
-      allow(taste_instance).to receive(:process_input_adoc_overrides) do |attrs, options|
-        # Simulate taste adding a custom extension dynamically
-        attrs << ":mn-output-extensions: xml,custom"
-        options[:extension_keys] = %i[xml custom]
-      end
-
-      taste_register = double("taste_register")
-      allow(taste_register).to receive(:available_tastes).and_return([:iso]) # Use existing flavor
-      allow(taste_register).to receive(:aliases).and_return({})
-      allow(taste_register).to receive(:get).with(:iso).and_return(taste_instance)
-      allow(taste_register).to receive(:get_config).and_return(nil) # iso has no taste
-      allow(taste_register).to receive(:fonts_manifest).and_return({}) # declares no fonts
-      allow(taste_register).to receive(:document_transformers_for).and_return({})
-      allow(Metanorma::TasteRegister).to receive(:instance).and_return(taste_register)
-
-      # Mock flavor loading to avoid the missing gem error
-      allow_any_instance_of(Metanorma::Compile::Flavor).to receive(:require_flavor)
-
-      compile.compile("test.adoc",
+      compile.compile("spec/assets/test.adoc",
                       type: :iso,
                       supplied_type: :iso,
                       agree_to_terms: true,
                       novalid: true)
 
       mapping = compile.output_format_mapping
-      # Should include the dynamically added custom extension
-      expect(mapping).to eq({
-                              xml: "xml",
-                              custom: "custom.ext",
-                            })
-      # Should not include html or doc since they were overridden
+      expect(mapping).to eq({ xml: "xml", rxl: "rxl" })
       expect(mapping).not_to have_key(:html)
       expect(mapping).not_to have_key(:doc)
     end
