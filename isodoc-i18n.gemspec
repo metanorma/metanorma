@@ -27,8 +27,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "japanese_calendar"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "metanorma-utils", "~> 2.0"
-  spec.add_dependency "rhoella", "~> 0.3"
-  spec.add_dependency "rhoella-cldr", "~> 0.1"
+  spec.add_dependency "rhoella", "~> 0.3.4"
+  spec.add_dependency "rhoella-cldr", "~> 0.2.5"
   spec.add_dependency "roman-numerals"
 
   spec.add_development_dependency "debug"
