@@ -72,7 +72,10 @@ module Metanorma
             text = preformat_text(source_code)
             return nil if text.nil? || text.empty?
 
-            ::Sts::NisoSts::Preformat.new(content: [text])
+            # The block keeps its id: a cross-reference to a sourcecode
+            # block (a listing, a figure placeholder) must resolve.
+            id = attribute_string(source_code, :id)
+            ::Sts::NisoSts::Preformat.new(id: id.empty? ? nil : id, content: [text])
           end
 
           private

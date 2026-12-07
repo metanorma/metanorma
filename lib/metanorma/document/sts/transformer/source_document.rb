@@ -235,6 +235,15 @@ module Metanorma
             typed_root.preface&.introduction
           end
 
+          # The preface section-like containers whose blocks the transform
+          # dispatches, in document order: the id walk visits them before
+          # the body (a reference to a figure in the introduction resolves
+          # like one in a clause). A profile with further preface sections
+          # (national forewords, endorsements) overrides this.
+          def preface_sections
+            [foreword, introduction].compact
+          end
+
           # Top-level sections of every kind — <clause>, <terms>,
           # <definitions>, <references> (normative references) — in
           # document order. The XML's physical order differs (references
@@ -282,6 +291,41 @@ module Metanorma
             @term_autonum_cache[term_id]
           end
 
+          # Every id the model carries, wherever the element sits (preface
+          # sections, blocks inside examples, bibliography entries): an id
+          # absent from here names nothing the document emits, so a
+          # cross-reference to it is dangling (IdGenerator#resolvable?).
+          def all_ids
+            @all_ids ||= begin
+              ids = Set.new
+              walk_model(typed_root) do |node|
+                next unless id_attribute?(node)
+
+                value = node.id
+                ids << value if value.is_a?(String) && !value.empty?
+              end
+              ids
+            end
+          end
+
+          # Yields every [id, anchor] pair of the model: the id an element
+          # carries beside the AsciiDoc anchor cross-references name it by
+          # (presentation XML re-ids figures to their anchor, other
+          # elements keep a generated id under the anchor).
+          def each_anchor
+            return enum_for(__method__) unless block_given?
+
+            walk_model(typed_root) do |node|
+              next unless node.is_a?(Lutaml::Model::Serializable)
+              next unless node.class.attributes.key?(:anchor)
+
+              anchor = node.anchor
+              next unless anchor.is_a?(String) && !anchor.empty?
+
+              yield [id_attribute?(node) ? node.id : nil, anchor]
+            end
+          end
+
           private
 
           def build_term_autonum_cache
@@ -289,7 +333,7 @@ module Metanorma
             term_classes = profile.term_classes
             return cache if term_classes.nil? || term_classes.empty?
 
-            walk_for_terms(typed_root) do |term|
+            walk_model(typed_root) do |term|
               next unless term_classes.any? { |klass| term.is_a?(klass) }
 
               autonum = extract_term_autonum(term)
@@ -302,14 +346,20 @@ module Metanorma
             cache
           end
 
-          def walk_for_terms(node, seen = {}.compare_by_identity, &blk)
+          def id_attribute?(node)
+            node.is_a?(Lutaml::Model::Serializable) && node.class.attributes.key?(:id)
+          end
+
+          # Depth-first walk of the typed model: every mapped attribute,
+          # collections included. Only lutaml-model serializable nodes
+          # carry mapped child collections; the public attributes API
+          # answers for them.
+          def walk_model(node, seen = {}.compare_by_identity, &blk)
             return unless node.is_a?(Object) && !node.is_a?(String)
             return if seen.key?(node)
 
             seen[node] = true
             yield(node)
-            # Only lutaml-model serializable nodes carry mapped child
-            # collections; the public attributes API answers for them.
             return unless node.is_a?(Lutaml::Model::Serializable)
 
             node.class.attributes.each_key do |name|
@@ -320,7 +370,7 @@ module Metanorma
               end
               next if val.nil?
 
-              Array(val).each { |v| walk_for_terms(v, seen, &blk) if v.is_a?(Object) && !v.is_a?(String) && !v.is_a?(Array) }
+              Array(val).each { |v| walk_model(v, seen, &blk) if v.is_a?(Object) && !v.is_a?(String) && !v.is_a?(Array) }
             end
           end
 

@@ -419,6 +419,12 @@ module Metanorma
                 x = build_xref(child)
                 next unless x
 
+                # a dangling target: the reference is its visible text
+                if x.is_a?(String)
+                  current_text = (current_text || "") + x
+                  next
+                end
+
                 if current_text
                   entries << clean_text(current_text)
                   current_text = nil
@@ -554,6 +560,8 @@ module Metanorma
           def build_citation_entries(node, inline_std:)
             x = build_xref(node)
             return [] unless x
+            # a dangling target: the reference is its visible text
+            return [[:text, clean_text(x)]] if x.is_a?(String)
 
             identity = inline_std && id_generator.normative_ref_for(x.rid)
             return [[:xref, x]] unless identity
@@ -617,6 +625,11 @@ module Metanorma
             rid = id_generator.remap(rid)
 
             visible = xref_visible_text(node, rid)
+            # A target the document does not carry (an anchor the source
+            # conversion dropped, a reference to nothing) cannot ride
+            # xs:IDREF: the reference degrades to its visible text.
+            return visible unless id_generator.resolvable?(rid)
+
             ModelBuilder.xref(rid: rid, ref_type: ref_type_for(node, rid), value: visible)
           end
 

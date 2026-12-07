@@ -24,6 +24,11 @@ module Metanorma
         # id already sits in the registry. The walk mirrors
         # BlockDispatcher::TYPED_ATTR_DISPATCH (shared constant), so new
         # dispatched block attributes are walked automatically.
+        #
+        # A remapped target the document does not carry — an anchor the
+        # source conversion dropped, a reference to nothing — fails
+        # `resolvable?`: xs:IDREF cannot carry it, and the caller degrades
+        # the reference to its visible text.
         class IdGenerator
           def initialize
             @registry = {}
@@ -31,14 +36,20 @@ module Metanorma
             @normative_refs = {}
             @entry_ids = {}
             @issued_ids = {}
+            @emitted_ids = Set.new
+            @source_ids = nil
             @annex_count = 0
             @figure_count = 0
             @counter = 0
           end
 
+          # Records +sts_id+ as the id emitted under +source_id+ and
+          # returns it.
           def register(source_id, sts_id, kind = nil)
             @registry[source_id] = sts_id
             @kinds[source_id] = kind if kind
+            @emitted_ids << sts_id if sts_id
+            sts_id
           end
 
           # Emission kind registered for the source id ("ref", "norm-ref",
@@ -70,6 +81,13 @@ module Metanorma
             @registry[source_id] || source_id
           end
 
+          # Whether +sts_id+ (a remapped xref target) names an element the
+          # document emits: a renamed id the registry issued, or a source
+          # id kept as is. False marks the cross-reference dangling.
+          def resolvable?(sts_id)
+            @emitted_ids.include?(sts_id) || @source_ids&.include?(sts_id)
+          end
+
           # Document-unique variant of +base+: on collision appends _1, _2,
           # … (xs:ID values must be unique across the whole document).
           def claim(base)
@@ -84,9 +102,24 @@ module Metanorma
 
           def pre_register(source)
             @source = source
-            walk = IdWalk.new(source, self)
-            walk.run
+            IdWalk.new(source, self).run
+            register_anchors(source)
+            @source_ids = source.all_ids
             self
+          end
+
+          # Cross-references name the AsciiDoc anchor. Presentation XML
+          # re-ids a figure to its anchor, while a table or an example keeps
+          # a generated id under @anchor: the anchor maps to the emitted id
+          # either way. An anchor nothing carries stays unregistered, so a
+          # reference to it is reported dangling.
+          def register_anchors(source)
+            source.each_anchor do |id, anchor|
+              next if id.nil? || id.empty? || anchor == id
+              next if @registry.key?(anchor)
+
+              register(anchor, remap(id), @kinds[id])
+            end
           end
 
           # ---- Section ids ----------------------------------------------------
@@ -144,7 +177,9 @@ module Metanorma
           # outside the walked containers.
           def figure_id(figure)
             key = figure_key(figure)
-            @registry[key] ||= claim("fig_#{@figure_count += 1}")
+            return @registry[key] if @registry.key?(key)
+
+            register(key, claim("fig_#{@figure_count += 1}"), "figure")
           end
 
           # A sub-figure group with no image of its own is not emitted
@@ -152,7 +187,7 @@ module Metanorma
           # carries the group's fig id, so cross-references to the group
           # (iso-gdg-10.1.2-1) and to that sub-figure both resolve.
           def alias_figure(sub, group)
-            @registry[figure_key(sub)] = figure_id(group)
+            register(figure_key(sub), figure_id(group), "figure")
           end
 
           def id_for(obj, prefix: "sec")
@@ -242,6 +277,7 @@ module Metanorma
             end
 
             def run
+              @source.preface_sections.each { |section| visit_section(section) }
               @source.annexes.each { |annex| visit_section(annex) }
               @source.sections.each { |sec| visit_section(sec) }
             end
