@@ -8,14 +8,14 @@ gemspec
 gem "metanorma-mirror", "~> 1.0"
 
 gem "metanorma-document", "~> 0.5"
-gem "isodoc", "~> 3.7"
+gem "isodoc", "~> 3.7.46"
 # relaton 3.0.0.pre.alpha.1 from rubygems called the removed pubid
 # base_identifier; the fix (db9840bdf) shipped in the 3.0.0.pre.alpha.4
 # release. Prefer the released gem over a git pin: relaton main has since
 # moved to lutaml-store ~> 0.3, which conflicts with glossarist 2.14's
 # lutaml-store ~> 0.2.0 and makes this bundle unresolvable.
 gem "parsanol", "~> 1.5"
-gem "relaton", "~> 3.1", ">= 3.1.14"
+gem "relaton", "~> 3.1.22", ">= 3.1.14"
 gem "pubid", "~> 2.0" # 2.0.3+: edition-2 iso artifact
 
 gem "metanorma-plugin-lutaml", "~> 0.7"
@@ -39,4 +39,4 @@ gem "ogc-gml", ">= 1.2.5"
 # a value-divergent sibling shared the parent - the UnitsML <math>
 # xmlns loss on the leptris lane (lutaml/lutaml-model#1268, fixed
 # #1269).
-gem "lutaml-model", ">= 0.8.195"
+gem "lutaml-model", ">= 0.8.211"

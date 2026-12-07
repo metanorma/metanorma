@@ -31,7 +31,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "addressable", "~> 2.8"
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "crass", "~> 1.0.0"
-  spec.add_dependency "isodoc", "~> 3.7.2"
+  spec.add_dependency "isodoc", "~> 3.7.46"
   spec.add_dependency "metanorma-core", "~> 0.2.3"
   spec.add_dependency "metanorma-document", "~> 0.5.3"
   spec.add_dependency "metanorma-mirror"
@@ -43,7 +43,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "leptris", "~> 1.9.440"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
-  spec.add_dependency "relaton", "~> 3.1.1"
+  spec.add_dependency "relaton", "~> 3.1.22"
   spec.add_dependency "relaton-iev", "~> 2.0"
   spec.add_dependency "svg_conform", "~> 0.2.7"
 
