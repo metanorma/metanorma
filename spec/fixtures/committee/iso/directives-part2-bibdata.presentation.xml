@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The bibdata of mn-samples-iso sources/directives/part2/document.adoc as the
+     iso flavor compiled it (document.presentation.xml, 2026-12-07): committee
+     contributors that state no subdivision. -->
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" version="1.4.11" schema-version="v2.3.0" flavor="iso">
+<bibdata type="standard">
+<title language="en" type="main">ISO/IEC Directives — Principles and rules for the structure and drafting of ISO and IEC documents</title>
+
+<title language="en" type="title-intro">ISO/IEC Directives</title>
+
+<title language="en" type="title-main">Principles and rules for the structure and drafting of ISO and IEC documents</title>
+
+<title language="en" type="title-part-prefix">Part 2</title>
+
+<title language="fr" type="main">Directives ISO/IEC — Principes et règles de structure et de rédaction des documents ISO et IEC</title>
+
+<title language="fr" type="title-intro">Directives ISO/IEC</title>
+
+<title language="fr" type="title-main">Principes et règles de structure et de rédaction des documents ISO et IEC</title>
+
+<title language="fr" type="title-part-prefix">Partie 2</title>
+<docidentifier type="ISO" primary="true">ISO DIR 2:2018</docidentifier><docidentifier type="iso-reference">ISO DIR 2:2018(E)</docidentifier><docidentifier type="URN">urn:iso:doc:iso:dir:2:2018</docidentifier><docidentifier type="iso-undated">ISO DIR 2</docidentifier><docidentifier type="iso-with-lang">ISO DIR 2:2018(en)</docidentifier><date type="updated"/><contributor><role type="author"/><organization>
+<name>International Organization for Standardization</name>
+<abbreviation>ISO</abbreviation></organization></contributor><contributor><role type="author"><description>committee</description></role><organization>
+<name>International Organization for Standardization</name>
+<abbreviation>ISO</abbreviation></organization></contributor><contributor><role type="authorizer"><description>Agency</description></role><organization>
+<name>International Organization for Standardization</name>
+<abbreviation>ISO</abbreviation></organization></contributor><contributor><role type="author"><description>secretariat</description></role><organization>
+<name>International Organization for Standardization</name>
+<subdivision type="Secretariat">
+<name>SAC</name>
+</subdivision><abbreviation>ISO</abbreviation></organization></contributor><contributor><role type="publisher"/><organization>
+<name>International Organization for Standardization</name>
+<abbreviation>ISO</abbreviation></organization></contributor><contributor><role type="authorizer"><description>committee</description></role><organization>
+<name>International Organization for Standardization</name>
+<abbreviation>ISO</abbreviation></organization></contributor><edition language="">8</edition><edition language="en">eighth edition</edition><language current="true">en</language><script current="true">Latn</script><status><stage abbreviation="DIR" language="">60</stage><stage abbreviation="DIR" language="en">Directive</stage><substage>60</substage></status><copyright><from>2018</from><owner><organization>
+<name>International Organization for Standardization</name>
+<abbreviation>ISO</abbreviation></organization></owner></copyright><ext><doctype language="">directive</doctype><doctype language="en">Directive</doctype><flavor>iso</flavor><structuredidentifier><project-number part="2">ISO </project-number></structuredidentifier><stagename abbreviation="DIR">Directives</stagename></ext></bibdata>
+</metanorma>

@@ -16,6 +16,10 @@ module Metanorma
   # for a seamless migration from/to those.
   module Document
     autoload :Components, "metanorma/document/components"
+    # Stage 2 of the committee reference (relaton/relaton#680, part 6):
+    # presentation XML → the one committee shape, resolved through the unit
+    # register.
+    autoload :Committee, "metanorma/document/committee"
     # Mirror: the format lives in the metanorma-mirror gem; this gem
     # registers its model knowledge (handlers, mark tables, id
     # categories) through the gem's seams.

@@ -1,0 +1,42 @@
+---
+id: https://relaton.org/units/itu-r/wp-6b-2023
+sdo:
+  ref: https://www.itu.int
+  name: ITU
+kind:
+  scheme: itu
+  concept: Working Party
+  shared: working-party
+  duration: period-bound
+identifiers:
+- scheme: itu-r-wp
+  notation: WP 6B
+names:
+- language: en
+  text: Broadcast service assembly and access
+  valid:
+    from: '2023'
+    to: '2027'
+abbreviations:
+- language: en
+  text: WP 6B
+status:
+- status: active
+  period: 2023-2027
+  valid:
+    from: '2023'
+    to: '2027'
+  source:
+    feed: itu-r-studygroups
+    page: https://www.itu.int/en/ITU-R/study-groups/rsg6
+    at: '2026-12-06T07:16:06Z'
+    sha256: c8a190bcb7cec7738cbf587d79fa592fbd918e14083bdbce06411d28fe8cbd28
+  certainty: stated
+parents:
+- unit:
+    ref: https://relaton.org/units/itu-r/sg6
+sources:
+- feed: itu-r-studygroups
+  page: https://www.itu.int/en/ITU-R/study-groups/rsg6
+  at: '2026-12-06T07:16:06Z'
+  sha256: c8a190bcb7cec7738cbf587d79fa592fbd918e14083bdbce06411d28fe8cbd28
