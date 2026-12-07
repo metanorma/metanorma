@@ -757,9 +757,11 @@ module Metanorma
             # (lutaml-model fills it only under mixed_content); fall back
             # to the mapped elements in declaration order.
             entries = node.element_order || declared_element_order(node, mapping)
-            entries.filter_map do |entry|
+            text_seen = false
+            rendered = entries.filter_map do |entry|
               case entry.node_type
               when :text
+                text_seen = true
                 escape(entry.text_content.to_s)
               when :element
                 next if skip.include?(entry.name.to_s)
@@ -770,10 +772,28 @@ module Metanorma
                 item = collection_item_at(node, attr, indices)
                 next unless item
 
-                rendered = render_node(item)
-                rendered unless rendered.empty?
+                part = render_node(item)
+                part unless part.empty?
               end
             end.join
+            # The ordered walk records a text entry only on some parse
+            # lanes; the model still holds its text in the attribute the
+            # content maps to. Render it ahead of the children when the
+            # walk carried none.
+            return rendered if text_seen
+
+            content_text(node) + rendered
+          end
+
+          # The text of a non-mixed model whose content maps to an
+          # attribute (<xref rid="x">clause 2</xref>: +value+); empty when
+          # the model maps no content or the attribute is a collection.
+          def content_text(node)
+            attr = @mapping_cache[node.class][:content]
+            return "" unless attr
+
+            value = node.public_send(attr)
+            value.is_a?(String) ? escape(value) : ""
           end
 
           # Mixed-content (inline) walk; non-mixed models route back to
@@ -791,10 +811,10 @@ module Metanorma
             @mapping_cache[node.class][:mixed]
           end
 
-          # element name → attribute name + mixed-content flag, per model
-          # class (cached).
+          # element name → attribute name, the mixed-content flag and the
+          # attribute the content maps to, per model class (cached).
           def build_mapping(klass)
-            return { elements: {}, mixed: false } unless klass.respond_to?(:mappings_for)
+            return { elements: {}, mixed: false, content: nil } unless klass.respond_to?(:mappings_for)
 
             instance = klass.allocate
             xml_mapping = klass.mappings_for(:xml, instance.lutaml_register)
@@ -802,9 +822,10 @@ module Metanorma
             xml_mapping.mapping_elements_hash.each_value do |rule_or_array|
               Array(rule_or_array).each { |rule| elements[rule.name.to_s] = rule.to }
             end
-            { elements: elements, mixed: xml_mapping.mixed_content? }
+            content = xml_mapping.content_mapping&.to if xml_mapping.respond_to?(:content_mapping)
+            { elements: elements, mixed: xml_mapping.mixed_content?, content: content }
           rescue Lutaml::Model::Error
-            { elements: {}, mixed: false }
+            { elements: {}, mixed: false, content: nil }
           end
 
           def collection_item_at(node, attr, indices)
