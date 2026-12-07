@@ -48,7 +48,7 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "metanorma-iso"
 
   # Metanorma::Collection uses Relaton::Cli.parse_xml, shipped in relaton >= 3.1
-  spec.add_dependency "relaton", "~> 3.1.1"
+  spec.add_dependency "relaton", "~> 3.1.24"
 
   # Bundled-gem successor required directly by lib code: compile_options.rb
   # uses csv. Ruby 4 warns on undeclared bundled gems and pruned bundles
