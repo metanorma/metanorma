@@ -31,42 +31,22 @@ Gem::Specification.new do |spec|
   spec.add_dependency "addressable", "~> 2.8"
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "crass", "~> 1.0.0"
-  # spec.add_dependency "iev", "~> 0.4"
   spec.add_dependency "isodoc", "~> 3.7.2"
   spec.add_dependency "metanorma-core", "~> 0.2.3"
   spec.add_dependency "metanorma-document", "~> 0.5.3"
   spec.add_dependency "metanorma-mirror"
   spec.add_dependency "metanorma-plugin-glossarist", "~> 0.5"
-  # LutamlJsonschemaPreprocessor shipped in 0.7.74
   spec.add_dependency "metanorma-plugin-lutaml", "~> 0.7", ">= 0.7.74"
   spec.add_dependency "metanorma-plugin-plantuml", "~> 1.0.0"
-  # >= 2.0.13: Metanorma::Utils.stable_uuid - the deterministic
-  # anchor-less element id mint (isodoc#861).
   spec.add_dependency "metanorma-utils", "~> 2.0.13"
-  # moxml 0.6.0 removed the Opal surface (lutaml/moxml#516); owner
-  # call to update all to the latest moxml line.
   spec.add_dependency "moxml", "~> 0.6.1"
-  # 1.9.434-1.9.439 break RelaxNG combine across included grammars and
-  # reject valid documents (leptris#2133); 1.9.440.0 carries the fix.
   spec.add_dependency "leptris", "~> 1.9.440"
-  spec.add_dependency "concurrent-ruby"
   spec.add_dependency "png_conform", "~> 0.1.7"
-  # svgmap_cleanup reparses vectory's returned document and grafts the
-  # content back (the 0.13 SvgMapping contract: vectory processes its own
-  # tree and returns the result instead of mutating the caller's document).
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
   spec.add_dependency "relaton", "~> 3.1.1"
   spec.add_dependency "relaton-iev", "~> 2.0"
-  # The profile fixes that accept clip-path/mask on container elements and
-  # the corrected text-as-path severity live in the 0.2.7 line; the open
-  # ~> 0.2 floor let bundles keep 0.2.0 and reject valid SVGs
-  # (metanorma-pdfa#106).
   spec.add_dependency "svg_conform", "~> 0.2.7"
 
-  # Bundled-gem successors required directly by lib code: inline.rb uses
-  # base64, macros_terms.rb and macros.rb use csv, blocks.rb uses uri.
-  # Ruby 4 warns on undeclared bundled gems and pruned bundles would fail
-  # (epic metanorma/metanorma#669).
   spec.add_dependency "base64"
   spec.add_dependency "csv"
   spec.add_dependency "uri"
@@ -84,6 +64,5 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "timecop", "~> 0.9"
   spec.add_development_dependency "vcr", "~> 6.1.0"
   spec.add_development_dependency "webmock"
-  # spec.metadata["rubygems_mfa_required"] = "true"
   spec.metadata["rubygems_mfa_required"] = "true"
 end
