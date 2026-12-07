@@ -227,10 +227,11 @@ module Metanorma
             end
           end
 
-          def ref_list(content_type: nil, title: nil, ref: [])
+          def ref_list(content_type: nil, title: nil, paragraph: [], ref: [])
             ::Sts::NisoSts::ReferenceList.new.tap do |rl|
               rl.content_type = content_type if content_type
               rl.title = ::Sts::NisoSts::Title.new(content: [title]) if title
+              rl.paragraph = Array(paragraph) if paragraph&.any?
               rl.ref = Array(ref) if ref&.any?
             end
           end

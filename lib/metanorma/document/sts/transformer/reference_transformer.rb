@@ -33,11 +33,15 @@ module Metanorma
             end
           end
 
-          # A references section is normative (in-body norm-refs) when it
-          # carries intro paragraphs or a section number; otherwise it is
-          # the back-matter bibliography. Shared with DocumentTransformer's
-          # id pre-registration so both agree on each entry's kind.
+          # A references section is normative (in-body norm-refs) when its
+          # own normative flag says so; without the flag, the heuristic: it
+          # carries intro paragraphs or a section number. A back-matter
+          # bibliography that carries paragraphs is not normative references
+          # (#251). Shared with DocumentTransformer's id pre-registration so
+          # both agree on each entry's kind.
           def normative_section?(ref_section)
+            return ref_section.normative unless ref_section.normative.nil?
+
             Array(ref_section.p).any? ||
               !section_transformer.extract_autonum(ref_section).nil?
           end
@@ -67,8 +71,10 @@ module Metanorma
             end.compact
 
             unless normative
-              # Back-matter bibliography: a bare ref-list.
-              return ModelBuilder.ref_list(content_type: "bibl", title: title_text, ref: refs)
+              # Back-matter bibliography: a ref-list with its title, its
+              # paragraphs and its numbered entries.
+              return ModelBuilder.ref_list(content_type: "bibl", title: title_text,
+                                           paragraph: paragraphs, ref: refs)
             end
 
             # In-body normative references: a numbered <sec> whose intro
