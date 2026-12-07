@@ -70,11 +70,18 @@ module IsoDoc
         @asset_store
       end
 
+      # The sections the metadata shell omits: every @meta.* lookup runs
+      # against the header, so a value that lives in the body is read in
+      # the flavor's info override, which receives the full document.
       INFO_EXCLUDED_SECTIONS = %w[
         preface sections annex bibliography colophon indexsect
         fmt-footnote-container
       ].freeze
 
+      # The metadata pass: @meta.* see the header-only shell, so the
+      # descendant //bibdata and //metanorma-extension lookups do not walk
+      # the body. A flavor's override reads body-derived values from the
+      # full isoxml before calling super.
       def info(isoxml, out)
         meta_xml = metadata_only_xml(isoxml)
         @meta.localdir = @localdir
