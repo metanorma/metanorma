@@ -5,8 +5,8 @@ module Metanorma
     module Concerns
       # Plain-text extraction from model nodes, mixed into BaseRenderer.
       # Used wherever rendered output needs a text-only form (titles,
-      # labels, captions, ToC entries). Walks mixed content and ordered
-      # block attributes directly on the model — never strips tags from
+      # labels, captions, ToC entries). Walks `element_order` and typed
+      # attributes directly on the model — never strips tags from
       # rendered HTML.
       module TextExtraction
         # Invisible MathML operators and joiners (word joiner, invisible
@@ -76,8 +76,8 @@ module Metanorma
         end
 
         def ordered_content_parts(node, strip: true)
-          return mixed_content_parts(node, strip: strip) if node.mixed?
-
+          # Keep element names even for mixed content: each_mixed_content
+          # yields string-valued elements such as ruby's rt as bare text.
           return [] unless node.element_order.is_a?(Array)
 
           xml_mapping = node.class.mappings_for(:xml, node.lutaml_register)
@@ -124,20 +124,6 @@ module Metanorma
             end
           end
           parts
-        end
-
-        def mixed_content_parts(node, strip:)
-          spaces = %w[tab br]
-          node.each_mixed_content.filter_map do |child|
-            next child if child.is_a?(String)
-
-            name = child.class.mappings_for(:xml, child.lutaml_register)&.root_element
-            next " " if spaces.include?(name)
-            next if name == "rt" || rendered_twin?(name, node)
-
-            text = extract_plain_text(child, strip: strip)
-            text.empty? ? " " : text
-          end
         end
 
         # A stem (or a semx slice of one) carries up to three
