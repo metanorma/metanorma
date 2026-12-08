@@ -5,7 +5,10 @@ module IsoDoc
     # plain text; absent kinds and enclosing clauses are represented by nil.
     # This reads the supplied XML without changing it or reparsing the xrefs.
     def modified_passages(docxml)
-      docxml.xpath(ns("//span[contains(@class, 'modified')]")).map do |span|
+      # Formatting can copy a passage into a different part of the document.
+      xpath = "//span[contains(@class, 'modified')]" \
+              "[not(ancestor::*[starts-with(local-name(), 'fmt-')])]"
+      docxml.xpath(ns(xpath)).map do |span|
         clause_id = get_clause_id(span)
         kind = span["class"].split.find { |c| c.start_with?("modified-") }
         { clause_id: clause_id,
