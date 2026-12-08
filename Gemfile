@@ -8,4 +8,7 @@ gemspec
 
 gem "moxml", github: "lutaml/moxml", branch: "main"
 
+gem "rubocop-rake"
+gem "rubocop-rspec"
+
 eval_gemfile("Gemfile.devel") rescue nil
