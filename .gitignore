@@ -5,11 +5,8 @@
 /.rspec_status
 /Gemfile.lock
 /coverage/
-/.asciidoc.log.txt
 /test.doc
 /test.err
-/test.err.html
 /test.html
 /test.pdf
 /test.presentation.xml
-/test.xml
