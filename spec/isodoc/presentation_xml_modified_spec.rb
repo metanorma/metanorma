@@ -87,4 +87,46 @@ RSpec.describe IsoDoc::PresentationXMLConvert do # rubocop:disable RSpec/SpecFil
       clause_id: nil, clause_label: nil, kind: nil, text: "Outside a clause.",
     )
   end
+
+  context "with marked passages copied during formatting" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <sections>
+            <clause id="scope" type="scope">
+              <title>Scope <span class="modified modified-title">heading</span></title>
+              <table id="table">
+                <name>Table <span class="modified">caption</span></name>
+                <tbody><tr><td>Cell</td></tr></tbody>
+              </table>
+              <p>Text<fn reference="1"><p><span class="modified modified-fn">Footnote text.</span></p></fn></p>
+            </clause>
+            <terms id="terms">
+              <title>Terms and definitions</title>
+              <term id="term1">
+                <preferred><expression><name>Example</name></expression></preferred>
+                <definition><verbal-definition>
+                  <p><span class="modified">Definition text.</span></p>
+                </verbal-definition></definition>
+              </term>
+            </terms>
+          </sections>
+        </iso-standard>
+      XML
+    end
+
+    it "lists titles, captions and definitions once in document order" do
+      passages = converter.modified_passages(xml)
+        .reject { |p| p[:kind] == "fn" }
+      expect(passages.map { |p| p[:text] })
+        .to eq(["heading", "caption", "Definition text."])
+    end
+
+    it "lists a footnote passage once under its original clause" do
+      passages = converter.modified_passages(xml)
+        .select { |p| p[:kind] == "fn" }
+      expect(passages.map { |p| p.values_at(:clause_id, :text) })
+        .to eq([["scope", "Footnote text."]])
+    end
+  end
 end
