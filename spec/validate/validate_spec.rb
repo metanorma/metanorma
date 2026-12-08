@@ -611,6 +611,58 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).not_to include("Table should have title")
   end
 
+  context "with untitled clauses" do
+    let(:header) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :nodoc:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
+        :no-isobib:
+      INPUT
+    end
+
+    let(:marked) { "#{header}\n[%untitled]\n== Discarded heading\n\nPara\n" }
+    let(:unmarked) { "#{header}\n== {blank}\n\nPara\n" }
+
+    it "accepts an unmarked titleless clause in the schema" do
+      expect { Asciidoctor.convert(unmarked, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+
+    it "warns about an unmarked titleless clause" do
+      expect(convert_and_capture_errors(unmarked))
+        .to include("Clause should have title")
+    end
+
+    it "writes the marker and drops the heading" do
+      xml = Asciidoctor.convert(marked, *OPTIONS)
+      doc = Nokogiri::XML(xml).remove_namespaces!
+      clause = doc.at_xpath("//sections/clause[@untitled='true'][not(title)]")
+      expect(clause).not_to be_nil
+    end
+
+    it "does not warn about an intentionally untitled clause" do
+      expect(convert_and_capture_errors(marked))
+        .not_to include("Clause should have title")
+    end
+
+    it "does not warn about a titled clause" do
+      expect(convert_and_capture_errors(unmarked.sub("{blank}", "Title")))
+        .not_to include("Clause should have title")
+    end
+
+    it "accepts a marked titleless clause in the schema" do
+      pending "needs grammar fix: Section-Attributes has no " \
+              "untitled attribute in standoc.rng; see PR description"
+      expect { Asciidoctor.convert(marked, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+  end
+
   it "validates document against ISO XML schema" do
     errors = convert_and_capture_errors(<<~"INPUT")
       #{VALIDATING_BLANK_HDR}
