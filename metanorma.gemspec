@@ -29,6 +29,7 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "fontist", "~> 3.0"
   spec.add_runtime_dependency "htmlentities"
   spec.add_runtime_dependency "isodoc", "~> 3.5"
+  spec.add_runtime_dependency "lutaml-model", "~> 0.8.214", "!= 0.8.215"
   spec.add_runtime_dependency "marcel"
   spec.add_runtime_dependency "metanorma-core"
   # metanorma-plugin-lutaml is required by Metanorma::Compile: the XMI
