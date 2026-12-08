@@ -24,6 +24,7 @@ module Metanorma
             table_name(node, xml_table)
             %i(head body foot).reject { |tblsec| node.rows[tblsec].empty? }
             table_head_body_and_foot node, xml_table
+            block_units_note(node, xml_table)
           end
         end
       end

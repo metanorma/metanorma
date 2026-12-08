@@ -21,6 +21,7 @@ module Metanorma
           xml.figure **figure_attrs(node) do |ex|
             block_title(node, ex)
             wrap_in_para(node, ex)
+            block_units_note(node, ex)
           end
         end
       end
@@ -37,6 +38,7 @@ module Metanorma
           xml.figure **figure_attrs(node) do |f|
             block_title(node, f)
             f.image **image_attributes(node).tap { |h| h.delete(:anchor) }
+            block_units_note(node, f)
           end
         end
       end
@@ -48,7 +50,18 @@ module Metanorma
             f.image **image_attributes(node, src: false, altmedia: true) do |i|
               i << node.content
             end
+            block_units_note(node, f)
           end
+        end
+      end
+
+      private
+
+      def block_units_note(node, xml)
+        units = node.attr("units") or return
+        xml.note **attr_code(id_attr.merge(type: "units",
+                                           "units-attribute": "true")) do |note|
+          note.p units, **attr_code(id_attr)
         end
       end
     end
