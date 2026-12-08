@@ -1,5 +1,6 @@
 require "spec_helper"
 require "open3"
+require "tmpdir"
 
 RSpec.describe Metanorma::Standoc do
   it "processes format-specific pass blocks" do
@@ -735,12 +736,21 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  shared_context "with temporary validation output" do
+    let(:validation_output_dir) { Dir.mktmpdir }
+
+    after { FileUtils.remove_entry(validation_output_dir) }
+  end
+
   describe "no-indent paragraphs" do
+    include_context "with temporary validation output"
+
     let(:input) do
       <<~INPUT
         = Document title
         Author
         :docfile: test.adoc
+        :output_dir: #{validation_output_dir}
         :nodoc:
         :no-isobib:
         :docnumber: 1000
@@ -788,11 +798,14 @@ RSpec.describe Metanorma::Standoc do
   end
 
   describe "discrete group headings" do
+    include_context "with temporary validation output"
+
     let(:input) do
       <<~INPUT
         = Document title
         Author
         :docfile: test.adoc
+        :output_dir: #{validation_output_dir}
         :nodoc:
         :no-isobib:
         :docnumber: 1000
@@ -829,6 +842,11 @@ RSpec.describe Metanorma::Standoc do
       heading = clause.at("./xmlns:floating-title")
       expect([heading.previous_element.text, heading.next_element.text])
         .to eq ["Before heading", "After heading"]
+    end
+
+    it "writes validation diagnostics to the temporary output directory" do
+      Asciidoctor.convert(input, *OPTIONS)
+      expect(File).to exist(File.join(validation_output_dir, "test.err.html"))
     end
 
     it "validates a floating title between paragraphs against the schema" do
