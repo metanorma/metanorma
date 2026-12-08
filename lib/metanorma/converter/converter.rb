@@ -84,6 +84,7 @@ module Metanorma
         inline_macro Metanorma::Standoc::IndexRangeInlineMacro
         inline_macro Metanorma::Standoc::AddMacro
         inline_macro Metanorma::Standoc::DelMacro
+        inline_macro Metanorma::Standoc::ModifiedInlineMacro
         inline_macro Metanorma::Standoc::FormInputMacro
         inline_macro Metanorma::Standoc::FormLabelMacro
         inline_macro Metanorma::Standoc::FormTextareaMacro
