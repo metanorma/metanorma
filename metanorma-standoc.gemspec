@@ -38,7 +38,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "isodoc", "~> 3.7.46"
   spec.add_dependency "isoics"
   spec.add_dependency "leptris", "~> 1.9.440"
-  spec.add_dependency "lutaml-model", "~> 0.8.214"
+  spec.add_dependency "lutaml-model", "~> 0.8.214", "!= 0.8.215"
   spec.add_dependency "metanorma-core", "~> 0.2.3"
   spec.add_dependency "metanorma-document", "~> 0.5.3"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
