@@ -6,7 +6,8 @@ module IsoDoc
     # This reads the supplied XML without changing it or reparsing the xrefs.
     def modified_passages(docxml)
       # Formatting can copy a passage into a different part of the document.
-      xpath = "//span[contains(@class, 'modified')]" \
+      xpath = "//span[contains(concat(' ', normalize-space(@class), ' '), " \
+              "' modified ')]" \
               "[not(ancestor::*[starts-with(local-name(), 'fmt-')])]"
       docxml.xpath(ns(xpath)).map do |span|
         clause_id = get_clause_id(span)

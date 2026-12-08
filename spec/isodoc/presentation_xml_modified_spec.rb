@@ -81,6 +81,13 @@ RSpec.describe IsoDoc::PresentationXMLConvert do # rubocop:disable RSpec/SpecFil
     expect(converter.modified_passages(xml)).to eq([])
   end
 
+  it "requires the exact modified class token" do
+    input_with_similar_classes = input.gsub(/class="[^"]*modified[^"]*"/,
+                                            'class="unmodified modified-only"')
+    output = converter.convert("test", input_with_similar_classes, true)
+    expect(converter.modified_passages(Nokogiri::XML(output))).to eq([])
+  end
+
   it "keeps passages without an enclosing clause" do
     xml.root.add_child('<p><span class="modified">Outside a clause.</span></p>')
     expect(converter.modified_passages(xml).last).to eq(
