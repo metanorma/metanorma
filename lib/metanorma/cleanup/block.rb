@@ -92,6 +92,7 @@ module Metanorma
           end.empty? or next
           e.name = "figure"
         end
+        xmldoc.xpath("//example/note[@units-attribute]").each(&:remove)
       end
 
       def single_subfigure_cleanup(xmldoc)

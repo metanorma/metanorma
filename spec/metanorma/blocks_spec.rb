@@ -55,6 +55,73 @@ RSpec.describe Metanorma::Standoc do
         .to be_empty
     end
 
+    context "with blank image units" do
+      let(:input) { super().sub("[units=mm]", '[units="  "]') }
+
+      it "leaves the image figure without a units note" do
+        expect(figures.last.at("./xmlns:note[@type='units']")).to be_nil
+      end
+
+      it "produces schema-valid XML" do
+        empty = input.sub('[units="  "]', "[units=]")
+        doc = Leptris::XML.parse(Asciidoctor.convert(empty, *OPTIONS),
+                                 readonly: true)
+        expect(schema.validate_errors(doc)).to be_empty
+      end
+    end
+
+    context "with a table inside the figure" do
+      let(:input) do
+        <<~INPUT
+          #{ASCIIDOC_BLANK_HDR}
+          [.figure,units=mm]
+          ====
+          image::spec/assets/correct.png[]
+
+          [units=cm]
+          |===
+          |a
+          |===
+          ====
+        INPUT
+      end
+
+      it "keeps each units note on its own block" do
+        figure = Nokogiri::XML(xml).at("//xmlns:sections/xmlns:figure")
+        paths = ["./xmlns:table/xmlns:note/xmlns:p",
+                 "./xmlns:table/following-sibling::xmlns:note/xmlns:p"]
+        expect(paths.map { |path| figure.xpath(path).map(&:text) })
+          .to eq [%w(cm), %w(mm)]
+      end
+    end
+
+    context "with a single titled figure inside an unstyled example" do
+      let(:input) do
+        <<~INPUT
+          #{ASCIIDOC_BLANK_HDR}
+          .Fig
+          [units=mm]
+          ====
+          .A
+          image::spec/assets/correct.png[]
+          ====
+        INPUT
+      end
+
+      it "retains the outer units note on the resulting figure" do
+        figure = Nokogiri::XML(xml).at("//xmlns:sections/xmlns:figure")
+        note = figure.at("./xmlns:note[@type='units']/xmlns:p")
+        expect(note&.text).to eq "mm"
+      end
+
+      it "omits units when the block remains an ordinary example" do
+        text = input.sub(/\.A\nimage::[^\n]+/, "Example text.")
+        example = Nokogiri::XML(Asciidoctor.convert(text, *OPTIONS))
+          .at("//xmlns:example")
+        expect(example.at("./xmlns:note[@type='units']")).to be_nil
+      end
+    end
+
     context "with altmedia" do
       let(:input) do
         <<~INPUT

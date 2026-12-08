@@ -60,6 +60,7 @@ module Metanorma
           xml.example **example_attrs(node) do |ex|
             block_title(node, xml)
             wrap_in_para(node, ex)
+            block_units_note(node, ex)
           end
         end
       end

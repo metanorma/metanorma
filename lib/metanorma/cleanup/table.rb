@@ -62,7 +62,8 @@ module Metanorma
         until nomatches
           nomatches = true
           xmldoc.xpath("//table/following-sibling::*[1]" \
-                       "[self::note[not(@keep-separate = 'true')]]").each do |n|
+                       "[self::note[not(@keep-separate = 'true' or " \
+                       "@units-attribute)]]").each do |n|
             n.delete("keep-separate")
             n.previous_element << n.remove
             nomatches = false

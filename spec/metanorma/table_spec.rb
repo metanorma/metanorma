@@ -41,6 +41,16 @@ RSpec.describe Metanorma::Standoc do
       expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
         .to be_empty
     end
+
+    context "with an empty units attribute" do
+      let(:input) { super().sub("[units=mm]", "[units=]") }
+
+      it "omits the units note and passes validation", :aggregate_failures do
+        expect(table.at("./xmlns:note[@type='units']")).to be_nil
+        expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
+          .to be_empty
+      end
+    end
   end
 
   # metanorma/metanorma-pdfa#33: a table's `[class="..."]` named attribute is

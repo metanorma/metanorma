@@ -59,6 +59,8 @@ module Metanorma
 
       def block_units_note(node, xml)
         units = node.attr("units") or return
+        return if units.strip.empty?
+
         xml.note **attr_code(id_attr.merge(type: "units",
                                            "units-attribute": "true")) do |note|
           note.p units, **attr_code(id_attr)
