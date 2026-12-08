@@ -33,7 +33,7 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "isodoc", "~> 3.7.36"
   spec.add_runtime_dependency "leptris", "~> 1.9"
   spec.add_runtime_dependency "liquid"
-  spec.add_runtime_dependency "lutaml-model", "~> 0.8.214", "!= 0.8.215"
+  spec.add_runtime_dependency "lutaml-model", "~> 0.8.217"
   spec.add_runtime_dependency "marcel"
   spec.add_runtime_dependency "metanorma-core", ">= 0.2.5"
   spec.add_runtime_dependency "metanorma-mko", "~> 1.1"
