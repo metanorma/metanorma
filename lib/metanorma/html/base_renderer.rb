@@ -93,7 +93,7 @@ module Metanorma
       end
 
       attr_reader :inline_renderer, :block_renderer, :section_renderer,
-                  :pubid_renderer, :index_term_collector, :footnote_collector, :amend_figure_label
+                  :pubid_renderer, :index_term_collector, :footnote_collector
       # While a table renders: table-scoped <fn>s collect here and lift
       # into the table's visible footnotes row instead of endnote popups.
       attr_accessor :table_fn_context
@@ -136,7 +136,12 @@ module Metanorma
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
         def fmt_name_text(...) = @renderer.fmt_name_text(...)
-        def amend_figure_label = @renderer.amend_figure_label
+        def amend_figure_label(figure) = @renderer.amend_figure_label(figure)
+      end
+
+      def amend_figure_label(figure)
+        target, label = @amend_figure_caption
+        label if target.equal?(figure)
       end
 
       def renderer_context

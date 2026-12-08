@@ -558,9 +558,10 @@ module Metanorma
         parts = []
         %i[paragraphs note ol ul dl figure clause].each do |attr|
           Array(safe_attr(content, attr)).each do |child|
-            @amend_figure_label = @amend_figure_labels&.shift if attr == :figure
+            @amend_figure_caption = [child, @amend_figure_labels&.shift] if attr == :figure
             parts << (render_amend_child(child, **opts) || "")
-            @amend_figure_label = nil
+          ensure
+            @amend_figure_caption = nil
           end
         end
         parts.join

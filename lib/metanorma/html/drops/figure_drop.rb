@@ -39,7 +39,7 @@ module Metanorma
                            el = renderer.safe_attr(figure,
                                                    :fmt_name) || figure.name
                            html = renderer.render_inline_element(el)
-                           label = renderer.amend_figure_label
+                           label = renderer.amend_figure_label(figure)
                            if label && !renderer.safe_attr(figure, :fmt_name)
                              html = "#{renderer.escape_html(label)}#{html}"
                            end
