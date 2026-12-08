@@ -129,9 +129,13 @@ module Metanorma
         flags = { format: :asciidoc, extension_keys: [:presentation],
                   type: type }.merge(@compile_opts)
         Compile.new.compile(xml, flags)
-        f = File.open(xml.sub(/\.xml$/, ".presentation.xml"), encoding: "utf-8")
+        presxml = xml.sub(/\.xml$/, ".presentation.xml")
+        f = File.open(presxml, encoding: "utf-8")
         r = Nokogiri::XML(f, &:huge)
         f.close
+        # Both files sit in the working directory and are not read again;
+        # @tmp_filename is used from here on for its name only.
+        FileUtils.rm_f([xml, presxml])
         r.xpath("//xmlns:svgmap1").each { |x| x.name = "svgmap" }
         r
       end

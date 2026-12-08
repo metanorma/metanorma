@@ -149,6 +149,25 @@ RSpec.describe Metanorma::Collection do
     FileUtils.rm_f "tmp_test_sectionsplit.presentation.xml"
   end
 
+  # The split writes the document as tmp_<name>.xml in the working
+  # directory and compiles it to tmp_<name>.presentation.xml; both are
+  # read back at once and nothing uses them afterwards.
+  it "leaves no temporary file of the split in the working directory" do
+    FileUtils.rm_f Dir.glob("tmp_test_sectionsplit*.xml")
+    mock_render
+    Metanorma::Compile.new.compile("spec/fixtures/collection/test_sectionsplit.xml",
+                                   type: "iso",
+                                   extension_keys: %i[presentation html],
+                                   bare: nil,
+                                   sectionsplit: "true",
+                                   datauriimage: true,
+                                   agree_to_terms: true)
+    f = "spec/fixtures/collection/test_sectionsplit.html_collection"
+    expect(File.exist?("#{f}/index.html")).to be true
+    expect(File.exist?("#{f}/_test_sectionsplit_attachments/LICENSE.TXT")).to be true
+    expect(Dir.glob("tmp_test_sectionsplit*.xml")).to be_empty
+  end
+
   it "processes output filename customisation on section split HTML" do
     FileUtils.rm_rf "test_collection"
     FileUtils.rm_rf "test_files"
