@@ -1,7 +1,18 @@
 require "spec_helper"
 require "fileutils"
+require "tmpdir"
 
 RSpec.describe Metanorma::Standoc do
+  def convert_with_temporary_report(input)
+    report = File.binread("test.err.html")
+    output = Dir.mktmpdir("standoc-report") do |directory|
+      options = OPTIONS.first.merge(attributes: { "output_dir" => directory })
+      Asciidoctor.convert(input, options)
+    end
+    expect(File.binread("test.err.html")).to eq report
+    output
+  end
+
   it "has a version number" do
     expect(Metanorma::Standoc::VERSION).not_to be nil
   end
@@ -631,7 +642,7 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     input.sub!(":novalid:",
                "novalid:\n:committee-types: subcommittee, workgroup")
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = Nokogiri::XML(convert_with_temporary_report(input))
     xml = xml.xpath("//xmlns:contributor[xmlns:role/@type = 'author'][./xmlns:organization]")
     xml = "<bibdata>#{xml.to_xml}</bibdata>"
     expect(strip_guid(xml))
@@ -1553,7 +1564,7 @@ RSpec.describe Metanorma::Standoc do
 
   it "test submitting-organizations with delimiter in end" do
     FileUtils.rm_f "test.doc"
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
+    convert_with_temporary_report(<<~INPUT)
       = Document title
       Author
       :no-pdf:
@@ -1567,49 +1578,67 @@ RSpec.describe Metanorma::Standoc do
     expect(File.exist?("test.doc")).to be true
   end
 
-    it "processes asciidoc.log file which reflects all preprocessing, including embeds and includes" do
-    FileUtils.rm_rf("spec/assets/a1.asciidoc.log.txt")
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/assets/a1.adoc"
-    expect(File.exist?("spec/assets/a1.asciidoc.log.txt")).to be true
-    log = File.read("spec/assets/a1.asciidoc.log.txt")
-    adoc = <<~ADOC
-      = X
-      A
-      :docidentifier: DOCIDENTIFIER-1
+  context "when compiling an embedded fixture" do
+    let(:embedded_fixture_log) do
+      Dir.mktmpdir("standoc-preprocessing") do |directory|
+        assets = File.expand_path("../assets", __dir__)
+        fixtures = %w(a1.adoc a2.adoc a3.adoc a3a.adoc subdir)
+        paths = fixtures.map { |file| File.join(assets, file) }
+        FileUtils.cp_r(paths, directory)
+        system("bundle", "exec", "asciidoctor", "-b", "standoc",
+               "-r", "metanorma-standoc", "a1.adoc", chdir: directory)
+        File.read(File.join(directory, "a1.asciidoc.log.txt"))
+      end
+    end
 
-      == Clause 1
+    let(:embedded_asciidoc) do
+      <<~ADOC.strip
+        = X
+        A
+        :docidentifier: DOCIDENTIFIER-1
 
-      <<B>>
+        == Clause 1
 
-      [[B]]
-      == Clause 2 [[B]]
+        <<B>>
 
-      X
+        [[B]]
+        == Clause 2 [[B]]
 
-      == Clause 3
+        X
 
-      X
+        == Clause 3
 
-      == Clause 4
+        X
 
-      X
+        == Clause 4
 
-      image::rice_image2.png[]
+        X
+
+        image::rice_image2.png[]
 
 
-      image::../rice_image1.png[]
+        image::../rice_image1.png[]
 
-      == Clause 3a
+        == Clause 3a
 
-      X
+        X
 
-      image::rice_image1.png[]
+        image::rice_image1.png[]
 
-      image::subdir/rice_image2.png[]
+        image::subdir/rice_image2.png[]
 
-    ADOC
-    expect(log).to be_xml_equivalent_to(adoc.strip)
-    FileUtils.rm_rf("spec/assets/a1.asciidoc.log.txt")
+      ADOC
+    end
+
+    it "logs preprocessing of embedded files and includes" do
+      expect(embedded_fixture_log).to be_xml_equivalent_to(embedded_asciidoc)
+    end
+
+    it "leaves a1 diagnostics out of the checkout", :aggregate_failures do
+      embedded_fixture_log
+      expect(File).not_to exist("a1.xml.abort")
+      expect(File).not_to exist("spec/assets/a1.err.html")
+    end
   end
 
   # metanorma/metanorma-standoc#1209: a docfile-less (string/stdin) compile must
