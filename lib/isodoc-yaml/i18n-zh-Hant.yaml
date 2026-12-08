@@ -13,7 +13,7 @@ punct:
   emphasis-mark: •
   em-dash: ⸺
   en-dash: "–"
-  number-en-dash: "〜"
+  number-en-dash: "～"
   open-quote: "&#x300c;"
   close-quote: "&#x300d;"
   open-nested-quote: "&#x300e;"
