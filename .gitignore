@@ -1,6 +1,9 @@
 spec/assets/img.svg
 
 # Generated test output
+/det_run.doc
+/test.html.err
+/tmp_det.presentation.xml
 test.doc
 test.err.html
 test.html
@@ -9,6 +12,7 @@ test_*_files/
 test_*_htmlimages/
 _test_attachments/
 spec/test.html
+/spec/test_htmlimages/
 spec/test_*_htmlimages/
 spec/assets/iso.doc
 spec/assets/iso.headless.html
