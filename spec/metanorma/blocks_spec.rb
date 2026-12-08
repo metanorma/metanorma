@@ -735,44 +735,56 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
-  it "processes and validates no-indent paragraphs" do
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :nodoc:
-      :no-isobib:
-      :docnumber: 1000
-      :copyright-year: 2026
-      :publisher: Ribose
+  describe "no-indent paragraphs" do
+    let(:input) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :nodoc:
+        :no-isobib:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
 
-      == Clause 1
+        == Clause 1
 
-      [.noindent]
-      Role paragraph
+        [.noindent]
+        Role paragraph
 
-      [type=noindent]
-      Type paragraph
+        [type=noindent]
+        Type paragraph
 
-      [.noindent,type=other]
-      Explicit type wins
+        [.noindent,type=other]
+        Explicit type wins
 
-      [.other]
-      Other role paragraph
+        [.other]
+        Other role paragraph
 
-      Ordinary paragraph
-    INPUT
-    xml = nil
-    expect { xml = Asciidoctor.convert(input, *OPTIONS) }
-      .to output(/Syntax Valid!/).to_stderr
-    paras = Nokogiri::XML(xml).xpath("//xmlns:sections/xmlns:clause/xmlns:p")
-    expect(paras.map { |p| [p.text, p["type"]] }).to eq [
-      ["Role paragraph", "noindent"],
-      ["Type paragraph", "noindent"],
-      ["Explicit type wins", "other"],
-      ["Other role paragraph", nil],
-      ["Ordinary paragraph", nil],
-    ]
+        Ordinary paragraph
+      INPUT
+    end
+
+    let(:expected_paragraphs) do
+      [
+        ["Role paragraph", "noindent"],
+        ["Type paragraph", "noindent"],
+        ["Explicit type wins", "other"],
+        ["Other role paragraph", nil],
+        ["Ordinary paragraph", nil],
+      ]
+    end
+
+    it "maps the noindent role and preserves explicit paragraph types" do
+      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      paras = xml.xpath("//xmlns:sections/xmlns:clause/xmlns:p")
+      expect(paras.map { |p| [p.text, p["type"]] }).to eq expected_paragraphs
+    end
+
+    it "validates no-indent paragraphs against the schema" do
+      expect { Asciidoctor.convert(input, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
   end
 
   describe "discrete group headings" do
@@ -798,20 +810,30 @@ RSpec.describe Metanorma::Standoc do
       INPUT
     end
 
-    it "keeps an unnumbered floating title between paragraphs in its clause" do
+    let(:expected_heading) do
+      ["2", "floating-title", nil, "Group heading"]
+    end
+
+    let(:clause) do
       xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
-      clause = xml.at("//xmlns:sections/xmlns:clause")
+      xml.at("//xmlns:sections/xmlns:clause")
+    end
+
+    it "emits an unnumbered floating title at the heading depth" do
       heading = clause.at("./xmlns:floating-title")
-      expect(heading["depth"]).to eq "2"
-      expect(heading["type"]).to eq "floating-title"
-      expect(heading["number"]).to be_nil
-      expect(heading.text).to eq "Group heading"
-      expect(heading.previous_element.text).to eq "Before heading"
-      expect(heading.next_element.text).to eq "After heading"
+      expect([heading["depth"], heading["type"], heading["number"],
+              heading.text]).to eq expected_heading
+    end
+
+    it "keeps the floating title between paragraphs in its clause" do
+      heading = clause.at("./xmlns:floating-title")
+      expect([heading.previous_element.text, heading.next_element.text])
+        .to eq ["Before heading", "After heading"]
     end
 
     it "validates a floating title between paragraphs against the schema" do
-      pending "needs grammar fix: floating-title among clause blocks and its type attribute are not in standoc.rng; see PR description"
+      pending "needs grammar fix: floating-title among clause blocks and " \
+              "its type attribute are not in standoc.rng; see PR description"
       expect { Asciidoctor.convert(input, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
     end
