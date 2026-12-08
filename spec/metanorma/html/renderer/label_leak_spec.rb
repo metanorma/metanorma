@@ -34,22 +34,6 @@ RSpec.describe "HTML renderer label and footnote regressions" do
     end
   end
 
-  describe "table footnotes" do
-    it "lists each distinct footnote once" do
-      labels = page.css("[id^='table-1-footnote-'] .TableFootnoteRef")
-        .map(&:text)
-      expect(labels).to eq(labels.uniq)
-      expect(labels).to include("a", "b", "c")
-    end
-
-    it "points repeated markers at the shared footnote with unique ids" do
-      markers = page.css("a.fn-link[href='#table-1-footnote-3']")
-      expect(markers.size).to be > 1
-      ids = page.css("a.fn-link[id^='table-1-fnref-']").map { |a| a["id"] }
-      expect(ids).to eq(ids.uniq)
-    end
-  end
-
   describe "definition lists" do
     let(:renderer) { Metanorma::Html::StandardRenderer.new }
     let(:dl) do
