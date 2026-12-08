@@ -1288,7 +1288,7 @@ RSpec.describe IsoDoc do
                   </locality>
                 </eref>
                 <semx element="eref" source="_">
-                  <fmt-xref type="inline" target="ISO712">ISO 712，  表1〜1</fmt-xref>
+                  <fmt-xref type="inline" target="ISO712">ISO 712，  表1～1</fmt-xref>
                 </semx>
               </p>
             </clause>
@@ -1641,7 +1641,7 @@ RSpec.describe IsoDoc do
         <div id="D">
           <h1>1<span class="fmt-clause-delim">.</span>&#x3000;Scope</h1>
           <p id="E">
-            <a href="#ISO712">ISO&#xA0;712&#xFF0C;  &#x8868;1&#x301C;1</a>
+            <a href="#ISO712">ISO&#xA0;712&#xFF0C;  &#x8868;1&#xFF5E;1</a>
           </p>
         </div>
         <div>
