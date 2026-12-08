@@ -1,0 +1,10 @@
+= Document title
+Author
+:docfile: test.adoc
+:nodoc:
+:novalid:
+:no-isobib:
+:data-uri-image:
+
+.Split-it-right sample divider
+image::rice_images/rice_image1.png[]
