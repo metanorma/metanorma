@@ -15,4 +15,14 @@ RSpec.describe "metanorma.gemspec" do # rubocop:disable RSpec/DescribeClass
     expect(lutaml_model.requirement)
       .to be_satisfied_by(Gem::Version.new("0.8.217"))
   end
+
+  it "keeps the main branch declaration for lutaml-model" do
+    gemspec = File.read(File.expand_path("../metanorma.gemspec", __dir__))
+
+    expect(gemspec).to include(<<~RUBY.gsub(/^/, "  "))
+      spec.add_runtime_dependency "liquid"
+      spec.add_runtime_dependency "lutaml-model", "~> 0.8.214", "!= 0.8.215"
+      spec.add_runtime_dependency "marcel"
+    RUBY
+  end
 end
