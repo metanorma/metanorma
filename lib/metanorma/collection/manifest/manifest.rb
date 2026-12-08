@@ -107,8 +107,12 @@ module Metanorma
         bytes = Digest::SHA256.digest(fingerprint(config))[0, 16].bytes
         bytes[6] = (bytes[6] & 0x0f) | 0x50 # version 5 (name-based)
         bytes[8] = (bytes[8] & 0x3f) | 0x80 # RFC 4122 variant
-        u = bytes.pack("C*").unpack1("H*")
-        [u[0, 8], u[8, 4], u[12, 4], u[16, 4], u[20, 12]].join("-")
+        uuid_format(bytes)
+      end
+
+      def uuid_format(bytes)
+        hex = bytes.pack("C*").unpack1("H*")
+        [hex[0, 8], hex[8, 4], hex[12, 4], hex[16, 4], hex[20, 12]].join("-")
       end
 
       def fingerprint(config)
@@ -116,7 +120,7 @@ module Metanorma
           config.id, config.title, config.type, config.url,
           Array(config.entry).map do |e|
             [e.id, e.title, e.type, e.url, e.file]
-          end,
+          end
         ].flatten.join(" ")
       end
 

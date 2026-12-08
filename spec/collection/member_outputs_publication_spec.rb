@@ -7,7 +7,7 @@ require_relative "../spec_helper"
 # keeps the raw .xml out_path when :outputs exists without :html. So a member
 # must never expose a partly filled :outputs hash: a citation resolved in
 # that window links to document.N.xml, which is not in the output.
-RSpec.describe Metanorma::Collection::Renderer do
+RSpec.describe Metanorma::Collection::Renderer do # rubocop:disable RSpec/SpecFilePathFormat
   let(:renderer) { described_class.allocate }
   let(:outdir) { "/build/_site" }
   let(:entry) do
@@ -28,7 +28,8 @@ RSpec.describe Metanorma::Collection::Renderer do
       allow(f).to receive(:preserve_directory_structure?).and_return(nil)
     end
   end
-  let(:formats) do
+
+  def formats
     { xml: "xml", html: "html", presentation: "presentation.xml" }
   end
 
@@ -67,7 +68,8 @@ RSpec.describe Metanorma::Collection::Renderer do
     expect(citation_urls_while_registering).to eq ["document.35.html"] * 3
   end
 
-  it "publishes the member's outputs complete, with :html" do
+  it "publishes the member's outputs complete, with :html",
+     :aggregate_failures do
     renderer.file_compile("document.35.xml", "document.35.xml", "doc35", 1)
     expect(entry[:outputs].keys).to eq %i[xml presentation html]
     expect(citation_url_now).to eq "document.35.html"
