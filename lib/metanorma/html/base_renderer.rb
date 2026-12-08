@@ -93,7 +93,7 @@ module Metanorma
       end
 
       attr_reader :inline_renderer, :block_renderer, :section_renderer,
-                  :pubid_renderer, :index_term_collector, :footnote_collector
+                  :pubid_renderer, :index_term_collector, :footnote_collector, :amend_figure_label
       # While a table renders: table-scoped <fn>s collect here and lift
       # into the table's visible footnotes row instead of endnote popups.
       attr_accessor :table_fn_context
@@ -135,6 +135,8 @@ module Metanorma
         def render_admonition_children(...) = @renderer.render_admonition_children(...)
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
+        def fmt_name_text(...) = @renderer.fmt_name_text(...)
+        def amend_figure_label = @renderer.amend_figure_label
       end
 
       def renderer_context
@@ -597,10 +599,10 @@ module Metanorma
                       :render_noop
       register_render Metanorma::Document::Components::Inline::VariantTitleElement,
                       :render_noop
-      # fmt-xref-label carries the cross-reference link label; render it
-      # through when it appears in block context.
+      # fmt-xref-label is link-target metadata, not body content;
+      # printing it here duplicates the heading or caption label.
       register_render Metanorma::Document::Components::Inline::FmtXrefLabelElement,
-                      :render_block_inline_content
+                      :render_noop
       # fmt-name carries the block's label ("Recommendation 5", "Table
       # 1", "IMPORTANT"); render it through when it appears in block
       # context (requirement labels render it directly).

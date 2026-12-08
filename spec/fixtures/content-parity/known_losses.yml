@@ -18,24 +18,16 @@ iso_fixture:
   - "Standard deviation of reproducibility, s R , g/100 g"
   - "Reproducibility limit, R (= 2,83 s R )"
   - "\u2014 ISO, ISO 7301:2011, Clause 1"
-  - "EXAMPLE \u2014 Sample Code"
   - "puts \"Hello, world.\"%w{a b c}.each do |x| <1> puts xend"
-iso:
-  - "EXAMPLE 1 \u2014 Sample figure Figure body text"
-iec:
-  - "EXAMPLE 1 \u2014 Sample figure Figure body text"
-cc:
-  - "EXAMPLE 1 \u2014 Sample figure"
-generic:
-  - "EXAMPLE 1 \u2014 Sample figure"
+iso: []
+iec: []
+cc: []
+generic: []
 itu:
   - "3.1. sample term:"
   - "NOTE \u2013 A term note."
-  - "EXAMPLE 1 \u2014 Sample figure"
-ogc:
-  - "Example 1 \u2014 Sample figure"
+ogc: []
 jis:
   - "\u65e5\u672c\u5de5\u696d\u898f\u683c JIS"
   - "1000:2026(E): 2026"
   - "ISO 1234, Reference title one"
-  - "EXAMPLE 1 \u2014 Sample figure Figure body text"
