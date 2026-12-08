@@ -1,18 +1,12 @@
-# Local development pins (eval'd by Gemfile; not committed workflow state)
 gem "metanorma-document", "~> 0.5"
 gem "metanorma-standoc", "~> 3.5"
 gem "metanorma-iso", "~> 3.5"
 gem "isodoc", "~> 3.7"
 gem "metanorma-iho", "~> 1.4"
 gem "pubid", "~> 2.0"
-# The 1.9.356/0.5.13x pin pair worked around the leptris#1733 to_xml
-# regression; retired — moxml rides the 0.6 line (0.5 series gets no
-# fixes; 0.6.0 removed the Opal surface, lutaml/moxml#516), which
-# floors leptris >= 1.9.386 at load.
 gem "leptris", "~> 1.9"
 gem "glossarist", "~> 2.13"
 gem "lutaml-model", "~> 0.8.107"
 gem "metanorma-plugin-glossarist", "~> 0.5"
 gem "moxml", "~> 0.6.0"
-
-gem "parsanol", "~> 1.7" # relaton 3.1.6+ string-contract parse_xml era
+gem "parsanol", "~> 1.7"
