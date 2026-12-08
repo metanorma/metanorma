@@ -1568,14 +1568,6 @@ RSpec.describe Metanorma::Standoc do
   end
 
     it "processes asciidoc.log file which reflects all preprocessing, including embeds and includes" do
-    FileUtils.rm_rf("spec/examples/test.asciidoc.log.txt")
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/examples/test.adoc"
-    expect(File.exist?("spec/examples/test.asciidoc.log.txt")).to be true
-    log = File.read("spec/examples/test.asciidoc.log.txt")
-    source = File.read("spec/examples/test.adoc")
-    expect(log).to be_xml_equivalent_to(source.strip)
-    FileUtils.rm_rf("spec/examples/test.asciidoc.log.txt")
-
     FileUtils.rm_rf("spec/assets/a1.asciidoc.log.txt")
     system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/assets/a1.adoc"
     expect(File.exist?("spec/assets/a1.asciidoc.log.txt")).to be true

@@ -1,5 +1,6 @@
 require "spec_helper"
 require "open3"
+require "tmpdir"
 
 RSpec.describe Metanorma::Standoc do
   context "with figure units" do
@@ -1529,11 +1530,34 @@ RSpec.describe Metanorma::Standoc do
     INPUT
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to include('<image id="_" src="data:image/png;base64')
+  end
 
-    FileUtils.rm_rf "spec/examples/test.xml"
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/examples/test.adoc"
-    expect(strip_guid(File.read("spec/examples/test.xml")))
-      .to include('<image id="_" src="data:image/png;base64')
+  context "when converting the data URI fixture with the CLI" do
+    let(:fixture) { File.expand_path("../examples/test.adoc", __dir__) }
+    let(:outputs) do
+      Dir.mktmpdir("standoc-data-uri") do |directory|
+        FileUtils.cp(fixture, directory)
+        FileUtils.cp_r(File.join(File.dirname(fixture), "rice_images"),
+                       directory)
+        system("bundle", "exec", "asciidoctor", "-b", "standoc",
+               "-r", "metanorma-standoc", File.join(directory, "test.adoc"),
+               exception: true)
+        %w(test.xml test.asciidoc.log.txt).map do |name|
+          File.read(File.join(directory, name))
+        end
+      end
+    end
+
+    it "embeds the image and isolates the XML output", :aggregate_failures do
+      expect(strip_guid(outputs.first))
+        .to include('<image id="_" src="data:image/png;base64')
+      expect(File).not_to exist(fixture.sub(/\.adoc$/, ".xml"))
+    end
+
+    it "logs the source and isolates the log output", :aggregate_failures do
+      expect(outputs.last).to be_xml_equivalent_to(File.read(fixture).strip)
+      expect(File).not_to exist(fixture.sub(/\.adoc$/, ".asciidoc.log.txt"))
+    end
   end
 
   it "accepts attributes on paragraphs" do
