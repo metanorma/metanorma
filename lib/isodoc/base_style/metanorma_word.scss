@@ -40,6 +40,9 @@ span.deletion {
         color: red;
         text-decoration: line-through;
 }
+span.modified {
+        text-decoration: underline dotted;
+}
 
 table.rouge-line-table {
   border:none;

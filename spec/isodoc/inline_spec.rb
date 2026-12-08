@@ -1,6 +1,59 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  describe "modified spans" do
+    let(:input) do
+      <<~XML
+        <standard-document xmlns="https://www.metanorma.org/ns/standoc" type="semantic">
+          <bibdata/>
+          <sections><clause id="scope" type="scope">
+            <title>Scope</title>
+            <p id="modified-text"><span class="modified modified-technical">Changed <em>text</em></span></p>
+            <p><span class="modified">Other changed text</span></p>
+          </clause></sections>
+        </standard-document>
+      XML
+    end
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+
+    it "preserves the marker in presentation XML" do
+      span = Nokogiri::XML(presentation)
+        .at("//xmlns:p[@id='modified-text']/xmlns:span")
+      expect(span.to_xml).to be_xml_equivalent_to(
+        '<span class="modified modified-technical">Changed <em>text</em></span>',
+      )
+    end
+
+    it "preserves the marker in HTML" do
+      html = IsoDoc::HtmlConvert.new({}).convert("test", presentation, true)
+      span = Nokogiri::HTML5(html).at("//p[@id='modified-text']/span")
+      expect(span.to_xhtml).to be_html5_equivalent_to(
+        '<span class="modified modified-technical">Changed <i>text</i></span>',
+      )
+    end
+
+    it "preserves the marker and its default style in the generated Word document" do
+      Dir.mktmpdir do |dir|
+        filename = File.join(dir, "modified")
+        IsoDoc::WordConvert.new({}).convert(filename, presentation, false)
+        word = File.read("#{filename}.doc", encoding: "UTF-8")
+        expect(word)
+          .to match(/span\.modified\s*\{\s*text-decoration: underline dotted;/)
+        doc = Nokogiri::HTML5(word)
+        expect(doc.at("//span[@class='modified']")&.text)
+          .to eq("Other changed text")
+        span = doc.at("//span[@class='modified modified-technical']")
+        expect(span).not_to be_nil
+        expect(span.to_xhtml).to be_html5_equivalent_to(
+          '<span class="modified modified-technical">Changed <i>text</i></span>',
+        )
+      end
+    end
+  end
+
   it "processes inline formatting" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
