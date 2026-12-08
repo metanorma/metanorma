@@ -1,7 +1,7 @@
 MIME-Version: 1.0
-Content-Type: multipart/related; boundary="----=_NextPart_5bfb4e03146c60edfd"
+Content-Type: multipart/related; boundary="----=_NextPart_ae5ec6ebd621251575"
 
-------=_NextPart_5bfb4e03146c60edfd
+------=_NextPart_ae5ec6ebd621251575
 Content-ID: <det_run.htm>
 Content-Disposition: inline; filename="det_run.htm"
 Content-Type: text/html; charset="utf-8"
@@ -69,6 +69,9 @@ span.deletion {
         color: red;
         text-decoration: line-through;
 }
+span.modified {
+        text-decoration: underline dotted;
+}
 
 table.rouge-line-table {
   border:none;
@@ -112,7 +115,7 @@ div.table_container {
 </html>
 
 
-------=_NextPart_5bfb4e03146c60edfd
+------=_NextPart_ae5ec6ebd621251575
 Content-ID: <filelist.xml>
 Content-Disposition: inline; filename="filelist.xml"
 Content-Transfer-Encoding: base64
@@ -122,4 +125,4 @@ PHhtbCB4bWxuczpvPSJ1cm46c2NoZW1hcy1taWNyb3NvZnQtY29tOm9mZmljZTpvZmZpY2UiPgog
 ICAgICAgIDxvOk1haW5GaWxlIEhSZWY9Ii4uL2RldF9ydW4uaHRtIi8+ICA8bzpGaWxlIEhSZWY9
 ImZpbGVsaXN0LnhtbCIvPgo8L3htbD4K
 
-------=_NextPart_5bfb4e03146c60edfd--
+------=_NextPart_ae5ec6ebd621251575--
