@@ -735,6 +735,53 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  it "processes no-indent paragraphs and group headings" do
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :nodoc:
+      :no-isobib:
+      :docnumber: 1000
+      :copyright-year: 2026
+      :publisher: Ribose
+
+      == Clause 1
+
+      [.noindent]
+      Role paragraph
+
+      [type=noindent]
+      Type paragraph
+
+      [.noindent,type=other]
+      Explicit type wins
+
+      Ordinary paragraph
+
+      [discrete]
+      === Group heading
+
+      After heading
+    INPUT
+    validation_errors = nil
+    expect_any_instance_of(Metanorma::Standoc::Validate)
+      .to receive(:schema_validate_errors).and_wrap_original do |method, *args|
+        validation_errors = method.call(*args)
+      end
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    clause = xml.at("//xmlns:sections/xmlns:clause")
+    paras = clause.xpath("./xmlns:p")
+    expect(paras.map { |p| p["type"] })
+      .to eq ["noindent", "noindent", "other", nil, nil]
+    heading = clause.at("./xmlns:floating-title")
+    expect(heading["depth"]).to eq "2"
+    expect(heading["type"]).to eq "floating-title"
+    expect(heading.text).to eq "Group heading"
+    expect(xml.xpath("//xmlns:floating-title/@number")).to be_empty
+    expect(validation_errors).to eq([])
+  end
+
   it "processes literals" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
