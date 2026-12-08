@@ -221,8 +221,8 @@ module IsoDoc
 
     def omit_docid_prefix(prefix)
       prefix.nil? || prefix.empty? and return true
-      %w(ISO IEC IEV ITU W3C BIPM csd metanorma repository metanorma-ordinal
-         author-date title).include? prefix
+      %w(ISO IEC IEV ITU W3C BIPM NIST BSI CEN IEEE EASC csd metanorma
+         repository metanorma-ordinal author-date title).include? prefix
     end
 
     def connectives_spans(text)
