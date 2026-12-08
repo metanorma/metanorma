@@ -213,15 +213,23 @@ module IsoDoc
       end
     end
 
+    DOCID_PUBLISHER_TOKENS = {
+      "IEEE" => /\A(?:\d{2}\s)?(?:ANSI|AIEE|ASA|NACE|IRE|ISO|IEC|AMPP|USAS)\b/,
+    }.freeze
+
     def docid_prefix(prefix, docid)
       docid = "#{prefix} #{docid}" if prefix && !omit_docid_prefix(prefix) &&
-        !/^#{prefix}\b/.match(docid)
+        !/^#{prefix}\b/.match(docid) && !publisher_token?(prefix, docid)
       docid_l10n(docid, citation: false)
+    end
+
+    def publisher_token?(prefix, docid)
+      self.class::DOCID_PUBLISHER_TOKENS[prefix]&.match?(docid) || false
     end
 
     def omit_docid_prefix(prefix)
       prefix.nil? || prefix.empty? and return true
-      %w(ISO IEC IEV ITU W3C BIPM NIST BSI CEN IEEE EASC csd metanorma
+      %w(ISO IEC IEV ITU W3C BIPM NIST BSI CEN EASC csd metanorma
          repository metanorma-ordinal author-date title).include? prefix
     end
 
