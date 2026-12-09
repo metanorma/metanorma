@@ -38,7 +38,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "glossarist", "~> 2.14"
   spec.add_dependency "isodoc-i18n", "~> 1.5"
   spec.add_dependency "liquid", "~> 5.14"
-  spec.add_dependency "lutaml-model", "~> 0.8.217"
+  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "metanorma-core", "~> 0.2.7"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
   spec.add_dependency "mml", "~> 2.4"
