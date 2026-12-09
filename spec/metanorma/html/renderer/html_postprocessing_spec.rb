@@ -77,8 +77,7 @@ RSpec.describe "HTML postprocessing replacements" do
   describe "formatted footnote labels in the endnotes" do
     def endnotes(label)
       renderer.render(paragraph_class.from_xml(
-                        %(<p>x<fn id="f" reference="1"><p>Note body</p>) +
-                        %(<fmt-fn-label>#{label}</fmt-fn-label></fn></p>),
+                        "<p>x<fn id=\"f\" reference=\"1\"><p>Note body</p><fmt-fn-label>#{label}</fmt-fn-label></fn></p>",
                       ))
       renderer.render_footnotes_section
     end
