@@ -13,9 +13,9 @@ gemspec
 # contract downstream users get. METANORMA_CI_EDGE=1 tracks upstream
 # main branches.
 if ENV["METANORMA_CI_EDGE"]
-  gem "lutaml-model", github: "lutaml/lutaml-model", branch: "main"
+  gem "lutaml", github: "lutaml/lutaml", branch: "main"
 else
   gem "leptris", "~> 1.9"
-  gem "lutaml-model", "~> 0.8.0", ">= 0.8.22", "< 0.9"
+  gem "lutaml", "~> 0.12.0"
   gem "moxml", "~> 0.5.30"
 end
