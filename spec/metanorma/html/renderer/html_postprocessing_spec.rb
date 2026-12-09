@@ -74,6 +74,25 @@ RSpec.describe "HTML postprocessing replacements" do
     expect(renderer.render_footnotes_section).to be_nil
   end
 
+  describe "formatted footnote labels in the endnotes" do
+    def endnotes(label)
+      renderer.render(paragraph_class.from_xml(
+                        "<p>x<fn id=\"f\" reference=\"1\"><p>Note body</p><fmt-fn-label>#{label}</fmt-fn-label></fn></p>",
+                      ))
+      renderer.render_footnotes_section
+    end
+
+    it "escapes markup in the label" do
+      html = endnotes("&lt;img src=x onerror=alert(1)&gt; &amp;")
+      expect(html).to include("&lt;img src=x onerror=alert(1)&gt; &amp;")
+      expect(html).not_to include("<img")
+    end
+
+    it "shows an ordinary label as it is" do
+      expect(endnotes('<span class="fmt-caption-label"><sup>7</sup></span>')).to include('footnote-label">7<')
+    end
+  end
+
   describe "table footnote identity" do
     def render_cells(*fns)
       cells = fns.map { |fn| "<td>A#{fn}</td>" }.join
