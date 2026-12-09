@@ -46,4 +46,14 @@ RSpec.describe "same-page links in a multi-page site" do
       expect(html(el)).to include('href="p.html?a=1&amp;b=2&quot;x"')
     end
   end
+
+  it "keeps the id of an xref whose target is missing, without a link" do
+    renderer.link_resolver = resolver
+    el = inline::XrefElement.from_xml('<xref id="backlink" target="gone">Clause 9</xref>')
+    out = html(el)
+    expect(out).to include('id="backlink"')
+    expect(out).to include("Clause 9")
+    expect(out).not_to include("<a ")
+    expect(html(inline::XrefElement.from_xml('<xref target="gone">Clause 9</xref>'))).not_to include("<span")
+  end
 end
