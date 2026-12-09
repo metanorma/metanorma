@@ -13,7 +13,7 @@ module Metanorma
     #
     # Elements with labeled descendants declare the context that scopes
     # them (the ISO/IEC-family context names shared by the family
-    # profiles). ladl is an optional render-time dependency: it is
+    # profiles). kaleidl is an optional render-time dependency: it is
     # required lazily here, so only the consumer that configures a
     # labeling profile (a taste or corpus harness) carries the gem.
     class Labeller
@@ -122,12 +122,12 @@ module Metanorma
       #   leave it unnumbered
       def initialize(profile_path, root:, labels: {},
                      numbered_preface_introduction: false)
-        # Only consumers configuring a labeling profile need ladl; it
+        # Only consumers configuring a labeling profile need kaleidl; it
         # stays undeclared (see the gemspec census's soft-require rule).
         begin
           require "kaleidl" # soft-require: LoadError-guarded optional integration
         rescue LoadError
-          raise "the labeling profile needs the ladl gem; add it to your bundle"
+          raise "the labeling profile needs the kaleidl gem; add it to your bundle"
         end
         @numbered_preface_introduction = numbered_preface_introduction
         @hoisted_ids = {}
