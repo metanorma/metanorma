@@ -9,6 +9,7 @@ module Metanorma
           attribute :span, SpanElement, collection: true
           attribute :fn, FnElement, collection: true
           attribute :tab, TabElement, collection: true
+          attribute :strong, StrongRawElement, collection: true
 
           xml do
             element "biblio-tag"
@@ -17,6 +18,7 @@ module Metanorma
             map_element "span", to: :span
             map_element "fn", to: :fn
             map_element "tab", to: :tab
+            map_element "strong", to: :strong
           end
         end
       end
