@@ -66,6 +66,31 @@ RSpec.describe IsoDoc do
       expect(markers).to eq([nil, nil, nil])
     end
 
+    def inline_marker(element, position = "<clause id=\"level2\">")
+      source = input.sub(position, "#{element}#{position}")
+      xml = IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", source, true)
+      Nokogiri::XML(xml).at("//*[@id = 'qa']")["inline-header"]
+    end
+
+    it "preserves an explicit inline-header opt-out" do
+      element = '<clause id="qa" inline-header="false"/>'
+      expect(inline_marker(element)).to eq("false")
+    end
+
+    it "does not mark a title-less unnumbered clause" do
+      expect(inline_marker('<clause id="qa" unnumbered="true"/>')).to be_nil
+    end
+
+    it "does not mark a title-less unnumbered reference section" do
+      element = '<references id="qa" unnumbered="true"/>'
+      expect(inline_marker(element)).to be_nil
+    end
+
+    it "does not mark a title-less colophon" do
+      expect(inline_marker('<colophon id="qa"/>', "<sections>")).to be_nil
+    end
+
     { html: IsoDoc::HtmlConvert,
       doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
