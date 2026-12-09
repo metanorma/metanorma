@@ -434,7 +434,8 @@ module Metanorma
 
         def render_semx_content(element, **_opts)
           parts = []
-          display_attrs = %i[text fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup p semx
+          display_attrs = %i[text fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup
+                             strike underline smallcap p semx
                              asciimath math sub_child tt_child br_child tab_child
                              stem_child figure_child formula_child sourcecode_child
                              fn_child refterm fmt_preferred ol ul]
