@@ -147,7 +147,11 @@ module Metanorma
                  variant_title: node.role == "variant-title" ? true : nil,
                  key: node.option?("key") ? "true" : nil,
                  class: node.attr("class"),
-                 type: node.attr("type"))))
+                 type: para_type(node))))
+      end
+
+      def para_type(node)
+        node.attr("type") || (node.role == "noindent" ? "noindent" : nil)
       end
 
       # TODO: term sources occasionally turning up as "source source"?
