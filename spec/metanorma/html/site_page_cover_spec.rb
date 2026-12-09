@@ -7,7 +7,7 @@ require "metanorma/document/site/builder"
 # The document page of a site shows the cover and the boilerplate. The ISO
 # renderer writes them through render_coverpage and render_boilerplate_section;
 # other flavors through the front-matter component.
-RSpec.describe Metanorma::Html::SitePage, "cover and boilerplate" do
+RSpec.describe "site document page cover and boilerplate" do
   let(:boilerplate) do
     '<boilerplate><legal-statement><clause id="lb"><title>Copyright notice</title>' \
       "<p>Invented boilerplate words.</p></clause></legal-statement></boilerplate>"
