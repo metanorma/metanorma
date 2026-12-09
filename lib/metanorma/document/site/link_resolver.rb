@@ -24,14 +24,20 @@ module Metanorma
 
           # citation: true marks a link written for a bibliography entry
           # (an eref), whose miss names a work outside the collection.
+          def href_for(target, citation: false)
+            @resolver.resolve(@node, target, citation: citation).href
+          end
+
           # A link the author wrote with a plain target; one that is a
           # relative file path is counted, never rewritten.
           def source_link(target)
             @resolver.source_link(target)
           end
 
-          def href_for(target, citation: false)
-            @resolver.resolve(@node, target, citation: citation).href
+          # A citation is written as text; its target is only checked, and
+          # only a miss is recorded.
+          def cite(target)
+            @resolver.cite(@node, target)
           end
         end
 
@@ -79,6 +85,13 @@ module Metanorma
           @source_relative.size
         end
 
+        def cite(node, target)
+          return if target.to_s.empty?
+
+          link = resolve(node, target, record: false, citation: true)
+          @links << link if link.status == :missing
+        end
+
         def counts
           @links.group_by(&:status).transform_values(&:count)
         end
@@ -87,9 +100,17 @@ module Metanorma
         # with spaces or a urn: prefix, which names a work outside the collection)
         # apart from an ordinary id, which is a defect.
         def missing_by_class
-          @links.select { |l| l.status == :missing }
-            .uniq { |l| [l.node.document_key, l.target] }
-            .map { |l| l.citation ? "citation" : missing_class(l.target) }.tally
+          misses = @links.select { |l| l.status == :missing }
+            .group_by { |l| [l.node.document_key, l.target] }
+          misses.values.map do |group|
+            # A target missed as an ordinary reference anywhere is a defect,
+            # even if a citation names it elsewhere.
+            group.all? { |l| link_class(l) == "citation" } ? "citation" : "reference"
+          end.tally
+        end
+
+        def link_class(link)
+          link.citation ? "citation" : missing_class(link.target)
         end
 
         def missing_class(target)

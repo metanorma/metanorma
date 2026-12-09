@@ -94,4 +94,43 @@ RSpec.describe "anchors in presentation XML" do
       expect(report.new(missing_by_class: {}, missing_assets: [{ source: "x" }]).failed?).to be(true)
     end
   end
+
+  describe "citation misses" do
+    def para(xml)
+      Metanorma::Document::Components::Paragraphs::ParagraphBlock.from_xml(xml)
+    end
+
+    def build_report(xml)
+      model.sections.clause.first.paragraphs = [para(xml)]
+      Metanorma::Document::Site::Builder.new(
+        collection, documents: { "kites" => model }, directories: { "kites" => directory }
+      ).build(out)
+    end
+
+    it "records a missing eref bibliography id as citations that do not fail the build" do
+      report = build_report('<p>See <eref bibitemid="missing-work">cite</eref> and <eref bibitemid="Missing Work 2">c2</eref>.</p>')
+      expect(report.missing_by_class["citation"]).to eq(2)
+      expect(report.missing_links).to include("kites: missing-work", "kites: Missing Work 2")
+      expect(report.missing_by_class.except("citation")).to eq("reference" => 1) # the fixture's own lost id
+    end
+
+    it "does not count a resolved bibliography id" do
+      report = build_report('<p>See <eref bibitemid="Invented Kite Guide:2020">notes</eref>.</p>')
+      expect(report.missing_by_class.keys).not_to include("citation")
+    end
+
+    it "keeps a reference failure when an eref names the same missing target, in either order" do
+      [%w[cite resolve], %w[resolve cite]].each do |order|
+        fresh = Metanorma::Document::Site::LinkResolver.new(graph)
+        order.each do |step|
+          step == "cite" ? fresh.cite(scope, "shared-id") : fresh.resolve(scope, "shared-id")
+        end
+        expect(fresh.missing_by_class).to eq("reference" => 1), order.inspect
+      end
+      other = Metanorma::Document::Site::LinkResolver.new(graph)
+      other.cite(scope, "only-cited")
+      other.cite(scope, "only-cited")
+      expect(other.missing_by_class).to eq("citation" => 1)
+    end
+  end
 end
