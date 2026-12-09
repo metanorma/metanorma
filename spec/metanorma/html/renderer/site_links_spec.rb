@@ -56,4 +56,16 @@ RSpec.describe "same-page links in a multi-page site" do
     expect(out).not_to include("<a ")
     expect(html(inline::XrefElement.from_xml('<xref target="gone">Clause 9</xref>'))).not_to include("<span")
   end
+
+  it "checks the target of an eref and an fmt-eref with the resolver, and still writes only text" do
+    cited = []
+    renderer.link_resolver = Class.new do
+      define_method(:cite) { |target| cited << target }
+    end.new
+    out = [inline::ErefElement.from_xml('<eref bibitemid="work-a">A work</eref>'),
+           inline::FmtErefElement.from_xml('<fmt-eref bibitemid="work-b">B work</fmt-eref>')]
+      .map { |el| html(el) }
+    expect(cited).to eq(%w[work-a work-b])
+    expect(out).to eq(["A work", "B work"])
+  end
 end
