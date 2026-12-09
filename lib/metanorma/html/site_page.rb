@@ -12,7 +12,7 @@ module Metanorma
     # exactly as in the single-page output.
     module SitePage
       # Page = what the builder knows about the page being rendered.
-      Page = Struct.new(:node, :graph, :resolver, :home_href, keyword_init: true)
+      Page = Struct.new(:node, :graph, :resolver, :order, :home_href, keyword_init: true)
 
       attr_accessor :site_page
 
@@ -21,7 +21,7 @@ module Metanorma
         return super unless page && !node.is_a?(String)
 
         if node.equal?(@document)
-          "#{site_nav(page)}#{page_body(page)}#{footnotes_html}"
+          page.node.parent.nil? ? "#{site_nav(page)}#{super}" : section_page(page)
         elsif (other = sections_by_model(page)[node]) && !other.equal?(page.node)
           subpage_link(page, other)
         else
@@ -31,32 +31,16 @@ module Metanorma
 
       private
 
-      def page_body(page)
-        return render_section_page(page.node) unless page.node.parent.nil?
-
-        cover = cover_html
-        title = respond_to?(:render_doc_title) ? render_doc_title(@document) : ""
-        "#{cover}#{title}#{container_content(page)}" \
-          "#{section_list(page, reading_order(page.node.children))}"
-      end
-
-      # Content that sits directly in preface, sections or bibliography.
-      def container_content(page)
-        Metanorma::Document::Site::ModelTree.container_content(page.node.model)
-          .map { |_, child| render(child) || "" }.join
-      end
-
-      # A flavor renderer that writes its own cover and boilerplate (the ISO
-      # renderer's render_document) is asked for those two pieces; its
-      # render_boilerplate takes the boilerplate, not the document.
-      def cover_html
-        if respond_to?(:render_boilerplate_section)
-          "#{render_coverpage(@document)}#{render_boilerplate_section(@document)}"
-        elsif respond_to?(:render_front_matter)
-          render_front_matter(@document)
-        else
-          ""
-        end
+      # A section's page: its own content, then what the ordinary document
+      # assembly ends with (the index of the terms met on this page, and the
+      # footnotes). The document page is the ordinary assembly itself, with
+      # each section replaced by a link to its page.
+      def section_page(page)
+        # Cover notes are shown on the document page, as in the single page.
+        activate_front_matter_routing
+        body = render_section_page(page.node)
+        index = @index_term_collector.empty? ? "" : Component::IndexSection.new(self).render(@index_term_collector)
+        "#{site_nav(page)}#{body}#{index}#{render_footnotes_section || ''}"
       end
 
       def render_section_page(node)
@@ -69,8 +53,6 @@ module Metanorma
         %(<div id="#{escape_html(node.anchor)}">#{html}</div>)
       end
 
-      def footnotes_html = render_footnotes_section || ""
-
       def sections_by_model(page)
         @sections_by_model ||= page.graph.nodes.to_h { |n| [n.model, n] }
           .compare_by_identity
@@ -78,8 +60,9 @@ module Metanorma
 
       def subpage_link(page, other)
         href = page.resolver.addresses.relative(page.node, other)
-        %(<p class="site-subpage"><a href="#{escape_html(href)}">) \
-          "#{escape_html(page_title(other))}</a></p>"
+        link = %(<p class="site-subpage"><a href="#{escape_html(href)}">) \
+               "#{escape_html(page_title(other))}</a></p>"
+        link + (page.node.parent.nil? ? section_list(page, reading_order(other.children)) : "")
       end
 
       def section_list(page, nodes)
@@ -128,19 +111,8 @@ module Metanorma
                       })
       end
 
-      # Front matter, numbered clauses, annexes, then bibliography. Without a
-      # recorded element order, a document's top-level sections come back in
-      # attribute order, so the reading order is fixed here.
       def reading_order(nodes)
-        rank = lambda do |n|
-          case site_page.resolver.addresses.address(n).split("/")[2]
-          when "clauses" then 1
-          when "annexes" then 2
-          when "bibliography" then 3
-          else %i[colophon indexsect].include?(n.kind) ? 4 : 0
-          end
-        end
-        nodes.each_with_index.sort_by { |n, i| [rank.call(n), i] }.map(&:first)
+        site_page.order.sort(nodes)
       end
 
       def depth_first(node)
@@ -149,13 +121,8 @@ module Metanorma
       end
 
       def relative_to_root(node)
-        depth = page_depth(node)
-        "#{'../' * depth}index.html"
-      end
-
-      def page_depth(node)
-        file = site_page.resolver.addresses.file(node)
-        file.count("/")
+        addresses = site_page.resolver.addresses
+        addresses.url_between(addresses.file(node), "index.html")
       end
 
       def tree_items(order, node, link)

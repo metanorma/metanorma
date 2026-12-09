@@ -71,6 +71,26 @@ RSpec.describe Metanorma::Document::Site::LinkResolver do
       expect(registry.duplicates).to eq([{ document: "lantern-frame", id: "scope", class: "clause" }])
     end
 
+    it "keeps the first occurrence in source order even when a nested section holds it" do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc"><sections>
+          <clause id="outer"><title>O</title>
+            <clause id="inner"><title>I</title><figure id="dup"><name>F</name></figure></clause>
+            <p id="dup">Later</p>
+            <p id="late-only">x</p>
+          </clause>
+        </sections></metanorma>
+      XML
+      model = Metanorma::Standoc::Document::Root.from_xml(xml)
+      g = Metanorma::Document::Site::Graph.new(collection, documents: documents.merge("lantern-frame" => model))
+      reg = Metanorma::Document::Site::AnchorRegistry.new(g)
+      inner = g.nodes.find { |n| n.document_key == "lantern-frame" && n.source_id == "inner" }
+      outer = g.nodes.find { |n| n.document_key == "lantern-frame" && n.source_id == "outer" }
+      expect(reg.lookup("lantern-frame", "dup").node).to eq(inner)
+      expect(reg.lookup("lantern-frame", "late-only").node).to eq(outer)
+      expect(reg.duplicates).to eq([{ document: "lantern-frame", id: "dup" }])
+    end
+
     it "indexes a section without an id under its generated anchor and counts it" do
       expect(registry.generated.size).to eq(1)
       generated = registry.generated.first

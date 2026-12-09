@@ -25,8 +25,9 @@ module Metanorma
           @entries = {}
           @duplicates = []
           @generated = []
-          graph.roots.each { |root| index_document_content(root) }
-          graph.nodes.each { |node| index_section(node) }
+          @by_model = {}.compare_by_identity
+          graph.nodes.each { |node| @by_model[node.model] = node }
+          graph.roots.each { |root| walk_document(root) }
         end
 
         def lookup(document_key, id)
@@ -40,33 +41,47 @@ module Metanorma
 
         private
 
-        def index_section(node)
-          own = fragment_for(node)
+        # Content of the document's containers that is not a section belongs
+        # to the document page; anything else outside them is not a page's.
+        def walk_document(root)
+          ModelTree.children(root.model).each do |name, child|
+            if Graph::SECTIONS.include?(name)
+              enter_section(@by_model.fetch(child))
+            elsif Graph::CONTAINERS.include?(name)
+              walk(child, root)
+            end
+          end
+        end
+
+        # One walk in source order, so the first occurrence wins whichever
+        # page owns it. Ownership switches when the walk enters a section.
+        def walk(model, owner)
+          ModelTree.children(model).each do |name, child|
+            if Graph::SECTIONS.include?(name)
+              enter_section(@by_model.fetch(child))
+            elsif Graph::CONTAINERS.include?(name)
+              walk(child, owner)
+            else
+              index_element(owner, child)
+              walk(child, owner)
+            end
+          end
+        end
+
+        def enter_section(node)
           @generated << node if node.source_id.to_s.empty?
+          own = fragment_for(node)
           add(node, own, own, node.kind.to_s)
           add_anchor(node, node.model, own)
-          index_contents(node.model, node)
+          walk(node.model, node)
         end
 
-        def index_document_content(root)
-          ModelTree.container_content(root.model).each do |pair|
-            child = pair.last
-            id = val(child, :id)
-            add(root, id, id, element_class(child)) unless id.to_s.empty?
-            add_anchor(root, child, id)
-            index_contents(child, root)
-          end
-        end
+        def index_element(owner, child)
+          id = val(child, :id)
+          return if owner.nil? || id.to_s.empty?
 
-        def index_contents(model, owner)
-          ModelTree.children(model).each do |name, child|
-            next if Graph::SECTIONS.include?(name) || Graph::CONTAINERS.include?(name)
-
-            id = val(child, :id)
-            add(owner, id, id, element_class(child)) unless id.to_s.empty?
-            add_anchor(owner, child, id)
-            index_contents(child, owner)
-          end
+          add(owner, id, id, element_class(child))
+          add_anchor(owner, child, id)
         end
 
         # Cross-references in presentation XML name an element by its
