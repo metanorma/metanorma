@@ -142,6 +142,20 @@ RSpec.describe Metanorma::Document::Sts::Transformer::ReferenceTransformer do
       end
     end
 
+    { "empty" => "", "whitespace-only" => "  " }.each do |kind, identifier|
+      context "when the document identifier is #{kind}" do
+        let(:reference_identifier) { identifier }
+        let(:designation) { "Some text" }
+
+        it "preserves the visible citation in a bibliography cross-reference" do
+          paragraph = xml.at_xpath("//body/sec[@id='scope']/p")
+          expect(paragraph.xpath("std")).to be_empty
+          xref = paragraph.at_xpath("xref[@ref-type='bibr'][@rid='ISO16634']")
+          expect(xref&.text).to eq("Some text")
+        end
+      end
+    end
+
     context "when the reference supplies a URN" do
       let(:reference_identifier) { "ISO 7301:2011" }
       let(:urn_identifier) do

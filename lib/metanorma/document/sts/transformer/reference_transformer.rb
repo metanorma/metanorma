@@ -50,8 +50,9 @@ module Metanorma
           # reference as <std>: designation, optional URN and dated/undated type.
           def reference_identity(bibitem)
             identifier = extract_docidentifier(bibitem)
+            return nil if identifier.nil? || identifier.empty?
+
             urn = extract_urn(bibitem)
-            return nil unless identifier
 
             { identifier: identifier, urn: urn,
               type: std_type_for(identifier) }
