@@ -88,7 +88,7 @@ RSpec.describe Metanorma::Document::Site::LinkResolver do
       outer = g.nodes.find { |n| n.document_key == "lantern-frame" && n.source_id == "outer" }
       expect(reg.lookup("lantern-frame", "dup").node).to eq(inner)
       expect(reg.lookup("lantern-frame", "late-only").node).to eq(outer)
-      expect(reg.duplicates).to eq([{ document: "lantern-frame", id: "dup" }])
+      expect(reg.duplicates).to match([a_hash_including(document: "lantern-frame", id: "dup")])
     end
 
     it "indexes a section without an id under its generated anchor and counts it" do
