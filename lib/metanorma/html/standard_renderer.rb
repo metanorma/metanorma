@@ -540,9 +540,7 @@ module Metanorma
         end
         new_contents = Array(safe_attr(amend, :new_content))
         if new_contents.any?
-          @amend_figure_labels = amend_figure_labels(amend)
           inner = new_contents.map { |nc| render_amend_content(nc, **opts) }.join
-          @amend_figure_labels = nil
           attrs = element_attrs(id: safe_attr(amend, :id),
                                 class: "Quote AmendNewcontent")
           parts << render_liquid("_element.html.liquid", {
@@ -562,55 +560,6 @@ module Metanorma
           end
         end
         parts.join
-      end
-
-      # Figures added by an amendment: the raw <name> carries no number and
-      # the presentation XML holds no per-figure caption. A caption prefix is
-      # printed only when its number is certain: the figure's own number, or
-      # the amend's <autonumber type="figure"> when the amendment adds exactly
-      # one figure. Otherwise the bare title shows; guessing a number from
-      # position risks a wrong one. Returns { figure.object_id => prefix }.
-      def amend_figure_labels(amend)
-        figures = collect_amend_figures(safe_attr(amend, :new_content))
-        auto = Array(safe_attr(amend, :auto_number)).find do |a|
-          safe_attr(a, :type) == "figure"
-        end
-        word = figure_label_word
-        figures.to_h do |figure|
-          number = safe_attr(figure, :number)
-          number = safe_attr(auto, :value) if number.to_s.empty? && figures.one?
-          number = nil if safe_attr(figure, :unnumbered)
-          [figure.object_id, number.to_s.empty? ? nil : "#{word} #{number} — "]
-        end
-      end
-
-      # The figures of the new content; a figure's own subfigures are not
-      # collected.
-      def collect_amend_figures(node, found = [])
-        case node
-        when Array then node.each { |n| collect_amend_figures(n, found) }
-        when Metanorma::Document::Components::AncillaryBlocks::FigureBlock
-          found << node
-        when Lutaml::Model::Serializable
-          node.class.attributes.each_key do |name|
-            collect_amend_figures(node.public_send(name), found)
-          end
-        end
-        found
-      end
-
-      # The word for "Figure" in the languages the native isodoc pipeline
-      # ships (values copied from its i18n tables); this gem must not
-      # depend on isodoc itself.
-      FIGURE_WORDS = {
-        "en" => "Figure", "fr" => "Figure", "de" => "Abbildung",
-        "es" => "Figura", "ru" => "Рисунок", "ja" => "図",
-        "ar" => "شكل", "zh" => "图"
-      }.freeze
-
-      def figure_label_word
-        FIGURE_WORDS.fetch(document_language.to_s.split(/[-_]/).first.to_s.downcase,
-                           "Figure")
       end
 
       def render_amend_child(child, **)

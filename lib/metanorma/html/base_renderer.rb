@@ -136,11 +136,6 @@ module Metanorma
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
         def fmt_name_text(...) = @renderer.fmt_name_text(...)
-        def amend_figure_label(figure) = @renderer.amend_figure_label(figure)
-      end
-
-      def amend_figure_label(figure)
-        @amend_figure_labels&.dig(figure.object_id)
       end
 
       def renderer_context
