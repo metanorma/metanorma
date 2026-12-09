@@ -12,7 +12,8 @@ module Metanorma
       # report. A target that matches nothing is :missing and has no href; the
       # renderer writes its text without a link.
       class LinkResolver
-        Link = Struct.new(:node, :target, :status, :href, :citation, keyword_init: true)
+        Link = Struct.new(:node, :target, :status, :href, :citation, :target_node, :fragment,
+                          keyword_init: true)
 
         # What one page uses while rendering.
         class PageLinks
@@ -33,10 +34,10 @@ module Metanorma
             @resolver.source_link(target)
           end
 
-          # A relative file link that names another member of the collection
-          # ("../other/document.html#id"): its Link, resolved to the member's
-          # page (href nil when the fragment is missing), or nil for any
-          # other target.
+          # A relative file link the site resolves: to another member of the
+          # collection ("../other/document.html#id", href nil when the
+          # fragment is missing) or to a file of the build folder (copied
+          # into the site). Its Link, or nil for any other target.
           def member_link(target)
             @resolver.member_link(@node, target)
           end
@@ -48,12 +49,18 @@ module Metanorma
           end
         end
 
-        attr_reader :registry, :addresses, :links
+        # used_files: files of the build folder that links point at;
+        # missing_files: "document: target" for links to a file that is absent.
+        attr_reader :registry, :addresses, :links, :used_files, :missing_files
 
         def initialize(graph, registry: AnchorRegistry.new(graph),
-                       addresses: PageAddresses.new(graph), members: {})
+                       addresses: PageAddresses.new(graph), members: {},
+                       files: nil)
           @graph = graph
           @members = members
+          @files = files
+          @used_files = []
+          @missing_files = []
           @member_paths = member_paths(members)
           @registry = registry
           @addresses = addresses
@@ -136,12 +143,33 @@ module Metanorma
         # so a relative target that names a member's file resolves like
         # "a-2#id" does.
         def member_link(node, target)
-          return unless member_target(node, target.to_s)
+          return resolve(node, target) if member_target(node, target.to_s)
 
-          resolve(node, target)
+          file_link(node, target.to_s)
         end
 
         private
+
+        def file_link(node, target)
+          return unless @files && @members.key?(node.document_key)
+
+          found = @files.locate(target, File.dirname(@members.fetch(node.document_key)))
+          if found == :missing
+            @missing_files << "#{node.document_key}: #{target}"
+            return
+          end
+          return unless found
+
+          @used_files << found
+          link = build(node, target, :file, file_href(node, found, target))
+          @links << link
+          link
+        end
+
+        def file_href(node, file, target)
+          fragment = target.include?("#") ? "##{target.split('#', 2).last}" : ""
+          "#{@addresses.url_between(@addresses.file(node), file)}#{fragment}"
+        end
 
         def member_paths(members)
           members.each_with_object({}) do |(key, file), paths|
@@ -166,7 +194,7 @@ module Metanorma
           entry = id && @registry.lookup(key, id)
           if entry
             return build(node, target, status_for(node, key),
-                         href(node, entry.node, entry.fragment))
+                         href(node, entry.node, entry.fragment), entry: entry)
           end
 
           doc_key = member ? key : target
@@ -198,8 +226,9 @@ module Metanorma
           key == node.document_key ? :internal : :cross_document
         end
 
-        def build(node, target, status, href)
-          Link.new(node: node, target: target, status: status, href: href)
+        def build(node, target, status, href, entry: nil)
+          Link.new(node: node, target: target, status: status, href: href,
+                   target_node: entry&.node, fragment: entry&.fragment)
         end
 
         def href(from, to, id)

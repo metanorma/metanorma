@@ -21,7 +21,7 @@ module Metanorma
         # source folder and presentation XML path (all by member key), and the
         # collection's title when the input names one.
         Source = Struct.new(:collection, :documents, :directories, :files,
-                            :title, keyword_init: true)
+                            :title, :root, keyword_init: true)
 
         def build(options)
           source = load(options)
@@ -29,13 +29,14 @@ module Metanorma
                                          directories: source.directories,
                                          files: source.files,
                                          title: source.title,
+                                         root: source.root,
                                          flavor: options.flavor)
             .build(options.output)
         end
 
         def load(options)
           path = File.expand_path(options.input)
-          return load_directory(path, options) if File.directory?(path)
+          return load_directory(File.realpath(path), options).tap { |source| source.root = File.realpath(path) } if File.directory?(path)
 
           collection = parse_collection(path)
           source = if collection
