@@ -91,6 +91,19 @@ RSpec.describe Metanorma::Document::Site::LinkResolver do
       expect(reg.duplicates).to eq([{ document: "lantern-frame", id: "dup" }])
     end
 
+    it "does not treat an element named like a section, inside content, as a section" do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc"><bibliography>
+          <references id="refs"><title>R</title>
+            <bibitem id="b1"><formattedref>Invented.</formattedref><abstract><p id="in-abstract">Words.</p></abstract></bibitem>
+          </references></bibliography></metanorma>
+      XML
+      model = Metanorma::Standoc::Document::Root.from_xml(xml)
+      g = Metanorma::Document::Site::Graph.new(collection, documents: documents.merge("lantern-frame" => model))
+      reg = Metanorma::Document::Site::AnchorRegistry.new(g)
+      expect(reg.lookup("lantern-frame", "b1").node.source_id).to eq("refs")
+    end
+
     it "indexes a section without an id under its generated anchor and counts it" do
       expect(registry.generated.size).to eq(1)
       generated = registry.generated.first
