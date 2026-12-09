@@ -794,7 +794,7 @@ RSpec.describe IsoDoc do
                  <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
                     <a name="_" id="_"/>
                     <thead>
-                       <tr>
+                       <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                           <td rowspan="2" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
                              <p style="page-break-after:avoid" class="MsoNormal">
                                 <a name="_" id="_"/>
@@ -866,7 +866,7 @@ RSpec.describe IsoDoc do
                  <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
                     <a name="_" id="_"/>
                     <thead>
-                       <tr>
+                       <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                           <td rowspan="2" align="left" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
                              <p style="text-align: left;page-break-after:avoid" class="MsoNormal">
                                 <a name="_" id="_"/>
@@ -1034,7 +1034,7 @@ RSpec.describe IsoDoc do
                <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
                   <a name="_" id="_"/>
                   <thead>
-                     <tr>
+                     <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                         <th align="left" style="font-weight:bold;border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">A</th>
                         <th align="left" style="font-weight:bold;border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">B</th>
                      </tr>
