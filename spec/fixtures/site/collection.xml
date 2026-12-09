@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- All titles and content are invented. Member presentation XML is stored
+     at each manifest entry's fileref and parsed with its flavor model. -->
+<metanorma-collection xmlns="http://metanorma.org">
+  <bibdata><title>Lantern workshop collection</title></bibdata>
+  <entry>
+    <title>Lantern workshop collection</title>
+    <entry target="lantern-frame" fileref="lantern-frame.presentation.xml"><identifier>WORKSHOP 101</identifier></entry>
+    <entry target="lantern-signal" fileref="lantern-signal.presentation.xml"><identifier>WORKSHOP 102</identifier></entry>
+  </entry>
+  <format>html</format>
+  <doc-container id="lantern-frame"/>
+  <doc-container id="lantern-signal"/>
+</metanorma-collection>

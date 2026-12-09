@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+  <bibdata><title>Lantern signal exchange</title><docidentifier>WORKSHOP 102</docidentifier></bibdata>
+  <preface>
+    <foreword id="foreword"><title>Foreword</title><p>This invented document describes a garden lantern signal.</p></foreword>
+    <introduction id="introduction"><title>Introduction</title><p>Signals travel between imaginary garden gates.</p></introduction>
+  </preface>
+  <sections>
+    <clause id="scope"><title>Scope</title><fmt-title>1 Scope</fmt-title><p>Record the timing of a lantern pulse. Frames follow <xref target="lantern-frame#assembly">frame assembly</xref>.</p></clause>
+    <clause id="timing"><title>Timing</title><fmt-title>2 Timing</fmt-title><p>Keep a pulse visible for three beats.</p>
+      <clause id="pause"><title>Pause</title><fmt-title>2.1 Pause</fmt-title><p>Wait two beats between pulses.</p></clause>
+    </clause>
+  </sections>
+  <annex id="annex-a" obligation="informative"><title>Signal log</title><fmt-title>Annex A — Signal log</fmt-title><p>Write each pulse in the garden notebook.</p></annex>
+  <bibliography><references id="bibliography" normative="false"><title>Bibliography</title><bibitem id="garden-notes"><formattedref>Invented garden notebook.</formattedref></bibitem></references></bibliography>
+</metanorma>
