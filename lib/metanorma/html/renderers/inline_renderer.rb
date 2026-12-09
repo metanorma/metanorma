@@ -688,22 +688,22 @@ module Metanorma
             data_attrs = " data-stem-formats='#{escape_html(source_formats.to_json)}'"
           end
 
+          # An empty <math/> or empty asciimath is not a rendering: the
+          # semantic stem stays visible when this returns nil.
+          math_items = math_items.reject { |m| Array(m.element_order).empty? }
           if math_items.any?
-            content = math_items.map(&:to_xml).join
-            unless content.empty?
-              return render_liquid("_math_container.html.liquid", {
-                                     "data_attrs" => data_attrs,
-                                     "content" => content,
-                                   })
-            end
-          elsif ascii_items.any?
-            text = escape_html(ascii_items.map { |a| a.text.to_s.strip }.join)
-            unless text.empty?
-              return render_liquid("_stem_span.html.liquid", {
-                                     "data_attrs" => data_attrs,
-                                     "text" => text,
-                                   })
-            end
+            return render_liquid("_math_container.html.liquid", {
+                                   "data_attrs" => data_attrs,
+                                   "content" => math_items.map(&:to_xml).join,
+                                 })
+          end
+
+          text = escape_html(ascii_items.map { |a| a.text.to_s.strip }.join)
+          unless text.empty?
+            return render_liquid("_stem_span.html.liquid", {
+                                   "data_attrs" => data_attrs,
+                                   "text" => text,
+                                 })
           end
           nil
         end

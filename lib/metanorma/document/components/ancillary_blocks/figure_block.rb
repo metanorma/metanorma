@@ -18,10 +18,6 @@ module Metanorma
           # with the same number and in a subsequence: 7a, 7b, 7c etc.
           attribute :subsequence, :string
 
-          # The number the presentation XML assigned to this figure, when it
-          # carries one (figures added by an amendment).
-          attribute :number, :string
-
           # The caption of the block.
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
 
@@ -114,7 +110,6 @@ module Metanorma
             map_attribute "source", to: :source
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence
-            map_attribute "number", to: :number
             map_element "name", to: :name
             map_attribute "class", to: :figure_class
             map_element "image", to: :image
