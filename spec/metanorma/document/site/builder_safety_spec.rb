@@ -110,6 +110,8 @@ RSpec.describe "building a site from a folder of presentation XML" do
 
   it "writes index links and image URLs that decode to the files on disk" do
     names = ["plot#1.svg", "100%.svg", "q?x.svg", "caf\u00e9.svg", "a b.svg"]
+    # Windows cannot hold these characters in a file name.
+    names.reject! { |name| name.match?(/[?*:"<>|]/) } if RbConfig::CONFIG["host_os"].match?(/mswin|mingw|cygwin/)
     names.each { |n| write("m/images/#{n}", "<svg/>") }
     write("m/m.xml", doc(%(<sections><clause id="c"><title>T</title>#{names.map { |n| figure("images/#{n}") }.join}</clause></sections>)))
     write("n.xml", doc(clause("c")))
