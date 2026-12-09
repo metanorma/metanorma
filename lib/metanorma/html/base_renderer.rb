@@ -127,6 +127,7 @@ module Metanorma
         def render_quote(...)       = @renderer.render_quote(...)
         def render_formula(...)     = @renderer.render_formula(...)
         def render_note(...)        = @renderer.render_note(...)
+        def render_key(...)         = @renderer.render_key(...)
         def render_image(...)       = @renderer.render_image(...)
         def render_stem_content(...) = @renderer.render_stem_content(...)
         def register_figure_entry(...) = @renderer.register_figure_entry(...)
@@ -140,8 +141,7 @@ module Metanorma
       end
 
       def amend_figure_label(figure)
-        target, label = @amend_figure_caption
-        label if target.equal?(figure)
+        @amend_figure_labels&.dig(figure.object_id)
       end
 
       def renderer_context
