@@ -145,7 +145,7 @@ module Metanorma
 
       # The LADL labeling result for this document, when a labeling
       # profile is configured (Metanorma::Html::Labeller or nil).
-      attr_accessor :labeller
+      attr_accessor :labeller, :link_resolver
 
       def generate_full_document(document, theme: nil, headless: false,
         labeller_profile: nil, labeller_labels: {}, **)

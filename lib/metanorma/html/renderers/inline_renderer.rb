@@ -316,11 +316,13 @@ module Metanorma
         def render_fmt_xref(el)
           target = safe_attr(el, :target) || safe_attr(el, :to_attr)
           if target
-            attrs = element_attrs(href: "##{escape_html(target)}",
-                                  class: "xref")
+            href = xref_href(target)
             content = render_mixed_inline(el)
+            return content unless href
+
             render_liquid("_link.html.liquid", {
-                            "attrs" => attrs,
+                            "attrs" => element_attrs(href: href,
+                                                     class: "xref"),
                             "content" => content,
                           })
           else
@@ -523,8 +525,8 @@ module Metanorma
 
         def render_xref(xref)
           target = safe_attr(xref, :target) || safe_attr(xref, :to_attr)
-          attrs = element_attrs(href: "##{escape_html(target)}",
-                                id: safe_attr(xref, :id))
+          href = xref_href(target)
+          attrs = element_attrs(href: href, id: safe_attr(xref, :id))
           content = render_mixed_inline(xref)
           # Cross-references carry no computed labels in this pipeline, so
           # unresolvable targets keep isodoc's literal "[id]" fallback,
@@ -534,10 +536,24 @@ module Metanorma
                  else
                    "[#{escape_html(target.to_s)}] #{content}"
                  end
+          return text unless href
+
           render_liquid("_link.html.liquid", {
                           "attrs" => attrs,
                           "content" => text,
                         })
+        end
+
+        # Same-page link URL for a cross-reference target. When a site is
+        # being built, the site's link resolver gives the URL of the page
+        # that holds the target, or nil when there is none (the caller then
+        # writes the text without a link).
+        def xref_href(target)
+          resolver = coordinator.link_resolver
+          return "##{escape_html(target)}" unless resolver
+
+          resolved = resolver.href_for(target.to_s)
+          resolved && escape_html(resolved)
         end
 
         def render_eref(eref)

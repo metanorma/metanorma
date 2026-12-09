@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "metanorma/document/site/link_resolver"
+
+RSpec.describe Metanorma::Document::Site::LinkResolver do
+  let(:directory) { File.expand_path("../../../fixtures/site", __dir__) }
+  let(:collection) do
+    Metanorma::DocumentCollection::Root.from_xml(
+      File.read(File.join(directory, "collection.xml")),
+    )
+  end
+  let(:documents) do
+    collection.entry.entry.to_h do |entry|
+      [entry.target, Metanorma::Standoc::Document::Root.from_xml(
+        File.read(File.join(directory, entry.fileref)),
+      )]
+    end
+  end
+  let(:graph) { Metanorma::Document::Site::Graph.new(collection, documents: documents) }
+  let(:resolver) { described_class.new(graph) }
+  let(:registry) { resolver.registry }
+  let(:addresses) { resolver.addresses }
+
+  def node(id, key = "lantern-frame")
+    graph.nodes.find { |n| n.document_key == key && n.source_id == id }
+  end
+
+  describe "page addresses" do
+    it "derives them from position, starting with the document" do
+      expect(graph.nodes.map { |n| addresses.address(n) }).to eq(
+        %w[/lantern-frame/foreword /lantern-frame/introduction
+           /lantern-frame/clauses/1 /lantern-frame/clauses/2
+           /lantern-frame/clauses/2-1 /lantern-frame/clauses/2-1-1
+           /lantern-frame/clauses/2-2 /lantern-frame/annexes/A
+           /lantern-frame/annexes/A-1 /lantern-frame/bibliography
+           /lantern-signal/foreword /lantern-signal/introduction
+           /lantern-signal/clauses/1 /lantern-signal/clauses/2
+           /lantern-signal/clauses/2-1 /lantern-signal/annexes/A
+           /lantern-signal/bibliography],
+      )
+      expect(graph.roots.map { |r| addresses.address(r) })
+        .to eq(%w[/lantern-frame /lantern-signal])
+    end
+
+    it "gives identical addresses on two runs" do
+      again = Metanorma::Document::Site::Graph.new(collection, documents: documents)
+      expect(Metanorma::Document::Site::PageAddresses.new(again).then do |a|
+        again.nodes.map { |n| a.address(n) }
+      end).to eq(graph.nodes.map { |n| addresses.address(n) })
+    end
+  end
+
+  describe "anchor registry" do
+    it "lets equal ids in two documents coexist" do
+      expect(registry.lookup("lantern-frame", "scope").node).to eq(node("scope"))
+      expect(registry.lookup("lantern-signal", "scope").node)
+        .to eq(node("scope", "lantern-signal"))
+      expect(registry.duplicates).to be_empty
+    end
+
+    it "gives figures, tables and bibliography entries to their section's page" do
+      expect(registry.lookup("lantern-frame", "frame-sketch").node).to eq(node("assembly"))
+      expect(registry.lookup("lantern-frame", "frame-sizes").node).to eq(node("assembly"))
+      expect(registry.lookup("lantern-frame", "workshop-notes").node).to eq(node("bibliography"))
+    end
+
+    it "keeps the first of a duplicate id inside one document and reports it" do
+      documents.fetch("lantern-frame").sections.clause.last.id = "scope"
+      expect(registry.lookup("lantern-frame", "scope").node).to eq(node("scope"))
+      expect(registry.duplicates).to eq([{ document: "lantern-frame", id: "scope" }])
+    end
+
+    it "indexes a section without an id under its generated anchor and counts it" do
+      expect(registry.generated.size).to eq(1)
+      generated = registry.generated.first
+      expect(registry.lookup("lantern-frame", generated.anchor).node).to eq(generated)
+    end
+  end
+
+  describe "resolving links" do
+    it "links across documents to the right page and anchor" do
+      link = resolver.resolve(node("introduction"), "lantern-signal#scope")
+      expect(link.status).to eq(:cross_document)
+      expect(link.href).to eq("../lantern-signal/clauses/1.html#scope")
+    end
+
+    it "links within a document, on the same page and to another" do
+      expect(resolver.resolve(node("assembly"), "frame-sketch").href).to eq("#frame-sketch")
+      expect(resolver.resolve(node("introduction"), "scope").href).to eq("clauses/1.html#scope")
+      expect(resolver.resolve(node("pins"), "workshop-notes").href)
+        .to eq("../bibliography.html#workshop-notes")
+    end
+
+    it "links to a figure, a table and a bibliography entry" do
+      from = node("scope")
+      expect(resolver.resolve(from, "frame-sketch").href).to eq("2.html#frame-sketch")
+      expect(resolver.resolve(from, "frame-sizes").href).to eq("2.html#frame-sizes")
+      expect(resolver.resolve(from, "workshop-notes").href).to eq("../bibliography.html#workshop-notes")
+    end
+
+    it "marks a missing target and a missing document as missing, without an href" do
+      missing = resolver.resolve(node("scope"), "nowhere")
+      expect([missing.status, missing.href]).to eq([:missing, nil])
+      expect(resolver.resolve(node("scope"), "other-doc#scope").status).to eq(:missing)
+      expect(resolver.resolve(node("scope"), "lantern-signal#nowhere").status).to eq(:missing)
+      expect(resolver.missing).to include(["lantern-frame", "nowhere"])
+    end
+
+    it "leaves external links alone and links to a document's own page" do
+      expect(resolver.resolve(node("scope"), "https://example.test/a").href)
+        .to eq("https://example.test/a")
+      expect(resolver.resolve(node("scope"), "lantern-signal").href)
+        .to eq("../../lantern-signal/index.html")
+    end
+
+    it "extracts every outgoing link of the collection with its status" do
+      statuses = resolver.extract.map(&:status).tally
+      expect(statuses).to eq(internal: 2, cross_document: 4)
+    end
+  end
+end
