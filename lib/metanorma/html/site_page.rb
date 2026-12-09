@@ -34,9 +34,22 @@ module Metanorma
       def page_body(page)
         return render_section_page(page.node) unless page.node.parent.nil?
 
-        cover = respond_to?(:render_front_matter) ? render_front_matter(@document) : ""
+        cover = cover_html
         title = respond_to?(:render_doc_title) ? render_doc_title(@document) : ""
         "#{cover}#{title}#{section_list(page, reading_order(page.node.children))}"
+      end
+
+      # A flavor renderer that writes its own cover and boilerplate (the ISO
+      # renderer's render_document) is asked for those two pieces; its
+      # render_boilerplate takes the boilerplate, not the document.
+      def cover_html
+        if respond_to?(:render_boilerplate_section)
+          "#{render_coverpage(@document)}#{render_boilerplate_section(@document)}"
+        elsif respond_to?(:render_front_matter)
+          render_front_matter(@document)
+        else
+          ""
+        end
       end
 
       def render_section_page(node)
