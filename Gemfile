@@ -11,4 +11,9 @@ gem "gem-release"
 # without development/test, and bundle exec rake release needs rake
 gem "rake"
 
+group :development, :test do
+  gem "rubocop-rake"
+  gem "rubocop-rspec"
+end
+
 eval_gemfile("Gemfile.devel") rescue nil
