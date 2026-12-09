@@ -56,6 +56,30 @@ RSpec.describe Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody 
     end
   end
 
+  describe "callouts" do
+    def decoded(body_xml)
+      Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock
+        .from_xml("<sourcecode><body>#{body_xml}</body></sourcecode>")
+        .body.decoded_content
+    end
+
+    it "shows a callout element as its literal marker" do
+      expect(decoded('puts 1 <callout target="a">1</callout>'))
+        .to eq("puts 1 <1>")
+    end
+
+    it "leaves callout-looking text in a comment unchanged" do
+      body = '<!-- <callout target="x">1</callout> --> ok'
+
+      expect(decoded(body)).to eq(body)
+    end
+
+    it "does not touch escaped callout markup" do
+      expect(decoded("&lt;callout target=\"x\"&gt;1&lt;/callout&gt;"))
+        .to eq('<callout target="x">1</callout>')
+    end
+  end
+
   describe "roundtrip" do
     it "round-trips the markup-encoded form without double-escaping" do
       block = Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock
