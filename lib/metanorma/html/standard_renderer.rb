@@ -565,39 +565,27 @@ module Metanorma
       end
 
       # Figures added by an amendment: the raw <name> carries no number and
-      # the presentation XML holds no per-figure caption, so the numbers come
-      # from the amend's <autonumber type="figure"> (the first number) and
-      # count on from it in document order. Figures nested in lists or
-      # clauses count too; unnumbered figures take none; consecutive figures
-      # of one subsequence share a number and take letters (A.1a, A.1b).
-      # Returns { figure.object_id => "Figure A.1 — " }.
+      # the presentation XML holds no per-figure caption. A caption prefix is
+      # printed only when its number is certain: the figure's own number, or
+      # the amend's <autonumber type="figure"> when the amendment adds exactly
+      # one figure. Otherwise the bare title shows; guessing a number from
+      # position risks a wrong one. Returns { figure.object_id => prefix }.
       def amend_figure_labels(amend)
+        figures = collect_amend_figures(safe_attr(amend, :new_content))
         auto = Array(safe_attr(amend, :auto_number)).find do |a|
           safe_attr(a, :type) == "figure"
         end
-        first = auto && safe_attr(auto, :value)
-        return {} if first.to_s.empty?
-
         word = figure_label_word
-        offset = -1
-        previous = letter = nil
-        collect_amend_figures(safe_attr(amend, :new_content)).to_h do |figure|
-          next [figure.object_id, nil] if safe_attr(figure, :unnumbered)
-
-          sub = safe_attr(figure, :subsequence) unless first.to_s.match?(/[A-Za-z]\z/)
-          if sub && sub == previous
-            letter = letter.succ
-          else
-            offset += 1
-            letter = "a"
-          end
-          previous = sub
-          [figure.object_id, "#{word} #{amend_number(first.to_s, offset)}#{letter if sub} — "]
+        figures.to_h do |figure|
+          number = safe_attr(figure, :number)
+          number = safe_attr(auto, :value) if number.to_s.empty? && figures.one?
+          number = nil if safe_attr(figure, :unnumbered)
+          [figure.object_id, number.to_s.empty? ? nil : "#{word} #{number} — "]
         end
       end
 
-      # The figures of the new content in order; a figure's own subfigures
-      # are not collected.
+      # The figures of the new content; a figure's own subfigures are not
+      # collected.
       def collect_amend_figures(node, found = [])
         case node
         when Array then node.each { |n| collect_amend_figures(n, found) }
@@ -609,14 +597,6 @@ module Metanorma
           end
         end
         found
-      end
-
-      # The autonumber advanced `offset` steps: its trailing number counts
-      # up (A.1 to A.2), a trailing letter moves along the alphabet (A to B).
-      def amend_number(first, offset)
-        first.sub(/(\d+|[A-Za-z])\z/) do
-          Array.new(offset).inject(Regexp.last_match(1)) { |n, _| n.succ }
-        end
       end
 
       # The word for "Figure" in the languages the native isodoc pipeline
@@ -1566,23 +1546,24 @@ module Metanorma
         clauses.filter_map { |cl| render(cl, level: level + 1) }.join
       end
 
+      # The note's label including its delimiter ("Note 1 to entry:",
+      # "NOTE –"). A formatted label already carries the delimiter its
+      # language wants; the semantic fallbacks get the default colon.
       def extract_termnote_label(note)
         localized = fmt_name_text(note)
-        if localized
-          return localized.end_with?(":") ? localized.delete_suffix(":").rstrip : localized
-        end
+        return localized if localized
 
         names = safe_attr(note, :name)
         if names && !names.empty?
           name = names.is_a?(Array) ? names.first : names
           text = extract_text_value(name)
-          return text unless text.to_s.strip.empty?
+          return "#{text}:" unless text.to_s.strip.empty?
         end
 
         autonum = safe_attr(note, :autonum)
-        return "Note #{autonum} to entry" if autonum && !autonum.to_s.empty?
+        return "Note #{autonum} to entry:" if autonum && !autonum.to_s.empty?
 
-        "Note to entry"
+        "Note to entry:"
       end
 
       # Semantic notes (e.g. inside amendment newcontent) carry their
