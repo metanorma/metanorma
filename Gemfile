@@ -6,17 +6,12 @@ git_source(:github) { |repo| "https://github.com/#{repo}" }
 
 gemspec
 
-gem "metanorma-oiml", "~> 0.1"
-
-begin
-  eval_gemfile("Gemfile.devel")
-rescue StandardError
-  nil
-end
-
-gem "debug"
 gem "canon", "~> 0.3.122"
+gem "debug"
 gem "lutaml-store", "~> 0.3.11"
+gem "metanorma-iho"
+gem "metanorma-iso"
+gem "metanorma-oiml", "~> 0.1"
 gem "mnconvert"
 gem "pry"
 gem "rake", "~> 13.0"
@@ -28,3 +23,9 @@ gem "rubocop-rake"
 gem "rubocop-rspec"
 gem "sassc-embedded", "~> 1"
 gem "simplecov", "~> 0.15"
+
+begin
+  eval_gemfile("Gemfile.devel")
+rescue StandardError
+  nil
+end

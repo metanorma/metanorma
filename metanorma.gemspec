@@ -47,8 +47,4 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "nokogiri"
   spec.add_runtime_dependency "relaton", "~> 3.1.30"
   spec.add_runtime_dependency "vectory"
-
-  spec.add_development_dependency "canon"
-  spec.add_development_dependency "metanorma-iho"
-  spec.add_development_dependency "metanorma-iso"
 end
