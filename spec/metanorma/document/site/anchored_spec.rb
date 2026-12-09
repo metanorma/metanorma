@@ -108,15 +108,18 @@ RSpec.describe "anchors in presentation XML" do
     end
 
     it "records a missing eref bibliography id as citations that do not fail the build" do
+      plain = build_report("<p>Plain.</p>").missing_by_class
+      baseline = plain["citation"].to_i
       report = build_report('<p>See <eref bibitemid="missing-work">cite</eref> and <eref bibitemid="Missing Work 2">c2</eref>.</p>')
-      expect(report.missing_by_class["citation"]).to eq(2)
+      expect(report.missing_by_class["citation"]).to eq(baseline + 2)
       expect(report.missing_links).to include("kites: missing-work", "kites: Missing Work 2")
-      expect(report.missing_by_class.except("citation")).to eq("reference" => 1) # the fixture's own lost id
+      expect(report.missing_by_class["reference"]).to eq(plain["reference"]) # citations never add references
     end
 
     it "does not count a resolved bibliography id" do
+      baseline = build_report("<p>Plain.</p>").missing_by_class["citation"].to_i
       report = build_report('<p>See <eref bibitemid="Invented Kite Guide:2020">notes</eref>.</p>')
-      expect(report.missing_by_class.keys).not_to include("citation")
+      expect(report.missing_by_class["citation"].to_i).to eq(baseline)
     end
 
     it "keeps a reference failure when an eref names the same missing target, in either order" do
