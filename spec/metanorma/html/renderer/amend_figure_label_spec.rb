@@ -44,4 +44,28 @@ RSpec.describe "HTML renderer amendment figure caption" do
     expect(captions(source)).to eq(["Figure A.1a — #{first_title}",
                                     "Figure A.1b — #{second_title}"])
   end
+
+  it "counts alphabetic autonumbers along the alphabet" do
+    source = xml.sub('<autonumber type="figure">A.1</autonumber>',
+                     '<autonumber type="figure">A</autonumber>')
+    expect(captions(source)).to eq(["Figure A — #{first_title}",
+                                    "Figure B — #{second_title}"])
+  end
+
+  it "continues a lettered autonumber through a subsequence" do
+    source = xml.sub('<autonumber type="figure">A.1</autonumber>',
+                     '<autonumber type="figure">A.1b</autonumber>')
+      .gsub(/<figure anchor="(fig[12])"/, '<figure subsequence="s" anchor="\1"')
+    expect(captions(source)).to eq(["Figure A.1b — #{first_title}",
+                                    "Figure A.1c — #{second_title}"])
+  end
+
+  it "counts a figure nested in a list before the figures after it" do
+    source = xml.sub('<newcontent><figure anchor="fig1"',
+                     '<newcontent><ul><li><figure anchor="figL"><name>Listed</name>' \
+                     '</figure></li></ul><figure anchor="fig1"')
+    expect(captions(source)).to eq(["Figure A.1 — Listed",
+                                    "Figure A.2 — #{first_title}",
+                                    "Figure A.3 — #{second_title}"])
+  end
 end
