@@ -874,6 +874,127 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  shared_context "with temporary validation output" do
+    let(:validation_output_dir) { Dir.mktmpdir }
+
+    after { FileUtils.remove_entry(validation_output_dir) }
+  end
+
+  describe "no-indent paragraphs" do
+    include_context "with temporary validation output"
+
+    let(:input) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :output_dir: #{validation_output_dir}
+        :nodoc:
+        :no-isobib:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
+
+        == Clause 1
+
+        [.noindent]
+        Role paragraph
+
+        [type=noindent]
+        Type paragraph
+
+        [.noindent,type=other]
+        Explicit type wins
+
+        [.other]
+        Other role paragraph
+
+        Ordinary paragraph
+      INPUT
+    end
+
+    let(:expected_paragraphs) do
+      [
+        ["Role paragraph", "noindent"],
+        ["Type paragraph", "noindent"],
+        ["Explicit type wins", "other"],
+        ["Other role paragraph", nil],
+        ["Ordinary paragraph", nil],
+      ]
+    end
+
+    it "maps the noindent role and preserves explicit paragraph types" do
+      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      paras = xml.xpath("//xmlns:sections/xmlns:clause/xmlns:p")
+      expect(paras.map { |p| [p.text, p["type"]] }).to eq expected_paragraphs
+    end
+
+    it "validates no-indent paragraphs against the schema" do
+      expect { Asciidoctor.convert(input, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+  end
+
+  describe "discrete group headings" do
+    include_context "with temporary validation output"
+
+    let(:input) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :output_dir: #{validation_output_dir}
+        :nodoc:
+        :no-isobib:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
+
+        == Clause 1
+
+        Before heading
+
+        [discrete]
+        === Group heading
+
+        After heading
+      INPUT
+    end
+
+    let(:expected_heading) do
+      ["2", "floating-title", nil, "Group heading"]
+    end
+
+    let(:clause) do
+      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      xml.at("//xmlns:sections/xmlns:clause")
+    end
+
+    it "emits an unnumbered floating title at the heading depth" do
+      heading = clause.at("./xmlns:floating-title")
+      expect([heading["depth"], heading["type"], heading["number"],
+              heading.text]).to eq expected_heading
+    end
+
+    it "keeps the floating title between paragraphs in its clause" do
+      heading = clause.at("./xmlns:floating-title")
+      expect([heading.previous_element.text, heading.next_element.text])
+        .to eq ["Before heading", "After heading"]
+    end
+
+    it "writes validation diagnostics to the temporary output directory" do
+      Asciidoctor.convert(input, *OPTIONS)
+      expect(File).to exist(File.join(validation_output_dir, "test.err.html"))
+    end
+
+    it "validates a floating title between paragraphs against the schema" do
+      pending "needs grammar fix: floating-title among clause blocks and " \
+              "its type attribute are not in standoc.rng; see PR description"
+      expect { Asciidoctor.convert(input, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+  end
+
   it "processes literals" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
