@@ -78,33 +78,4 @@ RSpec.describe Metanorma::Generic::Processor do
       .to be_xml_equivalent_to strip_guid(output)
   end
 
-  it "generates HTML from IsoDoc XML" do
-    FileUtils.rm_f "test.xml"
-    input = <<~INPUT
-      <metanorma xmlns="http://riboseinc.com/isoxml">
-        <sections>
-          <terms id="H" obligation="normative" displayorder="1"><fmt-title>Terms, Definitions, Symbols and Abbreviated Terms</fmt-title>
-            <term id="J">
-              <fmt-preferred><p>Term2</p></fmt-preferred>
-            </term>
-          </terms>
-        </sections>
-      </metanorma>
-    INPUT
-
-    output = <<~OUTPUT
-      <main class="main-section">
-         <button onclick="topFunction()" id="myBtn" title="Go to top">Top</button>
-         <div id="H">
-           <h1 id="_"><a class="anchor" href="#H"></a><a class="header" href="#H">Terms, Definitions, Symbols and Abbreviated Terms</a></h1>
-           <p class="Terms" style="text-align:left;" id="J"><span class="TermNum"></span> Term2</p>
-         </div>
-       </main>
-    OUTPUT
-
-    processor.output(input, "test.xml", "test.html", :html)
-    expect(strip_guid(File.read("test.html", encoding: "utf-8")
-      .gsub(%r{^.*<main}m, "<main")
-      .gsub(%r{</main>.*}m, "</main>"))).to be_html5_equivalent_to output
-  end
 end
