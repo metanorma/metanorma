@@ -4,7 +4,11 @@
 require "metanorma/document"
 
 begin
-  Metanorma::Document::CLI.run(ARGV)
+  command = ARGV.first
+  status = Metanorma::Document::CLI.run(ARGV)
+  # Only to-site reports its outcome as an exit status (1: missing links or
+  # images); other commands keep exiting 0 when they return.
+  exit(status) if command == "to-site" && status.is_a?(Integer)
 rescue Metanorma::Document::CLI::Error => e
   warn "Error: #{e.message}"
   exit 1
