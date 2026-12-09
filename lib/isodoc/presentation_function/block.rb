@@ -142,10 +142,14 @@ module IsoDoc
       table_fn(elem)
       table_css(elem)
       table1_caption?(elem) or return
+      multilingual_caption(elem) { table_caption(elem) }
+    end
+
+    def table_caption(elem)
       n = @xrefs.anchor(elem["id"] || elem["original-id"], :label, false)
       lbl = labelled_autonum(lower2cap(@i18n.table),
                              elem["id"] || elem["original-id"], n)
-      prefix_name(elem, { caption: table_delim }, lbl, "name")
+      [lbl, { caption: table_delim }]
     end
 
     def table_css(elem)
