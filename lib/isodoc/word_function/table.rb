@@ -60,6 +60,15 @@ module IsoDoc
         super
       end
 
+      def thead_parse(node, table)
+        super
+        table.parent.xpath("./thead/tr").each do |row|
+          style = row["style"]&.delete_suffix(";")
+          marker = "mso-yfti-firstrow:yes;display:table-header-group;"
+          row["style"] = [style, marker].compact.join(";")
+        end
+      end
+
       def table_line_count(tbody)
         sum = 0
         tbody.xpath(ns(".//tr")).size > 15 and return 16 # short-circuit

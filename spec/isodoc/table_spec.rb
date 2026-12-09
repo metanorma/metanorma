@@ -1,6 +1,46 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  context "with a table header" do
+    let(:presentation) do
+      input = <<~INPUT
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections><clause id="c1">
+        <table id="t1"><thead>
+        <tr style="color:red"><th>First header</th></tr>
+        <tr><td>Second header</td></tr>
+        </thead><tbody><tr><th>Body header cell</th></tr>
+        <tr><td>Body cell</td></tr></tbody>
+        <tfoot><tr><td>Footer</td></tr></tfoot></table>
+        </clause></sections></iso-standard>
+      INPUT
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+
+    let(:word_table) do
+      Nokogiri::HTML5(IsoDoc::WordConvert.new({})
+        .convert("test", presentation, true)).at("//table")
+    end
+
+    it "marks both Word header rows for repetition" do
+      styles = word_table.xpath("./thead/tr").map { |row| row["style"] }
+      marker = "mso-yfti-firstrow:yes;display:table-header-group;"
+      expect(styles).to eq ["color: red;#{marker}", marker]
+    end
+
+    it "omits the marking from Word body and footer rows" do
+      rows = word_table.xpath("./tbody/tr | ./tfoot/tr")
+      styles = rows.map { |row| row["style"] }
+      expect(styles).to eq [nil, nil, nil]
+    end
+
+    it "omits the Word marking from HTML output" do
+      html = IsoDoc::HtmlConvert.new({}).convert("test", presentation, true)
+      expect(html).not_to match(/mso-yfti-firstrow|display:table-header-group/)
+    end
+  end
+
   # metanorma/metanorma-pdfa#33: a table's custom @class is ADDITIVE on the HTML
   # class (augments MsoISOTable / "plain"), and is orthogonal to bordering --
   # bordering is governed by %plain alone, so a custom class no longer strips
@@ -613,11 +653,11 @@ RSpec.describe IsoDoc do
                     <col width="10%"/>
                   </colgroup>
                   <thead>
-                    <tr style="background-color: red;">
+                    <tr style="background-color: red;mso-yfti-firstrow:yes;display:table-header-group;">
                       <td rowspan="2" align="left" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">Description</td>
                       <td colspan="4" align="center" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Rice sample</td>
                     </tr>
-                    <tr>
+                    <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                       <td valign="top" align="left" style="background-color: green;;page-break-after:avoid;">Arborio</td>
                       <td valign="middle" align="center" style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">Drago<a href="#ftntableD-1a" class="TableFootnoteRef">a</a></td>
                       <td valign="bottom" align="center" style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">Balilla<a href="#ftntableD-1a" class="TableFootnoteRef">a</a><a href="#ftntableD-1a" class="TableFootnoteRef">a</a></td>
@@ -1254,11 +1294,11 @@ RSpec.describe IsoDoc do
                   <col width="10%"/>
                 </colgroup>
                 <thead>
-                  <tr style="background-color: red;">
+                  <tr style="background-color: red;mso-yfti-firstrow:yes;display:table-header-group;">
                     <td rowspan="2" align="left" style="page-break-after:avoid;">Description</td>
                     <td colspan="4" align="center" style="page-break-after:avoid;">Rice sample</td>
                   </tr>
-                  <tr>
+                  <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                     <td valign="top" align="left" style="background-color: green;;page-break-after:avoid;">Arborio</td>
                     <td valign="middle" align="center" style="page-break-after:avoid;">Drago<a href="#ftntableD-1a" class="TableFootnoteRef">a</a></td>
                     <td valign="bottom" align="center" style="page-break-after:avoid;">Balilla<a href="#ftntableD-1a" class="TableFootnoteRef">a</a></td>
@@ -1551,7 +1591,7 @@ RSpec.describe IsoDoc do
                  <div align='center' class='table_container'>
                    <table id='tableD-1' class='MsoISOTableBig' style='mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;' title='tool tip' summary='long desc' width='70%'>
                      <thead>
-                       <tr>
+                       <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                        <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
                             Description Description Description Description Description
                            Description Description Description Description Description
@@ -1701,7 +1741,7 @@ RSpec.describe IsoDoc do
               <div align="center" class="table_container">
                 <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                   <thead>
-                    <tr>
+                    <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                       <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                     </tr>
                   </thead>
@@ -1809,7 +1849,7 @@ RSpec.describe IsoDoc do
               <div align="center" class="table_container">
                 <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                   <thead>
-                    <tr>
+                    <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                       <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                     </tr>
                   </thead>
@@ -1922,7 +1962,7 @@ RSpec.describe IsoDoc do
                <div align="center" class="table_container">
                  <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                    <thead>
-                     <tr>
+                     <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                        <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                      </tr>
                    </thead>
@@ -2032,7 +2072,7 @@ RSpec.describe IsoDoc do
                <div align="center" class="table_container">
                  <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                    <thead>
-                     <tr>
+                     <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                        <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                      </tr>
                    </thead>
@@ -2192,7 +2232,7 @@ RSpec.describe IsoDoc do
                    <a name="tableD-1" id="tableD-1"></a>
                 <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                    <thead>
-                      <tr>
+                      <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                          <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                       </tr>
                    </thead>
