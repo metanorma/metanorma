@@ -565,7 +565,7 @@ module Metanorma
           parts = [author, source_text].compact.reject(&:empty?)
           return nil if parts.empty?
 
-          "— #{parts.join(', ')}"
+          escape_html("— #{parts.join(', ')}")
         end
 
         def render_admonition(admonition, **_opts)
