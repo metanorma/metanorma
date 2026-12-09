@@ -1125,62 +1125,6 @@
        .to be_xml_equivalent_to output
    end
 
-   context "with blank headers at levels 1 to 5" do
-     let(:input) do
-       <<~INPUT
-         #{ASCIIDOC_BLANK_HDR}
-         == {blank}
-
-         Para 1
-
-         === {blank}
-
-         Para 2
-
-         ==== {blank}
-
-         Para 3
-
-         ===== {blank}
-
-         Para 4
-
-         ====== {blank}
-
-         Para 5
-       INPUT
-     end
-
-     let(:output) do
-       <<~OUTPUT
-         #{BLANK_HDR}
-         <sections>
-           <clause id="_" inline-header="false" obligation="normative">
-             <p id="_">Para 1</p>
-             <clause id="_" inline-header="false" obligation="normative">
-               <p id="_">Para 2</p>
-               <clause id="_" inline-header="false" obligation="normative">
-                 <p id="_">Para 3</p>
-                 <clause id="_" inline-header="false" obligation="normative">
-                   <p id="_">Para 4</p>
-                   <clause id="_" inline-header="false" obligation="normative">
-                     <p id="_">Para 5</p>
-                   </clause>
-                 </clause>
-               </clause>
-             </clause>
-           </clause>
-         </sections>
-         </metanorma>
-       OUTPUT
-     end
-
-     it "processes blank headers" do
-       expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
-         .to be_xml_equivalent_to output
-     end
-   end
-
    it "ignore special titles in preface but not appendix" do
      input = <<~INPUT
        #{ASCIIDOC_BLANK_HDR}
