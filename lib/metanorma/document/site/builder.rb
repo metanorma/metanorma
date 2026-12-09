@@ -6,6 +6,8 @@ require "pathname"
 require_relative "graph"
 require_relative "asset_paths"
 require_relative "link_resolver"
+require_relative "output_writer"
+require_relative "reading_order"
 
 module Metanorma
   module Document
@@ -41,27 +43,25 @@ module Metanorma
           @roots = @graph.roots.to_h { |root| [root.document_key, root] }
           @missing_assets = []
           @assets = AssetPaths.new
-          @copied = {}
+          @order = ReadingOrder.new(@graph)
+          @placed = {}.compare_by_identity
         end
 
         def build(out_dir)
-          out_dir = File.expand_path(out_dir)
-          FileUtils.mkdir_p(out_dir)
+          @writer = OutputWriter.new(File.expand_path(out_dir))
+          place_images
           pages = [*@graph.roots, *@graph.nodes]
-          pages.each { |node| write_page(out_dir, node) }
-          write_index(out_dir)
+          pages.each { |node| write_page(node) }
+          write_index
           report = make_report(pages)
-          File.write(File.join(out_dir, "site-report.json"),
-                     JSON.pretty_generate(report.to_h))
+          @writer.write("site-report.json", JSON.pretty_generate(report.to_h))
           report
         end
 
         private
 
-        def write_page(out_dir, node)
-          path = File.join(out_dir, @addresses.file(node))
-          FileUtils.mkdir_p(File.dirname(path))
-          File.write(path, with_page_state(out_dir, node) { render(node) })
+        def write_page(node)
+          @writer.write(@addresses.file(node), with_page_state(node) { render(node) })
         end
 
         def render(node)
@@ -69,21 +69,21 @@ module Metanorma
           renderer = Html::Generator.renderer_for(document, **@flavor_options).new
           renderer.extend(Html::SitePage)
           renderer.site_page = Html::SitePage::Page.new(
-            node: node, graph: @graph, resolver: @resolver,
+            node: node, graph: @graph, resolver: @resolver, order: @order,
           )
           renderer.link_resolver = @resolver.page_links(node)
           renderer.generate_full_document(document, **@flavor_options)
         end
 
-        def write_index(out_dir)
+        def write_index
           documents = @graph.roots.map do |root|
             { "href" => @addresses.url(@addresses.file(root)), "title" => document_title(root) }
           end
           renderer = Html::BaseRenderer.new
-          File.write(File.join(out_dir, "index.html"),
-                     renderer.render_liquid("_site_index.html.liquid",
-                                            "title" => "Documents",
-                                            "documents" => documents))
+          @writer.write("index.html",
+                        renderer.render_liquid("_site_index.html.liquid",
+                                               "title" => "Documents",
+                                               "documents" => documents))
         end
 
         def document_title(root)
@@ -93,16 +93,19 @@ module Metanorma
         end
 
         # Page-specific values written into the model for one render and
-        # restored afterwards. Images with a relative file path are copied
-        # beside their document and pointed at by a path relative to the
-        # page. A section without an id gets its generated anchor as id so its
-        # heading and contents list entry link to something; a section model
-        # that has no id attribute is wrapped in the anchor by the page
-        # renderer instead.
-        def with_page_state(out_dir, node)
-          images = owned_images(node)
+        # restored afterwards. Every image of the document is pointed at its
+        # copy by a path relative to the page, whichever page ends up showing
+        # it (a cover note, say, is shown on the document page). A section
+        # without an id gets its generated anchor as id so its heading and
+        # contents list entry link to something; a section model that has no
+        # id attribute is wrapped in the anchor by the page renderer instead.
+        def with_page_state(node)
+          images = @placed.keys.select { |image| @placed[image][:key] == node.document_key }
           originals = images.map(&:source)
-          images.each { |image| place_image(out_dir, node, image) }
+          images.each do |image|
+            file = @placed[image][:file]
+            image.source = @addresses.url_between(@addresses.file(node), file) if file
+          end
           generated = node.parent && node.source_id.to_s.empty? && id_model?(node)
           node.model.id = node.anchor if generated
           yield
@@ -115,43 +118,35 @@ module Metanorma
           node.model.class.attributes.key?(:id)
         end
 
-        def place_image(out_dir, node, image)
+        # Copies every local image once and records where it went. An image
+        # whose file is missing is reported and left as written.
+        def place_images
+          @graph.roots.each do |root|
+            images_in(root.model).each do |image|
+              @placed[image] = { key: root.document_key, file: place_image(root.document_key, image) }
+            end
+          end
+        end
+
+        def place_image(key, image)
           source = image.source.to_s
           return if source.empty? || source.match?(LinkResolver::EXTERNAL)
 
-          from = File.expand_path(source, @directories.fetch(node.document_key, "."))
+          from = File.expand_path(source, @directories.fetch(key, "."))
           unless File.file?(from)
-            @missing_assets << { document: node.document_key, source: source }
+            @missing_assets << { document: key, source: source }
             return
           end
 
-          folder = @addresses.document_segment(@roots.fetch(node.document_key))
-          file = @assets.destination(folder, from, source)
-          copy_asset(from, File.join(out_dir, file))
-          image.source = @addresses.url_between(@addresses.file(node), file)
+          file = @assets.destination(@addresses.document_segment(@roots.fetch(key)), from, source)
+          @writer.copy(from, file)
+          file
         end
 
-        def copy_asset(from, target)
-          return if File.file?(target) && @copied[target] == from
-
-          FileUtils.mkdir_p(File.dirname(target))
-          FileUtils.cp(from, target)
-          @copied[target] = from
-        end
-
-        def owned_images(node)
-          found = []
-          walk = lambda do |model|
-            ModelTree.children(model).each do |name, child|
-              next if Graph::SECTIONS.include?(name) || Graph::CONTAINERS.include?(name)
-
-              found << child if child.is_a?(Components::IdElements::Image)
-              walk.call(child)
-            end
+        def images_in(model)
+          ModelTree.children(model).flat_map do |_, child|
+            [*(child if child.is_a?(Components::IdElements::Image)), *images_in(child)]
           end
-          walk.call(node.model)
-          ModelTree.container_content(node.model).each { |pair| walk.call(pair.last) } if node.parent.nil?
-          found
         end
 
         def make_report(pages)
