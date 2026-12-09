@@ -22,15 +22,26 @@ module Metanorma
 
         def load(options)
           path = File.expand_path(options.input)
-          if File.read(path, 4096).include?("<metanorma-collection")
-            load_collection(path, options.flavor)
+          collection = parse_collection(path)
+          if collection
+            load_collection(path, collection, options.flavor)
           else
             load_single(path, options.flavor)
           end
         end
 
-        def load_collection(path, flavor)
+        # The file is a collection when it reads as one: the typed collection
+        # model finds entries or document containers at its root, whatever
+        # comments, prefixes or namespaces come first. Any other file, such as
+        # a presentation document, has neither.
+        def parse_collection(path)
           collection = DocumentCollection::Root.from_xml(File.read(path))
+          collection if Array(collection.entry).any? || Array(collection.doc_container).any?
+        rescue Lutaml::Model::Error
+          nil
+        end
+
+        def load_collection(path, collection, flavor)
           refs = documents_of(Array(collection.entry))
           if Array(collection.doc_container).empty?
             collection.doc_container = refs.map do |entry|

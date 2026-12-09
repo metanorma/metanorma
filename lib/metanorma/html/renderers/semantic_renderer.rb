@@ -452,7 +452,8 @@ module Metanorma
               safe_attr(node, :url)
             text = semantic_inline_content(node)
             text = "[#{escape_html(href.to_s)}]" if text.strip.empty?
-            %(<a href="##{escape_html(href.to_s)}">#{text}</a>)
+            routed = internal_href(href)
+            routed ? %(<a href="#{escape_html(routed)}">#{text}</a>) : text
           when "eref"
             semantic_inline_content(node)
           when "strong" then %(<b>#{semantic_inline_content(node)}</b>)
