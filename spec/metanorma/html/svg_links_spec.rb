@@ -37,7 +37,7 @@ RSpec.describe Metanorma::Html::SvgLinks do
     svg = '<svg><a href="#scope"><rect/></a><a xlink:href="#scope"><rect/></a><a href="#nowhere"><rect/></a></svg>'
     out = described_class.call(svg, resolver)
     expect(out).to include('<a href="../clauses/1.html#scope">', '<a xlink:href="../clauses/1.html#scope">')
-    expect(out).to include("<a ><rect/>")
+    expect(out).to include("<a><rect/>")
   end
 
   it "keeps the relative file link of a <link> replacement and counts it" do
@@ -52,5 +52,35 @@ RSpec.describe Metanorma::Html::SvgLinks do
     svg = '<svg><a href="1"><rect/></a><a href="2"><rect/></a></svg>'
     described_class.call(svg, resolver, "1" => ["scope", :xref], "2" => ["Work:2019", :eref])
     expect(resolver.asked).to eq([["scope", false], ["Work:2019", true]])
+  end
+
+  it "drops links a browser would run, however the scheme is written" do
+    [%(href="javascript:alert('x')"), %(href = "javascript:alert(1)"), %(href=" javascript:alert(1)"),
+     %(href="java&#9;script:alert(1)"), %(href="java&Tab;script:alert(1)"), %(href="&#x6A;avascript:alert(1)"),
+     %(href="\u0001javascript:alert(1)"), %(xlink:href="JaVaScRiPt:alert(1)"), %(href="data:text/html,x"),
+     %(href='java\nscript:alert("x")'), %(svg:href="javascript:1")].each do |attribute|
+      out = described_class.call("<svg><a #{attribute}><rect/></a></svg>", resolver)
+      expect(out).not_to match(/script|data:/i), attribute
+      expect(resolver.sourced).to be_empty, attribute
+    end
+  end
+
+  it "reads attributes by name and quote, not by look" do
+    svg = "<svg><a data-href=\"#scope\"><rect/></a><a href = \"#scope\"><rect/></a><!-- <a href=\"#scope\"> --><a title=\"a > b\" href='#scope'><rect/></a><a foo:href=\"#scope\" xmlns:foo=\"x\"><rect/></a><a href=#scope><rect/></a></svg>"
+    out = described_class.call(svg, resolver)
+    expect(out).to include('<a data-href="#scope">', '<!-- <a href="#scope"> -->')
+    expect(out.scan('href = "../clauses/1.html#scope"').size).to eq(1)
+    expect(out).to include(%(<a title="a > b" href="../clauses/1.html#scope">))
+    expect(out).to include('foo:href="../clauses/1.html#scope"')
+    expect(out.scan("../clauses/1.html#scope").size).to eq(4)
+  end
+
+  it "matches a replacement whose key holds a character reference, and guards its link target" do
+    svg = '<svg><a href="a&amp;b"><rect/></a><a href="2"><rect/></a><a href="3"><rect/></a></svg>'
+    out = described_class.call(svg, resolver, "a&b" => ["scope", :xref], "2" => [" javascript:alert(1)", :link],
+                                              "3" => ["notes/x.html", :link])
+    expect(out).to include('href="../clauses/1.html#scope"', 'href="notes/x.html"')
+    expect(out).not_to include("javascript")
+    expect(resolver.sourced).to eq(["notes/x.html"])
   end
 end

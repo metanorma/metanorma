@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "cgi"
+require "metanorma/document/site/url_safety"
+
 module Metanorma
   module Html
     # Re-points the hyperlinks of an inline SVG diagram for a multi-page site.
@@ -9,41 +12,64 @@ module Metanorma
     # A link written as "#id" goes to the page that holds the id. A link that
     # an <svgmap> target replaces (its href names the SVG's own link; the
     # replacement is an xref, link or eref) goes where that replacement goes.
-    # A link that resolves nowhere is dropped, so the shape stays inert
-    # instead of pointing at a page that is not there. The SVG is an asset
-    # string, so its attributes are rewritten in place.
+    # A link that resolves nowhere, or whose scheme a browser would run, is
+    # dropped, so the shape stays inert. The SVG is an asset string, so its
+    # tags are scanned in place: comments and CDATA are skipped, attribute
+    # values may hold any quote or ">" inside the other quote, and an
+    # attribute counts as a hyperlink when its local name is "href" (so
+    # "xlink:href" and any other prefix for it, never "data-href").
     module SvgLinks
-      ANCHOR = /<a(?=[\s>\/])[^>]*>/i
-      HREF = /(?<name>(?:xlink:)?href)=(?<quote>["'])(?<value>[^"']*)\k<quote>/
+      Safety = Metanorma::Document::Site::UrlSafety
+      ATTRIBUTE_VALUE = /"[^"]*"|'[^']*'|[^\s"'=<>`]+/
+      ATTRIBUTE = /(?<space>\s+)(?<name>[^\s"'<>\/=]+)(?<eq>\s*=\s*)(?<value>#{ATTRIBUTE_VALUE})/
+      TAG = /<(?<name>[A-Za-z_][^\s"'<>\/=]*)(?<attributes>(?:\s+[^\s"'<>\/=]+(?:\s*=\s*(?:#{ATTRIBUTE_VALUE}))?)*)\s*\/?>/
+      SKIPPED = /<!--.*?-->|<!\[CDATA\[.*?\]\]>/m
+      MARKUP = /#{SKIPPED}|#{TAG}/m
 
       module_function
 
       # resolver answers #href_for(target) with a URL or nil; replacements is
       # {svg href => [target, kind]}.
       def call(svg, resolver, replacements = {})
-        svg.gsub(ANCHOR) do |tag|
-          tag.gsub(HREF) { rewrite(Regexp.last_match, resolver, replacements) }
+        svg.gsub(MARKUP) do |markup|
+          match = Regexp.last_match
+          next markup unless match[:name] && anchor?(match[:name])
+
+          markup.sub(match[:attributes]) do |attributes|
+            attributes.gsub(ATTRIBUTE) { rewrite(Regexp.last_match, resolver, replacements) }
+          end
         end
       end
 
+      def anchor?(name)
+        name.split(":").last == "a"
+      end
+
       def rewrite(match, resolver, replacements)
-        value = match[:value]
+        return match[0] unless match[:name].split(":").last == "href"
+
+        value = Safety.decode(unquote(match[:value]))
         target, kind = replacements.fetch(value) do
           [value.start_with?("#") ? value.delete_prefix("#") : nil, :xref]
         end
         return keep(match, value, resolver) if target.nil?
-        return relative(match, target, resolver) if kind == :link && !hyperlink_id?(target)
+        return relative(match, target, resolver) if kind == :link && Safety.relative?(target) && !target.start_with?("#")
+        return "" if kind == :link && !Safety.safe?(target)
 
-        href = resolver.href_for(target.to_s, citation: kind == :eref)
+        href = resolver.href_for(target.to_s.delete_prefix(kind == :link ? "#" : ""), citation: kind == :eref)
         href ? attribute(match, href) : ""
       end
 
-      # A link as written: dropped if its scheme is unsafe, else a relative
-      # file link is counted and kept.
-      def keep(match, value, resolver)
-        return "" if unsafe_scheme?(value)
+      def unquote(value)
+        value.length > 1 && %w[" '].include?(value[0]) && value[-1] == value[0] ? value[1..-2] : value
+      end
 
-        resolver.source_link(value) if resolver.respond_to?(:source_link)
+      # A link as written: dropped if a browser would run its scheme, else a
+      # relative file link is counted and kept.
+      def keep(match, value, resolver)
+        return "" unless Safety.safe?(value)
+
+        resolver.source_link(value) if Safety.relative?(value) && resolver.respond_to?(:source_link)
         match[0]
       end
 
@@ -54,19 +80,7 @@ module Metanorma
       end
 
       def attribute(match, href)
-        %(#{match[:name]}=#{match[:quote]}#{CGI.escapeHTML(href)}#{match[:quote]})
-      end
-
-      # A <link> replacement is a URL or a relative file; only a URL with a
-      # scheme, or "#id", goes through the resolver.
-      def hyperlink_id?(target)
-        target.start_with?("#") || target.match?(/\A[a-z][a-z0-9+.-]*:/i)
-      end
-
-      # "javascript:", "data:" and the like never stay in a diagram link.
-      def unsafe_scheme?(value)
-        scheme = value[/\A([a-z][a-z0-9+.-]*):/i, 1]
-        !scheme.nil? && !%w[http https mailto].include?(scheme.downcase)
+        "#{match[:space]}#{match[:name]}#{match[:eq]}\"#{CGI.escapeHTML(href)}\""
       end
 
       # The svgmap's replacements, by the SVG href they overwrite.

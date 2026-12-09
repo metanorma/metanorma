@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "url_safety"
 require_relative "anchor_registry"
 require_relative "page_addresses"
 
@@ -12,8 +13,6 @@ module Metanorma
       # renderer writes its text without a link.
       class LinkResolver
         Link = Struct.new(:node, :target, :status, :href, :citation, keyword_init: true)
-        SAFE_SCHEMES = %w[http https mailto].freeze
-        EXTERNAL = /\A[a-z][a-z0-9+.-]*:/i
 
         # What one page uses while rendering.
         class PageLinks
@@ -76,7 +75,7 @@ module Metanorma
         # broken links.
         def source_link(target)
           target = target.to_s
-          return if target.empty? || target.start_with?("#") || target.match?(EXTERNAL)
+          return if target.empty? || target.start_with?("#") || !UrlSafety.relative?(target)
 
           @source_relative << target
         end
@@ -146,7 +145,7 @@ module Metanorma
         # Only web and mail links leave the site; any other scheme
         # ("javascript:", "data:") is never written as a link.
         def safe_external?(target)
-          target.match?(EXTERNAL) && SAFE_SCHEMES.include?(target[/\A[^:]+/].downcase)
+          UrlSafety.external?(target)
         end
 
         def split(node, target)
