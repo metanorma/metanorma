@@ -1,4 +1,4 @@
-require "digest"
+require "securerandom"
 require "fileutils"
 require "pathname"
 
@@ -26,15 +26,16 @@ module IsoDoc
       # The work root hosts the compile's shared asset store and this
       # converter's scratch directory. It is supplied by the compile
       # driver (Metanorma::Compile), which derives it from the source
-      # content and owns its teardown; absent a driver, the root is
-      # derived from the source content itself, never from entropy, so
-      # identical compiles use identical roots.
-      def init_workdirs(file, debug)
+      # content and owns its teardown. Standalone converters use isolated
+      # roots so overlapping conversions cannot remove each other's files.
+      def init_workdirs(_file, debug)
         @workdir ||= File.join(
           Dir.tmpdir, "isodoc-work",
-          "doc-#{Digest::SHA256.hexdigest(file.to_s)}",
+          "doc-#{SecureRandom.hex(16)}"
         )
-        @asset_store = AssetStore.new(File.join(@workdir, "assets")) unless debug
+        unless debug
+          @asset_store = AssetStore.new(File.join(@workdir, "assets"))
+        end
       end
 
       # Per-converter scratch under the work root, keyed by the converter

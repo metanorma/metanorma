@@ -57,7 +57,7 @@ module IsoDoc
     # workdir: work root for this compile, hosting the shared asset store
     #   and per-converter scratch directories. Supplied by the compile
     #   driver (Metanorma::Compile), which owns its lifecycle; when absent,
-    #   the root is derived deterministically from the source content.
+    #   each standalone converter uses its own isolated root.
     # output_formats: hash of supported output formats and suffixes
     def initialize(options) # rubocop:disable Lint/MissingSuper
       @options = options_preprocess(options)
