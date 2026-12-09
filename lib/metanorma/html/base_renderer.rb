@@ -195,6 +195,7 @@ module Metanorma
         @index_term_collector = Component::IndexTermCollector.new
         @footnote_collector = Component::FootnoteCollector.new
         @front_matter_routing = false
+        @colophon_rendered = false
         @table_footnote_sequence = 0
         @current_section_id = nil
         @current_section_number = nil
