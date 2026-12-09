@@ -378,7 +378,10 @@ module Metanorma
         # rewriting they carry is an SVG asset transformation, not
         # page markup.
         def render_svgmap(svgmap, **)
+          @svgmap = svgmap
           render_wrapped_figures(svgmap, **)
+        ensure
+          @svgmap = nil
         end
 
         def render_imagemap(imagemap, **)
@@ -392,7 +395,7 @@ module Metanorma
         end
 
         def render_image(image)
-          svg_xml = safe_attr(image, :inline_svg)
+          svg_xml = site_svg(safe_attr(image, :inline_svg))
           if svg_xml && !svg_xml.empty?
             # Native parity: isodoc inlines embedded SVG markup (its text
             # nodes are page text), not a base64 <img> data URI.
@@ -414,6 +417,14 @@ module Metanorma
             width: safe_attr(image, :width),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        # In a multi-page site the diagram's links go through the site.
+        def site_svg(svg_xml)
+          resolver = coordinator.link_resolver
+          return svg_xml unless resolver && svg_xml && !svg_xml.empty?
+
+          SvgLinks.call(svg_xml, resolver, SvgLinks.replacements(@svgmap))
         end
 
         def image_source(image)

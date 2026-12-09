@@ -507,6 +507,7 @@ module Metanorma
 
         def render_link(link)
           target = safe_attr(link, :target) || safe_attr(link, :href)
+          coordinator.link_resolver&.source_link(target)
           attrs = element_attrs(href: target, id: safe_attr(link, :id))
           inner = render_mixed_inline(link)
           if inner && !inner.strip.empty?

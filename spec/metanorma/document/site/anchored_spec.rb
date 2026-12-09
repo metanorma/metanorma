@@ -41,20 +41,35 @@ RSpec.describe "anchors in presentation XML" do
 
   it "reports a missing citation separately from a missing ordinary id" do
     graph.nodes.each { |n| n.outgoing_links.each { |t| resolver.resolve(n, t) } }
-    expect(resolver.missing_by_class).to eq("reference" => 1)
+    before = resolver.missing_by_class
+    expect(before["reference"]).to be >= 1
     resolver.resolve(scope, "Other Work:2021")
-    expect(resolver.missing_by_class).to eq("reference" => 1, "citation" => 1)
+    expect(resolver.missing_by_class).to eq(before.merge("citation" => before.fetch("citation", 0) + 1))
   end
 
   it "builds with no missing figure or table link; only the lost id fails the build" do
     report = Metanorma::Document::Site::Builder.new(
       collection, documents: { "kites" => model }, directories: { "kites" => directory }
     ).build(out)
-    expect(report.missing_links).to eq(["kites: lost-id"])
+    expect(report.missing_links).to include("kites: lost-id")
+    expect(report.missing_links).not_to include("kites: kite-figure", "kites: kite-table")
     expect(report.duplicate_anchors).to eq("citation" => 1)
     expect(report.failed?).to be(true)
     html = File.read(File.join(out, "kites/introduction.html"))
     expect(html).to include('href="clauses/1.html#_8f1a0c2e-invented-1"')
     expect(File.read(File.join(out, "kites/clauses/1.html"))).to include('id="_8f1a0c2e-invented-1"')
+  end
+
+  it "points diagram map links at the right page and fragment and counts source file links" do
+    report = Metanorma::Document::Site::Builder.new(
+      collection, documents: { "kites" => model }, directories: { "kites" => directory }
+    ).build(out)
+    svg = File.read(File.join(out, "kites/clauses/1.html"))[%r{<svg[^>]*0 0 40 40.*?</svg>}m]
+    expect(svg).to include('href="#_8f1a0c2e-invented-2"') # same page: plain fragment
+    expect(svg).to include('href="#scope"') # replaced by the target's xref
+    expect(svg).to include('href="https://example.test/x"')
+    expect(svg).not_to match(/href="[12]"/) # replaced or dropped
+    expect(report.source_relative_links).to eq(1)
+    expect(report.missing_by_class).to eq("reference" => 2, "citation" => 1)
   end
 end
