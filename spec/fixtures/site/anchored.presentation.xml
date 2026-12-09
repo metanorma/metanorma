@@ -13,6 +13,7 @@
     </clause>
   </sections>
   <bibliography><references id="bibliography" normative="false"><title>Bibliography</title>
+    <p id="note-dup">First note.</p><p id="note-dup">Second note.</p>
     <bibitem id="Invented Kite Guide:2020"><formattedref>Invented kite guide.</formattedref></bibitem>
     <bibitem id="Invented Kite Guide:2020"><formattedref>Invented kite guide, again.</formattedref></bibitem>
   </references></bibliography>
