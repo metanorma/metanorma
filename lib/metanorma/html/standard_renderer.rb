@@ -558,39 +558,33 @@ module Metanorma
         parts = []
         %i[paragraphs note ol ul dl figure clause].each do |attr|
           Array(safe_attr(content, attr)).each do |child|
-            @amend_figure_caption = [child, @amend_figure_labels&.shift] if attr == :figure
             parts << (render_amend_child(child, **opts) || "")
-          ensure
-            @amend_figure_caption = nil
           end
         end
         parts.join
       end
 
-      # Figure added by an amendment: the raw <name> carries no number, and
-      # the numbered caption only exists in the presentation copy of the
-      # amend. The amend's <autonumber type="figure"> gives the first number;
-      # further figures count on from it, skipping unnumbered figures and
-      # lettering consecutive figures of one subsequence ("A.1a", "A.1b").
-      # Returns one caption prefix per figure, nil where none applies.
+      # Figures added by an amendment: the raw <name> carries no number and
+      # the presentation XML holds no per-figure caption, so the numbers come
+      # from the amend's <autonumber type="figure"> (the first number) and
+      # count on from it in document order. Figures nested in lists or
+      # clauses count too; unnumbered figures take none; consecutive figures
+      # of one subsequence share a number and take letters (A.1a, A.1b).
+      # Returns { figure.object_id => "Figure A.1 — " }.
       def amend_figure_labels(amend)
         auto = Array(safe_attr(amend, :auto_number)).find do |a|
           safe_attr(a, :type) == "figure"
         end
         first = auto && safe_attr(auto, :value)
-        return [] if first.to_s.empty?
+        return {} if first.to_s.empty?
 
-        figures = Array(safe_attr(amend, :new_content)).flat_map do |nc|
-          Array(safe_attr(nc, :figure))
-        end
         word = figure_label_word
         offset = -1
         previous = letter = nil
-        figures.map do |figure|
-          # An unnumbered figure keeps its bare caption and takes no number.
-          next if safe_attr(figure, :unnumbered)
+        collect_amend_figures(safe_attr(amend, :new_content)).to_h do |figure|
+          next [figure.object_id, nil] if safe_attr(figure, :unnumbered)
 
-          sub = safe_attr(figure, :subsequence)
+          sub = safe_attr(figure, :subsequence) unless first.to_s.match?(/[A-Za-z]\z/)
           if sub && sub == previous
             letter = letter.succ
           else
@@ -598,8 +592,30 @@ module Metanorma
             letter = "a"
           end
           previous = sub
-          num = first.to_s.sub(/\d+\z/) { |n| (n.to_i + offset).to_s }
-          "#{word} #{num}#{letter if sub} — "
+          [figure.object_id, "#{word} #{amend_number(first.to_s, offset)}#{letter if sub} — "]
+        end
+      end
+
+      # The figures of the new content in order; a figure's own subfigures
+      # are not collected.
+      def collect_amend_figures(node, found = [])
+        case node
+        when Array then node.each { |n| collect_amend_figures(n, found) }
+        when Metanorma::Document::Components::AncillaryBlocks::FigureBlock
+          found << node
+        when Lutaml::Model::Serializable
+          node.class.attributes.each_key do |name|
+            collect_amend_figures(node.public_send(name), found)
+          end
+        end
+        found
+      end
+
+      # The autonumber advanced `offset` steps: its trailing number counts
+      # up (A.1 to A.2), a trailing letter moves along the alphabet (A to B).
+      def amend_number(first, offset)
+        first.sub(/(\d+|[A-Za-z])\z/) do
+          Array.new(offset).inject(Regexp.last_match(1)) { |n, _| n.succ }
         end
       end
 

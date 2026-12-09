@@ -140,8 +140,7 @@ module Metanorma
       end
 
       def amend_figure_label(figure)
-        target, label = @amend_figure_caption
-        label if target.equal?(figure)
+        @amend_figure_labels&.dig(figure.object_id)
       end
 
       def renderer_context
