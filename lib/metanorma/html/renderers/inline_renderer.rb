@@ -536,7 +536,15 @@ module Metanorma
                  else
                    "[#{escape_html(target.to_s)}] #{content}"
                  end
-          return text unless href
+          # Without a link the element still carries its id, which other
+          # references may point at.
+          unless href
+            return text if safe_attr(xref, :id).to_s.empty?
+
+            return render_liquid("_inline_span.html.liquid",
+                                 "attrs" => element_attrs(id: safe_attr(xref, :id)),
+                                 "content" => text)
+          end
 
           render_liquid("_link.html.liquid", {
                           "attrs" => attrs,
