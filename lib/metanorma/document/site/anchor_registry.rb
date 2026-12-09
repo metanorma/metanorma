@@ -63,8 +63,19 @@ module Metanorma
               walk(child, owner)
             else
               index_element(owner, child)
-              walk(child, owner)
+              walk_content(child, owner)
             end
+          end
+        end
+
+        # Inside an element that is not a section nothing is a page of its
+        # own (the graph never looks there), so ownership stays put.
+        def walk_content(model, owner)
+          ModelTree.children(model).each do |name, child|
+            next if Graph::SECTIONS.include?(name) || Graph::CONTAINERS.include?(name)
+
+            index_element(owner, child)
+            walk_content(child, owner)
           end
         end
 
