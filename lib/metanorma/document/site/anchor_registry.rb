@@ -25,7 +25,8 @@ module Metanorma
           @entries = {}
           @duplicates = []
           @generated = []
-          graph.nodes.each { |node| index_section(node) }
+          @by_model = graph.nodes.to_h { |node| [node.model.object_id, node] }
+          graph.roots.each { |root| walk(root.model, nil) }
         end
 
         def lookup(document_key, id)
@@ -39,21 +40,26 @@ module Metanorma
 
         private
 
-        def index_section(node)
-          own = fragment_for(node)
-          @generated << node if node.source_id.to_s.empty?
-          add(node, own)
-          index_contents(node.model, node)
+        # One walk in source order, so the first occurrence wins whichever
+        # page owns it. Ownership switches when the walk enters a section.
+        def walk(model, owner)
+          ModelTree.children(model).each do |name, child|
+            if Graph::SECTIONS.include?(name)
+              enter_section(@by_model.fetch(child.object_id))
+            elsif Graph::CONTAINERS.include?(name)
+              walk(child, owner)
+            else
+              id = val(child, :id)
+              add(owner, id) if owner && !id.to_s.empty?
+              walk(child, owner)
+            end
+          end
         end
 
-        def index_contents(model, owner)
-          ModelTree.children(model).each do |name, child|
-            next if Graph::SECTIONS.include?(name) || Graph::CONTAINERS.include?(name)
-
-            id = val(child, :id)
-            add(owner, id) unless id.to_s.empty?
-            index_contents(child, owner)
-          end
+        def enter_section(node)
+          @generated << node if node.source_id.to_s.empty?
+          add(node, fragment_for(node))
+          walk(node.model, node)
         end
 
         def add(node, id)
