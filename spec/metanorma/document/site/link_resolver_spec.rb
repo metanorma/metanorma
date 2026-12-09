@@ -68,7 +68,7 @@ RSpec.describe Metanorma::Document::Site::LinkResolver do
     it "keeps the first of a duplicate id inside one document and reports it" do
       documents.fetch("lantern-frame").sections.clause.last.id = "scope"
       expect(registry.lookup("lantern-frame", "scope").node).to eq(node("scope"))
-      expect(registry.duplicates).to eq([{ document: "lantern-frame", id: "scope" }])
+      expect(registry.duplicates).to eq([{ document: "lantern-frame", id: "scope", class: "clause" }])
     end
 
     it "indexes a section without an id under its generated anchor and counts it" do

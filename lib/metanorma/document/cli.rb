@@ -309,7 +309,7 @@ module Metanorma
         require_relative "site/collection_loader"
         report = Site::CollectionLoader.build(options)
         puts JSON.pretty_generate(report.to_h)
-        report.missing_links.empty? && report.missing_assets.empty? ? 0 : 1
+        report.failed? ? 1 : 0
       end
 
       def self.parse_to_site_options(argv)

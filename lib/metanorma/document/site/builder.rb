@@ -19,14 +19,22 @@ module Metanorma
       class Builder
         include ModelAccess
 
-        Report = Struct.new(:pages, :links, :missing_links, :missing_assets,
-                            :duplicate_anchors, :generated_ids,
-                            keyword_init: true) do
+        # missing_links lists every missing target; missing_by_class and
+        # duplicate_anchors (counts per class) are the readable summary.
+        # Citation-class misses name works outside the collection and do not
+        # fail a build; any other missing target does.
+        Report = Struct.new(:pages, :links, :missing_links, :missing_by_class,
+                            :missing_assets, :duplicate_anchors,
+                            :generated_ids, keyword_init: true) do
           def to_h
-            { pages: pages, links: links, missing_links: missing_links,
-              missing_assets: missing_assets,
+            { pages: pages, links: links, missing_by_class: missing_by_class,
+              missing_links: missing_links, missing_assets: missing_assets,
               duplicate_anchors: duplicate_anchors,
               sections_without_id: generated_ids }
+          end
+
+          def failed?
+            missing_by_class.except("citation").any? || missing_assets.any?
           end
         end
 
@@ -141,8 +149,9 @@ module Metanorma
             pages: pages.size,
             links: @resolver.counts,
             missing_links: @resolver.missing.map { |doc, target| "#{doc}: #{target}" },
+            missing_by_class: @resolver.missing_by_class,
             missing_assets: @missing_assets.uniq,
-            duplicate_anchors: @resolver.registry.duplicates,
+            duplicate_anchors: @resolver.registry.duplicates.map { |d| d[:class] }.tally,
             generated_ids: @resolver.registry.generated.size,
           )
         end

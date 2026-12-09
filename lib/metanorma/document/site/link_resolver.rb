@@ -57,6 +57,17 @@ module Metanorma
           @links.group_by(&:status).transform_values(&:count)
         end
 
+        # Missing targets by class: a citation-style target (an identifier
+        # with spaces or a scheme, which names a work outside the collection)
+        # apart from an ordinary id, which is a defect.
+        def missing_by_class
+          missing.map { |_, target| missing_class(target) }.tally
+        end
+
+        def missing_class(target)
+          target.match?(/[[:space:]]|\Aurn:|:/) ? "citation" : "reference"
+        end
+
         def missing
           @links.select { |link| link.status == :missing }
             .map { |link| [link.node.document_key, link.target] }.uniq
@@ -71,7 +82,7 @@ module Metanorma
           entry = @registry.lookup(key, id)
           if entry
             return build(node, target, status_for(node, key),
-                         href(node, entry.node, id))
+                         href(node, entry.node, entry.fragment))
           end
 
           doc = @graph.roots.find { |root| root.document_key == target }
