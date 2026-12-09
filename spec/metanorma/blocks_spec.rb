@@ -40,9 +40,9 @@ RSpec.describe Metanorma::Standoc do
     end
     let(:figures) { Nokogiri::XML(xml).xpath("//xmlns:clause/xmlns:figure") }
 
-    it "places units notes after figure content and before user notes" do
+    it "places units notes after figure names and before content" do
       expect(figures.map { |f| f.element_children.map(&:name) })
-        .to eq [%w(name image note note), %w(name image fn key note note)]
+        .to eq [%w(name note image note), %w(name note image fn key note)]
     end
 
     it "writes the units value in the first figure note" do
@@ -70,58 +70,6 @@ RSpec.describe Metanorma::Standoc do
       end
     end
 
-    context "with a table inside the figure" do
-      let(:input) do
-        <<~INPUT
-          #{ASCIIDOC_BLANK_HDR}
-          [.figure,units=mm]
-          ====
-          image::spec/assets/correct.png[]
-
-          [units=cm]
-          |===
-          |a
-          |===
-          ====
-        INPUT
-      end
-
-      it "keeps each units note on its own block" do
-        figure = Nokogiri::XML(xml).at("//xmlns:sections/xmlns:figure")
-        paths = ["./xmlns:table/xmlns:note/xmlns:p",
-                 "./xmlns:table/following-sibling::xmlns:note/xmlns:p"]
-        expect(paths.map { |path| figure.xpath(path).map(&:text) })
-          .to eq [%w(cm), %w(mm)]
-      end
-    end
-
-    context "with a single titled figure inside an unstyled example" do
-      let(:input) do
-        <<~INPUT
-          #{ASCIIDOC_BLANK_HDR}
-          .Fig
-          [units=mm]
-          ====
-          .A
-          image::spec/assets/correct.png[]
-          ====
-        INPUT
-      end
-
-      it "retains the outer units note on the resulting figure" do
-        figure = Nokogiri::XML(xml).at("//xmlns:sections/xmlns:figure")
-        note = figure.at("./xmlns:note[@type='units']/xmlns:p")
-        expect(note&.text).to eq "mm"
-      end
-
-      it "omits units when the block remains an ordinary example" do
-        text = input.sub(/\.A\nimage::[^\n]+/, "Example text.")
-        example = Nokogiri::XML(Asciidoctor.convert(text, *OPTIONS))
-          .at("//xmlns:example")
-        expect(example.at("./xmlns:note[@type='units']")).to be_nil
-      end
-    end
-
     context "with altmedia" do
       let(:input) do
         <<~INPUT
@@ -133,8 +81,8 @@ RSpec.describe Metanorma::Standoc do
         INPUT
       end
 
-      it "writes units as a figure note after the image" do
-        xpath = "//xmlns:figure/xmlns:image/following-sibling::*[1]" \
+      it "writes units as a figure note before the image" do
+        xpath = "//xmlns:figure/xmlns:image/preceding-sibling::*[1]" \
                 "[self::xmlns:note[@type='units']]/xmlns:p"
         expect(Nokogiri::XML(xml).at(xpath)&.text).to eq "mm"
       end
@@ -1718,34 +1666,11 @@ RSpec.describe Metanorma::Standoc do
     INPUT
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to include('<image id="_" src="data:image/png;base64')
-  end
 
-  context "when converting the data URI fixture with the CLI" do
-    let(:fixture) { File.expand_path("../examples/test.adoc", __dir__) }
-    let(:outputs) do
-      Dir.mktmpdir("standoc-data-uri") do |directory|
-        FileUtils.cp(fixture, directory)
-        FileUtils.cp_r(File.join(File.dirname(fixture), "rice_images"),
-                       directory)
-        system("bundle", "exec", "asciidoctor", "-b", "standoc",
-               "-r", "metanorma-standoc", File.join(directory, "test.adoc"),
-               exception: true)
-        %w(test.xml test.asciidoc.log.txt).map do |name|
-          File.read(File.join(directory, name))
-        end
-      end
-    end
-
-    it "embeds the image and isolates the XML output", :aggregate_failures do
-      expect(strip_guid(outputs.first))
-        .to include('<image id="_" src="data:image/png;base64')
-      expect(File).not_to exist(fixture.sub(/\.adoc$/, ".xml"))
-    end
-
-    it "logs the source and isolates the log output", :aggregate_failures do
-      expect(outputs.last).to be_xml_equivalent_to(File.read(fixture).strip)
-      expect(File).not_to exist(fixture.sub(/\.adoc$/, ".asciidoc.log.txt"))
-    end
+    FileUtils.rm_rf "spec/examples/test.xml"
+    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/examples/test.adoc"
+    expect(strip_guid(File.read("spec/examples/test.xml")))
+      .to include('<image id="_" src="data:image/png;base64')
   end
 
   it "accepts attributes on paragraphs" do

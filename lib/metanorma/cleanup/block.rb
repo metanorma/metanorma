@@ -92,13 +92,12 @@ module Metanorma
           end.empty? or next
           e.name = "figure"
         end
-        xmldoc.xpath("//example/note[@units-attribute]").each(&:remove)
       end
 
       def single_subfigure_cleanup(xmldoc)
         xmldoc.xpath("//figure[figure]").each do |e|
           s = e.xpath("./figure")
-          (s.size == 1 && !s[0].at("./note[@units-attribute]")) or next
+          s.size == 1 or next
           s[0].replace(s[0].children)
         end
       end
@@ -111,8 +110,7 @@ module Metanorma
             d["align"] = "center"
             d["valign"] = "bottom"
           end
-          t.xpath("./note[not(@units-attribute)] | ./footnote | " \
-                  "./dl | ./source")
+          t.xpath("./note | ./footnote | ./dl | ./source")
             .each { |n| f << n }
         end
       end
@@ -133,7 +131,7 @@ module Metanorma
       # it is moved inside its preceding block if it is not delimited
       # (so there was no way of making that block include the note)
       def note_cleanup(xmldoc)
-        xmldoc.xpath("//note[not(@units-attribute)]").each do |n|
+        xmldoc.xpath("//note").each do |n|
           n["keep-separate"] == "true" || !n.ancestors("table").empty? and next
           prev = n.previous_element or next
           n.parent = prev if ELEMS_ALLOW_NOTES.include? prev.name
@@ -141,18 +139,6 @@ module Metanorma
         xmldoc.xpath("//note[@keep-separate] | " \
                      "//termnote[@keep-separate]").each do |n|
           n.delete("keep-separate")
-        end
-        units_note_cleanup(xmldoc)
-      end
-
-      def units_note_cleanup(xmldoc)
-        # Keys and footnotes can be attached after the converter emits notes.
-        xmldoc.xpath("//note[@units-attribute]").each do |note|
-          block = note.parent
-          first = block.at("./note[not(@units-attribute)] | ./source")
-          note.remove
-          first ? first.add_previous_sibling(note) : block.add_child(note)
-          note.delete("units-attribute")
         end
       end
 

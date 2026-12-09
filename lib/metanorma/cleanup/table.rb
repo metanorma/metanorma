@@ -62,8 +62,7 @@ module Metanorma
         xmldoc.xpath(query).each do |note|
           table = note.previous_element
           while (n = table.next_element)&.name == "note" &&
-              n.namespace.nil? && n["keep-separate"] != "true" &&
-              !n["units-attribute"]
+              n.namespace.nil? && n["keep-separate"] != "true"
             n.delete("keep-separate")
             table << n.remove
           end

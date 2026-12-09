@@ -29,7 +29,7 @@ RSpec.describe Metanorma::Standoc do
     end
 
     it "writes units as the first table note", :aggregate_failures do
-      expect(table.element_children.map(&:name)).to eq %w(name tbody note note)
+      expect(table.element_children.map(&:name)).to eq %w(name note tbody note)
       units = table.at("./xmlns:note[1][@type='units']/xmlns:p")
       expect(units&.text).to eq "mm"
       expect(table["units"]).to be_nil
