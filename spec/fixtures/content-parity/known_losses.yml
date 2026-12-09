@@ -1,8 +1,7 @@
 # Text blocks the new HTML renderer currently loses against legacy isodoc
 # (metanorma-document#114). The spec fails on any other loss and on a listed
 # loss that no longer happens, so this list can only shrink.
-iso_fixture:
-  - "The time t 90 was estimated to be 18,2 min for this example."
+iso_fixture: []
 iso: []
 iec: []
 cc: []
