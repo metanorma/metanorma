@@ -30,6 +30,7 @@ module Metanorma
         :input,
         :output,
         :flavor,
+        :manifest,
         keyword_init: true,
       )
 
@@ -315,15 +316,19 @@ module Metanorma
       def self.parse_to_site_options(argv)
         options = ToSiteOptions.new
         OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-site <input.xml> -o OUTDIR [options]"
+          opts.banner = "Usage: metanorma-document to-site <input.xml | build folder> -o OUTDIR [options]"
           opts.on("-o", "--output DIR", "Output directory (required)") { |dir| options.output = dir }
           opts.on("-f", "--flavor FLAVOR", "Document flavor (default: auto-detect)") do |flavor|
             options.flavor = flavor
+          end
+          opts.on("-m", "--manifest FILE", "Build manifest (collection-output.yaml): member order and title") do |file|
+            options.manifest = file
           end
         end.parse!(argv)
         options.input = argv.shift
         raise Error, "Input path required" unless options.input
         raise Error, "File not found: #{options.input}" unless File.exist?(options.input)
+        raise Error, "File not found: #{options.manifest}" if options.manifest && !File.file?(options.manifest)
         raise Error, "Output directory required (-o OUTDIR)" unless options.output
 
         options

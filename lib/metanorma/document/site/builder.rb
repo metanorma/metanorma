@@ -42,12 +42,17 @@ module Metanorma
           end
         end
 
-        def initialize(collection, documents:, directories: {}, flavor: nil)
+        # files is {key => path of the member's presentation XML}: it lets
+        # links between members written as file paths resolve. title names
+        # the collection on its cover.
+        def initialize(collection, documents:, directories: {}, flavor: nil,
+                       files: {}, title: nil)
           @documents = documents
           @directories = directories
+          @title = title
           @flavor_options = flavor ? { flavor: flavor } : {}
           @graph = Graph.new(collection, documents: documents)
-          @resolver = LinkResolver.new(@graph)
+          @resolver = LinkResolver.new(@graph, members: files)
           @addresses = @resolver.addresses
           @roots = @graph.roots.to_h { |root| [root.document_key, root] }
           @missing_assets = []
@@ -91,7 +96,7 @@ module Metanorma
           renderer = Html::BaseRenderer.new
           @writer.write("index.html",
                         renderer.render_liquid("_site_index.html.liquid",
-                                               "title" => "Documents",
+                                               "title" => @title || "Documents",
                                                "documents" => documents))
         end
 

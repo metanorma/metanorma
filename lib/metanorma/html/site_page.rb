@@ -54,8 +54,10 @@ module Metanorma
       end
 
       def sections_by_model(page)
-        @sections_by_model ||= page.graph.nodes.to_h { |n| [n.model, n] }
-          .compare_by_identity
+        # By identity: hashing a model hashes its whole subtree.
+        @sections_by_model ||= page.graph.nodes.each_with_object({}.compare_by_identity) do |n, by_model|
+          by_model[n.model] = n
+        end
       end
 
       def subpage_link(page, other)
