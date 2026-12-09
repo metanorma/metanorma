@@ -72,7 +72,25 @@ module Metanorma
               parts << (renderer.render_definition_list(dl) || "")
             end
             append_figure_key(parts, renderer.safe_attr(figure, :key), renderer)
+            append_figure_footnotes(parts, figure, renderer)
             parts.join
+          end
+
+          # A <fn> placed directly in a figure has no inline marker to carry
+          # it; show its text under the figure like a table footnote.
+          def append_figure_footnotes(parts, figure, renderer)
+            id = renderer.safe_attr(figure, :id)
+            Array(renderer.safe_attr(figure, :footnotes)).each_with_index do |fn, i|
+              body = renderer.fn_content_html(fn)
+              next if body.to_s.empty?
+
+              label = renderer.footnote_label_text(fn) || renderer.safe_attr(fn, :reference)
+              parts << renderer.render_liquid(
+                "_table_footnote.html.liquid",
+                "target_id" => "#{id}-footnote-#{i + 1}",
+                "label" => label.to_s, "content" => body
+              )
+            end
           end
 
           def append_figure_key(parts, key, renderer)

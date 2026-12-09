@@ -137,6 +137,8 @@ module Metanorma
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
         def fmt_name_text(...) = @renderer.fmt_name_text(...)
+        def footnote_label_text(...) = @renderer.footnote_label_text(...)
+        def fn_content_html(...) = @renderer.fn_content_html(...)
       end
 
       def renderer_context
