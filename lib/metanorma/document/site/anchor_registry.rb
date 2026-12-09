@@ -49,7 +49,8 @@ module Metanorma
         end
 
         def index_document_content(root)
-          ModelTree.container_content(root.model).each do |_, child|
+          ModelTree.container_content(root.model).each do |pair|
+            child = pair.last
             id = val(child, :id)
             add(root, id, id, element_class(child)) unless id.to_s.empty?
             add_anchor(root, child, id)
