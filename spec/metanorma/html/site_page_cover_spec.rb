@@ -35,20 +35,26 @@ RSpec.describe "site document page cover and boilerplate" do
     end
   end
 
+  # The title also appears in the page heading and the navigation, so the
+  # cover is identified by its own markup.
+  def cover_title_markup(page)
+    page[%r{<div class="cover-title">.{0,600}?Lantern kite cover title}m]
+  end
+
   it "shows the ISO cover and boilerplate" do
     page = document_page(Metanorma::Iso::Document::Root.from_xml(xml("iso", boilerplate)), "iso")
-    expect(page).to include("Lantern kite cover title")
+    expect(cover_title_markup(page)).not_to be_nil
     expect(page).to include("Invented boilerplate words.")
   end
 
   it "shows the ISO cover when there is no boilerplate" do
     page = document_page(Metanorma::Iso::Document::Root.from_xml(xml("iso")), "iso")
-    expect(page).to include("Lantern kite cover title")
+    expect(cover_title_markup(page)).not_to be_nil
     expect(page).not_to include("Invented boilerplate words.")
   end
 
   it "keeps the front matter fallback for a flavor without those methods" do
     page = document_page(Metanorma::Standoc::Document::Root.from_xml(xml("standoc")), nil)
-    expect(page).to include("Lantern kite cover title")
+    expect(cover_title_markup(page)).not_to be_nil
   end
 end
