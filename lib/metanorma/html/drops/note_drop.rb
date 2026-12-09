@@ -9,7 +9,8 @@ module Metanorma
 
         def self.from_model(note, renderer:)
           id = renderer.safe_attr(note, :id)
-          label = renderer.extract_block_label(note, "NOTE")
+          label = fmt_name_label(note, renderer) ||
+            renderer.extract_block_label(note, "NOTE")
 
           content_parts = []
           label_rendered = label.nil?
@@ -54,6 +55,17 @@ module Metanorma
             css_class: "note-block",
           )
         end
+
+        # A flavor can relabel a note (the UN "Source" line under a
+        # figure); the presentation XML carries that label in fmt-name.
+        def self.fmt_name_label(note, renderer)
+          fmt_name = renderer.safe_attr(note, :fmt_name)
+          return nil unless fmt_name
+
+          text = renderer.extract_plain_text(fmt_name).strip
+          text.empty? ? nil : text
+        end
+        private_class_method :fmt_name_label
       end
     end
   end
