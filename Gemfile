@@ -6,9 +6,21 @@ git_source(:github) { |repo| "https://github.com/#{repo}" }
 
 gemspec
 
+gem "canon", "~> 0.3"
+gem "debug"
+gem "guard", "~> 2.14"
+gem "guard-rspec", "~> 4.7"
 gem "moxml", github: "lutaml/moxml", branch: "main"
-
+gem "openssl"
+gem "rspec", "~> 3.6"
+gem "rubocop", "~> 1"
+gem "rubocop-performance"
 gem "rubocop-rake"
 gem "rubocop-rspec"
+gem "sassc-embedded", "~> 1"
+gem "simplecov", "~> 0.15"
+gem "timecop", "~> 0.9"
+gem "vcr", "~> 6.1.0"
+gem "webmock"
 
 eval_gemfile("Gemfile.devel") rescue nil
