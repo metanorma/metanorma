@@ -37,11 +37,13 @@ module Metanorma
               DocumentCollection::DocContainer.new(id: entry.target)
             end
           end
+          # One resolved path per member: it is both what is parsed and the
+          # folder its relative images are read from.
           dir = File.dirname(path)
-          documents = refs.to_h do |entry|
-            [entry.target, parse(File.join(dir, entry.fileref), flavor)]
-          end
-          [collection, documents, refs.to_h { |e| [e.target, dir] }]
+          files = refs.to_h { |entry| [entry.target, File.expand_path(entry.fileref, dir)] }
+          [collection,
+           files.transform_values { |file| parse(file, flavor) },
+           files.transform_values { |file| File.dirname(file) }]
         end
 
         def load_single(path, flavor)

@@ -39,15 +39,28 @@ module Metanorma
         # Relative URL from one page file to another, so a built site works
         # from any folder and from file:// too.
         def relative(from, to)
-          Pathname.new(file(to)).relative_path_from(
+          relative = Pathname.new(file(to)).relative_path_from(
             Pathname.new(file(from)).dirname,
           ).to_s
+          # File names are literal; the URL spells each one percent-encoded.
+          relative.split("/").map { |part| url_segment(part) }.join("/")
+        end
+
+        # The document's folder name under the site root.
+        def document_segment(root)
+          @paths.fetch(root).delete_prefix("/")
         end
 
         private
 
+        # "." and ".." would leave the site root as folder names.
         def segment(key)
-          URI.encode_www_form_component(key)
+          encoded = URI.encode_www_form_component(key)
+          { "." => "%2E", ".." => "%2E%2E" }.fetch(encoded, encoded)
+        end
+
+        def url_segment(part)
+          [".", ".."].include?(part) ? part : URI.encode_uri_component(part)
         end
 
         def assign(root)
@@ -55,7 +68,9 @@ module Metanorma
           root.children.each_with_index do |node, index|
             base = top_path(root, node, root.children, index)
             taken[base] += 1
-            slug = taken[base] == 1 ? base : "#{base}-#{taken[base]}"
+            # A repeated top-level section is marked "s<n>", which no
+            # descendant position ("-<n>") can spell.
+            slug = taken[base] == 1 ? base : "#{base}-s#{taken[base]}"
             place(root, node, slug)
           end
         end

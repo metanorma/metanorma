@@ -12,6 +12,7 @@ module Metanorma
       # renderer writes its text without a link.
       class LinkResolver
         Link = Struct.new(:node, :target, :status, :href, keyword_init: true)
+        SAFE_SCHEMES = %w[http https mailto].freeze
         EXTERNAL = /\A[a-z][a-z0-9+.-]*:/i
 
         # What one page uses while rendering.
@@ -65,8 +66,6 @@ module Metanorma
         private
 
         def classify(node, target)
-          return build(node, target, :external, target) if target.match?(EXTERNAL)
-
           key, id = split(node, target)
           entry = @registry.lookup(key, id)
           if entry
@@ -80,7 +79,15 @@ module Metanorma
                          href(node, doc, nil))
           end
 
+          return build(node, target, :external, target) if safe_external?(target)
+
           build(node, target, :missing, nil)
+        end
+
+        # Only web and mail links leave the site; any other scheme
+        # ("javascript:", "data:") is never written as a link.
+        def safe_external?(target)
+          target.match?(EXTERNAL) && SAFE_SCHEMES.include?(target[/\A[^:]+/].downcase)
         end
 
         def split(node, target)
