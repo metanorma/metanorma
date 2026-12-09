@@ -25,7 +25,8 @@ module Metanorma
           @entries = {}
           @duplicates = []
           @generated = []
-          @by_model = graph.nodes.to_h { |node| [node.model.object_id, node] }
+          @by_model = {}.compare_by_identity
+          graph.nodes.each { |node| @by_model[node.model] = node }
           graph.roots.each { |root| walk(root.model, nil) }
         end
 
@@ -45,7 +46,7 @@ module Metanorma
         def walk(model, owner)
           ModelTree.children(model).each do |name, child|
             if Graph::SECTIONS.include?(name)
-              enter_section(@by_model.fetch(child.object_id))
+              enter_section(@by_model.fetch(child))
             elsif Graph::CONTAINERS.include?(name)
               walk(child, owner)
             else
