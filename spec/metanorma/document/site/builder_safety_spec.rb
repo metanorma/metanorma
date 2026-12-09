@@ -115,6 +115,20 @@ RSpec.describe "building a site from a folder of presentation XML" do
       expect(status.exitstatus).to eq(0)
     end
 
+    it "is 0 when only citations outside the collection are missing" do
+      cite = write("cite.xml", doc(%(<sections><clause id="c"><title>T</title><p><xref target="Some Work 2020">x</xref></p></clause></sections>)))
+      _, _, status = run_exe("to-site", cite, "-o", out)
+      expect(status.exitstatus).to eq(0)
+    end
+
+    it "keeps to-html and to-mirror exiting 0 on success" do
+      [["to-html", "-f", "standoc", good, "-o", File.join(root, "o.html")],
+       ["to-mirror", "-f", "standoc", good, "-o", File.join(root, "o.json")]].each do |args|
+        _, err, status = run_exe(*args)
+        expect(status.exitstatus).to eq(0), err
+      end
+    end
+
     it "is 1 for a missing link, a missing image and missing arguments" do
       link = write("link.xml", doc(%(<sections><clause id="c"><title>T</title><p><xref target="nowhere">x</xref></p></clause></sections>)))
       image = write("img.xml", doc(%(<sections><clause id="c"><title>T</title><figure id="f"><image src="gone.svg" mimetype="image/svg+xml"/></figure></clause></sections>)))

@@ -84,7 +84,7 @@ module Metanorma
         end
 
         # Missing targets by class: a citation-style target (an identifier
-        # with spaces or a scheme, which names a work outside the collection)
+        # with spaces or a urn: prefix, which names a work outside the collection)
         # apart from an ordinary id, which is a defect.
         def missing_by_class
           @links.select { |l| l.status == :missing }
@@ -93,7 +93,7 @@ module Metanorma
         end
 
         def missing_class(target)
-          target.match?(/[[:space:]]|\Aurn:|:/) ? "citation" : "reference"
+          target.match?(/[[:space:]]|\Aurn:/i) ? "citation" : "reference"
         end
 
         def missing

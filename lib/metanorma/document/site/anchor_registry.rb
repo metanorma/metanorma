@@ -98,8 +98,7 @@ module Metanorma
 
         # Bibliography entries repeat their ids by design (one per citation
         # form); everything else is a real authoring clash.
-        def duplicate_class(node, kind)
-          return "citation" if node.kind == :references && kind !~ /Section|References/i
+        def duplicate_class(_node, kind)
           return "citation" if kind.match?(/Bib|Citation/i)
 
           kind.to_s.empty? ? "other" : kind
