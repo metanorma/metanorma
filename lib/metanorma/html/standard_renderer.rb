@@ -570,8 +570,9 @@ module Metanorma
       # Figure added by an amendment: the raw <name> carries no number, and
       # the numbered caption only exists in the presentation copy of the
       # amend. The amend's <autonumber type="figure"> gives the first number;
-      # further figures count on from it. Returns the caption prefixes
-      # ("Figure A.1 — ", "Figure A.2 — ").
+      # further figures count on from it, skipping unnumbered figures and
+      # lettering consecutive figures of one subsequence ("A.1a", "A.1b").
+      # Returns one caption prefix per figure, nil where none applies.
       def amend_figure_labels(amend)
         auto = Array(safe_attr(amend, :auto_number)).find do |a|
           safe_attr(a, :type) == "figure"
@@ -579,13 +580,26 @@ module Metanorma
         first = auto && safe_attr(auto, :value)
         return [] if first.to_s.empty?
 
-        count = Array(safe_attr(amend, :new_content)).sum do |nc|
-          Array(safe_attr(nc, :figure)).size
+        figures = Array(safe_attr(amend, :new_content)).flat_map do |nc|
+          Array(safe_attr(nc, :figure))
         end
         word = figure_label_word
-        Array.new(count) do |i|
-          num = first.to_s.sub(/\d+\z/) { |n| (n.to_i + i).to_s }
-          "#{word} #{num} — "
+        offset = -1
+        previous = letter = nil
+        figures.map do |figure|
+          # An unnumbered figure keeps its bare caption and takes no number.
+          next if safe_attr(figure, :unnumbered)
+
+          sub = safe_attr(figure, :subsequence)
+          if sub && sub == previous
+            letter = letter.succ
+          else
+            offset += 1
+            letter = "a"
+          end
+          previous = sub
+          num = first.to_s.sub(/\d+\z/) { |n| (n.to_i + offset).to_s }
+          "#{word} #{num}#{letter if sub} — "
         end
       end
 
