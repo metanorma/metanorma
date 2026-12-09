@@ -37,4 +37,13 @@ RSpec.describe "same-page links in a multi-page site" do
       expect(out).not_to include("<a ")
     end
   end
+
+  it "escapes a resolved URL once" do
+    renderer.link_resolver = Class.new do
+      def href_for(_target) = "p.html?a=1&b=2\"x"
+    end.new
+    [fmt_xref, xref].each do |el|
+      expect(html(el)).to include('href="p.html?a=1&amp;b=2&quot;x"')
+    end
+  end
 end

@@ -553,8 +553,7 @@ module Metanorma
           resolver = coordinator.link_resolver
           return "##{escape_html(target)}" unless resolver
 
-          resolved = resolver.href_for(target.to_s)
-          resolved && escape_html(resolved)
+          resolver.href_for(target.to_s)
         end
 
         def render_eref(eref)

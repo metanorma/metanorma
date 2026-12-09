@@ -25,6 +25,7 @@ module Metanorma
           @entries = {}
           @duplicates = []
           @generated = []
+          graph.roots.each { |root| index_document_content(root) }
           graph.nodes.each { |node| index_section(node) }
         end
 
@@ -45,6 +46,16 @@ module Metanorma
           add(node, own, own, node.kind.to_s)
           add_anchor(node, node.model, own)
           index_contents(node.model, node)
+        end
+
+        def index_document_content(root)
+          ModelTree.container_content(root.model).each do |pair|
+            child = pair.last
+            id = val(child, :id)
+            add(root, id, id, element_class(child)) unless id.to_s.empty?
+            add_anchor(root, child, id)
+            index_contents(child, root)
+          end
         end
 
         def index_contents(model, owner)

@@ -119,4 +119,77 @@ RSpec.describe Metanorma::Document::Site::LinkResolver do
       expect(statuses).to eq(internal: 2, cross_document: 4)
     end
   end
+
+  describe "safe URLs" do
+    it "writes no link for executable schemes, in any case, and keeps web and mail links" do
+      from = node("scope")
+      %w[javascript:alert(1) JaVaScRiPt:alert(1) data:text/html,x vbscript:x].each do |target|
+        link = resolver.resolve(from, target)
+        expect([link.status, link.href]).to eq([:missing, nil]), target
+      end
+      expect(resolver.resolve(from, "HTTPS://example.test/a").status).to eq(:external)
+      expect(resolver.resolve(from, "mailto:a@example.test").href).to eq("mailto:a@example.test")
+    end
+
+    it "prefers a registered id over its look of a scheme" do
+      documents.fetch("lantern-frame").sections.clause.first.id = "sec:scope"
+      link = described_class.new(
+        Metanorma::Document::Site::Graph.new(collection, documents: documents),
+      ).then { |r| r.resolve(r.registry.lookup("lantern-frame", "sec:scope").node, "sec:scope") }
+      expect(link.status).to eq(:internal)
+    end
+  end
+
+  describe "file names and URLs" do
+    def graph_for(keys)
+      coll = Metanorma::DocumentCollection::Root.new(
+        doc_container: keys.map { |k| Metanorma::DocumentCollection::DocContainer.new(id: k) },
+      )
+      docs = keys.to_h do |k|
+        [k, Metanorma::Standoc::Document::Root.from_xml(
+          File.read(File.join(directory, "lantern-frame.presentation.xml")),
+        )]
+      end
+      Metanorma::Document::Site::Graph.new(coll, documents: docs)
+    end
+
+    it "keeps every file under the site root, even for . and .. keys" do
+      g = graph_for([".", "..", "a.b", "a/../b"])
+      a = Metanorma::Document::Site::PageAddresses.new(g)
+      files = (g.roots + g.nodes).map { |n| a.file(n) }
+      files.each do |file|
+        expect(Pathname.new(file).cleanpath.to_s).to eq(file)
+        expect(file).not_to start_with("..", "/")
+        expect(file.split("/")).not_to include("..", ".")
+      end
+      expect(files.uniq).to eq(files)
+    end
+
+    it "gives URLs that decode to the generated file for + % and unicode keys" do
+      g = graph_for(["a+b", "100%", "caf\u00e9"])
+      a = Metanorma::Document::Site::PageAddresses.new(g)
+      pairs = g.roots.product(g.nodes.first(4))
+      pairs.each do |from, to|
+        url = a.relative(from, to)
+        decoded = url.split("/").map { |p| URI.decode_www_form_component(p.gsub("+", "%2B")) }.join("/")
+        expect(Pathname.new(a.file(from)).dirname.join(decoded).cleanpath.to_s).to eq(a.file(to))
+      end
+    end
+
+    it "gives repeated top-level sections and their children distinct files" do
+      model = documents.fetch("lantern-frame")
+      refs = Metanorma::Standoc::Document::Root.from_xml(<<~XML).bibliography
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc"><bibliography>
+          <references id="r1"><title>A</title><references id="r1a"><title>A1</title></references><references id="r1b"><title>A2</title></references></references>
+          <references id="r2"><title>B</title><references id="r2a"><title>B1</title></references></references>
+        </bibliography></metanorma>
+      XML
+      model.bibliography = refs
+      g = Metanorma::Document::Site::Graph.new(collection, documents: documents)
+      a = Metanorma::Document::Site::PageAddresses.new(g)
+      files = (g.roots + g.nodes).map { |n| a.file(n) }
+      expect(files.uniq.size).to eq(files.size)
+      expect(files.grep(/bibliography/).size).to be >= 5
+    end
+  end
 end

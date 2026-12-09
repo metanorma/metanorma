@@ -10,7 +10,7 @@
       <p>Strings for kites.</p>
       <figure id="_8f1a0c2e-invented-1" anchor="kite-figure"><name>Kite</name><fmt-name>Figure 1 — Kite</fmt-name><p>A diamond with a tail.</p></figure>
       <p>Read the <link target="notes/kite-notes.html">kite notes</link>.</p>
-      <svgmap id="kite-map"><figure id="_8f1a0c2e-invented-3" anchor="kite-diagram"><name>Kite map</name><image src="x" mimetype="image/svg+xml"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><a href="#kite-table"><rect width="10" height="10"/></a><a href="#lost-shape"><rect width="5" height="5"/></a><a href="1"><rect width="4" height="4"/></a><a href="2"><rect width="3" height="3"/></a><a href="https://example.test/x"><rect width="2" height="2"/></a></svg></image></figure>
+      <svgmap id="kite-map"><figure id="_8f1a0c2e-invented-3" anchor="kite-diagram"><name>Kite map</name><image src="x" mimetype="image/svg+xml"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><a href="#kite-table"><rect width="10" height="10"/></a><a href="#lost-shape"><rect width="5" height="5"/></a><a href="1"><rect width="4" height="4"/></a><a href="2"><rect width="3" height="3"/></a><a href="JavaScript:alert(1)"><rect width="1" height="1"/></a><a href="https://example.test/x"><rect width="2" height="2"/></a></svg></image></figure>
         <target href="1"><xref target="scope">scope</xref></target>
         <target href="2"><eref bibitemid="Invented Outside Work:2019">outside</eref></target></svgmap>
       <table id="_8f1a0c2e-invented-2" anchor="kite-table"><name>Strings</name><fmt-name>Table 1 — Strings</fmt-name><thead><tr><th>Part</th></tr></thead><tbody><tr><td>Tail</td></tr></tbody></table>

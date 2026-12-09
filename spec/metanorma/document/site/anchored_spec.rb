@@ -68,6 +68,7 @@ RSpec.describe "anchors in presentation XML" do
     expect(svg).to include('href="#_8f1a0c2e-invented-2"') # same page: plain fragment
     expect(svg).to include('href="#scope"') # replaced by the target's xref
     expect(svg).to include('href="https://example.test/x"')
+    expect(svg).not_to match(/javascript/i)
     expect(svg).not_to match(/href="[12]"/) # replaced or dropped
     expect(report.source_relative_links).to eq(1)
     expect(report.missing_by_class).to eq("reference" => 2, "citation" => 1)

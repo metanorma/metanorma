@@ -24,6 +24,8 @@ module Metanorma
             [value.start_with?("#") ? value.delete_prefix("#") : nil, false]
           end
           if target.nil?
+            next "" if unsafe_scheme?(value)
+
             resolver.source_link(value) if resolver.respond_to?(:source_link)
             next match[0]
           end
@@ -31,6 +33,12 @@ module Metanorma
           href = resolver.href_for(target.to_s, citation: citation)
           href ? %(#{match[:name]}=#{match[:quote]}#{CGI.escapeHTML(href)}#{match[:quote]}) : ""
         end
+      end
+
+      # "javascript:", "data:" and the like never stay in a diagram link.
+      def unsafe_scheme?(value)
+        scheme = value[/\A([a-z][a-z0-9+.-]*):/i, 1]
+        !scheme.nil? && !%w[http https mailto].include?(scheme.downcase)
       end
 
       # The svgmap's replacements, by the SVG href they overwrite.
