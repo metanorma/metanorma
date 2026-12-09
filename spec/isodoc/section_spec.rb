@@ -1,7 +1,7 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
-  context "title-less numbered clauses" do
+  context "with title-less numbered clauses" do
     let(:input) do
       <<~INPUT
         <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -30,61 +30,82 @@ RSpec.describe IsoDoc do
         .convert("test", input, true)
     end
 
-    it "keeps number-only formatted titles at levels 1 to 5" do
+    def formatted_titles
       xml = Nokogiri::XML(presentation)
-      (1..5).each do |level|
+      (1..5).map do |level|
         clause = xml.at("//xmlns:clause[@id = 'level#{level}']")
         title = clause.at("./xmlns:fmt-title")
-        expect(title["depth"]).to eq(level.to_s)
-        expect(title.text).to eq("#{Array.new(level, 1).join('.')}.")
-        expect(clause["inline-header"]).to eq(level == 1 ? nil : "true")
+        [title["depth"], title.text, clause["inline-header"]]
       end
     end
 
-    it "keeps titled clauses and top-level preface and bibliography clauses as headings" do
-      guarded = input.sub("<sections>", <<~XML)
+    def guarded_input
+      input.sub("<sections>", <<~XML)
         <preface><clause id="prefatory"><p>Prefatory text.</p></clause></preface>
         <bibliography><clause id="bibliographic"><p>Bibliographic text.</p></clause></bibliography>
         <sections>
       XML
-      xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
-        .convert("test", guarded, true))
-      %w(titled prefatory bibliographic).each do |id|
-        expect(xml.at("//xmlns:clause[@id = '#{id}']")["inline-header"])
-          .to be_nil
-      end
     end
 
-    { html: IsoDoc::HtmlConvert, doc: IsoDoc::WordConvert }.each do |format, converter|
-      it "renders inline numbers with following text and omits them from the #{format} TOC" do
-        Dir.mktmpdir do |dir|
-          filename = File.join(dir, "untitled")
-          converter.new({ htmlintropage: "spec/assets/htmlintro.html",
-                          wordintropage: "spec/assets/wordintro.html" })
-            .convert(filename, presentation, false)
-          output = Nokogiri::HTML5(File.read("#{filename}.#{format}"))
-          toc = if format == :html
-                  output.at_css("#toc > ul")
-                else
-                  output.at_css(".WordSection2")
-                end
-          toc.css(".MsoTocTextSpan").each(&:remove)
-          entries = toc.css("a[href]").map { |a| a.text.tr("\u00a0", " ").split.join(" ") }
-          expect(entries.size).to eq(2)
-          expect(entries.first).to eq("1.")
-          expect(entries.last).to start_with("1.1.1.1.2.")
-          expect(entries.last).to include("Titled clause")
-          headers = output.css("span.inline-header")
-          expect(headers.size).to eq(4)
-          headers.each_with_index do |header, index|
-            level = index + 2
-            number = "#{Array.new(level, 1).join('.')}."
-            expect(header.text.strip).to match(/^#{Regexp.escape(number)}[\s\u00a0]*$/)
-            expect(header.parent.name).to eq("p")
-            expect(header.parent.text.tr("\u00a0", " ").split.join(" "))
-              .to eq("#{number} Text for level #{level}.")
-            expect(header.parent.css("br")).to be_empty
+    def guarded_xml
+      Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", guarded_input, true))
+    end
+
+    it "keeps number-only formatted titles at levels 1 to 5" do
+      expected = [["1", "1.", nil], ["2", "1.1.", "true"],
+                  ["3", "1.1.1.", "true"], ["4", "1.1.1.1.", "true"],
+                  ["5", "1.1.1.1.1.", "true"]]
+      expect(formatted_titles).to eq(expected)
+    end
+
+    it "excludes titled, prefatory, and bibliographic clauses" do
+      markers = %w(titled prefatory bibliographic).map do |id|
+        guarded_xml.at("//xmlns:clause[@id = '#{id}']")["inline-header"]
+      end
+      expect(markers).to eq([nil, nil, nil])
+    end
+
+    { html: IsoDoc::HtmlConvert,
+      doc: IsoDoc::WordConvert }.each do |format, converter|
+      context "with #{format} output" do
+        let(:output) do
+          Dir.mktmpdir do |dir|
+            filename = File.join(dir, "untitled")
+            converter.new({ htmlintropage: "spec/assets/htmlintro.html",
+                            wordintropage: "spec/assets/wordintro.html" })
+              .convert(filename, presentation, false)
+            Nokogiri::HTML5(File.read("#{filename}.#{format}"))
           end
+        end
+
+        let(:toc_entries) do
+          selector = format == :html ? "#toc > ul" : ".WordSection2"
+          toc = output.at_css(selector)
+          toc.css(".MsoTocTextSpan").each(&:remove)
+          toc.css("a[href]").map do |link|
+            link.text.tr("\u00a0", " ").split.join(" ")
+          end
+        end
+
+        let(:inline_headings) do
+          output.css("span.zzMoveToFollowing.inline-header").map do |header|
+            paragraph = header.next_element
+            [header.at_css("b").text.tr("\u00a0", " ").strip,
+             paragraph.name, paragraph.text.strip]
+          end
+        end
+
+        it "places each inline number before the first paragraph" do
+          numbers = %w(1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.)
+          expected = numbers.map.with_index(2) do |n, level|
+            [n, "p", "Text for level #{level}."]
+          end
+          expect(inline_headings).to eq(expected)
+        end
+
+        it "omits inline numbers from the table of contents" do
+          expect(toc_entries).to eq(["1.", "1.1.1.1.2. Titled clause"])
         end
       end
     end
