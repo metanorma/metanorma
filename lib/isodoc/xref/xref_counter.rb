@@ -211,7 +211,7 @@ module IsoDoc
 
       def listlabel(list, depth)
         case ol_type(list, depth)
-        when :arabic then @num.to_s
+        when :arabic, :boxed then @num.to_s
         when :alphabet then (96 + @num).chr.to_s
         when :alphabet_upper then (64 + @num).chr.to_s
         when :roman then RomanNumerals.to_roman(@num).downcase
