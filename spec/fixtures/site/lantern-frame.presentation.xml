@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+  <bibdata><title>Lantern frame exchange</title><docidentifier>WORKSHOP 101</docidentifier></bibdata>
+  <preface>
+    <foreword id="foreword"><title>Foreword</title><p>This invented workshop exchanges small lantern frames.</p></foreword>
+    <introduction id="introduction"><title>Introduction</title><p>Frame records pair with <xref target="lantern-signal#scope">signal records</xref>.</p></introduction>
+  </preface>
+  <sections>
+    <clause id="scope"><title>Scope</title><fmt-title>1 Scope</fmt-title><p>Describe a lantern frame without prescribing its colour.</p></clause>
+    <clause id="assembly">
+      <title>Frame assembly</title><fmt-title>2 Frame assembly</fmt-title>
+      <p>Use the <xref target="frame-sketch">frame sketch</xref> and the <xref target="frame-sizes">size table<location target="lantern-signal#timing" connective="and"/></xref>.</p>
+      <figure id="frame-sketch"><name>Frame sketch</name><fmt-name>Figure 1 — Frame sketch</fmt-name><p>A square ring with a handle above its top edge.</p></figure>
+      <table id="frame-sizes"><name>Frame sizes</name><fmt-name>Table 1 — Frame sizes</fmt-name><thead><tr><th>Part</th><th>Count</th></tr></thead><tbody><tr><td>Rail</td><td>4</td></tr></tbody></table>
+      <clause id="joints"><title>Joints</title><fmt-title>2.1 Joints</fmt-title><p>Join each rail to the next.</p>
+        <clause id="pins"><title>Pins</title><fmt-title>2.1.1 Pins</fmt-title><p>Insert a pin at each corner. See <xref target="lantern-signal#timing">timing</xref>.</p></clause>
+      </clause>
+      <clause><title>Inspection</title><fmt-title>2.2 Inspection</fmt-title><p>Inspect all four corners before lighting.</p></clause>
+    </clause>
+  </sections>
+  <annex id="annex-a" obligation="informative"><title>Frame packing</title><fmt-title>Annex A — Frame packing</fmt-title><p>Wrap each rail separately.</p>
+    <clause id="packing"><title>Packing order</title><p>Place the handle above the rails.</p></clause>
+  </annex>
+  <bibliography><references id="bibliography" normative="false"><title>Bibliography</title><bibitem id="workshop-notes"><formattedref>Invented lantern workshop notes.</formattedref></bibitem></references></bibliography>
+</metanorma>
