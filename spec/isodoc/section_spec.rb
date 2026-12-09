@@ -1,6 +1,95 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  context "title-less numbered clauses" do
+    let(:input) do
+      <<~INPUT
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <metanorma-extension><presentation-metadata>
+            <html-toc-heading-levels>5</html-toc-heading-levels>
+            <doc-toc-heading-levels>5</doc-toc-heading-levels>
+          </presentation-metadata></metanorma-extension>
+          <sections>
+            <clause id="level1"><p>Text for level 1.</p>
+              <clause id="level2"><p>Text for level 2.</p>
+                <clause id="level3"><p>Text for level 3.</p>
+                  <clause id="level4"><p>Text for level 4.</p>
+                    <clause id="level5"><p>Text for level 5.</p></clause>
+                    <clause id="titled"><title>Titled clause</title><p>Titled text.</p></clause>
+                  </clause>
+                </clause>
+              </clause>
+            </clause>
+          </sections>
+        </iso-standard>
+      INPUT
+    end
+
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+
+    it "keeps number-only formatted titles at levels 1 to 5" do
+      xml = Nokogiri::XML(presentation)
+      (1..5).each do |level|
+        clause = xml.at("//xmlns:clause[@id = 'level#{level}']")
+        title = clause.at("./xmlns:fmt-title")
+        expect(title["depth"]).to eq(level.to_s)
+        expect(title.text).to eq("#{Array.new(level, 1).join('.')}.")
+        expect(clause["inline-header"]).to eq(level == 1 ? nil : "true")
+      end
+    end
+
+    it "keeps titled clauses and top-level preface and bibliography clauses as headings" do
+      guarded = input.sub("<sections>", <<~XML)
+        <preface><clause id="prefatory"><p>Prefatory text.</p></clause></preface>
+        <bibliography><clause id="bibliographic"><p>Bibliographic text.</p></clause></bibliography>
+        <sections>
+      XML
+      xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", guarded, true))
+      %w(titled prefatory bibliographic).each do |id|
+        expect(xml.at("//xmlns:clause[@id = '#{id}']")["inline-header"])
+          .to be_nil
+      end
+    end
+
+    { html: IsoDoc::HtmlConvert, doc: IsoDoc::WordConvert }.each do |format, converter|
+      it "renders inline numbers with following text and omits them from the #{format} TOC" do
+        Dir.mktmpdir do |dir|
+          filename = File.join(dir, "untitled")
+          converter.new({ htmlintropage: "spec/assets/htmlintro.html",
+                          wordintropage: "spec/assets/wordintro.html" })
+            .convert(filename, presentation, false)
+          output = Nokogiri::HTML5(File.read("#{filename}.#{format}"))
+          toc = if format == :html
+                  output.at_css("#toc > ul")
+                else
+                  output.at_css(".WordSection2")
+                end
+          toc.css(".MsoTocTextSpan").each(&:remove)
+          entries = toc.css("a[href]").map { |a| a.text.tr("\u00a0", " ").split.join(" ") }
+          expect(entries.size).to eq(2)
+          expect(entries.first).to eq("1.")
+          expect(entries.last).to start_with("1.1.1.1.2.")
+          expect(entries.last).to include("Titled clause")
+          headers = output.css("span.inline-header")
+          expect(headers.size).to eq(4)
+          headers.each_with_index do |header, index|
+            level = index + 2
+            number = "#{Array.new(level, 1).join('.')}."
+            expect(header.text.strip).to match(/^#{Regexp.escape(number)}[\s\u00a0]*$/)
+            expect(header.parent.name).to eq("p")
+            expect(header.parent.text.tr("\u00a0", " ").split.join(" "))
+              .to eq("#{number} Text for level #{level}.")
+            expect(header.parent.css("br")).to be_empty
+          end
+        end
+      end
+    end
+  end
+
   it "processes prefatory blocks" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -821,7 +910,7 @@ RSpec.describe IsoDoc do
             <bookmark id="_"/>
             <bookmark id="_"/>
             <bookmark id="_"/>
-            <clause id="B"><fmt-title depth="2" id="_"><span class="fmt-caption-label"><semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx><span class="fmt-clause-delim">.</span></span></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref-label>
+            <clause id="B" inline-header="true"><fmt-title depth="2" id="_"><span class="fmt-caption-label"><semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx><span class="fmt-clause-delim">.</span></span></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref-label>
               <p>B</p>
               <bookmark id="_"/>
               <bookmark id="_"/>
@@ -838,7 +927,7 @@ RSpec.describe IsoDoc do
       <indexsect id="_" displayorder="3"><fmt-title id="_">Index</fmt-title><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Dasein</em>, see <em>Eman</em>cipation, &#xEA;tre</li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE9;long&#xE9;,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Eman</em>cipation,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx>, <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans la France,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE0; Paris,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en Bretagne,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans les &#xC9;tats-Unis,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xEA;tre<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>Husserl, see zebra, see also <em>Eman</em>cipation, zebra<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en allemand,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>zebra,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></indexsect></iso-standard>
     OUTPUT
     html = <<~OUTPUT
-      <html lang="en"><head></head><body lang="en"><div class="title-section"><p> </p></div><br/><div class="prefatory-section"><p> </p></div><br/><div class="main-section"><br/><div id="_" class="TOC"><h1 class="IntroTitle">Table of contents</h1></div><div id="A"><h1>1<span class="fmt-clause-delim">.</span></h1><p>A</p><a id="_"></a><a id="_"></a><a id="_"></a><a id="_"></a><a id="_"></a><div id="B"><h2>1.1<span class="fmt-clause-delim">.</span></h2>
+      <html lang="en"><head></head><body lang="en"><div class="title-section"><p> </p></div><br/><div class="prefatory-section"><p> </p></div><br/><div class="main-section"><br/><div id="_" class="TOC"><h1 class="IntroTitle">Table of contents</h1></div><div id="A"><h1>1<span class="fmt-clause-delim">.</span></h1><p>A</p><a id="_"></a><a id="_"></a><a id="_"></a><a id="_"></a><a id="_"></a><div id="B"><span class="zzMoveToFollowing inline-header"><b>1.1<span class="fmt-clause-delim">.</span>\u00a0 </b></span>
               <p>B</p>
               <a id="_"></a>
               <a id="_"></a>
@@ -872,7 +961,7 @@ RSpec.describe IsoDoc do
               <a>
                 </a><a name="_" id="_"></a>
               
-              <div><a name="B" id="B"></a><h2>1.1<span class="fmt-clause-delim">.</span></h2>
+              <div><a name="B" id="B"></a><span class="zzMoveToFollowing inline-header"><b>1.1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">\u00a0 </span></b></span>
               <p class="MsoNormal">B</p>
               <a></a><a name="_" id="_"></a>
               <a></a><a name="_" id="_"></a>
