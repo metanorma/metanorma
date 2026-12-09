@@ -16,8 +16,10 @@ This is a core repository for plugin dependencies of Metanorma, allowing metanor
 
 == HTML converter engine
 
-Flavors can opt into the document model's HTML renderer while unconfigured
-flavors keep the IsoDoc HTML converter:
+Unconfigured flavors render HTML through the document model's renderer. A
+flavor can still keep the IsoDoc HTML converter by registering
+`html_engine: :isodoc`, or a caller can ask for it per call. The registration
+below names the document engine explicitly:
 
 [source,ruby]
 ----
@@ -28,6 +30,7 @@ Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
 
 Tastes inherit the engine and model through their base-flavor chain. An
 explicit taste choice or per-call `html_engine: :isodoc` overrides that choice.
+The default is the document engine.
 The converter factory accepts `html_engine: :document` for HTML requests
 (`presxml: false`); presentation-XML conversion keeps its existing path.
 
