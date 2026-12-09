@@ -174,22 +174,6 @@ module Metanorma
       end
     end
 
-    class ModifiedInlineMacro < Asciidoctor::Extensions::InlineMacroProcessor
-      use_dsl
-      named :modified
-      parse_content_as :text
-      match(/\\?modified:(\S*?)\[(|.*?[^\\])\]/m)
-
-      def process(parent, target, attrs)
-        classes = "modified"
-        unless target.to_s.empty?
-          classes += " modified-#{target.gsub('"', '&quot;')}"
-        end
-        out = Asciidoctor::Inline.new(parent, :quoted, attrs["text"]).convert
-        %{<span class="#{classes}">#{out}</span>}
-      end
-    end
-
     class TrStyleInlineMacro < Asciidoctor::Extensions::InlineMacroProcessor
       use_dsl
       named :"tr-style"
