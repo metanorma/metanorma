@@ -139,7 +139,10 @@ module Metanorma
       end
 
       def contenthash(elem)
-        Digest::MD5.hexdigest("#{elem.path}////#{elem.text}")
+        # Bibliography retrieval dates change on cache refresh, not content edits.
+        text = elem.xpath(".//text()[not(ancestor::*[local-name()='fetched'])]")
+          .map(&:text).join
+        Digest::MD5.hexdigest("#{elem.path}////#{text}")
           .sub(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "_\\1-\\2-\\3-\\4-\\5")
       end
     end

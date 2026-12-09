@@ -169,6 +169,63 @@ RSpec.describe Metanorma::Utils do
       .to be_xml_equivalent_to "_49246c6e-cf2b-9326-e13f-e6d0cf905178"
   end
 
+  describe ".contenthash" do
+    [nil, "https://www.metanorma.org/ns/iec"].each do |namespace|
+      context "with namespace #{namespace.inspect}" do
+        let(:xml) do
+          Nokogiri::XML(<<~XML)
+            <metanorma xmlns="#{namespace}">
+              <bibliography><references normative="true">
+                <title>Normative references</title>
+                <bibitem>
+                  <title>Rice <em>specification</em></title>
+                  <docidentifier>ISO 7301</docidentifier>
+                  <date type="published"><on>2026-12-09</on></date>
+                  <fetched>2026-12-09</fetched>
+                </bibitem>
+                <bibitem>
+                  <title>Test methods</title>
+                  <fetched>2026-12-09</fetched>
+                </bibitem>
+              </references></bibliography>
+            </metanorma>
+          XML
+        end
+        let(:ancestors) do
+          xml.xpath("//*[local-name()='fetched']/ancestor::*")
+        end
+
+        it "preserves ancestor IDs when only retrieval dates change" do
+          ids = ancestors.map { |node| Metanorma::Utils.contenthash(node) }
+          xml.xpath("//*[local-name()='fetched']").each do |node|
+            node.content = "2026-12-08"
+          end
+
+          expect(ancestors.map { |node| Metanorma::Utils.contenthash(node) })
+            .to eq(ids)
+        end
+
+        it "does not modify the source XML" do
+          original = xml.to_xml
+          ancestors.each { |node| Metanorma::Utils.contenthash(node) }
+
+          expect(xml.to_xml).to eq(original)
+        end
+
+        %w(title date).each do |name|
+          it "changes ancestor IDs when the bibliography #{name} changes" do
+            references = xml.at("//*[local-name()='references']")
+            original = Metanorma::Utils.contenthash(references)
+            xml.at("//*[local-name()='bibitem']/*[local-name()='#{name}']")
+              .content = "Changed content"
+
+            expect(Metanorma::Utils.contenthash(references)).not_to eq(original)
+          end
+        end
+      end
+    end
+  end
+
   it "uses add_first_child" do
     input = <<~INPUT
       <metanorma>
