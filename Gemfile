@@ -24,7 +24,7 @@ gem "metanorma-standoc", "~> 3.5.42"
 # METANORMA_CI_EDGE=1 (edge.yml) tracks unitsml main. lutaml-model stays on
 # its release: its git repo now serves a monorepo root gemspec.
 gem "leptris", "~> 1.9"
-gem "lutaml-model", "~> 0.8.175"
+gem "lutaml", "~> 0.12.0"
 gem "moxml", "~> 0.6.1"
 if ENV["METANORMA_CI_EDGE"]
   gem "unitsml", github: "metanorma/unitsml", branch: "main"
