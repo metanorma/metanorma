@@ -1,0 +1,10 @@
+# Retired publisher mark hash, as flavor gems published before the
+# logos records schema still ship it. The engine reads it as one
+# cover/color-light record per publisher plus a cover slot.
+publishers:
+- TST
+publisher_name: Test Organization
+logos_light:
+  "TST": "tst-logo.svg"
+primary: '#1661AD'
+accent: '#1661AD'

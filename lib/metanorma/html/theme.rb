@@ -264,6 +264,7 @@ module Metanorma
 
       def self.from_config(path, dir, chain)
         config = YAML.safe_load_file(path, aliases: false)
+        config = map_legacy_logos_light(config, path)
         validate_config!(config, path)
         parent = load(config["extends"], chain: chain) if config["extends"]
         # Only explicit child keys replace parent values, including empty maps
@@ -273,6 +274,39 @@ module Metanorma
         theme.theme_dir = dir
         theme.inherited_theme_dirs = parent ? parent.resource_dirs : []
         theme
+      end
+
+      # Flavor gems published before the logo records schema still carry
+      # `logos_light: {publisher: file}`. That hash always meant the cover
+      # mark in the light style, so it maps to one such record per
+      # publisher plus a cover slot, exactly what the engine themes
+      # declare. The other retired hashes have no such single meaning and
+      # stay rejected by validate_config!.
+      def self.map_legacy_logos_light(config, path)
+        return config unless config.is_a?(Hash) && config.key?("logos_light")
+
+        if config.key?("logos") || config.key?("logo_slots")
+          raise ArgumentError,
+                "Theme sets logos_light together with logos or logo_slots: #{path}"
+        end
+        legacy = config["logos_light"] || {}
+        unless legacy.is_a?(Hash) && legacy.all? { |k, v| k.is_a?(String) && v.is_a?(String) }
+          raise ArgumentError, "Invalid theme value for logos_light: #{path}"
+        end
+
+        warn "metanorma-document: theme #{path} uses the retired logos_light " \
+             "key; read as cover/color-light logos records"
+        mapped = config.except("logos_light")
+        return mapped if legacy.empty?
+
+        mapped.merge(
+          "logos" => legacy.map do |publisher, file|
+            { "publisher" => publisher, "use" => "cover",
+              "style" => "color-light", "file" => file }
+          end,
+          "logo_slots" => [{ "slot" => "cover", "use" => "cover",
+                             "style" => "color-light" }],
+        )
       end
 
       LOGO_RECORD_KEYS = %w[publisher use style file].freeze
