@@ -99,19 +99,7 @@ module Metanorma
           end
 
           def append_figure_key(parts, key, renderer)
-            return unless key
-
-            name = renderer.safe_attr(key, :name)
-            if name
-              title = (renderer.render_inline_element(name) || "").strip
-              parts << "<p class=\"key-title\"><b>#{title}</b></p>" unless title.empty?
-            end
-            if renderer.safe_attr(key, :dl)
-              parts << (renderer.render_definition_list(key.dl) || "")
-            end
-            renderer.safe_attr(key, :p)&.each do |para|
-              parts << (renderer.render_paragraph(para) || "")
-            end
+            parts << (renderer.render_key(key) || "") if key
           end
         end
       end

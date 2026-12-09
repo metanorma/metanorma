@@ -167,15 +167,16 @@ module Metanorma
         end
 
         # A presentation <fmt-stem> restates the semantic <stem> its <semx>
-        # names as its source; rendering both prints that formula twice. A
-        # stem with no renderable counterpart stays visible.
+        # names as its source; rendering both prints that formula twice. The
+        # stem is hidden only when that replacement actually renders, so
+        # suppression and rendering cannot disagree.
         def shadowed_stem?(node, element)
           return false unless element.is_a?(Metanorma::Document::Components::Inline::StemInlineElement) &&
             node.respond_to?(:fmt_stem)
 
           id = safe_attr(element, :id)
           !id.nil? && Array(node.fmt_stem).any? do |fmt|
-            Array(fmt.semx).first&.source == id
+            Array(fmt.semx).first&.source == id && !render_fmt_stem(fmt).nil?
           end
         end
 
@@ -621,8 +622,8 @@ module Metanorma
 
         # Assign a table-scoped footnote its tfoot slot. Footnotes sharing a
         # target reuse one slot; repeat markers get a unique id suffix.
-        def table_fn_slot(ctx, fn, label)
-          key = safe_attr(fn, :target) || label.to_s
+        def table_fn_slot(ctx, fn, _label)
+          key = Component::FootnoteCollector.identity_key(fn)
           ctx[:keys] ||= []
           index = ctx[:keys].index(key)
           if index.nil?
@@ -697,10 +698,12 @@ module Metanorma
             end
           elsif ascii_items.any?
             text = escape_html(ascii_items.map { |a| a.text.to_s.strip }.join)
-            return render_liquid("_stem_span.html.liquid", {
-                                   "data_attrs" => data_attrs,
-                                   "text" => text,
-                                 })
+            unless text.empty?
+              return render_liquid("_stem_span.html.liquid", {
+                                     "data_attrs" => data_attrs,
+                                     "text" => text,
+                                   })
+            end
           end
           nil
         end
