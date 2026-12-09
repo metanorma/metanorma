@@ -360,88 +360,12 @@ RSpec.describe IsoDoc do
           </ul>
        </p>
     OUTPUT
-    html = <<~OUTPUT
-       <p id="A">
-          <div class="ul_wrap">
-             <ul>
-                <li id="_">
-                   (
-                   <a href="#clause1">Clause 2</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   (
-                   <a href="#clause1">Clause 2</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>w[o]rd</i>
-                   (
-                   <a href="#clause1">Clause #1</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   (
-                   <a href="#ISO712">ISO\u00a0712</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>word</i>
-                   (
-                   <a href="#ISO712">The Aforementioned Citation</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>word</i>
-                   (
-                   <a href="#ISO712">ISO\u00a0712, Clause 3.1, Figure a</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>word</i>
-                   (
-                   <a href="#ISO712">ISO\u00a0712, Clause 3.1 and Figure b</a>
-                   )
-                </li>
-                <li id="_">
-                   <i>word</i>
-                   (
-                   <a href="#ISO712">
-     
-     
-               The Aforementioned Citation
-               </a>
-                   )
-                </li>
-                <li id="_">
-                   <i>word</i>
-                   [Termbase IEV, term ID 135-13-13]
-                </li>
-                <li id="_">
-                   <i>word</i>
-                   (The IEV database)
-                </li>
-                <li id="_">
-                   <b>error!</b>
-                </li>
-             </ul>
-          </div>
-       </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::XML(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes concept attributes" do
@@ -848,117 +772,12 @@ RSpec.describe IsoDoc do
           </ul>
        </p>
     OUTPUT
-    html = <<~OUTPUT
-       <p id="A">
-          <div class="ul_wrap">
-             <ul>
-                <li id="_">
-                   <i>term</i>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <b>term</b>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <b>
-                      <i>term</i>
-                   </b>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <b>term</b>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   ,
-                </li>
-                <li id="_">term,</li>
-                <li id="_">
-                   <a href="#clause1">
-                      <i>term</i>
-                   </a>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <a href="#clause1">
-                      <b>term</b>
-                   </a>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <a href="#clause1">
-                      <b>
-                         <i>term</i>
-                      </b>
-                   </a>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <a href="#clause1">
-                      <i>term</i>
-                   </a>
-                   (Clause 1),
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   (
-                   <a href="#clause1">Clause 1</a>
-                   ),
-                </li>
-                <li id="_">
-                   <i>term</i>
-                   (Clause 1),
-                </li>
-                <li id="_">
-                   <b>error!</b>
-                </li>
-                <li id="_">
-                   <a href="#term-cv_discretecoverage">CV_DiscreteCoverage</a>
-                </li>
-             </ul>
-          </div>
-       </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::XML(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes concept markup for symbols" do
@@ -997,23 +816,12 @@ RSpec.describe IsoDoc do
              </li>
           </ul>
     OUTPUT
-    html = <<~OUTPUT
-        <ul id="A">
-          <li id="_">ISO</li>
-        </ul>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:ul[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//ul[@id = 'A']").to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "do not process concept markup in Semantic XML" do

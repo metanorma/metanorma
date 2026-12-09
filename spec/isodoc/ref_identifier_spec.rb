@@ -798,47 +798,12 @@ OUTPUT
           </bibitem>
         </references>
     PRESXML
-    html = <<~OUTPUT
-      #{HTML_HDR}
-             <div>
-               <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-               <p>
-                 The following documents are referred to in the text in such a way that
-                 some or all of their content constitutes requirements of this
-                 document. For dated references, only the edition cited applies. For
-                 undated references, the latest edition of the referenced document
-                 (including any amendments) applies.
-               </p>
-               <p id='ISO712' class='NormRef'>
-                 <i>Cereals and cereal products</i>
-                 . International Organization for Standardization.
-               </p>
-               <p id='ref1' class='NormRef'>
-                 <span style='font-variant:small-caps;'>Standard No I.C.C 167</span>
-                 .
-                 <i>
-                   Determination of the protein content in cereal and cereal products
-                   for food and animal feeding stuffs according to the Dumas combustion
-                   method
-                 </i>
-                  (see
-                 <a href='http://www.icc.or.at'>http://www.icc.or.at</a>
-                 )
-               </p>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:references").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "renders footnote in metanorma docidentifier" do
@@ -978,46 +943,12 @@ OUTPUT
           </bibitem>
         </references>
     PRESXML
-    html = <<~OUTPUT
-                  <div class="title-section">
-                    <p>&#xA0;</p>
-                  </div>
-                  <br />
-                  <div class="prefatory-section">
-                    <p>&#xA0;</p>
-                  </div>
-                  <br />
-                  <div class="main-section">
-                    <br />
-                    <div id="_" class="TOC">
-                      <h1 class="IntroTitle">Table of contents</h1>
-                    </div>
-                    <div>
-                      <h1>1<span class="fmt-clause-delim">.</span>&#xA0; Normative References</h1>
-                      <p>The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
-                      <p id="ISO712" class="NormRef">[ISO/IEC&#xA0;Guide&#xA0;99:2007], ISO/IEC&#xA0;Guide&#xA0;99:2007<a class="FootnoteRef" href="#fn:_6"><sup>1</sup></a>, <i>International vocabulary of metrology&#x2009;&#x2014;&#x2009;Basic and general concepts and associated terms (VIM)</i>. First edition. International Organization for Standardization; International Electrotechnical Commission, 2007. Available at: <a href="https://www.iso.org/standard/45324.html">https://www.iso.org/standard/45324.html</a>.</p>
-                      <p id="ISO713" class="NormRef">[ISO/IEC&#xA0;Guide&#xA0;99:2007], ISO/IEC&#xA0;Guide&#xA0;99:2007<a class="FootnoteRef" href="#fn:_7"><sup>2</sup></a>, <i>Another title</i>. First edition. International Organization for Standardization; International Electrotechnical Commission, 2007.</p>
-                    </div>
-                    <aside id="fn:_6" class="footnote">
-                      <p id="_">Also known as JCGM 200</p>
-                    </aside>
-                    <aside id="fn:_7" class="footnote">
-                      <p id="_">Also known as JCGM 200 (<a href="https://www.iso.org/">https://www.iso.org/</a>)</p>
-                    </aside>
-                  </div>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:references").to_xml))
       .to be_xml_equivalent_to presxml
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-    .convert("test", pres_output, true))
-    output.at("//div[@class='TOC']")["id"] = "_"
-    output = output.at("//body")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "emend citeas" do

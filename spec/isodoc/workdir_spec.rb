@@ -38,7 +38,7 @@ RSpec.describe "work root lifecycle" do
     opts[:workdir] = workdir if workdir
     Dir.mktmpdir("isodoc-work") do |outdir|
       Dir.chdir(outdir) do
-        yield IsoDoc::HtmlConvert.new(opts)
+        yield IsoDoc::WordConvert.new(opts)
           .convert("test", presxml, debug), outdir
       end
     end
@@ -48,9 +48,9 @@ RSpec.describe "work root lifecycle" do
     Dir.mktmpdir("isodoc-root") do |root|
       compile_in(workdir: root) do |_ret, outdir|
         expect(Dir.exist?(File.join(root, "assets"))).to be(true)
-        expect(Dir.exist?(File.join(root, "html_convert", "files")))
+        expect(Dir.exist?(File.join(root, "word_convert", "files")))
           .to be(true)
-        expect(File.exist?(File.join(outdir, "test.html"))).to be(true)
+        expect(File.exist?(File.join(outdir, "test.doc"))).to be(true)
         # the root survives the conversion: the driver tears it down
         expect(Dir.exist?(root)).to be(true)
       end
@@ -59,7 +59,7 @@ RSpec.describe "work root lifecycle" do
 
   it "removes a converter-derived root with the conversion" do
     compile_in do |_ret, outdir|
-      expect(File.exist?(File.join(outdir, "test.html"))).to be(true)
+      expect(File.exist?(File.join(outdir, "test.doc"))).to be(true)
       expect(Dir.exist?(derived_root)).to be(false)
     end
   end

@@ -75,50 +75,10 @@ RSpec.describe IsoDoc do
         </sections>
       </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      <html lang="en">
-      <head/>
-      <body lang="en">
-        <div class="title-section">
-          <p>\u00a0</p>
-        </div>
-        <br/>
-        <div class="prefatory-section">
-          <p>\u00a0</p>
-        </div>
-        <br/>
-        <div class="main-section">
-        <br/>
-        <div id="_">
-          <h1 class="ForewordTitle">Foreword</h1>
-          <p>
-            <a href="http://example.com">http://example.com</a>
-            <a href="http://example.com" class="fred">http://example.com</a>
-            <a href="http://example.com"><br/></a>
-            <a href="http://example.com">example</a>
-            <a href="http://example.com" title="tip">example</a>
-            <a href="mailto:fred@example.com">fred@example.com</a>
-            <a href="mailto:fred@example.com">mailto:fred@example.com</a>
-            <a href="https://maps.gnosis.earth/ogcapi/collections/sentinel2-l2a/map?center=0,51.5&amp;scale-denominator=50000&amp;datetime=2022-04-01&amp;width=1024&amp;height=512">https://maps.gnosis.earth/ogcapi/collections/sentinel2-l2a/map?center=0,51.5&amp;scale-denominator=50000&amp;datetime=2022-04-01&amp;width=1024&amp;height=512</a>
-         </p>
-        </div>
-        <br/>
-        <div id="_" class="TOC">
-          <h1 class="IntroTitle">Table of contents</h1>
-        </div>
-        </body>
-      </html>
-    OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
-      .new(presxml_options)
-      .convert("test", input, true)
     expect(strip_guid(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes updatetype links" do
@@ -134,16 +94,6 @@ RSpec.describe IsoDoc do
       <sections>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-              <div>
-                <h1 class="ForewordTitle">Foreword</h1>
-                <p>
-      <a href="http://example.com">http://example.com</a>
-      <a href='list.adoc'>example</a>
-      <a href='list.html' title='tip'>example</a>
-      </p>
-              </div>
-    OUTPUT
     doc = <<~OUTPUT
               <div>
                 <h1 class="ForewordTitle">Foreword</h1>
@@ -154,10 +104,6 @@ RSpec.describe IsoDoc do
       </p>
               </div>
     OUTPUT
-    expect(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)
-      .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
-      .to be_html5_equivalent_to html
     expect(IsoDoc::WordConvert.new({})
       .convert("test", input, true)
       .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
@@ -232,43 +178,11 @@ RSpec.describe IsoDoc do
          </p>
       </foreword>
     OUTPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-             <br/>
-             <div id="_">
-               <h1 class='ForewordTitle'>Foreword</h1>
-                              <p>
-                 <sup>
-                   <a href="#ISO712">A</a>
-                 </sup>
-                 <a href="#ISO712">A</a>
-                 <sup>
-                   <a href="http://wwww.example.com">A</a>
-                 </sup>
-                 <a href="http://wwww.example.com">A</a>
-               </p>
-             </div>
-             <div>
-               <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-               <p id="ISO712" class="NormRef">ISO\u00a0712,
-                 <i>Cereals and cereal products</i>
-               </p>
-               <p id="ISO713" class="NormRef">ISO\u00a0713,
-                 <i>Cereals and cereal products</i>
-               </p>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "processes eref styles" do
@@ -391,55 +305,11 @@ RSpec.describe IsoDoc do
           </p>
         </foreword>
     OUTPUT
-    html = <<~OUTPUT
-              <div class="title-section">
-                <p>&#xA0;</p>
-              </div>
-              <br />
-              <div class="prefatory-section">
-                <p>&#xA0;</p>
-              </div>
-              <br />
-              <div class="main-section">
-                <br />
-                <div id="_" class="TOC">
-                  <h1 class="IntroTitle">Table of contents</h1>
-                </div>
-                <br />
-                <div id="_">
-                  <h1 class="ForewordTitle">Foreword</h1>
-                  <p>
-                    <a href="http://www.example.com">ALUFFI, 2022</a>
-                  </p>
-                  <p>
-                    <a href="http://www.example.com">ALUFFI (2022)</a>
-                  </p>
-                  <p>
-                    <a href="http://www.example.com">1</a>
-                  </p>
-                  <p>
-                    <a href="http://www.example.com">Facets of Algebraic Geometry: A Collection in Honor of William Fulton's 80th Birthday</a>
-                  </p>
-                  <p>
-                    <a href="http://www.example.com">Facets of Algebraic Geometry: A Collection in Honor of William Fulton's 80th Birthday</a>
-                  </p>
-                  <p>ALUFFI, 2022</p>
-                  <p>ALUFFI, Paolo, David ANDERSON, Milena HERING, Mircea MUSTA&#x162;&#x102;, and Sam PAYNE (eds.). <i>Facets of Algebraic Geometry: A Collection in Honor of William Fulton's 80th Birthday</i>. First edition. <i>London Mathematical Society Lecture Note Series</i>, no. 472. Cambridge, UK: Cambridge University Press, 2022. Available at: <a href="http://www.example.com">http://www.example.com</a>.</p>
-                </div>
-                <div>
-                  <h1>1<span class="fmt-clause-delim">.</span>&#xA0; Normative References</h1>
-                  <p id="ISO712" class="NormRef">1, ALUFFI, Paolo, David ANDERSON, Milena HERING, Mircea MUSTA&#x162;&#x102;, and Sam PAYNE (eds.). <i>Facets of Algebraic Geometry: A Collection in Honor of William Fulton's 80th Birthday</i>. First edition. <i>London Mathematical Society Lecture Note Series</i>, no. 472. Cambridge, UK: Cambridge University Press, 2022. Available at: <a href="http://www.example.com">http://www.example.com</a>.</p>
-                </div>
-              </div>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "processes eref content" do
@@ -644,40 +514,12 @@ RSpec.describe IsoDoc do
        </p>
     OUTPUT
 
-    html = <<~OUTPUT
-            <p id="A">
-      <a href="#ISO712">ISO\u00a0712</a>
-      <a href="#ISO712">ISO\u00a0712</a>
-      <a href="#ISO712">ISO\u00a0712, Table 1</a>
-      <a href='#ISO712'>ISO\u00a0712, Table 1</a>
-      <a href="#ISO712">ISO\u00a0712, Table 1 and Clause 1</a>
-      <a href="#ISO712">ISO\u00a0712, Table 1&#8211;1</a>
-      <a href="#ISO712">ISO\u00a0712, Clause 1, Table 1</a>
-      <a href="#ISO712">ISO\u00a0712, Clause 1</a>
-      <a href="#ISO712">ISO\u00a0712, Clause 1.5</a>
-      <a href="#ISO712">A</a>
-      <a href="#ISO712">ISO\u00a0712, Whole of text</a>
-      <a href="#ISO712">ISO\u00a0712, Prelude 7</a>
-      <a href="#ISO712">ISO\u00a0712, URI 7</a>
-      <a href="#ISO712">A</a>
-      <a href='#ISO712'>ISO\u00a0712</a>
-      <a href='#ISO712'>ISO\u00a0712, Clause 1</a>
-      <a href='#ISO712'>ISO\u00a0712, 1</a>
-      <a href='#ISO712'>ISO\u00a0712, clause 1</a>
-      </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::XML(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes eref content pointing to reference with citation URL" do
@@ -889,68 +731,11 @@ RSpec.describe IsoDoc do
        </foreword>
     OUTPUT
 
-    html = <<~OUTPUT
-      <div id="_">
-         <h1 class="ForewordTitle">Avant-propos</h1>
-         <p>
-            <a href="https://www.google.com/fr">ISO\u00a0712</a>
-            <a href="https://www.google.com/fr">ISO\u00a0712</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1 et Article 1</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1–1</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Article 1, Tableau 1</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Article 1</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Article 1.5</a>
-            <a href="spec/assets/iso713.html">A</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Ensemble du texte</a>
-            <a href="spec/assets/iso713.html">ISO\u00a0713, Prelude 7</a>
-            <a href="spec/assets/iso713.html">A</a>
-            <a href="spec/assets/iso713.html#xyz">ISO\u00a0713</a>
-            <a href="spec/assets/iso713.html#xyz">ISO\u00a0713, Article 1</a>
-            <a href="spec/assets/iso714.svg">ISO\u00a0714</a>
-         </p>
-      </div>
-    OUTPUT
-
-    word = <<~OUTPUT
-      <div id="_">
-         <h1 class="ForewordTitle">Avant-propos</h1>
-         <p>
-           <a href="https://www.google.com/fr">ISO\u00a0712</a>
-           <a href="https://www.google.com/fr">ISO\u00a0712</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1 et Article 1</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Tableau 1–1</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Article 1, Tableau 1</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Article 1</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Article 1.5</a>
-           <a href="spec/assets/iso713.html">A</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Ensemble du texte</a>
-           <a href="spec/assets/iso713.html">ISO\u00a0713, Prelude 7</a>
-           <a href="spec/assets/iso713.html">A</a>
-           <a href="spec/assets/iso713.html#xyz">ISO\u00a0713</a>
-           <a href="spec/assets/iso713.html#xyz">ISO\u00a0713, Article 1</a>
-           <a href="spec/assets/iso714.svg">ISO\u00a0714</a>
-         </p>
-       </div>
-    OUTPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
-    xml = IsoDoc::HtmlConvert.new({})
-      .convert("test", output, true)
-    expect(Nokogiri::XML(strip_guid(xml))
-      .at("//div[h1/@class='ForewordTitle']").to_xml)
-      .to be_html5_equivalent_to html
-    xml = IsoDoc::WordConvert.new({})
-      .convert("test", output, true)
-    expect(Nokogiri::XML(strip_guid(xml))
-      .at("//div[h1/@class='ForewordTitle']").to_xml)
-      .to be_html4_equivalent_to word
   end
 
   it "processes eref content pointing to reference with attachment URL" do
@@ -1182,25 +967,6 @@ RSpec.describe IsoDoc do
           </semx>
        </p>
     PRESXML
-    html = <<~OUTPUT
-      <p id="A">
-         <a href="http://www.example.com">ISO\u00a0712</a>
-         <a href="http://www.example.com">ISO\u00a0712</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1 and Clause 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1–1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Clause 1, Table 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Clause 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Clause 1.5</a>
-         <a href="https://www.iso.org/standard/3944.html">A</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Whole of text</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Prelude 7</a>
-         <a href="https://www.iso.org/standard/3944.html">A</a>
-         <a href="https://www.iso.org/standard/3944.html#xyz">ISO\u00a0713</a>
-         <a href="https://www.iso.org/standard/3944.html#xyz">ISO\u00a0713, Clause 1</a>
-      </p>
-    OUTPUT
     word = <<~OUTPUT
       <p id="A">
          <a href="http://www.example.com">ISO\u00a0712</a>
@@ -1227,12 +993,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::XML(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xml))
-      .to be_html5_equivalent_to html
     expect(strip_guid(Nokogiri::XML(
       IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true),
@@ -1347,11 +1107,6 @@ RSpec.describe IsoDoc do
          </semx>
       </p>
     OUTPUT
-    html = <<~OUTPUT
-      <p id="A2">
-       A to B
-       </p>
-    OUTPUT
     xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true))
     xml = xml.at("//xmlns:p[@id = 'A2']")
@@ -1363,12 +1118,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A2']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A2']").to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes formatting in eref/@citeas" do

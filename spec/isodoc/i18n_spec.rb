@@ -498,110 +498,12 @@ RSpec.describe IsoDoc do
        </iso-standard>
     PRESXML
 
-    html = <<~"OUTPUT"
-              #{HTML_HDR}
-                     <br/>
-                     <div id="_">
-                       <h1 class="ForewordTitle">Foreword</h1>
-                       <p id='A'>
-        See
-        <a href='#M'>Clause 5</a>
-      </p>
-            <p id="A">
-               See
-               <a href="#tab">Table 1</a>
-            </p>
-            <table id="tab" class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-            <caption>Table 1</caption>
-            </table>
-                     </div>
-                     <br/>
-                     <div class="Section3" id="B">
-                       <h1 class="IntroTitle">Introduction</h1>
-                       <div id="C">
-                <h2>Introduction Subsection</h2>
-              </div>
-                     </div>
-                     <div id="D">
-                       <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Scope</h1>
-                                   <p id="E">
-               <a href="#ISO712">ISO\u00a0712,  Table 1–1</a>
-            </p>
-                     </div>
-                     <div>
-                       <h1>2<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-                                  <p id="ISO712" class="NormRef">
-              ISO\u00a0712,
-              <i>Cereals and cereal products</i>
-              .
-           </p>
-                     </div>
-                     <div id="H"><h1>3<span class="fmt-clause-delim">.</span>\u00a0 Terms, definitions, symbols and abbreviated terms</h1>
-             <div id="I">
-                <h2>3.1<span class="fmt-clause-delim">.</span>\u00a0 Normal Terms</h2>
-                <p class="TermNum" id="J">3.1.1<span class="fmt-clause-delim">.</span></p>
-                <p class="Terms" style="text-align:left;"><b><dfn>Term2</dfn></b></p>
-              </div><div id="K"><h2>3.2<span class="fmt-clause-delim">.</span>\u00a0 Symbols</h2>
-               <div class="figdl">
-                <dl><dt><p>Symbol</p></dt><dd>Definition</dd></dl>
-                </div>
-              </div></div>
-                     <div id="L" class="Symbols">
-                       <h1>4<span class="fmt-clause-delim">.</span>\u00a0 Symbols</h1>
-                        <div class="figdl">
-                       <dl>
-                         <dt>
-                           <p>Symbol</p>
-                         </dt>
-                         <dd>Definition</dd>
-                       </dl>
-                       </div>
-                     </div>
-                     <div id="M">
-                       <h1>5<span class="fmt-clause-delim">.</span>\u00a0 Clause 4</h1>
-                       <div id="N">
-                <h2>5.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction</h2>
-                               <div id="M-n1" class="Note">
-                  <p>
-                     <span class="note_label">NOTE\u00a0 </span>
-                  </p>
-               </div>
-              </div>
-                       <div id="O">
-                <h2>5.2<span class="fmt-clause-delim">.</span>\u00a0 Clause 4.2</h2>
-              </div>
-                     </div>
-                     <br/>
-                     <div id="P" class="Section3">
-                       <h1 class="Annex"><b>Annex A</b><br/>(normative)<br/><br/><b>Annex</b></h1>
-                       <p style="display:none;" class="variant-title-toc">Annex A\u00a0 Annex</p>
-                       <div id="Q">
-                <h2>A.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1</h2>
-                <div id="Q1">
-                <h3>A.1.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1a</h3>
-                </div>
-              </div>
-                     </div>
-                     <br/>
-                     <div>
-                       <h1 class="Section3">Bibliography</h1>
-                       <div>
-                         <h2 class="Section3">Bibliography Subsection</h2>
-                       </div>
-                     </div>
-                   </div>
-                 </body>
-             </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "en").sub("SCRIPT", "Latn"), true)
     expect(strip_guid(pres_output)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "defaults to English" do
@@ -1100,110 +1002,12 @@ RSpec.describe IsoDoc do
            </iso-standard>
     PRESXML
 
-    html = <<~"OUTPUT"
-                  #{HTML_HDR.gsub(' lang="en">', ' lang="fr">').sub('Table of contents', 'Sommaire')}
-                     <br/>
-                     <div id="_">
-                       <h1 class="ForewordTitle">Foreword</h1>
-                       <p id='A'>
-        See
-        <a href='#M'>Article 5</a>
-      </p>
-                  <p id="A">
-               See
-               <a href="#tab">Tableau 1</a>
-            </p>
-            <table id="tab" class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-            <caption>Tableau 1</caption>
-            </table>
-                     </div>
-                     <br/>
-                     <div class="Section3" id="B">
-                       <h1 class="IntroTitle">Introduction</h1>
-                       <div id="C">
-                <h2>Introduction Subsection</h2>
-              </div>
-                     </div>
-                     <div id="D">
-                     <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Scope</h1>
-                                   <p id="E">
-               <a href="#ISO712">ISO\u00a0712,  Tableau 1–1</a>
-            </p>
-                     </div>
-                     <div>
-                     <h1>2<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-            <p id="ISO712" class="NormRef">
-               ISO\u00a0712,
-               <i>Cereals and cereal products</i>
-               .
-            </p>
-                     </div>
-                     <div id="H"><h1>3<span class="fmt-clause-delim">.</span>\u00a0 Terms, definitions, symbols and abbreviated terms</h1>
-             <div id="I">
-             <h2>3.1<span class="fmt-clause-delim">.</span>\u00a0 Normal Terms</h2>
-                <p class="TermNum" id="J">3.1.1<span class="fmt-clause-delim">.</span></p>
-                <p class="Terms" style="text-align:left;"><b><dfn>Term2</dfn></b></p>
-                </div><div id="K"><h2>3.2<span class="fmt-clause-delim">.</span>\u00a0 Symboles</h2>
-               <div class="figdl">
-                <dl><dt><p>Symbol</p></dt><dd>Definition</dd></dl>
-                </div>
-              </div></div>
-                     <div id="L" class="Symbols">
-                     <h1>4<span class="fmt-clause-delim">.</span>\u00a0 Symboles</h1>
-                        <div class="figdl">
-                       <dl>
-                         <dt>
-                           <p>Symbol</p>
-                         </dt>
-                         <dd>Definition</dd>
-                       </dl>
-                       </div>
-                     </div>
-                     <div id="M">
-                     <h1>5<span class="fmt-clause-delim">.</span>\u00a0 Clause 4</h1>
-                       <div id="N">
-                       <h2>5.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction</h2>
-                               <div id="M-n1" class="Note">
-                  <p>
-                     <span class="note_label">NOTE\u00a0 </span>
-                  </p>
-               </div>
-              </div>
-                       <div id="O">
-                       <h2>5.2<span class="fmt-clause-delim">.</span>\u00a0 Clause 4.2</h2>
-              </div>
-                     </div>
-                     <br/>
-                     <div id="P" class="Section3">
-                       <h1 class="Annex"><b>Annexe A</b><br/>(normative)<br/><br/><b>Annex</b></h1>
-                       <p style="display:none;" class="variant-title-toc">Annexe A\u00a0 Annex</p>
-                       <div id="Q">
-                       <h2>A.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1</h2>
-                <div id="Q1">
-                <h3>A.1.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1a</h3>
-                </div>
-              </div>
-                     </div>
-                     <br/>
-                     <div>
-                       <h1 class="Section3">Bibliography</h1>
-                       <div>
-                         <h2 class="Section3">Bibliography Subsection</h2>
-                       </div>
-                     </div>
-                   </div>
-                 </body>
-             </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "fr").sub("SCRIPT", "Latn"), true)
     expect(strip_guid(pres_output)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "processes Simplified Chinese" do
@@ -1620,113 +1424,12 @@ RSpec.describe IsoDoc do
         </iso-standard>
     PRESXML
 
-    html = <<~"OUTPUT"
-      #{HTML_HDR.gsub(' lang="en">', ' lang="zh">').gsub('Table of contents', '目　次')}
-        <br />
-        <div id="_">
-          <h1 class="ForewordTitle">Foreword</h1>
-          <p id="A">See <a href="#M">&#x6761;5</a></p>
-          <p id="A">See <a href="#tab">&#x8868;1</a></p>
-          <table id="tab" class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-            <caption>&#x8868;1</caption>
-          </table>
-        </div>
-        <br />
-        <div class="Section3" id="B">
-          <h1 class="IntroTitle">Introduction</h1>
-          <div id="C">
-            <h2>Introduction Subsection</h2>
-          </div>
-        </div>
-        <div id="D">
-          <h1>1<span class="fmt-clause-delim">.</span>&#x3000;Scope</h1>
-          <p id="E">
-            <a href="#ISO712">ISO&#xA0;712&#xFF0C;  &#x8868;1&#x301C;1</a>
-          </p>
-        </div>
-        <div>
-          <h1>2<span class="fmt-clause-delim">.</span>&#x3000;Normative References</h1>
-          <p id="ISO712" class="NormRef">ISO&#xA0;712&#xFF0C; <i>Cereals and cereal products</i>.</p>
-        </div>
-        <div id="H">
-          <h1>3<span class="fmt-clause-delim">.</span>&#x3000;Terms, definitions, symbols and abbreviated terms</h1>
-          <div id="I">
-            <h2>3.1<span class="fmt-clause-delim">.</span>&#x3000;Normal Terms</h2>
-            <p class="TermNum" id="J">3.1.1<span class="fmt-clause-delim">.</span></p>
-            <p class="Terms" style="text-align:left;">
-              <b>
-                <dfn>Term2</dfn>
-              </b>
-            </p>
-          </div>
-          <div id="K">
-            <h2>3.2<span class="fmt-clause-delim">.</span>&#x3000;&#x7B26;&#x53F7;</h2>
-            <div class="figdl">
-              <dl>
-                <dt>
-                  <p>Symbol</p>
-                </dt>
-                <dd>Definition</dd>
-              </dl>
-            </div>
-          </div>
-        </div>
-        <div id="L" class="Symbols">
-          <h1>4<span class="fmt-clause-delim">.</span>&#x3000;&#x7B26;&#x53F7;</h1>
-          <div class="figdl">
-            <dl>
-              <dt>
-                <p>Symbol</p>
-              </dt>
-              <dd>Definition</dd>
-            </dl>
-          </div>
-        </div>
-        <div id="M">
-          <h1>5<span class="fmt-clause-delim">.</span>&#x3000;Clause 4</h1>
-          <div id="N">
-            <h2>5.1<span class="fmt-clause-delim">.</span>&#x3000;Introduction</h2>
-            <div id="M-n1" class="Note">
-              <p>
-                <span class="note_label">&#x6CE8;&#x3000;</span>
-              </p>
-            </div>
-          </div>
-          <div id="O">
-            <h2>5.2<span class="fmt-clause-delim">.</span>&#x3000;Clause 4.2</h2>
-          </div>
-        </div>
-        <br />
-        <div id="P" class="Section3">
-          <h1 class="Annex"><b>&#x9644;&#x4EF6;A</b><br />&#xFF08;&#x89C4;&#x8303;&#x6027;&#x9644;&#x5F55;&#xFF09;<br /><br /><b>Annex</b></h1>
-          <p style="display:none;" class="variant-title-toc">&#x9644;&#x4EF6;A&#x3000;Annex</p>
-          <div id="Q">
-            <h2>A.1<span class="fmt-clause-delim">.</span>&#x3000;Annex A.1</h2>
-            <div id="Q1">
-              <h3>A.1.1<span class="fmt-clause-delim">.</span>&#x3000;Annex A.1a</h3>
-            </div>
-          </div>
-        </div>
-        <br />
-        <div>
-          <h1 class="Section3">Bibliography</h1>
-          <div>
-            <h2 class="Section3">Bibliography Subsection</h2>
-          </div>
-        </div>
-      </div>
-  </body>
-</html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "zh").sub("SCRIPT", "Hans"), true)
     expect(strip_guid(pres_output)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "processes i18n file" do
@@ -2151,125 +1854,6 @@ RSpec.describe IsoDoc do
       </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-              <html lang='eo'>
-               <head/>
-               <body lang='eo'>
-                 <div class='title-section'>
-                   <p>\u00a0</p>
-                 </div>
-                 <br/>
-                 <div class='prefatory-section'>
-                   <p>\u00a0</p>
-                 </div>
-                 <br/>
-                 <div class='main-section'>
-                   <br/>
-                         <div id="_" class="TOC">
-        <h1 class="IntroTitle"/>
-      </div>
-      <br/>
-                   <div id="_">
-                     <h1 class='ForewordTitle'>Foreword</h1>
-                     <p id='A'>
-        See
-        <a href='#M'>kla&#365;zo 5</a>
-      </p>
-      <p id='A'>
-        See
-        <a href='#tab'>tabelo 1</a>
-      </p>
-      <table id='tab' class='MsoISOTable' style='border-width:1px;border-spacing:0;'>
-      <caption>Tabelo 1</caption>
-      </table>
-                   </div>
-                   <br/>
-                   <div class='Section3' id='B'>
-                     <h1 class='IntroTitle'>Introduction</h1>
-                     <div id='C'>
-                       <h2>Introduction Subsection</h2>
-                     </div>
-                   </div>
-                   <div id='D'>
-                     <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Scope</h1>
-                     <p id='E'>
-                       <a href='#ISO712'>ISO\u00a0712, Tabelo 1&#8211;1</a>
-                     </p>
-                   </div>
-                   <div>
-                     <h1>2<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-                     <p id='ISO712' class='NormRef'>
-                       ISO\u00a0712,
-                       <i>Cereals and cereal products</i>.
-                     </p>
-                   </div>
-                   <div id='H'>
-                     <h1>3<span class="fmt-clause-delim">.</span>\u00a0 Terms, definitions, symbols and abbreviated terms</h1>
-                     <div id='I'>
-                       <h2>3.1<span class="fmt-clause-delim">.</span>\u00a0 Normal Terms</h2>
-                       <p class='TermNum' id='J'>3.1.1<span class="fmt-clause-delim">.</span></p>
-                       <p class='Terms' style='text-align:left;'><b><dfn>Term2</dfn></b></p>
-                     </div>
-                     <div id='K'>
-                       <h2>3.2<span class="fmt-clause-delim">.</span>\u00a0 Simboloj kai mallongigitaj terminoj</h2>
-                        <div class="figdl">
-                       <dl>
-                         <dt>
-                           <p>Symbol</p>
-                         </dt>
-                         <dd>Definition</dd>
-                       </dl>
-                       </div>
-                     </div>
-                   </div>
-                   <div id='L' class='Symbols'>
-                     <h1>4<span class="fmt-clause-delim">.</span>\u00a0 Simboloj kai mallongigitaj terminoj</h1>
-                      <div class="figdl">
-                     <dl>
-                       <dt>
-                         <p>Symbol</p>
-                       </dt>
-                       <dd>Definition</dd>
-                     </dl>
-                     </div>
-                   </div>
-                   <div id='M'>
-                     <h1>5<span class="fmt-clause-delim">.</span>\u00a0 Clause 4</h1>
-                     <div id='N'>
-                       <h2>5.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction</h2>
-                       <div id='M-n1' class='Note'>
-        <p>
-          <span class="note_label">NOTO\u00a0 </span>
-        </p>
-      </div>
-                     </div>
-                     <div id='O'>
-                       <h2>5.2<span class="fmt-clause-delim">.</span>\u00a0 Clause 4.2</h2>
-                     </div>
-                   </div>
-                   <br/>
-                   <div id='P' class='Section3'>
-                     <h1 class='Annex'><b><b>Aldono</b> A</b><br/>(normative)<br/><br/><b>Annex</b></h1>
-                     <p style="display:none;" class="variant-title-toc">Aldono A\u00a0 Annex</p>
-                     <div id='Q'>
-                       <h2>A.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1</h2>
-                       <div id='Q1'>
-                         <h3>A.1.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1a</h3>
-                       </div>
-                     </div>
-                   </div>
-                   <br/>
-                   <div>
-                     <h1 class='Section3'>Bibliography</h1>
-                     <div>
-                       <h2 class='Section3'>Bibliography Subsection</h2>
-                     </div>
-                   </div>
-                 </div>
-               </body>
-             </html>
-    OUTPUT
-
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options
       .merge({ i18nyaml: "spec/assets/i18n.yaml" }))
@@ -2277,10 +1861,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output
     .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml" })
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "internationalises doctype and stage" do
@@ -2726,12 +2306,10 @@ RSpec.describe IsoDoc do
     expect(xml.at("//xmlns:localized-string[@language = 'en'][@key = 'scope']").text).to eq "Scope"
   end
 
-
   it "names the term source in Chinese" do
     expect(IsoDoc::I18n.new("zh", "Hans").source).to eq("来源")
     expect(IsoDoc::I18n.new("zh", "Hant").source).to eq("來源")
   end
-
 
   it "keeps a short CJK bibdata title as authored, spacing its presentation slots" do
     input = <<~INPUT

@@ -1,4 +1,5 @@
 require_relative "html_function/html"
+require_relative "html_function/postprocess"
 
 module IsoDoc
   class PdfConvert < ::IsoDoc::Convert
