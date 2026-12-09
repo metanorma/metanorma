@@ -62,10 +62,20 @@ module Metanorma
             elsif Graph::CONTAINERS.include?(name)
               walk(child, owner)
             else
-              id = val(child, :id)
-              add(owner, id) if owner && !id.to_s.empty?
-              walk(child, owner)
+              add(owner, val(child, :id)) if owner && !val(child, :id).to_s.empty?
+              walk_content(child, owner)
             end
+          end
+        end
+
+        # Inside an element that is not a section nothing is a page of its
+        # own (the graph never looks there), so ownership stays put.
+        def walk_content(model, owner)
+          ModelTree.children(model).each do |name, child|
+            next if Graph::SECTIONS.include?(name) || Graph::CONTAINERS.include?(name)
+
+            add(owner, val(child, :id)) if owner && !val(child, :id).to_s.empty?
+            walk_content(child, owner)
           end
         end
 
