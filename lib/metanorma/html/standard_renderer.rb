@@ -835,7 +835,15 @@ module Metanorma
           # semantic [SOURCE: …] line would be a duplicate the native
           # titlepage never emits.
           unless fmt_definition_carries_source?(term)
-            term.source&.each { |src| parts << (render_term_source(src) || "") }
+            # isodoc joins the sources of one term into a single
+            # "[SOURCE: A; B]" line.
+            sources = Array(term.source).filter_map do |src|
+              term_source_content(src)
+            end
+            unless sources.empty?
+              parts << render_liquid("_term_source.html.liquid",
+                                     { "content" => sources.join("; ") })
+            end
             safe_attr(term, :termsource)&.each do |source|
               parts << (render_term_source_element(source) || "")
             end
@@ -1039,6 +1047,14 @@ module Metanorma
       end
 
       def render_term_source(source, **_opts)
+        content = term_source_content(source)
+        return nil unless content
+
+        render_liquid("_term_source.html.liquid", { "content" => content })
+      end
+
+      # The text of one term source, without the "[SOURCE: ]" wrapper.
+      def term_source_content(source)
         return nil unless source
 
         parts = []
@@ -1080,9 +1096,7 @@ module Metanorma
           parts << (render_mixed_inline(source) || "")
         end
 
-        render_liquid("_term_source.html.liquid", {
-                        "content" => parts.join,
-                      })
+        parts.join
       end
 
       def render_term_source_element(element)
