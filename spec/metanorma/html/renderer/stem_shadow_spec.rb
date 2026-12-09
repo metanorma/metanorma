@@ -43,6 +43,22 @@ RSpec.describe "HTML renderer stem and fmt-stem pairs" do
     expect(count(html, "AA")).to eq(1)
   end
 
+  it "keeps the semantic stem when the matching MathML is empty" do
+    html = render("#{stem('a', 'AA')}" \
+                  '<fmt-stem type="MathML"><semx element="stem" source="a">' \
+                  '<math xmlns="http://www.w3.org/1998/Math/MathML"/></semx></fmt-stem>')
+    expect(count(html, "AA")).to eq(1)
+  end
+
+  it "uses populated asciimath when the matching MathML is empty" do
+    html = render("#{stem('a', 'AA')}" \
+                  '<fmt-stem type="MathML"><semx element="stem" source="a">' \
+                  '<math xmlns="http://www.w3.org/1998/Math/MathML"/>' \
+                  "<asciimath>x^2</asciimath></semx></fmt-stem>")
+    expect(html).to include("x^2")
+    expect(count(html, "AA")).to eq(0)
+  end
+
   it "keeps the semantic stem when the matching asciimath is empty" do
     html = render("#{stem('a', 'AA')}" \
                   '<fmt-stem type="MathML"><semx element="stem" source="a">' \
@@ -53,6 +69,16 @@ RSpec.describe "HTML renderer stem and fmt-stem pairs" do
   it "keeps the semantic stem when the formatted one is empty" do
     html = render("#{stem('a', 'AA')}<fmt-stem type=\"MathML\"/>")
     expect(count(html, "AA")).to eq(1)
+  end
+
+  it "keeps a stem with an empty MathML replacement inside a table cell" do
+    table = Metanorma::Document::Components::Tables::TableBlock.from_xml(
+      "<table><tbody><tr><td>#{stem('a', 'AA')}" \
+      '<fmt-stem type="MathML"><semx element="stem" source="a">' \
+      '<math xmlns="http://www.w3.org/1998/Math/MathML"/></semx></fmt-stem>' \
+      "</td></tr></tbody></table>",
+    )
+    expect(count(renderer.render_table(table), "AA")).to eq(1)
   end
 
   it "applies the same rule inside a table cell" do
