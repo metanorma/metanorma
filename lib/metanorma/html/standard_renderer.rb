@@ -760,7 +760,14 @@ module Metanorma
           end
         else
           fmt_list.each do |element|
-            element.p&.each { |para| parts << (render_paragraph(para) || "") }
+            paragraphs = Array(element.p)
+            paragraphs.each { |para| parts << (render_paragraph(para) || "") }
+            next unless paragraphs.empty?
+
+            inline = Array(safe_attr(element, :semx)).map do |semx|
+              render_inline_element(semx) || ""
+            end.join
+            parts << "<p>#{inline}</p>" unless inline.empty?
           end
         end
         parts.join
@@ -781,7 +788,7 @@ module Metanorma
       end
 
       def render_term_definitions(term, fmt_definition)
-        return render_ordered_content(fmt_definition) || "" if fmt_definition
+        return render_fmt_definition(fmt_definition) if fmt_definition
 
         parts = []
         safe_attr(term, :p)&.each do |para|
@@ -793,6 +800,18 @@ module Metanorma
         parts.join
       end
 
+      # <fmt-definition> is either a standoc ordered element (children walk
+      # in document order) or the generic element whose <semx> wrappers hold
+      # the block content; both must reach the page.
+      def render_fmt_definition(fmt_definition)
+        ordered = render_ordered_content(fmt_definition).to_s
+        return ordered unless ordered.empty?
+
+        Array(safe_attr(fmt_definition, :semx)).map do |semx|
+          render_fmt_definition_semx(semx)
+        end.join
+      end
+
       # The <semx> wrapper inside <fmt-definition> carries the definition's
       # block content one level down (standoc FmtDefinitionSemx); render
       # its children in document order.
@@ -801,20 +820,33 @@ module Metanorma
         walk_ordered(semx) do |type, obj|
           next unless type == :element
 
-          parts << case obj
-                   when Metanorma::Document::Components::Paragraphs::ParagraphBlock
-                     render_paragraph(obj)
-                   when Metanorma::Standoc::Document::Terms::TermNote
-                     render_term_note(obj)
-                   when Metanorma::Document::Components::Lists::DefinitionList
-                     render_definition_list(obj)
-                   when Metanorma::Document::Components::Lists::OrderedList
-                     render_ordered_list(obj)
-                   when Metanorma::Document::Components::Lists::UnorderedList
-                     render_unordered_list(obj)
-                   end
+          parts << render_fmt_definition_child(obj)
+        end
+        # Without retained element order (walk_ordered yields nothing),
+        # fall back to the typed collections in a fixed block order.
+        if parts.compact.empty?
+          %i[p termnote dl ol ul].each do |attr|
+            Array(safe_attr(semx, attr)).each do |obj|
+              parts << render_fmt_definition_child(obj)
+            end
+          end
         end
         parts.compact.join
+      end
+
+      def render_fmt_definition_child(obj)
+        case obj
+        when Metanorma::Document::Components::Paragraphs::ParagraphBlock
+          render_paragraph(obj)
+        when Metanorma::Standoc::Document::Terms::TermNote
+          render_term_note(obj)
+        when Metanorma::Document::Components::Lists::DefinitionList
+          render_definition_list(obj)
+        when Metanorma::Document::Components::Lists::OrderedList
+          render_ordered_list(obj)
+        when Metanorma::Document::Components::Lists::UnorderedList
+          render_unordered_list(obj)
+        end
       end
 
       def render_term_note_parts(term)
@@ -1072,7 +1104,8 @@ module Metanorma
 
       def render_term_example(example)
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
-        label = extract_block_label(example, "EXAMPLE")
+        label = fmt_name_text(example) ||
+          extract_block_label(example, "EXAMPLE")
         parts = []
         ex_content_parts = []
         example.p&.each do |para|
@@ -1518,6 +1551,11 @@ module Metanorma
       end
 
       def extract_termnote_label(note)
+        localized = fmt_name_text(note)
+        if localized
+          return localized.end_with?(":") ? localized.delete_suffix(":").rstrip : localized
+        end
+
         names = safe_attr(note, :name)
         if names && !names.empty?
           name = names.is_a?(Array) ? names.first : names
