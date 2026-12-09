@@ -28,7 +28,7 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "base64"
   spec.add_runtime_dependency "concurrent-ruby"
   spec.add_runtime_dependency "csv"
-  spec.add_runtime_dependency "fontist", "~> 3.0", ">= 3.0.32"
+  spec.add_runtime_dependency "fontist", "~> 3.0", ">= 3.0.48"
   spec.add_runtime_dependency "htmlentities"
   spec.add_runtime_dependency "isodoc", "~> 3.7.36"
   spec.add_runtime_dependency "leptris", "~> 1.9"
