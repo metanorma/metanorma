@@ -200,7 +200,7 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to output
 
     output = <<~OUTPUT
-      <clause id="widgets1" inline-header="true">
+      <clause id="widgets1">
           <fmt-title id="_" depth="2">
              <span class="fmt-caption-label">
                 <semx element="autonum" source="widgets">3</semx>
