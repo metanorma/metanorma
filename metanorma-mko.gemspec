@@ -20,7 +20,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb"] + %w[README.adoc LICENSE]
   spec.require_paths = ["lib"]
 
-  spec.add_runtime_dependency "lutaml-model", "~> 0.8", ">= 0.8.22"
+  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "rubyzip", "~> 3.7"
   # The model side (projection walk, collection orchestration, export)
