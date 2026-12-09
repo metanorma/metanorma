@@ -7,9 +7,13 @@ git_source(:github) { |repo| "https://github.com/#{repo}" }
 gemspec
 
 gem "gem-release"
-# top-level, not the gemspec development group: the release job installs
-# without development/test, and bundle exec rake release needs rake
-gem "rake"
+gem "metanorma-document", "~> 0.5.11"
+gem "metanorma-standoc", "~> 3.5.26"
+gem "rake", "~> 13.0"
+gem "rspec", "~> 3.6"
+gem "rubocop", "~> 1"
+gem "rubocop-performance"
+gem "simplecov", "~> 0.15"
 
 group :development, :test do
   gem "rubocop-rake"

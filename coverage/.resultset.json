@@ -1,7 +1,7 @@
 {
   "RSpec": {
     "coverage": {
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma-core.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma-core.rb": {
         "lines": [
           null,
           null,
@@ -24,7 +24,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/config/config.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/config/config.rb": {
         "lines": [
           1,
           null,
@@ -75,7 +75,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/util/util.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/util/util.rb": {
         "lines": [
           1,
           null,
@@ -161,7 +161,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/input.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/input.rb": {
         "lines": [
           1,
           1,
@@ -172,7 +172,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/input/base.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/input/base.rb": {
         "lines": [
           1,
           1,
@@ -193,7 +193,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/input/asciidoc.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/input/asciidoc.rb": {
         "lines": [
           1,
           1,
@@ -414,7 +414,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/processor/processor.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/processor/processor.rb": {
         "lines": [
           null,
           null,
@@ -653,7 +653,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/registry/registry.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/registry/registry.rb": {
         "lines": [
           null,
           null,
@@ -841,12 +841,12 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/asciidoctor_extensions.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/asciidoctor_extensions.rb": {
         "lines": [
           1
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/asciidoctor_extensions/glob_include_processor.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/asciidoctor_extensions/glob_include_processor.rb": {
         "lines": [
           1,
           null,
@@ -898,7 +898,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/flavor.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/flavor.rb": {
         "lines": [
           null,
           null,
@@ -1045,7 +1045,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/flavor_registry.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/flavor_registry.rb": {
         "lines": [
           null,
           null,
@@ -1168,7 +1168,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/flavors.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/flavors.rb": {
         "lines": [
           null,
           null,
@@ -1257,7 +1257,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/flavor_loader.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/flavor_loader.rb": {
         "lines": [
           null,
           null,
@@ -1388,7 +1388,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/isodoc.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/isodoc.rb": {
         "lines": [
           null,
           null,
@@ -1539,7 +1539,7 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/boilerplate.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/boilerplate.rb": {
         "lines": [
           null,
           null,
@@ -1821,12 +1821,12 @@
           null
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/processor.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/processor.rb": {
         "lines": [
           1
         ]
       },
-      "/Users/hassan/metanorma/.lanes/metanorma-core/fix-base-rubocop/lib/metanorma/core/document_html_converter.rb": {
+      "/Users/hassan/metanorma/.lanes/metanorma-core/459-02-metanorma-core-move-development-dependen/lib/metanorma/core/document_html_converter.rb": {
         "lines": [
           null,
           null,
@@ -1915,6 +1915,6 @@
         ]
       }
     },
-    "timestamp": 1796780123
+    "timestamp": 1796802464
   }
 }
