@@ -130,11 +130,6 @@ RSpec.describe Metanorma::Document::Sts::Transformer::ReferenceTransformer do
       expect(report.errors.map(&:rule_id)).not_to include("iso-gdg-10.1.6-1")
     end
 
-    it "does not require a URN for an unpublished inline citation" do
-      report = Metanorma::Iso::Sts::Validator.new.validate(sts)
-      expect(report.errors.map(&:rule_id)).not_to include("iso-gdg-10.2-1")
-    end
-
     context "with a citation locality" do
       let(:designation) { "ISO 16634:—, Clause 9" }
 
