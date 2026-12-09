@@ -38,17 +38,23 @@ module IsoDoc
     end
 
     def clause1(elem)
-      !elem.at(ns("./title")) &&
-        !%w(sections preface bibliography).include?(elem.parent.name) and
-        elem["inline-header"] = "true"
       level, is_unnumbered, lbl = clause1_prep(elem)
       if is_unnumbered || !lbl
         prefix_name(elem, {}, nil, "title")
       else
+        mark_untitled_inline_header(elem)
         prefix_name(elem, { caption: "<tab/>" }, "#{lbl}#{clausedelim}",
                     "title")
       end
       t = elem.at(ns("./fmt-title")) and t["depth"] = level
+    end
+
+    def mark_untitled_inline_header(elem)
+      return unless elem.name == "clause" && !elem["inline-header"] &&
+        !elem.at(ns("./title")) &&
+        !%w(sections preface bibliography).include?(elem.parent.name)
+
+      elem["inline-header"] = "true"
     end
 
     def clause1_prep(elem)
