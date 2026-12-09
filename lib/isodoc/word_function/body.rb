@@ -74,7 +74,11 @@ module IsoDoc
           return "h#{node['depth']}"
         end
 
-        n = node["class"] and return n
+        n = para_type_class(node) || node["class"] and return n
+        nil
+      end
+
+      def para_type_class(_node)
         nil
       end
 
