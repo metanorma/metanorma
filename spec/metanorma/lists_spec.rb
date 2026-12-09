@@ -406,4 +406,41 @@ RSpec.describe Metanorma::Standoc do
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to output
   end
+
+  it "passes the boxed ordered list style through as type=boxed" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+      [boxed]
+      . List 1
+      . List 2
+    INPUT
+    output = <<~OUTPUT
+      #{BLANK_HDR}
+      <sections>
+        <ol id="_" type="boxed">
+          <li>
+            <p id="_">List 1</p>
+          </li>
+          <li>
+            <p id="_">List 2</p>
+          </li>
+        </ol>
+      </sections>
+      </metanorma>
+    OUTPUT
+    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+      .to be_xml_equivalent_to output
+  end
+
+  it "raises no validation warning for the boxed ordered list style" do
+    FileUtils.rm_f("test.err.html")
+    Asciidoctor.convert(<<~INPUT, *OPTIONS)
+      #{ASCIIDOC_BLANK_HDR}
+      [boxed]
+      . List 1
+      . List 2
+    INPUT
+    expect(File.exist?("test.err.html") ? File.read("test.err.html") : "")
+      .not_to include "boxed"
+  end
 end
