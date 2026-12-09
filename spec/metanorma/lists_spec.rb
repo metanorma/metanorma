@@ -432,15 +432,43 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
-  it "raises no validation warning for the boxed ordered list style" do
-    FileUtils.rm_f("test.err.html")
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
-      #{ASCIIDOC_BLANK_HDR}
+  it "records the boxed ordered list style as explicit-type before cleanup" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR.sub(':novalid:', ":novalid:\n:nocleanup:")}
       [boxed]
       . List 1
       . List 2
     INPUT
-    expect(File.exist?("test.err.html") ? File.read("test.err.html") : "")
-      .not_to include "boxed"
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml.remove_namespaces!
+    expect(xml.at("//ol").attributes.transform_values(&:value))
+      .to include("type" => "boxed", "explicit-type" => "boxed")
+  end
+
+  it "validates the boxed ordered list style against the grammar" do
+    dir = Dir.mktmpdir
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :output_dir: #{dir}
+      :nodoc:
+      :no-isobib:
+      :docnumber: 1000
+      :copyright-year: 2026
+      :publisher: Ribose
+
+      == Clause 1
+
+      [boxed]
+      . List 1
+      . List 2
+    INPUT
+    # "Syntax Valid!" is only emitted when schema validation ran and
+    # found no errors
+    expect { Asciidoctor.convert(input, *OPTIONS) }
+      .to output(/Syntax Valid!/).to_stderr
+  ensure
+    FileUtils.remove_entry(dir) if dir
   end
 end
