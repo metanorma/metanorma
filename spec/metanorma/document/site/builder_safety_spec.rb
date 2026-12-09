@@ -66,6 +66,69 @@ RSpec.describe "building a site from a folder of presentation XML" do
     expect(Dir.glob("**/victim.svg", base: deep).size).to eq(1)
   end
 
+  def figure(src) = %(<figure id="f#{src.hash.abs}"><image src="#{src}" mimetype="image/svg+xml"/></figure>)
+
+  def decoded_file(base, url)
+    path = url.split("#").first.split("/").map { |p| URI.decode_www_form_component(p.gsub("+", "%2B")) }.join("/")
+    File.expand_path(path, base)
+  end
+
+  it "builds with a relative output folder and links the copied image" do
+    write("doc/images/pic.svg", "<svg><!-- rel --></svg>")
+    write("doc/m.xml", doc(%(<sections><clause id="c"><title>T</title>#{figure('images/pic.svg')}</clause></sections>)))
+    input = collection("kites" => "doc/m.xml")
+    Dir.chdir(root) do
+      options = Metanorma::Document::CLI::ToSiteOptions.new(input: input, output: "rel-out")
+      report = Metanorma::Document::Site::CollectionLoader.build(options)
+      expect(report.missing_assets).to be_empty
+      page = File.read("rel-out/kites/clauses/1.html")
+      src = page[/<img src="([^"]+)"/, 1]
+      expect(File).to exist(decoded_file(File.dirname("rel-out/kites/clauses/1.html"), src))
+    end
+  end
+
+  it "gives different images different destinations, whatever their folder or spelling" do
+    write("a/one/logo.svg", "<svg><!-- one --></svg>")
+    write("a/two/logo.svg", "<svg><!-- two --></svg>")
+    write("a/logo.svg", "<svg><!-- parent --></svg>")
+    write("a/doc/_up/logo.svg", "<svg><!-- literal up --></svg>")
+    write("a/doc/m.xml", doc(%(<sections><clause id="c"><title>T</title>#{figure('_up/logo.svg')}#{figure('../logo.svg')}#{figure('../one/logo.svg')}#{figure('../two/logo.svg')}#{figure('../logo.svg')}</clause></sections>)))
+    report = build(collection("kites" => "a/doc/m.xml"))
+    expect(report.missing_assets).to be_empty
+    page = File.read(File.join(out, "kites/clauses/1.html"))
+    srcs = page.scan(/<img src="([^"]+)"/).flatten
+    expect(srcs.size).to eq(5)
+    expect(srcs.uniq.size).to eq(4) # the repeated ../logo.svg is one file
+    contents = srcs.map { |src| File.read(decoded_file(File.join(out, "kites/clauses"), src)) }
+    expect(contents[0]).to include("literal up")
+    expect(contents[1]).to include("parent")
+    expect(contents[2]).to include("one")
+    expect(contents[3]).to include("two")
+    expect(contents[4]).to include("parent")
+    expect(Dir.glob("**/*", base: root).select { |f| f.end_with?(".svg") && !f.start_with?("a/", "out/") }).to be_empty
+  end
+
+  it "writes index links and image URLs that decode to the files on disk" do
+    names = ["plot#1.svg", "100%.svg", "q?x.svg", "caf\u00e9.svg", "a b.svg"]
+    names.each { |n| write("m/images/#{n}", "<svg/>") }
+    write("m/m.xml", doc(%(<sections><clause id="c"><title>T</title>#{names.map { |n| figure("images/#{n}") }.join}</clause></sections>)))
+    write("n.xml", doc(clause("c")))
+    keys = ["a+b", "100%", "caf\u00e9", "."]
+    input = collection(keys[0] => "m/m.xml", keys[1] => "n.xml", keys[2] => "n.xml", keys[3] => "n.xml")
+    report = build(input)
+    expect(report.missing_assets).to be_empty
+    index = File.read(File.join(out, "index.html"))
+    index.scan(/<a href="([^"]+)"/).flatten.each do |href|
+      expect(File).to exist(decoded_file(out, CGI.unescapeHTML(href))), href
+    end
+    page_file = "a%2Bb/clauses/1.html"
+    srcs = File.read(File.join(out, page_file)).scan(/<img src="([^"]+)"/).flatten
+    expect(srcs.size).to eq(names.size)
+    srcs.each do |src|
+      expect(File).to exist(decoded_file(File.join(out, File.dirname(page_file)), CGI.unescapeHTML(src))), src
+    end
+  end
+
   it "keeps pages of a document keyed .. or . inside the output folder" do
     write("a.xml", doc(clause("c")))
     write("b.xml", doc(clause("c")))

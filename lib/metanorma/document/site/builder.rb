@@ -4,6 +4,7 @@ require "fileutils"
 require "json"
 require "pathname"
 require_relative "graph"
+require_relative "asset_paths"
 require_relative "link_resolver"
 
 module Metanorma
@@ -48,9 +49,12 @@ module Metanorma
           @addresses = @resolver.addresses
           @roots = @graph.roots.to_h { |root| [root.document_key, root] }
           @missing_assets = []
+          @assets = AssetPaths.new
+          @copied = {}
         end
 
         def build(out_dir)
+          out_dir = File.expand_path(out_dir)
           FileUtils.mkdir_p(out_dir)
           pages = [*@graph.roots, *@graph.nodes]
           pages.each { |node| write_page(out_dir, node) }
@@ -82,7 +86,7 @@ module Metanorma
 
         def write_index(out_dir)
           documents = @graph.roots.map do |root|
-            { "href" => @addresses.file(root), "title" => document_title(root) }
+            { "href" => @addresses.url(@addresses.file(root)), "title" => document_title(root) }
           end
           renderer = Html::BaseRenderer.new
           File.write(File.join(out_dir, "index.html"),
@@ -125,27 +129,23 @@ module Metanorma
           return if source.empty? || source.match?(LinkResolver::EXTERNAL)
 
           from = File.expand_path(source, @directories.fetch(node.document_key, "."))
-          target = asset_target(out_dir, node.document_key, source)
-          unless File.file?(from) && target
+          unless File.file?(from)
             @missing_assets << { document: node.document_key, source: source }
             return
           end
 
-          FileUtils.mkdir_p(File.dirname(target))
-          FileUtils.cp(from, target)
-          image.source = Pathname.new(target).relative_path_from(
-            Pathname.new(File.join(out_dir, @addresses.file(node))).dirname,
-          ).to_s
+          folder = @addresses.document_segment(@roots.fetch(node.document_key))
+          file = @assets.destination(folder, from, source)
+          copy_asset(from, File.join(out_dir, file))
+          image.source = @addresses.url_between(@addresses.file(node), file)
         end
 
-        # Where an image is copied: under the document's folder, with every
-        # ".." of its source written as "_up", so it can never leave OUTDIR.
-        def asset_target(out_dir, key, source)
-          parts = source.split("/").reject { |part| part.empty? || part == "." }
-            .map { |part| part == ".." ? "_up" : part }
-          folder = @addresses.document_segment(@roots.fetch(key))
-          target = File.expand_path(File.join(out_dir, folder, "assets", *parts))
-          target if target.start_with?("#{File.expand_path(out_dir)}#{File::SEPARATOR}")
+        def copy_asset(from, target)
+          return if File.file?(target) && @copied[target] == from
+
+          FileUtils.mkdir_p(File.dirname(target))
+          FileUtils.cp(from, target)
+          @copied[target] = from
         end
 
         def owned_images(node)
