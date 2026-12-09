@@ -36,7 +36,14 @@ module Metanorma
 
         cover = cover_html
         title = respond_to?(:render_doc_title) ? render_doc_title(@document) : ""
-        "#{cover}#{title}#{section_list(page, reading_order(page.node.children))}"
+        "#{cover}#{title}#{container_content(page)}" \
+          "#{section_list(page, reading_order(page.node.children))}"
+      end
+
+      # Content that sits directly in preface, sections or bibliography.
+      def container_content(page)
+        Metanorma::Document::Site::ModelTree.container_content(page.node.model)
+          .map { |_, child| render(child) || "" }.join
       end
 
       # A flavor renderer that writes its own cover and boilerplate (the ISO
@@ -54,7 +61,12 @@ module Metanorma
 
       def render_section_page(node)
         # Render under the real dispatch, bypassing the document branch.
-        render(node.model, level: 1)
+        html = render(node.model, level: 1)
+        return html unless node.source_id.to_s.empty? && !node.model.class.attributes.key?(:id)
+
+        # A section model without an id attribute is reached through its
+        # generated anchor on a wrapper.
+        %(<div id="#{escape_html(node.anchor)}">#{html}</div>)
       end
 
       def footnotes_html = render_footnotes_section || ""

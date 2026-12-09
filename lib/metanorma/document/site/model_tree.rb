@@ -23,6 +23,17 @@ module Metanorma
           end
         end
 
+        # What sits directly in a document's section containers (preface,
+        # sections, bibliography) that is not itself a section: paragraphs,
+        # floating titles and the like. They belong to the document's page.
+        def container_content(model)
+          children(model).flat_map do |name, container|
+            next [] unless Graph::CONTAINERS.include?(name)
+
+            children(container).reject { |pair| Graph::SECTIONS.include?(pair.first) }
+          end
+        end
+
         def content_hash(model)
           Digest::SHA256.hexdigest(JSON.generate(snapshot(model)))
         end
