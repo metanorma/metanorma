@@ -47,11 +47,11 @@ module Metanorma
           end
 
           # The identity an in-text citation needs to reproduce a normative
-          # reference as <std>: designation, URN and dated/undated type.
+          # reference as <std>: designation, optional URN and dated/undated type.
           def reference_identity(bibitem)
             identifier = extract_docidentifier(bibitem)
             urn = extract_urn(bibitem)
-            return nil unless identifier && urn
+            return nil unless identifier
 
             { identifier: identifier, urn: urn,
               type: std_type_for(identifier) }
