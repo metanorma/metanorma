@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
+<preface><clause type="toc" id="_a7d017b4-3644-d3ae-36fd-39d4c02b30e0" displayorder="1"><fmt-title depth="1" id="_85ad1418-867e-15df-3a2c-6140fa74607c">Table of contents</fmt-title></clause>
+
+<foreword id="A" displayorder="2" semx-id="A"><title id="_4e4a024a-e93a-eada-2827-b1117b302e42">Foreword</title><fmt-title depth="1" id="_6aae53af-8a01-f2af-41e8-e6d0f6df9ce0">Foreword</fmt-title>
+<p>Body text.</p>
+</foreword>
+<bibliography displayorder="3">
+<references normative="false" displayorder="6" id="_bc5b0758-f7f8-2325-3012-ec87ed95fa6a">
+<bibitem id="bib1" type="standard" semx-id="bib1"><biblio-tag>[1]<fn id="_4df1cd43-cbec-627d-4a0d-51e58a5ba8ec" reference="2" original-reference="1" target="_debfa28c-1d81-f1a8-1fb6-dd26d0063236"><p>
+Document under preparation.</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4df1cd43-cbec-627d-4a0d-51e58a5ba8ec">2</semx></sup></span></fmt-fn-label><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4df1cd43-cbec-627d-4a0d-51e58a5ba8ec">2</semx></sup></span></fmt-fn-label></fn>
+<tab/>ISO&#xA0;1:2024, </biblio-tag><formattedref><em>Some Standard</em>.</formattedref>
+<title>Some Standard</title><docidentifier type="metanorma-ordinal">[1]</docidentifier>
+<docidentifier>ISO&#xA0;1:2024</docidentifier><docidentifier scope="biblio-tag">ISO&#xA0;1:2024</docidentifier>
+<note type="Unpublished-Status">
+<p>Document under preparation.</p></note>
+</bibitem>
+</references>
+</bibliography>
+</preface>
+<sections>
+<clause id="B" displayorder="4" semx-id="B"><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="B">1</semx></fmt-xref-label><fmt-title depth="1" id="_2cfba28e-aaca-c880-cd08-f3b8a08fcb07">Clause B</fmt-title>
+<note id="n1" semx-id="n1" autonum="1"><fmt-name id="_f38431af-0573-0607-9d72-e504c8d6a62d"><span class="fmt-caption-label"><span class="fmt-element-name">NOTE</span> <semx element="autonum" source="n1">1</semx></span><span class="fmt-label-delim"><tab/></span></fmt-name><fmt-xref-label><span class="fmt-element-name">Note</span> <semx element="autonum" source="n1">1</semx></fmt-xref-label><fmt-xref-label container="B"><span class="fmt-xref-container"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="B">1</semx></span><span class="fmt-comma">,</span> <span class="fmt-element-name">Note</span> <semx element="autonum" source="n1">1</semx></fmt-xref-label><p>Note one.</p></note>
+<note id="n2" semx-id="n2" autonum="2"><fmt-name id="_b0f847db-1172-7241-0ddd-7bc644ae366e"><span class="fmt-caption-label"><span class="fmt-element-name">NOTE</span> <semx element="autonum" source="n2">2</semx></span><span class="fmt-label-delim"><tab/></span></fmt-name><fmt-xref-label><span class="fmt-element-name">Note</span> <semx element="autonum" source="n2">2</semx></fmt-xref-label><fmt-xref-label container="B"><span class="fmt-xref-container"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="B">1</semx></span><span class="fmt-comma">,</span> <span class="fmt-element-name">Note</span> <semx element="autonum" source="n2">2</semx></fmt-xref-label><p>Note two.</p></note>
+<term id="term-alpha" semx-id="term-alpha"><fmt-name id="_863ff9e0-4f54-1567-fc2d-9a3d8ad81b31"><span class="fmt-caption-label"><semx element="autonum" source="B">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="term-alpha">1</semx><span class="fmt-clause-delim">.</span></span></fmt-name><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="B">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="term-alpha">1</semx></fmt-xref-label><preferred id="_ef6f415b-f417-87f3-5cc0-b54205d7e950"><name>alpha</name></preferred>
+<definition id="_d289af15-19b9-2619-b477-bc3ccd98939e">
+<dd>A first species of alpha.</dd>
+<dd>A second species of alpha.</dd>
+</definition><fmt-definition id="_b970fdf5-4cbd-2c93-c3aa-3ad0bf5d5813"><semx element="definition" source="_d289af15-19b9-2619-b477-bc3ccd98939e">
+<dd>A first species of alpha.</dd>
+<dd>A second species of alpha.</dd>
+</semx></fmt-definition>
+</term>
+</clause>
+<annex id="C" displayorder="5" semx-id="C" autonum="A"><variant-title type="toc"><span class="fmt-caption-label"><span class="fmt-element-name">Annex</span> <semx element="autonum" source="C">A</semx></span></variant-title><fmt-xref-label><span class="fmt-element-name">Annex</span> <semx element="autonum" source="C">A</semx></fmt-xref-label><fmt-title id="_e23dd4ce-3f7d-b147-bd8e-a2ace22e0b71">Annex C</fmt-title>
+<figure id="fig1" semx-id="fig1" autonum="A.1"><name id="_60d5a34c-731a-bda9-ff02-bc1f525bd739">Figure name</name><fmt-name id="_db098ac6-9e0e-d65a-214c-cb7a34238ebc"><span class="fmt-caption-label"><span class="fmt-element-name">Figure</span> <semx element="autonum" source="C">A</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="fig1">1</semx></span><span class="fmt-caption-delim">&#xA0;&#x2014; </span><semx element="name" source="_60d5a34c-731a-bda9-ff02-bc1f525bd739">Figure name</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Figure</span> <semx element="autonum" source="C">A</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="fig1">1</semx></fmt-xref-label></figure>
+</annex>
+</sections>
+<bookmark id="_08b0a824-0822-1743-2db3-33a329daf3f7"/>
+<indexsect id="_d0af9d6b-3adf-72ed-83c2-2da460e5691e" displayorder="7"><fmt-title id="_5efab4dc-4522-b323-75b0-450c41c84da4">Index</fmt-title><ul><li id="_89292405-04e1-1afa-f2a1-00c240b7e6bc"><fmt-name id="_155ae4f6-33e9-8f93-3668-f170c28b4e66"><semx element="autonum" source="_89292405-04e1-1afa-f2a1-00c240b7e6bc">&#x2014;</semx></fmt-name>alpha<ul><li id="_237d6e68-39ec-20d2-939a-83cdada99eab"><fmt-name id="_57eb00dc-112b-e8e6-0b37-95414de3efaa"><semx element="autonum" source="_237d6e68-39ec-20d2-939a-83cdada99eab">&#x2014;</semx></fmt-name>first,  <xref target="_08b0a824-0822-1743-2db3-33a329daf3f7" pagenumber="true" id="_c174cf3d-599f-05a1-880b-8fdb000378ff"/><semx element="xref" source="_c174cf3d-599f-05a1-880b-8fdb000378ff"><fmt-xref target="_08b0a824-0822-1743-2db3-33a329daf3f7" pagenumber="true"><semx element="bibliography" source="">Bibliography</semx></fmt-xref></semx></li></ul></li></ul></indexsect><fmt-footnote-container><fmt-fn-body id="_debfa28c-1d81-f1a8-1fb6-dd26d0063236" target="_4df1cd43-cbec-627d-4a0d-51e58a5ba8ec" reference="2"><semx element="fn" source="_4df1cd43-cbec-627d-4a0d-51e58a5ba8ec"><p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4df1cd43-cbec-627d-4a0d-51e58a5ba8ec">2</semx></sup></span><span class="fmt-caption-delim"><tab/></span></fmt-fn-label>
+Document under preparation.</p></semx></fmt-fn-body></fmt-footnote-container></iso-standard>

@@ -5,6 +5,38 @@ options = { wordstylesheet: "spec/assets/word.css",
             htmlstylesheet: "spec/assets/html.scss" }
 
 RSpec.describe IsoDoc do
+  it "lets flavours map paragraph types to Word styles before explicit classes" do
+    converter = Class.new(IsoDoc::WordConvert) do
+      def para_type_class(node)
+        node["type"] == "noindent" ? "NoIndent" : super
+      end
+    end
+    stub_const("IsoDoc::NoIndentWordConvert", converter)
+    input = <<~XML
+      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
+        <sections><clause id="clause" displayorder="1">
+          <fmt-title>Clause</fmt-title>
+          <p id="noindent" type="noindent">No indent</p>
+          <p id="override" type="noindent" class="Explicit">Override</p>
+          <p id="fallback" type="other" class="Explicit">Fallback</p>
+          <p id="plain">Plain</p>
+          <p id="group" type="floating-title" depth="2" class="Explicit">Group</p>
+        </clause></sections>
+      </iso-standard>
+    XML
+    word = Nokogiri::HTML(converter.new({}).convert("test", input, true))
+    expect(word.at("//p[@id='noindent']")["class"]).to eq "NoIndent"
+    expect(word.at("//p[@id='override']")["class"]).to eq "NoIndent"
+    expect(word.at("//p[@id='fallback']")["class"]).to eq "Explicit"
+    expect(word.at("//p[@id='plain']")["class"]).to be_nil
+    expect(word.at("//p[@id='group']")["class"]).to eq "h2"
+
+    word = Nokogiri::HTML(IsoDoc::WordConvert.new({})
+      .convert("test", input, true))
+    expect(word.at("//p[@id='noindent']")["class"]).to be_nil
+    expect(word.at("//p[@id='override']")["class"]).to eq "Explicit"
+  end
+
   it "converts definition lists to tables for Word" do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"
