@@ -774,7 +774,7 @@ module Metanorma
         # Without retained element order (walk_ordered yields nothing),
         # fall back to the typed collections in a fixed block order.
         if parts.compact.empty?
-          %i[p termnote dl ol ul].each do |attr|
+          %i[p formula table figure termnote dl ol ul].each do |attr|
             Array(safe_attr(semx, attr)).each do |obj|
               parts << render_fmt_definition_child(obj)
             end
@@ -795,6 +795,10 @@ module Metanorma
           render_ordered_list(obj)
         when Metanorma::Document::Components::Lists::UnorderedList
           render_unordered_list(obj)
+        when Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
+             Metanorma::Document::Components::Tables::TableBlock,
+             Metanorma::Document::Components::AncillaryBlocks::FigureBlock
+          render(obj)
         end
       end
 
