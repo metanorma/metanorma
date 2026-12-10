@@ -45,6 +45,24 @@ RSpec.describe "term fmt-definition rendering" do
     end
   end
 
+  # A definition may carry formulas, tables and figures besides prose
+  # (isodoc verbal-definition); they must reach the page.
+  describe "block children beyond prose" do
+    it "renders a formula held in the definition" do
+      formula = Metanorma::Document::Components::AncillaryBlocks::FormulaBlock.from_xml(
+        "<formula id='f1'><fmt-name>(1)</fmt-name>" \
+        "<fmt-stem type='MathML'><semx element='stem' source='s1'>" \
+        "<math xmlns='http://www.w3.org/1998/Math/MathML'>" \
+        "<mi>q</mi><mo>=</mo><mn>7</mn></math></semx></fmt-stem></formula>",
+      )
+
+      html = renderer.render_fmt_definition_child(formula).to_s
+
+      expect(html).to include('id="f1"')
+      expect(html).to include("formula-number\">(1)</span>")
+    end
+  end
+
   describe "full-document emit of the failing shape" do
     let(:xml_path) do
       File.expand_path("../../../fixtures/iso/is/document-en.presentation.xml",
