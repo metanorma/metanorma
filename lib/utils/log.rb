@@ -1,0 +1,276 @@
+require "htmlentities"
+require_relative "log_html"
+
+module Metanorma
+  module Utils
+    class Log
+      attr_accessor :suppress_log, :suppression
+
+      # messages: hash of message IDs to {error, severity, category}
+      # severity: 0: abort; 1: serious; 2: not serious; 3: info only
+      #
+      # suppression: optional object answering
+      #   action_for(id:, message:, category:, severity:, location:)
+      # returning nil or { action: :off | :reclassify | :exclude | :allow,
+      # reason: String, severity: Integer } (severity for :reclassify).
+      # :off, :exclude and :allow route to the suppressed store (audited,
+      # never silently dropped); :reclassify overrides the entry's
+      # severity before any severity-based decision. Declarative
+      # validation suppression, metanorma-standoc#1369.
+      def initialize(messages = {})
+        @log = {}
+        @suppressed_messages = []
+        @suppression = nil
+        @c = HTMLEntities.new
+        @mapid = {}
+        @suppress_log = { severity: 4, category: [], error_ids: [],
+                          error_regexes: [], locations: [] }
+        @msg = messages.each_value do |v|
+          v[:error] = v[:error]
+            .encode("UTF-8", invalid: :replace, undef: :replace)
+        end
+      end
+
+      def add_msg(messages)
+        @msg.merge!(messages)
+      end
+
+      # pass Nokogiri XML in, to record where all the anchors and ids
+      # are in the target document
+      def add_error_ranges(xml)
+        @anchor_ranges = AnchorRanges.new(xml)
+      end
+
+      def save_to(filename, dir = nil)
+        dir ||= File.dirname(filename)
+        new_fn = filename.sub(/\.err\.html$/, ".html")
+        b = File.join(dir, File.basename(new_fn, ".*"))
+        @filename = "#{b}.err.html"
+        @htmlfilename = "#{b}.html"
+      end
+
+      def add_prep(id)
+        id = id.to_sym
+        @msg[id] or raise "Logging: Error #{id} is not defined!"
+        @novalid || suppress_log?(id) and return nil
+        @log[@msg[id][:category]] ||= []
+        @msg[id]
+      end
+
+      def add(id, loc, display: true, params: [])
+        m = add_prep(id) or return
+        msg = create_entry(loc, m[:error], m[:severity], id, params)
+        return if suppressed_message?(msg[:error])
+
+        # ::Hash: Metanorma::Utils::Hash shadows the core constant here
+        case (action = suppression_action(msg, m, id, loc))
+        when ::Hash
+          case action[:action]
+          when :off, :exclude, :allow
+            record_suppressed(msg, action)
+            return
+          when :reclassify
+            # Reclassification precedes every severity-based decision, so a
+            # severity-0 (abort) entry reclassified away never aborts, and
+            # the active log carries the configured severity.
+            msg[:severity] = action[:severity]
+          end
+        end
+
+        @log[m[:category]] << msg
+        loc = loc.nil? ? "" : "(#{current_location(loc)[0]}): "
+        suppress_display?(m[:category], loc, msg, display) or
+          warn "#{m[:category]}: #{loc}#{msg[:error]}"
+      end
+
+      # Entries suppressed by the suppression hook: normal message shape,
+      # plus the suppression reason and the severity before suppression.
+      # The store is per-instance, like @log.
+      attr_reader :suppressed_messages
+
+      def suppressed?
+        !@suppressed_messages.empty?
+      end
+
+      # internal, but left public: this class has no private surface and
+      # flavors re-open it
+      def suppression_action(msg, m, id, loc)
+        @suppression&.action_for(id: id.to_s, message: msg[:error],
+                                 category: m[:category],
+                                 severity: msg[:severity], location: loc)
+      end
+
+      def record_suppressed(msg, action)
+        @suppressed_messages << msg.merge(suppressed_by: action[:reason],
+                                          original_severity: msg[:severity])
+      end
+
+      def abort_messages
+        @log.values.each_with_object([]) do |v, m|
+          v.each do |e|
+            e[:severity].zero? and m << e[:error]
+          end
+        end
+      end
+
+      def messages
+        @log.values.each_with_object([]) do |v, m|
+          v.each do |e|
+            m << e
+          end
+        end
+      end
+
+      def suppress_log?(id)
+        category =  @msg[id][:category]
+        category && /^Fetching /.match?(@msg[id][:error]) ||
+          @suppress_log[:severity] <= @msg[id][:severity] ||
+          @suppress_log[:category].include?(category) ||
+          @suppress_log[:error_ids].include?(id.to_s)
+      end
+
+      # Message-text suppressions (`log-filter-error-regex`): drop entries
+      # whose interpolated message matches any pattern, without suppressing
+      # the other messages sharing the same code.
+      def suppressed_message?(text)
+        Array(@suppress_log[:error_regexes]).any? { |re| re.match?(text) }
+      end
+
+      def suppress_display?(category, _loc, _msg, display)
+        ["Metanorma XML Syntax", "Relaton"].include?(category) ||
+          !display
+      end
+
+      def create_entry(loc, msg, severity, error_id, params)
+        loc_str, anchor, node_id = current_location(loc)
+        item = { error_id: error_id, location: loc_str, severity: severity,
+                 error: interpolate_msg(msg, params), context: context(loc),
+                 line: line(loc, msg), anchor: anchor, id: node_id }
+        if item[:error].include?(" :: ")
+          a = item[:error].split(" :: ", 2)
+          item[:context] = a[1]
+          item[:error] = a[0]
+        end
+        item
+      end
+
+      def interpolate_msg(msg, params)
+        # Count %s placeholders in the message
+        placeholder_count = msg.scan(/%s/).length
+        interpolation_params = if params.empty?
+                                 ::Array.new(placeholder_count, "")
+                               else
+                                 params
+                               end
+        placeholder_count.zero? ? msg : (msg % interpolation_params)
+      end
+
+      def current_location(node)
+        anchor = nil
+        id = nil
+        ret = if node.nil? then ""
+              elsif node.respond_to?(:id) && !node.id.nil? then "ID #{node.id}"
+              elsif node.respond_to?(:id) && node.id.nil? &&
+                  node.respond_to?(:parent)
+                while !node.nil? && node.id.nil?
+                  node = node.parent
+                end
+                node.nil? ? "" : "ID #{node.id}"
+              elsif node.respond_to?(:to_xml) && node.respond_to?(:parent)
+                loc, anchor, id = xml_current_location(node)
+                loc
+              elsif node.is_a? String then node
+              elsif node.respond_to?(:lineno) && !node.lineno.nil? &&
+                  !node.lineno.empty?
+                "Asciidoctor Line #{'%06d' % node.lineno}"
+              elsif node.respond_to?(:line) && !node.line.nil?
+                "XML Line #{'%06d' % node.line}"
+              elsif node.respond_to?(:parent)
+                while !node.nil? &&
+                    (!node.respond_to?(:level) || node.level.positive?) &&
+                    (!node.respond_to?(:context) || node.context != :section)
+                  node = node.parent
+                  node.respond_to?(:context) && node&.context == :section and
+                    return "Section: #{node.title}"
+                end
+                "??"
+              else "??"
+              end
+        [ret, anchor, id]
+      end
+
+      def xml_current_location(node)
+        while !node.nil? && node["id"].nil? && node.respond_to?(:parent)
+          node.parent.nil? and break
+          node = node.parent
+        end
+        anchor = node["anchor"]
+        id = node["id"]
+        loc = node.respond_to?(:parent) ? "ID #{anchor || id}" : ""
+        [loc, anchor, id]
+      end
+
+      def line(node, msg)
+        if node.respond_to?(:line) && !node.line.nil?
+          "#{'%06d' % node.line}"
+        elsif /^XML Line /.match?(msg)
+          msg.sub(/^XML Line /, "").sub(/(^[^:]+):.*$/, "\\1")
+        else
+          "000000"
+        end
+      end
+
+      def context(node)
+        node.is_a? String and return nil
+        node.respond_to?(:to_xml) and return human_readable_xml(node)
+        node.respond_to?(:to_s) and return node.to_s
+        nil
+      end
+
+      # try to approximate input, at least for maths
+      def human_readable_xml(node)
+        ret = node.dup
+        ret.xpath(".//*[local-name() = 'stem']").each do |s|
+          sub = s.at("./*[local-name() = 'asciimath'] | " \
+                     "./*[local-name() = 'latexmath']")
+          sub and s.replace(sub)
+        end
+        ret.to_xml
+      end
+
+      def filter_locations?
+        @suppress_log[:locations] && !@suppress_log[:locations].empty? or return
+        @anchor_ranges or return
+        true
+      end
+
+      def filter_locations
+        filter_locations? or return
+        @log.transform_values! do |entries|
+          entries.reject do |entry|
+            # Use anchor if present, otherwise use id
+            entry_in_suppress_range?(entry, entry[:anchor] || entry[:id])
+          end
+        end
+      end
+
+      def entry_in_suppress_range_prep(entry)
+        entry[:to] ||= entry[:from]
+        entry[:error_ids] ||= []
+        entry
+      end
+
+      def entry_in_suppress_range?(entry, id)
+        # Use anchor if present, otherwise use id
+        id.nil? and return false
+        @suppress_log[:locations].each do |loc|
+          entry_in_suppress_range_prep(loc)
+          @anchor_ranges.in_range?(id, loc[:from], loc[:to]) or next
+          loc[:error_ids].empty? || loc[:error_ids]
+            .include?(entry[:error_id].to_s) and return true
+        end
+        false
+      end
+    end
+  end
+end
