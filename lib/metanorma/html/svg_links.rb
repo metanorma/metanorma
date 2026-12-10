@@ -53,6 +53,7 @@ module Metanorma
           [value.start_with?("#") ? value.delete_prefix("#") : nil, :xref]
         end
         return keep(match, value, resolver) if target.nil?
+        return "" if kind == :link && Safety.normalize(target).empty?
         return relative(match, target, resolver) if kind == :link && Safety.relative?(target) && !target.start_with?("#")
         return "" if kind == :link && !Safety.safe?(target)
 
@@ -64,9 +65,9 @@ module Metanorma
         value.length > 1 && %w[" '].include?(value[0]) && value[-1] == value[0] ? value[1..-2] : value
       end
 
-      # A link as written: dropped if a browser would run its scheme, else a
-      # relative file link is counted and kept.
+      # Drop blank or unsafe URLs. Count relative file links and keep them as written.
       def keep(match, value, resolver)
+        return "" if Safety.normalize(value).empty?
         return "" unless Safety.safe?(value)
 
         resolver.source_link(value) if Safety.relative?(value) && resolver.respond_to?(:source_link)
