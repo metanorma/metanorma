@@ -1,0 +1,51 @@
+module IsoDoc
+  class Metadata
+    DATETYPES =
+      %w{published accessed created implemented obsoleted confirmed updated
+         corrected issued received transmitted copied unchanged circulated
+         adapted announced vote-started vote-ended stable-until}.freeze
+
+    def months
+      {
+        "01": @labels["month_january"],
+        "02": @labels["month_february"],
+        "03": @labels["month_march"],
+        "04": @labels["month_april"],
+        "05": @labels["month_may"],
+        "06": @labels["month_june"],
+        "07": @labels["month_july"],
+        "08": @labels["month_august"],
+        "09": @labels["month_september"],
+        "10": @labels["month_october"],
+        "11": @labels["month_november"],
+        "12": @labels["month_december"],
+      }
+    end
+
+    def monthyr(isodate)
+      out = IsoDoc::ExtendedDateFormatter.format_iso_date(
+        isodate,
+        lang: @lang,
+        year_month: "%B %Y",
+        full: "%B %Y",
+      )
+      out == isodate ? out : l10n(out)
+    end
+
+    def MMMddyyyy(isodate)
+      IsoDoc::ExtendedDateFormatter.format_iso_date(
+        isodate,
+        lang: @lang,
+        year: "%Y",
+        year_month: "%B %Y",
+        full: "%B %d, %Y",
+      )
+    end
+
+    def bibdate(isoxml, _out)
+      isoxml.xpath(ns("//bibdata/date")).each do |d|
+        set(:"#{d['type'].tr('-', '_')}date", Common::date_range(d))
+      end
+    end
+  end
+end
