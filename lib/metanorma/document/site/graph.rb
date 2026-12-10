@@ -43,7 +43,10 @@ module Metanorma
           end
 
           model = documents.fetch(key)
-          unless model.is_a?(Metanorma::Document::Root)
+          # Flavor document roots are not all subclasses of
+          # Metanorma::Document::Root, so accept any model that has the
+          # sections this graph walks.
+          unless model.is_a?(Lutaml::Model::Serializable) && model.respond_to?(:bibdata)
             raise ArgumentError, "Expected a document model for #{key}"
           end
 

@@ -133,4 +133,17 @@ RSpec.describe Metanorma::Document::Site::Graph do
     collection.doc_container.first.id = nil
     expect { graph }.to raise_error(ArgumentError, /nonempty and unique/)
   end
+
+  it "accepts a flavor root that does not inherit from Document::Root" do
+    xml = File.read(File.join(directory, "lantern-frame.presentation.xml"))
+    iso = Metanorma::Iso::Document::Root.from_xml(xml)
+    expect(iso).not_to be_a(Metanorma::Document::Root)
+    graph = described_class.new(
+      Metanorma::DocumentCollection::Root.new(
+        doc_container: [Metanorma::DocumentCollection::DocContainer.new(id: "lantern-frame")],
+      ),
+      documents: { "lantern-frame" => iso },
+    )
+    expect(graph.nodes).not_to be_empty
+  end
 end

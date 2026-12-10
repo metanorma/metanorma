@@ -57,7 +57,7 @@ RSpec.describe "site builder invariants" do
 
     before do
       File.write(sentinel, "keep")
-      write("m/images/pic.svg", "<svg/>")
+      write("m/images/pic.svg", "png")
       write("m/doc.xml", doc(%(<sections><clause id="c"><title>T</title><figure id="f"><image src="images/pic.svg" mimetype="image/svg+xml"/></figure></clause></sections>)))
     end
 
@@ -184,6 +184,34 @@ RSpec.describe "site builder invariants" do
       FileUtils.rm_rf(out)
       single = write("single.xml", doc(%(<sections><clause id="c"><title>T</title></clause></sections>)).sub("<bibdata>", "<!-- <metanorma-collection> --><bibdata>"))
       expect(build(single).pages).to eq(2)
+    end
+  end
+
+  describe "cover notes" do
+    it "shows a cover note once, wherever the flavor puts it, and every image resolves" do
+      FileUtils.mkdir_p(File.join(root, "images"))
+      File.write(File.join(root, "images/c.png"), "png")
+      File.write(File.join(root, "doc.xml"), <<~XML)
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+          <bibdata><title language="en">Invented</title><docidentifier>INV 1</docidentifier></bibdata>
+          <sections><clause id="c"><title>T</title><p>Body.</p>
+            <figure id="plain"><image src="images/c.png" mimetype="image/png"/></figure>
+            <note coverpage="true"><p>Cover words.</p><figure id="cf"><image src="images/c.png" mimetype="image/png"/></figure></note>
+          </clause></sections>
+        </metanorma>
+      XML
+      options = Metanorma::Document::CLI::ToSiteOptions.new(input: File.join(root, "doc.xml"), output: out)
+      report = Metanorma::Document::Site::CollectionLoader.build(options)
+      expect(report.missing_assets).to be_empty
+      files = Dir.glob("**/*.html", base: out)
+      expect(files.sum { |f| File.read(File.join(out, f)).scan("Cover words.").size }).to eq(1)
+      sources = files.flat_map do |f|
+        Nokogiri::HTML(File.read(File.join(out, f))).css("img").map { |i| [f, i["src"]] }
+      end
+      expect(sources).not_to be_empty
+      sources.each do |f, src|
+        expect(File).to exist(File.expand_path(src, File.dirname(File.join(out, f)))), "#{f}: #{src}"
+      end
     end
   end
 end
