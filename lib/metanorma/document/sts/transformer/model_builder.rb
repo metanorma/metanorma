@@ -222,8 +222,9 @@ module Metanorma
           def disp_quote(id: nil, paragraph: [], attribution: nil)
             ::Sts::NisoSts::DispQuote.new do |q|
               q.id = id if id
-              q.attribution = attribution if attribution
               Array(paragraph).each { |p| q.paragraphs p }
+              # NISO STS attribution is display back matter, after the body.
+              q.attrib = [attribution] if attribution
             end
           end
 
