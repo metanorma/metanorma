@@ -12,6 +12,65 @@ module IsoDoc
       prefix_name_postprocess(node, elem)
     end
 
+    def primary_caption_name(node, elem)
+      names = node.xpath(ns("./#{elem}"))
+      %w(figure table).include?(node.name) && names.size > 1 and
+        return names.find { |n| n["language"] == @lang } || names.first
+      names.first
+    end
+
+    def multilingual_caption(node)
+      sem_xml_descendant?(node) and return
+      label, delims = yield
+      caption = prefix_name(node, delims, label, "name")
+      names = translated_caption_names(node, caption)
+      names.each do |name|
+        caption = with_caption_language(name["language"]) do
+          translated_caption(node, name, caption, yield)
+        end
+      end
+    end
+
+    def translated_caption_names(node, caption)
+      names = node.xpath(ns("./name[@language]"))
+      (names.size > 1 && caption) or return []
+      primary = primary_caption_name(node, "name")
+      caption["language"] = primary["language"]
+      names.reject { |n| n["language"] == primary["language"] }
+        .uniq { |n| n["language"] }
+    end
+
+    def with_caption_language(language)
+      saved = [@lang, @script, @locale, @i18n]
+      caption_language_init(language)
+      yield
+    ensure
+      @lang, @script, @locale, @i18n = saved
+    end
+
+    def caption_language_init(language)
+      @lang = language
+      @script = ::Metanorma::Utils.default_script(@lang)
+      @locale = nil
+      i18n_init(@lang, @script, nil, {})
+    end
+
+    def translated_caption(node, name, previous, caption_parts)
+      label, delims = caption_parts
+      ids = prefix_name_labels(node, "name", name)
+      name["id"] = ids[:name]
+      caption = fmt_caption(label, "name", name, ids, delims)
+      caption or return previous
+      previous.next = caption
+      translated_caption_postprocess(node, name, previous.next_element)
+    end
+
+    def translated_caption_postprocess(node, name, caption)
+      caption["language"] = name["language"]
+      strip_duplicate_ids(node, name, caption)
+      caption
+    end
+
     def prefix_name_defaults(node, delims, label, elem)
       label&.empty? and label = nil
       node["unnumbered"] == "true" && !node.at(ns("./#{elem}")) &&
@@ -22,7 +81,7 @@ module IsoDoc
     end
 
     def prefix_name_prep(node, elem)
-      name = node.at(ns("./#{elem}"))
+      name = primary_caption_name(node, elem)
       lbls = prefix_name_labels(node, elem, name)
       name and name["id"] = lbls[:name]
       ins = name || node.add_first_child("<sentinel/>").elements.first
@@ -45,7 +104,7 @@ module IsoDoc
 
     def prefix_name_postprocess(node, elem)
       node.at(ns("./sentinel"))&.remove
-      strip_duplicate_ids(node, node.at(ns("./#{elem}")),
+      strip_duplicate_ids(node, primary_caption_name(node, elem),
                           node.at(ns("./fmt-#{elem}")))
       node.at(ns("./fmt-#{elem}"))
     end
