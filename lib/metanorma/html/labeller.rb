@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "kaleidl"
+
 module Metanorma
   module Html
     # LADL labeling over the parsed document model: projects the
@@ -8,17 +10,23 @@ module Metanorma
     #
     # The projection is metanorma-document's own node-to-numbering-tree
     # link. It is TYPED: dispatch happens on real model classes (the
-    # metanorma-document components and the standoc document models the
-    # flavors parse into), never on feature probes.
+    # metanorma-document components, the standoc document models every
+    # flavor parses into, and the flavor subclasses of them), never on
+    # feature probes.
+    #
+    # What is numbered follows the document's own structure: body
+    # clauses, terms, annexes and the normative references number;
+    # preface sections, clauses marked unnumbered, the informative
+    # bibliography and the revision-history clause do not.
     #
     # Elements with labeled descendants declare the context that scopes
     # them (the ISO/IEC-family context names shared by the family
-    # profiles). kaleidl is an optional render-time dependency: it is
-    # required lazily here, so only the consumer that configures a
-    # labeling profile (a taste or corpus harness) carries the gem.
+    # profiles); an annex clause declares the annex clause context when
+    # the profile has one.
     class Labeller
-      # Resolves optional model classes lazily: the standoc document
-      # models are present whenever a flavor document is being labeled.
+      # Resolves optional model classes lazily: the standoc and flavor
+      # document models are present whenever a flavor document is being
+      # labeled.
       def self.model_class(name)
         return nil unless Object.const_defined?(name, false)
 
@@ -29,53 +37,63 @@ module Metanorma
         "Metanorma::Standoc::Document::Sections::Sections",
       ].freeze
 
-      SECTION_NAMES = [
-        "Metanorma::Document::Components::Sections::HierarchicalSection",
-        "Metanorma::Document::Components::Sections::BasicSection",
-        "Metanorma::Document::Components::Sections::ContentSection",
-        "Metanorma::Document::Components::Sections::ReferencesSection",
-        "Metanorma::Standoc::Document::Sections::ClauseSection",
-        "Metanorma::Standoc::Document::Sections::ReferencesSection",
-        "Metanorma::Standoc::Document::Sections::StandardReferencesSection",
+      PREFACE_NAMES = [
+        "Metanorma::Standoc::Document::Sections::Preface",
       ].freeze
 
       ANNEX_NAMES = [
         "Metanorma::Standoc::Document::Sections::AnnexSection",
       ].freeze
 
-      # Numbered clause-family sections outside the ClauseSection class:
-      # the definitions ("8. DEFINITIONS") and bibliography ("10.
-      # REFERENCES") sections number as clauses in IALA documents.
-      # The bibliography wrapper holds the numbered references section
-      # without consuming a numbering level ("6. REFERENCES" is the
-      # StandardReferencesSection inside it).
+      # The bibliography wrapper holds the references sections without
+      # consuming a numbering level.
       BIBLIOGRAPHY_WRAPPER_NAMES = [
         "Metanorma::Standoc::Document::Sections::BibliographySection",
       ].freeze
 
-      CLAUSE_FAMILY_NAMES = [
-        "Metanorma::Standoc::Document::Sections::DefinitionSection",
-        "Metanorma::Standoc::Document::Sections::Introduction",
-        "Metanorma::Standoc::Document::Sections::Acknowledgements",
-        "Metanorma::Standoc::Document::Sections::Abstract",
+      REFERENCES_NAMES = [
+        "Metanorma::Document::Components::Sections::ReferencesSection",
+        "Metanorma::Standoc::Document::Sections::ReferencesSection",
+        "Metanorma::Standoc::Document::Sections::StandardReferencesSection",
       ].freeze
+
+      SECTION_NAMES = [
+        "Metanorma::Document::Components::Sections::BasicSection",
+        "Metanorma::Standoc::Document::Sections::ClauseSection",
+        "Metanorma::Standoc::Document::Sections::ContentSection",
+        "Metanorma::Standoc::Document::Sections::DefinitionSection",
+        "Metanorma::Standoc::Document::Sections::TermsSection",
+      ].freeze
+
+      # A term numbers as a subclause of its terms clause ("3.1").
+      TERM_NAMES = [
+        "Metanorma::Standoc::Document::Terms::Term",
+      ].freeze
+
+      # Flavor models that do not subclass the standoc ones are typed by
+      # the XML element their class maps (the flavor-free vocabulary of
+      # the Metanorma grammar): the harness names no flavor.
+      PREFACE_ELEMENTS = %w[preface].freeze
+      SECTION_ELEMENTS = %w[terms].freeze
+      TERM_ELEMENTS = %w[term].freeze
 
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
-
-      STANDOC_PREFACE = "Metanorma::Standoc::Document::Sections::Preface"
 
       BLOCK_KINDS = {
         "Metanorma::Document::Components::Blocks::NoteBlock" => "note",
         "Metanorma::Document::Components::AncillaryBlocks::ExampleBlock" => "example",
         "Metanorma::Document::Components::AncillaryBlocks::FormulaBlock" => "formula",
         "Metanorma::Document::Components::AncillaryBlocks::FigureBlock" => "figure",
+        "Metanorma::Document::Components::AncillaryBlocks::Subfigure" => "subfigure",
         "Metanorma::Document::Components::Tables::TableBlock" => "table",
         "Metanorma::Standoc::Document::Blocks::FigureBlock" => "figure",
         "Metanorma::Standoc::Document::Blocks::TableBlock" => "table",
         "Metanorma::Standoc::Document::Blocks::NoteBlock" => "note",
         "Metanorma::Standoc::Document::Blocks::ExampleBlock" => "example",
         "Metanorma::Standoc::Document::Blocks::FormulaBlock" => "formula",
+        "Metanorma::Standoc::Document::Terms::TermNote" => "note",
+        "Metanorma::Standoc::Document::Terms::TermExample" => "example",
       }.freeze
 
       LIST_NAMES = [
@@ -85,13 +103,6 @@ module Metanorma
         "Metanorma::Standoc::Document::Lists::UnorderedList",
       ].freeze
 
-      # Any flavor document root: the class-name convention is that the
-      # document root of a model family is the family's Root class.
-      def document_root?(element)
-        name = element.class.name
-        name == "DocumentRoot" || name.end_with?("::Root")
-      end
-
       # Context associations per projected node type: elements with
       # labeled descendants declare the context that scopes them.
       CONTEXT_FOR = {
@@ -99,16 +110,16 @@ module Metanorma
         "clause" => "ClauseContext",
         "subclause" => "SubclauseContext",
         "annex" => "AnnexContext",
-        "annex_clause" => "AnnexClauseContext",
         "list" => "ListContext",
       }.freeze
 
+      ANNEX_CLAUSE_CONTEXT = "AnnexClauseContext"
+
+      # Projected types no labeller numbers.
+      UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
+
       SECTIONS_CONTAINER_CHILDREN = %i[introduction clause terms
                                        definitions references floating_title].freeze
-
-      # The standoc document root members: the preface, the Sections
-      # container, the annex collection, and the bibliography wrapper.
-      ROOT_CHILDREN = %i[preface sections annex bibliography].freeze
 
       attr_reader :result
 
@@ -122,286 +133,349 @@ module Metanorma
       #   leave it unnumbered
       def initialize(profile_path, root:, labels: {},
                      numbered_preface_introduction: false)
-        # Only consumers configuring a labeling profile need kaleidl; it
-        # stays undeclared (see the gemspec census's soft-require rule).
-        begin
-          require "kaleidl" # soft-require: LoadError-guarded optional integration
-        rescue LoadError
-          raise "the labeling profile needs the kaleidl gem; add it to your bundle"
-        end
         @numbered_preface_introduction = numbered_preface_introduction
-        @hoisted_ids = {}
+        @anchor_ids = {}
         profile = Kaleidl.load_profile(profile_path)
-        content = build_content_tree(root)
+        @context_names = profile.context_names.map(&:to_s)
+        content = project(root, depth: 0, annex: false)
         @result = Kaleidl::Runtime::Engine.new(profile, labels: labels).label(content)
       end
 
-      # The local label for a model element (looked up by its id), or
-      # nil when the element is unlabeled.
+      # Any flavor document root: the class-name convention is that the
+      # document root of a model family is the family's Root class.
+      def document_root?(element)
+        name = element.class.name
+        name == "DocumentRoot" || name.end_with?("::Root")
+      end
+
+      # The Kaleidl::Label for a model element, looked up by its id or
+      # its anchor, or nil when the element is unlabeled.
+      def label_for(element)
+        %i[id anchor].each do |name|
+          next unless element.class.attributes.key?(name)
+
+          label = label_for_id(element.public_send(name))
+          return label if label
+        end
+        nil
+      end
+
+      # The Kaleidl::Label for an element id or anchor, or nil.
+      def label_for_id(key)
+        return nil if key.nil? || key.to_s.empty?
+
+        labels_by_id[key.to_s] || labels_by_id[@anchor_ids[key.to_s]]
+      end
+
+      # The element's own number in its sequence ("3", "A", "b"): what
+      # isodoc writes inside <semx element="autonum" source="ID">.
+      def number_for_id(key)
+        label_for_id(key)&.sequence_value
+      end
+
+      # The local label for a model element, or nil when it is unlabeled.
       def local_for(element)
-        label = @result.labels_by_element_id[element_id(element)]
-        label&.value
+        label_for(element)&.value
       end
 
       # The global cross-reference label for a model element, or nil.
       def global_for(element)
-        label = @result.labels_by_element_id[element_id(element)]
-        label&.global_value
+        label_for(element)&.global_value
       end
 
       private
 
-      # Projects the document model onto the LADL content tree. The
-      # bibliography section parses at the root level but labels as part
-      # of the numbered body flow: its children hoist into the sections
-      # container so they share the body counter.
-      def build_content_tree(root)
-        project(root, depth: 0, annex: false)
+      def labels_by_id
+        @labels_by_id ||= @result.labels_by_element_id
       end
 
+      # Projects one model element and its numbered descendants onto the
+      # LADL content tree.
       def project(element, depth:, annex:)
-        kind, type = classify(element, depth, annex)
+        kind, type = classify(element, depth)
         node = Kaleidl::ContentElement.new(id: element_id(element), type: type)
-        children_of(element, kind).each do |child|
-          node.add_child(project(child, **child_params_for(kind, type, depth, annex)))
+        within_preface(kind) do
+          children_of(element, kind).each do |child|
+            node.add_child(project(child, **child_params_for(kind, type, depth, annex)))
+          end
         end
         # MN 112: "a ContentElement must be associated with a
-        # LabelContext object if it has children to be labeled" — the
-        # association applies only to elements with LABELED descendants
-        # (nodes whose own type is a labeled one), recursively.
-        node.label_context = CONTEXT_FOR[type] if labeled_descendants?(node) &&
-          CONTEXT_FOR.key?(type)
+        # LabelContext object if it has children to be labeled".
+        context = context_for(type, annex)
+        node.label_context = context if context && labeled_descendants?(node)
         node
+      end
+
+      # Preface sections never number, but the figures and tables in
+      # them take their place in the document-wide sequences.
+      def within_preface(kind)
+        outer = @in_preface
+        @in_preface = true if kind == :preface
+        yield
+      ensure
+        @in_preface = outer
+      end
+
+      def context_for(type, annex)
+        if annex && type == "clause" &&
+            @context_names.include?(ANNEX_CLAUSE_CONTEXT)
+          return ANNEX_CLAUSE_CONTEXT
+        end
+
+        CONTEXT_FOR[type]
       end
 
       # Whether the subtree rooted at this node contains labeled
       # descendants (nodes whose type is a labeled one).
       def labeled_descendants?(node)
         node.children.any? do |child|
-          CONTEXT_FOR.key?(child.type) || labeled_descendants?(child)
+          !UNLABELED_TYPES.include?(child.type) || labeled_descendants?(child)
         end
       end
 
-      # The element identifier: the model's `id` or its `anchor` (the
-      # metanorma sections carry anchors).
+      # The element identifier: the model's `id`, else its `anchor`. Both
+      # are recorded so a lookup by either finds the label.
       def element_id(element)
-        if element.class.attributes.key?(:id)
-          element.id
-        elsif element.class.attributes.key?(:anchor)
-          element.anchor
-        end
+        id = attribute_value(element, :id)
+        anchor = attribute_value(element, :anchor)
+        @anchor_ids[anchor] = id if id && anchor && anchor != id
+        id || anchor
+      end
+
+      def attribute_value(element, name)
+        return nil unless element.class.attributes.key?(name)
+
+        value = element.public_send(name)
+        value.nil? || value.to_s.empty? ? nil : value.to_s
       end
 
       # Classifies a model element to [kind, LADL type].
-      def classify(element, depth, annex)
-        name = element.class.name
-        if sections_container?(name)
-          return [:sections_container, "document"]
+      def classify(element, depth)
+        return [:root, "document"] if document_root?(element)
+        return [:root, "document"] if kind_of_any?(element, SECTIONS_CONTAINER_NAMES)
+        return [:preface, "preface"] if preface?(element)
+        return [:section, "annex"] if kind_of_any?(element, ANNEX_NAMES)
+        if @hoisted_id && element_id(element) == @hoisted_id
+          return [:section, clause_type(depth)]
         end
-        if bibliography_wrapper?(name)
-          return [:bibliography_wrapper, undashed(name)]
+        return [:section, "document_control"] if revision_block?(element)
+        return [:section, "unnumbered"] if @in_preface && section?(element)
+        return [:section, "unnumbered"] if unnumbered?(element)
+        return [:section, "subclause"] if term?(element)
+        if section?(element)
+          return [:section, clause_type(depth)]
         end
-        if document_root?(element)
-          return [:root, "document"]
-        end
-        if ANNEX_NAMES.include?(name)
-          return [:section, "annex"]
-        end
-        # The hoisted preface introduction numbers as a body clause: the
-        # Preface attribute types it as a plain ContentSection, so the
-        # declaration is recorded when it is hoisted.
-        return [:section, "clause"] if @hoisted_ids[element_id(element)]
-        # The document-control (revision-history) clause is not numbered
-        # content: deposits render it outside the numbered flow, or omit
-        # it entirely. It contributes nothing to the numbering tree.
-        if revision_block?(element)
-          return [:revision_block, "document_control"]
-        end
-        if model_class_array(SECTION_NAMES).any? { |k| element.is_a?(k) }
-          return [:section, depth.zero? ? "clause" : "subclause"]
-        end
-        if bibliography_wrapper?(element)
-          return [:bibliography_wrapper, undashed(name)]
-        end
-        if model_class_array(CLAUSE_FAMILY_NAMES).any? { |k| element.is_a?(k) }
-          return [:section, depth.zero? ? "clause" : "subclause"]
-        end
-        if model_class_array(LIST_NAMES).any? { |k| element.is_a?(k) }
-          return [:list, "list"]
-        end
+        return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
 
         BLOCK_KINDS.each do |block_name, type|
           klass = self.class.model_class(block_name)
           return [:block, type] if klass && element.is_a?(klass)
         end
-        annex ? [:section, annex_section_type(depth)] : [:other, undashed(name)]
+        [:other, "other"]
       end
 
-      def annex_section_type(_depth)
-        "annex_clause"
+      def preface?(element)
+        kind_of_any?(element, PREFACE_NAMES) ||
+          maps_element?(element, PREFACE_ELEMENTS)
       end
 
-      def bibliography_wrapper?(name)
-        BIBLIOGRAPHY_WRAPPER_NAMES.include?(name)
+      def term?(element)
+        kind_of_any?(element, TERM_NAMES) ||
+          maps_element?(element, TERM_ELEMENTS)
       end
 
-      # Typed class check against a lazily resolved class-name constant:
-      # the model family may be absent (the standoc models exist only
-      # when a flavor document is being labeled).
-      def class_is?(element, class_name)
-        klass = self.class.model_class(class_name)
-        klass ? element.instance_of?(klass) : false
+      def section?(element)
+        kind_of_any?(element, SECTION_NAMES + REFERENCES_NAMES) ||
+          maps_element?(element, SECTION_ELEMENTS)
       end
 
+      # Whether the element's model class maps one of the XML elements.
+      def maps_element?(element, names)
+        mapping = element.class.mappings_for(:xml, element.lutaml_register)
+        mapping ? names.include?(mapping.root_element.to_s) : false
+      end
+
+      def clause_type(depth)
+        depth.zero? ? "clause" : "subclause"
+      end
+
+      def kind_of_any?(element, names)
+        names.any? do |name|
+          klass = self.class.model_class(name)
+          klass && element.is_a?(klass)
+        end
+      end
+
+      # The document-control (revision-history) clause is not numbered
+      # content: deposits render it outside the numbered flow, or omit
+      # it entirely.
       def revision_block?(element)
-        return false unless class_is?(element, STANDOC_CLAUSE_SECTION)
+        klass = self.class.model_class(STANDOC_CLAUSE_SECTION)
+        return false unless klass && element.instance_of?(klass)
 
         element.type == "revision"
       end
 
-      def sections_container?(name)
-        SECTIONS_CONTAINER_NAMES.include?(name)
-      end
+      # Sections the document marks as unnumbered, and the informative
+      # bibliography (references not marked normative).
+      def unnumbered?(element)
+        return true if attribute_value(element, :unnumbered) == "true"
+        return false unless kind_of_any?(element, REFERENCES_NAMES)
 
-      def model_class_array(names)
-        names.filter_map { |n| self.class.model_class(n) }
+        attribute_value(element, :normative) != "true"
       end
 
       def child_params_for(_kind, type, depth, annex)
         case type
-        when "document"
-          { depth: 0, annex: false }
-        when "clause", "subclause"
+        when "document" then { depth: 0, annex: false }
+        when "annex" then { depth: 0, annex: true }
+        when "clause", "subclause", "unnumbered"
           { depth: depth + 1, annex: annex }
-        when "annex"
-          { depth: 0, annex: true }
-        else
-          { depth: depth, annex: annex }
+        else { depth: depth, annex: annex }
         end
-      end
-
-      # The bibliography wrapper is transparent: its children project at
-      # the wrapper's own depth (the numbered references section does
-      # not gain a level).
-      def child_params_for_wrapper(depth, annex)
-        { depth: depth, annex: annex }
-      end
-
-      # Label-relevant model classes: the projected nodes and the
-      # labelable assets.
-      def relevant_classes
-        @relevant_classes ||= model_class_array(SECTION_NAMES) +
-          model_class_array(ANNEX_NAMES) +
-          model_class_array(LIST_NAMES) +
-          BLOCK_KINDS.keys.filter_map { |n| self.class.model_class(n) }
-      end
-
-      def relevant?(element)
-        relevant_classes.any? { |k| element.is_a?(k) }
       end
 
       def children_of(element, kind)
         case kind
-        when :bibliography_wrapper
-          declared_collections(element, %i[references clause])
-        when :root
-          # One document scope = one carrier: the root's own
-          # DocumentContext association scopes every body section, so
-          # the Sections container and the bibliography wrapper are
-          # TRANSPARENT here — their children flatten into the root's
-          # children and number continuously ("1."-"5.", then
-          # "6. REFERENCES").
-          ROOT_CHILDREN.flat_map do |accessor|
-            declared_members(element, [accessor]).flat_map do |child|
-              transparent_children(child)
-            end
-          end
-        when :sections_container
-          declared_collections(element, SECTIONS_CONTAINER_CHILDREN)
-        when :section
-          section_children(element)
-        else
-          []
+        when :root then root_children(element)
+        when :preface then preface_children(element)
+        when :section, :block, :list then section_children(element)
+        else []
         end
       end
 
-      # Transparent members: the Sections container and the bibliography
-      # wrapper contribute their children instead of themselves; a
-      # numbered preface introduction is hoisted out of the preface into
-      # the document's numbered flow, ahead of it.
-      def transparent_children(child)
-        name = child.class.name
-        if sections_container?(name)
-          return declared_collections(child, SECTIONS_CONTAINER_CHILDREN)
+      # The document's top-level sections in display order: the body
+      # clauses, the annexes and the references sections (the Sections
+      # container and the bibliography wrapper are transparent), plus
+      # the preface, whose introduction is hoisted into the numbered
+      # flow when the flavor numbers it.
+      def root_children(element)
+        members = []
+        if kind_of_any?(element, SECTIONS_CONTAINER_NAMES)
+          members.concat(ordered_children(element, SECTIONS_CONTAINER_CHILDREN))
         end
-        if bibliography_wrapper?(name)
-          return Array(child.references)
+        declared_members(element, %i[preface]).each do |preface|
+          members.concat(hoisted_preface_introduction(preface))
+          members << preface
         end
-
-        hoisted_preface_introduction(child) + [child]
+        declared_members(element, %i[sections]).each do |sections|
+          members.concat(ordered_children(sections, SECTIONS_CONTAINER_CHILDREN))
+        end
+        members.concat(declared_members(element, %i[annex]))
+        declared_members(element, %i[bibliography]).each do |bibliography|
+          members.concat(ordered_children(bibliography, %i[references clause]))
+        end
+        sort_by_displayorder(members)
       end
 
-      def hoisted_preface_introduction(child)
+      def hoisted_preface_introduction(preface)
         return [] unless @numbered_preface_introduction
-        return [] unless class_is?(child, STANDOC_PREFACE)
 
-        introduction = child.introduction
+        introduction = declared_members(preface, %i[introduction]).first
         return [] if introduction.nil?
 
-        @hoisted_ids[element_id(introduction)] = true
+        @hoisted_id = element_id(introduction)
         [introduction]
       end
 
-      # Declared members, scalar or collection: each contributes its
-      # object(s) to the child list.
+      # Stable sort on the presentation display order; members without
+      # one keep their collected position.
+      def sort_by_displayorder(members)
+        members.each_with_index.sort_by do |member, index|
+          [display_order(member) || Float::INFINITY, index]
+        end.map(&:first)
+      end
+
+      # A wrapper without its own display order (the preface) sits where
+      # its first member does.
+      def display_order(member)
+        order = attribute_value(member, :displayorder)
+        return order.to_i if order
+
+        declared_children(member).filter_map do |child|
+          attribute_value(child, :displayorder)&.to_i
+        end.min
+      end
+
+      # Declared members, scalar or collection.
       def declared_members(element, accessors)
         accessors.flat_map do |accessor|
           next [] unless element.class.attributes.key?(accessor)
 
-          v = element.public_send(accessor)
-          if v.nil?
-            []
-          else
-            (v.is_a?(Array) ? v : [v])
-          end
+          Array(element.public_send(accessor)).compact
         end
       end
 
-      # The model's own declared collections, in the given order.
-      def declared_collections(element, accessors)
-        accessors.flat_map do |accessor|
-          next [] unless element.class.attributes.key?(accessor)
+      # The children held in the given collections, in document order
+      # (the parse's element order when recorded, else declaration
+      # order).
+      def ordered_children(element, accessors)
+        ordered = document_order(element).filter_map do |attr, object|
+          object if accessors.include?(attr)
+        end
+        ordered.empty? ? declared_members(element, accessors) : ordered
+      end
 
-          Array(element.public_send(accessor))
+      # The preface members, less an introduction hoisted into the
+      # numbered flow.
+      def preface_children(element)
+        section_children(element).reject do |child|
+          @hoisted_id && element_id(child) == @hoisted_id
         end
       end
 
-      # Section children: the model's own declared collections, filtered
-      # to label-relevant nodes (nested sections, notes, examples,
-      # figures, tables, formulas, lists).
+      # Section children: nested sections, terms and numbered blocks, in
+      # document order.
       def section_children(element)
-        children = []
-        element.class.attributes.each_key do |name|
-          next if name == "title"
+        children = document_order(element).map(&:last)
+        children = declared_children(element) if children.empty?
+        children.select { |child| relevant?(child) }
+      end
 
-          v = element.public_send(name)
-          Array(v).each do |child|
-            children << child if child.is_a?(Lutaml::Model::Serializable) &&
-              relevant?(child)
-          end
+      # [[attribute, object]] in document order, from the block-level
+      # element order recorded by the parse.
+      def document_order(element)
+        order = element.element_order
+        return [] unless order.is_a?(Array) && !order.empty?
+
+        rules = element_rules(element)
+        indices = Hash.new(0)
+        order.filter_map do |entry|
+          next unless entry.element?
+
+          attr = rules[entry.name] or next
+          value = element.public_send(attr)
+          object = if value.is_a?(Array)
+                     value[(indices[attr] += 1) - 1]
+                   else
+                     value
+                   end
+          [attr, object] if object
+        end.uniq { |_, object| object.object_id }
+      end
+
+      def element_rules(element)
+        mapping = element.class.mappings_for(:xml, element.lutaml_register)
+        return {} unless mapping
+
+        Renderers::ElementOrderTraversal.element_to_attr_map(mapping)
+      end
+
+      def declared_children(element)
+        element.class.attributes.each_key.flat_map do |name|
+          Array(element.public_send(name)).grep(Lutaml::Model::Serializable)
         end
-        children
       end
 
-      def undashed(name)
-        name.gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2')
-          .gsub(/([a-z\d])([A-Z])/, '\1_\2')
-          .downcase
-      end
+      # Label-relevant model classes: the projected nodes and the
+      # labelable assets.
+      def relevant?(element)
+        return false unless element.is_a?(Lutaml::Model::Serializable)
 
-      def label_for(element)
-        label = @result.labels_by_element_id[element.id]
-        label && yield(label)
+        @relevant_names ||= SECTION_NAMES + REFERENCES_NAMES + ANNEX_NAMES +
+          TERM_NAMES + LIST_NAMES + BLOCK_KINDS.keys
+        kind_of_any?(element, @relevant_names) || term?(element) ||
+          maps_element?(element, SECTION_ELEMENTS)
       end
     end
   end

@@ -1548,7 +1548,9 @@ module Metanorma
         end
 
         autonum = safe_attr(note, :autonum)
-        return "Note #{autonum} to entry:" if autonum && !autonum.to_s.empty?
+        if autonum && !autonum.to_s.empty?
+          return "Note #{element_autonum(note)} to entry:"
+        end
 
         "Note to entry:"
       end

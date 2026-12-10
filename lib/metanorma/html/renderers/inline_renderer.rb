@@ -452,7 +452,14 @@ module Metanorma
           parts.join
         end
 
-        def render_semx_content(element, **_opts)
+        def render_semx_content(element, **)
+          number = coordinator.kaleidl_autonum(element)
+          return escape_html(number) if number
+
+          render_semx_parts(element)
+        end
+
+        def render_semx_parts(element)
           parts = []
           display_attrs = %i[text fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup
                              strike underline smallcap string_child p semx

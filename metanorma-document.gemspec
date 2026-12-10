@@ -37,6 +37,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency "base64"
   spec.add_dependency "glossarist", "~> 2.14"
   spec.add_dependency "isodoc-i18n", "~> 1.5"
+  # The Ruby labeling engine: 0.1.9 onwards is the Rust core with
+  # another API (Kaleidl::Engine, no ContentElement projection).
+  spec.add_dependency "kaleidl", "~> 0.1.8", "< 0.1.9"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "metanorma-core", "~> 0.2.7"
