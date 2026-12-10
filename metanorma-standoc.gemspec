@@ -38,7 +38,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "image_size"
   spec.add_dependency "isoics"
   spec.add_dependency "isodoc-i18n"
-  spec.add_dependency "leptris", "~> 1.9.440"
+  spec.add_dependency "leptris", "~> 1.9.440", "!= 1.9.466.0"
   spec.add_dependency "liquid"
   spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "logger"
