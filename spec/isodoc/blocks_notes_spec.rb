@@ -64,6 +64,26 @@ RSpec.describe IsoDoc do
           )
         end
       end
+
+      context "when the English paragraph comes first in #{converter}" do
+        let(:input) do
+          zh = '(<p language="zh">.*</p>)'
+          en = '(<p language="en">.*</p>)'
+          super().sub(/#{zh}(\s+)#{en}/, '\3\2\1')
+        end
+
+        let(:paragraphs) do
+          output = converter.new({}).convert("test", pres_output, true)
+          Nokogiri::HTML(output).xpath("//div[@id='A']/p")
+        end
+
+        it "labels the English and Chinese paragraphs in order" do
+          expect(paragraphs.map do |p|
+            label = p.at("span.note_label")&.text
+            [p["lang"], label&.sub(/[[:space:]]+\z/, "")]
+          end).to eq [["en", "NOTE 1"], ["zh", "注1"], ["en", "NOTE 1"]]
+        end
+      end
     end
   end
 

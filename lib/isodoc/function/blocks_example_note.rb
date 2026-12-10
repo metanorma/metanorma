@@ -168,7 +168,7 @@ module IsoDoc
 
       def note_paragraph_label(node, para)
         names = node.xpath(ns("./fmt-name"))
-        name = names.drop(1).find { |n| n["language"] == para["language"] }
+        name = names.find { |n| n["language"] == para["language"] }
         para == node.at(ns("./p")) and name ||= names.first
         name
       end
