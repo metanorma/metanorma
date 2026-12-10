@@ -34,6 +34,8 @@ module Metanorma
                          renderer.render_liquid("_image.html.liquid",
                                                 "attrs" => %( src="#{renderer.escape_html(src)}"))
                        end
+          image_html = [image_html, literal_html(figure, renderer)]
+            .compact.join
 
           caption_html = if fig_name || renderer.safe_attr(figure, :name)
                            el = renderer.safe_attr(figure,
@@ -59,6 +61,20 @@ module Metanorma
 
         class << self
           private
+
+          # A figure may hold a preformatted block (ASCII art, computer
+          # output) in place of an image.
+          def literal_html(figure, renderer)
+            pre = renderer.safe_attr(figure, :pre)
+            return unless pre
+
+            # The ISO model keeps the text in `text`, the base model in
+            # `content`.
+            text = renderer.safe_attr(pre, :text) ||
+              renderer.safe_attr(pre, :content)
+            id = %( id="#{renderer.escape_html(pre.id)}") if pre.id
+            "<pre#{id}>#{renderer.escape_html(Array(text).join)}</pre>"
+          end
 
           # Notes, plain definition lists, and figure.key (e.g.
           # <key class="formula_dl">) — symbol/footnote definitions
