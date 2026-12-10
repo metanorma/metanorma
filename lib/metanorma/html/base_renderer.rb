@@ -490,6 +490,8 @@ module Metanorma
                       :render_ordered_list
       register_render Metanorma::Document::Components::Lists::DefinitionList,
                       :render_definition_list
+      register_render Metanorma::Document::Components::Inline::FmtSourceElement,
+                      :render_section_source
       register_render Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
                       :render_figure
       register_render Metanorma::Document::Components::AncillaryBlocks::KeyElement,
@@ -866,6 +868,11 @@ module Metanorma
       def render_bookmark(bookmark,
 **)
         @block_renderer.render_bookmark(bookmark, **)
+      end
+
+      def render_section_source(source,
+**)
+        @block_renderer.render_section_source(source, **)
       end
 
       def render_block_children(model,

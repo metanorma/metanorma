@@ -593,6 +593,20 @@ module Metanorma
                         })
         end
 
+        # The rendered attribution of a section adopted from another
+        # document (<fmt-source> directly in a clause), shown as its own
+        # paragraph where it stands.
+        def render_section_source(source, **_opts)
+          content = coordinator.render_mixed_inline(source).to_s.strip
+          return nil if content.empty?
+
+          render_liquid("_element.html.liquid", {
+                          "tag" => "div",
+                          "extra_attrs" => element_attrs(class: "source"),
+                          "content" => "<p>#{content}</p>",
+                        })
+        end
+
         def render_block_children(model, children:, first_paragraph_label: nil,
                                  first_paragraph_label_class: nil)
           parts = []
