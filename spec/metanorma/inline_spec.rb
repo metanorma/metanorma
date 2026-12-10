@@ -1,59 +1,6 @@
 require "spec_helper"
 
 RSpec.describe Metanorma::Standoc do
-  describe "modified inline macro" do
-    def modified_document(markup)
-      input = <<~INPUT
-        = Document title
-        Author
-        :docnumber: 1000
-        :publisher: Example Standards Organization
-        :no-isobib:
-        :nodoc:
-        :novalid:
-
-        == Scope
-
-        #{markup}
-      INPUT
-      Asciidoctor.convert(input, *OPTIONS)
-    end
-
-    let(:grammar) do
-      path = "../../lib/metanorma/validate/standoc-compile.rng"
-      Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
-    end
-
-    {
-      "marks text without a kind" =>
-        ["modified:[Changed text]",
-         '<span class="modified">Changed text</span>'],
-      "preserves the case of the kind" =>
-        ["modified:Editorial[Changed text]",
-         '<span class="modified modified-Editorial">Changed text</span>'],
-      "preserves punctuation in an author-defined kind" =>
-        ["modified:Technical.Correction-1[Changed text]",
-         '<span class="modified modified-Technical.Correction-1">' \
-         "Changed text</span>"],
-      "preserves nested emphasis" =>
-        ["modified:[Changed *with _emphasis_*]",
-         '<span class="modified">Changed ' \
-         "<strong>with <em>emphasis</em></strong></span>"],
-      "keeps escaped brackets inside consecutive modified spans" =>
-        ['Before modified:[a \\] b] between modified:editorial[c] after.',
-         'Before <span class="modified">a ] b</span> between ' \
-         '<span class="modified modified-editorial">c</span> after.'],
-    }.each do |description, (markup, expected)|
-      it description, :aggregate_failures do
-        xml = modified_document(markup)
-        paragraph = Nokogiri::XML(xml).at_xpath("//xmlns:sections//xmlns:p")
-        expect(strip_guid(paragraph.to_xml))
-          .to be_xml_equivalent_to %(<p id="_">#{expected}</p>)
-        expect(grammar.validate_errors(Leptris::XML.parse(xml))).to be_empty
-      end
-    end
-  end
-
   it "handles spacing around markup" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}

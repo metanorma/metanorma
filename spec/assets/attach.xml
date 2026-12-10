@@ -10,7 +10,7 @@ zLTRmM2QtYTUxNS0wYmRiYTBmOGQ4M2YiPlRoZXNlIHJlc3VsdHMgYXJlIGJ
 hc2VkIG9uIGEgc3R1ZHkgY2FycmllZCBvdXQgb24gdGhyZWUgZGlmZmVyZW5
 0IHR5cGVzIG9mIGtlcm5lbC48L3A+Cjwvbm90ZT4KICAgIDwvZm9yZXdvcmQ
 +CiAgICA8L2lzby1zdGFuZGFyZD4KCg==
-</attachment><attachment name="_attach_attachments/iso.xml_ca57cff2-e473-49cd-96fd-f6dd0831ffe8">data:application/octet-stream;base64,ICAgICAgICA8aXNvLXN0YW5
+</attachment><attachment name="_attach_attachments/iso.xml_13d200d3-c068-4045-8e91-d08e9bf50b8d">data:application/octet-stream;base64,ICAgICAgICA8aXNvLXN0YW5
 kYXJkIHhtbG5zPSJodHRwOi8vcmlib3NlaW5jLmNvbS9pc294bWwiPgogICA
 gPGZvcmV3b3JkPgogICAgPG5vdGU+CiAgPHAgaWQ9Il9mMDZmZDBkMS1hMjA
 zLTRmM2QtYTUxNS0wYmRiYTBmOGQ4M2YiPlRoZXNlIHJlc3VsdHMgYXJlIGJ
@@ -28,12 +28,12 @@ vbnQ7Cn0KCnByZSB7CiAgZm9udC1mYW1pbHk6ICRtb25vc3BhY2Vmb250Owp
 </clause>
 
 
-</sections><bibliography><references id="_600da609-53d2-dbd4-8bf9-ef3bf17093bc" normative="true" obligation="informative">
+</sections><bibliography><references id="_5519ce6b-0d3d-ffc5-ff88-dc0fceb86b12" normative="true" obligation="informative">
 <title id="_461cd77a-5cfe-f57e-70ab-04e5c4142c2b">Normative references</title><p id="_02b1c060-f2f9-4bc4-035d-e49887f749e3">The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
 <bibitem anchor="iso123" id="_2b5d3d33-6269-1c28-4af5-2bdccbb4f79d" hidden="true"><formattedref format="application/x-isodoc+xml">[NO INFORMATION AVAILABLE]</formattedref>
 <uri type="attachment">_attach_attachments/iso.xml</uri><uri type="citation">_attach_attachments/iso.xml</uri><docidentifier type="metanorma">[iso.xml]</docidentifier><language>en</language><script>Latn</script></bibitem>
-<bibitem anchor="iso124" id="_d5f4ffc9-b344-2fcd-0b77-822a591c3228" hidden="true"><formattedref format="application/x-isodoc+xml">[NO INFORMATION AVAILABLE]</formattedref>
-<uri type="attachment">_attach_attachments/iso.xml_ca57cff2-e473-49cd-96fd-f6dd0831ffe8</uri><uri type="citation">_attach_attachments/iso.xml_ca57cff2-e473-49cd-96fd-f6dd0831ffe8</uri><docidentifier type="metanorma">[iso.xml]</docidentifier><language>en</language><script>Latn</script></bibitem>
+<bibitem anchor="iso124" id="_773cffbc-408e-6cd8-dc7e-ed265af2ac7d" hidden="true"><formattedref format="application/x-isodoc+xml">[NO INFORMATION AVAILABLE]</formattedref>
+<uri type="attachment">_attach_attachments/iso.xml_13d200d3-c068-4045-8e91-d08e9bf50b8d</uri><uri type="citation">_attach_attachments/iso.xml_13d200d3-c068-4045-8e91-d08e9bf50b8d</uri><docidentifier type="metanorma">[iso.xml]</docidentifier><language>en</language><script>Latn</script></bibitem>
 <bibitem anchor="iso125" id="_19d69fbc-f1a7-902e-55e2-084993bd11f0" hidden="true"><formattedref format="application/x-isodoc+xml">[NO INFORMATION AVAILABLE]</formattedref>
 <uri type="attachment">_attach_attachments/html.scss</uri><uri type="citation">_attach_attachments/html.scss</uri><docidentifier type="metanorma">[html.scss]</docidentifier><language>en</language><script>Latn</script></bibitem>
 </references></bibliography>
