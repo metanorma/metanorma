@@ -280,13 +280,15 @@ module Metanorma
     # assume we pass in Presentation XML, but we want to recover Semantic XML
     def sectionsplit_convert(input_filename, file, output_filename = nil,
                              opts = {})
-      @isodoc ||= IsoDoc::PresentationXMLConvert.new(workdir: @work_root)
+      # A converter per split, on this compile's work root: its scratch
+      # is torn down with the root, and no root outlives its document
+      isodoc = IsoDoc::PresentationXMLConvert.new(workdir: @work_root)
       input_filename += ".xml" unless input_filename.match?(/\.xml$/)
       File.exist?(input_filename) or export_output(input_filename, file)
       presxml = File.read(input_filename, encoding: "utf-8")
-      _xml, filename, dir = @isodoc.convert_init(presxml, input_filename, false)
+      _xml, filename, dir = isodoc.convert_init(presxml, input_filename, false)
       ::Metanorma::Collection::Sectionsplit.new(
-        input: input_filename, isodoc: @isodoc, xml: presxml,
+        input: input_filename, isodoc: isodoc, xml: presxml,
         base: File.basename(output_filename || filename),
         sectionsplit_filename: opts[:sectionsplit_filename],
         output: output_filename || filename, dir: dir, compile_opts: opts
