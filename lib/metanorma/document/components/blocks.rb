@@ -11,6 +11,7 @@ module Metanorma
         autoload :NoteBlock, "#{__dir__}/blocks/note_block"
         autoload :Passthrough, "#{__dir__}/blocks/passthrough"
         autoload :PermissionModel, "#{__dir__}/blocks/permission_model"
+        autoload :ProvisionDivision, "#{__dir__}/blocks/provision_division"
         autoload :RecommendationModel, "#{__dir__}/blocks/recommendation_model"
         autoload :RequirementBase, "#{__dir__}/blocks/requirement_base"
         autoload :RequirementClassification,

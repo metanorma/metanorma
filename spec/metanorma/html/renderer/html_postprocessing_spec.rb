@@ -74,6 +74,56 @@ RSpec.describe "HTML postprocessing replacements" do
     expect(renderer.render_footnotes_section).to be_nil
   end
 
+  describe "formatted footnote labels in the endnotes" do
+    def endnotes(label)
+      renderer.render(paragraph_class.from_xml(
+                        "<p>x<fn id=\"f\" reference=\"1\"><p>Note body</p><fmt-fn-label>#{label}</fmt-fn-label></fn></p>",
+                      ))
+      renderer.render_footnotes_section
+    end
+
+    it "escapes markup in the label" do
+      html = endnotes("&lt;img src=x onerror=alert(1)&gt; &amp;")
+      expect(html).to include("&lt;img src=x onerror=alert(1)&gt; &amp;")
+      expect(html).not_to include("<img")
+    end
+
+    it "shows an ordinary label as it is" do
+      expect(endnotes('<span class="fmt-caption-label"><sup>7</sup></span>')).to include('footnote-label">7<')
+    end
+  end
+
+  describe "table footnote identity" do
+    def render_cells(*fns)
+      cells = fns.map { |fn| "<td>A#{fn}</td>" }.join
+      table = Metanorma::Document::Components::Tables::TableBlock.from_xml(
+        "<table id=\"t\"><tbody><tr>#{cells}</tr></tbody></table>",
+      )
+      renderer.render(table)
+    end
+
+    it "keeps distinct definitions that share a label and have no target" do
+      html = render_cells('<fn id="f1" reference="a"><p>First note</p></fn>',
+                          '<fn id="f2" reference="a"><p>Second note</p></fn>')
+      expect(html).to include("First note", "Second note")
+      expect(html).to include('id="table-1-footnote-1"', 'id="table-1-footnote-2"')
+    end
+
+    it "treats an empty target as no target" do
+      html = render_cells('<fn target="" reference="a"><p>First note</p></fn>',
+                          '<fn target="" reference="b"><p>Second note</p></fn>')
+      expect(html).to include("First note", "Second note")
+    end
+
+    it "collapses repeated non-empty targets into one definition with unique markers" do
+      html = render_cells('<fn target="x" reference="a"><p>Shared note</p></fn>',
+                          '<fn target="x" reference="a"><p>Shared note</p></fn>')
+      expect(html.scan("Shared note").size).to eq(1)
+      ids = html.scan(/\bid="([^"]+)"/).flatten
+      expect(ids.uniq.size).to eq(ids.size)
+    end
+  end
+
   it "resets collected footnotes between documents on a reused renderer" do
     document = Metanorma::Standoc::Document::Root.new(type: "presentation")
     renderer.render(paragraph_class.from_xml('<p><fn id="f" reference="1"><p>Old note</p></fn></p>'))

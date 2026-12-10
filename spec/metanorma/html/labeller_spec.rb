@@ -86,6 +86,15 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbered.local_for(introduction)).to eq("1")
     expect(numbered.local_for(clause)).to eq("2")
   end
+
+  it "names the kaleidl gem when it is missing" do
+    instance = described_class.allocate
+    allow(instance).to receive(:require).with("kaleidl").and_raise(LoadError)
+    expect { instance.send(:initialize, profile, root: root) }
+      .to raise_error(RuntimeError, /kaleidl/) { |error|
+        expect(error.message).not_to match(/ladl/i)
+      }
+  end
 end
 
 RSpec.describe Metanorma::Html::BaseRenderer do

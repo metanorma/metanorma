@@ -58,6 +58,31 @@ RSpec.describe "fmt-name label rendering" do
     end
   end
 
+  describe "note label" do
+    def note_label(xml)
+      note = Metanorma::Document::Components::Blocks::NoteBlock.from_xml(xml)
+      renderer = Metanorma::Html::StandardRenderer.new
+      Metanorma::Html::Drops::NoteDrop.from_model(
+        note, renderer: renderer.renderer_context
+      )
+    end
+
+    it "uses the fmt-name text of a source note instead of NOTE" do
+      drop = note_label(
+        "<note id='_n1' type='source' autonum=''><fmt-name>" \
+        "<span class='fmt-caption-label'>Source</span></fmt-name>" \
+        "<p id='_p1'>UNECE 2018</p></note>",
+      )
+      expect(drop.label_html).to eq("Source")
+      expect(drop.content_html).to include("Source")
+    end
+
+    it "keeps the NOTE default without fmt-name" do
+      drop = note_label("<note id='_n2'><p id='_p2'>Plain.</p></note>")
+      expect(drop.label_html).to eq("NOTE")
+    end
+  end
+
   describe "full-document emit of the failing shape" do
     let(:xml_path) do
       File.expand_path("../../../fixtures/iso/is/document-en.presentation.xml",

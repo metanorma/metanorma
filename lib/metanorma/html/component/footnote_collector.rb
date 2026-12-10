@@ -13,12 +13,24 @@ module Metanorma
           @entries_by_key = {}
         end
 
+        def self.footnote_id(fn)
+          fn.id || fn.reference.to_s
+        end
+
+        # Footnotes sharing a definition share this key: a non-empty target,
+        # else the footnote's own id, else its reference. The document and
+        # table collectors both use it.
+        def self.identity_key(fn)
+          target = fn.respond_to?(:target) ? fn.target : nil
+          target.nil? || target.empty? ? footnote_id(fn) : target
+        end
+
         # Register a footnote and return its FootnoteEntry.
         # +label_text+ is the fn's presentation autonum label; the first
         # registration's label wins.
         def register(fn, label_text: nil)
-          fn_id = fn.id || fn.reference.to_s
-          key = fn.respond_to?(:target) && fn.target && !fn.target.empty? ? fn.target : fn_id
+          fn_id = self.class.footnote_id(fn)
+          key = self.class.identity_key(fn)
 
           if (seen = @entries_by_key[key])
             seen.references << "fnref-#{seen.number}-#{seen.references.size + 1}"

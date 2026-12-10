@@ -127,6 +127,7 @@ module Metanorma
         def render_quote(...)       = @renderer.render_quote(...)
         def render_formula(...)     = @renderer.render_formula(...)
         def render_note(...)        = @renderer.render_note(...)
+        def render_key(...)         = @renderer.render_key(...)
         def render_image(...)       = @renderer.render_image(...)
         def render_stem_content(...) = @renderer.render_stem_content(...)
         def register_figure_entry(...) = @renderer.register_figure_entry(...)
@@ -135,6 +136,9 @@ module Metanorma
         def render_admonition_children(...) = @renderer.render_admonition_children(...)
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
+        def fmt_name_text(...) = @renderer.fmt_name_text(...)
+        def footnote_label_text(...) = @renderer.footnote_label_text(...)
+        def fn_content_html(...) = @renderer.fn_content_html(...)
       end
 
       def renderer_context
@@ -198,6 +202,7 @@ module Metanorma
         @index_term_collector = Component::IndexTermCollector.new
         @footnote_collector = Component::FootnoteCollector.new
         @front_matter_routing = false
+        @colophon_rendered = false
         @table_footnote_sequence = 0
         @current_section_id = nil
         @current_section_number = nil
@@ -438,6 +443,8 @@ module Metanorma
                       :render_definition_list
       register_render Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
                       :render_figure
+      register_render Metanorma::Document::Components::AncillaryBlocks::KeyElement,
+                      :render_key
       register_render Metanorma::Document::Components::Blocks::NoteBlock,
                       :render_note
       register_render Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
@@ -604,10 +611,10 @@ module Metanorma
                       :render_noop
       register_render Metanorma::Document::Components::Inline::VariantTitleElement,
                       :render_noop
-      # fmt-xref-label carries the cross-reference link label; render it
-      # through when it appears in block context.
+      # fmt-xref-label is link-target metadata, not body content;
+      # printing it here duplicates the heading or caption label.
       register_render Metanorma::Document::Components::Inline::FmtXrefLabelElement,
-                      :render_block_inline_content
+                      :render_noop
       # fmt-name carries the block's label ("Recommendation 5", "Table
       # 1", "IMPORTANT"); render it through when it appears in block
       # context (requirement labels render it directly).
@@ -744,6 +751,9 @@ module Metanorma
         @block_renderer.render_ordered_list(ol, **)
       end
 
+      # A <key> block (variable legend) outside a figure, e.g. in a table cell.
+      def render_key(key, **) = @block_renderer.render_key(key)
+
       # collection-tolerant: dl attributes are declared collection:
       # true on the models (ExampleBlock, NoteBlock), so the parse
       # hands an Array through; lutaml-model 0.8.177 stopped hiding
@@ -878,6 +888,7 @@ level = 1)
         Metanorma::Document::Components::Lists::OrderedList => true,
         Metanorma::Document::Components::Lists::DefinitionList => true,
         Metanorma::Document::Components::AncillaryBlocks::FigureBlock => true,
+        Metanorma::Document::Components::AncillaryBlocks::KeyElement => true,
         Metanorma::Document::Components::Blocks::NoteBlock => true,
         Metanorma::Document::Components::AncillaryBlocks::ExampleBlock => true,
         Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock => true,
