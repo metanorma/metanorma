@@ -24,6 +24,8 @@ module Metanorma
                       :render_requirement
       register_render "Metanorma::Document::Components::Blocks::FmtProvision",
                       :render_reqt_component
+      register_render "Metanorma::Document::Components::Blocks::ProvisionDivision",
+                      :render_reqt_component
       register_render "Metanorma::Standoc::Document::Sections::StandardReferencesSection",
                       :render_references_section
       register_render "Metanorma::Standoc::Document::Sections::BibliographySection",

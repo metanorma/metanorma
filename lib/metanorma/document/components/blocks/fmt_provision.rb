@@ -7,6 +7,8 @@ module Metanorma
         # Presentation-layer rendering of a requirement: the fully
         # formatted block content emitted alongside the semantic requirement.
         class FmtProvision < RequirementDescription
+          attribute :division, ProvisionDivision, collection: true
+
           xml do
             element "fmt-provision"
             map_element "p", to: :p
@@ -17,6 +19,7 @@ module Metanorma
             map_element "example", to: :example
             map_element "note", to: :note
             map_element "figure", to: :figure
+            map_element "div", to: :division
           end
         end
       end
