@@ -165,10 +165,40 @@ RSpec.describe "theme logo contract" do
       end
     end
 
-    it "rejects the retired logo hash keys" do
-      %w[logos_light logos_dark header_logos logo_languages].each do |key|
+    it "rejects the retired logo hash keys that have no single meaning" do
+      %w[logos_dark header_logos logo_languages].each do |key|
         expect { theme_from_config(key => {}) }
           .to raise_error(ArgumentError, /Unknown theme key/)
+      end
+    end
+
+    describe "retired logos_light hash" do
+      let(:theme) { fixture_theme("legacy-logos-light") }
+
+      before { allow(Metanorma::Html::Theme).to receive(:warn) }
+
+      it_behaves_like "theme logo contract" do
+        let(:theme) { fixture_theme("legacy-logos-light") }
+      end
+
+      it "says it read the retired key" do
+        theme
+        expect(Metanorma::Html::Theme).to have_received(:warn)
+          .with(/retired logos_light/)
+      end
+
+      it "reads each publisher as a cover/color-light record and a cover slot" do
+        expect(theme.logo_file(publisher: "TST", use: "cover",
+                               style: "color-light")).to eq("tst-logo.svg")
+        expect(theme.logo_slots_for("cover").map(&:style))
+          .to eq(["color-light"])
+      end
+
+      it "refuses to mix the hash with the records" do
+        expect do
+          theme_from_config("logos_light" => { "TST" => "tst-logo.svg" },
+                            "logos" => [])
+        end.to raise_error(ArgumentError, /logos_light together with logos/)
       end
     end
 

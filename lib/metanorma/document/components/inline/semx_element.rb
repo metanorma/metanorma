@@ -39,6 +39,11 @@ module Metanorma
           attribute :ruby, "Metanorma::Document::Components::TextElements::RubyElement", collection: true
           attribute :fmt_link, LinkElement, collection: true
           attribute :sup, SupElement, collection: true
+          attribute :strike, TextElements::StrikeElement, collection: true
+          attribute :underline, TextElements::UnderlineElement,
+                    collection: true
+          attribute :smallcap, SmallCapElement, collection: true
+          attribute :string_child, StringElement, collection: true
           attribute :span, "Metanorma::Document::Components::Inline::SpanElement",
                     collection: true
           attribute :xref, XrefElement, collection: true
@@ -113,6 +118,10 @@ module Metanorma
             map_element "ruby", to: :ruby
             map_element "fmt-link", to: :fmt_link
             map_element "sup", to: :sup
+            map_element "strike", to: :strike
+            map_element "underline", to: :underline
+            map_element "smallcap", to: :smallcap
+            map_element "string", to: :string_child
             map_element "span", to: :span
             map_element "xref", to: :xref
             map_element "eref", to: :eref

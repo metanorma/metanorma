@@ -2,11 +2,9 @@ schema: 1
 baseline_themes:
 - bipm
 - iec
-- ieee
 - ietf
 - iho
 - iso
-- itu
 - ogc
 - ribose
 source_inventory:
@@ -622,11 +620,9 @@ limits:
 baseline_sha256:
   bipm: b8ecfb481908516aee9de1bcf93be23c111a154b3f14c2a814b1400ec46500f6
   iec: 6e3c956e2ded7cd408c881b1c5b283a87f622c8a64f7aa397949092cc802b96a
-  ieee: 6c2ef08417c73471a949513d25d47a9b4897617fa3c2b6d814ecde1a1c488d3d
   ietf: a61232b069ab039f390cc0f4d3c084b32b68cbb6bdf2d252db6eef40359659ae
   iho: 3b6244f37c17d47902c2ada2bac0a42e472c0a0a068aaf9444f2364fc569e1e3
   iso: cffc8a4cfafcc2444fc48d40357ae161c463da9ac6e4c981e9aec84f9e3d0025
-  itu: 15caea04a3ef4b85b23c99c8e0fedd4f5b2233774468bbdbc858b86fee7d772c
   ogc: d1f0d1c94d810131a9eefb10aa6c01fdab3ff5103a6fa05626a8e2aeda44f7b6
   ribose: 41d29779e2ed5a7ad1e84ebdce0ebce540cb433bb90a97d5093400841eb8c276
 legacy_template_gates:

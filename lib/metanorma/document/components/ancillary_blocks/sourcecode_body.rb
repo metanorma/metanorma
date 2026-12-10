@@ -28,9 +28,27 @@ module Metanorma
           # text need the decoded form — without it they double-escape
           # (`&amp;lt;`) or hand-roll fragile gsub chains. Comments in
           # the listing stay literal ("<!-- ... -->").
+          #
+          # Callout markers (`<callout target="...">1</callout>`) are
+          # elements inside the listing; they are shown as the literal
+          # `<1>` marker, as the legacy isodoc output does (not inside comments).
+          #
+          # Any other element left in the raw markup (isodoc wraps
+          # highlighted text in <span class="highlight">) is presentation,
+          # not listing text: its tags are dropped and its text kept. Real
+          # angle brackets in the listing are entities at this point, so
+          # they are not mistaken for tags.
           def decoded_content
-            CGI.unescapeHTML(Array(content).join)
+            raw = Array(content).join.gsub(CALLOUT_OR_COMMENT_OR_TAG) do
+              $1 || ($2 && "&lt;#{$2}&gt;")
+            end
+            CGI.unescapeHTML(raw)
           end
+
+          # A comment is matched first so callout-looking text inside it
+          # stays literal.
+          CALLOUT_OR_COMMENT_OR_TAG =
+            %r{(<!--.*?-->)|<callout\b[^>]*>(.*?)</callout>|</?[A-Za-z][^>]*>}m
         end
       end
     end

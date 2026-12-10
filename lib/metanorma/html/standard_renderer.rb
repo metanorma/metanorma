@@ -24,6 +24,8 @@ module Metanorma
                       :render_requirement
       register_render "Metanorma::Document::Components::Blocks::FmtProvision",
                       :render_reqt_component
+      register_render "Metanorma::Document::Components::Blocks::ProvisionDivision",
+                      :render_reqt_component
       register_render "Metanorma::Standoc::Document::Sections::StandardReferencesSection",
                       :render_references_section
       register_render "Metanorma::Standoc::Document::Sections::BibliographySection",
@@ -705,7 +707,14 @@ module Metanorma
           end
         else
           fmt_list.each do |element|
-            element.p&.each { |para| parts << (render_paragraph(para) || "") }
+            paragraphs = Array(element.p)
+            paragraphs.each { |para| parts << (render_paragraph(para) || "") }
+            next unless paragraphs.empty?
+
+            inline = Array(safe_attr(element, :semx)).map do |semx|
+              render_inline_element(semx) || ""
+            end.join
+            parts << "<p>#{inline}</p>" unless inline.empty?
           end
         end
         parts.join
@@ -726,7 +735,7 @@ module Metanorma
       end
 
       def render_term_definitions(term, fmt_definition)
-        return render_ordered_content(fmt_definition) || "" if fmt_definition
+        return render_fmt_definition(fmt_definition) if fmt_definition
 
         parts = []
         safe_attr(term, :p)&.each do |para|
@@ -738,6 +747,18 @@ module Metanorma
         parts.join
       end
 
+      # <fmt-definition> is either a standoc ordered element (children walk
+      # in document order) or the generic element whose <semx> wrappers hold
+      # the block content; both must reach the page.
+      def render_fmt_definition(fmt_definition)
+        ordered = render_ordered_content(fmt_definition).to_s
+        return ordered unless ordered.empty?
+
+        Array(safe_attr(fmt_definition, :semx)).map do |semx|
+          render_fmt_definition_semx(semx)
+        end.join
+      end
+
       # The <semx> wrapper inside <fmt-definition> carries the definition's
       # block content one level down (standoc FmtDefinitionSemx); render
       # its children in document order.
@@ -746,20 +767,33 @@ module Metanorma
         walk_ordered(semx) do |type, obj|
           next unless type == :element
 
-          parts << case obj
-                   when Metanorma::Document::Components::Paragraphs::ParagraphBlock
-                     render_paragraph(obj)
-                   when Metanorma::Standoc::Document::Terms::TermNote
-                     render_term_note(obj)
-                   when Metanorma::Document::Components::Lists::DefinitionList
-                     render_definition_list(obj)
-                   when Metanorma::Document::Components::Lists::OrderedList
-                     render_ordered_list(obj)
-                   when Metanorma::Document::Components::Lists::UnorderedList
-                     render_unordered_list(obj)
-                   end
+          parts << render_fmt_definition_child(obj)
+        end
+        # Without retained element order (walk_ordered yields nothing),
+        # fall back to the typed collections in a fixed block order.
+        if parts.compact.empty?
+          %i[p termnote dl ol ul].each do |attr|
+            Array(safe_attr(semx, attr)).each do |obj|
+              parts << render_fmt_definition_child(obj)
+            end
+          end
         end
         parts.compact.join
+      end
+
+      def render_fmt_definition_child(obj)
+        case obj
+        when Metanorma::Document::Components::Paragraphs::ParagraphBlock
+          render_paragraph(obj)
+        when Metanorma::Standoc::Document::Terms::TermNote
+          render_term_note(obj)
+        when Metanorma::Document::Components::Lists::DefinitionList
+          render_definition_list(obj)
+        when Metanorma::Document::Components::Lists::OrderedList
+          render_ordered_list(obj)
+        when Metanorma::Document::Components::Lists::UnorderedList
+          render_unordered_list(obj)
+        end
       end
 
       def render_term_note_parts(term)
@@ -835,7 +869,15 @@ module Metanorma
           # semantic [SOURCE: …] line would be a duplicate the native
           # titlepage never emits.
           unless fmt_definition_carries_source?(term)
-            term.source&.each { |src| parts << (render_term_source(src) || "") }
+            # isodoc joins the sources of one term into a single
+            # "[SOURCE: A; B]" line.
+            sources = Array(term.source).filter_map do |src|
+              term_source_content(src)
+            end
+            unless sources.empty?
+              parts << render_liquid("_term_source.html.liquid",
+                                     { "content" => sources.join("; ") })
+            end
             safe_attr(term, :termsource)&.each do |source|
               parts << (render_term_source_element(source) || "")
             end
@@ -1017,7 +1059,8 @@ module Metanorma
 
       def render_term_example(example)
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
-        label = extract_block_label(example, "EXAMPLE")
+        label = fmt_name_text(example) ||
+          extract_block_label(example, "EXAMPLE")
         parts = []
         ex_content_parts = []
         example.p&.each do |para|
@@ -1039,6 +1082,14 @@ module Metanorma
       end
 
       def render_term_source(source, **_opts)
+        content = term_source_content(source)
+        return nil unless content
+
+        render_liquid("_term_source.html.liquid", { "content" => content })
+      end
+
+      # The text of one term source, without the "[SOURCE: ]" wrapper.
+      def term_source_content(source)
         return nil unless source
 
         parts = []
@@ -1079,9 +1130,7 @@ module Metanorma
           parts << (render_mixed_inline(source) || "")
         end
 
-        render_liquid("_term_source.html.liquid", {
-                        "content" => parts.join,
-                      })
+        parts.join
       end
 
       def render_term_source_element(element)
@@ -1100,10 +1149,33 @@ module Metanorma
       # "Revision History" clauses): trailing display clauses rendered
       # like any other clause content.
       def render_colophon(colophon, **_opts)
+        @colophon_rendered = true
         parts = Array(colophon.clause).filter_map do |clause|
           render(clause)
         end
         parts.join
+      end
+
+      # Flavor renderers that assemble the document themselves (the ISO
+      # renderer and the flavors built on it) never walk the root's
+      # colophon, so its clauses were lost. Every such assembly closes
+      # with the footnotes section, so the colophon not yet rendered is
+      # emitted just before it, after the bibliography and annexes where
+      # the document places it. A renderer that already rendered the
+      # colophon emits nothing twice.
+      def render_footnotes_section
+        colophon = render_unrendered_colophon
+        footnotes = super
+        return footnotes if colophon.empty?
+
+        "#{colophon}#{footnotes}"
+      end
+
+      def render_unrendered_colophon
+        colophon = @document.respond_to?(:colophon) ? @document.colophon : nil
+        return "" if colophon.nil? || @colophon_rendered
+
+        render(colophon).to_s
       end
 
       def render_bibliography(bib, level: 1, **_opts)
@@ -1461,18 +1533,24 @@ module Metanorma
         clauses.filter_map { |cl| render(cl, level: level + 1) }.join
       end
 
+      # The note's label including its delimiter ("Note 1 to entry:",
+      # "NOTE –"). A formatted label already carries the delimiter its
+      # language wants; the semantic fallbacks get the default colon.
       def extract_termnote_label(note)
+        localized = fmt_name_text(note)
+        return localized if localized
+
         names = safe_attr(note, :name)
         if names && !names.empty?
           name = names.is_a?(Array) ? names.first : names
           text = extract_text_value(name)
-          return text unless text.to_s.strip.empty?
+          return "#{text}:" unless text.to_s.strip.empty?
         end
 
         autonum = safe_attr(note, :autonum)
-        return "Note #{autonum} to entry" if autonum && !autonum.to_s.empty?
+        return "Note #{autonum} to entry:" if autonum && !autonum.to_s.empty?
 
-        "Note to entry"
+        "Note to entry:"
       end
 
       # Semantic notes (e.g. inside amendment newcontent) carry their

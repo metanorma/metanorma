@@ -34,6 +34,8 @@ module Metanorma
                          renderer.render_liquid("_image.html.liquid",
                                                 "attrs" => %( src="#{renderer.escape_html(src)}"))
                        end
+          image_html = [image_html, literal_html(figure, renderer)]
+            .compact.join
 
           caption_html = if fig_name || renderer.safe_attr(figure, :name)
                            el = renderer.safe_attr(figure,
@@ -60,6 +62,20 @@ module Metanorma
         class << self
           private
 
+          # A figure may hold a preformatted block (ASCII art, computer
+          # output) in place of an image.
+          def literal_html(figure, renderer)
+            pre = renderer.safe_attr(figure, :pre)
+            return unless pre
+
+            # The ISO model keeps the text in `text`, the base model in
+            # `content`.
+            text = renderer.safe_attr(pre, :text) ||
+              renderer.safe_attr(pre, :content)
+            id = %( id="#{renderer.escape_html(pre.id)}") if pre.id
+            "<pre#{id}>#{renderer.escape_html(Array(text).join)}</pre>"
+          end
+
           # Notes, plain definition lists, and figure.key (e.g.
           # <key class="formula_dl">) — symbol/footnote definitions
           # belonging to the figure.
@@ -72,20 +88,29 @@ module Metanorma
               parts << (renderer.render_definition_list(dl) || "")
             end
             append_figure_key(parts, renderer.safe_attr(figure, :key), renderer)
+            append_figure_footnotes(parts, figure, renderer)
             parts.join
           end
 
-          def append_figure_key(parts, key, renderer)
-            return unless key
+          # A <fn> placed directly in a figure has no inline marker to carry
+          # it; show its text under the figure like a table footnote.
+          def append_figure_footnotes(parts, figure, renderer)
+            id = renderer.safe_attr(figure, :id)
+            Array(renderer.safe_attr(figure, :footnotes)).each_with_index do |fn, i|
+              body = renderer.fn_content_html(fn)
+              next if body.to_s.empty?
 
-            name = renderer.safe_attr(key, :name)
-            parts << (renderer.render_inline_element(name) || "") if name
-            if renderer.safe_attr(key, :dl)
-              parts << (renderer.render_definition_list(key.dl) || "")
+              label = renderer.footnote_label_text(fn) || renderer.safe_attr(fn, :reference)
+              parts << renderer.render_liquid(
+                "_table_footnote.html.liquid",
+                "target_id" => "#{id}-footnote-#{i + 1}",
+                "label" => label.to_s, "content" => body
+              )
             end
-            renderer.safe_attr(key, :p)&.each do |para|
-              parts << (renderer.render_paragraph(para) || "")
-            end
+          end
+
+          def append_figure_key(parts, key, renderer)
+            parts << (renderer.render_key(key) || "") if key
           end
         end
       end

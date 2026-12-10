@@ -6,6 +6,8 @@ module Metanorma
       module Inline
         autoload :NameWithIdElement,
                  "metanorma/document/components/inline/name_with_id_element"
+        autoload :StringElement,
+                 "metanorma/document/components/inline/string_element"
         autoload :SmallCapElement,
                  "metanorma/document/components/inline/small_cap_element"
         autoload :CommaElement,
