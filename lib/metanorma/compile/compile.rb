@@ -46,7 +46,6 @@ module Metanorma
     def initialize
       @registry = Metanorma::Registry.instance
       @errors = []
-      @isodoc = IsoDoc::Convert.new({})
       @fontist_installed = false
       @log = Metanorma::Utils::Log.new
     end
