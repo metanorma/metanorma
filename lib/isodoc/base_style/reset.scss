@@ -183,6 +183,10 @@ sup a, a:has(> sup) {
   text-decoration: line-through;
 }
 
+span.modified {
+  text-decoration: underline dotted;
+}
+
 ruby { ruby-position: over; -webkit-ruby-position: before;}
 ruby  ruby { ruby-position: under; -webkit-ruby-position: after; }
 
