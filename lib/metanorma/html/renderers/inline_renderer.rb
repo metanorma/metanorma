@@ -526,7 +526,9 @@ module Metanorma
 
         def render_link(link)
           target = safe_attr(link, :target) || safe_attr(link, :href)
-          attrs = element_attrs(href: target, id: safe_attr(link, :id))
+          # A link to "#id" is internal, so a site routes it to the page.
+          href = target.to_s.start_with?("#") ? coordinator.internal_href(target.to_s.delete_prefix("#")) : target
+          attrs = element_attrs(href: href, id: safe_attr(link, :id))
           inner = render_mixed_inline(link)
           if inner && !inner.strip.empty?
             render_liquid("_link.html.liquid", {
@@ -576,10 +578,7 @@ module Metanorma
         # that holds the target, or nil when there is none (the caller then
         # writes the text without a link).
         def xref_href(target)
-          resolver = coordinator.link_resolver
-          return "##{escape_html(target)}" unless resolver
-
-          resolver.href_for(target.to_s)
+          coordinator.internal_href(target)
         end
 
         def render_eref(eref)

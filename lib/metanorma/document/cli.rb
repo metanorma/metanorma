@@ -26,6 +26,13 @@ module Metanorma
         keyword_init: true,
       )
 
+      ToSiteOptions = Struct.new(
+        :input,
+        :output,
+        :flavor,
+        keyword_init: true,
+      )
+
       ValidateOptions = Struct.new(
         :xml_path,
         :output,
@@ -43,6 +50,8 @@ module Metanorma
           to_html(argv)
         when "validate"
           validate(argv)
+        when "to-site"
+          to_site(argv)
         when nil, "-h", "--help"
           puts usage
         else
@@ -295,6 +304,31 @@ module Metanorma
       # walk then misses the taste's renderer. Follow the base_flavor
       # chain to the owning model ("wmo" -> "iho"); unknown names pass
       # through untouched.
+      def self.to_site(argv)
+        options = parse_to_site_options(argv)
+        require_relative "site/collection_loader"
+        report = Site::CollectionLoader.build(options)
+        puts JSON.pretty_generate(report.to_h)
+        report.missing_links.empty? && report.missing_assets.empty? ? 0 : 1
+      end
+
+      def self.parse_to_site_options(argv)
+        options = ToSiteOptions.new
+        OptionParser.new do |opts|
+          opts.banner = "Usage: metanorma-document to-site <input.xml> -o OUTDIR [options]"
+          opts.on("-o", "--output DIR", "Output directory (required)") { |dir| options.output = dir }
+          opts.on("-f", "--flavor FLAVOR", "Document flavor (default: auto-detect)") do |flavor|
+            options.flavor = flavor
+          end
+        end.parse!(argv)
+        options.input = argv.shift
+        raise Error, "Input path required" unless options.input
+        raise Error, "File not found: #{options.input}" unless File.exist?(options.input)
+        raise Error, "Output directory required (-o OUTDIR)" unless options.output
+
+        options
+      end
+
       def self.canonical_flavor(flavor)
         return flavor unless flavor
 
@@ -318,6 +352,8 @@ module Metanorma
           Commands:
             to-mirror    Convert presentation XML to mirror JSON
             to-html      Render presentation XML to standalone HTML
+            to-site      Build a multi-page site (one page per section) from a
+                         collection XML or a single presentation XML
             validate     Standalone diagnostics: encoding, well-formedness,
                          document kind, optional model parse (JSON report)
 

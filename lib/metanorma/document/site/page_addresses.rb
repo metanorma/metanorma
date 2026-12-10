@@ -39,11 +39,19 @@ module Metanorma
         # Relative URL from one page file to another, so a built site works
         # from any folder and from file:// too.
         def relative(from, to)
-          relative = Pathname.new(file(to)).relative_path_from(
-            Pathname.new(file(from)).dirname,
-          ).to_s
-          # File names are literal; the URL spells each one percent-encoded.
-          relative.split("/").map { |part| url_segment(part) }.join("/")
+          url_between(file(from), file(to))
+        end
+
+        # The one place a file path becomes a URL: from a site file to
+        # another (both relative to the site root), each segment percent-
+        # encoded while "." and ".." stay navigation.
+        def url_between(from_file, to_file)
+          url(Pathname.new(to_file).relative_path_from(Pathname.new(from_file).dirname).to_s)
+        end
+
+        # A site-root-relative file path as a URL.
+        def url(path)
+          path.split("/").map { |part| url_segment(part) }.join("/")
         end
 
         # The document's folder name under the site root.

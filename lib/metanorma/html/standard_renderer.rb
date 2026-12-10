@@ -1105,11 +1105,10 @@ module Metanorma
           # falling back to the citeas anchor.
           display = Array(safe_attr(origin, :content)).join.strip
           display = citeas.to_s if display.empty? && citeas && !citeas.to_s.empty?
-          parts << if !display.empty? && bibitemid && !bibitemid.to_s.empty?
+          href = bibitemid.to_s.empty? ? nil : internal_href(bibitemid)
+          parts << if !display.empty? && href
                      render_liquid("_link.html.liquid", {
-                                     "attrs" => element_attrs(
-                                       href: "##{escape_html(bibitemid.to_s)}", class: "bibref",
-                                     ),
+                                     "attrs" => element_attrs(href: href, class: "bibref"),
                                      "content" => escape_html(display),
                                    })
                    elsif !display.empty?

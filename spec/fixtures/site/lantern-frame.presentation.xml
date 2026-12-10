@@ -10,7 +10,7 @@
     <clause id="assembly">
       <title>Frame assembly</title><fmt-title>2 Frame assembly</fmt-title>
       <p>Use the <xref target="frame-sketch">frame sketch</xref> and the <xref target="frame-sizes">size table<location target="lantern-signal#timing" connective="and"/></xref>.</p>
-      <figure id="frame-sketch"><name>Frame sketch</name><fmt-name>Figure 1 — Frame sketch</fmt-name><p>A square ring with a handle above its top edge.</p></figure>
+      <figure id="frame-sketch"><name>Frame sketch</name><fmt-name>Figure 1 — Frame sketch</fmt-name><image src="images/frame-sketch.svg" mimetype="image/svg+xml" alt="Square ring with a handle"/><p>A square ring with a handle above its top edge.</p></figure>
       <table id="frame-sizes"><name>Frame sizes</name><fmt-name>Table 1 — Frame sizes</fmt-name><thead><tr><th>Part</th><th>Count</th></tr></thead><tbody><tr><td>Rail</td><td>4</td></tr></tbody></table>
       <clause id="joints"><title>Joints</title><fmt-title>2.1 Joints</fmt-title><p>Join each rail to the next.</p>
         <clause id="pins"><title>Pins</title><fmt-title>2.1.1 Pins</fmt-title><p>Insert a pin at each corner. See <xref target="lantern-signal#timing">timing</xref>.</p></clause>

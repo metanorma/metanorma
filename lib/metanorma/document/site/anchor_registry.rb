@@ -27,7 +27,7 @@ module Metanorma
           @generated = []
           @by_model = {}.compare_by_identity
           graph.nodes.each { |node| @by_model[node.model] = node }
-          graph.roots.each { |root| walk(root.model, nil) }
+          graph.roots.each { |root| walk_document(root) }
         end
 
         def lookup(document_key, id)
@@ -40,6 +40,18 @@ module Metanorma
         end
 
         private
+
+        # Content of the document's containers that is not a section belongs
+        # to the document page; anything else outside them is not a page's.
+        def walk_document(root)
+          ModelTree.children(root.model).each do |name, child|
+            if Graph::SECTIONS.include?(name)
+              enter_section(@by_model.fetch(child))
+            elsif Graph::CONTAINERS.include?(name)
+              walk(child, root)
+            end
+          end
+        end
 
         # One walk in source order, so the first occurrence wins whichever
         # page owns it. Ownership switches when the walk enters a section.

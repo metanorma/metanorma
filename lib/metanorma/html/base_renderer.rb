@@ -151,6 +151,13 @@ module Metanorma
       # profile is configured (Metanorma::Html::Labeller or nil).
       attr_accessor :labeller, :link_resolver
 
+      # The one answer to "where does a link to this id go?", for every
+      # renderer path that writes an internal link: the raw URL (the caller
+      # escapes it once), or nil when a site has no page with that id.
+      def internal_href(target)
+        link_resolver ? link_resolver.href_for(target.to_s) : "##{target}"
+      end
+
       def generate_full_document(document, theme: nil, headless: false,
         labeller_profile: nil, labeller_labels: {}, **)
         Metanorma::Html.seed_flavors!
