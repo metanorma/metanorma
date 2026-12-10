@@ -84,6 +84,21 @@ RSpec.describe IsoDoc do
           end).to eq [["en", "NOTE 1"], ["zh", "注1"], ["en", "NOTE 1"]]
         end
       end
+
+      context "when a Chinese continuation follows English in #{converter}" do
+        let(:input) do
+          super().sub('<p language="en">Further explanation.</p>',
+                      '<p language="zh">补充说明。</p>')
+        end
+
+        it "omits the label on the Chinese continuation" do
+          output = converter.new({}).convert("test", pres_output, true)
+          paragraphs = Nokogiri::HTML(output).xpath("//div[@id='A']/p")
+          labels = paragraphs.map { |p| p.at("span.note_label")&.text }
+          expect(labels.map { |l| l&.sub(/[[:space:]]+\z/, "") })
+            .to eq ["注1", "NOTE 1", nil]
+        end
+      end
     end
   end
 

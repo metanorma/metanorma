@@ -167,10 +167,13 @@ module IsoDoc
       end
 
       def note_paragraph_label(node, para)
-        names = node.xpath(ns("./fmt-name"))
-        name = names.find { |n| n["language"] == para["language"] }
-        para == node.at(ns("./p")) and name ||= names.first
-        name
+        primary, *translations = node.xpath(ns("./fmt-name"))
+        translated = translations.find { |n| n["language"] == para["language"] }
+        return translated if translated
+
+        first_primary = node.at(ns("./p[not(@language) or @language=$lang]"),
+                                nil, { lang: primary["language"].to_s })
+        primary if para == first_primary
       end
 
       def note_language_p_parse(para, div, name)
