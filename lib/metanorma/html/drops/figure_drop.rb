@@ -34,8 +34,8 @@ module Metanorma
                          renderer.render_liquid("_image.html.liquid",
                                                 "attrs" => %( src="#{renderer.escape_html(src)}"))
                        end
-          image_html = [image_html, literal_html(figure, renderer)]
-            .compact.join
+          image_html = [image_html, literal_html(figure, renderer),
+                        body_html(figure, renderer)].compact.join
 
           caption_html = if fig_name || renderer.safe_attr(figure, :name)
                            el = renderer.safe_attr(figure,
@@ -74,6 +74,19 @@ module Metanorma
               renderer.safe_attr(pre, :content)
             id = %( id="#{renderer.escape_html(pre.id)}") if pre.id
             "<pre#{id}>#{renderer.escape_html(Array(text).join)}</pre>"
+          end
+
+          # A pseudocode figure holds paragraphs and source code in place
+          # of an image.
+          def body_html(figure, renderer)
+            parts = Array(renderer.safe_attr(figure, :p)).map do |p|
+              renderer.render_paragraph(p)
+            end
+            Array(renderer.safe_attr(figure, :sourcecode)).each do |sc|
+              parts << renderer.render_sourcecode(sc)
+            end
+            html = parts.compact.join
+            html.empty? ? nil : html
           end
 
           # Notes, plain definition lists, and figure.key (e.g.
