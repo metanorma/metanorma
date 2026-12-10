@@ -128,6 +128,12 @@ module IsoDoc
         out.p class: "TableTitle", style: "text-align:center;" do |p|
           name&.children&.each { |n| parse(n, p) }
         end
+        secondary_caption_names(name).each do |caption|
+          out.p class: "TableTitle", style: "text-align:center;",
+                lang: caption["language"] do |p|
+            children_parse(caption, p)
+          end
+        end
       end
 
       def table_parse(node, out)

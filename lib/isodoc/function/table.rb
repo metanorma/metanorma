@@ -8,6 +8,7 @@ module IsoDoc
         # out.p class: "TableTitle", style: "text-align:center;" do |p|
         out.caption do |p|
           children_parse(name, p)
+          name and secondary_caption_lines(name, p, "TableTitle")
           summ and p.span style: "display:none" do |s|
             s << summ
           end
