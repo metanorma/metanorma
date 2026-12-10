@@ -144,12 +144,12 @@ module LabelParity
   end
 
   def text_match?(entry, label)
-    [label.global_value, label.value].map { |v| squash(v) }
+    [label.reference, label.value].map { |v| squash(v) }
       .include?(entry[:text])
   end
 
   def sample(outcome, entry, label)
-    got = label ? "#{label.sequence_value.inspect} (#{label.global_value.inspect})" : "-"
+    got = label ? "#{label.sequence_value.inspect} (#{label.reference.inspect})" : "-"
     "#{outcome} #{entry[:id]} #{entry[:element].class.name.split('::').last}: " \
       "isodoc=#{entry[:number].inspect} (#{entry[:text].inspect}) kaleidl=#{got}"
   end

@@ -5,7 +5,8 @@ require "kaleidl"
 module Metanorma
   module Html
     # LADL labeling over the parsed document model: projects the
-    # document's nodes onto the LADL content tree (Kaleidl::ContentElement)
+    # document's nodes onto the LADL content tree (the Hash tree
+    # Kaleidl::Engine walks: "id", "type", "context", "children")
     # and labels it through the configured profile.
     #
     # The projection is metanorma-document's own node-to-numbering-tree
@@ -136,9 +137,13 @@ module Metanorma
         @numbered_preface_introduction = numbered_preface_introduction
         @anchor_ids = {}
         profile = Kaleidl.load_profile(profile_path)
-        @context_names = profile.context_names.map(&:to_s)
+        @context_names = Array(profile["instances"]).filter_map do |instance|
+          instance["name"] if instance["type"] == "LabelContext"
+        end
+        @unnamed = 0
         content = project(root, depth: 0, annex: false)
-        @result = Kaleidl::Runtime::Engine.new(profile, labels: labels).label(content)
+        @labels_by_id = Kaleidl::Engine.new(profile, labels).label(content)
+          .labels_by_element_id
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -180,29 +185,28 @@ module Metanorma
 
       # The global cross-reference label for a model element, or nil.
       def global_for(element)
-        label_for(element)&.global_value
+        label_for(element)&.reference
       end
 
       private
 
-      def labels_by_id
-        @labels_by_id ||= @result.labels_by_element_id
-      end
+      attr_reader :labels_by_id
 
       # Projects one model element and its numbered descendants onto the
       # LADL content tree.
       def project(element, depth:, annex:)
         kind, type = classify(element, depth, annex)
-        node = Kaleidl::ContentElement.new(id: element_id(element), type: type)
-        within_preface(kind) do
-          children_of(element, kind).each do |child|
-            node.add_child(project(child, **child_params_for(kind, type, depth, annex)))
+        children = within_preface(kind) do
+          children_of(element, kind).map do |child|
+            project(child, **child_params_for(kind, type, depth, annex))
           end
         end
+        node = { "id" => node_id(element), "type" => type,
+                 "children" => children }
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
         context = context_for(type, annex)
-        node.label_context = context if context && labeled_descendants?(node)
+        node["context"] = context if context && labeled_descendants?(node)
         node
       end
 
@@ -228,8 +232,8 @@ module Metanorma
       # Whether the subtree rooted at this node contains labeled
       # descendants (nodes whose type is a labeled one).
       def labeled_descendants?(node)
-        node.children.any? do |child|
-          !UNLABELED_TYPES.include?(child.type) || labeled_descendants?(child)
+        node["children"].any? do |child|
+          !UNLABELED_TYPES.include?(child["type"]) || labeled_descendants?(child)
         end
       end
 
@@ -240,6 +244,12 @@ module Metanorma
         anchor = attribute_value(element, :anchor)
         @anchor_ids[anchor] = id if id && anchor && anchor != id
         id || anchor
+      end
+
+      # Every tree node needs an id; elements without one get a private
+      # id no document id can take.
+      def node_id(element)
+        element_id(element) || "kaleidl-unnamed-#{@unnamed += 1}"
       end
 
       def attribute_value(element, name)
