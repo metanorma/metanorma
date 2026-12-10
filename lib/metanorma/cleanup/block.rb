@@ -142,6 +142,18 @@ module Metanorma
         end
       end
 
+      # FigureBody allows notes only after the content, footnotes and key,
+      # so the units note goes there, ahead of any other note
+      def figure_units_note_cleanup(xmldoc)
+        xmldoc.xpath("//figure/note[@type = 'units']").each do |n|
+          fig = n.parent
+          n.remove
+          if (nxt = fig.at("./note | ./source")) then nxt.previous = n
+          else fig << n
+          end
+        end
+      end
+
       def link_callouts_to_annotations(callouts, annotations)
         callouts.each_with_index do |c, i|
           add_id(annotations[i])

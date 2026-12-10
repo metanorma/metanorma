@@ -3,6 +3,92 @@ require "open3"
 require "tmpdir"
 
 RSpec.describe Metanorma::Standoc do
+  context "with figure units" do
+    let(:input) do
+      <<~INPUT
+        #{ASCIIDOC_BLANK_HDR.rstrip}
+        :docnumber: 1
+        :copyright-holder: Ribose
+
+        == Measurements
+
+        .Example figure
+        [.figure,units=mm]
+        ====
+        image::spec/assets/correct.png[]
+        ====
+
+        NOTE: Example figure note.
+
+        .Image figure
+        [units=mm]
+        image::spec/assets/correct.png[]
+
+        footnote:[Figure footnote.]
+
+        [%key]
+        A:: Width.
+
+        NOTE: Image figure note.
+      INPUT
+    end
+
+    let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
+    let(:schema) do
+      path = "../../lib/metanorma/validate/standoc-compile.rng"
+      Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
+    end
+    let(:figures) { Nokogiri::XML(xml).xpath("//xmlns:clause/xmlns:figure") }
+
+    it "places units notes after the figure content, ahead of other notes" do
+      expect(figures.map { |f| f.element_children.map(&:name) })
+        .to eq [%w(name image note note), %w(name image fn key note note)]
+    end
+
+    it "writes the units value in the first figure note" do
+      notes = figures.xpath("./xmlns:note[1][@type='units']/xmlns:p")
+      expect(notes.map(&:text)).to eq %w(mm mm)
+    end
+
+    it "validates example and image figures with units against the schema" do
+      expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
+        .to be_empty
+    end
+
+    context "with blank image units" do
+      let(:input) { super().sub("[units=mm]", '[units="  "]') }
+
+      it "leaves the image figure without a units note" do
+        expect(figures.last.at("./xmlns:note[@type='units']")).to be_nil
+      end
+
+      it "produces schema-valid XML" do
+        empty = input.sub('[units="  "]', "[units=]")
+        doc = Leptris::XML.parse(Asciidoctor.convert(empty, *OPTIONS),
+                                 readonly: true)
+        expect(schema.validate_errors(doc)).to be_empty
+      end
+    end
+
+    context "with altmedia" do
+      let(:input) do
+        <<~INPUT
+          #{ASCIIDOC_BLANK_HDR}
+          [altmedia,units=mm]
+          --
+          html:: image:spec/assets/correct.png[]
+          --
+        INPUT
+      end
+
+      it "writes units as a figure note after the image" do
+        xpath = "//xmlns:figure/xmlns:image/following-sibling::*[1]" \
+                "[self::xmlns:note[@type='units']]/xmlns:p"
+        expect(Nokogiri::XML(xml).at(xpath)&.text).to eq "mm"
+      end
+    end
+  end
+
   it "processes format-specific pass blocks" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
