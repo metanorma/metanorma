@@ -139,14 +139,30 @@ module Metanorma
         end
 
         def table_tfoot_html(table, table_fns, col_count, scope = nil)
+          key_html = table_key_row(table, col_count)
           return nil unless table.tfoot || (table.note && !table.note.empty?) ||
-            table_fns.any?
+            table_fns.any? || key_html
 
           tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
           notes_html = table_notes_row(table, col_count)
           table_fn_html = table_footnotes_row(table_fns, col_count, scope)
           render_liquid("_element.html.liquid", "tag" => "tfoot", "extra_attrs" => "",
-                                                "content" => "#{tfoot_inner}#{notes_html}#{table_fn_html}")
+                                                "content" => "#{tfoot_inner}#{notes_html}#{key_html}#{table_fn_html}")
+        end
+
+        # The table's legend (<key>, or a bare <dl> in older XML) in a
+        # spanning tfoot row, as the legacy output places it.
+        def table_key_row(table, col_count)
+          inner = Array(safe_attr(table, :key)).map { |k| render_key(k) } +
+            Array(safe_attr(table, :dl)).map { |dl| render_definition_list(dl).to_s }
+          inner = inner.join
+          return nil if inner.empty?
+
+          td = render_liquid("_element.html.liquid", "tag" => "td",
+                                                     "extra_attrs" => %( colspan="#{col_count}" class="table-key"),
+                                                     "content" => inner)
+          render_liquid("_element.html.liquid", "tag" => "tr", "extra_attrs" => "",
+                                                "content" => td)
         end
 
         def table_notes_row(table, col_count)
