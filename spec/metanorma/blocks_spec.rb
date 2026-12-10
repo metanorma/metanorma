@@ -40,9 +40,9 @@ RSpec.describe Metanorma::Standoc do
     end
     let(:figures) { Nokogiri::XML(xml).xpath("//xmlns:clause/xmlns:figure") }
 
-    it "places units notes after figure names and before content" do
+    it "places units notes after the figure content, ahead of other notes" do
       expect(figures.map { |f| f.element_children.map(&:name) })
-        .to eq [%w(name note image note), %w(name note image fn key note)]
+        .to eq [%w(name image note note), %w(name image fn key note note)]
     end
 
     it "writes the units value in the first figure note" do
@@ -81,8 +81,8 @@ RSpec.describe Metanorma::Standoc do
         INPUT
       end
 
-      it "writes units as a figure note before the image" do
-        xpath = "//xmlns:figure/xmlns:image/preceding-sibling::*[1]" \
+      it "writes units as a figure note after the image" do
+        xpath = "//xmlns:figure/xmlns:image/following-sibling::*[1]" \
                 "[self::xmlns:note[@type='units']]/xmlns:p"
         expect(Nokogiri::XML(xml).at(xpath)&.text).to eq "mm"
       end
