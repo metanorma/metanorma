@@ -45,6 +45,10 @@ module Metanorma
           attribute :table,
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
+          # A warning or caution inside a list step.
+          attribute :admonition,
+                    "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
+                    collection: true
           attribute :fmt_name, "Metanorma::Document::Components::Inline::FmtNameElement"
           attribute :checkedcheckbox, :string
           attribute :uncheckedcheckbox, :string
@@ -75,6 +79,7 @@ module Metanorma
             map_element "termnote", to: :note
             map_element "quote", to: :quote
             map_element "table", to: :table
+            map_element "admonition", to: :admonition
             map_element "ul", to: :unordered_lists
             map_element "ol", to: :ordered_lists
             map_element "fmt-name", to: :fmt_name
