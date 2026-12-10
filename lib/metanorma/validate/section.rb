@@ -7,6 +7,7 @@ module Metanorma
         def section_validate(doc)
           sourcecode_style(doc.root)
           hanging_para_style(doc.root)
+          clause_title_style(doc.root)
           asset_style(doc.root)
         end
 
@@ -50,6 +51,16 @@ module Metanorma
           (root.xpath("//table[not(name)]") - root.xpath("//sourcecode//table"))
             .reject(&reject_metanorma_extension).each do |node|
             style_warning(node, "Table should have title", nil)
+          end
+        end
+
+        def clause_title_style(root)
+          root.xpath("//*[self::clause or self::appendix]" \
+                     "[not(title or @untitled = 'true')]" \
+                     "[not(@unnumbered = 'true')]" \
+                     "[not(ancestor::preface or ancestor::boilerplate or " \
+                     "ancestor::metanorma-extension)]").each do |node|
+            style_warning(node, "Clause should have title")
           end
         end
 
