@@ -51,4 +51,18 @@ RSpec.describe "HTML renderer change marks" do
     end
     expect(heading.at_css("ins.addition").text).to eq("A1 end")
   end
+
+  it "keeps a change mark inside a formatted reference" do
+    fixture = File.expand_path(
+      "../../../fixtures/iso/is/document-en.presentation.xml", __dir__
+    )
+    ref = "<formattedref><em><span class=\"stddocTitle\">Cereals"
+    xml = File.read(fixture).sub(ref, "<formattedref><add>A1 start</add>" \
+                                      "<em><span class=\"stddocTitle\">Cereals")
+    html = Metanorma::Html::Generator.generate(
+      Metanorma::Iso::Document::Root.from_xml(xml),
+    )
+    expect(Nokogiri::HTML(html).css("ins.addition").map(&:text))
+      .to include("A1 start")
+  end
 end
