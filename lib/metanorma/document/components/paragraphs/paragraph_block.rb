@@ -66,6 +66,10 @@ module Metanorma
           attribute :example,
                     "Metanorma::Document::Components::AncillaryBlocks::ExampleBlock",
                     collection: true
+          # Presentation XML can place a definition list inside a
+          # paragraph (JIS inline key lists); string-typed like example.
+          attribute :dl, "Metanorma::Document::Components::Lists::DefinitionList",
+                    collection: true
           attribute :semx, Metanorma::Document::Components::Inline::SemxElement,
                     collection: true
           attribute :tab, Metanorma::Document::Components::Inline::TabElement,
@@ -153,6 +157,7 @@ module Metanorma
             map_element "concept", to: :concept
             map_element "fn", to: :fn
             map_element "note", to: :note
+            map_element "dl", to: :dl
             map_element "example", to: :example
             map_element "fmt-annotation-end", to: :fmt_annotation_end
             map_element "fmt-annotation-start", to: :fmt_annotation_start
