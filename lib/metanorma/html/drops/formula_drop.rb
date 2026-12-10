@@ -40,6 +40,9 @@ module Metanorma
 
             where_parts << (renderer.render_paragraph(para) || "")
           end
+          formula.note&.each do |note|
+            where_parts << (renderer.render_note(note) || "")
+          end
           where_html = where_parts.join
 
           needs_where_label = !formula.key.nil? || !formula.dl.nil? ||
