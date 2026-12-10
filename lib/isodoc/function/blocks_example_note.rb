@@ -141,14 +141,45 @@ module IsoDoc
 
       def note_parse(node, out)
         @note = true
-        out.div(**note_attrs(node)) do |div|
-          if starts_with_para?(node)
-            note_p_parse(node, div)
+        out.div(**note_attrs(node)) { |div| note_body_parse(node, div) }
+        @note = false
+      end
+
+      def note_body_parse(node, div)
+        if node.at(ns("./fmt-name[@language]"))
+          note_language_parse(node, div)
+        elsif starts_with_para?(node)
+          note_p_parse(node, div)
+        else
+          note_parse1(node, div)
+        end
+      end
+
+      def note_language_parse(node, div)
+        node.children.each do |child|
+          child.name == "fmt-name" and next
+          if child.name == "p"
+            note_language_p_parse(child, div, note_paragraph_label(node, child))
           else
-            note_parse1(node, div)
+            parse(child, div)
           end
         end
-        @note = false
+      end
+
+      def note_paragraph_label(node, para)
+        names = node.xpath(ns("./fmt-name"))
+        name = names.drop(1).find { |n| n["language"] == para["language"] }
+        para == node.at(ns("./p")) and name ||= names.first
+        name
+      end
+
+      def note_language_p_parse(para, div, name)
+        div.p(**attr_code(class: note_p_class, lang: para["language"])) do |p|
+          name and p.span class: "note_label" do |s|
+            children_parse(name, s)
+          end
+          children_parse(para, p)
+        end
       end
 
       def admonition_name_parse(node, div, name)

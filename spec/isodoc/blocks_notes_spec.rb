@@ -1,6 +1,72 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  context "with bilingual note paragraphs" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <bibdata><language>zh</language><script>Hans</script></bibdata>
+          <preface><foreword id="fwd">
+            <note id="A">
+              <p language="zh">中文说明。</p>
+              <p language="en">English explanation.</p>
+              <p language="en">Further explanation.</p>
+            </note>
+            <note id="B"><p>另一个说明。</p></note>
+          </foreword></preface>
+        </iso-standard>
+      XML
+    end
+    let(:pres_output) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+    let(:xml) { Nokogiri::XML(pres_output).remove_namespaces! }
+    let(:captions) { xml.xpath("//note[@id='A']/fmt-name") }
+
+    it "tags the labels with their languages" do
+      expect(captions.map { |n| n["language"] }).to eq %w(zh en)
+    end
+
+    it "localizes the note label" do
+      expect(captions.map do |n|
+        n.at(".//span[@class='fmt-element-name']").text
+      end).to eq ["注", "NOTE"]
+    end
+
+    it "uses the same note number" do
+      expect(captions.map do |n|
+        n.at(".//semx[@element='autonum']").text
+      end).to eq %w(1 1)
+    end
+
+    [IsoDoc::HtmlConvert, IsoDoc::WordConvert].each do |converter|
+      context "with #{converter}" do
+        let(:paragraphs) do
+          output = converter.new({}).convert("test", pres_output, true)
+          Nokogiri::HTML(output).xpath("//div[@id='A']/p")
+        end
+
+        it "sets each paragraph's language" do
+          expect(paragraphs.map { |p| p["lang"] }).to eq %w(zh en en)
+        end
+
+        it "labels each translated paragraph" do
+          expect(paragraphs.map do |p|
+            p.at("span[@class='note_label']").text.sub(/[[:space:]]+\z/, "")
+          end).to eq ["注1", "NOTE 1", "NOTE 1"]
+        end
+
+        it "preserves the paragraph content" do
+          expect(paragraphs.map(&:text)).to include(
+            include("中文说明。"), include("English explanation."),
+            include("Further explanation.")
+          )
+        end
+      end
+    end
+  end
+
   it "processes unlabelled notes" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">

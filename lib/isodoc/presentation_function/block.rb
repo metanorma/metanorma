@@ -61,7 +61,26 @@ module IsoDoc
     def note1(elem)
       %w(bibdata bibitem).include?(elem.parent.name) ||
         elem["notag"] == "true" or lbl = note_label(elem)
-      prefix_name(elem, { label: note_delim(elem) }, lbl, "name")
+      caption = prefix_name(elem, { label: note_delim(elem) }, lbl, "name")
+      lbl && caption and note_language_labels(elem, caption)
+    end
+
+    def note_language_labels(elem, caption)
+      languages = elem.xpath(ns("./p[@language]"))
+        .map { |p| p["language"] }.uniq - [@lang]
+      languages.empty? and return
+      caption["language"] = @lang
+      languages.reverse_each do |language|
+        caption.next = note_language_caption(elem, language)
+        caption.next_element["language"] = language
+      end
+    end
+
+    def note_language_caption(elem, language)
+      with_caption_language(language) do
+        fmt_caption(note_label(elem), "name", nil, {},
+                    { label: note_delim(elem) })
+      end
     end
 
     def note_label(elem)
