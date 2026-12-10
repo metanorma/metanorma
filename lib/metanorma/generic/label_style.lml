@@ -311,19 +311,23 @@ instance AnnexFigureLabeller < Labeller {
 }
 
 // Subfigure labeling
+// Subfigures number "Figure 2-1", "Figure 2-2": isodoc's default
+// subfigure label is the decimal counter joined with "-"
+// (isodoc/xref/xref_gen_seq.rb subfigure_label, fig_subfig_label);
+// only ISO overrides it to "a)".
 instance SubfigureLabelTemplate < LabelTemplate {
-  pattern = "{figure} %pn %n)"
+  pattern = "{figure} %pn-%n"
   definition "Template for local subfigure references"
 }
 
 instance SubfigureGlobalLabelTemplate < LabelTemplate {
-  pattern = "{figure} %pn %n)"
+  pattern = "{figure} %pn-%n"
   definition "Template for global subfigure references"
 }
 
 instance SubfigureLabeller < Labeller {
   id = "subfigure_labeller"
-  sequence = AlphaLowerNumericSequence
+  sequence = DecimalNumericSequence
   context = DocumentContext
   parent = FigureLabeller
   type = "subfigure"
