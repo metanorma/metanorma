@@ -25,28 +25,26 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = Gem::Requirement.new(">= 3.3.0")
 
   spec.add_runtime_dependency "asciidoctor"
+  spec.add_runtime_dependency "base64"
   spec.add_runtime_dependency "concurrent-ruby"
-  spec.add_runtime_dependency "fontist", "~> 3.0"
+  spec.add_runtime_dependency "csv"
+  spec.add_runtime_dependency "fontist", "~> 3.0", ">= 3.0.48"
   spec.add_runtime_dependency "htmlentities"
-  spec.add_runtime_dependency "isodoc", "~> 3.5"
+  spec.add_runtime_dependency "isodoc", "~> 3.7.36"
+  spec.add_runtime_dependency "leptris", "~> 1.9"
+  spec.add_runtime_dependency "liquid"
+  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_runtime_dependency "marcel"
-  spec.add_runtime_dependency "metanorma-core"
-  # metanorma-plugin-lutaml is required by Metanorma::Compile: the XMI
-  # macro caches are flushed at the conversion/output phase boundary
-  # (CacheRegistry shipped in 0.7.46)
+  spec.add_runtime_dependency "metanorma-core", ">= 0.2.5"
+  spec.add_runtime_dependency "metanorma-mko", "~> 1.1"
   spec.add_runtime_dependency "metanorma-plugin-lutaml", "~> 0.7.46"
   spec.add_runtime_dependency "metanorma-standoc", "~> 3.5"
+  spec.add_runtime_dependency "metanorma-taste", "~> 1.1"
+  spec.add_runtime_dependency "metanorma-utils"
+  spec.add_runtime_dependency "mime-types"
   spec.add_runtime_dependency "mn2pdf", "~> 2"
+  spec.add_runtime_dependency "moxml", "~> 0.6"
   spec.add_runtime_dependency "nokogiri"
-  spec.add_development_dependency "canon" #, "= 0.2.3"
-  spec.add_development_dependency "metanorma-iho"
-  spec.add_development_dependency "metanorma-iso"
-
-  # Metanorma::Collection uses Relaton::Cli.parse_xml, shipped in relaton >= 3.1
-  spec.add_dependency "relaton", "~> 3.1.1"
-
-  # Bundled-gem successor required directly by lib code: compile_options.rb
-  # uses csv. Ruby 4 warns on undeclared bundled gems and pruned bundles
-  # would fail (epic metanorma/metanorma#669).
-  spec.add_dependency "csv"
+  spec.add_runtime_dependency "relaton", "~> 3.1.30"
+  spec.add_runtime_dependency "vectory"
 end

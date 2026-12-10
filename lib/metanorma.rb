@@ -6,6 +6,11 @@ end
 
 require "metanorma/version"
 require "metanorma-core"
+# metanorma-core ships a file at the same path, so a load-path require of
+# metanorma/util loads only whichever gem comes first on $LOAD_PATH. Loading
+# this file by relative path registers this gem's own Util members
+# (FontistHelper, FontWeights) whatever the order.
+require_relative "metanorma/util"
 require "metanorma/compile/compile"
 require "metanorma/collection/collection"
 require "metanorma/collection/manifest/manifest"
@@ -18,7 +23,3 @@ require "vectory"
 # isodoc#882/#883 fixed on the isodoc side); load the full entry so the
 # constant exists for every consumer of this library.
 require "relaton/render"
-
-# Metanorma module
-module Metanorma
-end

@@ -1,0 +1,33 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    isodoc (3.0.0)
+      lutaml-model
+    lutaml-model (0.7.0)
+    metanorma (2.0.0)
+      metanorma-core
+      relaton
+      sts
+    metanorma-core (0.3.0)
+      isodoc
+      rake
+    metanormal (1.0.0)
+    rake (13.0.0)
+    relaton (3.0.0)
+      relaton-bib
+    relaton-bib (2.0.0)
+      lutaml-model
+    sts (1.0.0)
+      sts-model
+    sts-model (0.1.0)
+      lutaml-model
+
+PLATFORMS
+  ruby
+
+DEPENDENCIES
+  metanorma
+  metanormal
+
+BUNDLED WITH
+   2.6.9

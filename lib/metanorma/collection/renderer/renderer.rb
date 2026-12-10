@@ -2,7 +2,6 @@ require "isodoc"
 require "htmlentities"
 require "mime/types"
 require_relative "fileprocess"
-require_relative "../../util/fontist_helper"
 require "metanorma-core"
 require_relative "../filelookup/filelookup"
 require_relative "../multilingual/multilingual"
@@ -310,11 +309,12 @@ module Metanorma
           # Install fonts before trying to locate them
           font_options = @compile_options.merge({ fonts: fonts })
           ::Metanorma::Util::FontistHelper.install_fonts(@compile.processor,
-                                                         font_options)
+                                                         font_options,
+                                                         taste: @flavor)
 
           mn2pdf = {
             font_manifest: ::Metanorma::Util::FontistHelper.location_manifest(
-              @compile.processor, { fonts: fonts },
+              @compile.processor, { fonts: fonts }, taste: @flavor,
               continue_without_fonts: @compile_options[:continue_without_fonts],
             ),
           }

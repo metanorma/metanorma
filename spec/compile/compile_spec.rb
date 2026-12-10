@@ -148,6 +148,12 @@ RSpec.describe Metanorma::Compile do
   end
 
   context "fontist integration", :fontist do
+  # The install leg installs each font of the flavor's manifest on its own, so
+  # every expectation on the leg is per font.
+  def iso_manifest_size
+    Metanorma::Registry.instance.find_processor(:iso).fonts_manifest.size
+  end
+
   before(:all) do
     require "metanorma-iso"
     iso = Metanorma::Registry.instance.find_processor(:iso)
@@ -163,7 +169,8 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe).once
+    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso", agree_to_terms: true)
   end
@@ -174,7 +181,8 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe).once
+    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              agree_to_terms: true,
@@ -230,7 +238,8 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe).once
+    expect(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              agree_to_terms: true,
@@ -255,7 +264,8 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::LicensingError)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
@@ -266,6 +276,7 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::LicensingError)
+    # The refusal is fatal, so it ends the leg at the first font.
     expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
 
     expect do
@@ -273,16 +284,89 @@ RSpec.describe Metanorma::Compile do
     end.to raise_error SystemExit
   end
 
-  it "exit on missing fonts" do
+  it "names a refused licence as the cause, and reports the font once" do
+    mock_pdf
+    mock_sts
+    compile = Metanorma::Compile.new
+
+    allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .and_raise(Fontist::Errors::LicensingError)
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(Fontist::Errors::MissingFontError.new("Cambria"))
+    allow(Metanorma::Util::FontistHelper).to receive(:location_manifest)
+      .and_return({})
+    allow(Metanorma::Util).to receive(:log).and_call_original
+
+    expect(Metanorma::Util).to receive(:log)
+      .with(/A font licence was refused/, any_args)
+      .exactly(iso_manifest_size).times
+    expect(Metanorma::Util).not_to receive(:log)
+      .with(/install as complete/, any_args)
+
+    compile.compile("spec/assets/test.adoc", type: "iso",
+                                             continue_without_fonts: true)
+  end
+
+  it "reports a font that fails inside fontist without the flag, and continues" do
+    mock_pdf
+    mock_sts
+    compile = Metanorma::Compile.new
+
+    allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+
+    expect do
+      compile.compile("spec/assets/test.adoc", type: "iso")
+    end.not_to raise_error
+  end
+
+  it "reports a font whose verification fails inside fontist" do
+    mock_pdf
+    mock_sts
+    compile = Metanorma::Compile.new
+
+    allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .and_return({})
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+    allow(Metanorma::Util).to receive(:log).and_call_original
+
+    expect(Metanorma::Util).to receive(:log)
+      .with(/'Cambria' could not be verified \(NoMethodError/, any_args)
+    compile.compile("spec/assets/test.adoc", type: "iso")
+  end
+
+  it "answers a lookup that fails inside fontist without a manifest" do
+    processor = Metanorma::Registry.instance.find_processor(:iso)
+    allow(Fontist::Manifest).to receive(:from_hash)
+      .and_raise(NoMethodError.new("undefined method 'platforms' for nil"))
+    allow(Metanorma::Util).to receive(:log).and_call_original
+
+    expect(Metanorma::Util).to receive(:log)
+      .with(/font lookup failed \(NoMethodError/, any_args)
+    expect(Metanorma::Util::FontistHelper.location_manifest(processor, {},
+                                                             continue_without_fonts: true))
+      .to be_nil
+    expect do
+      Metanorma::Util::FontistHelper.location_manifest(processor, {},
+                                                       continue_without_fonts: false)
+    end.to raise_error NoMethodError
+  end
+
+  it "reports a font it cannot provide without the flag, and continues" do
+    mock_pdf
+    mock_sts
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::FontError.new("Font 'SomeFont' not found"))
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    allow(Fontist::Manifest).to receive(:from_hash)
 
     expect do
       compile.compile("spec/assets/test.adoc", type: "iso")
-    end.to raise_error SystemExit
+    end.not_to raise_error
   end
 
   it "handle on missing fonts" do
@@ -292,23 +376,26 @@ RSpec.describe Metanorma::Compile do
 
     allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
       .and_raise(Fontist::Errors::FontError.new("Font 'SomeFont' not found"))
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
   end
 
   if defined?(Fontist::Errors::SizeLimitError)
-    it "exit on formula size limit" do
+    it "reports an over-sized formula without the flag, and continues" do
+      mock_pdf
+      mock_sts
       compile = Metanorma::Compile.new
 
       allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
         .and_raise(Fontist::Errors::SizeLimitError.new("Formulas above 300 MB"))
-      expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+      allow(Fontist::Manifest).to receive(:from_hash)
 
       expect do
         compile.compile("spec/assets/test.adoc", type: "iso")
-      end.to raise_error SystemExit
+      end.not_to raise_error
     end
 
     it "handle formula size limit" do
@@ -318,7 +405,8 @@ RSpec.describe Metanorma::Compile do
 
       allow(Metanorma::Util::FontistHelper).to receive(:fontist_install)
         .and_raise(Fontist::Errors::SizeLimitError.new("Formulas above 300 MB"))
-      expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).once
+      expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size).times
 
       compile.compile("spec/assets/test.adoc", type: "iso",
                                                continue_without_fonts: true)
@@ -336,7 +424,8 @@ RSpec.describe Metanorma::Compile do
       raise Fontist::Errors::FormulaIndexNotFoundError if @called == 1
     end
     allow(Fontist::Formula).to receive(:update_formulas_repo)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).twice
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size + 1).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
@@ -353,7 +442,9 @@ RSpec.describe Metanorma::Compile do
     end.to raise_error SystemExit
   end
 
-  it "exit on not supported font after missing fontist index" do
+  it "reports a font with no formula after a missing fontist index" do
+    mock_pdf
+    mock_sts
     compile = Metanorma::Compile.new
 
     @called = 0
@@ -363,11 +454,11 @@ RSpec.describe Metanorma::Compile do
       raise Fontist::Errors::UnsupportedFontError.new("TestFnt") if @called == 2
     end
     allow(Fontist::Formula).to receive(:update_formulas_repo)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).twice
+    allow(Fontist::Manifest).to receive(:from_hash)
 
     expect do
       compile.compile("spec/assets/test.adoc", type: "iso")
-    end.to raise_error SystemExit
+    end.not_to raise_error
   end
 
   it "handle not supported font after missing fontist index" do
@@ -383,7 +474,8 @@ RSpec.describe Metanorma::Compile do
     end
     allow(Fontist::Formula).to receive(:update_formulas_repo)
     allow(Fontist::Manifest).to receive(:from_hash)
-    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install).twice
+    expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
+      .exactly(iso_manifest_size + 1).times
 
     compile.compile("spec/assets/test.adoc", type: "iso",
                                              continue_without_fonts: true)
@@ -396,7 +488,7 @@ RSpec.describe Metanorma::Compile do
 
     allow(Fontist::Manifest).to receive(:from_hash)
     expect(Metanorma::Util::FontistHelper).to receive(:fontist_install)
-      .with(anything, false, true)
+      .with(anything, false, true).exactly(iso_manifest_size).times
 
     compile.compile("spec/assets/test.adoc", type: "iso", progress: false)
   end
@@ -407,7 +499,6 @@ RSpec.describe Metanorma::Compile do
     compile = Metanorma::Compile.new
 
     allow(Metanorma::Util::FontistHelper).to receive(:install_fonts_safe)
-      .with(hash_including("MS Gothic"), false, false, true)
       .and_return(nil)
 
     allow(Metanorma::Util::FontistHelper).to receive(:location_manifest)
@@ -415,6 +506,9 @@ RSpec.describe Metanorma::Compile do
       .and_return({})
 
     compile.compile("spec/assets/custom_fonts.adoc", type: "iso")
+
+    expect(Metanorma::Util::FontistHelper).to have_received(:install_fonts_safe)
+      .with({ "MS Gothic" => nil }, false, false, true)
   end
 
   it "installs fonts before performing any location_manifest lookup" do
@@ -552,9 +646,9 @@ RSpec.describe Metanorma::Compile do
                                    extension_keys: [:html],
                                    agree_to_terms: true)
     html = File.read("spec/assets/test.html", encoding: "utf-8")
-    expect(html).to include "font-family: body-font;"
-    expect(html).to include "font-family: header-font;"
-    expect(html).to include "font-family: monospace-font;"
+    expect(html).to match(/font-family:\s*["']?body-font["']?(?=\s*[,;!])/)
+    expect(html).to match(/font-family:\s*["']?header-font["']?(?=\s*[,;!])/)
+    expect(html).to match(/font-family:\s*["']?monospace-font["']?(?=\s*[,;!])/)
   end
 
   it "inserts RXL extension key" do
@@ -1196,68 +1290,37 @@ RSpec.describe Metanorma::Compile do
     end
 
     it "demonstrates dynamic extension processing with taste overrides" do
+      require "metanorma-iso"
+
       compile = Metanorma::Compile.new
-
-      # Mock processor
-      processor = double("processor")
-      allow(processor).to receive(:output_formats).and_return({
-                                                                xml: "xml",
-                                                                html: "html",
-                                                                doc: "doc",
-                                                                custom: "custom.ext",
-                                                              })
-      allow(processor).to receive(:use_presentation_xml).and_return(false)
-      allow(processor).to receive(:input_to_isodoc).and_return("<root><bibdata/></root>")
+      processor = Metanorma::Registry.instance.find_processor(:iso)
+      allow(processor).to receive(:input_to_isodoc)
+        .and_return("<root><bibdata/></root>")
       allow(processor).to receive(:output)
-      allow(processor).to receive(:extract_options).and_return({})
 
-      # Mock the registry to include iso in supported backends
-      registry_instance = Metanorma::Registry.instance
-      allow(registry_instance).to receive(:find_processor).and_return(processor)
-      allow(registry_instance).to receive(:supported_backends).and_return([:iso])
+      # A taste of its own: it narrows the extension set, the way a real
+      # taste's overrides do
+      taste = Class.new(Metanorma::Taste::Base) do
+        def process_input_adoc_overrides(attrs, options)
+          attrs << ":mn-output-extensions: xml,rxl"
+          options[:extension_keys] = %i[xml rxl]
+          attrs
+        end
+      end.new(:iso, Metanorma::Taste::TasteConfig.new(flavor: "iso"),
+              directory: Dir.pwd)
 
-      # Mock the XML parsing and bibdata extraction
-      allow_any_instance_of(Metanorma::Compile).to receive(:extract_relaton_metadata) do
-        Nokogiri::XML("<bibdata/>").root
-      end
+      register = Metanorma::TasteRegister.instance
+      allow(register).to receive(:available_tastes).and_return([:iso])
+      allow(register).to receive(:get).with(:iso).and_return(taste)
 
-      # Mock file operations
-      allow(File).to receive(:read).and_return("= Test Document\n\nContent")
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:save_to)
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:write)
-
-      # Mock taste register to simulate dynamic extension modification
-      taste_instance = double("taste_instance")
-      allow(taste_instance).to receive(:process_input_adoc_overrides) do |attrs, options|
-        # Simulate taste adding a custom extension dynamically
-        attrs << ":mn-output-extensions: xml,custom"
-        options[:extension_keys] = %i[xml custom]
-      end
-
-      taste_register = double("taste_register")
-      allow(taste_register).to receive(:available_tastes).and_return([:iso]) # Use existing flavor
-      allow(taste_register).to receive(:aliases).and_return({})
-      allow(taste_register).to receive(:get).with(:iso).and_return(taste_instance)
-      allow(taste_register).to receive(:get_config).and_return(nil) # iso has no taste
-      allow(taste_register).to receive(:document_transformers_for).and_return({})
-      allow(Metanorma::TasteRegister).to receive(:instance).and_return(taste_register)
-
-      # Mock flavor loading to avoid the missing gem error
-      allow_any_instance_of(Metanorma::Compile::Flavor).to receive(:require_flavor)
-
-      compile.compile("test.adoc",
+      compile.compile("spec/assets/test.adoc",
                       type: :iso,
                       supplied_type: :iso,
                       agree_to_terms: true,
                       novalid: true)
 
       mapping = compile.output_format_mapping
-      # Should include the dynamically added custom extension
-      expect(mapping).to eq({
-                              xml: "xml",
-                              custom: "custom.ext",
-                            })
-      # Should not include html or doc since they were overridden
+      expect(mapping).to eq({ xml: "xml", rxl: "rxl" })
       expect(mapping).not_to have_key(:html)
       expect(mapping).not_to have_key(:doc)
     end

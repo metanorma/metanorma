@@ -12,8 +12,12 @@ require "metanorma-taste"
 require "metanorma/plugin/lutaml"
 require_relative "writeable"
 require_relative "validator"
+# metanorma-core defines Util without this gem's members, and a flavour
+# reaches the compile legs without loading this gem's entry file: the
+# namespace file is loaded here, so FontistHelper and FontWeights are
+# registered on every path that compiles.
+require_relative "../util"
 require_relative "compile_options"
-require_relative "../util/fontist_helper"
 require "metanorma-core"
 require_relative "extract"
 require_relative "../collection/sectionsplit/sectionsplit"
@@ -23,6 +27,7 @@ require_relative "output_filename_config"
 require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
+require_relative "phase_timer"
 
 module Metanorma
   class Compile
@@ -50,12 +55,18 @@ module Metanorma
     # @param filename [String] path to the input file
     # @param options [Hash] compilation options
     def compile(filename, options = {})
+      @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       process_options!(filename, options)
+      @timer = PhaseTimer.new(PhaseTimer.enabled?(options))
       @processor = @registry.find_processor(options[:type].to_sym)
+      remove_stale_json(filename, options)
 
       # Step 1: Generate Semantic XML
-      semantic_result = generate_semantic_xml(filename, options) or return nil
+      semantic_result = @timer.time("semantic") do
+        generate_semantic_xml(filename, options)
+      end or return nil
       source_file, semantic_xml = semantic_result
+      retention_probe("semantic-generated") if @retention_probe
       # All lutaml macros have expanded by the end of conversion; the
       # plugin's retained XMI graphs (LRU-bounded, gigabytes for large
       # models) are dead weight for every later phase. Flush them.
@@ -69,6 +80,14 @@ module Metanorma
       # phase. Re-root the fragment into its own tiny document so the
       # full DOM is collectable once this parse goes out of scope.
       bibdata = reroot_bibdata(bibdata)
+      # bibdata is re-rooted and `semantic_xml` carries everything the
+      # output phase needs: the full parsed DOM is dead weight from here
+      # to the end of the method, and its live slots are what every GC
+      # marking pass walks (#748). Drop the reference explicitly -
+      # Ruby's method-scoped locals keep it alive through
+      # `generate_outputs` otherwise.
+      xml = nil
+      retention_probe("bibdata-rerooted") if @retention_probe
       output_paths = prepare_output_paths(filename, bibdata, options)
 
       # Step 3: Determine which output formats to generate
@@ -77,21 +96,37 @@ module Metanorma
       extensions or return nil
 
       # Step 4: Extract information from Semantic XML if requested
-      extract_information(semantic_xml, bibdata, options)
+      @timer.time("relaton/extract") do
+        extract_information(semantic_xml, bibdata, options)
+      end
 
       # Step 5: Generate output formats from Semantic XML. The output
       # converters each build their own DOMs of the semantic XML;
       # collect this phase's temporaries first so they stack on the
       # live set, not on the converter phase's high-water mark.
       GC.start
+      retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
       generate_outputs(
         source_file, semantic_xml, bibdata, extensions, output_paths,
         options
       )
+      retention_probe("outputs-written") if @retention_probe
     ensure
       teardown_work_root(options)
+      @timer&.report
       clean_exit(options)
+    end
+
+    # Stage-boundary retention probe (metanorma#748), enabled with
+    # METANORMA_RETENTION_PROBE=1: one full GC, then the live slot
+    # count and RSS - the numbers that tell which stage pins how much
+    # of the document graph the marking passes walk.
+    def retention_probe(step)
+      GC.start
+      rss = File.read("/proc/self/status")[/VmRSS:\s+(\d+)/, 1] rescue "?"
+      warn format("[retention] %-22s live_slots=%-10d rss_kb=%s",
+                  step, GC.stat[:heap_live_slots], rss)
     end
 
     # The work root hosts the output converters' shared asset store and
@@ -127,6 +162,17 @@ module Metanorma
       validate_options!(options)
       @log.save_to(filename, options[:output_dir])
       options[:log] = @log
+    end
+
+    # A filename template names the JSON from the bibliographic data, which
+    # is unknown until the run has parsed the document, so only the
+    # source-derived name is removed up front.
+    def remove_stale_json(filename, options)
+      Array(options[:extension_keys]).include?(:json) or return
+      options[:filename_template].nil? or return
+      basename = filename.sub(/\.[^.]+$/, "")
+      output = OutputFilename.new(basename, options[:output_dir], @processor)
+      FileUtils.rm_f(output.with_extension("json"))
     end
 
     def clean_exit(options)
