@@ -20,8 +20,11 @@ module Metanorma
       # Flavors whose numbers come from kaleidl (the parity table in the
       # numbering pull request). Others fall back to isodoc's numbers.
       # Measured 2026-12-10 with script/label_parity.rb: every sample
-      # document ran with no number differing from isodoc's.
-      KALEIDL_FLAVORS = %w[iso m3aawg dsa elf enosema icc oiml pdfa swf].freeze
+      # document ran with no number differing from isodoc's, except
+      # where isodoc itself is wrong (ogc: a clause holding
+      # <definitions> is counted twice, so isodoc skips a clause number).
+      KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc oiml
+                           pdfa swf].freeze
 
       module_function
 

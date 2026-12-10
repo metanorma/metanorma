@@ -126,6 +126,31 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbers).to eq(["1", "2", "3", "1", nil, nil])
     expect(labeller.label_for_id("t1").value).to eq("3.1")
   end
+
+  # A nested annex is a clause of its annex; a references section
+  # inside a clause numbers as its subclause; a note inside a paragraph
+  # is still numbered.
+  it "numbers nested annexes, nested references and notes in paragraphs" do
+    inner = standoc_sections::AnnexSection.new(id: "ax1")
+    outer = standoc_sections::AnnexSection.new(id: "ax", appendix: [inner])
+    refs = standoc_sections::StandardReferencesSection.new(id: "refs",
+                                                           normative: "false")
+    note = components::Blocks::NoteBlock.new(id: "n1")
+    para = components::Paragraphs::ParagraphBlock.new(id: "p1", note: [note])
+    clause = standoc_sections::ClauseSection.new(
+      id: "c1", paragraphs: [para], references: [refs],
+    )
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+      annex: [outer],
+    )
+    iso_profile = File.expand_path(
+      "../../../data/label_profiles/iso_label_style.lml", __dir__
+    )
+    labeller = described_class.new(iso_profile, root: root)
+    numbers = %w[ax ax1 refs n1].map { |id| labeller.number_for_id(id) }
+    expect(numbers).to eq(%w[A 1 1 1])
+  end
 end
 
 RSpec.describe Metanorma::Html::BaseRenderer do

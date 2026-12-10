@@ -192,7 +192,7 @@ module Metanorma
       # Projects one model element and its numbered descendants onto the
       # LADL content tree.
       def project(element, depth:, annex:)
-        kind, type = classify(element, depth)
+        kind, type = classify(element, depth, annex)
         node = Kaleidl::ContentElement.new(id: element_id(element), type: type)
         within_preface(kind) do
           children_of(element, kind).each do |child|
@@ -250,17 +250,20 @@ module Metanorma
       end
 
       # Classifies a model element to [kind, LADL type].
-      def classify(element, depth)
+      def classify(element, depth, annex)
         return [:root, "document"] if document_root?(element)
         return [:root, "document"] if kind_of_any?(element, SECTIONS_CONTAINER_NAMES)
         return [:preface, "preface"] if preface?(element)
-        return [:section, "annex"] if kind_of_any?(element, ANNEX_NAMES)
+        # An annex nested in an annex is one of its clauses ("B.1").
+        if kind_of_any?(element, ANNEX_NAMES)
+          return [:section, annex ? clause_type(depth) : "annex"]
+        end
         if @hoisted_id && element_id(element) == @hoisted_id
           return [:section, clause_type(depth)]
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
-        return [:section, "unnumbered"] if unnumbered?(element)
+        return [:section, "unnumbered"] if unnumbered?(element, depth)
         return [:section, "subclause"] if term?(element)
         if section?(element)
           return [:section, clause_type(depth)]
@@ -317,10 +320,11 @@ module Metanorma
       end
 
       # Sections the document marks as unnumbered, and the informative
-      # bibliography (references not marked normative).
-      def unnumbered?(element)
+      # bibliography (top-level references not marked normative; a
+      # references section inside a clause numbers as its subclause).
+      def unnumbered?(element, depth)
         return true if attribute_value(element, :unnumbered) == "true"
-        return false unless kind_of_any?(element, REFERENCES_NAMES)
+        return false unless depth.zero? && kind_of_any?(element, REFERENCES_NAMES)
 
         attribute_value(element, :normative) != "true"
       end
@@ -427,9 +431,18 @@ module Metanorma
       # Section children: nested sections, terms and numbered blocks, in
       # document order.
       def section_children(element)
+        ordered_members(element).flat_map do |child|
+          relevant?(child) ? [child] : section_children(child)
+        end
+      end
+
+      # A node's model children in document order. Paragraphs, list
+      # items and other wrappers are walked through, so a note inside a
+      # paragraph or a formula inside a list item is still found.
+      def ordered_members(element)
         children = document_order(element).map(&:last)
         children = declared_children(element) if children.empty?
-        children.select { |child| relevant?(child) }
+        children.grep(Lutaml::Model::Serializable)
       end
 
       # [[attribute, object]] in document order, from the block-level
