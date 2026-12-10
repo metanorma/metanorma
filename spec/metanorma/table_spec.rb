@@ -1,6 +1,58 @@
 require "spec_helper"
 
 RSpec.describe Metanorma::Standoc do
+  context "with table units" do
+    let(:input) do
+      <<~INPUT
+        #{ASCIIDOC_BLANK_HDR.rstrip}
+        :docnumber: 1
+        :copyright-holder: Ribose
+
+        == Measurements
+
+        .Dimensions
+        [units=mm]
+        |===
+        |Width |Length
+        |===
+
+        NOTE: Measured at room temperature.
+      INPUT
+    end
+
+    let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
+
+    let(:table) { Nokogiri::XML(xml).at("//xmlns:table") }
+    let(:schema) do
+      path = "../../lib/metanorma/validate/standoc-compile.rng"
+      Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
+    end
+
+    it "writes units as the first table note", :aggregate_failures do
+      expect(table.element_children.map(&:name)).to eq %w(name note tbody note)
+      units = table.at("./xmlns:note[1][@type='units']/xmlns:p")
+      expect(units&.text).to eq "mm"
+      expect(table["units"]).to be_nil
+    end
+
+    it "validates units notes in tables against the schema" do
+      pending "needs grammar fix: table-note has no type attribute in " \
+              "standoc.rng; see PR description"
+      expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
+        .to be_empty
+    end
+
+    context "with an empty units attribute" do
+      let(:input) { super().sub("[units=mm]", "[units=]") }
+
+      it "omits the units note and passes validation", :aggregate_failures do
+        expect(table.at("./xmlns:note[@type='units']")).to be_nil
+        expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
+          .to be_empty
+      end
+    end
+  end
+
   # metanorma/metanorma-pdfa#33: a table's `[class="..."]` named attribute is
   # passed through to Semantic XML `@class` (and thence to the HTML class). The
   # `role` attribute is deliberately NOT used for this -- role is a reserved
