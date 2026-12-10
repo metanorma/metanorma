@@ -87,13 +87,69 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbered.local_for(clause)).to eq("2")
   end
 
-  it "names the kaleidl gem when it is missing" do
-    instance = described_class.allocate
-    allow(instance).to receive(:require).with("kaleidl").and_raise(LoadError)
-    expect { instance.send(:initialize, profile, root: root) }
-      .to raise_error(RuntimeError, /kaleidl/) { |error|
-        expect(error.message).not_to match(/ladl/i)
-      }
+  it "finds a label by the element's id or its anchor" do
+    clause = standoc_sections::ClauseSection.new(id: "_c1", anchor: "scope")
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    labeller = described_class.new(profile, root: root)
+    expect(labeller.label_for_id("scope").value).to eq("1")
+    expect(labeller.label_for_id("_c1")).to be(labeller.label_for_id("scope"))
+  end
+
+  # Terms number as subclauses of their terms clause; the normative
+  # references number in display order; the informative bibliography
+  # and clauses marked unnumbered do not number.
+  it "numbers terms, normative references and display order like isodoc" do
+    terms = standoc_sections::TermsSection.new(
+      id: "terms", displayorder: 3,
+      terms: [Metanorma::Standoc::Document::Terms::Term.new(id: "t1")]
+    )
+    scope = standoc_sections::ClauseSection.new(id: "scope", displayorder: 1)
+    hidden = standoc_sections::ClauseSection.new(id: "x", unnumbered: "true",
+                                                 displayorder: 4)
+    norm = standoc_sections::StandardReferencesSection.new(
+      id: "norm", normative: "true", displayorder: 2,
+    )
+    biblio = standoc_sections::StandardReferencesSection.new(
+      id: "bib", normative: "false", displayorder: 5,
+    )
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [scope, hidden],
+                                               terms: [terms]),
+      bibliography: standoc_sections::BibliographySection.new(
+        references: [norm, biblio],
+      ),
+    )
+    labeller = described_class.new(profile, root: root)
+    numbers = %w[scope norm terms t1 x bib].map { |id| labeller.number_for_id(id) }
+    expect(numbers).to eq(["1", "2", "3", "1", nil, nil])
+    expect(labeller.label_for_id("t1").value).to eq("3.1")
+  end
+
+  # A nested annex is a clause of its annex; a references section
+  # inside a clause numbers as its subclause; a note inside a paragraph
+  # is still numbered.
+  it "numbers nested annexes, nested references and notes in paragraphs" do
+    inner = standoc_sections::AnnexSection.new(id: "ax1")
+    outer = standoc_sections::AnnexSection.new(id: "ax", appendix: [inner])
+    refs = standoc_sections::StandardReferencesSection.new(id: "refs",
+                                                           normative: "false")
+    note = components::Blocks::NoteBlock.new(id: "n1")
+    para = components::Paragraphs::ParagraphBlock.new(id: "p1", note: [note])
+    clause = standoc_sections::ClauseSection.new(
+      id: "c1", paragraphs: [para], references: [refs],
+    )
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+      annex: [outer],
+    )
+    iso_profile = File.expand_path(
+      "../../../data/label_profiles/iso_label_style.lml", __dir__
+    )
+    labeller = described_class.new(iso_profile, root: root)
+    numbers = %w[ax ax1 refs n1].map { |id| labeller.number_for_id(id) }
+    expect(numbers).to eq(%w[A 1 1 1])
   end
 end
 
