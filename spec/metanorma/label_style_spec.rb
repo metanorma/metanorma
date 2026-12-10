@@ -11,8 +11,8 @@ RSpec.describe "the metanorma-generic LADL label-style profile" do
 
   it "loads through Kaleidl.load_profile" do
     profile = Kaleidl.load_profile(profile_path)
-    expect(profile).to be_a(Kaleidl::Profile)
-    expect(profile.style.name).to eq("Generic Label Style")
-    expect(profile.labeller_names).not_to be_empty
+    style = profile["instances"].find { |i| i["type"] == "LabelStyle" }
+    expect(style["properties"]["name"]).to eq("Generic Label Style")
+    expect(style["properties"]["labellers"]).not_to be_empty
   end
 end
