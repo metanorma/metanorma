@@ -36,6 +36,7 @@ module Metanorma
             mapping.map_element "link", to: :link
             mapping.map_element "stem", to: :stem
             mapping.map_element "fn", to: :fn
+            mapping.map_element "fmt-source", to: :fmt_source
             mapping.map_element "strike", to: :strike
             mapping.map_element "underline", to: :underline
             mapping.map_element "p", to: :p
@@ -107,6 +108,9 @@ module Metanorma
                     collection: true
           attribute :stem,
                     Metanorma::Document::Components::Inline::StemInlineElement, collection: true
+          attribute :fmt_source,
+                    Metanorma::Document::Components::Inline::FmtSourceElement,
+                    collection: true
           attribute :fn, Metanorma::Document::Components::Inline::FnElement,
                     collection: true
           attribute :strike, Metanorma::Document::Components::TextElements::StrikeElement,

@@ -45,6 +45,9 @@ module Metanorma
           attribute :table,
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
+          attribute :fmt_source,
+                    "Metanorma::Document::Components::Inline::FmtSourceElement",
+                    collection: true
           attribute :fmt_name, "Metanorma::Document::Components::Inline::FmtNameElement"
           attribute :checkedcheckbox, :string
           attribute :uncheckedcheckbox, :string
@@ -78,6 +81,7 @@ module Metanorma
             map_element "ul", to: :unordered_lists
             map_element "ol", to: :ordered_lists
             map_element "fmt-name", to: :fmt_name
+            map_element "fmt-source", to: :fmt_source
           end
 
           json do
