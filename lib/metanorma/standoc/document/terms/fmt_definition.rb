@@ -7,7 +7,8 @@ module Metanorma
         # Presentation-layer rendering of a term definition: the
         # formatted definition block emitted alongside the semantic
         # `definition` verbal expression. Carries the block children
-        # (`p`, `termnote`, `dl`, `ol`, `ul`) so no front-matter term
+        # (`p`, `termnote`, `dl`, `ol`, `ul`,
+        # `formula`, `table`, `figure`) so no front-matter term
         # content is lost.
         class FmtDefinition < Lutaml::Model::Serializable
           attribute :id, :string
@@ -19,6 +20,14 @@ module Metanorma
           attribute :ol, Metanorma::Document::Components::Lists::OrderedList,
                     collection: true
           attribute :ul, Metanorma::Document::Components::Lists::UnorderedList,
+                    collection: true
+          attribute :formula,
+                    Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
+                    collection: true
+          attribute :table, Metanorma::Document::Components::Tables::TableBlock,
+                    collection: true
+          attribute :figure,
+                    Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
                     collection: true
           attribute :semx,
                     Metanorma::Standoc::Document::Terms::FmtDefinitionSemx,
@@ -32,6 +41,9 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "ol", to: :ol
             map_element "ul", to: :ul
+            map_element "formula", to: :formula
+            map_element "table", to: :table
+            map_element "figure", to: :figure
             map_element "semx", to: :semx
           end
         end
