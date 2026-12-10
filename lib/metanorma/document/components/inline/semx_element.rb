@@ -40,6 +40,9 @@ module Metanorma
           attribute :fmt_link, LinkElement, collection: true
           attribute :sup, SupElement, collection: true
           attribute :strike, TextElements::StrikeElement, collection: true
+          # Change marks inside a presented slice (e.g. an amended title).
+          attribute :add, "Metanorma::Document::Elements::Add", collection: true
+          attribute :del, "Metanorma::Document::Elements::Del", collection: true
           attribute :underline, TextElements::UnderlineElement,
                     collection: true
           attribute :smallcap, SmallCapElement, collection: true
@@ -120,6 +123,8 @@ module Metanorma
             map_element "sup", to: :sup
             map_element "strike", to: :strike
             map_element "underline", to: :underline
+            map_element "add", to: :add
+            map_element "del", to: :del
             map_element "smallcap", to: :smallcap
             map_element "string", to: :string_child
             map_element "span", to: :span

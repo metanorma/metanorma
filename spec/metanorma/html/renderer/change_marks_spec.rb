@@ -35,4 +35,20 @@ RSpec.describe "HTML renderer change marks" do
     expect(paragraph.text.gsub(/\s+/, " "))
       .to eq("Keep new words and old words here.")
   end
+
+  it "keeps a change mark inside a presented title" do
+    fixture = File.expand_path(
+      "../../../fixtures/iso/is/document-en.presentation.xml", __dir__
+    )
+    scope_title = %(source="_ef5612fb-1e47-1246-b392-69a921308fcb">Scope)
+    xml = File.read(fixture)
+      .sub(scope_title, "#{scope_title}<add>A1 end</add>")
+    html = Metanorma::Html::Generator.generate(
+      Metanorma::Iso::Document::Root.from_xml(xml),
+    )
+    heading = Nokogiri::HTML(html).css("h1, h2").find do |h|
+      h.text.include?("Scope")
+    end
+    expect(heading.at_css("ins.addition").text).to eq("A1 end")
+  end
 end
