@@ -237,6 +237,15 @@ module Metanorma
           render_inline_tag("s", el)
         end
 
+        # Change marks (amendment text): the classes the old HTML used.
+        def render_add(el)
+          render_inline_tag("ins", el, class: "addition")
+        end
+
+        def render_del(el)
+          render_inline_tag("del", el, class: "deletion")
+        end
+
         def render_br(*)
           render_liquid("_br.html.liquid", {})
         end
