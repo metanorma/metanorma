@@ -144,7 +144,8 @@ module Metanorma
 
           tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
           notes_html = table_notes_row(table, col_count)
-          table_fn_html = table_footnotes_row(table_fns, col_count, scope)
+          table_fn_html = table_footnotes_row(table_fns, col_count, scope,
+                                              table)
           render_liquid("_element.html.liquid", "tag" => "tfoot", "extra_attrs" => "",
                                                 "content" => "#{tfoot_inner}#{notes_html}#{table_fn_html}")
         end
@@ -159,9 +160,11 @@ module Metanorma
 
         # Native parity: <fn>s used inside a table render as visible
         # TableFootnote blocks in a spanning tfoot row.
-        def table_footnotes_row(fns, col_count, scope)
+        def table_footnotes_row(fns, col_count, scope, table = nil)
+          bodies = table ? footnote_body_labels(table) : {}
           items = fns.each_with_index.filter_map do |fn, index|
-            label = coordinator.footnote_label_text(fn) ||
+            label = bodies[safe_attr(fn, :id)] ||
+              coordinator.footnote_label_text(fn) ||
               safe_attr(fn, :reference)
             next unless label
 
@@ -178,6 +181,36 @@ module Metanorma
           inner = %(<div class="TableFootnote">#{items.join}</div>)
           render_liquid("_element.html.liquid", "tag" => "tr", "extra_attrs" => "",
                                                 "content" => render_liquid("_element.html.liquid", "tag" => "td", "extra_attrs" => %( colspan="#{col_count}" class="table-footnotes"), "content" => inner))
+        end
+
+        # The label the presentation XML prints with each footnote body
+        # (<fmt-fn-body>), keyed by the footnote id. It can differ from the
+        # in-text marker: JIS prints "注a)" under the table for marker "a)".
+        # The bodies sit on the table or, for JIS, in a tfoot cell.
+        def footnote_body_labels(table)
+          cells = Array(safe_attr(table, :tfoot)).flat_map do |tfoot|
+            Array(safe_attr(tfoot, :tr)).flat_map { |tr| Array(safe_attr(tr, :td)) }
+          end
+          [table, *cells].each_with_object({}) do |holder, labels|
+            Array(safe_attr(holder, :fmt_footnote_container)).each do |container|
+              Array(safe_attr(container, :fmt_fn_body)).each do |body|
+                text = footnote_body_label_text(body)
+                labels[safe_attr(body, :target)] ||= text if text
+              end
+            end
+          end
+        end
+
+        def footnote_body_label_text(body)
+          Array(safe_attr(body, :semx)).each do |semx|
+            Array(safe_attr(semx, :p)).each do |para|
+              Array(safe_attr(para, :fmt_fn_label)).each do |label|
+                text = coordinator.extract_plain_text(label).to_s.strip
+                return text unless text.empty?
+              end
+            end
+          end
+          nil
         end
 
         def table_column_count(table)
