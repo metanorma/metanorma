@@ -131,11 +131,19 @@ module Metanorma
           render_liquid("_table.html.liquid", {
                           "attrs" => attrs,
                           "caption" => caption_html,
+                          "summary" => table_summary(table),
                           "colgroup_html" => colgroup_html,
                           "thead_html" => thead_html,
                           "tbody_html" => tbody_html,
                           "tfoot_html" => tfoot_html,
                         })
+        end
+
+        # The summary an author gives a table (its accessible description),
+        # for screen readers only, as the old HTML kept it.
+        def table_summary(table)
+          summary = safe_attr(table, :summary).to_s.strip
+          summary.empty? ? nil : escape_html(summary)
         end
 
         def table_tfoot_html(table, table_fns, col_count, scope = nil)
