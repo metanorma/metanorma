@@ -28,12 +28,13 @@ module Metanorma
         # fail a build; any other missing target does.
         Report = Struct.new(:pages, :links, :missing_links, :missing_by_class,
                             :missing_assets, :duplicate_anchors,
-                            :generated_ids, keyword_init: true) do
+                            :generated_ids, :source_relative_links, keyword_init: true) do
           def to_h
             { pages: pages, links: links, missing_by_class: missing_by_class,
               missing_links: missing_links, missing_assets: missing_assets,
               duplicate_anchors: duplicate_anchors,
-              sections_without_id: generated_ids }
+              sections_without_id: generated_ids,
+              source_relative_links: source_relative_links }
           end
 
           def failed?
@@ -138,7 +139,7 @@ module Metanorma
 
         def place_image(key, image)
           source = image.source.to_s
-          return if source.empty? || source.match?(LinkResolver::EXTERNAL)
+          return if source.empty? || !UrlSafety.relative?(source)
 
           from = File.expand_path(source, @directories.fetch(key, "."))
           unless File.file?(from)
@@ -166,6 +167,7 @@ module Metanorma
             missing_assets: @missing_assets.uniq,
             duplicate_anchors: @resolver.registry.duplicates.map { |d| d[:class] }.tally,
             generated_ids: @resolver.registry.generated.size,
+            source_relative_links: @resolver.source_relative_count,
           )
         end
       end

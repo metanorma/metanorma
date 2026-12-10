@@ -526,6 +526,7 @@ module Metanorma
 
         def render_link(link)
           target = safe_attr(link, :target) || safe_attr(link, :href)
+          coordinator.link_resolver&.source_link(target)
           # A link to "#id" is internal, so a site routes it to the page.
           href = target.to_s.start_with?("#") ? coordinator.internal_href(target.to_s.delete_prefix("#")) : target
           attrs = element_attrs(href: href, id: safe_attr(link, :id))

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "url_safety"
 require_relative "anchor_registry"
 require_relative "page_addresses"
 
@@ -12,8 +13,6 @@ module Metanorma
       # renderer writes its text without a link.
       class LinkResolver
         Link = Struct.new(:node, :target, :status, :href, :citation, keyword_init: true)
-        SAFE_SCHEMES = %w[http https mailto].freeze
-        EXTERNAL = /\A[a-z][a-z0-9+.-]*:/i
 
         # What one page uses while rendering.
         class PageLinks
@@ -26,6 +25,12 @@ module Metanorma
           # (an eref), whose miss names a work outside the collection.
           def href_for(target, citation: false)
             @resolver.resolve(@node, target, citation: citation).href
+          end
+
+          # A link the author wrote with a plain target; one that is a
+          # relative file path is counted, never rewritten.
+          def source_link(target)
+            @resolver.source_link(target)
           end
 
           # A citation is written as text; its target is only checked, and
@@ -43,6 +48,7 @@ module Metanorma
           @registry = registry
           @addresses = addresses
           @links = []
+          @source_relative = []
         end
 
         def page_links(node)
@@ -61,6 +67,21 @@ module Metanorma
           link.citation = citation
           @links << link if record
           link
+        end
+
+        # Relative file links written by the source (not "#id", not a URL).
+        # They are copied through as written, so they stay valid only if the
+        # file sits beside the built site; the report counts them apart from
+        # broken links.
+        def source_link(target)
+          target = target.to_s
+          return if target.empty? || target.start_with?("#") || !UrlSafety.relative?(target)
+
+          @source_relative << target
+        end
+
+        def source_relative_count
+          @source_relative.size
         end
 
         def cite(node, target)
@@ -124,7 +145,7 @@ module Metanorma
         # Only web and mail links leave the site; any other scheme
         # ("javascript:", "data:") is never written as a link.
         def safe_external?(target)
-          target.match?(EXTERNAL) && SAFE_SCHEMES.include?(target[/\A[^:]+/].downcase)
+          UrlSafety.external?(target)
         end
 
         def split(node, target)
