@@ -243,7 +243,7 @@ module Metanorma
               yield(:sup, node, build_inline_container(node, ::Sts::NisoSts::Sup))
             when "TtElement", "MonospaceElement"
               yield(:tt, node, build_inline_container(node, ::Sts::NisoSts::Monospace))
-            when "StemInlineElement", "StemBlockElement"
+            when "StemInlineElement", "StemBlockElement", "StemElement"
               yield(:stem, node, nil)
             when "AsciimathElement"
               nil

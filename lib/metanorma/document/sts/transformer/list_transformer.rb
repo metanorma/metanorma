@@ -114,12 +114,16 @@ module Metanorma
           end
 
           def build_def_item(dt_element, dd_element)
-            term_text = RenderedTextExtractor.text_of(dt_element)
+            entries = paragraph_transformer.entries_for(dt_element)
             desc_text = extract_dd_text(dd_element)
-            return nil unless term_text || desc_text
+            return nil if entries.empty? && !desc_text
 
             attrs = {}
-            attrs[:term] = ::Sts::NisoSts::Term.new(text: [term_text]) if term_text && !term_text.empty?
+            unless entries.empty?
+              attrs[:term] = ::Sts::NisoSts::Term.new do |term|
+                inline_transformer.apply_inline_entries(entries, term)
+              end
+            end
             if desc_text && !desc_text.empty?
               attrs[:definition] = ::Sts::NisoSts::Def.new(
                 paragraph: [::Sts::NisoSts::Paragraph.new(text: [desc_text])],

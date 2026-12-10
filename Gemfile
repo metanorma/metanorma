@@ -3,7 +3,7 @@ source "https://rubygems.org"
 gemspec
 
 gem "isodoc", github: "metanorma/isodoc", branch: "main"
-gem "kaleidl", github: "kaleidl/kaleidl", branch: "main"
+gem "kaleidl", "~> 0.1.6"
 gem "metanorma", "~> 2.5"
 gem "metanorma-cc"
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
