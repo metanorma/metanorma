@@ -6,7 +6,8 @@ module Metanorma
       module Terms
         # The <semx> wrapper inside <fmt-definition>: presentation XML
         # wraps the definition block content in it, so the block's
-        # children (p, termnote, dl, ol, ul) live one level down.
+        # children (p, termnote, dl, ol, ul, table, figure, formula) live
+        # one level down.
         class FmtDefinitionSemx < Lutaml::Model::Serializable
           attribute :element, :string
           attribute :source, :string
@@ -19,6 +20,14 @@ module Metanorma
                     collection: true
           attribute :ul, Metanorma::Document::Components::Lists::UnorderedList,
                     collection: true
+          attribute :table, Metanorma::Document::Components::Tables::TableBlock,
+                    collection: true
+          attribute :figure,
+                    Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
+                    collection: true
+          attribute :formula,
+                    Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
+                    collection: true
 
           xml do
             element "semx"
@@ -29,6 +38,9 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "ol", to: :ol
             map_element "ul", to: :ul
+            map_element "table", to: :table
+            map_element "figure", to: :figure
+            map_element "formula", to: :formula
           end
         end
       end
