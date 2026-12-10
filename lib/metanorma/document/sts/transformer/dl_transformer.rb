@@ -41,17 +41,18 @@ module Metanorma
           end
 
           # NISO STS <term> is mixed content: the dt_element's inline children
-          # (strong, em, tt, sub/sup, xref) transform INTO the term
+          # (strong, em, tt, sub/sup, xref, stem) transform INTO the term
           # through the guarded inline dispatch. The #122 crash fired
           # exactly here — the 3.5.21 engine dispatched the dt_element's walk
           # onto Sts::NisoSts::Term on a floating sts floor whose Term
           # declared no monospace slot. The guarded dispatch renders
           # what the target declares and keeps the rest as text.
           def build_term(dt_element)
-            term_text = RenderedTextExtractor.text_of(dt_element)
-            return nil if term_text.nil? || term_text.empty?
-
+            # A math-only term has no extracted text, but still has inline content.
             entries = paragraph_transformer.entries_for(dt_element)
+            term_text = RenderedTextExtractor.text_of(dt_element)
+            return nil if entries.empty? && (term_text.nil? || term_text.empty?)
+
             ::Sts::NisoSts::Term.new do |term|
               if entries.empty?
                 # The walk and the text extraction disagree at the
