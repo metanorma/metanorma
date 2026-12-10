@@ -33,7 +33,7 @@ module Metanorma
           end
 
           # The quote's attribution ("<quote><attribution><p>…")
-          # renders as the STS attribution's mixed content text. The
+          # renders as the STS attrib's mixed content text. The
           # AttributionElement itself is not text-walkable — its
           # paragraphs are.
           def attribution_of(source_quote)
@@ -44,7 +44,7 @@ module Metanorma
 
               Array(attr.p).map { |p| RenderedTextExtractor.text_of(p) }
             end.join(" ").strip
-            text.empty? ? nil : ::Sts::NisoSts::Attribution.new(content: [text])
+            text.empty? ? nil : ::Sts::NisoSts::Attrib.new(content: [text])
           end
         end
       end

@@ -73,8 +73,10 @@ module Metanorma
         Array(doc.sections).each { |section| parts << (render(section) || "") }
         doc.annex&.each { |annex| parts << (render(annex) || "") }
         parts << (render(doc.bibliography) || "") if doc.bibliography
-        parts << (render(doc.colophon) || "") if doc.respond_to?(:colophon) &&
-          doc.colophon
+        if doc.respond_to?(:colophon) && doc.colophon
+          @colophon_rendered = true
+          parts << (render(doc.colophon) || "")
+        end
 
         unless @index_term_collector.empty?
           index_component = Component::IndexSection.new(self)
@@ -1162,7 +1164,8 @@ module Metanorma
       # with the footnotes section, so the colophon not yet rendered is
       # emitted just before it, after the bibliography and annexes where
       # the document places it. A renderer that already rendered the
-      # colophon emits nothing twice.
+      # colophon emits nothing twice. Site section pages only collect
+      # footnotes for the section they display.
       def render_footnotes_section
         colophon = render_unrendered_colophon
         footnotes = super
@@ -1172,6 +1175,8 @@ module Metanorma
       end
 
       def render_unrendered_colophon
+        return "" if respond_to?(:site_page) && site_page&.node&.parent
+
         colophon = @document.respond_to?(:colophon) ? @document.colophon : nil
         return "" if colophon.nil? || @colophon_rendered
 
