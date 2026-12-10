@@ -17,7 +17,7 @@ module Metanorma
       class AnchorRegistry
         include ModelAccess
 
-        Entry = Struct.new(:document_key, :id, :node, keyword_init: true)
+        Entry = Struct.new(:document_key, :id, :node, :fragment, keyword_init: true)
 
         attr_reader :duplicates, :generated
 
@@ -62,7 +62,7 @@ module Metanorma
             elsif Graph::CONTAINERS.include?(name)
               walk(child, owner)
             else
-              add(owner, val(child, :id)) if owner && !val(child, :id).to_s.empty?
+              index_element(owner, child)
               walk_content(child, owner)
             end
           end
@@ -74,25 +74,60 @@ module Metanorma
           ModelTree.children(model).each do |name, child|
             next if Graph::SECTIONS.include?(name) || Graph::CONTAINERS.include?(name)
 
-            add(owner, val(child, :id)) if owner && !val(child, :id).to_s.empty?
+            index_element(owner, child)
             walk_content(child, owner)
           end
         end
 
         def enter_section(node)
           @generated << node if node.source_id.to_s.empty?
-          add(node, fragment_for(node))
+          own = fragment_for(node)
+          add(node, own, own, node.kind.to_s)
+          add_anchor(node, node.model, own)
           walk(node.model, node)
         end
 
-        def add(node, id)
+        def index_element(owner, child)
+          id = val(child, :id)
+          return if owner.nil? || id.to_s.empty?
+
+          add(owner, id, id, element_class(child))
+          add_anchor(owner, child, id)
+        end
+
+        # Cross-references in presentation XML name an element by its
+        # "anchor", which can differ from its id (the id is what the page
+        # carries, so links use it as the fragment).
+        def add_anchor(owner, element, id)
+          anchor = val(element, :anchor)
+          return if anchor.to_s.empty? || anchor == id || id.to_s.empty?
+
+          add(owner, anchor, id, element_class(element), alias_of: true)
+        end
+
+        def element_class(element)
+          element.class.name.to_s.split("::").last
+        end
+
+        def add(node, id, fragment, kind, alias_of: false)
           key = [node.document_key, id]
           if @entries.key?(key)
-            @duplicates << { document: node.document_key, id: id }
+            return if alias_of && @entries[key].fragment == fragment
+
+            @duplicates << { document: node.document_key, id: id,
+                             class: duplicate_class(node, kind) }
           else
             @entries[key] = Entry.new(document_key: node.document_key,
-                                      id: id, node: node)
+                                      id: id, node: node, fragment: fragment)
           end
+        end
+
+        # Bibliography entries repeat their ids by design (one per citation
+        # form); everything else is a real authoring clash.
+        def duplicate_class(_node, kind)
+          return "citation" if kind.match?(/Bib|Citation/i)
+
+          kind.to_s.empty? ? "other" : kind
         end
       end
     end

@@ -582,6 +582,8 @@ module Metanorma
         end
 
         def render_eref(eref)
+          # A citation is text, not a link; the site only checks its target.
+          coordinator.link_resolver&.cite(safe_attr(eref, :bibitemid))
           citeas = safe_attr(eref, :citeas)
           content = render_mixed_inline(eref)
           if !content.empty?

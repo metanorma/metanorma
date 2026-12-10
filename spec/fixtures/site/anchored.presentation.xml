@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented. Presentation XML names elements by "anchor"; the id is a generated one. -->
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+  <bibdata><title>Kite string exchange</title><docidentifier>WORKSHOP 201</docidentifier></bibdata>
+  <preface>
+    <introduction id="intro"><title>Introduction</title><p>See <xref target="kite-figure">the kite figure</xref>, <xref target="kite-table">the string table</xref>, <xref target="Invented Kite Guide:2020">the guide</xref> and <xref target="lost-id">a lost id</xref>.</p></introduction>
+  </preface>
+  <sections>
+    <clause id="scope" anchor="scope"><title>Scope</title><fmt-title>1 Scope</fmt-title>
+      <p>Strings for kites.</p>
+      <figure id="_8f1a0c2e-invented-1" anchor="kite-figure"><name>Kite</name><fmt-name>Figure 1 — Kite</fmt-name><p>A diamond with a tail.</p></figure>
+      <table id="_8f1a0c2e-invented-2" anchor="kite-table"><name>Strings</name><fmt-name>Table 1 — Strings</fmt-name><thead><tr><th>Part</th></tr></thead><tbody><tr><td>Tail</td></tr></tbody></table>
+    </clause>
+  </sections>
+  <bibliography><references id="bibliography" normative="false"><title>Bibliography</title>
+    <p id="note-dup">First note.</p><p id="note-dup">Second note.</p>
+    <bibitem id="Invented Kite Guide:2020"><formattedref>Invented kite guide.</formattedref></bibitem>
+    <bibitem id="Invented Kite Guide:2020"><formattedref>Invented kite guide, again.</formattedref></bibitem>
+  </references></bibliography>
+</metanorma>
