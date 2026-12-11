@@ -96,11 +96,12 @@ module Metanorma
       SUBCLAUSE_XPATH = "//clause[not(parent::sections)]" \
                         "[not(ancestor::boilerplate)]".freeze
 
-      def isodoc(lang, script, locale, i18nyaml = nil)
+      def isodoc(lang, script, locale, i18nyaml = nil, punctuation = nil)
         conv = presentation_xml_converter(EmptyAttr.new)
-        Metanorma::Core::Isodoc.init(conv, lang: lang, script: script,
-                                           locale: locale, i18nyaml: i18nyaml,
-                                           localdir: @localdir)
+        opts = { lang: lang, script: script, locale: locale,
+                 i18nyaml: i18nyaml, localdir: @localdir }
+        opts[:punctuation] = punctuation if punctuation
+        Metanorma::Core::Isodoc.init(conv, **opts)
       end
 
       def dl_to_attrs(elem, dlist, name)

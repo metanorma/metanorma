@@ -207,6 +207,10 @@ RSpec.describe Metanorma::Standoc do
       number:10e20[decimal=",",notation=exponential]
       number:1.0e19[decimal=",",notation=exponential]
       number:1.0e-19[decimal=",",notation=exponential]
+      number:1.2300e1[]
+      number:5.650e0[]
+      number:-56.0[]
+      number:-5.650e0[]
       number:327428.7432878432992[decimal=",",group=&#x2009;,notation=exponential]
       number:327428.7432878432992[group_digits=3,fraction_group_digits=3,decimal=",",group=&#x2009;,notation=general]
       number:+31[]
@@ -277,7 +281,27 @@ RSpec.describe Metanorma::Standoc do
              </stem>
              <stem type="MathML">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
-                 <mn data-metanorma-numberformat="decimal=',',notation='exponential'">0.0000000000000000001</mn>
+                 <mn data-metanorma-numberformat="decimal=',',notation='exponential'">0.00000000000000000010</mn>
+               </math>
+             </stem>
+             <stem type="MathML">
+               <math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <mn data-metanorma-numberformat="notation='basic'">12.300</mn>
+               </math>
+             </stem>
+             <stem type="MathML">
+               <math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <mn data-metanorma-numberformat="notation='basic'">5.650</mn>
+               </math>
+             </stem>
+             <stem type="MathML">
+               <math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <mn data-metanorma-numberformat="notation='basic'">-56.0</mn>
+               </math>
+             </stem>
+             <stem type="MathML">
+               <math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <mn data-metanorma-numberformat="notation='basic'">-5.650</mn>
                </math>
              </stem>
              <stem type="MathML">

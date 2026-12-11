@@ -113,6 +113,11 @@ module Metanorma
           attribute :fmt_xref_label,
                     Metanorma::Document::Components::Inline::FmtXrefLabelElement,
                     collection: true
+          # Rendered attribution of a section adopted from another
+          # document (the section's <source>).
+          attribute :fmt_source,
+                    Metanorma::Document::Components::Inline::FmtSourceElement,
+                    collection: true
           attribute :variant_title,
                     Metanorma::Document::Components::Inline::VariantTitleElement,
                     collection: true
@@ -189,6 +194,7 @@ module Metanorma
         mapping.map_element "variant-title",        to: :variant_title
         mapping.map_element "fmt-title",            to: :fmt_title
         mapping.map_element "fmt-xref-label",       to: :fmt_xref_label
+        mapping.map_element "fmt-source",           to: :fmt_source
 
         BlockXmlMapping.apply_block_mappings(mapping)
 
@@ -235,6 +241,7 @@ module Metanorma
         mapping.map_element "variant-title",        to: :variant_title
         mapping.map_element "fmt-title",            to: :fmt_title
         mapping.map_element "fmt-xref-label",       to: :fmt_xref_label
+        mapping.map_element "fmt-source",           to: :fmt_source
 
         BlockXmlMapping.apply_block_mappings(mapping)
 
@@ -303,6 +310,7 @@ module Metanorma
         mapping.map_element "variant-title",        to: :variant_title
         mapping.map_element "fmt-title",            to: :fmt_title
         mapping.map_element "fmt-xref-label",       to: :fmt_xref_label
+        mapping.map_element "fmt-source",           to: :fmt_source
 
         BlockXmlMapping.apply_block_mappings(mapping)
 

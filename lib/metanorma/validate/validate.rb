@@ -100,9 +100,15 @@ module Metanorma
         end
       end
 
+      # The prefix strip matches element names only: a character class that
+      # lets spaces and quotes through also matches inside attribute values,
+      # and a value that carries a colon — MathML 4 intent markers do, e.g.
+      # plurimath's `standard-uncertainty:concise(...)` — then corrupts into
+      # an element (standoc#1495). Serialized XML cannot hold a bare `<`
+      # inside an attribute value, so name characters are sufficient.
       def mathml_sanitise(math)
         math.to_xml(encoding: "US-ASCII").gsub(/ xmlns=["'][^"']+["']/, "")
-          .gsub(%r{<[^:/>]+:}, "<").gsub(%r{</[^:/>]+:}, "</")
+          .gsub(%r{<[A-Za-z_][-\w.]*:}, "<").gsub(%r{</[A-Za-z_][-\w.]*:}, "</")
           .gsub(/>\s*\n\s*</, "><") # strip pretty-print whitespace; see STANDOC_33
       end
 

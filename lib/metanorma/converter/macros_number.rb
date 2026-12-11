@@ -54,13 +54,35 @@ module Metanorma
           parse_number_with_base(Regexp.last_match(1), 2)
         when /^0[oO]([0-7.]+)$/
           parse_number_with_base(Regexp.last_match(1), 8)
-        when /\A[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]+\z/
-          BigDecimal(text.strip).to_s("F").sub(/\.0\z/, "")
-        when /\A[0-9]+(\.[0-9]+)?\z/
-          text.strip # Regular decimal - pass through
+        when /\A([-+]?)([0-9]+)(?:\.([0-9]+))?[eE]([+-]?[0-9]+)\z/
+          expand_exponent(Regexp.last_match(1), Regexp.last_match(2),
+                          Regexp.last_match(3), Regexp.last_match(4).to_i)
+        when /\A[-+]?[0-9]+(\.[0-9]+)?\z/
+          # the written digits are the statement; the plus is a rendering
+          # choice (number_sign='plus' is set from the target)
+          text.strip.delete_prefix("+")
         else
           BigDecimal(text.strip).to_s("F").sub(/\.0\z/, "")
         end
+      end
+
+      # 1.2300e1 -> 12.300: every written mantissa digit survives the
+      # shift. An expansion that leaves no fraction (1.0e19) cannot express
+      # its significant digits positionally; the exact value is emitted,
+      # and a datum for those digits belongs to the data model
+      # (iso-2533#105).
+      def expand_exponent(sign, integer, fraction, exponent)
+        digits = integer + (fraction || "")
+        point = integer.length + exponent
+        expanded =
+          if point <= 0
+            "0.#{'0' * -point}#{digits}"
+          elsif point >= digits.length
+            digits + ("0" * (point - digits.length))
+          else
+            "#{digits[0...point]}.#{digits[point..]}"
+          end
+        sign == "-" ? "-#{expanded}" : expanded
       end
 
       # Handle numbers with fractional parts in different bases

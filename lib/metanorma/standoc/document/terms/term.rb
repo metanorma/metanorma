@@ -41,6 +41,9 @@ module Metanorma
                   Metanorma::Standoc::Document::Terms::FmtDeprecates
         attribute :fmt_related,
                   "Metanorma::Standoc::Document::Terms::FmtRelated"
+        attribute :fmt_termsource,
+                  Metanorma::Document::Components::Inline::FmtTermsourceElement,
+                  collection: true
         attribute :domain, Metanorma::Document::Components::DataTypes::LocalizedString
         attribute :subject, Metanorma::Document::Components::DataTypes::LocalizedString
         attribute :usage_info,
@@ -78,6 +81,7 @@ module Metanorma
           map_element "fmt-definition", to: :fmt_definition
           map_element "fmt-deprecates", to: :fmt_deprecates
           map_element "fmt-related", to: :fmt_related
+          map_element "fmt-termsource", to: :fmt_termsource
           map_element "domain", to: :domain
           map_element "subject", to: :subject
           map_element "usage-info", to: :usage_info

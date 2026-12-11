@@ -124,6 +124,7 @@ module Metanorma
 
       def clause_attrs_preprocess(attrs, node)
         attrs[:"inline-header"] = node.option? "inline-header"
+        attrs[:untitled] = node.option?("untitled") || nil
         attrs[:bibitem] = true if node.option? "bibitem"
         attrs[:level] = node.attr("level")
         set_obligation(attrs, node)
@@ -134,7 +135,7 @@ module Metanorma
         node.option?("appendix") && support_appendix?(node) and
           return appendix_parse(attrs, xml, node)
         xml.send :clause, **attr_code(attrs) do |xml_section|
-          section_title(xml_section, node.title)
+          section_title(xml_section, node.title) unless attrs[:untitled]
           clause_update_unit_parse(xml_section, node)
           xml_section << node.content
         end
@@ -142,13 +143,14 @@ module Metanorma
 
       def annex_attrs_preprocess(attrs, node)
         attrs[:"inline-header"] = node.option? "inline-header"
+        attrs[:untitled] = node.option?("untitled") || nil
         set_obligation(attrs, node)
       end
 
       def annex_parse(attrs, xml, node)
         annex_attrs_preprocess(attrs, node)
         xml.annex **attr_code(attrs) do |xml_section|
-          section_title(xml_section, node.title)
+          section_title(xml_section, node.title) unless attrs[:untitled]
           xml_section << node.content
         end
       end
@@ -159,9 +161,10 @@ module Metanorma
 
       def appendix_parse(attrs, xml, node)
         attrs[:"inline-header"] = node.option? "inline-header"
+        attrs[:untitled] = node.option?("untitled") || nil
         set_obligation(attrs, node)
         xml.appendix **attr_code(attrs) do |xml_section|
-          section_title(xml_section, node.title)
+          section_title(xml_section, node.title) unless attrs[:untitled]
           xml_section << node.content
         end
       end

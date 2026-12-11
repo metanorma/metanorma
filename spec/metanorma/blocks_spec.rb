@@ -1,7 +1,94 @@
 require "spec_helper"
 require "open3"
+require "tmpdir"
 
 RSpec.describe Metanorma::Standoc do
+  context "with figure units" do
+    let(:input) do
+      <<~INPUT
+        #{ASCIIDOC_BLANK_HDR.rstrip}
+        :docnumber: 1
+        :copyright-holder: Ribose
+
+        == Measurements
+
+        .Example figure
+        [.figure,units=mm]
+        ====
+        image::spec/assets/correct.png[]
+        ====
+
+        NOTE: Example figure note.
+
+        .Image figure
+        [units=mm]
+        image::spec/assets/correct.png[]
+
+        footnote:[Figure footnote.]
+
+        [%key]
+        A:: Width.
+
+        NOTE: Image figure note.
+      INPUT
+    end
+
+    let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
+    let(:schema) do
+      path = "../../lib/metanorma/validate/standoc-compile.rng"
+      Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
+    end
+    let(:figures) { Nokogiri::XML(xml).xpath("//xmlns:clause/xmlns:figure") }
+
+    it "places units notes after the figure content, ahead of other notes" do
+      expect(figures.map { |f| f.element_children.map(&:name) })
+        .to eq [%w(name image note note), %w(name image fn key note note)]
+    end
+
+    it "writes the units value in the first figure note" do
+      notes = figures.xpath("./xmlns:note[1][@type='units']/xmlns:p")
+      expect(notes.map(&:text)).to eq %w(mm mm)
+    end
+
+    it "validates example and image figures with units against the schema" do
+      expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
+        .to be_empty
+    end
+
+    context "with blank image units" do
+      let(:input) { super().sub("[units=mm]", '[units="  "]') }
+
+      it "leaves the image figure without a units note" do
+        expect(figures.last.at("./xmlns:note[@type='units']")).to be_nil
+      end
+
+      it "produces schema-valid XML" do
+        empty = input.sub('[units="  "]', "[units=]")
+        doc = Leptris::XML.parse(Asciidoctor.convert(empty, *OPTIONS),
+                                 readonly: true)
+        expect(schema.validate_errors(doc)).to be_empty
+      end
+    end
+
+    context "with altmedia" do
+      let(:input) do
+        <<~INPUT
+          #{ASCIIDOC_BLANK_HDR}
+          [altmedia,units=mm]
+          --
+          html:: image:spec/assets/correct.png[]
+          --
+        INPUT
+      end
+
+      it "writes units as a figure note after the image" do
+        xpath = "//xmlns:figure/xmlns:image/following-sibling::*[1]" \
+                "[self::xmlns:note[@type='units']]/xmlns:p"
+        expect(Nokogiri::XML(xml).at(xpath)&.text).to eq "mm"
+      end
+    end
+  end
+
   it "processes format-specific pass blocks" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
@@ -733,6 +820,127 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to output
+  end
+
+  shared_context "with temporary validation output" do
+    let(:validation_output_dir) { Dir.mktmpdir }
+
+    after { FileUtils.remove_entry(validation_output_dir) }
+  end
+
+  describe "no-indent paragraphs" do
+    include_context "with temporary validation output"
+
+    let(:input) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :output_dir: #{validation_output_dir}
+        :nodoc:
+        :no-isobib:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
+
+        == Clause 1
+
+        [.noindent]
+        Role paragraph
+
+        [type=noindent]
+        Type paragraph
+
+        [.noindent,type=other]
+        Explicit type wins
+
+        [.other]
+        Other role paragraph
+
+        Ordinary paragraph
+      INPUT
+    end
+
+    let(:expected_paragraphs) do
+      [
+        ["Role paragraph", "noindent"],
+        ["Type paragraph", "noindent"],
+        ["Explicit type wins", "other"],
+        ["Other role paragraph", nil],
+        ["Ordinary paragraph", nil],
+      ]
+    end
+
+    it "maps the noindent role and preserves explicit paragraph types" do
+      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      paras = xml.xpath("//xmlns:sections/xmlns:clause/xmlns:p")
+      expect(paras.map { |p| [p.text, p["type"]] }).to eq expected_paragraphs
+    end
+
+    it "validates no-indent paragraphs against the schema" do
+      expect { Asciidoctor.convert(input, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+  end
+
+  describe "discrete group headings" do
+    include_context "with temporary validation output"
+
+    let(:input) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :output_dir: #{validation_output_dir}
+        :nodoc:
+        :no-isobib:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
+
+        == Clause 1
+
+        Before heading
+
+        [discrete]
+        === Group heading
+
+        After heading
+      INPUT
+    end
+
+    let(:expected_heading) do
+      ["2", "floating-title", nil, "Group heading"]
+    end
+
+    let(:clause) do
+      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      xml.at("//xmlns:sections/xmlns:clause")
+    end
+
+    it "emits an unnumbered floating title at the heading depth" do
+      heading = clause.at("./xmlns:floating-title")
+      expect([heading["depth"], heading["type"], heading["number"],
+              heading.text]).to eq expected_heading
+    end
+
+    it "keeps the floating title between paragraphs in its clause" do
+      heading = clause.at("./xmlns:floating-title")
+      expect([heading.previous_element.text, heading.next_element.text])
+        .to eq ["Before heading", "After heading"]
+    end
+
+    it "writes validation diagnostics to the temporary output directory" do
+      Asciidoctor.convert(input, *OPTIONS)
+      expect(File).to exist(File.join(validation_output_dir, "test.err.html"))
+    end
+
+    it "validates a floating title between paragraphs against the schema" do
+      pending "needs grammar fix: floating-title among clause blocks and " \
+              "its type attribute are not in standoc.rng; see PR description"
+      expect { Asciidoctor.convert(input, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
   end
 
   it "processes literals" do

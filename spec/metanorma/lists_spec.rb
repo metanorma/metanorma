@@ -406,4 +406,69 @@ RSpec.describe Metanorma::Standoc do
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to output
   end
+
+  it "passes the boxed ordered list style through as type=boxed" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+      [boxed]
+      . List 1
+      . List 2
+    INPUT
+    output = <<~OUTPUT
+      #{BLANK_HDR}
+      <sections>
+        <ol id="_" type="boxed">
+          <li>
+            <p id="_">List 1</p>
+          </li>
+          <li>
+            <p id="_">List 2</p>
+          </li>
+        </ol>
+      </sections>
+      </metanorma>
+    OUTPUT
+    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+      .to be_xml_equivalent_to output
+  end
+
+  it "records the boxed ordered list style as explicit-type before cleanup" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR.sub(':novalid:', ":novalid:\n:nocleanup:")}
+      [boxed]
+      . List 1
+      . List 2
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml.remove_namespaces!
+    expect(xml.at("//ol").attributes.transform_values(&:value))
+      .to include("type" => "boxed", "explicit-type" => "boxed")
+  end
+
+  it "validates the boxed ordered list style against the grammar" do
+    dir = Dir.mktmpdir
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :output_dir: #{dir}
+      :nodoc:
+      :no-isobib:
+      :docnumber: 1000
+      :copyright-year: 2026
+      :publisher: Ribose
+
+      == Clause 1
+
+      [boxed]
+      . List 1
+      . List 2
+    INPUT
+    # "Syntax Valid!" is only emitted when schema validation ran and
+    # found no errors
+    expect { Asciidoctor.convert(input, *OPTIONS) }
+      .to output(/Syntax Valid!/).to_stderr
+  ensure
+    FileUtils.remove_entry(dir) if dir
+  end
 end

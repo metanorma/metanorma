@@ -964,7 +964,47 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  # A measurement-uncertainty marker's numbers are the statement — the GUM
+  # concise form's decimal-place alignment, validated on parse — so no
+  # number format, neither the stem's own nor the document default behind
+  # `default`, is stamped on them; the presentation pass localises their
+  # separators only (isodoc#1008). Numbers beside the marker are stamped.
+  it "stamps no number format on an uncertainty marker's numbers" do
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :nodoc:
+      :novalid:
+      :no-isobib:
+      :number-presentation: notation=e,precision=3
+
+      [stem,number-format="notation=basic,precision=2"]
+      ++++
+      "ustd(1.230(4))"
+      ++++
+
+      [stem,number-format="default"]
+      ++++
+      "uexp(10.0, 0.3, 2)" + 5
+      ++++
+    INPUT
+    output = strip_guid(Asciidoctor.convert(input, *OPTIONS))
+    concise = "standard-uncertainty:concise(1.230,0.004)"
+    expect(output).to include(%(intent="#{concise}"))
+    expect(output).to include('intent="expanded-uncertainty(10.0,0.3,2)"')
+    ["1.230", "10.0", "0.3"].each do |number|
+      expect(output).not_to match(stamped(number))
+    end
+    expect(output).to include(stamped("5", "notation='e',precision='3'"))
+  end
+
   private
+
+  # The stamp an <mn> carries when a number format reached it.
+  def stamped(number, format = '[^"]*')
+    /data-metanorma-numberformat="#{format}">#{Regexp.escape(number)}</
+  end
 
   def mock_mathml_italicise(string)
     allow_any_instance_of(Metanorma::Standoc::Cleanup)

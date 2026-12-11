@@ -437,6 +437,46 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(out).to include("<msup><mi>y</mi><mn>2</mn></msup>")
   end
 
+  # Regression (standoc#1495): the validator's namespace-prefix strip
+  # matched into attribute values, and a MathML 4 intent marker's colon —
+  # plurimath writes `standard-uncertainty:concise(1.230,0.004)` on the
+  # mrow carrying the GUM concise reporting form — corrupted the marker
+  # into an element name, fatal-aborting every build of the GUM's own
+  # §7.2.2 form 2 (STANDOC_33).
+  it "keeps an intent marker whose value carries a colon" do
+    FileUtils.rm_f "test.xml"
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :stem:
+
+      The result stem:["ustd(1.230(4))"] is reported.
+    INPUT
+    expect { Asciidoctor.convert(input, *OPTIONS) }.not_to raise_error
+    expect(File.read("test.xml"))
+      .to include('intent="standard-uncertainty:concise(1.230,0.004)"')
+  end
+
+  it "keeps a colon-bearing intent marker through prefixed MathML passthrough" do
+    FileUtils.rm_f "test.xml"
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :stem:
+
+      [stem]
+      ++++
+      <mml:math xmlns:mml="http://www.w3.org/1998/Math/MathML"><mml:mrow intent="standard-uncertainty:concise(1.230,0.004)"><mml:mn>1.230</mml:mn><mml:mrow><mml:mo>(</mml:mo><mml:mn>4</mml:mn><mml:mo>)</mml:mo></mml:mrow></mml:mrow></mml:math>
+      ++++
+    INPUT
+    expect { Asciidoctor.convert(input, *OPTIONS) }.not_to raise_error
+    xml = File.read("test.xml")
+    expect(xml).to include('intent="standard-uncertainty:concise(1.230,0.004)"')
+    expect(xml).not_to include("mml:")
+  end
+
   #   it "warns about malformed LaTeX" do
   #   FileUtils.rm_f "test.err.html"
   #   Asciidoctor.convert(<<~"INPUT", *OPTIONS)
@@ -609,6 +649,58 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       |===
     INPUT
     expect(errors).not_to include("Table should have title")
+  end
+
+  context "with untitled clauses" do
+    let(:header) do
+      <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :nodoc:
+        :docnumber: 1000
+        :copyright-year: 2026
+        :publisher: Ribose
+        :no-isobib:
+      INPUT
+    end
+
+    let(:marked) { "#{header}\n[%untitled]\n== Discarded heading\n\nPara\n" }
+    let(:unmarked) { "#{header}\n== {blank}\n\nPara\n" }
+
+    it "accepts an unmarked titleless clause in the schema" do
+      expect { Asciidoctor.convert(unmarked, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+
+    it "warns about an unmarked titleless clause" do
+      expect(convert_and_capture_errors(unmarked))
+        .to include("Clause should have title")
+    end
+
+    it "writes the marker and drops the heading" do
+      xml = Asciidoctor.convert(marked, *OPTIONS)
+      doc = Nokogiri::XML(xml).remove_namespaces!
+      clause = doc.at_xpath("//sections/clause[@untitled='true'][not(title)]")
+      expect(clause).not_to be_nil
+    end
+
+    it "does not warn about an intentionally untitled clause" do
+      expect(convert_and_capture_errors(marked))
+        .not_to include("Clause should have title")
+    end
+
+    it "does not warn about a titled clause" do
+      expect(convert_and_capture_errors(unmarked.sub("{blank}", "Title")))
+        .not_to include("Clause should have title")
+    end
+
+    it "accepts a marked titleless clause in the schema" do
+      pending "needs grammar fix: Section-Attributes has no " \
+              "untitled attribute in standoc.rng; see PR description"
+      expect { Asciidoctor.convert(marked, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
   end
 
   it "validates document against ISO XML schema" do

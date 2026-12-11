@@ -32,8 +32,9 @@ module Metanorma
           attribute :term_sources,
                     Metanorma::Document::Components::ReferenceElements::Citation,
                     collection: true
+          # indexsect = element indexsect { Content-Section }
           attribute :indexsect,
-                    Metanorma::Document::Components::Sections::BasicSection
+                    Metanorma::Standoc::Document::Sections::ContentSection
 
           attribute :autonum,             :string
           attribute :fmt_xref_label,      :string

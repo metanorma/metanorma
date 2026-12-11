@@ -167,6 +167,7 @@ module Metanorma
         :element_name_cleanup,
         :ref_cleanup, # feeds: bibitem_cleanup
         :note_cleanup,
+        :figure_units_note_cleanup,
         :clausebefore_cleanup, # feeds: floatingtitle_cleanup
         :floatingtitle_cleanup,
         :bibitem_cleanup, # feeds: normref_cleanup, biblio_cleanup,
