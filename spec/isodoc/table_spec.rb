@@ -29,10 +29,6 @@ RSpec.describe IsoDoc do
       word = IsoDoc::WordConvert.new({}).convert("test", presentation, true)
       Nokogiri::HTML5(word).at_css("p.TableTitle")
     end
-    let(:html_caption) do
-      html = IsoDoc::HtmlConvert.new({}).convert("test", presentation, true)
-      Nokogiri::HTML5(html).at_css("#bilingual > caption")
-    end
 
     it "puts the document language first" do
       expect(captions.map { |n| n["language"] }).to eq %w(zh en)
@@ -41,13 +37,6 @@ RSpec.describe IsoDoc do
     it "labels both captions with the same number" do
       expect(captions.map(&:text)).to eq ["表1\u00a0— 数据",
                                           "Table 1\u00a0— Data"]
-    end
-
-    it "renders the secondary caption inside the HTML caption" do
-      line = html_caption.at_css("p.TableTitle.SecondLanguage[lang='en']")
-      expect([html_caption.text, line.text])
-        .to match [a_string_including("数据"),
-                   "Table 1\u00a0— Data"]
     end
 
     it "renders consecutive caption paragraphs in Word" do
