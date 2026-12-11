@@ -45,6 +45,8 @@ module Metanorma
           attribute :table,
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
+          attribute :fmt_source,
+                    "Metanorma::Document::Components::Inline::FmtSourceElement", collection: true
           attribute :requirement,
                     "Metanorma::Document::Components::Blocks::RequirementModel",
                     collection: true
@@ -95,6 +97,7 @@ module Metanorma
             map_element "ul", to: :unordered_lists
             map_element "ol", to: :ordered_lists
             map_element "fmt-name", to: :fmt_name
+            map_element "fmt-source", to: :fmt_source
             map_element "requirement", to: :requirement
             map_element "recommendation", to: :recommendation
             map_element "permission", to: :permission

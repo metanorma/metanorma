@@ -18,6 +18,7 @@ module Metanorma
             "fmt-stem" => :fmt_stem,
             "fmt-fn-label" => :fmt_fn_label,
             "fmt-concept" => :fmt_concept,
+            "fmt-source" => :fmt_source,
             "fmt-annotation-start" => :fmt_annotation_start,
             "fmt-annotation-end" => :fmt_annotation_end,
           }.freeze
@@ -115,6 +116,9 @@ module Metanorma
                     collection: true
           attribute :stem,
                     Metanorma::Document::Components::Inline::StemInlineElement, collection: true
+          attribute :fmt_source,
+                    Metanorma::Document::Components::Inline::FmtSourceElement,
+                    collection: true
           attribute :fn, Metanorma::Document::Components::Inline::FnElement,
                     collection: true
           attribute :strike, Metanorma::Document::Components::TextElements::StrikeElement,
