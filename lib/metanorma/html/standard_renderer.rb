@@ -1040,6 +1040,10 @@ module Metanorma
         parts.join
       end
 
+      # Term note children beyond paragraphs and lists (isodoc grammar).
+      TERM_NOTE_BLOCKS = %i[table figure formula sourcecode quote admonition
+                            example].freeze
+
       def render_term_note(note)
         attrs = element_attrs(id: safe_attr(note, :id), class: "note-block")
         label = extract_termnote_label(note)
@@ -1056,6 +1060,9 @@ module Metanorma
         note.ul&.each { |ul| parts << (render_unordered_list(ul) || "") }
         note.ol&.each { |ol| parts << (render_ordered_list(ol) || "") }
         note.dl&.then { |dl| parts << (render_definition_list(dl) || "") }
+        TERM_NOTE_BLOCKS.each do |attr|
+          Array(safe_attr(note, attr)).each { |blk| parts << (render(blk) || "") }
+        end
         render_liquid("_element.html.liquid", {
                         "tag" => "div",
                         "extra_attrs" => attrs,

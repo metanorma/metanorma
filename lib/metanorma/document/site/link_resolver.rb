@@ -33,6 +33,14 @@ module Metanorma
             @resolver.source_link(target)
           end
 
+          # A relative file link that names another member of the collection
+          # ("../other/document.html#id"): its Link, resolved to the member's
+          # page (href nil when the fragment is missing), or nil for any
+          # other target.
+          def member_link(target)
+            @resolver.member_link(@node, target)
+          end
+
           # A citation is written as text; its target is only checked, and
           # only a miss is recorded.
           def cite(target)
@@ -43,8 +51,10 @@ module Metanorma
         attr_reader :registry, :addresses, :links
 
         def initialize(graph, registry: AnchorRegistry.new(graph),
-                       addresses: PageAddresses.new(graph))
+                       addresses: PageAddresses.new(graph), members: {})
           @graph = graph
+          @members = members
+          @member_paths = member_paths(members)
           @registry = registry
           @addresses = addresses
           @links = []
@@ -121,19 +131,48 @@ module Metanorma
             .map { |link| [link.node.document_key, link.target] }.uniq
         end
 
+        # members is {document key => path of its presentation XML}. A compiled
+        # collection links its members by file path ("../a-2/document.html#id"),
+        # so a relative target that names a member's file resolves like
+        # "a-2#id" does.
+        def member_link(node, target)
+          return unless member_target(node, target.to_s)
+
+          resolve(node, target)
+        end
+
         private
 
+        def member_paths(members)
+          members.each_with_object({}) do |(key, file), paths|
+            [file, file.sub(/\.presentation\.xml\z/, ".html"),
+             file.sub(/\.presentation\.xml\z/, ".xml")].each { |path| paths[path] = key }
+          end
+        end
+
+        # [member key, fragment] when target is a relative path to a member's
+        # file (the member's own page, when there is no fragment), else nil.
+        def member_target(node, target)
+          path, fragment = target.split("#", 2)
+          return if path.to_s.empty? || !UrlSafety.relative?(path) || !@members.key?(node.document_key)
+
+          key = @member_paths[File.expand_path(path, File.dirname(@members.fetch(node.document_key)))]
+          [key, fragment] if key
+        end
+
         def classify(node, target)
-          key, id = split(node, target)
-          entry = @registry.lookup(key, id)
+          member = member_target(node, target)
+          key, id = member || split(node, target)
+          entry = id && @registry.lookup(key, id)
           if entry
             return build(node, target, status_for(node, key),
                          href(node, entry.node, entry.fragment))
           end
 
-          doc = @graph.roots.find { |root| root.document_key == target }
+          doc_key = member ? key : target
+          doc = id.nil? || !member ? @graph.roots.find { |root| root.document_key == doc_key } : nil
           if doc
-            return build(node, target, status_for(node, target),
+            return build(node, target, status_for(node, doc_key),
                          href(node, doc, nil))
           end
 

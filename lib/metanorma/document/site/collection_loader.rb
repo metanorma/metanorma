@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "yaml"
 require_relative "builder"
 
 module Metanorma
@@ -8,26 +9,88 @@ module Metanorma
       # Reads the input of `to-site` and builds the site. The input is either
       # a <metanorma-collection> file, whose entries name each document's
       # presentation XML in fileref (relative to the collection file), or one
-      # presentation XML file, which becomes a one-document site.
+      # presentation XML file, which becomes a one-document site. It can also
+      # be the output folder of a suma or metanorma build: its
+      # collection.presentation.xml when that names the members' files, else
+      # every documents/<member>/*.presentation.xml, in the order of the
+      # build manifest (collection-output.yaml, option --manifest) when given.
       module CollectionLoader
         module_function
 
+        # What a build needs: the collection, each member's parsed model,
+        # source folder and presentation XML path (all by member key), and the
+        # collection's title when the input names one.
+        Source = Struct.new(:collection, :documents, :directories, :files,
+                            :title, keyword_init: true)
+
         def build(options)
-          collection, documents, directories = load(options)
-          Builder.new(collection, documents: documents,
-                                  directories: directories,
-                                  flavor: options.flavor)
+          source = load(options)
+          Builder.new(source.collection, documents: source.documents,
+                                         directories: source.directories,
+                                         files: source.files,
+                                         title: source.title,
+                                         flavor: options.flavor)
             .build(options.output)
         end
 
         def load(options)
           path = File.expand_path(options.input)
+          return load_directory(path, options) if File.directory?(path)
+
           collection = parse_collection(path)
-          if collection
-            load_collection(path, collection, options.flavor)
-          else
-            load_single(path, options.flavor)
+          source = if collection
+                     load_collection(path, collection, options.flavor)
+                   else
+                     load_single(path, options.flavor)
+                   end
+          source.title ||= manifest(options)&.dig("manifest", "title")
+          source
+        end
+
+        def load_directory(dir, options)
+          listed = File.join(dir, "collection.presentation.xml")
+          if File.file?(listed)
+            collection = parse_collection(listed)
+            if collection && documents_of(Array(collection.entry)).any?
+              return load_collection(listed, collection, options.flavor)
+            end
           end
+
+          load_discovered(dir, options)
+        end
+
+        # A build folder without a collection XML: one document per member
+        # folder, keyed by the folder's name.
+        def load_discovered(dir, options)
+          found = Dir.glob(File.join(dir, "documents", "*", "*.presentation.xml"))
+            .group_by { |file| File.basename(File.dirname(file)) }
+            .transform_values(&:min)
+          raise ArgumentError, "No documents/<member>/*.presentation.xml in #{dir}" if found.empty?
+
+          manifest = manifest(options)
+          files = found.sort_by { |key, _| member_order(key, manifest) }.to_h
+          collection = DocumentCollection::Root.new(
+            doc_container: files.keys.map { |key| DocumentCollection::DocContainer.new(id: key) },
+          )
+          Source.new(collection: collection,
+                     documents: files.transform_values { |file| parse(file, options.flavor) },
+                     directories: files.transform_values { |file| File.dirname(file) },
+                     files: files, title: manifest&.dig("manifest", "title"))
+        end
+
+        # Manifest entries name each member's collection.yml
+        # ("documents/<member>/collection.yml"); the member's folder is its key.
+        def member_order(key, manifest)
+          listed = Array(manifest&.dig("manifest", "entry")).map do |entry|
+            File.basename(File.dirname(entry["file"].to_s))
+          end
+          [listed.index(key) || listed.size, key.scan(/\d+|\D+/).map { |p| p.match?(/\d/) ? [0, p.to_i] : [1, p] }]
+        end
+
+        def manifest(options)
+          return unless options.respond_to?(:manifest) && options.manifest
+
+          YAML.safe_load_file(options.manifest, permitted_classes: [Date, Time], aliases: true)
         end
 
         # The file is a collection when it reads as one: the typed collection
@@ -52,9 +115,16 @@ module Metanorma
           # folder its relative images are read from.
           dir = File.dirname(path)
           files = refs.to_h { |entry| [entry.target, File.expand_path(entry.fileref, dir)] }
-          [collection,
-           files.transform_values { |file| parse(file, flavor) },
-           files.transform_values { |file| File.dirname(file) }]
+          Source.new(collection: collection,
+                     documents: files.transform_values { |file| parse(file, flavor) },
+                     directories: files.transform_values { |file| File.dirname(file) },
+                     files: files, title: title_of(collection))
+        end
+
+        def title_of(collection)
+          title = Array(collection.bibdata&.title).first
+          text = PlainText.call(title).to_s.strip
+          text.empty? ? nil : text
         end
 
         def load_single(path, flavor)
@@ -62,8 +132,8 @@ module Metanorma
           collection = DocumentCollection::Root.new(
             doc_container: [DocumentCollection::DocContainer.new(id: key)],
           )
-          [collection, { key => parse(path, flavor) },
-           { key => File.dirname(path) }]
+          Source.new(collection: collection, documents: { key => parse(path, flavor) },
+                     directories: { key => File.dirname(path) }, files: { key => path })
         end
 
         # Entries nest; the ones that name a file are the documents.
