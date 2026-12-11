@@ -335,8 +335,15 @@ module Metanorma
         @script = node.attr("script") ||
           Metanorma::Utils.default_script(node.attr("language"))
         @locale = node.attr("locale")
-        @isodoc = isodoc(@lang, @script, @locale, i18nyaml_path(node))
+        @isodoc = isodoc(@lang, @script, @locale, i18nyaml_path(node),
+                         punctuation_binding(node))
         @i18n = @isodoc.i18n
+      end
+
+      def punctuation_binding(node)
+        binding = { profile: node.attr("punctuation-profile"),
+                    variant: node.attr("punctuation-variant") }.compact
+        binding unless binding.empty?
       end
 
       def init_biblio(node)

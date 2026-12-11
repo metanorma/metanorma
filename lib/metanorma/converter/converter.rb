@@ -122,7 +122,7 @@ module Metanorma
 
       attr_reader :bibdb, :lang, :script, :locale, :relaton_log, :libdir, :backend,
                   :novalid, :local_log, :output_dir, :filename, :files_to_delete,
-                  :docstage_valid
+                  :docstage_valid, :i18n
 
       def initialize(backend, opts)
         doc = opts&.dig(:document)
