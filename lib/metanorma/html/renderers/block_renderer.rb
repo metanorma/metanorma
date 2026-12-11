@@ -16,6 +16,7 @@ module Metanorma
           figure: :render_figure,
           quote: :render_quote,
           formula: :render_formula,
+          notes: :render_note,
           requirement: :render_nested_requirement,
           recommendation: :render_nested_requirement,
           permission: :render_nested_requirement,
