@@ -41,7 +41,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mn-requirements", "~> 0.5.0"
   spec.add_dependency "moxml"
   spec.add_dependency "nokogiri"
-  spec.add_dependency "plurimath", "~> 0.12.6"
+  spec.add_dependency "plurimath", "~> 0.12.13"
   spec.add_dependency "pubid", "~> 2.0.3"
   spec.add_dependency "relaton", "~> 3.1.30"
   spec.add_dependency "rhoella", "~> 0.3.4"

@@ -1,5 +1,6 @@
 require "bigdecimal"
 require "plurimath"
+require "plurimath/mathml/uncertainty_marker"
 
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
@@ -34,11 +35,7 @@ module IsoDoc
       node.xpath(".//m:mn", MATHML).each do |x|
         fmt = x["data-metanorma-numberformat"]
         x.delete("data-metanorma-numberformat")
-        res =
-          if !fmt.nil? && !fmt.empty?
-            explicit_number_formatter(x, locale, fmt)
-          else implicit_number_formatter(x, locale)
-          end
+        res = localized_mn(x, locale, fmt)
         if res.is_a?(String) && !res.include?("<") && !res.include?("&")
           x.content = res
         else
@@ -48,6 +45,43 @@ module IsoDoc
       rescue StandardError, RuntimeError => e
         warn "Failure to localise MathML/mn\n#{node.parent.to_xml}\n#{e}"
       end
+    end
+
+    def localized_mn(num, locale, fmt)
+      if uncertainty_payload?(num)
+        return uncertainty_number_formatter(num, locale, fmt)
+      end
+      return implicit_number_formatter(num, locale) if fmt.nil? ||
+                                                    fmt.empty?
+
+      explicit_number_formatter(num, locale, fmt)
+    end
+
+    # An <mn> under the mrow that carries a measurement-uncertainty marker
+    # (plurimath#493): the digits are the statement — the GUM concise form
+    # 1.230(4) means u = 0.004 through its decimal-place alignment, which
+    # plurimath validates on parse — so nothing here may re-round them
+    # (isodoc#1008).
+    def uncertainty_payload?(num)
+      mrow = num.at_xpath("ancestor::m:mrow[@intent][1]", MATHML)
+      mrow && Plurimath::Mathml::UncertaintyMarker.marker?(mrow["intent"])
+    end
+
+    # Separators only, through plurimath's exact-number rule
+    # (plurimath#694): the payload's digits render as given under the same
+    # symbol layers as every other number — the locale, the authority, the
+    # flavour's symbols — while every digit-affecting option, from
+    # whichever layer it came, is left unapplied. The text is passed
+    # unnormalised: its digits are the statement's, trailing zeros included.
+    def uncertainty_number_formatter(num, locale, options = nil)
+      fmt = {}
+      if options && !options.empty?
+        fmt = numberformat_type(csv_attribute_extract(options))
+        fmt.delete(:authority)
+        fmt.delete(:format)
+      end
+      @numfmt.exact_number(num.text, locale: locale,
+                                      format: number_authority_format(fmt))
     end
 
     # BigDecimal#to_s("F") always carries a fraction; an integer the source

@@ -15,4 +15,21 @@ RSpec.describe IsoDoc::I18n do
                                "number-en-dash" => "～")
     end
   end
+
+  it "switches the ja pack to the koumbun tradition under a binding" do
+    koumbun = described_class.new("ja", "Jpan",
+                                  punctuation: { profile: "jpn-Jpan",
+                                                 variant: "koumbun" }).punct
+    expect(koumbun).to include("comma" => [0x3001].pack("U"),
+                               "open-quote" => [0x300C].pack("U"),
+                               "open-nested-quote" => [0x300E].pack("U"))
+  end
+
+  it "switches the ja pack to the jis curly quotes under a binding" do
+    jis = described_class.new("ja", "Jpan",
+                              punctuation: { profile: "jpn-Jpan",
+                                             variant: "jis" }).punct
+    expect(jis).to include("comma" => [0xFF0C].pack("U"),
+                           "open-quote" => [0x201C].pack("U"))
+  end
 end
