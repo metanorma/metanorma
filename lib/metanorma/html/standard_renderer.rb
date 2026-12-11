@@ -774,7 +774,7 @@ module Metanorma
         # Without retained element order (walk_ordered yields nothing),
         # fall back to the typed collections in a fixed block order.
         if parts.compact.empty?
-          %i[p termnote dl ol ul].each do |attr|
+          %i[p formula table figure termnote dl ol ul].each do |attr|
             Array(safe_attr(semx, attr)).each do |obj|
               parts << render_fmt_definition_child(obj)
             end
@@ -795,6 +795,10 @@ module Metanorma
           render_ordered_list(obj)
         when Metanorma::Document::Components::Lists::UnorderedList
           render_unordered_list(obj)
+        when Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
+             Metanorma::Document::Components::Tables::TableBlock,
+             Metanorma::Document::Components::AncillaryBlocks::FigureBlock
+          render(obj)
         end
       end
 
@@ -1036,6 +1040,10 @@ module Metanorma
         parts.join
       end
 
+      # Term note children beyond paragraphs and lists (isodoc grammar).
+      TERM_NOTE_BLOCKS = %i[table figure formula sourcecode quote admonition
+                            example].freeze
+
       def render_term_note(note)
         attrs = element_attrs(id: safe_attr(note, :id), class: "note-block")
         label = extract_termnote_label(note)
@@ -1052,6 +1060,9 @@ module Metanorma
         note.ul&.each { |ul| parts << (render_unordered_list(ul) || "") }
         note.ol&.each { |ol| parts << (render_ordered_list(ol) || "") }
         note.dl&.then { |dl| parts << (render_definition_list(dl) || "") }
+        TERM_NOTE_BLOCKS.each do |attr|
+          Array(safe_attr(note, attr)).each { |blk| parts << (render(blk) || "") }
+        end
         render_liquid("_element.html.liquid", {
                         "tag" => "div",
                         "extra_attrs" => attrs,
@@ -1553,7 +1564,9 @@ module Metanorma
         end
 
         autonum = safe_attr(note, :autonum)
-        return "Note #{autonum} to entry:" if autonum && !autonum.to_s.empty?
+        if autonum && !autonum.to_s.empty?
+          return "Note #{element_autonum(note)} to entry:"
+        end
 
         "Note to entry:"
       end

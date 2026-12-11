@@ -55,9 +55,16 @@ module Metanorma
           text.empty? ? nil : text
         end
 
+        # The kaleidl number for an autonum marker, or nil to keep the
+        # marker's own text. Renderers with kaleidl numbering override it.
+        def kaleidl_autonum(_node) = nil
+
         def extract_plain_text(node, strip: true)
           return node.to_s if node.is_a?(String)
           return extract_text_value(node).to_s unless node.is_a?(Lutaml::Model::Serializable)
+
+          number = kaleidl_autonum(node)
+          return number if number
 
           # nil = not a populated stem (e.g. a semx autonum slice also
           # declares these attributes): fall through to the walk.

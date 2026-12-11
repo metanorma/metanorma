@@ -3,12 +3,10 @@ source "https://rubygems.org"
 gemspec
 
 gem "isodoc", github: "metanorma/isodoc", branch: "main"
-gem "kaleidl", github: "kaleidl/kaleidl", branch: "main"
 gem "metanorma", "~> 2.5"
 gem "metanorma-cc"
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
-gem "metanorma-iso", github: "metanorma/metanorma-iso",
-                     branch: "feat/theme-logo-records"
+gem "metanorma-iso", "~> 3.5", ">= 3.5.56"
 gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
 gem "metanorma-jis", "~> 1.2.9"
 gem "metanorma-m3aawg", "~> 2.2.10"

@@ -237,6 +237,15 @@ module Metanorma
           render_inline_tag("s", el)
         end
 
+        # Change marks (amendment text): the classes the old HTML used.
+        def render_add(el)
+          render_inline_tag("ins", el, class: "addition")
+        end
+
+        def render_del(el)
+          render_inline_tag("del", el, class: "deletion")
+        end
+
         def render_br(*)
           render_liquid("_br.html.liquid", {})
         end
@@ -452,13 +461,20 @@ module Metanorma
           parts.join
         end
 
-        def render_semx_content(element, **_opts)
+        def render_semx_content(element, **)
+          number = coordinator.kaleidl_autonum(element)
+          return escape_html(number) if number
+
+          render_semx_parts(element)
+        end
+
+        def render_semx_parts(element)
           parts = []
           display_attrs = %i[text fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup
-                             strike underline smallcap string_child p semx
+                             strike underline add del smallcap string_child p semx
                              asciimath math sub_child tt_child br_child tab_child
                              stem_child figure_child formula_child sourcecode_child
-                             fn_child refterm fmt_preferred ol ul]
+                             fn_child refterm fmt_preferred ol ul table]
           label_stripped = false
 
           walked = walk_ordered(element,

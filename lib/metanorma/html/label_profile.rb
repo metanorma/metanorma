@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+module Metanorma
+  module Html
+    # Where each flavor's LADL numbering profile lives, and whether the
+    # HTML engine prints kaleidl's numbers for that flavor.
+    #
+    # Profiles come from their owners: the flavor gem's
+    # lib/metanorma/<flavor>/label_style.lml, or the taste's
+    # data/<taste>/<taste>_label_style.lml in metanorma-taste. ISO ships
+    # no profile in its gem yet, so this gem carries the ISO/IEC
+    # profile (from metanorma/ladl-profiles) until it does.
+    #
+    # A flavor prints kaleidl's numbers once the label parity run
+    # (script/label_parity.rb) shows kaleidl agrees with isodoc on its
+    # sample documents. Every other flavor keeps isodoc's numbers.
+    module LabelProfile
+      BUNDLED_DIR = File.expand_path("../../../data/label_profiles", __dir__)
+
+      # Flavors whose numbers come from kaleidl (the parity table in the
+      # numbering pull request). Others fall back to isodoc's numbers.
+      # Measured 2026-12-10 with script/label_parity.rb: every sample
+      # document ran with no number differing from isodoc's, except
+      # where isodoc itself is wrong (ogc: a clause holding
+      # <definitions> is counted twice, so isodoc skips a clause number).
+      KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc oiml
+                           pdfa swf].freeze
+
+      module_function
+
+      # Whether the flavor prints kaleidl's numbers.
+      def kaleidl?(flavor)
+        KALEIDL_FLAVORS.include?(flavor.to_s)
+      end
+
+      # The path of the flavor's (or taste's) profile, or nil.
+      def path_for(flavor)
+        name = flavor.to_s
+        return nil unless /\A[a-z0-9][a-z0-9_-]*\z/.match?(name)
+
+        [gem_profile(name), taste_profile(name), bundled_profile(name)]
+          .find { |path| path && File.file?(path) }
+      end
+
+      def gem_profile(name)
+        dir = gem_dir("metanorma-#{name}") or return nil
+        File.join(dir, "lib", "metanorma", name, "label_style.lml")
+      end
+
+      def taste_profile(name)
+        dir = gem_dir("metanorma-taste") or return nil
+        File.join(dir, "data", name, "#{name.tr('-', '_')}_label_style.lml")
+      end
+
+      def bundled_profile(name)
+        File.join(BUNDLED_DIR, "#{name}_label_style.lml")
+      end
+
+      def gem_dir(gem_name)
+        Gem.loaded_specs[gem_name]&.gem_dir ||
+          Gem::Specification.find_by_name(gem_name).gem_dir
+      rescue Gem::MissingSpecError
+        nil
+      end
+    end
+  end
+end

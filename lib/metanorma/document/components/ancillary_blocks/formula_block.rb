@@ -48,6 +48,9 @@ module Metanorma
                     Metanorma::Document::Components::Inline::FmtXrefLabelElement, collection: true
           attribute :p, Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
+          # Notes that belong to the formula.
+          attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
+                    collection: true
           attribute :fmt_footnote_container, Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
                     collection: true
 
@@ -83,6 +86,7 @@ module Metanorma
             map_element "fmt-name", to: :fmt_name
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "p", to: :p
+            map_element "note", to: :note
             map_element "fmt-footnote-container", to: :fmt_footnote_container
           end
         end

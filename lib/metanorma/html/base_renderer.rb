@@ -151,6 +151,11 @@ module Metanorma
       # profile is configured (Metanorma::Html::Labeller or nil).
       attr_accessor :labeller, :link_resolver
 
+      # The labeller whose numbers replace isodoc's: the configured one,
+      # or the flavor's own profile when the flavor prints kaleidl's
+      # numbers (Metanorma::Html::LabelProfile). Nil keeps isodoc's.
+      attr_accessor :numbering
+
       # The one answer to "where does a link to this id go?", for every
       # renderer path that writes an internal link: the raw URL (the caller
       # escapes it once), or nil when a site has no page with that id.
@@ -167,6 +172,7 @@ module Metanorma
         reset_document_collections
         validate_presentation_xml!
         @labeller = build_labeller(labeller_profile, labeller_labels)
+        @numbering = @labeller || flavor_numbering
 
         body = render(@document) || ""
 
@@ -183,7 +189,49 @@ module Metanorma
         Labeller.new(profile_path, labels: labels, root: @document)
       end
 
+      # The flavor's own numbering profile, when the flavor prints
+      # kaleidl's numbers. A profile or projection failure keeps
+      # isodoc's numbers and records a warning: the document still
+      # renders.
+      def flavor_numbering
+        flavor = flavor_name
+        return nil unless flavor && LabelProfile.kaleidl?(flavor)
+
+        path = LabelProfile.path_for(flavor) or return nil
+        Labeller.new(path, root: @document)
+      rescue StandardError => e
+        record_render_warning("kaleidl numbering skipped: #{e.class}: #{e.message}")
+        nil
+      end
+
       public
+
+      # The kaleidl number for the element with this id or anchor, or
+      # nil to keep isodoc's.
+      def kaleidl_number(source)
+        numbering&.number_for_id(source)
+      end
+
+      # isodoc writes every number it assigns inside
+      # <semx element="autonum" source="ID">: in titles, captions,
+      # notes, examples, terms, cross-references and the contents list
+      # alike. With kaleidl numbering on, the number there is kaleidl's.
+      def kaleidl_autonum(node)
+        return nil unless numbering
+        return nil unless node.is_a?(Metanorma::Document::Components::Inline::SemxElement)
+        return nil unless node.element_attr == "autonum"
+
+        kaleidl_number(node.source)
+      end
+
+      # An element's own number: kaleidl's when numbering is on, else
+      # the presentation XML's autonum attribute.
+      def element_autonum(element)
+        id = safe_attr(element, :id)
+        anchor = safe_attr(element, :anchor)
+        number = kaleidl_number(id) || kaleidl_number(anchor) if numbering
+        number || safe_attr(element, :autonum)
+      end
 
       # Prefixes the LADL label onto an unnumbered title or caption.
       # No-op when no labeller is configured or the text already starts
@@ -222,6 +270,7 @@ module Metanorma
         @theme = nil
         reset_document_collections
         validate_presentation_xml!
+        @numbering = @labeller || flavor_numbering
         render(@document) || ""
       end
 
@@ -441,6 +490,8 @@ module Metanorma
                       :render_ordered_list
       register_render Metanorma::Document::Components::Lists::DefinitionList,
                       :render_definition_list
+      register_render Metanorma::Document::Components::Inline::FmtSourceElement,
+                      :render_section_source
       register_render Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
                       :render_figure
       register_render Metanorma::Document::Components::AncillaryBlocks::KeyElement,
@@ -494,6 +545,8 @@ module Metanorma
                              :render_underline
       register_inline_render Metanorma::Document::Components::TextElements::StrikeElement,
                              :render_strike
+      register_inline_render Metanorma::Document::Elements::Add, :render_add
+      register_inline_render Metanorma::Document::Elements::Del, :render_del
       register_inline_render Metanorma::Document::Components::Inline::BrElement,
                              :render_br
       register_inline_render Metanorma::Document::Components::TextElements::RubyElement,
@@ -693,6 +746,8 @@ module Metanorma
       def render_small_caps(el) = @inline_renderer.render_small_caps(el)
       def render_underline(el) = @inline_renderer.render_underline(el)
       def render_strike(el) = @inline_renderer.render_strike(el)
+      def render_add(el) = @inline_renderer.render_add(el)
+      def render_del(el) = @inline_renderer.render_del(el)
       def render_br(*) = @inline_renderer.render_br
       def render_ruby(el) = @inline_renderer.render_ruby(el)
       def render_tab(*) = @inline_renderer.render_tab
@@ -817,6 +872,11 @@ module Metanorma
       def render_bookmark(bookmark,
 **)
         @block_renderer.render_bookmark(bookmark, **)
+      end
+
+      def render_section_source(source,
+**)
+        @block_renderer.render_section_source(source, **)
       end
 
       def render_block_children(model,
@@ -949,7 +1009,7 @@ level = 1)
 
         autonum = safe_attr(block, :autonum)
         if autonum && !autonum.to_s.empty?
-          number = autonum.to_s
+          number = element_autonum(block).to_s
           return "#{default} #{number}"
         end
 
