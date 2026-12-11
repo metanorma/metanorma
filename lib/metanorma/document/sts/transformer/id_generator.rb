@@ -179,6 +179,13 @@ module Metanorma
             key = figure_key(figure)
             return @registry[key] if @registry.key?(key)
 
+            # Xrefs address figures by their semantic anchor when one is
+            # present; minting fig_N there would leave those IDREFs
+            # dangling (XSD 1.0 C.4 — leptris enforces it, libxml2 does
+            # not). Both keys resolve to the anchor.
+            anchor = read_anchor(figure)
+            return register(key, register(anchor, anchor, "figure"), "figure") if anchor
+
             register(key, claim("fig_#{@figure_count += 1}"), "figure")
           end
 
@@ -215,6 +222,14 @@ module Metanorma
             return nil unless obj.is_a?(Lutaml::Model::Serializable)
 
             obj.id
+          end
+
+          def read_anchor(obj)
+            return nil unless obj.is_a?(Lutaml::Model::Serializable)
+            return nil unless obj.class.attributes.key?(:anchor)
+
+            anchor = obj.anchor.to_s.strip
+            anchor.empty? ? nil : anchor
           end
 
           # A pre-registered id wins; otherwise compute + register now.

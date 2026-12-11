@@ -23,10 +23,45 @@ module Metanorma
               entry.id = entry_id if entry_id
               entry.lang_set = build_lang_set(source_term)
               ts.term_entry = entry
+              attach_definition_blocks(ts, source_term)
             end
           end
 
+          # Figures/tables nested inside the term's definitions have no
+          # TBX term-entry slot (the XSD's term-def allows p and lists
+          # only); the term-sec carries them after the entry — its own
+          # content model allows fig and table-wrap there — or their
+          # content, and the xref targets addressing it, is lost.
+          def definition_blocks(source_term)
+            blocks = []
+            Array(source_term.definition).each do |defn|
+              Array(defn.verbal_definition).each { |vd| blocks.concat(typed_blocks(vd)) }
+              blocks.concat(typed_blocks(defn))
+            end
+            blocks
+          end
+
           private
+
+          def attach_definition_blocks(term_sec, source_term)
+            definition_blocks(source_term).each do |block|
+              case block
+              when ::Sts::NisoSts::Figure then term_sec.fig block
+              when ::Sts::TbxIsoTml::TableWrap then term_sec.table_wrap block
+              end
+            end
+          end
+
+          def typed_blocks(obj)
+            %i[figure table].flat_map do |attr|
+              next [] unless obj.class.attributes.key?(attr)
+
+              Array(obj.public_send(attr)).flat_map do |block|
+                transformer = attr == :figure ? figure_transformer : table_transformer
+                Array(transformer.transform(block))
+              end
+            end
+          end
 
           # The term number ("3.1") from the term's fmt-name caption label.
           def extract_term_number(source_term)

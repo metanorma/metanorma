@@ -88,6 +88,16 @@ module Metanorma
             dl: :dispatch_via_dl,
           }.freeze
 
+          # List-item block collections the STS list model cannot carry
+          # (the XSD's list-item allows p and nested lists only): they
+          # surface as sibling blocks after their list, or their content
+          # — and the xref targets addressing it — is lost entirely.
+          LIST_ITEM_BLOCK_DISPATCH = {
+            table: :dispatch_via_table,
+            figure: :dispatch_via_figure,
+            formula: :dispatch_via_formula,
+          }.freeze
+
           def dispatch(source_obj)
             return nil if source_obj.nil? || source_obj.is_a?(String)
 
@@ -138,7 +148,6 @@ module Metanorma
 
           def dispatch_via_section(obj); section_transformer.transform(obj); end
           def dispatch_via_paragraph(obj); paragraph_transformer.transform(obj); end
-          def dispatch_via_list(obj); list_transformer.transform(obj); end
           def dispatch_via_dl(obj); dl_transformer.transform(obj); end
           def dispatch_via_table(obj); table_transformer.transform(obj); end
           def dispatch_via_figure(obj); figure_transformer.transform(obj); end
@@ -150,6 +159,15 @@ module Metanorma
           def dispatch_via_note(obj)
             model = note_transformer.transform(obj)
             [model, *list_trailing_notes(obj)].compact
+          end
+
+          # List items carry tables, figures and formulas as typed slots;
+          # the STS list model has no such slots, so they surface as
+          # sibling blocks after their list (document order across items).
+          def dispatch_via_list(obj)
+            [list_transformer.transform(obj),
+             *list_trailing_notes(obj),
+             *list_trailing_blocks(obj)].compact.flat_map { |r| Array(r) }
           end
 
           # A quote renders as <disp-quote>; its unordered/ordered lists
@@ -213,6 +231,22 @@ module Metanorma
                 next [] unless list.class.attributes.key?(:note)
 
                 Array(list.note).filter_map { |n| note_transformer.transform(n) }
+              end
+            end
+          end
+
+          # The dispatched +obj+ is the list itself; its items carry the
+          # typed block slots that the STS list model cannot hold.
+          def list_trailing_blocks(obj)
+            return [] unless obj.class.attributes.key?(:listitem)
+
+            Array(obj.listitem).flat_map do |item|
+              LIST_ITEM_BLOCK_DISPATCH.flat_map do |block_attr, handler|
+                next [] unless item.class.attributes.key?(block_attr)
+
+                Array(item.public_send(block_attr)).filter_map do |block|
+                  public_send(handler, block)
+                end
               end
             end
           end
