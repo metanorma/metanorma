@@ -38,6 +38,7 @@ module Metanorma
           sourcecode: :render_sourcecode,
           table: :render_table,
           figure: :render_figure,
+          example: :render_example,
         }.freeze
 
         # Admonitions carry the full block range (BSI commentary lists,

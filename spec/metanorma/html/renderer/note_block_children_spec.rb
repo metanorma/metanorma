@@ -5,7 +5,7 @@ require "spec_helper"
 require "metanorma/html/generator"
 
 # A note can carry more than paragraphs: formulas and source code (in the
-# note grammar), and figures or tables (outside it, but present in real
+# note grammar), and examples, figures or tables (outside it, but present in real
 # presentation XML, e.g. a figure "Source" note holding a literal block).
 # The model read only some of them and the renderer drew fewer still, so
 # their text vanished from the page while the old HTML kept it.
@@ -15,6 +15,7 @@ RSpec.describe "HTML renderer note block children" do
   def extra_blocks
     <<~XML
       <sourcecode id="note-code"><body>puts "note code"</body></sourcecode>
+      <example id="note-example"><p id="note-example-p">note example</p></example>
       <figure id="note-figure"><pre id="note-pre">see the source listing</pre></figure>
       <table id="note-table"><tbody><tr><td>note cell</td></tr></tbody></table>
     XML
@@ -41,6 +42,10 @@ RSpec.describe "HTML renderer note block children" do
 
   it "keeps source code inside the note" do
     expect(note.at_css("#note-code").text).to include('puts "note code"')
+  end
+
+  it "keeps an example inside the note" do
+    expect(note.at_css("#note-example").text).to include("note example")
   end
 
   it "keeps a figure with a literal block inside the note" do

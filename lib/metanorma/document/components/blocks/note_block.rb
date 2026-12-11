@@ -34,6 +34,9 @@ module Metanorma
           # Not in the NoteBody grammar, but present in real presentation
           # XML (a UN figure "Source" note holding a literal block, which
           # Asciidoctor emits as a figure) and rendered by the old HTML.
+          attribute :example,
+                    "Metanorma::Document::Components::AncillaryBlocks::ExampleBlock",
+                    collection: true
           attribute :figure,
                     "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
                     collection: true
@@ -94,6 +97,7 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "quote", to: :quote
             map_element "sourcecode", to: :sourcecode
+            map_element "example", to: :example
             map_element "figure", to: :figure
             map_element "table", to: :table
             map_element "semx", to: :semx
