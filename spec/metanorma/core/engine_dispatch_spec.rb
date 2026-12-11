@@ -12,6 +12,15 @@ RSpec.describe "flavor engine dispatch" do
   end
 
   describe "registration and inheritance" do
+    # Every flavor with its own repository (plan, phase two detail) plus
+    # every taste the table registers when first consulted.
+    let(:known_flavors) do
+      %i[
+        standoc bipm bsi cc csa gb generic iec ieee ietf iho iso itu jis m3aawg
+        mpfa nist ogc oiml plateau ribose un
+      ]
+    end
+
     it "keeps nil registration values so tastes inherit opt-ins" do
       taste = entry(:taste, base_flavor: :base)
       expect(taste.html_engine).to be_nil
@@ -20,10 +29,27 @@ RSpec.describe "flavor engine dispatch" do
       expect(registry.engine_for(:taste, kind: :html_engine)).to eq(:document)
     end
 
-    it "uses legacy defaults for unconfigured and unregistered flavors" do
+    it "defaults unconfigured and unregistered flavors to the document engine" do
       registry.register(entry(:base))
       %i[base unregistered].each do |type|
-        expect(registry.engine_for(type, kind: :html_engine)).to eq(:isodoc)
+        expect(registry.engine_for(type, kind: :html_engine)).to eq(:document)
+      end
+    end
+
+    it "keeps the IsoDoc engine selectable per call for an unconfigured flavor" do
+      registry.register(entry(:base))
+      expect(registry.engine_for(:base, kind: :html_engine,
+                                        override: :isodoc)).to eq(:isodoc)
+    end
+
+    it "picks the document engine by default and isodoc on request, for every known flavor" do
+      tastes = Metanorma::Core::Flavors.table.map(&:name)
+      (known_flavors | tastes).each do |name|
+        expect(Metanorma::Core::Flavors.table.engine_for(name, kind: :html_engine))
+          .to eq(:document), "#{name} did not default to the document engine"
+        expect(Metanorma::Core::Flavors.table.engine_for(
+                 name, kind: :html_engine, override: :isodoc
+               )).to eq(:isodoc), "#{name} could not choose isodoc"
       end
     end
 
@@ -162,6 +188,12 @@ RSpec.describe "flavor engine dispatch" do
       klass = double("converter class", new: converter)
       allow(Asciidoctor::Converter).to receive(:for).with("demo").and_return(klass)
       expect(factory.resolve_converter(:demo, presxml: true)).to equal(legacy)
+    end
+
+    it "returns a document converter when no engine is configured or passed" do
+      registry.register(entry(:demo))
+      expect(factory.resolve_converter(:demo, presxml: false))
+        .to be_a(Metanorma::Core::DocumentHtmlConverter)
     end
 
     it "keeps an explicit legacy override on the existing HTML path" do

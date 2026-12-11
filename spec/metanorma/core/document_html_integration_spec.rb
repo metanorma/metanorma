@@ -72,8 +72,14 @@ RSpec.describe "document HTML dispatch with native presentation models" do
     expect(inherited.convert("unused.xml", xml, true)).to include("Document engine integration sentinel")
   end
 
-  it "keeps the actual legacy HTML converter as the unconfigured default" do
+  it "uses the document converter as the unconfigured default" do
     expect(Metanorma::Core::Isodoc.resolve_converter(:standoc, presxml: false))
+      .to be_a(Metanorma::Core::DocumentHtmlConverter)
+  end
+
+  it "still resolves the actual legacy HTML converter when asked for isodoc" do
+    expect(Metanorma::Core::Isodoc.resolve_converter(:standoc, presxml: false,
+                                                     html_engine: :isodoc))
       .not_to be_a(Metanorma::Core::DocumentHtmlConverter)
   end
 

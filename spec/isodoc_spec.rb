@@ -109,8 +109,9 @@ RSpec.describe Metanorma::Core::Isodoc do
         .with(instance_of(Metanorma::Core::Isodoc::EmptyNode))
     end
 
-    it "returns html converter when presxml is false" do
-      described_class.resolve_converter(:demo, presxml: false)
+    it "returns the legacy html converter when isodoc is chosen and presxml is false" do
+      described_class.resolve_converter(:demo, presxml: false,
+                                               html_engine: :isodoc)
       expect(converter_instance).to have_received(:html_converter)
         .with(instance_of(Metanorma::Core::Isodoc::EmptyNode))
     end
