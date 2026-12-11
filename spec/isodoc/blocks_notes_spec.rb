@@ -40,7 +40,10 @@ RSpec.describe IsoDoc do
       end).to eq %w(1 1)
     end
 
-    [IsoDoc::HtmlConvert, IsoDoc::WordConvert].each do |converter|
+    # HTML rendering moved out of isodoc with the converter strip
+    # (step16); the document engine carries that coverage. WordConvert
+    # is isodoc's remaining renderer and keeps the bilingual coverage.
+    [IsoDoc::WordConvert].each do |converter|
       context "with #{converter}" do
         let(:paragraphs) do
           output = converter.new({}).convert("test", pres_output, true)
