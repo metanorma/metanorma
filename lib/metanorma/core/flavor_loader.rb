@@ -60,11 +60,34 @@ module Metanorma
         canonical = taste2flavor(stdtype)
         gem_name = stdtype2flavor_gem(canonical)
         registry = Metanorma::Registry.instance
-        registry.supported_backends.include?(canonical) or
-          require_flavor_gem(gem_name, stdtype)
+        return canonical if registry.supported_backends.include?(canonical)
+
+        return flavor_unknown(gem_name, stdtype) unless gem_installed?(gem_name)
+
+        require_flavor_gem(gem_name, stdtype)
         registry.supported_backends.include?(canonical) or
           flavor_unsupported(gem_name, stdtype)
         canonical
+      end
+
+      # An unknown standard type resolves to a gem name nothing installed
+      # provides; requiring it would surface a raw LoadError named after
+      # arbitrary user input. Degrade to the fatal warning instead — the
+      # error-log/report ceremony is for gems that exist but fail to load.
+      def flavor_unknown(gem_name, stdtype)
+        Metanorma::Util.log(<<~MSG, :fatal)
+          Error: the standard type `#{stdtype}` is unknown to Metanorma:
+          no `#{gem_name}` gem is installed.
+
+          Check the requested standard type, or install the gem that
+          provides it.
+        MSG
+      end
+
+      def gem_installed?(gem_name)
+        Gem::Specification.find_by_name(gem_name)
+      rescue Gem::LoadError
+        false
       end
 
       # Require the flavor gem and log success / failure. On +LoadError+,
