@@ -29,6 +29,23 @@ RSpec.describe Metanorma::Standoc::Document::Terms::Term do
     expect(note.ul.size).to eq(1)
   end
 
+  it "maps the formatted term source of presentation XML" do
+    xml = <<~XML
+      <term id="_t1">
+        <source status="identical" type="authoritative" id="_s1">
+          <origin bibitemid="ref1" type="inline" citeas="REF 1"/>
+        </source>
+        <fmt-termsource status="identical" type="authoritative">[SOURCE: <semx element="source" source="_s1"><fmt-xref target="ref1">REF 1, Clause 3.1</fmt-xref></semx>]</fmt-termsource>
+      </term>
+    XML
+
+    term = described_class.from_xml(xml)
+
+    expect(term.fmt_termsource.size).to eq(1)
+    expect(term.fmt_termsource.first)
+      .to be_a(Metanorma::Document::Components::Inline::FmtTermsourceElement)
+    end
+
   it "maps formula, table and figure children of the formatted definition" do
     xml = <<~XML
       <term id="_t1">
