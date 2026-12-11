@@ -288,6 +288,7 @@ module Metanorma
 
             def visit_section(section)
               return if seen?(section)
+              return unless node?(section)
 
               case section.class.name&.split("::")&.last
               when "IsoAnnexSection", "AnnexSection"
@@ -305,7 +306,16 @@ module Metanorma
             def walk_children(section)
               Array(try(section, :clause)).each { |c| visit_section(c) }
               Array(try(section, :terms)).each { |t| visit_section(t) }
-              Array(try(section, :term)).each { |t| @generator.term_ids(t) }
+              Array(try(section, :term)).each { |t| @generator.term_ids(t) if node?(t) }
+            end
+
+            # A walk entry is a model node when its class carries lutaml-model
+            # attributes; raw Arrays (nested or mis-shaped collections) have no
+            # registry to consult and are skipped rather than crashed on.
+            def node?(obj)
+              obj.class.respond_to?(:attributes)
+            rescue StandardError
+              false
             end
 
             def walk_blocks(section)

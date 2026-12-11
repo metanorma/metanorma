@@ -71,4 +71,34 @@ RSpec.describe Metanorma::Document::Sts::Transformer::IdGenerator do
       expect(generator.resolvable?("nowhere")).to be(false)
     end
   end
+
+  describe "walk resilience against mis-shaped collections" do
+    let(:profile) do
+      Metanorma::Document::Sts::Profile.new(
+        name: :id_generator_spec,
+        reader_class: Metanorma::Iso::Document::Root,
+      )
+    end
+
+    let(:source) do
+      Metanorma::Document::Sts::Transformer::SourceDocument
+        .parse(input_xml, profile: profile)
+    end
+
+    it "skips raw Array entries in the section walk instead of raising" do
+      section = source.sections.first
+      source.sections << [section]
+
+      expect { described_class.new.pre_register(source) }.not_to raise_error
+      expect(generator.remap("fig-1")).to eq("fig_1")
+    end
+
+    it "skips raw Array term entries instead of raising" do
+      terms_section = source.sections.find { |s| s.respond_to?(:term) && s.term }
+      skip "fixture carries no terms section" unless terms_section
+
+      terms_section.term << [terms_section.term.first]
+      expect { described_class.new.pre_register(source) }.not_to raise_error
+    end
+  end
 end
