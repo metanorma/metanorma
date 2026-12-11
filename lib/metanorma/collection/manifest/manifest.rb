@@ -120,7 +120,7 @@ module Metanorma
           config.id, config.title, config.type, config.url,
           Array(config.entry).map do |e|
             [e.id, e.title, e.type, e.url, e.file]
-          end
+          end,
         ].flatten.join(" ")
       end
 
@@ -270,6 +270,7 @@ module Metanorma
 
       def compile_adoc_file?(file)
         !File.exist?(file.sub(/\.adoc$/, ".xml")) and return true
+        (cs = @collection.change_set) && !cs.changed?(file) and return false
         @collection.directives.detect do |d|
           d.key == "recompile-xml" && d.value == "false"
         end and return false

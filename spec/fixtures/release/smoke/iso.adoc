@@ -1,0 +1,17 @@
+= Release smoke sample
+:title-intro-en: Release smoke sample
+:title-main-en: Basic compilation
+:docnumber: 1
+:doctype: international-standard
+:edition: 1
+:revdate: 2026-01-01
+:copyright-year: 2026
+:language: en
+:script: Latn
+:docstage: 60
+:docsubstage: 60
+:no-isobib:
+
+== Scope
+
+This document checks compilation of a small ISO document.

@@ -28,12 +28,12 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "base64"
   spec.add_runtime_dependency "concurrent-ruby"
   spec.add_runtime_dependency "csv"
-  spec.add_runtime_dependency "fontist", "~> 3.0", ">= 3.0.32"
+  spec.add_runtime_dependency "fontist", "~> 3.0", ">= 3.0.48"
   spec.add_runtime_dependency "htmlentities"
   spec.add_runtime_dependency "isodoc", "~> 3.7.36"
   spec.add_runtime_dependency "leptris", "~> 1.9"
   spec.add_runtime_dependency "liquid"
-  spec.add_runtime_dependency "lutaml-model", "~> 0.8.214", "!= 0.8.215"
+  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_runtime_dependency "marcel"
   spec.add_runtime_dependency "metanorma-core", ">= 0.2.5"
   spec.add_runtime_dependency "metanorma-mko", "~> 1.1"
@@ -47,8 +47,4 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "nokogiri"
   spec.add_runtime_dependency "relaton", "~> 3.1.30"
   spec.add_runtime_dependency "vectory"
-
-  spec.add_development_dependency "canon"
-  spec.add_development_dependency "metanorma-iho"
-  spec.add_development_dependency "metanorma-iso"
 end
