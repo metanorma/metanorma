@@ -12,6 +12,11 @@ module Metanorma
                     collection: true
           attribute :fmt_xref, "Metanorma::Document::Components::Inline::FmtXrefElement",
                     collection: true
+          attribute :em, "Metanorma::Document::Components::Inline::EmRawElement",
+                    collection: true
+          attribute :strong,
+                    "Metanorma::Document::Components::Inline::StrongRawElement",
+                    collection: true
 
           xml do
             element "sup"
@@ -20,6 +25,8 @@ module Metanorma
             map_element "semx", to: :semx
             map_element "span", to: :span
             map_element "fmt-xref", to: :fmt_xref
+            map_element "em", to: :em
+            map_element "strong", to: :strong
           end
         end
       end
