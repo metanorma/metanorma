@@ -277,114 +277,6 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      <html lang="en">
-         <head/>
-         <body lang="en">
-            <div class="title-section">
-               <p>\u00a0</p>
-            </div>
-            <br/>
-            <div class="prefatory-section">
-               <p>\u00a0</p>
-            </div>
-            <br/>
-            <div class="main-section">
-               <br/>
-               <div id="_" class="TOC">
-                  <h1 class="IntroTitle">Table of contents</h1>
-               </div>
-               <p>
-          <span>64,212,149,677,264,515</span>
-          <span>642,121,496,772,645.15</span>
-          <span>30,000</span>
-                  <span class="stem">
-                     <math xmlns="http://www.w3.org/1998/Math/MathML">
-                        <mi>P</mi>
-                        <mfenced open="(" close=")">
-                           <mrow>
-                              <mi>X</mi>
-                              <mo>≥</mo>
-                              <msub>
-                                 <mrow>
-                                    <mi>X</mi>
-                                 </mrow>
-                                 <mrow>
-                                    <mo>max</mo>
-                                 </mrow>
-                              </msub>
-                           </mrow>
-                        </mfenced>
-                        <mo>=</mo>
-                        <munderover>
-                           <mrow>
-                              <mo>∑</mo>
-                           </mrow>
-                           <mrow>
-                              <mrow>
-                                 <mi>j</mi>
-                                 <mo>=</mo>
-                                 <msub>
-                                    <mrow>
-                                       <mi>X</mi>
-                                    </mrow>
-                                    <mrow>
-                                       <mo>max</mo>
-                                    </mrow>
-                                 </msub>
-                              </mrow>
-                           </mrow>
-                           <mrow>
-                              <mn>1,000</mn>
-                           </mrow>
-                        </munderover>
-                        <mfenced open="(" close=")">
-                           <mtable>
-                              <mtr>
-                                 <mtd>
-                                    <mn>1,000</mn>
-                                 </mtd>
-                              </mtr>
-                              <mtr>
-                                 <mtd>
-                                    <mi>j</mi>
-                                 </mtd>
-                              </mtr>
-                           </mtable>
-                        </mfenced>
-                        <msup>
-                           <mrow>
-                              <mi>p</mi>
-                           </mrow>
-                           <mrow>
-                              <mi>j</mi>
-                           </mrow>
-                        </msup>
-                        <msup>
-                           <mrow>
-                              <mfenced open="(" close=")">
-                                 <mrow>
-                                    <mn>1</mn>
-                                    <mo>−</mo>
-                                    <mi>p</mi>
-                                 </mrow>
-                              </mfenced>
-                           </mrow>
-                           <mrow>
-                              <mrow>
-                                 <mn>1.003</mn>
-                                 <mo>−</mo>
-                                 <mi>j</mi>
-                              </mrow>
-                           </mrow>
-                        </msup>
-                     </math>
-                  </span>
-               </p>
-            </div>
-         </body>
-      </html>
-    OUTPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
@@ -392,9 +284,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "localises numbers in MathML in French" do

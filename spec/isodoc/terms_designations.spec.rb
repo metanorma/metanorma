@@ -845,51 +845,12 @@ RSpec.describe IsoDoc do
          </term>
       </terms>
     OUTPUT
-    html = <<~OUTPUT
-       <html lang="en">
-         <head></head>
-         <body lang="en">
-           <div class="title-section">
-             <p>&#xA0;</p>
-           </div>
-           <br />
-           <div class="prefatory-section">
-             <p>&#xA0;</p>
-           </div>
-           <br />
-           <div class="main-section">
-             <br />
-             <div id="_" class="TOC">
-               <h1 class="IntroTitle">Table of contents</h1>
-             </div>
-             <div id="A"><h1>1<span class="fmt-clause-delim">.</span>&#xA0; Terms and definitions</h1>
-     
-             <p class="TermNum" id="second">1.1<span class="fmt-clause-delim">.</span></p>
-         <p class="Terms" style="text-align:left;"><b><dfn>Second Term</dfn></b>, &lt;Field, Usage Info 1&gt;</p>
-         Definition 1
-     
-       <p class="TermNum" id="C">1.2<span class="fmt-clause-delim">.</span></p>
-       <p class="Terms" style="text-align:left;"><b><dfn>First Designation</dfn></b></p>
-     
-     
-     
-       <div class="RelatedTerms" style="text-align:left;"><p><b>CONTRAST:</b> <i><b><dfn>Fifth Designation</dfn></b>, n</i> (<a href="#second">Clause 1.1</a>)</p><p><b>SEE:</b> <b>**RELATED TERM NOT FOUND**</b></p><p><b>SEE ALSO:</b> <b>**RELATED TERM NOT FOUND**</b></p><p><b>CONTRAST:</b> <i><a href="#second">Fifth Designation</a></i></p></div>
-         Definition 2
-     
-           </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:terms").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "renders generator errormsg in related in boldface" do

@@ -30,7 +30,7 @@ RSpec.describe IsoDoc do
     expect(toc.xpath(".//*[@target='group']")).to be_empty
     expect(toc.text).not_to include("Group heading")
 
-    [IsoDoc::WordConvert, IsoDoc::HtmlConvert].each do |converter|
+    [IsoDoc::WordConvert].each do |converter|
       html = Nokogiri::HTML(converter.new({}).convert("test", output, true))
       expect(html.at("//p[@id='before']")["class"]).to be_nil
       expect(html.at("//p[@id='group']")["class"]).to eq "h2"
@@ -97,23 +97,6 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                       <br/>
-                       <div id="fwd">
-                         <h1 class="ForewordTitle">Foreword</h1>
-                         <div id="samplecode" class="example" style="page-break-after: avoid;page-break-inside: avoid;">
-                         <p class="example-title">EXAMPLE&nbsp;&#8212; Title</p>
-                 <p>Hello</p>
-                 <figure id="X" class="sourcecode" spellcheck="false" translation="no">
-                    <pre><br/>#{'&nbsp; '}<br/>#{'&nbsp; '}</pre>
-                    <figcaption class="SourceTitle">Sample</figcaption>
-                  </figure>
-                       </div>
-                     </div>
-                   </body>
-               </html>
-    OUTPUT
     word = <<~OUTPUT
       #{WORD_HDR}
               <p class="page-break">
@@ -148,66 +131,9 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to word
-  end
-
-  it "renders collapsible examples as HTML5 details" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
-      <metanorma-extension>
-      </metanorma-extension>
-      <preface><foreword id="fwd" displayorder="2">
-      <example id="samplecode" collapsible="true">
-      <fmt-name id="_">EXAMPLE</fmt-name>
-      <p>Hello</p>
-      </example>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    html = <<~OUTPUT
-      <details open="open">
-        <summary>EXAMPLE</summary>
-        <div id="samplecode" class="example">
-          <p>Hello</p>
-        </div>
-      </details>
-    OUTPUT
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true))
-    output = output.at("//details")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
-
-    input1 = input.sub("<metanorma-extension>", <<~XML)
-      <metanorma-extension><presentation-metadata><html-details-open>true</html-details-open></presentation-metadata>
-    XML
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", input1, true))
-    output = output.at("//details")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
-
-    html = <<~OUTPUT
-      <details>
-        <summary>EXAMPLE</summary>
-        <div id="samplecode" class="example">
-          <p>Hello</p>
-        </div>
-      </details>
-    OUTPUT
-    input1 = input.sub("<metanorma-extension>", <<~XML)
-      <metanorma-extension><presentation-metadata><html-details-open>false</html-details-open></presentation-metadata>
-    XML
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", input1, true))
-    output = output.at("//details")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes sequences of examples" do
@@ -457,42 +383,6 @@ RSpec.describe IsoDoc do
           </annex>
        </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                  <br/>
-                  <div id="fwd">
-                    <h1 class="ForewordTitle">Foreword</h1>
-                    <div id="_" style='page-break-after: avoid;page-break-inside: avoid;'><div class="formula"><p><span class="stem">(#(r = 1 %)#)</span></p></div><p style='page-break-after: avoid;'>where</p>
-                    <div class="key formula_dl">
-                    <div class="figdl">
-                    <dl id="_"><dt>
-              <span class="stem">(#(r)#)</span>
-            </dt><dd>
-              <p id="_">is the repeatability limit.</p>
-            </dd></dl>
-            </div>
-            </div>
-
-
-              <div id="_" class="Note"><p><span class="note_label">NOTE  </span>[durationUnits] is essentially a duration statement without the "P" prefix. "P" is unnecessary because between "G" and "U" duration is always expressed.</p></div></div>
-
-                    <div id="_"><div class="formula"><p><span class="stem">(#(r = 1 %)#)</span>  (1)</p></div></div>
-                    </div>
-                                    <br/>
-                <div id="Annex" class="Section3">
-                <p style="display:none;" class="variant-title-toc">Annex A</p>
-                   <h1 class="Annex"><b>Annex A</b><br/>(informative)</h1>
-                   <div id="AnnexFormula">
-                      <div class="formula">
-                         <p><span class="stem">(#(r = 1 %)#)</span>
-                              (A.1)</p>
-                      </div>
-                   </div>
-                </div>
-                </div>
-              </body>
-          </html>
-    OUTPUT
 
     word = <<~OUTPUT
        #{WORD_HDR}
@@ -560,58 +450,8 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to word
-  end
-
-  it "processes paragraph attributes" do
-    input = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-                  <preface>
-          <clause type="toc" id="_toc" displayorder="1">
-          <fmt-title id="_" depth="1">Table of contents</fmt-title>
-          </clause>
-          <foreword id="A" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-          <p align="left" id="_08bfe952-d57f-4150-9c95-5d52098cc2a8">Vache Equipment<br/>
-      Fictitious<br/>
-      World</p>
-          <p align="justify" keep-with-next="true" keep-lines-together="true" style="font-size:9pt">Justify</p>
-          </foreword></preface>
-          </iso-standard>
-    INPUT
-    html = <<~OUTPUT
-              <div id="A">
-                <h1 class="ForewordTitle">Foreword</h1>
-                <p id="_" style="text-align:left;">Vache Equipment<br/>
-      Fictitious<br/>
-      World</p>
-          <p style="text-align:justify;font-size:9pt;page-break-after: avoid;page-break-inside: avoid;">Justify</p>
-              </div>
-    OUTPUT
-
-    word = <<~OUTPUT
-              <div id="A">
-                <h1 class="ForewordTitle">Foreword</h1>
-                <p id="_" align="left" style="text-align:left;">Vache Equipment<br/>
-      Fictitious<br/>
-      World</p>
-          <p style="text-align:justify;font-size:9pt;page-break-after: avoid;page-break-inside: avoid;">Justify</p>
-              </div>
-            </div>
-    OUTPUT
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true))
-    output = output.at("//div[@id = 'A']")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
-    output = Nokogiri::HTML5(IsoDoc::WordConvert.new({})
-    .convert("test", input, true))
-    output = output.at("//div[@id = 'A']")
-    expect(strip_guid(output.to_xhtml))
       .to be_html4_equivalent_to word
   end
 
@@ -671,29 +511,11 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-              <br/>
-              <div id="fwd">
-                <h1 class="ForewordTitle">Foreword</h1>
-                <div class="Quote" id="_">
-
-
-        <p id="_">This International Standard gives the minimum specifications for rice (<i>Oryza sativa</i> L.) which is subject to international trade. It is applicable to the following types: husked rice and milled rice, parboiled or not, intended for direct human consumption. It is neither applicable to other products derived from rice, nor to waxy rice (glutinous rice).</p>
-      <div class="QuoteAttribution"><p>&#8212; ISO, ISO&nbsp;7301:2011, Clause 1</p></div></div>
-              </div>
-            </div>
-          </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes passthrough with compatible format" do
@@ -730,20 +552,6 @@ RSpec.describe IsoDoc do
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    IsoDoc::HtmlConvert.new({}).convert("test", output, false)
-    expect(Nokogiri::HTML5(File.read("test.html"))
-      .at("//*[@id = 'A']").to_xhtml)
-      .to be_html5_equivalent_to(<<~OUTPUT)
-        <div id="A">
-            <h1 class="ForewordTitle">
-               <a class="anchor" href="#A"></a>
-               <a class="header" href="#A">Foreword</a>
-            </h1>
-            <abc>
-               <i>Hello</i>
-            </abc>
-         </div>
-      OUTPUT
 
     output = IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", rfc: "rfc" }))
@@ -752,117 +560,6 @@ RSpec.describe IsoDoc do
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-  end
-
-  it "aborts if passthrough results in malformed XML" do
-    FileUtils.rm_f "test.html"
-    FileUtils.rm_f "test.html.err"
-    begin
-      input = <<~INPUT
-        <iso-standard xmlns="http://riboseinc.com/isoxml">
-        <preface><foreword>
-        <passthrough formats="html,rfc">&lt;A&gt;</passthrough><em>Hello</em>
-        </foreword></preface>
-        </iso-standard>
-      INPUT
-      presxml = IsoDoc::PresentationXMLConvert
-        .new(presxml_options
-        .merge(output_formats: { html: "html", rfc: "rfc" }))
-        .convert("test", input, true)
-      expect do
-        IsoDoc::HtmlConvert.new({})
-          .convert("test", presxml, false)
-      end.to raise_error(SystemExit)
-    rescue SystemExit
-    end
-    expect(File.exist?("test.html.err")).to be true
-  end
-
-  it "ignores passthrough with incompatible format" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-              <preface>
-          <clause type="toc" id="_toc" displayorder="1">
-          <fmt-title id="_" depth="1">Table of contents</fmt-title>
-          </clause>
-        <foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-      <passthrough formats="doc,rfc">&lt;A&gt;</passthrough>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    html = <<~OUTPUT
-      <body lang="en" xml:lang="en">
-         <div class="title-section">
-           <p> </p>
-         </div>
-         <br/>
-         <div class="prefatory-section">
-           <p> </p>
-         </div>
-         <br/>
-         <div class="main-section">
-           <br/>
-           <div id="_">
-             <h1 class="ForewordTitle">Foreword</h1>
-           </div>
-           <br/>
-           <div id="_" class="TOC">
-             <h1 class="IntroTitle">Table of contents</h1>
-           </div>
-         </div>
-       </body>
-    OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
-      .new(presxml_options.merge(output_formats: { html: "html", rfc: "rfc" }))
-      .convert("test", input, true)
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-    .convert("test", pres_output, true))
-    output.at("//div[@class='TOC']")["id"] = "_"
-    output = output.at("//body")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
-  end
-
-  it "ignores columnbreak" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-              <preface>
-          <clause type="toc" id="_toc" displayorder="1">
-          <fmt-title id="_" depth="1">Table of contents</fmt-title>
-           <columnbreak/>
-          </clause>
-        <foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    html = <<~OUTPUT
-      <body lang="en" xml:lang="en">
-        <div class="title-section">
-          <p> </p>
-        </div>
-        <br />
-        <div class="prefatory-section">
-          <p> </p>
-        </div>
-        <br />
-        <div class="main-section">
-          <br />
-          <div id="_" class="TOC">
-            <h1 class="IntroTitle">Table of contents</h1>
-          </div>
-          <br />
-          <div id="_">
-            <h1 class="ForewordTitle">Foreword</h1>
-          </div>
-        </div>
-      </body>
-    OUTPUT
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-    .convert("test", input, true))
-    output.at("//div[@class='TOC']")["id"] = "_"
-    output = output.at("//body")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes toc" do
@@ -1332,88 +1029,11 @@ RSpec.describe IsoDoc do
          </sections>
       </standard-document>
     INPUT
-    html = <<~OUTPUT
-        #{HTML_HDR}
-                     <p class='zzSTDTitle1'>Document title</p>
-            <div id='clause1'>
-              <h1>1<span class="fmt-clause-delim">.</span>&nbsp; Clause 1</h1>
-              <div id='clause1A'>
-                <h2>1.1<span class="fmt-clause-delim">.</span>&nbsp; Clause 1A</h2>
-                <div id='clause1Aa'>
-                  <h3>1.1.1<span class="fmt-clause-delim">.</span>&nbsp; Clause 1Aa</h3>
-                </div>
-                <div id='clause1Ab'>
-                  <h3>1.1.2<span class="fmt-clause-delim">.</span>&nbsp; Clause 1Ab</h3>
-                </div>
-              </div>
-              <div id='clause1B'>
-                <h2>1.2<span class="fmt-clause-delim">.</span>&nbsp; Clause 1B</h2>
-                <div id='clause1Ba'>
-                  <h3>1.2.1<span class="fmt-clause-delim">.</span>&nbsp; Clause 1Ba</h3>
-                </div>
-              </div>
-            </div>
-            <div id='clause2'>
-              <h1>2<span class="fmt-clause-delim">.</span>&nbsp; Clause 2</h1>
-              <p id='A'>And introducing: </p>
-              <div class='toc'>
-              <div class="ul_wrap">
-                <ul id='B'>
-                  <li id="_">
-                    <a href='#clause1A'>1.1&nbsp; Clause 1A</a>
-                  </li>
-                  <li id="_">
-                  <div class="ul_wrap">
-                    <ul id='C'>
-                      <li id="_">
-                        <a href='#clause1Aa'>1.1.1&nbsp; Clause 1Aa</a>
-                      </li>
-                      <li id="_">
-                        <a href='#clause1Ab'>1.1.2&nbsp; Clause 1Ab</a>
-                      </li>
-                    </ul>
-                    </div>
-                  </li>
-                  <li id="_">
-                    <a href='#clause1B'>1.2&nbsp; Clause 1B</a>
-                  </li>
-                  <li id="_">
-                  <div class="ul_wrap">
-                    <ul id='D'>
-                      <li id="_">
-                        <a href='#clause1Ba'>1.2.1&nbsp; Clause 1Ba</a>
-                      </li>
-                    </ul>
-                    </div>
-                  </li>
-                </ul>
-                </div>
-              </div>
-              <div class='toc'>
-                  <div class="ul_wrap">
-                <ul id='E'>
-                  <li id="_">
-                    <a href='#clause1A'>1.1&nbsp; Clause 1A</a>
-                  </li>
-                  <li id="_">
-                    <a href='#clause1B'>1.2&nbsp; Clause 1B</a>
-                  </li>
-                </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 end

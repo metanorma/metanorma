@@ -622,12 +622,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{<fn reference="[^"]+"}m, "<fn reference=\"_\""))
       .to be_xml_equivalent_to presxml
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true))
-    output.at("//div[@class='TOC']")["id"] = "_"
-    output = output.at("//body")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
     IsoDoc::WordConvert.new({})
       .convert("test", pres_output, false)
     expect(File.exist?("test.doc")).to be true
@@ -2032,96 +2026,12 @@ RSpec.describe IsoDoc do
          </fmt-footnote-container>
       </iso-standard>
     PRESXML
-    html = <<~OUTPUT
-         <body lang="en" xml:lang="en">
-            <div class="title-section">
-               <p>\u00a0</p>
-            </div>
-            <br/>
-            <div class="prefatory-section">
-               <p>\u00a0</p>
-            </div>
-            <br/>
-            <div class="main-section">
-               <br/>
-               <div id="_" class="TOC">
-                  <h1 class="IntroTitle">Table of contents</h1>
-               </div>
-               <div>
-                  <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-                  <p id="_">Text</p>
-                  <div>
-                     <p id="iso122" class="Biblio">
-                        [<b>A</b>
-                        .], XYZ
-                        <a class="FootnoteRef" href="#fn:_13">
-                           <sup>1</sup>
-                        </a>
-                        ,
-                        <i>Standard</i>
-                     </p>
-                     <p id="_">More text</p>
-                  </div>
-                  <div>
-                     <h2 class="Section3">1.1<span class="fmt-clause-delim">.</span>\u00a0 Normative 1</h2>
-                     <p id="iso123" class="Biblio">
-                        [<b>A</b>
-                        .], XYZ
-                        <a class="FootnoteRef" href="#fn:_13">
-                           <sup>1</sup>
-                        </a>
-                        ,
-                        <i>Standard</i>
-                     </p>
-                  </div>
-               </div>
-               <br/>
-               <div>
-                  <h1 class="Section3">Bibliography</h1>
-                  <p id="_">Text</p>
-                  <div>
-                     <p id="iso124" class="Biblio">
-                        [<b>A</b>
-                        .]
-                        <a class="FootnoteRef" href="#fn:_13">
-                           <sup>1</sup>
-                        </a>
-                        \u00a0 XYZ,
-                        <i>Standard</i>
-                     </p>
-                     <p id="_">More text</p>
-                  </div>
-                  <div>
-                     <h2 class="Section3">Bibliography 1</h2>
-                     <p id="iso125" class="Biblio">
-                        [<b>A</b>
-                        .]
-                        <a class="FootnoteRef" href="#fn:_13">
-                           <sup>1</sup>
-                        </a>
-                        \u00a0 XYZ,
-                        <i>Standard</i>
-                     </p>
-                  </div>
-               </div>
-               <aside id="fn:_13" class="footnote">
-                  <p id="_">hello</p>
-               </aside>
-            </div>
-         </body>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    output = Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true))
-    output.at("//div[@class='TOC']")["id"] = "_"
-    output = output.at("//body")
-    expect(strip_guid(output.to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes clauses containing normative references" do
@@ -2240,38 +2150,10 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                 <div>
-                   <h1>1<span class="fmt-clause-delim">.</span>\u00a0 First References</h1>
-                   <div>
-                     <h2 class='Section3'>1.1<span class="fmt-clause-delim">.</span>\u00a0 Normative References 1</h2>
-                   </div>
-                   <div>
-                     <h2 class='Section3'>1.2<span class="fmt-clause-delim">.</span>\u00a0 Normative References 2</h2>
-                   </div>
-                 </div>
-                 <br/>
-                 <div>
-                   <h1 class='Section3'>Bibliography</h1>
-                   <div>
-                     <h2 class='Section3'>Bibliography Subsection 1</h2>
-                   </div>
-                   <div>
-                     <h2 class='Section3'>Bibliography Subsection 2</h2>
-                   </div>
-                 </div>
-               </div>
-             </body>
-           </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 end

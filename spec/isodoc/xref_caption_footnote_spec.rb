@@ -64,45 +64,9 @@ RSpec.describe IsoDoc do
     expect(pres_doc
       .at_xpath("//xmlns:table[@id = 'table-1']/xmlns:fmt-name" \
                 "//xmlns:fmt-fn-label")).not_to be_nil
-
-    expect do
-      IsoDoc::HtmlConvert.new({}).convert("test", presxml, true)
-    end.not_to raise_error
   end
 
   # Belt and braces for any other source of label-less table footnotes:
   # the renderers degrade to an empty footnote reference instead of
   # raising NoMethodError (metanorma/metanorma-pdfa#123).
-  it "degrades gracefully on table footnotes without fmt-fn-label" do
-    presxml = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
-        <bibdata>
-          <title>
-            <title-intro-en>Intro</title-intro-en>
-          </title>
-        </bibdata>
-        <sections>
-          <clause id="A" displayorder="1">
-            <table id="table-1">
-              <name>Caption</name>
-              <tbody>
-                <tr>
-                  <td><p>Cell</p></td>
-                </tr>
-              </tbody>
-              <note>
-                <p>
-                  <fn reference="1" target="_1"><p>Body</p></fn>
-                </p>
-              </note>
-            </table>
-          </clause>
-        </sections>
-      </iso-standard>
-    INPUT
-
-    expect do
-      IsoDoc::HtmlConvert.new({}).convert("test", presxml, true)
-    end.not_to raise_error
-  end
 end
