@@ -12,10 +12,11 @@ module IsoDoc
 
     def i18n_init(lang, script, locale, i18nyaml = nil)
       payload = i18nyaml || @i18nyaml
+      opts = { locale: locale, punctuation: @punctuation }.compact
       @i18n = if payload.is_a?(Hash)
-                I18n.new(lang, script, locale: locale, i18nhash: payload)
+                I18n.new(lang, script, **opts.merge(i18nhash: payload))
               else
-                I18n.new(lang, script, locale: locale, i18nyaml: payload)
+                I18n.new(lang, script, **opts.merge(i18nyaml: payload))
               end
     end
 
@@ -106,6 +107,7 @@ module IsoDoc
 
     def init_i18n(options)
       @i18nyaml = options[:i18nyaml]
+      @punctuation = options[:punctuation]
       @lang = options[:language] || "en"
       @script = options[:script] || "Latn"
       @locale = options[:locale]
