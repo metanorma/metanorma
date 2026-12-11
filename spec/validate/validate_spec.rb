@@ -437,6 +437,46 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(out).to include("<msup><mi>y</mi><mn>2</mn></msup>")
   end
 
+  # Regression (standoc#1495): the validator's namespace-prefix strip
+  # matched into attribute values, and a MathML 4 intent marker's colon —
+  # plurimath writes `standard-uncertainty:concise(1.230,0.004)` on the
+  # mrow carrying the GUM concise reporting form — corrupted the marker
+  # into an element name, fatal-aborting every build of the GUM's own
+  # §7.2.2 form 2 (STANDOC_33).
+  it "keeps an intent marker whose value carries a colon" do
+    FileUtils.rm_f "test.xml"
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :stem:
+
+      The result stem:["ustd(1.230(4))"] is reported.
+    INPUT
+    expect { Asciidoctor.convert(input, *OPTIONS) }.not_to raise_error
+    expect(File.read("test.xml"))
+      .to include('intent="standard-uncertainty:concise(1.230,0.004)"')
+  end
+
+  it "keeps a colon-bearing intent marker through prefixed MathML passthrough" do
+    FileUtils.rm_f "test.xml"
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :stem:
+
+      [stem]
+      ++++
+      <mml:math xmlns:mml="http://www.w3.org/1998/Math/MathML"><mml:mrow intent="standard-uncertainty:concise(1.230,0.004)"><mml:mn>1.230</mml:mn><mml:mrow><mml:mo>(</mml:mo><mml:mn>4</mml:mn><mml:mo>)</mml:mo></mml:mrow></mml:mrow></mml:math>
+      ++++
+    INPUT
+    expect { Asciidoctor.convert(input, *OPTIONS) }.not_to raise_error
+    xml = File.read("test.xml")
+    expect(xml).to include('intent="standard-uncertainty:concise(1.230,0.004)"')
+    expect(xml).not_to include("mml:")
+  end
+
   #   it "warns about malformed LaTeX" do
   #   FileUtils.rm_f "test.err.html"
   #   Asciidoctor.convert(<<~"INPUT", *OPTIONS)

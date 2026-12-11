@@ -24,6 +24,20 @@ RSpec.describe "StandardDocument section models" do
       expect(clause.figures.length).to eq(1)
     end
 
+    it "maps the rendered source of an adopted clause" do
+      xml = <<~XML
+        <clause id="_c1">
+          <title>Widgets</title>
+          <p id="_p1">Adopted text.</p>
+          <fmt-source><semx element="source" source="_s1">Widget Code, 4.2</semx></fmt-source>
+        </clause>
+      XML
+
+      clause = described_class.from_xml(xml)
+
+      expect(clause.fmt_source.first.semx.first.text.join).to include("Widget Code, 4.2")
+    end
+
     it "parses nested clauses recursively" do
       xml = <<~XML
         <clause id="_c1">
