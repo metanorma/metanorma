@@ -17,5 +17,5 @@ if ENV["METANORMA_CI_EDGE"]
 else
   gem "leptris", "~> 1.9"
   gem "lutaml", "~> 0.12.0"
-  gem "moxml", "~> 0.5.30"
+  gem "moxml", "~> 0.6.23"
 end
