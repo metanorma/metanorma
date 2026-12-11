@@ -174,7 +174,10 @@ module Metanorma
           # The rendered term of a <concept> in a cell; without it the
           # cell lost the word.
           attribute :fmt_concept,
-                    Metanorma::Document::Components::Inline::FmtConceptElement,
+                    Metanorma::Document::Components::Inline::FmtConceptElement, collection: true
+          # Footnote bodies some flavors (JIS) place in a tfoot cell.
+          attribute :fmt_footnote_container,
+                    Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
                     collection: true
           attribute :semx, Metanorma::Document::Components::Inline::SemxElement,
                     collection: true
@@ -203,6 +206,7 @@ module Metanorma
           xml do
             mixed_content
             TableCellXmlMapping.apply(self)
+            map_element "fmt-footnote-container", to: :fmt_footnote_container
           end
         end
       end

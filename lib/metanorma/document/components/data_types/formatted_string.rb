@@ -47,6 +47,9 @@ module Metanorma
                     collection: true
           attribute :xref, Metanorma::Document::Components::Inline::XrefElement,
                     collection: true
+          # Change marks in a formatted reference (amended entries).
+          attribute :add, "Metanorma::Document::Elements::Add", collection: true
+          attribute :del, "Metanorma::Document::Elements::Del", collection: true
           attribute :strike, Metanorma::Document::Components::TextElements::StrikeElement,
                     collection: true
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
@@ -88,6 +91,8 @@ module Metanorma
             map_element "fmt-stem", to: :fmt_stem
             map_element "eref", to: :eref
             map_element "xref", to: :xref
+            map_element "add", to: :add
+            map_element "del", to: :del
             map_element "strike", to: :strike
             map_element "dl", to: :dl
             map_element "ul", to: :ul

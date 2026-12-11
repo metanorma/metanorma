@@ -237,6 +237,15 @@ module Metanorma
           render_inline_tag("s", el)
         end
 
+        # Change marks (amendment text): the classes the old HTML used.
+        def render_add(el)
+          render_inline_tag("ins", el, class: "addition")
+        end
+
+        def render_del(el)
+          render_inline_tag("del", el, class: "deletion")
+        end
+
         def render_br(*)
           render_liquid("_br.html.liquid", {})
         end
@@ -462,10 +471,10 @@ module Metanorma
         def render_semx_parts(element)
           parts = []
           display_attrs = %i[text fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup
-                             strike underline smallcap string_child p semx
+                             strike underline add del smallcap string_child p semx
                              asciimath math sub_child tt_child br_child tab_child
                              stem_child figure_child formula_child sourcecode_child
-                             fn_child refterm fmt_preferred ol ul]
+                             fn_child refterm fmt_preferred ol ul table]
           label_stripped = false
 
           walked = walk_ordered(element,
@@ -533,9 +542,18 @@ module Metanorma
 
         def render_link(link)
           target = safe_attr(link, :target) || safe_attr(link, :href)
-          coordinator.link_resolver&.source_link(target)
-          # A link to "#id" is internal, so a site routes it to the page.
-          href = target.to_s.start_with?("#") ? coordinator.internal_href(target.to_s.delete_prefix("#")) : target
+          resolver = coordinator.link_resolver
+          member = resolver.member_link(target) if resolver.respond_to?(:member_link)
+          resolver&.source_link(target) unless member
+          # A link to "#id" is internal, so a site routes it to the page; a
+          # file link to another member of the collection goes to its page.
+          href = if member
+                   member.href
+                 elsif target.to_s.start_with?("#")
+                   coordinator.internal_href(target.to_s.delete_prefix("#"))
+                 else
+                   target
+                 end
           attrs = element_attrs(href: href, id: safe_attr(link, :id))
           inner = render_mixed_inline(link)
           if inner && !inner.strip.empty?
