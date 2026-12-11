@@ -12,10 +12,11 @@ module IsoDoc
 
     def i18n_init(lang, script, locale, i18nyaml = nil)
       payload = i18nyaml || @i18nyaml
+      opts = { locale: locale, punctuation: @punctuation }.compact
       @i18n = if payload.is_a?(Hash)
-                I18n.new(lang, script, locale: locale, i18nhash: payload)
+                I18n.new(lang, script, **opts.merge(i18nhash: payload))
               else
-                I18n.new(lang, script, locale: locale, i18nyaml: payload)
+                I18n.new(lang, script, **opts.merge(i18nyaml: payload))
               end
     end
 
@@ -106,6 +107,7 @@ module IsoDoc
 
     def init_i18n(options)
       @i18nyaml = options[:i18nyaml]
+      @punctuation = options[:punctuation]
       @lang = options[:language] || "en"
       @script = options[:script] || "Latn"
       @locale = options[:locale]
@@ -213,16 +215,24 @@ module IsoDoc
       end
     end
 
+    DOCID_PUBLISHER_TOKENS = {
+      "IEEE" => /\A(?:\d{2}\s)?(?:ANSI|AIEE|ASA|NACE|IRE|ISO|IEC|AMPP|USAS)\b/,
+    }.freeze
+
     def docid_prefix(prefix, docid)
       docid = "#{prefix} #{docid}" if prefix && !omit_docid_prefix(prefix) &&
-        !/^#{prefix}\b/.match(docid)
+        !/^#{prefix}\b/.match(docid) && !publisher_token?(prefix, docid)
       docid_l10n(docid, citation: false)
+    end
+
+    def publisher_token?(prefix, docid)
+      self.class::DOCID_PUBLISHER_TOKENS[prefix]&.match?(docid) || false
     end
 
     def omit_docid_prefix(prefix)
       prefix.nil? || prefix.empty? and return true
-      %w(ISO IEC IEV ITU W3C BIPM csd metanorma repository metanorma-ordinal
-         author-date title).include? prefix
+      %w(ISO IEC IEV ITU W3C BIPM NIST BSI CEN EASC csd metanorma
+         repository metanorma-ordinal author-date title).include? prefix
     end
 
     def connectives_spans(text)

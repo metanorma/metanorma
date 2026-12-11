@@ -5,6 +5,38 @@ options = { wordstylesheet: "spec/assets/word.css",
             htmlstylesheet: "spec/assets/html.scss" }
 
 RSpec.describe IsoDoc do
+  it "lets flavours map paragraph types to Word styles before explicit classes" do
+    converter = Class.new(IsoDoc::WordConvert) do
+      def para_type_class(node)
+        node["type"] == "noindent" ? "NoIndent" : super
+      end
+    end
+    stub_const("IsoDoc::NoIndentWordConvert", converter)
+    input = <<~XML
+      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
+        <sections><clause id="clause" displayorder="1">
+          <fmt-title>Clause</fmt-title>
+          <p id="noindent" type="noindent">No indent</p>
+          <p id="override" type="noindent" class="Explicit">Override</p>
+          <p id="fallback" type="other" class="Explicit">Fallback</p>
+          <p id="plain">Plain</p>
+          <p id="group" type="floating-title" depth="2" class="Explicit">Group</p>
+        </clause></sections>
+      </iso-standard>
+    XML
+    word = Nokogiri::HTML(converter.new({}).convert("test", input, true))
+    expect(word.at("//p[@id='noindent']")["class"]).to eq "NoIndent"
+    expect(word.at("//p[@id='override']")["class"]).to eq "NoIndent"
+    expect(word.at("//p[@id='fallback']")["class"]).to eq "Explicit"
+    expect(word.at("//p[@id='plain']")["class"]).to be_nil
+    expect(word.at("//p[@id='group']")["class"]).to eq "h2"
+
+    word = Nokogiri::HTML(IsoDoc::WordConvert.new({})
+      .convert("test", input, true))
+    expect(word.at("//p[@id='noindent']")["class"]).to be_nil
+    expect(word.at("//p[@id='override']")["class"]).to eq "Explicit"
+  end
+
   it "converts definition lists to tables for Word" do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"
@@ -763,7 +795,7 @@ RSpec.describe IsoDoc do
                  <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
                     <a name="_" id="_"/>
                     <thead>
-                       <tr>
+                       <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                           <td rowspan="2" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
                              <p style="page-break-after:avoid" class="MsoNormal">
                                 <a name="_" id="_"/>
@@ -835,7 +867,7 @@ RSpec.describe IsoDoc do
                  <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
                     <a name="_" id="_"/>
                     <thead>
-                       <tr>
+                       <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                           <td rowspan="2" align="left" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
                              <p style="text-align: left;page-break-after:avoid" class="MsoNormal">
                                 <a name="_" id="_"/>
@@ -1003,7 +1035,7 @@ RSpec.describe IsoDoc do
                <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
                   <a name="_" id="_"/>
                   <thead>
-                     <tr>
+                     <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                         <th align="left" style="font-weight:bold;border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">A</th>
                         <th align="left" style="font-weight:bold;border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">B</th>
                      </tr>

@@ -92,6 +92,58 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
   end
 
+  it "does not add a publisher to a series token (relaton#602)" do
+    identifiers = {
+      "NIST1" => ["NIST", "NISTIR 4412", "NISTIR 4412"],
+      "NIST2" => ["NIST", "NIST SP 800-113", "NIST SP 800-113"],
+      "NIST3" => ["NIST", "NBS BH 1", "NBS BH 1"],
+      "BSI1" => ["BSI", "BS 1234", "BS 1234"],
+      "BSI2" => ["BSI", "PD 1234", "PD 1234"],
+      "CEN1" => ["CEN", "EN 1234", "EN 1234"],
+      "IEEE1" => ["IEEE", "ANSI C63.4", "ANSI C63.4"],
+      "IEEE2" => ["IEEE", "C2-1997", "IEEE C2-1997"],
+      "IEEE3" => ["IEEE", "P1635/D10", "IEEE P1635/D10"],
+      "IEEE4" => ["IEEE", "ISO/IEC 8802-2", "ISO/IEC 8802-2"],
+      "IEEE5" => ["IEEE", "AIEE No 1", "AIEE No 1"],
+      "IEEE6" => ["IEEE", "52 IRE 7.S2", "52 IRE 7.S2"],
+      "IEEE7" => ["IEEE", "IEEE Std 1512", "IEEE Std 1512"],
+      "EASC1" => ["EASC", "ПМГ 02-2008", "ПМГ 02-2008"],
+      "JIS1" => ["JIS", "TR A 0001", "JIS TR A 0001"],
+      "IETF1" => ["IETF", "RFC 20", "IETF RFC 20"],
+    }
+    bibitems = identifiers.map do |id, (type, docid, _)|
+      <<~XML
+        <bibitem id="#{id}" type="standard">
+          <title format="text/plain">Title</title>
+          <docidentifier type="#{type}">#{docid}</docidentifier>
+        </bibitem>
+      XML
+    end.join
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <preface><foreword id="F"><p id="P"><eref bibitemid="NIST1"/></p></foreword></preface>
+        <bibliography>
+          <references id="_" obligation="informative" normative="false">
+            <title>Bibliography</title>
+            #{bibitems}
+          </references>
+        </bibliography>
+      </iso-standard>
+    INPUT
+    output = Nokogiri::XML(
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true),
+    )
+    rendered = identifiers.to_h do |id, (type, _, _)|
+      docid = output.at("//xmlns:bibitem[@id = '#{id}']/" \
+                        "xmlns:docidentifier[@type = '#{type}']")
+      [id, docid.text.tr("\u00a0", " ")]
+    end
+    expect(rendered).to eq(identifiers.transform_values(&:last))
+    expect(output.at("//xmlns:fmt-xref[@target = 'NIST1']").text.strip
+      .tr("\u00a0", " ")).to eq "NISTIR 4412"
+  end
+
   it "selects the primary identifier" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">

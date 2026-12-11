@@ -1,6 +1,123 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  context "with bilingual table captions" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><language>zh</language><script>Hans</script></bibdata>
+        <sections><clause id="c1">
+        <table id="bilingual">
+        <name language="en">Data</name>
+        <name language="zh">数据</name>
+        <tbody><tr><td>1</td></tr></tbody>
+        </table>
+        <p><xref target="bilingual"/></p>
+        </clause></sections></iso-standard>
+      XML
+    end
+
+    let(:doc) do
+      output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+      Nokogiri::XML(output).remove_namespaces!
+    end
+    let(:block) { doc.at("//table[@id='bilingual']") }
+    let(:captions) { block.xpath("./fmt-name") }
+
+    it "puts the document language first" do
+      expect(captions.map { |n| n["language"] }).to eq %w(zh en)
+    end
+
+    it "labels both captions with the same number" do
+      expect(captions.map(&:text)).to eq ["表1\u00a0— 数据",
+                                          "Table 1\u00a0— Data"]
+    end
+
+    it "retains the autonum" do
+      expect(block["autonum"]).to eq "1"
+    end
+
+    it "retains the primary xref label" do
+      expect(block.xpath("./fmt-xref-label").map(&:text)).to eq ["表1"]
+    end
+
+    it "references the primary label" do
+      expect(doc.at("//fmt-xref[@target='bilingual']").text).to eq "表1"
+    end
+
+    it "links each caption to its semantic name" do
+      languages = captions.map do |caption|
+        source = caption.at("./semx[@element='name']")["source"]
+        block.at("./name[@id='#{source}']")["language"]
+      end
+      expect(languages).to eq %w(zh en)
+    end
+
+    context "when the document language is already first" do
+      let(:input) do
+        super().sub(/<name.*?<\/name>\s*<name.*?<\/name>/m) do |names|
+          names.scan(/<name.*?<\/name>/).reverse.join
+        end
+      end
+
+      it "keeps both captions in language order" do
+        expect(captions.map { |n| n["language"] }).to eq %w(zh en)
+      end
+    end
+
+    context "without a name in the document language" do
+      let(:input) { super().sub('language="zh"', 'language="fr"') }
+
+      it "uses the first name as primary" do
+        expect(captions.map { |n| n["language"] }).to eq %w(en fr)
+      end
+    end
+
+    context "with only one name" do
+      let(:input) { super().sub(/<name language="en">.*?<\/name>/, "") }
+
+      it "preserves the untagged single caption" do
+        expect(captions.map { |n| n["language"] }).to eq [nil]
+      end
+    end
+  end
+
+  context "with a table header" do
+    let(:presentation) do
+      input = <<~INPUT
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections><clause id="c1">
+        <table id="t1"><thead>
+        <tr style="color:red"><th>First header</th></tr>
+        <tr><td>Second header</td></tr>
+        </thead><tbody><tr><th>Body header cell</th></tr>
+        <tr><td>Body cell</td></tr></tbody>
+        <tfoot><tr><td>Footer</td></tr></tfoot></table>
+        </clause></sections></iso-standard>
+      INPUT
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+
+    let(:word_table) do
+      Nokogiri::HTML5(IsoDoc::WordConvert.new({})
+        .convert("test", presentation, true)).at("//table")
+    end
+
+    it "marks both Word header rows for repetition" do
+      styles = word_table.xpath("./thead/tr").map { |row| row["style"] }
+      marker = "mso-yfti-firstrow:yes;display:table-header-group;"
+      expect(styles).to eq ["color: red;#{marker}", marker]
+    end
+
+    it "omits the marking from Word body and footer rows" do
+      rows = word_table.xpath("./tbody/tr | ./tfoot/tr")
+      styles = rows.map { |row| row["style"] }
+      expect(styles).to eq [nil, nil, nil]
+    end
+  end
+
   # metanorma/metanorma-pdfa#33: a table's custom @class is ADDITIVE on the HTML
   # class (augments MsoISOTable / "plain"), and is orthogonal to bordering --
   # bordering is governed by %plain alone, so a custom class no longer strips
@@ -946,7 +1063,7 @@ RSpec.describe IsoDoc do
                  <div align='center' class='table_container'>
                    <table id='tableD-1' class='MsoISOTableBig' style='mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;' title='tool tip' summary='long desc' width='70%'>
                      <thead>
-                       <tr>
+                       <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                        <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
                             Description Description Description Description Description
                            Description Description Description Description Description
@@ -1096,7 +1213,7 @@ RSpec.describe IsoDoc do
               <div align="center" class="table_container">
                 <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                   <thead>
-                    <tr>
+                    <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                       <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                     </tr>
                   </thead>
@@ -1204,7 +1321,7 @@ RSpec.describe IsoDoc do
               <div align="center" class="table_container">
                 <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                   <thead>
-                    <tr>
+                    <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                       <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                     </tr>
                   </thead>
@@ -1317,7 +1434,7 @@ RSpec.describe IsoDoc do
                <div align="center" class="table_container">
                  <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                    <thead>
-                     <tr>
+                     <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                        <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                      </tr>
                    </thead>
@@ -1427,7 +1544,7 @@ RSpec.describe IsoDoc do
                <div align="center" class="table_container">
                  <table id="tableD-1" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;page-break-after: avoid;page-break-inside: avoid;" title="tool tip" summary="long desc" width="70%">
                    <thead>
-                     <tr>
+                     <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
                        <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">X</td>
                      </tr>
                    </thead>

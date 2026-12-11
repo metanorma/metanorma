@@ -2,6 +2,88 @@ require "spec_helper"
 require "fileutils"
 
 RSpec.describe IsoDoc do
+  context "with bilingual figure captions" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><language>zh</language><script>Hans</script></bibdata>
+        <sections><clause id="c1">
+        <figure id="bilingual">
+        <name language="en">Schematic diagram</name>
+        <name language="zh">示意图</name>
+        <image src="example.png" mimetype="image/png"/>
+        </figure>
+        <p><xref target="bilingual"/></p>
+        </clause></sections></iso-standard>
+      XML
+    end
+
+    let(:doc) do
+      output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+      Nokogiri::XML(output).remove_namespaces!
+    end
+    let(:block) { doc.at("//figure[@id='bilingual']") }
+    let(:captions) { block.xpath("./fmt-name") }
+
+    it "puts the document language first" do
+      expect(captions.map { |n| n["language"] }).to eq %w(zh en)
+    end
+
+    it "labels both captions with the same number" do
+      expect(captions.map(&:text)).to eq ["图1\u00a0— 示意图",
+                                          "Figure 1\u00a0— Schematic diagram"]
+    end
+
+    it "retains the autonum" do
+      expect(block["autonum"]).to eq "1"
+    end
+
+    it "retains the primary xref label" do
+      expect(block.xpath("./fmt-xref-label").map(&:text)).to eq ["图1"]
+    end
+
+    it "references the primary label" do
+      expect(doc.at("//fmt-xref[@target='bilingual']").text).to eq "图1"
+    end
+
+    it "links each caption to its semantic name" do
+      languages = captions.map do |caption|
+        source = caption.at("./semx[@element='name']")["source"]
+        block.at("./name[@id='#{source}']")["language"]
+      end
+      expect(languages).to eq %w(zh en)
+    end
+
+    context "when the document language is already first" do
+      let(:input) do
+        super().sub(/<name.*?<\/name>\s*<name.*?<\/name>/m) do |names|
+          names.scan(/<name.*?<\/name>/).reverse.join
+        end
+      end
+
+      it "keeps both captions in language order" do
+        expect(captions.map { |n| n["language"] }).to eq %w(zh en)
+      end
+    end
+
+    context "without a name in the document language" do
+      let(:input) { super().sub('language="zh"', 'language="fr"') }
+
+      it "uses the first name as primary" do
+        expect(captions.map { |n| n["language"] }).to eq %w(en fr)
+      end
+    end
+
+    context "with only one name" do
+      let(:input) { super().sub(/<name language="en">.*?<\/name>/, "") }
+
+      it "preserves the untagged single caption" do
+        expect(captions.map { |n| n["language"] }).to eq [nil]
+      end
+    end
+  end
+
   it "processes figures" do
     mock_uuid_increment
     input = <<~INPUT

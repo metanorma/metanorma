@@ -173,7 +173,7 @@ punct:
   emphasis-mark: •
   em-dash: ⸺
   en-dash: "–"
-  number-en-dash: "〜"
+  number-en-dash: "～"
   open-quote: "“"
   close-quote: "”"
   open-nested-quote: "’"

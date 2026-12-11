@@ -1092,7 +1092,7 @@ RSpec.describe IsoDoc do
                   </locality>
                 </eref>
                 <semx element="eref" source="_">
-                  <fmt-xref type="inline" target="ISO712">ISO 712，  表1〜1</fmt-xref>
+                  <fmt-xref type="inline" target="ISO712">ISO 712，  表1～1</fmt-xref>
                 </semx>
               </p>
             </clause>

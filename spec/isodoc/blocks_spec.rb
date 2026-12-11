@@ -1,6 +1,42 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  it "preserves noindent paragraphs and unnumbered group headings" do
+    input = <<~XML
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections><clause id="clause"><title>Clause</title>
+          <p id="before" type="noindent">Before</p>
+          <floating-title id="group" depth="2" type="floating-title">Group heading</floating-title>
+          <p id="after">After</p>
+        </clause></sections>
+      </iso-standard>
+    XML
+    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    xml = Nokogiri::XML(output)
+    clause = xml.at("//xmlns:clause[@id='clause']")
+    expect(strip_guid(clause.at("./xmlns:p[@id='before']").to_xml))
+      .to be_xml_equivalent_to '<p id="before" type="noindent">Before</p>'
+    heading = clause.at("./xmlns:p[@id='group']")
+    expect(strip_guid(heading.to_xml)).to be_xml_equivalent_to <<~XML
+      <p id="group" depth="2" type="floating-title">
+        <semx element="floating-title" source="group">Group heading</semx>
+      </p>
+    XML
+    expect(clause.xpath("./xmlns:p").map { |p| p["id"] })
+      .to eq %w[before group after]
+    toc = xml.at("//xmlns:clause[@type='toc']")
+    expect(toc).not_to be_nil
+    expect(toc.xpath(".//*[@target='group']")).to be_empty
+    expect(toc.text).not_to include("Group heading")
+
+    [IsoDoc::WordConvert].each do |converter|
+      html = Nokogiri::HTML(converter.new({}).convert("test", output, true))
+      expect(html.at("//p[@id='before']")["class"]).to be_nil
+      expect(html.at("//p[@id='group']")["class"]).to eq "h2"
+    end
+  end
+
   it "processes examples" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">

@@ -1430,4 +1430,34 @@ RSpec.describe IsoDoc do
     table = Nokogiri::HTML5(out).at("table[@class = 'dl']").to_xml
     expect(strip_guid(table)).to be_xml_equivalent_to expected_table
   end
+
+  context "with boxed ordered lists" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <preface><foreword id="fwd" displayorder="1">
+            <ol id="outer" type="boxed" class="custom">
+              <li id="one"><p id="p1">One</p>
+                <ol id="inner" type="boxed">
+                  <li id="nested-one"><p id="p2">Nested one</p></li>
+                  <li id="nested-two"><p id="p3">Nested two</p></li>
+                </ol>
+              </li>
+              <li id="two"><p id="p4">Two</p></li>
+            </ol>
+          </foreword></preface>
+        </iso-standard>
+      XML
+    end
+
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new({}).convert("test", input, true)
+    end
+
+    it "wraps arabic labels in boxed spans and restarts nested numbering" do
+      xml = Nokogiri::XML(presentation).remove_namespaces!
+      expect(xml.xpath("//li/fmt-name/span[@class='fmt-label-boxed']/semx")
+        .map(&:text)).to eq(%w(1 1 2 2))
+    end
+  end
 end

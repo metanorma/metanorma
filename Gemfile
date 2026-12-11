@@ -13,11 +13,11 @@ gem "rake"
 gem "rspec", "~> 3.6"
 gem "rubocop", "~> 1"
 gem "rubocop-performance"
-gem "sassc-embedded", "~> 1"
+gem "rubocop-rake"
+gem "rubocop-rspec"
 gem "simplecov", "~> 0.15"
 gem "timecop", "~> 0.9"
 
 eval_gemfile("Gemfile.devel") rescue nil
 
 gemspec
-
