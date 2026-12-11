@@ -4,14 +4,16 @@ module Metanorma
   module Html
     module Drops
       class FormulaDrop < BlockElementDrop
-        attr_reader :stem_html, :where_html, :where_label, :number_html
+        attr_reader :stem_html, :where_html, :where_label, :where_label_html,
+                    :number_html
 
         def initialize(id: nil, stem_html: nil, where_html: nil, where_label: nil,
-                       number_html: nil, css_class: nil)
+                       where_label_html: nil, number_html: nil, css_class: nil)
           @id = id
           @stem_html = stem_html
           @where_html = where_html
           @where_label = where_label
+          @where_label_html = where_label_html
           @number_html = number_html
           @css_class = css_class
         end
@@ -47,6 +49,7 @@ module Metanorma
 
           needs_where_label = !formula.key.nil? || !formula.dl.nil? ||
             has_where_paragraph?(formula, renderer)
+          where_label_html = where_label_html(formula, renderer)
 
           name_el = renderer.safe_attr(formula,
                                        :fmt_name) || renderer.safe_attr(
@@ -61,6 +64,7 @@ module Metanorma
             stem_html: stem_html,
             where_html: where_html,
             where_label: needs_where_label,
+            where_label_html: where_label_html,
             number_html: number_html,
             css_class: "formula",
           )
@@ -68,6 +72,18 @@ module Metanorma
 
         class << self
           private
+
+          # Presentation XML writes the localized label ("where", in the
+          # document language) as the formula's keep-with-next paragraph.
+          def where_label_html(formula, renderer)
+            para = Array(formula.p).find do |candidate|
+              renderer.safe_attr(candidate, :keep_with_next)
+            end
+            return nil unless para
+
+            html = renderer.render_mixed_inline(para).to_s.strip
+            html.empty? ? nil : html
+          end
 
           def has_where_paragraph?(formula, renderer)
             Array(formula.p).any? do |para|

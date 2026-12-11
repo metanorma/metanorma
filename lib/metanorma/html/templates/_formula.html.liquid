@@ -3,6 +3,6 @@
 {{ block.stem_html }}
 {% if block.number_html %}<span class="formula-number">{{ block.number_html }}</span>{% endif %}
 </div>
-{% if block.where_label %}<p class="formula-where">where,</p>{% endif %}
+{% if block.where_label %}<p class="formula-where">{% if block.where_label_html %}{{ block.where_label_html }}{% else %}where,{% endif %}</p>{% endif %}
 {{ block.where_html }}
 </div>
