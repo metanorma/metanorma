@@ -13,10 +13,12 @@ module IsoDoc
     attr_accessor :labels
     attr_reader :lang, :script, :locale
 
-    def initialize(lang, script, locale: nil, i18nyaml: nil, i18nhash: nil)
+    def initialize(lang, script, locale: nil, i18nyaml: nil, i18nhash: nil,
+                   punctuation: nil)
       @lang = lang
       @script = script
       @locale = locale
+      @punctuation = punctuation
       @cal = calendar_data
       @cal_en = Rhoella.calendar_symbols("en")
       @c = HTMLEntities.new

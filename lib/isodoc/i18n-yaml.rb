@@ -7,9 +7,58 @@ module IsoDoc
 
     def load_yaml(lang, script, i18nyaml = nil, i18nhash = nil)
       ret = load_yaml1(lang, script)
+      ret = merge_punctuation(ret) if @punctuation
       i18nyaml and return postprocess(merge_yaml_files(ret, i18nyaml))
       i18nhash and return postprocess(ret.deep_merge(i18nhash))
       postprocess(ret)
+    end
+
+    # The punctuation binding (the DocumentStyle shape): rhoella resolves the
+    # written-language profile, and its marks overlay the pack bytes here —
+    # under the caller's i18nyaml/i18nhash, which merge after this, so the
+    # document always wins.
+    def merge_punctuation(labels)
+      data = Rhoella::Punctuation.profile(
+        @punctuation[:profile],
+        variant: @punctuation[:variant],
+        overrides: @punctuation[:overrides]
+      )
+      labels.deep_merge("punct" => punctuation_marks(data))
+    end
+
+    def punctuation_marks(data)
+      constructs = data["constructs"] || {}
+      marks = {}
+      if (sentence = constructs.dig("sentence", "marks"))
+        marks["period"] = sentence["declarative"]
+        marks["question-mark"] = sentence["interrogative"]
+        marks["exclamation-mark"] = sentence["exclamatory"]
+      end
+      marks["colon"] = constructs.dig("label", "colon")
+      # The CJK traditions write their reading comma at the clause boundary;
+      # a Latin profile's clause mark is the semicolon, so the gate follows
+      # the document script the pack was chosen by.
+      marks["comma"] = constructs.dig("pause", "clause") if CJK_SCRIPTS.include?(@script)
+      marks.update(level_marks(constructs.dig("quote", "levels"), "quote",
+                               "nested-quote", %w(nested quote_within_quote)))
+      marks.update(level_marks(constructs.dig("parenthetical", "levels"), "paren",
+                               "bracket"))
+      marks.compact
+    end
+
+    # The outer pair and, when the profile carries one, the inner pair; a
+    # level the profile lacks leaves its keys to the pack.
+    def level_marks(levels, outer_key, inner_key, inner_roles = [])
+      return {} unless levels.is_a?(Array) && levels.any?
+
+      outer = levels.find { |l| l["role"] == "default" } || levels.first
+      inner = inner_roles.empty? ? (levels - [outer]).first
+                             : levels.find { |l| inner_roles.include?(l["role"]) }
+      marks = { "open-#{outer_key}" => outer["open"],
+                "close-#{outer_key}" => outer["close"] }
+      inner and marks.update("open-#{inner_key}" => inner["open"],
+                             "close-#{inner_key}" => inner["close"])
+      marks
     end
 
     # i18nyaml entries are nominally paths, but callers sometimes pass
