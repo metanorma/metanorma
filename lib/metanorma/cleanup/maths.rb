@@ -91,13 +91,15 @@ module Metanorma
           # fragment whose flavor prefix is unbound at the root parses
           # into bare "mml:"-named elements; namespace-aware cleanup
           # cannot see them. Re-normalize over the serialized tree.
+          # The prefix strip matches element names only: attribute values
+          # may carry colons (MathML 4 intent markers, standoc#1495).
           xml.children = xml.children.to_xml
-            .gsub(/<[^: \r\n\t\/]+:/, "<").gsub(/<\/[^ \r\n\t:]+:/, "</")
+            .gsub(/<[A-Za-z_][-\w.]*:/, "<").gsub(/<\/[A-Za-z_][-\w.]*:/, "</")
             .gsub(/\s+xmlns:[^=]+="[^"]*"/, "")
         else
           xml.children = xml.text.gsub("&lt;", "<").gsub("&gt;", ">")
             .gsub("&quot;", '"').gsub("&apos;", "'").gsub("&amp;", "&")
-            .gsub(/<[^: \r\n\t\/]+:/, "<").gsub(/<\/[^ \r\n\t:]+:/, "</")
+            .gsub(/<[A-Za-z_][-\w.]*:/, "<").gsub(/<\/[A-Za-z_][-\w.]*:/, "</")
         end
       end
 
