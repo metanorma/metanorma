@@ -49,7 +49,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mn-requirements"
   spec.add_dependency "moxml", "~> 0.6.1"
   spec.add_dependency "nokogiri"
-  spec.add_dependency "plurimath"
+  spec.add_dependency "plurimath", ">= 0.11.13"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "relaton", "~> 3.1.30"
   spec.add_dependency "relaton-iev", "~> 2.0"

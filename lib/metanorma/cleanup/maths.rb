@@ -1,4 +1,5 @@
 require_relative "mathvariant"
+require "plurimath/mathml/uncertainty_marker"
 
 module Metanorma
   module Standoc
@@ -165,6 +166,7 @@ module Metanorma
       def mathml_mn_format(math)
         math["number-format"] or return
         math.xpath(".//m:mn", "m" => MATHML_NS).each do |m|
+          uncertainty_payload?(m) and next
           profile = mathml_mn_profile(m)
           attr = profile.each_with_object([]) do |(k, v), acc|
             v == "nil" and next
@@ -192,8 +194,19 @@ module Metanorma
           "#{m[1]}='#{@c.decode m[2]}'"
         end.join(",")
         stem.xpath(".//m:mn", "m" => MATHML_NS).each do |m|
+          uncertainty_payload?(m) and next
           attr.empty? or m["data-metanorma-numberformat"] = attr
         end
+      end
+
+      # An <mn> under the mrow that carries a measurement-uncertainty marker
+      # (plurimath#493): its digits are the statement — the GUM concise form's
+      # decimal-place alignment, validated on parse — so no number format is
+      # stamped on it; the presentation pass localises separators only
+      # (isodoc#1008).
+      def uncertainty_payload?(num)
+        mrow = num.at_xpath("ancestor::m:mrow[@intent][1]", "m" => MATHML_NS)
+        mrow && Plurimath::Mathml::UncertaintyMarker.marker?(mrow["intent"])
       end
 
       def mathml_stem_format_attr(stem)
