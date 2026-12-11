@@ -4,7 +4,7 @@ module Metanorma
   module Document
     module Components
       module Blocks
-        # Note block, modelled to consist only of paragraphs.
+        # Note block: paragraphs and the other blocks a note may carry.
         class NoteBlock < BasicBlockNoNotes
           attribute :content, "Metanorma::Document::Components::Paragraphs::ParagraphBlock",
                     collection: true
@@ -29,6 +29,19 @@ module Metanorma
 
           attribute :sourcecode,
                     "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock",
+                    collection: true
+
+          # Not in the NoteBody grammar, but present in real presentation
+          # XML (a UN figure "Source" note holding a literal block, which
+          # Asciidoctor emits as a figure) and rendered by the old HTML.
+          attribute :example,
+                    "Metanorma::Document::Components::AncillaryBlocks::ExampleBlock",
+                    collection: true
+          attribute :figure,
+                    "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
+                    collection: true
+          attribute :table,
+                    "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
 
           # Presentation XML wraps the note body in a semx slice
@@ -84,6 +97,9 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "quote", to: :quote
             map_element "sourcecode", to: :sourcecode
+            map_element "example", to: :example
+            map_element "figure", to: :figure
+            map_element "table", to: :table
             map_element "semx", to: :semx
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name

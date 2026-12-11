@@ -45,6 +45,14 @@ module Metanorma
           attribute :table,
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
+          attribute :requirement,
+                    "Metanorma::Document::Components::Blocks::RequirementModel",
+                    collection: true
+          attribute :recommendation,
+                    "Metanorma::Document::Components::Blocks::RecommendationModel",
+                    collection: true
+          attribute :permission,
+                    "Metanorma::Document::Components::Blocks::PermissionModel", collection: true
           # A warning or caution inside a list step.
           attribute :admonition,
                     "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
@@ -87,6 +95,9 @@ module Metanorma
             map_element "ul", to: :unordered_lists
             map_element "ol", to: :ordered_lists
             map_element "fmt-name", to: :fmt_name
+            map_element "requirement", to: :requirement
+            map_element "recommendation", to: :recommendation
+            map_element "permission", to: :permission
             map_element "semx", to: :semx
           end
 

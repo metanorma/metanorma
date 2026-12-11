@@ -16,6 +16,7 @@ module Metanorma
           figure: :render_figure,
           quote: :render_quote,
           formula: :render_formula,
+          notes: :render_note,
           requirement: :render_nested_requirement,
           recommendation: :render_nested_requirement,
           permission: :render_nested_requirement,
@@ -25,6 +26,8 @@ module Metanorma
           paragraphs: :render_paragraph,
         }.freeze
 
+        # Every block the note model reads; a block missing here is parsed
+        # and then silently dropped from the page.
         NOTE_CHILDREN = {
           paragraphs: :render_paragraph,
           semx: :render_note_semx_content,
@@ -32,6 +35,11 @@ module Metanorma
           ol: :render_ordered_list,
           dl: :render_definition_list,
           quote: :render_quote,
+          formula: :render_formula,
+          sourcecode: :render_sourcecode,
+          table: :render_table,
+          figure: :render_figure,
+          example: :render_example,
         }.freeze
 
         # Admonitions carry the full block range (BSI commentary lists,
