@@ -6,6 +6,11 @@ module Metanorma
       module AncillaryBlocks
         # Block containing an example illustrating a claim made in the main flow of text.
         class ExampleBlock < Metanorma::Document::Components::Blocks::BasicBlockNoNotes
+          # The semantic block anchor ([[example-a-1]]): xref targets
+          # address the example by it, so the STS derivation emits it as
+          # the target's id.
+          attribute :anchor, :string
+
           # The caption of the block.
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement,
                     collection: true
