@@ -167,6 +167,10 @@ module Metanorma
                     Metanorma::Document::Components::Inline::FmtStemElement, collection: true
           attribute :fmt_fn_label,
                     Metanorma::Document::Components::Inline::FmtFnLabelElement, collection: true
+          # Footnote bodies some flavors (JIS) place in a tfoot cell.
+          attribute :fmt_footnote_container,
+                    Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
+                    collection: true
           attribute :semx, Metanorma::Document::Components::Inline::SemxElement,
                     collection: true
           attribute :span, Metanorma::Document::Components::Inline::SpanElement,
@@ -194,6 +198,7 @@ module Metanorma
           xml do
             mixed_content
             TableCellXmlMapping.apply(self)
+            map_element "fmt-footnote-container", to: :fmt_footnote_container
           end
         end
       end

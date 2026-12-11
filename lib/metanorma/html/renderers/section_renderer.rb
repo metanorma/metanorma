@@ -139,8 +139,10 @@ module Metanorma
                 parts << (coordinator.render(cl, level: 1) || "")
               end
             else
-              value = safe_attr(preface, section_name.to_sym)
-              parts << (coordinator.render(value) || "") if value
+              # Collections (sibling forewords in tastes) render each one.
+              Array(safe_attr(preface, section_name.to_sym)).each do |value|
+                parts << (coordinator.render(value) || "")
+              end
             end
           end
           parts.join

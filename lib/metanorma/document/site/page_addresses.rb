@@ -18,7 +18,8 @@ module Metanorma
         FILE_EXTENSION = ".html"
 
         def initialize(graph)
-          @paths = {}
+          # By identity: hashing a node hashes its model's whole subtree.
+          @paths = {}.compare_by_identity
           graph.roots.each do |root|
             @paths[root] = "/#{segment(root.document_key)}"
             assign(root)

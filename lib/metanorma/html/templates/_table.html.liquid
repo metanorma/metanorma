@@ -1,6 +1,7 @@
 <div class="table-scroll-wrapper">
   {% if caption %}<div class="table-caption">{{ caption }}</div>{% endif %}
 <table{{ attrs }}>
+  {% if summary %}<caption class="table-summary">{{ summary }}</caption>{% endif %}
   {% if colgroup_html %}{{ colgroup_html }}{% endif %}
   {% if thead_html %}{{ thead_html }}{% endif %}
   {{ tbody_html }}

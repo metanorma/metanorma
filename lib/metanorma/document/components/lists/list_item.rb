@@ -46,9 +46,16 @@ module Metanorma
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
           attribute :fmt_source,
-                    "Metanorma::Document::Components::Inline::FmtSourceElement",
+                    "Metanorma::Document::Components::Inline::FmtSourceElement", collection: true
+          # A warning or caution inside a list step.
+          attribute :admonition,
+                    "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
                     collection: true
           attribute :fmt_name, "Metanorma::Document::Components::Inline::FmtNameElement"
+          # Presented inline content directly in the item, as in the index
+          # entries isodoc writes ("term, <semx><fmt-xref>3.1</fmt-xref></semx>").
+          attribute :semx, "Metanorma::Document::Components::Inline::SemxElement",
+                    collection: true
           attribute :checkedcheckbox, :string
           attribute :uncheckedcheckbox, :string
           attribute :label, :string
@@ -78,10 +85,12 @@ module Metanorma
             map_element "termnote", to: :note
             map_element "quote", to: :quote
             map_element "table", to: :table
+            map_element "admonition", to: :admonition
             map_element "ul", to: :unordered_lists
             map_element "ol", to: :ordered_lists
             map_element "fmt-name", to: :fmt_name
             map_element "fmt-source", to: :fmt_source
+            map_element "semx", to: :semx
           end
 
           json do
