@@ -17,13 +17,18 @@ RSpec.describe IsoDoc do
       XML
     end
 
-    let(:doc) do
-      output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
-      Nokogiri::XML(output).remove_namespaces!
     end
+    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
     let(:block) { doc.at("//table[@id='bilingual']") }
     let(:captions) { block.xpath("./fmt-name") }
+
+    let(:word_caption) do
+      word = IsoDoc::WordConvert.new({}).convert("test", presentation, true)
+      Nokogiri::HTML5(word).at_css("p.TableTitle")
+    end
 
     it "puts the document language first" do
       expect(captions.map { |n| n["language"] }).to eq %w(zh en)
@@ -32,6 +37,13 @@ RSpec.describe IsoDoc do
     it "labels both captions with the same number" do
       expect(captions.map(&:text)).to eq ["表1\u00a0— 数据",
                                           "Table 1\u00a0— Data"]
+    end
+
+    it "renders consecutive caption paragraphs in Word" do
+      line = word_caption.next_element
+      expect([word_caption.text, line.text, line["class"], line["lang"]])
+        .to match [a_string_including("数据"),
+                   a_string_including("Data"), "TableTitle", "en"]
     end
 
     it "retains the autonum" do

@@ -195,6 +195,12 @@ module IsoDoc
               style: "text-align:center;" do |p|
           name.children.each { |n| parse(n, p) }
         end
+        secondary_caption_names(name).each do |caption|
+          div.p class: "FigureTitle", style: "text-align:center;",
+                lang: caption["language"] do |p|
+            children_parse(caption, p)
+          end
+        end
       end
     end
   end
