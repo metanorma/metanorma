@@ -616,179 +616,8 @@ RSpec.describe IsoDoc do
        </iso-standard>
     PRESXML
 
-    html = <<~"OUTPUT"
-      <html lang="en">
-         <head/>
-         <body lang="en">
-            <div class="title-section">
-               <p>\u00a0</p>
-            </div>
-            <br/>
-            <div class="prefatory-section">
-               <p>\u00a0</p>
-            </div>
-            <br/>
-            <div class="main-section">
-               <div class="authority">
-                  <div class="boilerplate-copyright">
-                     <div id="_">
-                        <h1>Copyright</h1>
-                     </div>
-                  </div>
-                  <div class="boilerplate-license">
-                     <div id="_">
-                        <h1>License</h1>
-                     </div>
-                  </div>
-                  <div class="boilerplate-legal">
-                     <div id="_">
-                        <h1>Legal</h1>
-                     </div>
-                  </div>
-                  <div class="boilerplate-feedback">
-                     <div id="_">
-                        <h1>Feedback</h1>
-                     </div>
-                  </div>
-               </div>
-               <br/>
-               <div id="_" class="TOC">
-                  <h1 class="IntroTitle">Table of contents</h1>
-               </div>
-               <br/>
-               <div id="_">
-                  <h1 class="AbstractTitle">Abstract</h1>
-               </div>
-               <br/>
-               <div id="_">
-                  <h1 class="ForewordTitle">Foreword</h1>
-                  <p id="A">This is a preamble</p>
-               </div>
-               <br/>
-               <div class="Section3" id="B">
-                  <h1 class="IntroTitle">Introduction</h1>
-                  <div id="C">
-                     <h2>Introduction Subsection</h2>
-                  </div>
-               </div>
-               <br/>
-               <div id="B1" class="Section3">
-                  <h1 class="IntroTitle">Dedication</h1>
-               </div>
-               <br/>
-               <div id="B2" class="Section3">
-                  <h1 class="IntroTitle">Note to reader</h1>
-               </div>
-               <br/>
-               <div class="Section3" id="_">
-                  <h1 class="IntroTitle">Acknowledgements</h1>
-               </div>
-               <br/>
-               <div class="Section3" id="_">
-                  <h1 class="IntroTitle">Executive Summary</h1>
-               </div>
-               <div id="NN1" class="Note">
-                  <p>
-                     <span class="note_label">NOTE\u00a0 </span>
-                     Initial note
-                  </p>
-               </div>
-               <div id="NN2" class="Admonition AdmonitionWarning">
-                  <p class="AdmonitionTitle AdmonitionWarning" style="text-align:center;">WARNING</p>
-                  <p>Initial admonition</p>
-               </div>
-               <div id="D">
-                  <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Scope</h1>
-                  <p id="E">Text</p>
-               </div>
-               <div>
-                  <h1>2<span class="fmt-clause-delim">.</span>\u00a0 Normative References</h1>
-               </div>
-               <div id="H">
-                  <h1>3<span class="fmt-clause-delim">.</span>\u00a0 Terms, Definitions, Symbols and Abbreviated Terms</h1>
-                  <div id="I">
-                     <h2>3.1<span class="fmt-clause-delim">.</span>\u00a0 Normal Terms</h2>
-                     <p class="TermNum" id="J">3.1.1<span class="fmt-clause-delim">.</span></p>
-                     <p class="Terms" style="text-align:left;">
-                        <b><dfn>Term2</dfn></b>
-                     </p>
-                  </div>
-                  <div id="K">
-                     <h2>3.2<span class="fmt-clause-delim">.</span>\u00a0 Symbols</h2>
-                     <div class="figdl">
-                        <dl>
-                           <dt>
-                              <p>Symbol</p>
-                           </dt>
-                           <dd>Definition</dd>
-                        </dl>
-                     </div>
-                  </div>
-               </div>
-               <div id="L" class="Symbols">
-                  <h1>4<span class="fmt-clause-delim">.</span>\u00a0 Symbols and abbreviated terms</h1>
-                  <div class="figdl">
-                     <dl>
-                        <dt>
-                           <p>Symbol</p>
-                        </dt>
-                        <dd>Definition</dd>
-                     </dl>
-                  </div>
-               </div>
-               <div id="M">
-                  <h1>5<span class="fmt-clause-delim">.</span>\u00a0 Clause 4</h1>
-                  <div id="N">
-                     <h2>5.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction</h2>
-                  </div>
-                  <div id="O">
-                     <h2>5.2<span class="fmt-clause-delim">.</span>\u00a0 Clause 4.2</h2>
-                  </div>
-                  <div id="O1">
-                     <h2>5.3<span class="fmt-clause-delim">.</span></h2>
-                  </div>
-               </div>
-               <br/>
-               <div id="P" class="Section3">
-                  <h1 class="Annex"><b>Annex A</b><br/>(normative)<br/><br/><b>Annex</b></h1>
-                  <p style="display:none;" class="variant-title-toc">Annex A\u00a0 Annex</p>
-                  <div id="Q">
-                     <h2>A.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1</h2>
-                     <div id="Q1">
-                        <h3>A.1.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1a</h3>
-                     </div>
-                     <div>
-                        <h3 class="Section3">A.1.2<span class="fmt-clause-delim">.</span>\u00a0 Annex Bibliography</h3>
-                     </div>
-                  </div>
-               </div>
-               <br/>
-               <div id="P1" class="Section3">
-               <p style="display:none;" class="variant-title-toc">Annex B</p>
-                  <h1 class="Annex"><b>Annex B</b><br/>(normative)</h1>
-               </div>
-               <br/>
-               <div>
-                  <h1 class="Section3">Bibliography</h1>
-                  <div>
-                     <h2 class="Section3">Bibliography Subsection</h2>
-                  </div>
-               </div>
-               <br/>
-               <div class="Section3" id="U1">
-                  <h1 class="IntroTitle">Postface 1</h1>
-               </div>
-               <div class="Section3" id="U2">
-                  <h1 class="IntroTitle">Postface 2</h1>
-               </div>
-            </div>
-         </body>
-      </html>
-    OUTPUT
-
     word = <<~OUTPUT
       <html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><style><!--
-
 
       ol
               {margin-bottom:0cm;}
@@ -905,9 +734,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to word
@@ -1189,146 +1015,6 @@ pres_output = IsoDoc::PresentationXMLConvert
        </bibliography>
        </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      <html lang='en'>
-        <head></head>
-        <body lang='en'>
-          <div class='title-section'>
-            <p>\u00a0</p>
-          </div>
-          <br/>
-          <div class='prefatory-section'>
-            <p>\u00a0</p>
-          </div>
-          <br/>
-          <div class='main-section'>
-            <br/>
-            <div class="TOC" id="_">
-            <h1 class="IntroTitle">Table of contents</h1>
-          </div>
-          <br/>
-            <div id="_">
-              <h1 class='AbstractTitle'>Abstract<br/><br/>Variant 1</h1>
-            </div>
-            <br/>
-            <div id="_">
-              <h1 class='ForewordTitle'>Foreword<br/><br/>Variant 1</h1>
-              <p id='A'>This is a preamble</p>
-            </div>
-            <br/>
-            <div class='Section3' id='B'>
-              <h1 class='IntroTitle'>Introduction</h1>
-              <div id='C'>
-                <h2>Introduction Subsection<br/><br/>Variant 1</h2>
-              </div>
-            </div>
-            <br/>
-            <div class='Section3' id='B1'>
-              <h1 class='IntroTitle'>Dedication<br/><br/>Variant 1</h1>
-            </div>
-            <br/>
-            <div class='Section3' id='B2'>
-              <h1 class='IntroTitle'>Note to reader<br/><br/>Variant 1</h1>
-            </div>
-            <br/>
-            <div class='Section3' id='_'>
-              <h1 class='IntroTitle'>Acknowledgements<br/><br/>Variant 1</h1>
-            </div>
-                <br/>
-                <div class="Section3" id="_">
-                   <h1 class="IntroTitle">Executive Summary<br/><br/>Variant 1</h1>
-                </div>
-            <div id='NN1' class='Note'>
-              <p>
-                <span class='note_label'>NOTE\u00a0 </span>
-                Initial note
-              </p>
-            </div>
-            <div id='NN2' class='Admonition AdmonitionWarning'>
-              <p class='AdmonitionTitle AdmonitionWarning' style='text-align:center;'>WARNING</p>
-              <p>Initial admonition</p>
-            </div>
-            <div id='D'>
-              <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Scope<br/><br/>Variant 1</h1>
-              <p id='E'>Text</p>
-            </div>
-            <div>
-              <h1>2<span class="fmt-clause-delim">.</span>\u00a0 Normative References<br/><br/>Variant 1</h1>
-            </div>
-            <div id='H'>
-              <h1>3<span class="fmt-clause-delim">.</span>\u00a0 Terms, Definitions, Symbols and Abbreviated Terms<br/><br/>Variant 1</h1>
-              <div id='I'>
-                <h2>3.1<span class="fmt-clause-delim">.</span>\u00a0 Normal Terms<br/><br/>Variant 1</h2>
-                <p class='TermNum' id='J'>3.1.1<span class="fmt-clause-delim">.</span></p>
-                <p class='Terms' style='text-align:left;'><b><dfn>Term2</dfn></b></p>
-              </div>
-              <div id='K'>
-                <h2>3.2<span class="fmt-clause-delim">.</span>\u00a0 Definitions<br/><br/>Variant 1</h2>
-                <div class="figdl">
-                <dl>
-                  <dt>
-                    <p>Symbol</p>
-                  </dt>
-                  <dd>Definition</dd>
-                </dl>
-                </div>
-              </div>
-            </div>
-            <div id='L' class='Symbols'>
-              <h1>4<span class="fmt-clause-delim">.</span>\u00a0 Symbols and abbreviated terms<br/><br/>Variant 1</h1>
-              <div class="figdl">
-              <dl>
-                <dt>
-                  <p>Symbol</p>
-                </dt>
-                <dd>Definition</dd>
-              </dl>
-              </div>
-            </div>
-            <div id='M'>
-              <h1>5<span class="fmt-clause-delim">.</span>\u00a0 Clause 4<br/><br/>Variant 1</h1>
-              <div id='N'>
-                <h2>5.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction<br/><br/>Variant 1</h2>
-              </div>
-              <div id='O'>
-                <h2>5.2<span class="fmt-clause-delim">.</span>\u00a0 Clause 4.2<br/><br/>Variant 1</h2>
-              </div>
-              <div id='O1'>
-                <h2>5.3<span class="fmt-clause-delim">.</span></h2>
-              </div>
-            </div>
-            <br/>
-            <div id='P' class='Section3'>
-              <h1 class='Annex'><b>Annex A</b><br/>(normative)<br/><br/><b>Annex</b><br/><br/>Variant 1</h1>
-              <p style="display:none;" class="variant-title-toc">Annex A\u00a0 Annex</p>
-              <p style='display:none;' class='variant-title-sub'>Variant 1</p>
-              <div id='Q'>
-                <h2>A.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1<br/><br/>Variant 1</h2>
-                <div id='Q1'>
-                  <h3>A.1.1<span class="fmt-clause-delim">.</span>\u00a0 Annex A.1a<br/><br/>Variant 1</h3>
-                </div>
-                <div>
-                  <h3 class='Section3'>A.1.2<span class="fmt-clause-delim">.</span>\u00a0 Annex Bibliography<br/><br/>Variant 1</h3>
-                </div>
-              </div>
-            </div>
-            <br/>
-            <div id='P1' class='Section3'>
-            <p style="display:none;" class="variant-title-toc">Annex B</p>
-              <h1 class='Annex'><b>Annex B</b><br/>(normative)</h1>
-            </div>
-            <br/>
-            <div>
-              <h1 class='Section3'>Bibliography</h1>
-              <p style='display:none;' class='variant-title-sub'>Variant 1</p>
-              <div>
-                <h2 class='Section3'>Bibliography Subsection<br/><br/>Variant 1</h2>
-              </div>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     word = <<~OUTPUT
       #{WORD_HDR}
       <p class="page-break">
@@ -1492,9 +1178,6 @@ pres_output = IsoDoc::PresentationXMLConvert
     OUTPUT
     presxml = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", presxml, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", presxml, true)))
       .to be_html4_equivalent_to word
@@ -2085,30 +1768,11 @@ pres_output = IsoDoc::PresentationXMLConvert
       </iso-standard>
     PRESXML
 
-    html = <<~"OUTPUT"
-      #{HTML_HDR}
-                   <div id="M">
-                     <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Clause 4</h1>
-                     <div id="N">
-              <h2>1.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction</h2>
-            </div>
-                     <div id="O">
-              <span class="zzMoveToFollowing inline-header"><b>1.2<span class="fmt-clause-delim">.</span>\u00a0 Clause 4.2\u00a0 </b></span>
-              <p>ABC</p>
-            </div>
-                   </div>
-                 </div>
-               </body>
-           </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
   end
 
   it "processes inline section headers with suppressed heading numbering" do

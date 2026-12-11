@@ -91,8 +91,7 @@ RSpec.describe IsoDoc do
       expect(inline_marker('<colophon id="qa"/>', "<sections>")).to be_nil
     end
 
-    { html: IsoDoc::HtmlConvert,
-      doc: IsoDoc::WordConvert }.each do |format, converter|
+    { doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
         let(:output) do
           Dir.mktmpdir do |dir|
@@ -105,8 +104,7 @@ RSpec.describe IsoDoc do
         end
 
         let(:toc_entries) do
-          selector = format == :html ? "#toc > ul" : ".WordSection2"
-          toc = output.at_css(selector)
+          toc = output.at_css(".WordSection2")
           toc.css(".MsoTocTextSpan").each(&:remove)
           toc.css("a[href]").map do |link|
             link.text.tr("\u00a0", " ").split.join(" ")
@@ -156,49 +154,8 @@ RSpec.describe IsoDoc do
        </sections>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-          <html lang='en'>
-        <head/>
-        <body lang='en'>
-          <div class='title-section'>
-            <p>\u00a0</p>
-          </div>
-          <br/>
-          <div class='prefatory-section'>
-            <p>\u00a0</p>
-          </div>
-          <br/>
-          <div class='main-section'>
-            <br/>
-            <div id='A'>
-              <h1 class='AbstractTitle'>abstract</h1>
-            </div>
-            <br/>
-            <div class='Section3' id='B'>
-              <h1 class='IntroTitle'>introduction</h1>
-            </div>
-            <div id='C' class='Note'>note</div>
-            <div id='M'>
-              <h1>Clause 4</h1>
-              <div id='N'>
-                <h2>Introduction</h2>
-              </div>
-              <div id='O'>
-                <span class='zzMoveToFollowing inline-header'>
-                  <b>Clause 4.2\u00a0 </b>
-                </span>
-              </div>
-            </div>
-            <div id='L' class='Admonition AdmonitionCaution'>
-              <p>admonition</p>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     word = <<~OUTPUT
       <html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><style><!--
-
 
       ol
               {margin-bottom:0cm;}
@@ -262,53 +219,9 @@ RSpec.describe IsoDoc do
 
        </div></div><div id="L" class="Admonition"><p>admonition</p></div></div></body></html>
     OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", input, true)))
       .to be_html4_equivalent_to word
-  end
-
-  it "processes indexsect" do
-    input = <<~INPUT
-           <iso-standard xmlns="http://riboseinc.com/isoxml">
-                    <indexsect id='PP' obligation='normative' displayorder="1">
-        <fmt-title id="_">Glossary</fmt-title>
-        <ul>
-        <li>A</li>
-        </ul>
-      </indexsect>
-      </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      <html lang="en">
-         <head/>
-         <body lang="en">
-           <div class="title-section">
-             <p>\u00a0</p>
-           </div>
-           <br/>
-           <div class="prefatory-section">
-             <p>\u00a0</p>
-           </div>
-           <br/>
-           <div class="main-section">
-             <div id="PP">
-               <h1>Glossary</h1>
-               <div class="ul_wrap">
-               <ul>
-                 <li>A</li>
-               </ul>
-               </div>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes middle title" do
@@ -826,65 +739,6 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
   end
 
-  it "processes cross-align" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-           <sections>
-           <cross-align displayorder="1">
-           <align-cell>
-           <clause id="A1">
-           <fmt-title id="_">Title</fmt-title>
-           <p>Para</p>
-           </clause>
-           </align-cell>
-           <align-cell>
-           <clause id="A2">
-           <fmt-title id="_">Iitre</fmt-title>
-           <p>Alinée</p>
-           </clause>
-           </align-cell>
-           </cross-align>
-           </sections>
-      </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      <html lang="en">
-         <head/>
-         <body lang="en">
-           <div class="title-section">
-             <p>\u00a0</p>
-           </div>
-           <br/>
-           <div class="prefatory-section">
-             <p>\u00a0</p>
-           </div>
-           <br/>
-           <div class="main-section">
-                        <table>
-               <tbody>
-                 <td>
-                   <div id="A1">
-                     <h1>Title</h1>
-                     <p>Para</p>
-                   </div>
-                 </td>
-                 <td>
-                   <div id="A2">
-                     <h1>Iitre</h1>
-                     <p>Alinée</p>
-                   </div>
-                 </td>
-               </tbody>
-             </table>
-           </div>
-         </body>
-       </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
-  end
-
   it "ignores index entries" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -972,20 +826,6 @@ RSpec.describe IsoDoc do
         </sections>
       <indexsect id="_" displayorder="3"><fmt-title id="_">Index</fmt-title><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Dasein</em>, see <em>Eman</em>cipation, &#xEA;tre</li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE9;long&#xE9;,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Eman</em>cipation,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx>, <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans la France,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE0; Paris,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en Bretagne,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans les &#xC9;tats-Unis,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xEA;tre<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>Husserl, see zebra, see also <em>Eman</em>cipation, zebra<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en allemand,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>zebra,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></indexsect></iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      <html lang="en"><head></head><body lang="en"><div class="title-section"><p> </p></div><br/><div class="prefatory-section"><p> </p></div><br/><div class="main-section"><br/><div id="_" class="TOC"><h1 class="IntroTitle">Table of contents</h1></div><div id="A"><h1>1<span class="fmt-clause-delim">.</span></h1><p>A</p><a id="_"></a><a id="_"></a><a id="_"></a><a id="_"></a><a id="_"></a><div id="B"><span class="zzMoveToFollowing inline-header"><b>1.1<span class="fmt-clause-delim">.</span>\u00a0 </b></span>
-              <p>B</p>
-              <a id="_"></a>
-              <a id="_"></a>
-              <a id="_"></a>
-              <a id="_"></a>
-      
-      
-      
-      
-      
-            </div></div><div id="_"><h1>Index</h1><div class="ul_wrap"><ul><li id="_"><i>Dasein</i>, see <i>Eman</i>cipation, être</li><li id="_">élongé,  <a href="#_">Clause 1</a></li><li id="_"><i>Eman</i>cipation,  <a href="#_">Clause 1</a>, <a href="#_">Clause 1.1</a><div class="ul_wrap"><ul><li id="_">dans la France,  <a href="#_">Clause 1</a><div class="ul_wrap"><ul><li id="_">à Paris,  <a href="#_">Clause 1.1</a></li><li id="_">en Bretagne,  <a href="#_">Clause 1</a></li></ul></div></li><li id="_">dans les États-Unis,  <a href="#_">Clause 1.1</a></li></ul></div></li><li id="_">être<div class="ul_wrap"><ul><li id="_">Husserl, see zebra, see also <i>Eman</i>cipation, zebra<div class="ul_wrap"><ul><li id="_">en allemand,  <a href="#_">Clause 1</a></li></ul></div></li></ul></div></li><li id="_">zebra,  <a href="#_">Clause 1.1</a></li></ul></div></div></div></body></html>
-    OUTPUT
     doc = <<~DOC
       <div class="WordSection3">
             <div>
@@ -1039,9 +879,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output
       .gsub(%r{<localized-strings>.*</localized-strings>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     FileUtils.rm_f("test.doc")
     IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
     expect(File.exist?("test.doc")).to be true

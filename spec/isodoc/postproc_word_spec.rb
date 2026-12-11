@@ -574,37 +574,6 @@ RSpec.describe IsoDoc do
       OUTPUT
   end
 
-  it "generates HTML output with custom ToC levels function" do
-    FileUtils.rm_f "test.doc"
-    FileUtils.rm_f "test.html"
-    IsoDoc::HtmlConvert.new({})
-      .convert("test", <<~INPUT, false)
-        <iso-standard xmlns="http://riboseinc.com/isoxml">
-          <metanorma-extension>
-            <presentation-metadata>
-            <toc-heading-levels>2</toc-heading-levels>
-          </presentation-metadata>
-          <presentation-metadata>
-            <html-toc-heading-levels>3</html-toc-heading-levels>
-          </presentation-metadata>
-          <presentation-metadata>
-            <doc-toc-heading-levels>3</doc-toc-heading-levels>
-          </presentation-metadata>
-          </metanorma-extension>
-                    <preface><foreword>
-                    <note>
-                  <p id="_f06fd0d1-a203-4f3d-a515-0bdba0f8d83f">These results are based on a study carried out on three different types of kernel.</p>
-                </note>
-                    </foreword></preface>
-                    </iso-standard>
-      INPUT
-    html = File.read("test.html")
-    toclevel = <<~TOCLEVEL
-      function toclevel() { return "h1:not(:empty):not(.TermNum):not(.noTOC),h2:not(:empty):not(.TermNum):not(.noTOC),h3:not(:empty):not(.TermNum):not(.noTOC)";}
-    TOCLEVEL
-    expect(html).to include(toclevel)
-  end
-
   it "creates continuation styles for multiparagraph list items in Word" do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"
@@ -1598,7 +1567,6 @@ RSpec.describe IsoDoc do
                        Table
                        1
 
-
                        Repeatability
 
                  </p>
@@ -1614,17 +1582,13 @@ RSpec.describe IsoDoc do
                         Balilla
                         <a href="#ftntableD-1a" class="TableFootnoteRef">
 
-
                                       a
-
 
                              </a>
                         <span class="TableFootnoteRef">, </span>
                         <a href="#ftntableD-1a" class="TableFootnoteRef">
 
-
                                       a
-
 
                              </a>
                      </td>

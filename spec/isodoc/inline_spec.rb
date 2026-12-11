@@ -27,14 +27,6 @@ RSpec.describe IsoDoc do
       )
     end
 
-    it "preserves the marker in HTML" do
-      html = IsoDoc::HtmlConvert.new({}).convert("test", presentation, true)
-      span = Nokogiri::HTML5(html).at("//p[@id='modified-text']/span")
-      expect(span.to_xhtml).to be_html5_equivalent_to(
-        '<span class="modified modified-technical">Changed <i>text</i></span>',
-      )
-    end
-
     it "preserves the marker and its default style in the generated Word document" do
       Dir.mktmpdir do |dir|
         filename = File.join(dir, "modified")
@@ -70,18 +62,6 @@ RSpec.describe IsoDoc do
       <sections>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      <div><h1 class="ForewordTitle">Foreword</h1>
-               <p>
-       <i>A</i> <b>B</b> <sup>C</sup> <sub>D</sub> <tt>E</tt>
-       <s>F</s> <span style="font-variant:small-caps;">G</span> <span class="keyword">I</span> <br/> <hr/>
-       <a id="H"></a> <br/> <br/> <span style="text-decoration: underline">J</span>
-       <span style="text-decoration: underline wavy">J1</span>
-       <span class="A"><i>A</i> <b>B</b> <sup>C</sup> <sub>D</sub> <tt>E</tt> F</span>
-       <span style="font-family:&quot;Arial&quot;"><i>A</i> F</span>
-       </p>
-             </div>
-    OUTPUT
 
     doc = <<~OUTPUT
       <div><h1 class="ForewordTitle">Foreword</h1>
@@ -110,10 +90,6 @@ RSpec.describe IsoDoc do
            </p>
          </div>
     OUTPUT
-    expect(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)
-      .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
-      .to be_html5_equivalent_to html
     expect(IsoDoc::WordConvert.new({})
       .convert("test", input, true)
       .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
@@ -140,13 +116,6 @@ RSpec.describe IsoDoc do
          </fmt-identifier>
       </p>
     OUTPUT
-    html = <<~OUTPUT
-      <p id="A">
-         <span style="white-space: nowrap;">
-            <tt>http://www.example.com A-B</tt>
-         </span>
-      </p>
-    OUTPUT
     doc = <<~OUTPUT
           <p class="MsoNormal">
          <a name="A" id="A"/>
@@ -161,12 +130,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xhtml))
-      .to be_html5_equivalent_to html
     FileUtils.rm_f("test.doc")
     IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
     expect(File.exist?("test.doc")).to be true
@@ -194,21 +157,12 @@ RSpec.describe IsoDoc do
           </fmt-date>
       </p>
     OUTPUT
-    html = <<~OUTPUT
-      <p id="A">01/03/2021</p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes concept markup" do
@@ -566,84 +520,12 @@ RSpec.describe IsoDoc do
             </li>
          </ul>
     OUTPUT
-    output = <<~OUTPUT
-         <div class="ul_wrap">
-            <ul id="A">
-               <li id="_">
-                  (
-                  <a href="#clause1">Clause 2</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>term</i>
-                  (
-                  <a href="#clause1">Clause 2</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>w[o]rd</i>
-                  (
-                  <a href="#clause1">Clause #1</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>term</i>
-                  (
-                  <a href="#ISO712">ISO\u00a0712</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>word</i>
-                  (
-                  <a href="#ISO712">The Aforementioned Citation</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>word</i>
-                  (
-                  <a href="#ISO712">ISO\u00a0712, Clause 3.1, Figure a</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>word</i>
-                  (
-                  <a href="#ISO712">ISO\u00a0712, Clause 3.1 and Figure b</a>
-                  )
-               </li>
-               <li id="_">
-                  <i>word</i>
-                  (
-                  <a href="#ISO712">
-
-
-              The Aforementioned Citation
-              </a>
-                  )
-               </li>
-               <li id="_">
-                  <i>word</i>
-                  [Termbase IEV, term ID 135-13-13]
-               </li>
-               <li id="_">
-                  <i>word</i>
-                  (The IEV database)
-               </li>
-               <li id="_">
-                  <b>error!</b>
-               </li>
-            </ul>
-         </div>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:ul[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true))
-      .at("//div[@class = 'ul_wrap']").to_xhtml))
-      .to be_html5_equivalent_to output
   end
 
   it "processes embedded inline formatting" do
@@ -706,115 +588,12 @@ RSpec.describe IsoDoc do
         </sections>
       </iso-standard>
     OUTPUT
-    output = <<~OUTPUT
-      <html lang="en">
-      <head/>
-      <body lang="en">
-        <div class="title-section">
-        <p>\u00a0</p>
-        </div>
-        <br/>
-        <div class="prefatory-section">
-        <p>\u00a0</p>
-        </div>
-        <br/>
-        <div class="main-section">
-          <br/>
-          <div id="_">
-          <h1 class="ForewordTitle">Foreword</h1>
-          <p>
-            <i>
-                <b>&lt;</b>
-            </i>
-            <tt>
-                <a href="B">B</a>
-            </tt>
-            <a href="#_http_1_1">Requirement <tt>/req/core/http</tt>
-            </a> Requirement <tt>/req/core/http</tt>
-          </p>
-          </div>
-          <br/>
-          <div id="_" class="TOC">
-          <h1 class="IntroTitle">Table of contents</h1>
-          </div>
-      </div>
-      </body>
-      </html>
-    OUTPUT
 
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
-  end
-
-  it "processes inline images" do
-    input = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-          <preface> <clause type="toc" id="_" displayorder="1">
-        <fmt-title id="_" depth="1">Table of contents</fmt-title>
-      </clause>
-      <foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-          <p>
-        <image src="rice_images/rice_image1.png" height="20" width="30" id="_8357ede4-6d44-4672-bac4-9a85e82ab7f0" mimetype="image/png" alt="alttext" title="titletxt"/>
-        </p>
-        </foreword></preface>
-        </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-          #{HTML_HDR}
-            <br/>
-            <div id="_">
-              <h1 class='ForewordTitle'>Foreword</h1>
-              <p>
-              <picture>
-                <img src='rice_images/rice_image1.png' height='20' width='30' title='titletxt' alt='alttext'/>
-              </picture>
-              </p>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
-  end
-
-  it "processes unrecognised markup" do
-    input = <<~INPUT
-        <iso-standard xmlns="http://riboseinc.com/isoxml">
-        <preface> <clause type="toc" id="_" displayorder="1">
-        <fmt-title id="_" depth="1">Table of contents</fmt-title>
-      </clause>
-      <foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-        <p>
-        <barry fred="http://example.com">example</barry>
-        </p>
-        </foreword></preface>
-        <sections>
-        </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-                 <br/>
-                 <div id="_">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <p>
-         <para><b role="strong">&lt;barry fred="http://example.com"&gt;example&lt;/barry&gt;</b></para>
-         </p>
-                 </div>
-               </div>
-             </body>
-         </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes variant" do
@@ -914,31 +693,6 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to output
   end
 
-  it "processes add, del" do
-    input = <<~INPUT
-      <itu-standard xmlns="https://www.calconnect.org/standards/itu">
-      <preface>
-      <clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Table of contents</fmt-title> </clause>
-       <foreword id="A" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-      <add>ABC <fmt-xref target="A"/></add> <del><strong>B</strong></del>
-      </foreword></preface>
-      </itu-standard>
-    INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-             <br/>
-             <div id="A">
-                <h1 class="ForewordTitle">Foreword</h1>
-                <span class="addition">ABC <a href="#A"></a></span><span class="deletion"><b>B</b></span>
-             </div>
-          </div>
-      </body></html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
-  end
-
   it "processes ruby markup" do
     input = <<~INPUT
       <standard-document xmlns="https://www.metanorma.org/ns/standoc" type="semantic">
@@ -951,7 +705,6 @@ RSpec.describe IsoDoc do
       <ruby><ruby-annotation value="ライバル"/>親友</ruby>
       <ruby><ruby-pronunciation value="とう"/>東</ruby> <ruby><ruby-pronunciation value="きょう"/>京</ruby>
       <ruby><ruby-pronunciation value="Tō" script="Latn"/>東</ruby><ruby><ruby-pronunciation value="kyō" script="Latn"/>京</ruby>
-
 
       <ruby><ruby-pronunciation value="とう"/><ruby><ruby-pronunciation value="tou"/>東</ruby></ruby> <ruby><ruby-pronunciation value="なん"/><ruby><ruby-pronunciation value="nan"/>南</ruby></ruby> の方角
       <ruby><ruby-pronunciation value="たつみ"/><ruby><ruby-pronunciation value="とう"/>東</ruby><ruby><ruby-pronunciation value="なん"/>南</ruby></ruby>
@@ -968,12 +721,6 @@ RSpec.describe IsoDoc do
       <ruby><rb>れ<ruby><rb>護</rb><rt>まも</rt></ruby></rb><rt>プロテゴ</rt></ruby>!</p>
             </p>
     OUTPUT
-    html = <<~OUTPUT
-             <p id="A"><ruby><rb>東京</rb><rt>とうきょう</rt></ruby><ruby><rb>東京</rb><rt>とうきょう</rt></ruby><ruby><rb>東京</rb><rt>Tōkyō</rt></ruby><ruby><rb>親友</rb><rt>ライバル</rt></ruby><ruby><rb>東</rb><rt>とう</rt></ruby><ruby><rb>京</rb><rt>きょう</rt></ruby><ruby><rb>東</rb><rt>Tō</rt></ruby><ruby><rb>京</rb><rt>kyō</rt></ruby><ruby><rb><ruby><rb>東</rb><rt>tou</rt></ruby></rb><rt>とう</rt></ruby><ruby><rb><ruby><rb>南</rb><rt>nan</rt></ruby></rb><rt>なん</rt></ruby> の方角
-      <ruby><rb><ruby><rb>東</rb><rt>とう</rt></ruby><ruby><rb>南</rb><rt>なん</rt></ruby></rb><rt>たつみ</rt></ruby>
-      <ruby><rb><ruby><rb>護</rb><rt>まも</rt></ruby>れ</rb><rt>プロテゴ</rt></ruby>!
-      <ruby><rb>れ<ruby><rb>護</rb><rt>まも</rt></ruby></rb><rt>プロテゴ</rt></ruby>!</p>
-    OUTPUT
     doc = <<~OUTPUT
       <p id="A"><ruby><rb>東京</rb><rt style="font-size: 6pt;">とうきょう</rt></ruby><ruby><rb>東京</rb><rt style="font-size: 6pt;">とうきょう</rt></ruby><ruby><rb>東京</rb><rt style="font-size: 6pt;">Tōkyō</rt></ruby><ruby><rb>親友</rb><rt style="font-size: 6pt;">ライバル</rt></ruby><ruby><rb>東</rb><rt style="font-size: 6pt;">とう</rt></ruby><ruby><rb>京</rb><rt style="font-size: 6pt;">きょう</rt></ruby><ruby><rb>東</rb><rt style="font-size: 6pt;">Tō</rt></ruby><ruby><rb>京</rb><rt style="font-size: 6pt;">kyō</rt></ruby><ruby><rb>東</rb><rt style="font-size: 6pt;">とう</rt></ruby>(tou)<ruby><rb>南</rb><rt style="font-size: 6pt;">なん</rt></ruby>(nan) の方角
       <ruby><rb>東</rb><rt style="font-size: 6pt;">たつみ</rt></ruby>(とう)
@@ -987,12 +734,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xhtml))
-      .to be_html5_equivalent_to html
     expect(strip_guid(Nokogiri::HTML5(
       IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true),

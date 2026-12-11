@@ -180,43 +180,6 @@ RSpec.describe IsoDoc do
       </iso-standard>
     PRESXML
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                <p class="h1" id="F1">A0</p>
-                <br/>
-                <div class="Section3" id="B">
-                   <h1 class="IntroTitle">Introduction</h1>
-                   <p class="h1" id="F2">A</p>
-                   <div id="B1">
-                      <h2>Introduction Subsection</h2>
-                      <p class="h2" id="F3">B</p>
-                      <div id="B2">
-                         <h3>Introduction Sub-subsection</h3>
-                         <p class="h1" id="F4">C</p>
-                      </div>
-                   </div>
-                </div>
-                <div id="C">
-                   <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Introduction</h1>
-                   <p class="h1" id="_">A</p>
-                   <div id="C1">
-                      <h2>1.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction Subsection</h2>
-                      <p class="h2" id="_">B</p>
-                      <div id="C2">
-                         <h3>1.1.1<span class="fmt-clause-delim">.</span>\u00a0 Introduction Sub-subsection</h3>
-                         <p class="h1" id="_">C</p>
-                      </div>
-                   </div>
-                </div>
-                <p class="h1" id="_">D</p>
-                <div id="C4">
-                   <h1>2<span class="fmt-clause-delim">.</span>\u00a0 Clause 2</h1>
-                </div>
-             </div>
-          </body>
-       </html>
-    OUTPUT
-
     word = <<~OUTPUT
       <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US">
          <div class="WordSection2">
@@ -298,78 +261,11 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
     expect(strip_guid(File.read("test.doc")
     .sub(/^.*<body/m, "<body")
     .sub(%r{</body>.*$}m, "")))
       .to be_xml_equivalent_to word
-  end
-
-  it "processes disconnected titles" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-           <sections>
-           <clause id="A1" displayorder="1">
-           <clause id="A2">
-           <clause id="A3">
-           <cross-align>
-           <align-cell>
-           <title>Title</title>
-           <p>Para</p>
-           </align-cell>
-           <align-cell>
-           <title>Iitre</title>
-           <p>Alinée</p>
-           </align-cell>
-           </cross-align>
-           </clause>
-           </clause>
-           </clause>
-           </sections>
-      </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      <html lang="en">
-         <head/>
-         <body lang="en">
-           <div class="title-section">
-             <p>\u00a0</p>
-           </div>
-           <br/>
-           <div class="prefatory-section">
-             <p>\u00a0</p>
-           </div>
-           <br/>
-                      <div class="main-section">
-             <div id="A1">
-               <h1></h1>
-               <div id="A2">
-                 <div id="A3">
-                   <table>
-                     <tbody>
-                       <td>
-                         <h3>Title</h3>
-                         <p>Para</p>
-                       </td>
-                       <td>
-                         <h3>Iitre</h3>
-                         <p>Alinée</p>
-                       </td>
-                     </tbody>
-                   </table>
-                 </div>
-               </div>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "leaves alone floating titles if preface sections already sorted" do

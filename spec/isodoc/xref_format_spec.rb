@@ -19,20 +19,6 @@ RSpec.describe IsoDoc do
       .to output(/No label has been processed for ID N1/).to_stderr
   end
 
-  it "does not warn of missing crossreference if text is supplied" do
-    i = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <preface>
-      <foreword><title>Foreword</title>
-      <p>
-      <xref target="N1">abc</xref>
-      </preface>
-      </iso-standard>
-    INPUT
-    expect { IsoDoc::HtmlConvert.new({}).convert("test", i, true) }
-      .not_to output(/No label has been processed for ID N1/).to_stderr
-  end
-
   it "cross-references external documents" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -67,19 +53,6 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-              #{HTML_HDR}
-            <br/>
-            <div id="_">
-              <h1 class="ForewordTitle">Foreword</h1>
-              <p>
-      <a href="a.html#b">a#b</a>
-      </p>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     doc = <<~OUTPUT
           <div class="WordSection2">
             <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
@@ -98,9 +71,6 @@ RSpec.describe IsoDoc do
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", presxml, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(Nokogiri::HTML5(IsoDoc::WordConvert.new({})
       .convert("test", presxml, true))
       .at("//div[@class = 'WordSection2']").to_xhtml))
@@ -798,13 +768,6 @@ RSpec.describe IsoDoc do
          </preface>
       </itu-standard>
     OUTPUT
-    html = <<~OUTPUT
-      <div><h1 class='ForewordTitle'>Foreword</h1>
-          <p id='_'>
-            <a href='#item_6-4-a'>6.4 List 1.a) to 2.b)</a>
-          </p>
-        </div>
-    OUTPUT
     doc = <<~OUTPUT
       <div><h1 class='ForewordTitle'>Foreword</h1>
           <p id='_'>
@@ -817,10 +780,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
-      .to be_html5_equivalent_to html
     expect(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)
       .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))

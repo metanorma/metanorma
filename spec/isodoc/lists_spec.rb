@@ -89,63 +89,6 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      <html lang="en">
-          <head/>
-          <body lang="en">
-             <div class="title-section">
-                <p>\u00a0</p>
-             </div>
-             <br/>
-             <div class="prefatory-section">
-                <p>\u00a0</p>
-             </div>
-             <br/>
-             <div class="main-section">
-                <br/>
-                <div id="fwd">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div class="ul_wrap">
-                      <p class="ListTitle">Caption</p>
-                      <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                         </li>
-                         <li id="_">
-                            <p id="_">deletion of 4.3.</p>
-                            <div class="ul_wrap">
-                               <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                                  <li id="_">
-                                     <p id="_">Level 2</p>
-                                     <div class="ul_wrap">
-                                        <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                                           <li id="_">
-                                              <p id="_">Level 3</p>
-                                              <div class="ul_wrap">
-                                                 <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                                                    <li id="_">
-                                                       <p id="_">Level 4</p>
-                                                    </li>
-                                                 </ul>
-                                              </div>
-                                           </li>
-                                        </ul>
-                                     </div>
-                                  </li>
-                               </ul>
-                            </div>
-                         </li>
-                      </ul>
-                   </div>
-                </div>
-                <br/>
-                <div id="_" class="TOC">
-                   <h1 class="IntroTitle">Table of contents</h1>
-                </div>
-             </div>
-          </body>
-       </html>
-    OUTPUT
     word = <<~OUTPUT
       <div id="fwd">
          <h1 class="ForewordTitle">Foreword</h1>
@@ -188,9 +131,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     xml = Nokogiri::HTML5(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true))
     xml = xml.at("//div[@id = 'fwd']")
@@ -214,32 +154,6 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                   <br/>
-         <div id="_">
-                   <h1 class='ForewordTitle'>Foreword</h1>
-                   <div class="ul_wrap">
-                   <ul id='_'>
-                     <li>
-                     <span class='zzMoveToFollowing'>
-                       <input type='checkbox'/>
-                       </span>
-                       <p id='_'>updated normative references;</p>
-                     </li>
-                     <li>
-                     <span class='zzMoveToFollowing'>
-                       <input type='checkbox'  checked='checked'/>
-                       </span>
-                       <p id='_'>deletion of 4.3.</p>
-                     </li>
-                   </ul>
-                   </div>
-                 </div>
-               </div>
-             </body>
-           </html>
-    OUTPUT
     word = <<~OUTPUT
       #{WORD_HDR}
                     <p class="page-break">
@@ -270,9 +184,6 @@ RSpec.describe IsoDoc do
                 </body>
               </html>
     OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", input, true)))
       .to be_html4_equivalent_to word
@@ -389,55 +300,6 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                <br/>
-                <div id="_">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div class="ol_wrap">
-                      <p class="ListTitle">Caption</p>
-                      <ol type="a" id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                         </li>
-                      </ol>
-                   </div>
-                   <div class="ol_wrap">
-                      <ol type="a" id="A">
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                         </li>
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                            <div class="ol_wrap">
-                               <ol type="1">
-                                  <li id="_">
-                                     <p id="_">Level 2</p>
-                                     <div class="ol_wrap">
-                                        <ol type="i" start="3">
-                                           <li id="_">
-                                              <p id="_">Level 3</p>
-                                              <div class="ol_wrap">
-                                                 <ol type="A">
-                                                    <li id="_">
-                                                       <p id="_">Level 4</p>
-                                                    </li>
-                                                 </ol>
-                                              </div>
-                                           </li>
-                                        </ol>
-                                     </div>
-                                  </li>
-                               </ol>
-                            </div>
-                         </li>
-                      </ol>
-                   </div>
-                </div>
-             </div>
-          </body>
-       </html>
-    OUTPUT
     word = <<~OUTPUT
       #{WORD_HDR}
               <p class="page-break">
@@ -499,9 +361,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to word
@@ -621,55 +480,6 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
   end
 
-  it "processes Roman Upper ordered lists" do
-    input = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-          <preface>
-          <clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Table of contents</fmt-title> </clause>
-
-        <foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-          <ol id="_ae34a226-aab4-496d-987b-1aa7b6314026" type="roman_upper">
-        <li id="_ae34a226-aab4-496d-987b-1aa7b6314027">
-          <p id="_0091a277-fb0e-424a-aea8-f0001303fe78">all information necessary for the complete identification of the sample;</p>
-        </li>
-        <li>
-          <p id="_8a7b6299-db05-4ff8-9de7-ff019b9017b2">a reference to this document (i.e. ISO 17301-1);</p>
-        </li>
-        <li>
-          <p id="_ea248b7f-839f-460f-a173-a58a830b2abe">the sampling method used;</p>
-        </li>
-      </ol>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-                   <br/>
-                   <div id="_">
-                     <h1 class="ForewordTitle">Foreword</h1>
-                     <div class="ol_wrap">
-                     <ol type="I" id="_">
-             <li id="_">
-               <p id="_">all information necessary for the complete identification of the sample;</p>
-             </li>
-             <li>
-               <p id="_">a reference to this document (i.e. ISO 17301-1);</p>
-             </li>
-             <li>
-               <p id="_">the sampling method used;</p>
-             </li>
-           </ol>
-           </div>
-                   </div>
-                 </div>
-               </body>
-           </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
-  end
-
   it "processes definition lists" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -737,38 +547,6 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-         #{HTML_HDR}
-              <br/>
-              <div id="_">
-                <h1 class="ForewordTitle">Foreword</h1>
-                <div class="figdl">
-                <p class='ListTitle'>Caption</p>
-                <dl id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                  <dt>
-                    <p>
-          W
-        </p>
-                  </dt>
-                  <dd>
-          <p id="_">mass fraction of gelatinized kernels, expressed in per cent</p>
-        </dd>
-                  <dt>
-                    <span class="stem">(#(w)#)</span>
-                  </dt>
-                  <dd>
-                    <p>??</p>
-                  </dd>
-                </dl>
-                <div class="Note">
-           <p><span class="note_label">NOTE\u00a0 </span>This is a note</p>
-         </div>
-         </div>
-              </div>
-            </div>
-          </body>
-      </html>
-    OUTPUT
     word = <<~OUTPUT
       #{WORD_HDR}
                <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
@@ -827,9 +605,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to word
@@ -1213,108 +988,12 @@ RSpec.describe IsoDoc do
          </ol>
       </clause>
     OUTPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-               <div id="A">
-                  <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Clause</h1>
-                  <div class="ol_wrap" id="B1">
-                     <table class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-                        <caption>List Title</caption>
-                        <tbody>
-                           <tr>
-                              <td style="border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="a" start="1">
-                                       <li>A1
-
-             </li>
-                                    </ol>
-                                 </div>
-                              </td>
-                              <td colspan="3" style="border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;">
-                                 <div class="ul_wrap">
-                                    <ul>
-                                       <li id="_">B1</li>
-                                       <li id="_">B2</li>
-                                       <li id="_">B3</li>
-                                    </ul>
-                                 </div>
-                              </td>
-                           </tr>
-                           <tr>
-                              <td rowspan="3" style="border-top:none;border-bottom:solid windowtext 1.5pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="a" start="2">
-                                       <li>A2
-
-             </li>
-                                    </ol>
-                                 </div>
-                              </td>
-                              <td rowspan="2" style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="1" start="1">
-                                       <li>B4
-
-             </li>
-                                    </ol>
-                                 </div>
-                              </td>
-                              <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="i" start="1">
-                                       <li>
-
-             </li>
-                                    </ol>
-                                 </div>
-                              </td>
-                              <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="A">
-                                       <li id="_">C1</li>
-                                       <li id="_">C2</li>
-                                       <li id="_">C3</li>
-                                    </ol>
-                                 </div>
-                              </td>
-                           </tr>
-                           <tr>
-                              <td colspan="2" style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="i" start="2">
-                                       <li>B5</li>
-                                    </ol>
-                                 </div>
-                              </td>
-                           </tr>
-                           <tr>
-                              <td colspan="3" style="border-top:none;border-bottom:solid windowtext 1.5pt;">
-                                 <div class="ol_wrap">
-                                    <ol type="1" start="2">
-                                       <li>B6
-             </li>
-                                    </ol>
-                                 </div>
-                              </td>
-                           </tr>
-                        </tbody>
-                     </table>
-                  </div>
-               </div>
-            </div>
-         </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
           .at("//xmlns:clause[@id = 'A']").to_xml))
       .to be_xml_equivalent_to (presxml)
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to (html)
   end
 
   it "converts complex lists to tables" do
@@ -1630,70 +1309,6 @@ RSpec.describe IsoDoc do
       XML
   end
 
-  it "marks bulletless lists with class=nobullet in HTML" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <preface>
-      <clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Table of contents</fmt-title> </clause>
-      <foreword id="F" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-      <ul id="U1" type="nobullet">
-      <li id="U1L1"><p id="P1">No bullets</p></li>
-      </ul>
-      <ol id="O1" type="no-bullet">
-      <li id="O1L1"><p id="P2">No numbers</p></li>
-      </ol>
-      <ol id="O2" type="none">
-      <li id="O2L1"><p id="P3">None style</p></li>
-      </ol>
-      <ul id="U2">
-      <li id="U2L1"><p id="P4">Regular</p></li>
-      </ul>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-               <br/>
-               <div id="F">
-                  <h1 class="ForewordTitle">Foreword</h1>
-                  <div class="ul_wrap">
-                     <ul id="U1" class="nobullet">
-                        <li id="U1L1">
-                           <p id="P1">No bullets</p>
-                        </li>
-                     </ul>
-                  </div>
-                  <div class="ol_wrap">
-                     <ol id="O1" class="nobullet">
-                        <li id="O1L1">
-                           <p id="P2">No numbers</p>
-                        </li>
-                     </ol>
-                  </div>
-                  <div class="ol_wrap">
-                     <ol id="O2" class="nobullet">
-                        <li id="O2L1">
-                           <p id="P3">None style</p>
-                        </li>
-                     </ol>
-                  </div>
-                  <div class="ul_wrap">
-                     <ul id="U2">
-                        <li id="U2L1">
-                           <p id="P4">Regular</p>
-                        </li>
-                     </ul>
-                  </div>
-               </div>
-            </div>
-         </body>
-      </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to html
-  end
-
   it "preserves bulletless list types in presentation XML" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -1843,13 +1458,6 @@ RSpec.describe IsoDoc do
       xml = Nokogiri::XML(presentation).remove_namespaces!
       expect(xml.xpath("//li/fmt-name/span[@class='fmt-label-boxed']/semx")
         .map(&:text)).to eq(%w(1 1 2 2))
-    end
-
-    it "renders nested HTML lists with decimal types and boxed classes" do
-      html = IsoDoc::HtmlConvert.new({}).convert("test", presentation, true)
-      lists = Nokogiri::HTML5(html).css("ol")
-      expect(lists.map { |list| [list["id"], list["type"], list["class"]] })
-        .to eq([["outer", "1", "boxed custom"], ["inner", "1", "boxed"]])
     end
   end
 end

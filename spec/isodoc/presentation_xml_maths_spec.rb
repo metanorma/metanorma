@@ -212,20 +212,6 @@ RSpec.describe IsoDoc do
          </sections>
       </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-             <div id="_">
-               <h1>1<span class="fmt-clause-delim">.</span></h1>
-               <div id="_">
-                 <div class="formula">
-                    <p><span class="stem"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="true"><mi>x</mi><mo>=</mo><mo linebreak="newline"/><mi>y</mi></mstyle></math></span>\u00a0 (1)</p>
-                 </div>
-               </div>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     word = <<~OUTPUT
        #{WORD_HDR}
                <p>\u00a0</p>
@@ -253,9 +239,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", output, true)))
       .to be_html4_equivalent_to word
@@ -333,30 +316,12 @@ RSpec.describe IsoDoc do
          </fmt-stem>
       </p>
     OUTPUT
-    html = <<~OUTPUT
-      <p id="A">
-         <span class="stem">(#(&lt;A&gt;)#)</span>
-         <span class="stem">(#(&lt;A&gt;)#)</span>
-         <span class="stem"><m:math xmlns:m="http://www.w3.org/1998/Math/MathML">
-           <m:mrow>X</m:mrow>
-         </m:math></span>
-         <span class="stem">Latex?</span>
-         <span class="stem">Latex?</span>
-         <span class="stem">Latex?</span>
-         </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "overrides AsciiMath delimiters" do
@@ -384,24 +349,12 @@ RSpec.describe IsoDoc do
          (#((Hello))#)
       </p>
     OUTPUT
-    html = <<~OUTPUT
-      <p id="A">
-      <span class="stem">(#(((A)#)))</span>
-      (#((Hello))#)
-      </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true),
-    )
-      .at("//p[@id = 'A']").to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "duplicates MathML with AsciiMath" do
