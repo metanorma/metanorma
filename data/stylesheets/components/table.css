@@ -68,3 +68,14 @@ tr:hover td { background: var(--mn-primary-light); }
 .table-scroll-wrapper:has(table:not([style*="width: 100%"]))::after { display: block; }
 .table-notes { border: none; padding: 0.4em 0.9em; background: none; }
 .table-notes .note-block { background: none; border-left: none; padding: 0.3em 0 0.3em 2.2em; font-size: 0.9em; }
+
+/* Table summary: read by screen readers, not shown. */
+.table-scroll-wrapper caption.table-summary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
