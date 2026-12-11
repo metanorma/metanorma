@@ -70,12 +70,20 @@ module Metanorma
         return "" if Safety.normalize(value).empty?
         return "" unless Safety.safe?(value)
 
-        resolver.source_link(value) if Safety.relative?(value) && resolver.respond_to?(:source_link)
+        return match[0] unless Safety.relative?(value)
+
+        member = resolver.member_link(value) if resolver.respond_to?(:member_link)
+        return (member.href ? attribute(match, member.href) : "") if member
+
+        resolver.source_link(value) if resolver.respond_to?(:source_link)
         match[0]
       end
 
       # A relative file link of a replacement: written as the author gave it.
       def relative(match, target, resolver)
+        member = resolver.member_link(target) if resolver.respond_to?(:member_link)
+        return (member.href ? attribute(match, member.href) : "") if member
+
         resolver.source_link(target) if resolver.respond_to?(:source_link)
         attribute(match, target)
       end
