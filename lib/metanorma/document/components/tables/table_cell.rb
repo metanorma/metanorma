@@ -13,6 +13,16 @@ module Metanorma
         module TableCellXmlMapping
           module_function
 
+          # Elements the presentation step adds (rendered forms).
+          PRESENTATION_ELEMENTS = {
+            "fmt-stem" => :fmt_stem,
+            "fmt-fn-label" => :fmt_fn_label,
+            "fmt-concept" => :fmt_concept,
+            "fmt-source" => :fmt_source,
+            "fmt-annotation-start" => :fmt_annotation_start,
+            "fmt-annotation-end" => :fmt_annotation_end,
+          }.freeze
+
           def apply(mapping)
             mapping.map_attribute "id", to: :id
             mapping.map_attribute "anchor", to: :anchor
@@ -36,7 +46,6 @@ module Metanorma
             mapping.map_element "link", to: :link
             mapping.map_element "stem", to: :stem
             mapping.map_element "fn", to: :fn
-            mapping.map_element "fmt-source", to: :fmt_source
             mapping.map_element "strike", to: :strike
             mapping.map_element "underline", to: :underline
             mapping.map_element "p", to: :p
@@ -52,8 +61,9 @@ module Metanorma
             mapping.map_element "source", to: :source
             mapping.map_element "table", to: :table
             mapping.map_element "key", to: :key
-            mapping.map_element "fmt-stem", to: :fmt_stem
-            mapping.map_element "fmt-fn-label", to: :fmt_fn_label
+            PRESENTATION_ELEMENTS.each do |name, attr|
+              mapping.map_element name, to: attr
+            end
             mapping.map_element "semx", to: :semx
             mapping.map_element "span", to: :span
             mapping.map_element "bookmark", to: :bookmark
@@ -61,8 +71,6 @@ module Metanorma
             mapping.map_element "select", to: :select
             mapping.map_element "textarea", to: :textarea
             mapping.map_element "label", to: :label
-            mapping.map_element "fmt-annotation-start", to: :fmt_annotation_start
-            mapping.map_element "fmt-annotation-end", to: :fmt_annotation_end
             mapping.map_element "identifier", to: :identifier
             mapping.map_element "fmt-identifier", to: :fmt_identifier
             mapping.map_element "requirement", to: :requirement
@@ -167,6 +175,10 @@ module Metanorma
                     Metanorma::Document::Components::Inline::FmtStemElement, collection: true
           attribute :fmt_fn_label,
                     Metanorma::Document::Components::Inline::FmtFnLabelElement, collection: true
+          # The rendered term of a <concept> in a cell; without it the
+          # cell lost the word.
+          attribute :fmt_concept,
+                    Metanorma::Document::Components::Inline::FmtConceptElement, collection: true
           # Footnote bodies some flavors (JIS) place in a tfoot cell.
           attribute :fmt_footnote_container,
                     Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
