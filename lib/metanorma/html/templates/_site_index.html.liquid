@@ -11,6 +11,12 @@
 <ul class="site-documents">
 {% for document in documents %}<li><a href="{{ document.href | escape }}">{{ document.title | escape }}</a></li>
 {% endfor %}</ul>
-</main>
+{% for group in files %}<section class="site-files">
+<h2>{{ group.folder | escape }}</h2>
+<ul>
+{% for file in group.files %}<li><a href="{{ file.href | escape }}">{{ file.name | escape }}</a></li>
+{% endfor %}</ul>
+</section>
+{% endfor %}</main>
 </body>
 </html>
