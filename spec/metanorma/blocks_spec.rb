@@ -935,7 +935,8 @@ RSpec.describe Metanorma::Standoc do
       expect(File).to exist(File.join(validation_output_dir, "test.err.html"))
     end
 
-    it "validates a floating title between paragraphs against the schema" do
+    it "validates a floating title between paragraphs against the schema",
+     pending: "grammar fix: floating-title among clause blocks and its type attribute are not in standoc.rng (see the untitled-clause lane's PR description)" do
       pending "needs grammar fix: floating-title among clause blocks and " \
               "its type attribute are not in standoc.rng; see PR description"
       expect { Asciidoctor.convert(input, *OPTIONS) }

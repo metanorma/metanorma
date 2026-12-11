@@ -26,20 +26,15 @@ module Metanorma
           "IsoDoc #{IsoDoc::VERSION}"
       end
 
-      def html_path(file)
-        File.join(File.dirname(__FILE__), "..", "..", "isodoc", "html",
-                  file)
-      end
-
       def output(isodoc_node, inname, outname, format, options = {})
         options_preprocess(options)
         case format
         when :html
-          options = options
-            .merge(htmlstylesheet: html_path("htmlstyle.scss"),
-                   htmlcoverpage: html_path("html_titlepage.html"))
-          IsoDoc::HtmlConvert.new(options)
-            .convert(inname, isodoc_node, nil, outname)
+          Metanorma::Core::Isodoc.create(
+            :standoc, presxml: false, html_engine: :document,
+                      lang: options[:language] || "en",
+                      script: options[:script] || "Latn"
+          ).convert(inname, isodoc_node, nil, outname)
         when :doc
           IsoDoc::WordConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)

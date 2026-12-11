@@ -35,7 +35,8 @@ RSpec.describe Metanorma::Standoc do
       expect(table["units"]).to be_nil
     end
 
-    it "validates units notes in tables against the schema" do
+    it "validates units notes in tables against the schema",
+     pending: "grammar fix: table-note has no type attribute in standoc.rng (see the untitled-clause lane's PR description)" do
       pending "needs grammar fix: table-note has no type attribute in " \
               "standoc.rng; see PR description"
       expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
