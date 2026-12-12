@@ -2,19 +2,22 @@ source "https://rubygems.org"
 
 gemspec
 
-gem "isodoc", github: "metanorma/isodoc", branch: "main"
-gem "metanorma", "~> 2.5"
+# The consolidated metanorma gem carries the metanorma-standoc, isodoc,
+# metanorma-core and metanorma-utils bodies; the retired entries left the
+# bundle with the fold.
+gem "metanorma", "~> 3.0.1"
 gem "metanorma-cc"
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
-gem "metanorma-iso", "~> 3.5", ">= 3.5.56"
+# Released flavors whose post-migration versions are still publishing
+# resolve through their migrated chore branches for now.
+gem "metanorma-iso", github: "metanorma/metanorma-iso", branch: "chore/metanorma-3-0-floor"
 gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
-gem "metanorma-jis", "~> 1.2.9"
-gem "metanorma-m3aawg", "~> 2.2.10"
+gem "metanorma-jis", github: "metanorma/metanorma-jis", branch: "chore/metanorma-3-0-floor"
+gem "metanorma-m3aawg", github: "metanorma/metanorma-m3aawg", branch: "chore/metanorma-3-0-floor"
 gem "metanorma-mirror", github: "metanorma/metanorma-mirror", branch: "main"
 gem "metanorma-ogc", github: "metanorma/metanorma-ogc", branch: "main"
 gem "metanorma-oiml", "~> 0.1.8"
-gem "metanorma-plateau", "~> 1.3.9"
-gem "metanorma-standoc", "~> 3.5.42"
+gem "metanorma-plateau", github: "metanorma/metanorma-plateau", branch: "chore/metanorma-3-0-floor"
 gem "metanorma-taste", "~> 1.1.31"
 gem "nokogiri"
 gem "rake", "~> 13.0"
