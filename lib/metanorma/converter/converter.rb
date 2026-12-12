@@ -23,21 +23,26 @@ module Metanorma
     class Converter
       Asciidoctor::Extensions.register do
         preprocessor Metanorma::Standoc::ResolveIncludePreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlDataPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlXsdPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlJsonschemaPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlUmlDatamodelDescriptionPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlEaUmlPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::XmiPartialLoadPreprocessor
-        inline_macro Metanorma::Plugin::Lutaml::LutamlFigureInlineMacro
-        inline_macro Metanorma::Plugin::Lutaml::LutamlTableInlineMacro
-        block_macro Metanorma::Plugin::Lutaml::LutamlDiagramBlockMacro
-        block_macro Metanorma::Plugin::Lutaml::LutamlEaDiagramBlockMacro
-        block Metanorma::Plugin::Lutaml::LutamlDiagramBlock
-        block_macro Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlockMacro
-        block Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlock
+        # The lutaml plugin's macros register when a consumer declares the
+        # plugin (see macros.rb); a bare library install omits them rather
+        # than failing on constants it does not carry.
+        if defined?(Metanorma::Plugin::Lutaml::LutamlDataPreprocessor)
+          preprocessor Metanorma::Plugin::Lutaml::LutamlDataPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlXsdPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlJsonschemaPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlUmlDatamodelDescriptionPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlEaUmlPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::XmiPartialLoadPreprocessor
+          inline_macro Metanorma::Plugin::Lutaml::LutamlFigureInlineMacro
+          inline_macro Metanorma::Plugin::Lutaml::LutamlTableInlineMacro
+          block_macro Metanorma::Plugin::Lutaml::LutamlDiagramBlockMacro
+          block_macro Metanorma::Plugin::Lutaml::LutamlEaDiagramBlockMacro
+          block Metanorma::Plugin::Lutaml::LutamlDiagramBlock
+          block_macro Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlockMacro
+          block Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlock
+        end
         block_macro Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro
         block_macro Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro
         block Metanorma::Plugin::Plantuml::BlockProcessor
