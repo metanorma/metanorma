@@ -1,0 +1,145 @@
+= Anger Management Systems -- Requirements
+:docnumber: 99001
+:copyright-year: 2024
+:language: en
+:title-main-en: Anger Management Systems -- Requirements
+:title-main-fr: Systèmes de gestion de la colère -- Exigences
+:doctype: international-standard
+:docstage: 60
+:docsubstage: 60
+:technical-committee-number: 99
+:secretariat: DIN
+:technical-committee: Personal emotions
+:workgroup-type: WG
+:workgroup-number: 1
+:workgroup: Management
+:library-ics: 67.060
+:mn-document-class: iso
+:mn-output-extensions: xml,html,doc,html_alt,pdf,rxl
+:local-cache-only:
+:data-uri-image:
+
+.Foreword
+
+ISO (the International Organization for Standardization) is a worldwide
+federation of national standards bodies (ISO member bodies). The work of
+preparing International Standards is normally carried out through ISO technical
+committees. Each member body interested in a subject for which a technical
+committee has been established has the right to be represented on that
+committee. International organizations, governmental and non-governmental, in
+liaison with ISO, also take part in the work. ISO collaborates closely with the
+International Electrotechnical Commission (IEC) on all matters of
+electrotechnical standardization.
+
+The procedures used to develop this document and those intended for its further
+maintenance are described in the ISO/IEC Directives, Part 1. In particular, the
+different approval criteria needed for the different types of ISO documents
+should be noted. This document was drafted in accordance with the editorial
+rules of the ISO/IEC Directives, Part 2 (see www.iso.org/directives).
+
+== Introduction
+
+The purpose of this document is to provide a framework for the establishment,
+implementation, maintenance, and improvement of an anger management system. This
+standard outlines the requirements for effectively managing personal and group
+anger in various settings, including workplaces, schools, and community
+organizations.
+
+Anger is a natural emotion, but when it is not managed properly, it can lead to
+negative outcomes, including personal distress and interpersonal conflict. This
+standard aims to provide guidance on how to manage anger constructively.
+
+== Scope
+
+This document specifies requirements for an anger management system to enable an
+organization or individual to establish, implement, maintain, and improve
+policies, procedures, and practices for the management of anger. It is
+applicable to any organization or individual, regardless of type or size, and
+can be adapted to various cultural, social, and legal contexts.
+
+[bibliography]
+== Normative references
+
+== Terms and definitions
+
+=== anger
+
+emotional state that varies in intensity from mild irritation to intense fury
+and rage
+
+=== anger Management
+
+process of learning to recognize signs of becoming angry, and taking action
+to calm down and deal with the situation in a positive way
+
+=== stakeholder
+
+person or organization that can affect, be affected by, or perceive themselves
+to be affected by a decision or activity
+
+
+== Context of the organization
+
+The organization SHALL identify relevant external and internal issues that
+affect its ability to achieve the intended outcomes of its anger management
+system. It SHALL consider the needs and expectations of interested parties and
+determine the scope of the anger management system.
+
+== Leadership
+
+Top management SHALL demonstrate leadership and commitment by establishing an
+anger management policy and ensuring roles, responsibilities, and authorities
+are assigned and communicated.
+
+== Planning
+
+The organization SHALL identify risks and opportunities, establish anger
+management objectives, and determine actions to achieve these objectives,
+integrating them into its processes.
+
+== Support
+
+The organization SHALL determine and provide necessary resources, ensure the
+competence of personnel, raise awareness, establish communication processes, and
+control documented information.
+
+== Operation
+
+The organization SHALL plan, implement, and control the processes needed to meet
+anger management system requirements and implement programs appropriate to its
+context.
+
+== Performance Evaluation
+
+The organization SHALL monitor, measure, analyze, and evaluate anger management
+performance, conduct internal audits, and review the system at planned intervals
+to ensure its effectiveness.
+
+== Improvement
+
+The organization SHALL determine opportunities for improvement, react to
+nonconformities, take corrective actions, and continually improve the anger
+management system.
+
+[appendix]
+== Example of anger management techniques
+
+This annex provides examples of techniques that can be used in anger management
+programs.
+
+=== Deep Breathing
+
+Deep breathing exercises can help individuals calm their minds and reduce
+physical tension.
+
+=== Mindfulness Meditation
+
+Mindfulness meditation involves focusing on the present moment and accepting it
+without judgment.
+
+=== Physical Exercise
+
+Regular physical exercise can help reduce stress and improve overall mood.
+
+[bibliography]
+== Bibliography
