@@ -19,6 +19,6 @@ module Metanorma
   end
 
   module Standoc
-    VERSION = "3.6.0".freeze
+    VERSION = "3.0.0".freeze
   end
 end
