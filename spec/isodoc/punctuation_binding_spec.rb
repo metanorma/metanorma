@@ -48,14 +48,12 @@ RSpec.describe IsoDoc::I18n do
         .to eq IsoDoc::I18n.new("en", "Latn").get["punct"]
     end
 
-    it "corrects the en pack's opening nested quote from the profile" do
+    it "leaves the en pack bytes untouched under the English profile" do
       bound = IsoDoc::I18n.new("en", "Latn",
                                punctuation: { profile: "eng-Latn" })
       unbound = IsoDoc::I18n.new("en", "Latn")
-      expect(unbound.get["punct"]["open-nested-quote"]).to eq [0x2019].pack("U")
-      expect(bound.get["punct"]["open-nested-quote"]).to eq [0x2018].pack("U")
-      expect(bound.get["punct"].reject { |k, _| k == "open-nested-quote" })
-        .to eq unbound.get["punct"].reject { |k, _| k == "open-nested-quote" }
+      expect(unbound.get["punct"]["open-nested-quote"]).to eq [0x2018].pack("U")
+      expect(bound.get["punct"]).to eq unbound.get["punct"]
     end
 
     it "lets the document's own hash win over the binding" do

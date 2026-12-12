@@ -19,7 +19,7 @@ punct:
   number-en-dash: "–"
   open-quote: "“"
   close-quote: "”"
-  open-nested-quote: "’"
+  open-nested-quote: "‘"
   close-nested-quote: "’"
   ellipse: …
 
