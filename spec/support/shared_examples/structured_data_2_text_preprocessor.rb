@@ -1,4 +1,10 @@
 RSpec.shared_examples "structured data 2 text preprocessor" do
+  before do
+    unless defined?(Metanorma::Plugin::Lutaml::Data2TextPreprocessor)
+      skip "metanorma-plugin-lutaml is not in this bundle: *2text macros are consumer-declared"
+    end
+  end
+
   describe "#process" do
     let(:example_file) { "example.#{extension}" }
 
