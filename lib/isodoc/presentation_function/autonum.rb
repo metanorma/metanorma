@@ -1,0 +1,236 @@
+module IsoDoc
+  class PresentationXMLConvert < ::IsoDoc::Convert
+    def prefix_name(node, delims, label, elem, fmt_xref_label: true)
+      sem_xml_descendant?(node) and return
+      label, delims = prefix_name_defaults(node, delims, label, elem)
+      name, ins, ids, number = prefix_name_prep(node, elem)
+      fmt_xref_label and ins.next = fmt_xref_label(label, number, ids)
+      # autonum can be empty, e.g single note in clause: "NOTE []"
+      number and node["autonum"] = number.gsub(/<[^>]+>/, "")
+      !node.at(ns("./fmt-#{elem}")) &&
+        (c = fmt_caption(label, elem, name, ids, delims)) and ins.next = c
+      prefix_name_postprocess(node, elem)
+    end
+
+    def prefix_name_defaults(node, delims, label, elem)
+      label&.empty? and label = nil
+      node["unnumbered"] == "true" && !node.at(ns("./#{elem}")) &&
+        node.name != "admonition" and label = nil
+      # do not caption unnumbered uncaptioned blocks, other than admonitions
+      delims.nil? and delims = {}
+      [label, delims]
+    end
+
+    def prefix_name_prep(node, elem)
+      name = node.at(ns("./#{elem}"))
+      lbls = prefix_name_labels(node, elem, name)
+      name and name["id"] = lbls[:name]
+      ins = name || node.add_first_child("<sentinel/>").elements.first
+      node["unnumbered"] or
+        number = @xrefs.anchor(node["id"], :value, false)&.strip
+      [name, ins, lbls, number]
+    end
+
+    # the minted id addresses the name element when it exists; when it
+    # does not, the id goes unused, but a mint still takes place, so
+    # that mint ordering is stable regardless of document shape
+    def prefix_name_labels(node, elem, name)
+      if name
+        id = minted_id(Metanorma::Utils.contenthash(name), shaped: true)
+      else
+        id = minted_id("#{elem}\t#{node['id']}")
+      end
+      { elem: node["id"], name: id }
+    end
+
+    def prefix_name_postprocess(node, elem)
+      node.at(ns("./sentinel"))&.remove
+      strip_duplicate_ids(node, node.at(ns("./#{elem}")),
+                          node.at(ns("./fmt-#{elem}")))
+      node.at(ns("./fmt-#{elem}"))
+    end
+
+    def transfer_id(old, new)
+      old["id"] or return
+      new["id"] = old["id"]
+      old["original-id"] = old["id"]
+      old.delete("id")
+    end
+
+    def semx_fmt_dup(elem)
+      add_id(elem)
+      new = Nokogiri::XML(<<~XML).root
+        <semx xmlns='#{elem.namespace.href}' element='#{elem.name}' source='#{elem['original-id'] || elem['id']}'>#{to_xml(elem.children)}</semx>
+      XML
+      strip_duplicate_ids(nil, elem, new)
+      new
+    end
+
+    def gather_all_ids(elem)
+      elem.xpath(".//*[@id]").each_with_object([]) do |i, m|
+        m << i["id"]
+      end
+    end
+
+    # remove ids duplicated between sem_title and pres_title
+    # index terms are assumed transferred to pres_title from sem_title
+    def strip_duplicate_ids(_node, sem_title, pres_title)
+      (sem_title && pres_title) or return
+      ids = gather_all_ids(pres_title)
+      sem_title.xpath(".//*[@id]").each do |x|
+        ids.include?(x["id"]) or next
+        x["original-id"] = x["id"]
+        x.delete("id")
+      end
+      sem_title.xpath(ns(".//index")).each(&:remove)
+    end
+
+    def semx(node, label, element = "autonum")
+      id = node["id"] || node[:id] || node["original-id"]
+      /<semx element='[^']+' source='#{id}'/.match?(label) and return label
+      l = stripsemx(label)
+      %(<semx element='#{element}' source='#{id}'>#{l}</semx>)
+    end
+
+    def autonum(id, num)
+      num.include?("<semx") and return num # already contains markup
+      "<semx element='autonum' source='#{id}'>#{num}</semx>"
+    end
+
+    def semx_orig(node, orig = nil)
+      orig ||= node.parent.parent
+      orig.at(".//*[@id = '#{node['source']}']")
+    end
+
+    def labelled_autonum(label, id, num)
+      elem = "<span class='fmt-element-name'>#{label}</span>"
+      num.blank? and return elem
+      l10n("#{elem} #{autonum(id, num)}")
+    end
+
+    def fmt_xref_label(label, _number, ids)
+      label or return ""
+      x = @xrefs.anchor(ids[:elem], :xref, false) or return ""
+      ret = "<fmt-xref-label>#{x}</fmt-xref-label>"
+      container = @xrefs.anchor(ids[:elem], :container, false)
+      y = prefix_container_fmt_xref_label(container, x)
+      y != x and
+        ret += "<fmt-xref-label container='#{container}'>#{y}</fmt-xref-label>"
+      ret
+    end
+
+    def prefix_container_fmt_xref_label(container, xref)
+      container or return xref
+      container_container = prefix_container_container(container)
+      container_xref = @xrefs.anchor(container, :xref, false)
+      container_label =
+        prefix_container_fmt_xref_label(container_container, container_xref)
+      l10n(connectives_spans(@i18n.nested_xref
+        .sub("%1", "<span class='fmt-xref-container'>#{esc container_label}</span>")
+        .sub("%2", xref || "[Unknown]")))
+    end
+
+    def prefix_container_container(container)
+      container_container = @xrefs.anchor(container, :container, false)
+      container_container == container and return nil
+      if @xrefs.anchor(container, :type) == "bibitem"
+        p = @bibitem_lookup[container].parent
+        p and container_container ||= p["id"]
+      end
+      container_container
+    end
+
+    # detect whether string which may contain XML markup is empty
+    def empty_xml?(str)
+      str.blank? and return true
+      # plain text (no markup, no entity refs): emptiness is just whitespace
+      !str.include?("<") && !str.include?("&") and return str.strip.empty?
+      x = Nokogiri::XML::DocumentFragment.parse(str)
+      x.to_str.strip.empty?
+    end
+
+    # Remove ".blank?" tests if want empty delim placeholders for manipulation
+    def fmt_caption(label, elem, name, ids, delims)
+      label = fmt_caption_label_wrap(label)
+      c = fmt_caption2(label, elem, name, ids, delims)
+      empty_xml?(c) and return
+      !delims[:label].blank? and
+        f = "<span class='fmt-label-delim'>#{delims[:label]}</span>"
+      "<fmt-#{elem}>#{c}#{f}</fmt-#{elem}>"
+    end
+
+    def fmt_caption_label_wrap(label)
+      empty_xml?(label) ||
+        %r{<span class=['"]fmt-caption-label['"]}.match?(label) or
+        label = "<span class='fmt-caption-label'>#{label}</span>"
+      label
+    end
+
+    def fmt_caption2(label, elem, name, ids, delims)
+      if name && !name.children.empty?
+        empty_xml?(label) or
+          d = "<span class='fmt-caption-delim'>#{delims[:caption]}</span>"
+        attr = " element='#{elem}' source='#{ids[:name]}'"
+        "#{label}#{d}<semx #{attr}>#{to_xml(name.children)}</semx>"
+      elsif label then label
+      end
+    end
+
+    def esc(text)
+      text.nil? || text.empty? and return text
+      "<esc>#{text}</esc>"
+    end
+
+    # do not change to Presentation XML rendering
+    # this is sensitive to ordering of Presentation XML processing:
+    # blocks > terms > inline
+    def sem_xml_descendant?(node)
+      ancestor_names = node.ancestors.map(&:name)
+      sem_xml_descendant_terms?(node, ancestor_names) and return true
+      sem_xml_descendant_inline?(node, ancestor_names) and return true
+      sem_xml_descendant_bibitem?(node, ancestor_names) and return true
+      sem_xml_descendant_provision?(node, ancestor_names) and return true
+      false
+    end
+
+    # keep Presentation XML blocks within provisions,
+    # they are processed separately
+    # into distinct Presentation XML fmt-provision later
+    def sem_xml_descendant_provision?(node, ancestor_names)
+      block?(node) and return false
+      (ancestor_names & %w[requirement recommendation permission]).any? &&
+        !ancestor_names.include?("fmt-provision")
+    end
+
+    def sem_xml_descendant_bibitem?(_node, ancestor_names)
+      ancestor_names.include?("bibitem") &&
+        %w[formattedref biblio-tag].none? do |name|
+          ancestor_names.include?(name)
+        end
+    end
+
+    def sem_xml_descendant_inline?(_node, ancestor_names)
+      %w[xref eref origin link name title newcontent]
+        .any? do |name|
+        ancestor_names.include?(name)
+      end and return true
+    end
+
+    # keep Presentation XML blocks within designations,
+    # they are processed separately
+    # into distinct Presentation XML fmt-* designations later
+    def sem_xml_descendant_terms?(node, ancestor_names)
+      block?(node) and return false
+      %w[preferred admitted deprecated related definition source]
+        .any? do |name|
+        ancestor_names.include?(name)
+      end
+    end
+
+    def block?(node)
+      %w(figure table note example termnote termexample formula sourcecode
+         admonition ul ol dl quote permission requirement recommendation)
+        .include?(node.name)
+    end
+  end
+end

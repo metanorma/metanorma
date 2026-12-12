@@ -1,0 +1,206 @@
+term_def_boilerplate: 
+scope: 適用範囲
+symbolsabbrev: 記号及び略語
+abbrev: 略語
+symbols: 記号
+table_of_contents: 目次
+introduction: 序文
+foreword: まえがき
+abstract: はじめに
+acknowledgements: 謝辞
+executivesummary: エグゼクティブサマリー
+termsdef: 用語及び定義
+termsdefsymbolsabbrev: 用語及び定義並びに記号及び略語
+termsdefsymbols: 用語及び定義並びに記号
+termsdefabbrev: 用語及び定義並びに略語
+normref: 引用規格
+bibliography: 参考文献
+index: 索引
+see: 参照
+see_also: 追加参照
+preface: 序文
+section: セクション
+clause: 箇条
+annex: 附属書
+appendix: 付録
+continued: 続き
+no_terms_boilerplate: |
+          この規格には，定義する用語はない。
+internal_terms_boilerplate: |
+        この規格で用いる主な用語及び定義は，次による。
+norm_with_refs_pref: 
+      次に掲げる引用規格は，この規格に引用されることによって，その一部又は全部がこの規格の要求事項を構成している。これらの引用規格のうち，西暦年を付記してあるものは，記載の年の版を適用し，その後の改正版(追補を含む。)は適用しない。西暦年の付記がない引用規格は，その最新版(追補を含む。)を適用する。
+norm_empty_pref: 
+          この規格には，引用規格はない。
+external_terms_boilerplate: |
+          この規格で用いる主な用語及び定義は，% による。
+internal_external_terms_boilerplate: |
+          この規格で用いる主な用語及び定義は，次によるほか，% による。
+no_information_available: "[情報はありません]"
+term_defined_in: "(%)"
+binary_and: "%1 <conn>及び</conn> %2"
+multiple_and: "%1<enum-comma>#{ self.punct['enum-comma'] }</enum-comma>%2"
+binary_or: "%1 <conn>または</conn> %2"
+multiple_or: "%1<enum-comma>#{ self.punct['enum-comma'] }</enum-comma> <conn>または</conn> %2"
+chain_and: "%1 <conn>及び</conn> %2"
+chain_or: "%1 <conn>または</conn> %2"
+chain_from: "%1 <conn>から</conn> %2"
+chain_to: "%1<conn>～</conn>%2"
+nested_xref: "%1<conn>の</conn>%2"
+list_nested_xref: "%1<conn>の</conn>%2"
+no_conflate_xref_locations: true
+ordinal_keys: []
+SpelloutRules: spellout-ordinal
+OrdinalRules: digits-ordinal
+note: 注記
+note_xref: 注記
+termnote: 注釈%
+para_xref: 段落
+list: リスト
+deflist: 定義リスト
+figure: 図
+diagram: 図式
+formula: 式
+inequality: 式
+table: 表
+requirement: 要求
+recommendation: 推奨
+permission: 許可
+box: 枠
+standard_no: 規格番号
+number: 番号
+# Modspec
+recommendationtest: 推奨テスト
+requirementtest: 要件テスト
+permissiontest: 許可テスト
+recommendationclass: 推奨群
+requirementclass: 要件群
+permissionclass: 許可群
+abstracttest: 抽象テスト
+conformanceclass: 適合性テスト群
+key: 記号説明
+example: 例
+example_xref: 例
+where: ここで，
+where_one: ここで，
+wholeoftext: 全文
+draft_label: 案
+inform_annex: 参考
+norm_annex: 規定
+modified: を変更
+adapted: 適合しました
+deprecated: 推奨しない用語
+source: 出典
+and: 及び
+no_identifier: (識別子なし)
+all_parts: 規格群
+edition_ordinal: "第{{ var1 }}版"
+edition_cardinal: "第{{ var1 }}版"
+edition: 版
+version: 版
+toc_figures: 図一覧
+toc_tables: 表一覧
+toc_recommendations: 推奨一覧
+toc_examples: 例一覧
+month_january: 1月
+month_february: 2月
+month_march: 3月
+month_april: 4月
+month_may: 5月
+month_june: 6月
+month_july: 7月
+month_august: 8月
+month_september: 9月
+month_october: 10月
+month_november: 11月
+month_december: 12月
+obligation: 義務
+admonition: {
+  danger: 危険です,
+  warning: 警告,
+  caution: 注意,
+  important: 重要,
+  safety precautions: 安全上の注意,
+  editorial: 編集者注
+}
+title_prefixes:
+  part: "第{{ var1 }}部"
+  amendment: "追補{{ var1 }}"
+  corrigendum: "正誤票{{ var1 }}"
+  addendum: "追録{{ var1 }}"
+  supplement: "補遺{{ var1 }}"
+  annex: "附属書{{ var1 }}"
+  appendix: "付録{{ var1 }}"
+locality: {
+                      section: セクション,
+                      clause: 箇条,
+                      subclause: 細分箇条,
+                      part: 部,
+                      paragraph: 段落,
+                      chapter: 章,
+                      page: ページ,
+                      table: 表,
+                      annex: 附属書,
+                      figure: 図,
+                      example: 例,
+                      note: 注記,
+                      formula: 式,
+                    }
+grammar_abbrevs:
+  masculine: 男
+  feminine: 女
+  neuter: 中
+  common: 通
+  singular: 単
+  dual: 双
+  pl: 複
+  isPreposition: 前
+  isParticiple: 分
+  isAdjective: 形
+  isAdverb: 副
+  isNoun: 名
+  isVerb: 動
+relatedterms:
+  deprecates: 廃止
+  supersedes: 置換
+  narrower: 下位語
+  broader: 上位語
+  equivalent: 等価
+  compare: 比較
+  contrast: 対比
+  see: 参照
+  seealso: 追加参照
+doctype_dict:
+  international-standard: 日本産業規格
+  technical-specification: 標準仕様書
+  technical-report: 標準報告書
+  publicly-available-specification: 公開仕様書
+  international-workshop-agreement: 国際ワークショップ協定
+  guide: 指針
+  amendment: 追補
+  technical-corrigendum: 技術正誤票
+  directive: 指令
+punct:
+  colon: "："
+  comma: "，"
+  enum-comma: "，"
+  semicolon: "；"
+  period: "。"
+  close-paren: "）"
+  open-paren: "（"
+  close-bracket: "］"
+  open-bracket: "［"
+  question-mark: "？"
+  exclamation-mark: "！"
+  emphasis-mark: •
+  em-dash: ⸺
+  en-dash: "～"
+  number-en-dash: "～"
+  open-quote: "「"
+  close-quote: "」"
+  open-nested-quote: "『"
+  close-nested-quote: "』"
+  ellipse: ⋯⋯
+  cjk-latin-separator: "&#x2005;"
+
+
