@@ -1,0 +1,259 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runner files stay in a temporary output folder outside sample checkouts.
+# Metanorma uses and updates its normal global caches (Fontist, Relaton, etc.).
+
+require "open3"
+require "yaml"
+require "fileutils"
+require "tmpdir"
+
+module FullFlowCheck
+  CONFIG = File.join(__dir__, "full_flow_flavors.yml")
+  OUTPUT = "_site"
+  EXTENSIONS_ATTRIBUTE =
+    /^:(?:mn-output-extensions|output-extensions|formats):[ \t]*(.*)$/
+  ARTIFACT_SUFFIXES = {
+    "doc" => %w[.doc .docx].freeze,
+    "html_alt" => %w[.alt.html].freeze,
+    "sts" => %w[.sts.xml].freeze,
+  }.freeze
+  OTHER_FORMAT_SUFFIXES = {
+    "html" => %w[.alt.html .err.html].freeze,
+    "sts" => %w[.iso.sts.xml].freeze,
+    "xml" => %w[.presentation.xml .sts.xml .rxl.xml].freeze,
+  }.freeze
+  class InvalidHeaderError < StandardError; end
+
+  def self.run?(args)
+    abort "Usage: full_flow_check flavor=path [flavor=path ...]" if args.empty?
+
+    flavors = YAML.safe_load_file(CONFIG)
+    output = Dir.mktmpdir("metanorma-full-flow-", output_parent(args))
+    yield output if block_given?
+    puts "Flavor | Formats | Result | First error"
+    args.map { |arg| check?(arg, flavors, output) }.all?
+  end
+
+  def self.output_parent(args)
+    parent = File.realpath(Dir.tmpdir)
+    args.each do |arg|
+      path = arg.partition("=").last
+      next unless File.directory?(path)
+
+      checkout = File.realpath(path)
+      if parent == checkout || parent.start_with?(File.join(checkout, ""))
+        abort "Temporary output is inside a sample checkout: #{parent}"
+      end
+    end
+    parent
+  end
+
+  def self.check?(arg, flavors, output)
+    flavor, path = arg.split("=", 2)
+    formats = flavors.dig(flavor, "formats")
+    error = checkout_error(path, formats) ||
+      build(File.realpath(path), flavor, formats, output)
+    print_result(flavor, formats, error)
+    error.nil?
+  end
+
+  def self.print_result(flavor, formats, error)
+    cells = [flavor, Array(formats).join(","), error ? "FAIL" : "PASS",
+             error.to_s.gsub(/\s+/, " ")[0, 180]]
+    puts cells.map { |cell| cell.to_s.gsub("|", "&#124;") }.join(" | ").rstrip
+  end
+
+  def self.checkout_error(path, formats)
+    return "unknown flavor" unless formats
+    return "expected flavor=path" if path.nil? || path.empty?
+    return "missing checkout: #{path}" unless File.directory?(path)
+
+    nil
+  end
+
+  def self.build(path, flavor, formats, output)
+    # Compilation can write beside its input (e.g. local bibliography caches).
+    with_working_copy(path, output) do |copy|
+      compile_checkout(copy, flavor, formats)
+    end
+  rescue SystemCallError, InvalidHeaderError => e
+    e.message
+  end
+
+  def self.compile_checkout(path, flavor, formats)
+    output = File.join(path, OUTPUT)
+    FileUtils.mkdir_p(output)
+    if flavor == "wmo"
+      compile_wmo(path, output, formats)
+    else
+      invoke(path, output, "site", "generate", "-x", formats.join(",")) ||
+        missing_outputs(File.join(output, "documents"), formats)
+    end
+  end
+
+  def self.with_working_copy(path, output)
+    run = Dir.mktmpdir("full-flow-", output)
+    target = File.join(run, File.basename(path))
+    copy_tree(path, target, exclude: [".git", OUTPUT])
+    yield target
+  ensure
+    clean_working_copy(target) if target && File.directory?(target)
+  end
+
+  def self.clean_working_copy(target)
+    # Leave the artifacts and logs at the paths used during the build.
+    (Dir.children(target) - [OUTPUT]).each do |name|
+      FileUtils.remove_entry(File.join(target, name))
+    end
+  end
+
+  def self.copy_tree(source, target, exclude: [])
+    FileUtils.mkdir_p(target)
+    (Dir.children(source) - exclude).each do |name|
+      copy_entry(File.join(source, name), File.join(target, name))
+    end
+  end
+
+  def self.copy_entry(source, target)
+    # Do not leave links through which compilation could modify originals.
+    if File.symlink?(source)
+      raise Errno::EINVAL,
+            "symlink in checkout: #{source}"
+    end
+
+    if File.directory?(source)
+      copy_tree(source, target, exclude: [".git"])
+    else
+      FileUtils.cp(source, target)
+    end
+  end
+
+  def self.compile_wmo(path, output, formats)
+    documents = wmo_documents(path)
+    return "no WMO sample documents found under sources/" if documents.empty?
+
+    documents.each do |file|
+      error = compile_wmo_document(path, output, file, formats)
+      return "#{file}: #{error}" if error
+    end
+    nil
+  end
+
+  def self.wmo_documents(path)
+    Dir.glob("sources/**/*.adoc", base: path).select do |file|
+      attributes = header(File.join(path, file))
+      attributes.match?(/^:(mn-document-class|flavor):[ \t]+wmo[ \t]*$/)
+    end
+  end
+
+  def self.compile_wmo_document(path, output, file, formats)
+    target = File.join(output, file.delete_suffix(".adoc"))
+    # Refuse symlinks along the nested output path before creating it.
+    return "symlink in output path" unless prepare_output(output, target)
+
+    extensions = wmo_extensions(File.join(path, file), formats)
+    error = invoke(path, target, "compile", file, "-x", extensions.join(",")) ||
+      missing_outputs(target, extensions)
+    error && font_error?(error) ? "font setup: #{error}" : error
+  end
+
+  def self.missing_outputs(directory, formats)
+    documents = document_outputs(directory, formats | ["xml"])
+    return "missing output formats: #{formats.join(',')}" if documents.empty?
+
+    documents.each do |stem, produced|
+      missing = formats - produced
+      next if missing.empty?
+
+      prefix = documents.size > 1 ? "#{stem}: " : ""
+      return "#{prefix}missing output formats: #{missing.join(',')}"
+    end
+    nil
+  end
+
+  def self.document_outputs(directory, formats)
+    documents = Hash.new { |hash, stem| hash[stem] = [] }
+    Dir.glob("**/*", base: directory).each do |file|
+      next unless output_file?(File.join(directory, file))
+
+      format, suffix = artifact_format(file, formats)
+      documents[file.delete_suffix(suffix)] << format if suffix
+    end
+    documents
+  end
+
+  def self.output_file?(path)
+    !File.symlink?(path) && File.file?(path) && File.size?(path)
+  end
+
+  def self.artifact_format(path, formats)
+    formats.each do |format|
+      next if path.end_with?(*OTHER_FORMAT_SUFFIXES.fetch(format, []))
+
+      suffixes = ARTIFACT_SUFFIXES.fetch(format) { [".#{format}"] }
+      suffix = suffixes.find { |ending| path.end_with?(ending) }
+      return [format, suffix] if suffix
+    end
+    nil
+  end
+
+  def self.prepare_output(output, target)
+    target.delete_prefix("#{output}/").split("/").all? do |part|
+      output = File.join(output, part)
+      !File.symlink?(output) && FileUtils.mkdir_p(output)
+    end
+  end
+
+  def self.header(file)
+    contents = header_bytes(file).force_encoding("UTF-8")
+    unless contents.valid_encoding?
+      raise InvalidHeaderError,
+            "invalid UTF-8 in WMO header: #{File.basename(file)}"
+    end
+
+    contents.gsub("\r\n", "\n")
+  end
+
+  def self.header_bytes(file)
+    File.foreach(file, mode: "rb").lazy
+      .drop_while { |line| line.lstrip.match?(%r{\A(?://|\z)}) }
+      .take_while { |line| !line.strip.empty? }.force.join
+  end
+
+  def self.wmo_extensions(file, formats)
+    value = header(file)[EXTENSIONS_ATTRIBUTE, 1]
+    overrides = value.to_s.split(",").map(&:strip).reject(&:empty?)
+    overrides.empty? ? formats : overrides
+  end
+
+  def self.invoke(path, output, *command)
+    log, status = Open3.capture2e({ "TMPDIR" => output },
+                                  "metanorma", *command, "-o", output,
+                                  "--strict", chdir: path)
+    File.write(File.join(output, "full-flow.log"), log)
+    return if status.success?
+
+    lines = log.lines.map(&:strip).reject(&:empty?)
+    first_error(lines) || "compiler #{status}"
+  end
+
+  def self.first_error(lines)
+    lines.find do |line|
+      line.match?(/\A(?:\[(?:error|fatal)\]|(?:error|fatal(?: error)?):)/i) ||
+        line.match?(/\A\[mn2pdf\]\s+fatal\b/i) ||
+        line.match?(/\((?:Errno::\w+|[\w:]+(?:Error|Exception))\)\z/)
+    end ||
+      lines.first
+  end
+
+  def self.font_error?(line)
+    line.match?(/font.*(missing|not found|unavailable)|missing.*font/i) ||
+      line.match?(/(cannot find|could not find).*font|FontNotFound/i)
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  exit FullFlowCheck.run?(ARGV) { |output| warn "Full-flow output: #{output}" }
+end

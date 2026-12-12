@@ -1,0 +1,3 @@
+module IsoDoc
+  VERSION = "3.7.50".freeze
+end

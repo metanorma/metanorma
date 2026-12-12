@@ -1,0 +1,115 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "optparse"
+require "shellwords"
+require "tmpdir"
+
+# Run from a checkout; the samples live beside the release specs.
+class SmokeInstall
+  FLAVORS = %w[iso iec oiml iala wmo].freeze
+  SAMPLES = File.expand_path("../spec/fixtures/release/smoke", __dir__)
+
+  def initialize
+    @gem = "metanorma-cli"
+    @install_options = []
+    @dry_run = false
+  end
+
+  def parse(arguments)
+    parser.parse!(arguments)
+    return if arguments.empty?
+
+    raise OptionParser::InvalidArgument, arguments.join(" ")
+  end
+
+  def parser
+    OptionParser.new do |options|
+      options.banner = <<~HELP
+        Usage: script/smoke_install [options]
+
+        Run from a checkout with the bundled release samples.
+        Install into a temporary GEM_HOME, check the version, then
+        compile ISO, IEC, OIML, IALA and WMO samples to XML and HTML.
+        The temporary installation and outputs are removed on exit.
+
+      HELP
+      install_options(options)
+      options.on("--dry-run", "Print commands without executing them") do
+        @dry_run = true
+      end
+      options.on("-h", "--help", "Show this help") { show_help(options) }
+    end
+  end
+
+  def show_help(options)
+    puts options
+    exit
+  end
+
+  def install_options(options)
+    options.on("--gem NAME", "Target gem (default: metanorma-cli)") do |name|
+      @gem = name
+    end
+    options.on("--version VERSION", "Install a specific gem version") do |v|
+      @install_options.push("--version", v)
+    end
+    options.on("--pre", "Allow prereleases, including .rc versions") do
+      @install_options << "--pre"
+    end
+  end
+
+  def environment(home)
+    env = ENV.keys.grep(/^BUNDLE_/).to_h { |key| [key, nil] }
+    env.merge("GEM_HOME" => home, "GEM_PATH" => home,
+              "RUBYOPT" => nil, "RUBYLIB" => nil,
+              "PATH" => "#{home}/bin:#{ENV.fetch('PATH', '')}")
+  end
+
+  def step(name, *command)
+    puts "#{name}: #{Shellwords.join(command)}"
+    return if @dry_run
+    return if system(@env, *command, chdir: @work)
+
+    warn "FAILED: #{name}"
+    exit 1
+  end
+
+  def run
+    Dir.mktmpdir("metanorma-smoke-") do |directory|
+      @work = directory
+      home = File.join(directory, "gems")
+      @env = environment(home)
+      install(home)
+      executable = File.join(home, "bin", "metanorma")
+      step("version check", executable, "--version")
+      FLAVORS.each { |flavor| compile(executable, flavor) }
+    end
+  end
+
+  def install(home)
+    puts "GEM_HOME=#{home} GEM_PATH=#{home}"
+    step("gem install", "gem", "install", "--norc", @gem,
+         "--no-document", "--no-user-install", "--clear-sources",
+         "--source", "https://rubygems.org", *@install_options)
+  end
+
+  def compile(executable, flavor)
+    sample = File.join(@work, "#{flavor}.adoc")
+    FileUtils.cp(File.join(SAMPLES, "#{flavor}.adoc"), sample) unless @dry_run
+    step("compile #{flavor}", executable, "compile", "-t", flavor,
+         "-x", "xml,html", sample)
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    smoke = SmokeInstall.new
+    smoke.parse(ARGV)
+    smoke.run
+  rescue OptionParser::ParseError => e
+    warn e.message
+    exit 1
+  end
+end
