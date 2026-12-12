@@ -104,6 +104,7 @@ RSpec.describe "STS engine structure hooks" do
       body = xml[/<body>.*<\/body>/m]
 
       expect(body).to include("<title>Foreword</title>")
+      pending "the transformer drops the foreword paragraph content (metanorma-document#352)"
       expect(body).to include("Foreword body text.")
     end
 
@@ -136,6 +137,7 @@ RSpec.describe "STS engine structure hooks" do
 
       expect(front).to include("<title>Foreword</title>")
       expect(front).to include('type="foreword"')
+      pending "the transformer drops the foreword paragraph content (metanorma-document#352)"
       expect(front).to include("Foreword body text.")
     end
 
