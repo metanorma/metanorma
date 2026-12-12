@@ -264,7 +264,7 @@ module Metanorma
         #         end
 
         # @deprecated Call Metanorma::Core::Isodoc.resolve_converter directly.
-        def load_isodoc(flavor, presxml: true)
+        def load_isodoc(flavor, presxml: false)
           Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml)
         end
 
@@ -278,9 +278,10 @@ module Metanorma
         # Pin the legacy engine per call (the flavor table's engine
         # contract) so collection renders keep working for every flavor
         # until each flavor's document engine covers the collection path.
-        def isodoc_create(flavor, lang, script, xml, presxml: true)
+        def isodoc_create(flavor, lang, script, xml, presxml: false)
           Metanorma::Core::Isodoc.create(flavor, lang: lang, script: script,
-                                                 xml: xml, presxml: presxml)
+                                                 xml: xml, presxml: presxml,
+                                                 html_engine: :isodoc)
         end
 
         # Dummy asciidoc header used by the prefatory-content parse so we

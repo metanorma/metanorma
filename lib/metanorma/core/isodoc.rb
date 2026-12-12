@@ -106,6 +106,14 @@ module Metanorma
           require_relative "document_html_converter"
           return DocumentHtmlConverter.new(flavor)
         end
+        if !presxml && engine == :isodoc
+          # The legacy render surfaces (collection rendering) pin this
+          # engine per call. It must not route through the flavor
+          # converter's #html_converter, which resolves the document
+          # engine -- the flavor converters carry no per-flavor legacy
+          # HTML converter since the step16 engine switch.
+          return ::IsoDoc::HtmlConvert.new({})
+        end
         conv_class = ::Asciidoctor::Converter.for(resolved.to_s) ||
           ::Asciidoctor::Converter.for(resolved)
         conv_class or
