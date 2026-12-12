@@ -34,15 +34,28 @@ css_class: nil, annotations_html: nil)
                         ""
                       end
 
+          raw_body = Array(sc.body&.content).join
+          code_html = if raw_body.match?(EMBEDDED_INLINE_TAG)
+                        renderer.render_code_body_html(raw_body, lang: lang)
+                      else
+                        XmlHighlighter.highlight(code_text, lang: lang)
+                      end
+
           new(
             id: id,
             lang: lang,
             name_html: name_html,
-            code_html: XmlHighlighter.highlight(code_text, lang: lang),
+            code_html: code_html,
             css_class: "sourcecode",
             annotations_html: annotations_key_html(sc, renderer),
           )
         end
+
+        # Real element tags in the body's raw (markup-encoded) content:
+        # hyperlinked listings carry semx/xref/bookmark elements among
+        # the code. Code angle brackets are entities in this form, so a
+        # literal tag here is always a document element.
+        EMBEDDED_INLINE_TAG = %r{<(semx|bookmark|xref|fmt-xref)\b}
 
         # Callout annotations render as a Key definition list under the
         # code, like the native isodoc figdl block. Callouts are numbered

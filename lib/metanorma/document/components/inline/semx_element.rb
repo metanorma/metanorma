@@ -52,6 +52,12 @@ module Metanorma
           attribute :xref, XrefElement, collection: true
           attribute :eref, ErefElement, collection: true
           attribute :refterm, ReftermElement, collection: true
+          # A presented slice carries the point anchors of the element it
+          # restates (section titles hold their own bookmarks); without
+          # this mapping they drop at parse and every xref into the
+          # section dangles.
+          attribute :bookmark, Metanorma::Document::Components::IdElements::Bookmark,
+                    collection: true
           attribute :ol, "Metanorma::Document::Components::Lists::OrderedList",
                     collection: true
           attribute :ul, "Metanorma::Document::Components::Lists::UnorderedList",
@@ -129,6 +135,7 @@ module Metanorma
             map_element "string", to: :string_child
             map_element "span", to: :span
             map_element "xref", to: :xref
+            map_element "bookmark", to: :bookmark
             map_element "eref", to: :eref
             map_element "refterm", to: :refterm
             map_element "ol", to: :ol

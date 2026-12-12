@@ -121,7 +121,8 @@ module Metanorma
         def render_unordered_list(...) = @renderer.render_unordered_list(...)
         def render_ordered_list(...) = @renderer.render_ordered_list(...)
         def render_definition_list(...) = @renderer.render_definition_list(...)
-        def render_sourcecode(...)  = @renderer.render_sourcecode(...)
+        def render_sourcecode(...) = @renderer.render_sourcecode(...)
+        def render_code_body_html(...) = @renderer.render_code_body_html(...)
         def render_table(...)       = @renderer.render_table(...)
         def render_figure(...)      = @renderer.render_figure(...)
         def render_quote(...)       = @renderer.render_quote(...)
@@ -852,6 +853,10 @@ module Metanorma
       def render_sourcecode(sc,
 **)
         @block_renderer.render_sourcecode(sc, **)
+      end
+
+      def render_code_body_html(raw, lang: nil)
+        @block_renderer.render_code_body_html(raw, lang: lang)
       end
 
       def render_formula(formula,

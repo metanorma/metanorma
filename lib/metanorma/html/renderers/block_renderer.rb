@@ -576,6 +576,53 @@ module Metanorma
           render_liquid("_sourcecode.html.liquid", { "block" => drop })
         end
 
+        # A <sourcecode> body may carry embedded document elements —
+        # semx/xref cross-references into the listing (hyperlinked
+        # schemas), bookmarks. Text runs render highlighted as usual;
+        # elements render as their inline HTML inside the code, as the
+        # legacy IsoDoc engine did (it walked the listing's children and
+        # parsed each). The raw content is markup-encoded: real elements
+        # are literal tags, code angle brackets are entities, so the
+        # fragment parses as XML.
+        def render_code_body_html(raw, lang: nil)
+          require "moxml"
+          frag = Moxml.parse("<z>#{raw}</z>").root
+          render_code_node(frag, lang: lang)
+        end
+
+        def render_code_node(node, lang: nil)
+          node.children.map do |child|
+            if child.text?
+              XmlHighlighter.highlight(child.text, lang: lang)
+            else
+              render_code_element(child, lang: lang)
+            end
+          end.join
+        end
+
+        def render_code_element(el, lang: nil)
+          case el.name
+          when "callout"
+            escape_html("<#{el.text}>")
+          when "bookmark"
+            id = el["anchor"] || el["id"]
+            %(<a id="#{escape_html(id.to_s)}"></a>)
+          when "fmt-xref", "xref"
+            inner = render_code_node(el, lang: lang)
+            target = el["target"] || el["to"]
+            if target
+              %(<a class="xref" href="##{escape_html(target)}">#{inner}</a>)
+            else
+              inner
+            end
+          else
+            # Presentation wrappers (semx et al) and anything unknown:
+            # tags drop, content keeps, matching the listing's decoded
+            # text semantics.
+            render_code_node(el, lang: lang)
+          end
+        end
+
         def render_formula(formula, **_opts)
           return nil if coordinator.skip_coverpage_node?(formula)
 
@@ -653,8 +700,12 @@ module Metanorma
         end
 
         def render_bookmark(bookmark, **_opts)
+          # Presentation XML moves the bookmark's id into @anchor (with
+          # @id kept only as the internal uuid on the base class); xrefs
+          # target the anchor value, so that is the rendered id.
+          id = safe_attr(bookmark, :anchor) || safe_attr(bookmark, :id)
           render_liquid("_bookmark.html.liquid", {
-                          "id" => escape_html(safe_attr(bookmark, :id).to_s),
+                          "id" => escape_html(id.to_s),
                         })
         end
 

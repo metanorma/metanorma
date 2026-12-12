@@ -49,10 +49,21 @@ module Metanorma
           return nil if titles.is_a?(Array) && titles.empty?
 
           h = "h#{[[level, 6].min, 1].max}"
-          title_text = coordinator.extract_title_text(titles)
-          title_text = coordinator.prefix_labeller_label(section, title_text)
+          if titles.is_a?(String) || titles.is_a?(Array)
+            title_text = coordinator.prefix_labeller_label(
+              section, coordinator.extract_title_text(titles)
+            )
+            content = escape_html(title_text)
+          else
+            # A title's mixed content carries the section's own anchors
+            # (bookmarks) and inline formatting: it renders as inline
+            # HTML, not as flattened text, or the anchors vanish and
+            # every xref into the section dangles.
+            label = coordinator.prefix_labeller_label(section, "")
+            content = "#{escape_html(label)}#{coordinator.render_mixed_inline(titles)}"
+          end
           render_liquid("_heading.html.liquid", "tag" => h, "class_attr" => "",
-                                                "content" => escape_html(title_text))
+                                                "content" => content)
         end
 
         def render_section_content(section, _level)
