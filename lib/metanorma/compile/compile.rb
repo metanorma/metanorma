@@ -76,7 +76,9 @@ module Metanorma
       # All lutaml macros have expanded by the end of conversion; the
       # plugin's retained XMI graphs (LRU-bounded, gigabytes for large
       # models) are dead weight for every later phase. Flush them.
-      Metanorma::Plugin::Lutaml::CacheRegistry.clear_all
+      if defined?(Metanorma::Plugin::Lutaml::CacheRegistry)
+        Metanorma::Plugin::Lutaml::CacheRegistry.clear_all
+      end
 
       # Step 2: Prepare output paths
       xml = Nokogiri::XML(semantic_xml, &:huge)
