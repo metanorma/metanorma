@@ -9,6 +9,15 @@ require "yaml"
 load File.expand_path("../../script/baseline_archive", __dir__)
 
 RSpec.describe BaselineArchive do
+  # The archive drives the metanorma Docker image; runners without
+  # Docker (or without the image pulled) skip rather than fail.
+  before do
+    docker_ready = system("docker", "info", out: File::NULL, err: File::NULL) &&
+      system("docker", "image", "inspect", "metanorma/metanorma:1.18.7",
+             out: File::NULL, err: File::NULL)
+    skip "requires Docker and the metanorma/metanorma:1.18.7 image" unless docker_ready
+  end
+
   let(:script) { File.expand_path("../../script/baseline_archive", __dir__) }
   let(:config) do
     YAML.safe_load_file(File.join(File.dirname(script), "baseline_archive.yml"))
