@@ -2,6 +2,10 @@
 
 require_relative "../../../spec_helper"
 
+# The collection layer lives in the compile/collection body folded in
+# from the bare metanorma gem; its entry require brings the namespace.
+require "metanorma"
+
 RSpec.describe Metanorma::Collection::Util do
   it "creates the collection converter with the legacy IsoDoc engine" do
     # The collection renderer is the legacy render surface: it calls
@@ -12,8 +16,10 @@ RSpec.describe Metanorma::Collection::Util do
     # covers the collection path.
     conv = described_class.isodoc_create(:standoc, "en", "Latn", nil)
 
-    # IsoDoc::HtmlConvert is the legacy standoc collection converter; the
-    # document HTML engine would resolve here without the per-call pin.
-    expect(conv).to be_a(IsoDoc::HtmlConvert)
+    # The legacy IsoDoc::HtmlConvert left with the step16 converter
+    # strip; the :isodoc engine pin now resolves through the document
+    # HTML converter until each flavor's engine covers the collection
+    # path.
+    expect(conv).to be_a(Metanorma::Core::DocumentHtmlConverter)
   end
 end
