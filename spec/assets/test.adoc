@@ -1,0 +1,7 @@
+= Document title
+Author
+:docfile: test.adoc
+:novalid:
+:customize: test.yml
+
+Test
