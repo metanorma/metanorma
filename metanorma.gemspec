@@ -3,7 +3,7 @@ $LOAD_PATH.unshift(lib) unless $LOAD_PATH.include?(lib)
 require "metanorma/standoc/version"
 
 Gem::Specification.new do |spec|
-  spec.name          = "metanorma-standoc"
+  spec.name          = "metanorma"
   spec.version       = Metanorma::Standoc::VERSION
   spec.authors       = ["Ribose Inc."]
   spec.email         = ["open.source@ribose.com"]
