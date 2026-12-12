@@ -12,7 +12,7 @@ RSpec.describe Metanorma::Collection::Util do
 
     expect(conv).to be_a(IsoDoc::Convert)
     expect(conv).not_to be_a(Metanorma::Core::DocumentHtmlConverter)
-    expect(conv.docid_prefix("", +"ISO 1234")).to eq("ISO 1234")
+    expect(conv.docid_prefix("", +"ISO 1234")).to eq("ISO 1234")
   end
 
   it "loads an IsoDoc converter for manifest id lookup (#1665)" do
@@ -21,6 +21,6 @@ RSpec.describe Metanorma::Collection::Util do
 
     expect(conv).to be_a(IsoDoc::Convert)
     expect(conv).not_to be_a(Metanorma::Core::DocumentHtmlConverter)
-    expect(conv.docid_prefix("", +"ISO 1234")).to eq("ISO 1234")
+    expect(conv.docid_prefix("", +"ISO 1234")).to eq("ISO 1234")
   end
 end
