@@ -264,12 +264,11 @@ module Metanorma
         #         end
 
         # @deprecated Call Metanorma::Core::Isodoc.resolve_converter directly.
-        def load_isodoc(flavor, presxml: false)
-          # The collection surface renders through the legacy converter's
-          # helpers (#docid_prefix, #info, #populate_template); the
-          # document HTML engine does not implement them.
-          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml,
-                                                    html_engine: :isodoc)
+        def load_isodoc(flavor, presxml: true)
+          # Collection helpers (#docid_prefix, #info, #populate_template,
+          # #i18n_init) live on IsoDoc::PresentationXMLConvert; migrated
+          # flavors no longer ship a legacy IsoDoc HtmlConvert.
+          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml)
         end
 
         # @deprecated Call Metanorma::Core::Isodoc.create directly. Kept as
@@ -282,10 +281,9 @@ module Metanorma
         # Pin the legacy engine per call (the flavor table's engine
         # contract) so collection renders keep working for every flavor
         # until each flavor's document engine covers the collection path.
-        def isodoc_create(flavor, lang, script, xml, presxml: false)
+        def isodoc_create(flavor, lang, script, xml, presxml: true)
           Metanorma::Core::Isodoc.create(flavor, lang: lang, script: script,
-                                                 xml: xml, presxml: presxml,
-                                                 html_engine: :isodoc)
+                                                 xml: xml, presxml: presxml)
         end
 
         # Dummy asciidoc header used by the prefatory-content parse so we
