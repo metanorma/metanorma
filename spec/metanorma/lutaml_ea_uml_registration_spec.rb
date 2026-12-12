@@ -6,6 +6,12 @@ require "spec_helper"
 # reads EA models DIRECTLY (.qea/.xmi/.lur, Ea::Qea / Ea.to_uml — no XMI
 # intermediate). Standoc registers it so every flavor exposes the macro.
 RSpec.describe "lutaml_ea_uml preprocessor registration" do
+  before do
+    unless defined?(Metanorma::Plugin::Lutaml::LutamlXmiUmlPreprocessor)
+      skip "metanorma-plugin-lutaml is not in this bundle: the macro is consumer-declared"
+    end
+  end
+
   it "intercepts the lutaml_ea_uml block instead of passing it through" do
     input = <<~SRC
       = Document title
