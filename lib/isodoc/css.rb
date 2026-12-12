@@ -113,9 +113,10 @@ module IsoDoc
     def scss_load_paths(filename)
       require "sassc-embedded"
       require "isodoc/sassc_importer"
-      [File.join(Gem.loaded_specs["isodoc"].full_gem_path,
-                 "lib", "isodoc"),
-       File.dirname(filename)]
+      # The isodoc code lives in this gem; the retired standalone gem's
+      # spec is absent from Gem.loaded_specs, so the path resolves from
+      # this file's own location (lib/isodoc).
+      [__dir__, File.dirname(filename)]
     end
 
     def sassc_available?

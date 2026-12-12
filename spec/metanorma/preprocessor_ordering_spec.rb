@@ -13,6 +13,12 @@ require "spec_helper"
 #
 # These examples fail loudly if that ordering ever regresses.
 RSpec.describe "preprocessor ordering: monospace safeguard covers injected content" do
+  before do
+    unless defined?(Metanorma::Plugin::Lutaml::Yaml2TextPreprocessor)
+      skip "metanorma-plugin-lutaml is not in this bundle: yaml2text is consumer-declared"
+    end
+  end
+
   around do |example|
     File.write("ordering_spec.yaml", { "sym" => "->" }.to_yaml)
     example.run
