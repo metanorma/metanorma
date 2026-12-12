@@ -1,5 +1,9 @@
+require "metanorma/version"
+
 module Metanorma
   module Generic
-    VERSION = "3.5.6".freeze
+    # metanorma-generic ships inside the consolidated metanorma gem: one
+    # gem, one version.
+    VERSION = Metanorma::VERSION
   end
 end

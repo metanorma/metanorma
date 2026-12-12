@@ -1,3 +1,7 @@
 module Metanorma
-  VERSION = "2.5.45".freeze
+  # The consolidated gem's one version: every body folded in here reports
+  # it. This file is the release tooling's bump target (the top-level
+  # lib/metanorma/version.rb); the bodies' own version files delegate
+  # here and carry no literal of their own.
+  VERSION = "3.0.2".freeze
 end

@@ -1,3 +1,5 @@
+require "metanorma/version"
+
 module Metanorma
   class << self
     # https://stackoverflow.com/a/53399471
@@ -19,6 +21,8 @@ module Metanorma
   end
 
   module Standoc
-    VERSION = "3.0.1".freeze
+    # metanorma-standoc is the consolidated gem's own body: one gem, one
+    # version (Metanorma::VERSION).
+    VERSION = Metanorma::VERSION
   end
 end
