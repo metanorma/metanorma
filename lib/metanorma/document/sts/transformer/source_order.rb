@@ -19,6 +19,10 @@ module Metanorma
           #   (programmatically built nodes, unnamed mappings) follow in
           #   attribute-declaration order, so nothing is lost.
           def self.entries(node, attrs = nil)
+            # Programmatically built subtrees can carry Arrays where the
+            # model expects an element; they hold no source order to walk.
+            return [] unless node.class.respond_to?(:attributes)
+
             queues = queues_for(node, attrs)
             by_element = element_attrs(node)
             ordered = []
@@ -39,6 +43,7 @@ module Metanorma
 
           def self.queues_for(node, attrs)
             wanted = attrs || node.class.attributes.keys
+            return {} unless node.class.respond_to?(:attributes)
             wanted.each_with_object({}) do |attr, h|
               next unless node.class.attributes.key?(attr)
 
