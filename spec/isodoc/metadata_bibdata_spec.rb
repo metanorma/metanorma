@@ -161,29 +161,6 @@ RSpec.describe IsoDoc::Metadata do
     expect(info(input)[:bibdata][:ext]).to be_nil
   end
 
-  it "renders bibdata fields in the HTML cover page through Liquid" do
-    FileUtils.rm_f "test.html"
-    IsoDoc::HtmlConvert.new(
-      { htmlstylesheet: "spec/assets/html.scss",
-        htmlcoverpage: "spec/assets/htmlcover_bibdata.html" },
-    ).convert("test", <<~INPUT, false)
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <bibdata type="standard">
-        <docidentifier primary="true" type="OGC">24-041</docidentifier>
-        <docidentifier type="DOI">10.62973/24-041</docidentifier>
-        <docnumber>24041</docnumber>
-        <status><stage>published</stage></status>
-        <ext><doctype>standard</doctype><coverpage-image><image src="cover.png"/></coverpage-image></ext>
-      </bibdata>
-      <sections/>
-      </iso-standard>
-    INPUT
-    html = File.read("test.html")
-    expect(html)
-      .to include "BIBDATA:10.62973/24-041|published|24041|standard|cover.png"
-    FileUtils.rm_f "test.html"
-  end
-
   word_input = <<~INPUT
     <iso-standard xmlns="http://riboseinc.com/isoxml">
     <bibdata type="standard">

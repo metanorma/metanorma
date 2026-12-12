@@ -61,7 +61,26 @@ module IsoDoc
     def note1(elem)
       %w(bibdata bibitem).include?(elem.parent.name) ||
         elem["notag"] == "true" or lbl = note_label(elem)
-      prefix_name(elem, { label: note_delim(elem) }, lbl, "name")
+      caption = prefix_name(elem, { label: note_delim(elem) }, lbl, "name")
+      lbl && caption and note_language_labels(elem, caption)
+    end
+
+    def note_language_labels(elem, caption)
+      languages = elem.xpath(ns("./p[@language]"))
+        .map { |p| p["language"] }.uniq - [@lang]
+      languages.empty? and return
+      caption["language"] = @lang
+      languages.reverse_each do |language|
+        caption.next = note_language_caption(elem, language)
+        caption.next_element["language"] = language
+      end
+    end
+
+    def note_language_caption(elem, language)
+      with_caption_language(language) do
+        fmt_caption(note_label(elem), "name", nil, {},
+                    { label: note_delim(elem) })
+      end
     end
 
     def note_label(elem)
@@ -142,10 +161,14 @@ module IsoDoc
       table_fn(elem)
       table_css(elem)
       table1_caption?(elem) or return
+      multilingual_caption(elem) { table_caption(elem) }
+    end
+
+    def table_caption(elem)
       n = @xrefs.anchor(elem["id"] || elem["original-id"], :label, false)
       lbl = labelled_autonum(lower2cap(@i18n.table),
                              elem["id"] || elem["original-id"], n)
-      prefix_name(elem, { caption: table_delim }, lbl, "name")
+      [lbl, { caption: table_delim }]
     end
 
     def table_css(elem)

@@ -7,6 +7,20 @@ module IsoDoc
         name.nil? and return
         div.figcaption do |p|
           children_parse(name, p)
+          secondary_caption_lines(name, p, "FigureTitle")
+        end
+      end
+
+      def secondary_caption_names(name)
+        name.xpath(ns("following-sibling::fmt-name[@language]"))
+      end
+
+      def secondary_caption_lines(name, out, title_class)
+        secondary_caption_names(name).each do |caption|
+          out.p class: "#{title_class} SecondLanguage",
+                lang: caption["language"] do |p|
+            children_parse(caption, p)
+          end
         end
       end
 

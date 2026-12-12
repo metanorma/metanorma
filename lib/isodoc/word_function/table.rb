@@ -60,6 +60,15 @@ module IsoDoc
         super
       end
 
+      def thead_parse(node, table)
+        super
+        table.parent.xpath("./thead/tr").each do |row|
+          style = row["style"]&.delete_suffix(";")
+          marker = "mso-yfti-firstrow:yes;display:table-header-group;"
+          row["style"] = [style, marker].compact.join(";")
+        end
+      end
+
       def table_line_count(tbody)
         sum = 0
         tbody.xpath(ns(".//tr")).size > 15 and return 16 # short-circuit
@@ -118,6 +127,12 @@ module IsoDoc
         name = node.at(ns("./fmt-name")) or return
         out.p class: "TableTitle", style: "text-align:center;" do |p|
           name&.children&.each { |n| parse(n, p) }
+        end
+        secondary_caption_names(name).each do |caption|
+          out.p class: "TableTitle", style: "text-align:center;",
+                lang: caption["language"] do |p|
+            children_parse(caption, p)
+          end
         end
       end
 

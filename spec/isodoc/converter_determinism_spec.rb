@@ -54,72 +54,6 @@ RSpec.describe "converter asset store sharing" do
       </iso-standard>
     XML
   end
-
-  it "stores an image once across the html and pdf legs of a compile" do
-    Dir.mktmpdir("isodoc-store") do |workdir|
-      opts = { workdir: workdir,
-               htmlstylesheet: File.expand_path(
-                 File.join(File.dirname(__FILE__), "..", "assets",
-                           "html.scss"),
-               ) }
-      Dir.mktmpdir("isodoc-out") do |outdir|
-        Dir.chdir(outdir) do
-          IsoDoc::HtmlConvert.new(opts).convert("test", presxml, false)
-          IsoDoc::PdfConvert.new(opts).convert("test", presxml, false)
-        end
-      end
-      store = Dir.children(File.join(workdir, "assets")).sort
-      hash = "#{Digest::SHA256.file(image_path).hexdigest}.png"
-      expect(store).to eq([hash])
-    end
-  end
-
-  it "stores an image once across identical documents in one compile" do
-    store = published = nil
-    Dir.mktmpdir("isodoc-store") do |workdir|
-      opts = { workdir: workdir,
-               htmlstylesheet: File.expand_path(
-                 File.join(File.dirname(__FILE__), "..", "assets",
-                           "html.scss"),
-               ) }
-      Dir.mktmpdir("isodoc-out") do |outdir|
-        Dir.chdir(outdir) do
-          IsoDoc::HtmlConvert.new(opts).convert("doc1", presxml, false)
-          IsoDoc::HtmlConvert.new(opts).convert("doc2", presxml, false)
-        end
-        store = Dir.children(File.join(workdir, "assets")).sort
-        hash = "#{Digest::SHA256.file(image_path).hexdigest}.png"
-        # each document materializes its own published, content-addressed set
-        published = [
-          Dir.children(File.join(outdir, "doc1_htmlimages")),
-          Dir.children(File.join(outdir, "doc2_htmlimages")),
-        ]
-      end
-    end
-    expect(store).to eq(["#{Digest::SHA256.file(image_path).hexdigest}.png"])
-    expect(published)
-      .to eq([["#{Digest::SHA256.file(image_path).hexdigest}.png"]] * 2)
-  end
-
-  it "emits no random work names into paths or output" do
-    names = html = nil
-    Dir.mktmpdir("isodoc-store") do |workdir|
-      opts = { workdir: workdir,
-               htmlstylesheet: File.expand_path(
-                 File.join(File.dirname(__FILE__), "..", "assets",
-                           "html.scss"),
-               ) }
-      Dir.mktmpdir("isodoc-out") do |outdir|
-        Dir.chdir(outdir) do
-          IsoDoc::HtmlConvert.new(opts).convert("test", presxml, false)
-        end
-        names = Dir.children(File.join(outdir, "test_htmlimages"))
-        html = File.read(File.join(outdir, "test.html"))
-      end
-    end
-    expect(html).not_to match(%r{/_[0-9a-f]{16}_})
-    expect(names.first).to match(/\A[0-9a-f]{64}\.png\z/)
-  end
 end
 
 RSpec.describe "headless HTML compilation determinism" do
@@ -161,40 +95,6 @@ RSpec.describe "headless HTML compilation determinism" do
     XML
   end
 
-  def compile_headless
-    renders = []
-    2.times do
-      Dir.mktmpdir("isodoc-headless") do |dir|
-        html = Dir.chdir(dir) do
-          IsoDoc::HeadlessHtmlConvert.new(
-            { htmlstylesheet: File.expand_path(
-              File.join(File.dirname(__FILE__), "..", "assets", "html.scss"),
-            ),
-              htmlintropage: File.expand_path(
-                File.join(File.dirname(__FILE__), "..", "assets",
-                          "htmlintro.html"),
-              ) },
-          ).convert("test", presxml, false)
-          File.read("test.headless.html", encoding: "UTF-8")
-        end
-        renders << html
-      end
-    end
-    renders
-  end
-
-  it "produces byte-identical headless HTML across compilations" do
-    first, second = compile_headless
-    expect(second).to eq(first)
-  end
-
-  it "moves images to a content-addressed path in the headless output" do
-    first, = compile_headless
-    expected = "test_headlessimages/" \
-               "#{Digest::SHA256.file(image_path).hexdigest}.png"
-    expect(first.scan(%r{src="test_headlessimages/[^"]+"}).uniq)
-      .to eq(["src=\"#{expected}\""])
-  end
 end
 
 RSpec.describe "Word compilation determinism" do

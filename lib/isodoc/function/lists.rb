@@ -17,6 +17,7 @@ module IsoDoc
       # conversion to render the items as plain paragraphs.
       def list_base_class(node)
         NO_BULLET_TYPES.include?(node["type"]) and return "nobullet"
+        node.name == "ol" && node["type"] == "boxed" and return "boxed"
         nil
       end
 
@@ -44,6 +45,7 @@ module IsoDoc
 
       OL_STYLE = {
         arabic: "1",
+        boxed: "1",
         roman: "i",
         alphabet: "a",
         roman_upper: "I",

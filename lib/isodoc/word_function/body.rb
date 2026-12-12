@@ -74,7 +74,11 @@ module IsoDoc
           return "h#{node['depth']}"
         end
 
-        n = node["class"] and return n
+        n = para_type_class(node) || node["class"] and return n
+        nil
+      end
+
+      def para_type_class(_node)
         nil
       end
 
@@ -190,6 +194,12 @@ module IsoDoc
         div.p class: "FigureTitle",
               style: "text-align:center;" do |p|
           name.children.each { |n| parse(n, p) }
+        end
+        secondary_caption_names(name).each do |caption|
+          div.p class: "FigureTitle", style: "text-align:center;",
+                lang: caption["language"] do |p|
+            children_parse(caption, p)
+          end
         end
       end
     end

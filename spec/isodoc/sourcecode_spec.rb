@@ -80,27 +80,6 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-            <br/>
-            <div id="fwd">
-              <h1 class="ForewordTitle">Foreword</h1>
-              <figure id="samplecode" class="sourcecode" spellcheck="false" translation="no">
-                <pre>puts x</pre>
-                <figcaption class="SourceTitle">
-                    Figure 1\u00a0— Ruby
-                    <i>code</i>
-                </figcaption>
-              </figure>
-              <figure id="_" class="sourcecode" spellcheck="false" translation="no">
-                <pre>Hey<br/>Que?<br/></pre>
-              </figure>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
-
     doc = <<~OUTPUT
       #{WORD_HDR}
                <p class="page-break">
@@ -134,9 +113,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -353,70 +329,6 @@ RSpec.describe IsoDoc do
       </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                   <br/>
-                                <div id="_">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <figure id="samplecode" class="sourcecode" spellcheck="false" translation="no">
-                   <pre><span class="nb">puts</span> <span class="n">x</span></pre>
-                   <figcaption class="SourceTitle">
-                      Figure 1\u00a0— Ruby
-                      <i>code</i>
-                   </figcaption>
-                   </figure>
-                   <figure id="A" class="sourcecode" spellcheck="false" translation="no">
-                      <table class="rouge-line-table">
-                         <tbody>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>1</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false" translation="no">Hey</pre>
-                               </td>
-                            </tr>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>2</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false" translation="no">Que?</pre>
-                               </td>
-                            </tr>
-                         </tbody>
-                      </table>
-                   <figcaption class="SourceTitle">More</figcaption>
-                   </figure>
-                   <figure id="B" class="sourcecode" spellcheck="false" translation="no">
-                      <table class="rouge-line-table">
-                         <tbody>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>1</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false" translation="no">Hey</pre>
-                               </td>
-                            </tr>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>2</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false" translation="no">Que?</pre>
-                               </td>
-                            </tr>
-                         </tbody>
-                      </table>
-                   <figcaption class="SourceTitle">More</figcaption>
-                   </figure>
-                </div>
-             </div>
-          </body>
-       </html>
-    OUTPUT
-
     doc = <<~OUTPUT
       <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US">
          <div class="WordSection2">
@@ -496,9 +408,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     FileUtils.rm_f("test.doc")
     IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
     expect(strip_guid(File.read("test.doc")
@@ -626,7 +535,6 @@ RSpec.describe IsoDoc do
          color: #FF0000;
        }
 
-
        .green { background-color: green }</source-highlighter-css>
          </metanorma-extension>
     OUTPUT
@@ -702,35 +610,6 @@ RSpec.describe IsoDoc do
          </preface>
        </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-                  <br/>
-                               <div id="_">
-               <h1 class="ForewordTitle">Foreword</h1>
-               <figure id="samplecode" class="sourcecode" spellcheck="false" translation="no">
-                <pre><span class="nt">&lt;xml&gt;</span>A<span class="nt">&lt;b&gt;</span>C<span class="nt">&lt;/b&gt;&lt;/xml&gt;</span></pre>
-                <figcaption class="SourceTitle">Figure 1\u00a0— XML code</figcaption>
-               </figure>
-               <figure id="samplecode1" class="sourcecode" spellcheck="false" translation="no">
-                <table class="rouge-line-table">
-                  <tbody>
-                    <tr>
-                      <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                        <pre>1</pre>
-                      </td>
-                      <td style="" class="rouge-code">
-                        <pre class="sourcecode"  spellcheck="false" translation="no"><span class="nt">&lt;xml&gt;</span>A<span class="nt">&lt;b&gt;</span>C<span class="nt">&lt;/b&gt;&lt;/xml&gt;</span></pre>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-               <figcaption class="SourceTitle">Figure 2\u00a0— XML code</figcaption>
-               </figure>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new({ sourcehighlighter: true }
       .merge(presxml_options))
@@ -739,9 +618,6 @@ RSpec.describe IsoDoc do
      .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")
      .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes sourcecode with annotations" do
@@ -856,45 +732,6 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-          <br/>
-          <div id="_">
-            <h1 class="ForewordTitle">Foreword</h1>
-            <figure id="_" class="sourcecode" spellcheck="false" translation="no">
-            <pre>puts "Hello, world." <span class="c"> &lt;1&gt;</span> <span class="c"> &lt;2&gt;</span> <br/>   %w{a b c}.each do |x|<br/>     puts x <span class="c"> &lt;3&gt;</span> <br/>   end</pre>
-                       <div class="annotation">
-                       <div class="figdl">
-          <p class="ListTitle">Key</p>
-          <dl>
-            <dt id="A">
-              <span class="c">1</span>
-            </dt>
-            <dd>
-              <p>This is <i>one</i> callout</p>
-            </dd>
-            <dt id="B">
-              <span class="c">2</span>
-            </dt>
-            <dd>
-              <p>This is another callout</p>
-            </dd>
-            <dt id="C">
-              <span class="c">3</span>
-            </dt>
-            <dd>
-              <p>This is yet another callout</p>
-            </dd>
-          </dl>
-          </div>
-        </div>
-               <figcaption class="SourceTitle">Figure 1</figcaption>
-               </figure>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     doc = <<~OUTPUT
       #{WORD_HDR}
                <p class="page-break">
@@ -977,9 +814,6 @@ RSpec.describe IsoDoc do
      .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")
      .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -1136,87 +970,6 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                   <br/>
-                <div id="_">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <figure id="_" class="sourcecode" spellcheck="false" translation="no">
-                      <table class="rouge-line-table">
-                         <tbody>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>1</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false"
-                           translation="no">puts "Hello, world." <span class="c"> &lt;1&gt;</span>  <span class="c"> &lt;2&gt;</span> </pre>
-                               </td>
-                            </tr>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>2</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false"
-                           translation="no">\u00a0\u00a0 %w{a b c}.each do |x|</pre>
-                               </td>
-                            </tr>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>3</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false"
-                           translation="no">\u00a0\u00a0\u00a0\u00a0 puts x <span class="c"> &lt;3&gt;</span> </pre>
-                               </td>
-                            </tr>
-                            <tr>
-                               <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                                  <pre>4</pre>
-                               </td>
-                               <td style="" class="rouge-code">
-                                  <pre class="sourcecode" spellcheck="false"
-                           translation="no">\u00a0\u00a0 end</pre>
-                               </td>
-                            </tr>
-                         </tbody>
-                      </table>
-                   <div class="annotation">
-                      <div class="figdl">
-                         <p class="ListTitle">Key</p>
-                         <dl>
-                            <dt id="A">
-                               <span class="c">1</span>
-                            </dt>
-                            <dd>
-                               <p>
-                                  This is
-                                  <i>one</i>
-                                  callout
-                               </p>
-                            </dd>
-                            <dt id="B">
-                               <span class="c">2</span>
-                            </dt>
-                            <dd>
-                               <p>This is another callout</p>
-                            </dd>
-                            <dt id="C">
-                               <span class="c">3</span>
-                            </dt>
-                            <dd>
-                               <p>This is yet another callout</p>
-                            </dd>
-                         </dl>
-                      </div>
-                   </div>
-                   <figcaption class="SourceTitle">Figure 1</figcaption>
-                </figure>
-             </div>
-          </body>
-       </html>
-    OUTPUT
     doc = <<~OUTPUT
       #{WORD_HDR}
       <p class="page-break">
@@ -1335,9 +1088,6 @@ RSpec.describe IsoDoc do
      .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")
      .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -1582,24 +1332,6 @@ RSpec.describe IsoDoc do
       </itu-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-            <br/>
-            <div id="fwd">
-              <h1 class="ForewordTitle">Foreword</h1>
-              <figure id="fig" class="pseudocode" style='page-break-after: avoid;page-break-inside: avoid;'>
-                <p id="_">\u00a0\u00a0<b>A</b><br/>
-                \u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0<span style="font-variant:small-caps;">B</span>
-                </p>
-                <p id="_">\u00a0\u00a0<i>C</i></p>
-                <figcaption class="SourceTitle">Figure 1\u00a0&#x2014; Label</figcaption>
-              </figure>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
-
     #  FileUtils.rm_f "test.doc"
     pres_output = IsoDoc::PresentationXMLConvert
       .new({ sourcehighlighter: true }
@@ -1609,9 +1341,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
     expect(strip_guid(File.read("test.doc")
       .gsub(%r{^.*<h1 class="ForewordTitle">Foreword</h1>}m, "")
@@ -1647,25 +1376,6 @@ RSpec.describe IsoDoc do
     xml.remove_namespaces!
     expect(xml.xpath("//td//tr")).to be_empty
     expect(xml.at("//tr[td/sourcecode[.//strong]]")).not_to be_nil
-    expect do
-      IsoDoc::HtmlConvert.new({}).convert("test", pres_output, true)
-    end.not_to raise_error
-  end
-
-  it "renders a bare tr outside table context without crashing" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
-      <preface><clause type="toc" id="_" displayorder="1"><fmt-title id="_" depth="1">Contents</fmt-title></clause>
-      <foreword id="F" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-      <table id="T"><tbody><tr><td>cell
-      <tr id="stray"><td>orphan row</td></tr>
-      </td></tr></tbody></table>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    expect do
-      IsoDoc::HtmlConvert.new({}).convert("test", input, true)
-    end.not_to raise_error
   end
 
   # Every token class the released Rouge can emit must map to a style rule in

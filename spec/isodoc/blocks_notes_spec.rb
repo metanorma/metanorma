@@ -1,6 +1,110 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc do
+  context "with bilingual note paragraphs" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <bibdata><language>zh</language><script>Hans</script></bibdata>
+          <preface><foreword id="fwd">
+            <note id="A">
+              <p language="zh">中文说明。</p>
+              <p language="en">English explanation.</p>
+              <p language="en">Further explanation.</p>
+            </note>
+            <note id="B"><p>另一个说明。</p></note>
+          </foreword></preface>
+        </iso-standard>
+      XML
+    end
+    let(:pres_output) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+    let(:xml) { Nokogiri::XML(pres_output).remove_namespaces! }
+    let(:captions) { xml.xpath("//note[@id='A']/fmt-name") }
+
+    it "tags the labels with their languages" do
+      expect(captions.map { |n| n["language"] }).to eq %w(zh en)
+    end
+
+    it "localizes the note label" do
+      expect(captions.map do |n|
+        n.at(".//span[@class='fmt-element-name']").text
+      end).to eq ["注", "NOTE"]
+    end
+
+    it "uses the same note number" do
+      expect(captions.map do |n|
+        n.at(".//semx[@element='autonum']").text
+      end).to eq %w(1 1)
+    end
+
+    # HTML rendering moved out of isodoc with the converter strip
+    # (step16); the document engine carries that coverage. WordConvert
+    # is isodoc's remaining renderer and keeps the bilingual coverage.
+    [IsoDoc::WordConvert].each do |converter|
+      context "with #{converter}" do
+        let(:paragraphs) do
+          output = converter.new({}).convert("test", pres_output, true)
+          Nokogiri::HTML(output).xpath("//div[@id='A']/p")
+        end
+
+        it "sets each paragraph's language" do
+          expect(paragraphs.map { |p| p["lang"] }).to eq %w(zh en en)
+        end
+
+        it "labels each translated paragraph" do
+          expect(paragraphs.map do |p|
+            p.at("span[@class='note_label']").text.sub(/[[:space:]]+\z/, "")
+          end).to eq ["注1", "NOTE 1", "NOTE 1"]
+        end
+
+        it "preserves the paragraph content" do
+          expect(paragraphs.map(&:text)).to include(
+            include("中文说明。"), include("English explanation."),
+            include("Further explanation.")
+          )
+        end
+      end
+
+      context "when the English paragraph comes first in #{converter}" do
+        let(:input) do
+          zh = '(<p language="zh">.*</p>)'
+          en = '(<p language="en">.*</p>)'
+          super().sub(/#{zh}(\s+)#{en}/, '\3\2\1')
+        end
+
+        let(:paragraphs) do
+          output = converter.new({}).convert("test", pres_output, true)
+          Nokogiri::HTML(output).xpath("//div[@id='A']/p")
+        end
+
+        it "labels the English and Chinese paragraphs in order" do
+          expect(paragraphs.map do |p|
+            label = p.at("span.note_label")&.text
+            [p["lang"], label&.sub(/[[:space:]]+\z/, "")]
+          end).to eq [["en", "NOTE 1"], ["zh", "注1"], ["en", "NOTE 1"]]
+        end
+      end
+
+      context "when a Chinese continuation follows English in #{converter}" do
+        let(:input) do
+          super().sub('<p language="en">Further explanation.</p>',
+                      '<p language="zh">补充说明。</p>')
+        end
+
+        it "omits the label on the Chinese continuation" do
+          output = converter.new({}).convert("test", pres_output, true)
+          paragraphs = Nokogiri::HTML(output).xpath("//div[@id='A']/p")
+          labels = paragraphs.map { |p| p.at("span.note_label")&.text }
+          expect(labels.map { |l| l&.sub(/[[:space:]]+\z/, "") })
+            .to eq ["注1", "NOTE 1", nil]
+        end
+      end
+    end
+  end
+
   it "processes unlabelled notes" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -56,29 +160,6 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-        <br/>
-        <div id="fwd">
-        <h1 class="ForewordTitle">Foreword</h1>
-                       <div id='A' class='type1 Note' style='page-break-after: avoid;page-break-inside: avoid;'>
-                 <p>
-                   <span class='note_label'>NOTE 1\u00a0 </span>
-                   These results are based on a study carried out on three
-                   different types of kernel.
-                 </p>
-               </div>
-               <div id='B' class='type1 type2 Note' style='page-break-after: avoid;page-break-inside: avoid;'>
-                 <p>
-                   These results are based on a study carried out on three
-                   different types of kernel.
-                 </p>
-               </div>
-             </div>
-        </div>
-        </body>
-        </html>
-    OUTPUT
     doc = <<~OUTPUT
       #{WORD_HDR}
                     <p class="page-break">
@@ -114,9 +195,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -199,65 +277,11 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                   <br/>
-                   <div id="fwd">
-                     <h1 class="ForewordTitle">Foreword</h1>
-                     <div id="note1" class="Note">
-                       <p><span class="note_label">NOTE  1\u00a0 </span>These results are based on a study carried out on three different types of kernel.</p>
-                     </div>
-                     <div id="note2" class="Note">
-                       <p><span class="note_label">NOTE  2\u00a0 </span>These results are based on a study carried out on three different types of kernel.</p>
-                     </div>
-                   </div>
-                 </div>
-               </body>
-           </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
-  end
-
-  it "processes multi-para notes" do
-    input = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-          <preface>
-          <clause type="toc" id="_" displayorder="1">
-              <fmt-title id="_" depth="1">Table of contents</fmt-title>
-          </clause>
-        <foreword displayorder="2" id="fwd"><fmt-title id="_">Foreword</fmt-title>
-          <note>
-          <fmt-name id="_">NOTE<span class="fmt-label-delim"><tab/></span></fmt-name>
-        <p id="_f06fd0d1-a203-4f3d-a515-0bdba0f8d83f">These results are based on a study carried out on three different types of kernel.</p>
-        <p id="_f06fd0d1-a203-4f3d-a515-0bdba0f8d83a">These results are based on a study carried out on three different types of kernel.</p>
-      </note>
-          </foreword></preface>
-          </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-                <br/>
-                <div id="fwd">
-                  <h1 class="ForewordTitle">Foreword</h1>
-                  <div class="Note">
-                    <p><span class="note_label">NOTE\u00a0 </span>These results are based on a study carried out on three different types of kernel.</p>
-                    <p id="_">These results are based on a study carried out on three different types of kernel.</p>
-                  </div>
-                </div>
-              </div>
-            </body>
-        </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", input, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes non-para notes" do
@@ -277,26 +301,6 @@ RSpec.describe IsoDoc do
           </foreword></preface>
           </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-                <br/>
-                <div id="fwd">
-                  <h1 class="ForewordTitle">Foreword</h1>
-                  <div id="A" class="Note"><p><span class="note_label">NOTE\u00a0 </span></p>
-                   <div class="figdl">
-            <dl><dt><p>A</p></dt><dd><p>B</p></dd></dl>
-            </div>
-            <div class="ul_wrap">
-            <ul>
-            <li id="_">C</li></ul>
-            </div>
-        </div>
-                </div>
-              </div>
-            </body>
-        </html>
-
-    OUTPUT
     doc = <<~OUTPUT
       #{WORD_HDR}
             <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
@@ -341,9 +345,6 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -363,41 +364,9 @@ RSpec.describe IsoDoc do
         </foreword></preface>
             </iso-standard>
     INPUT
-    html = <<~OUTPUT
-      <html lang="en">
-      <head/>
-      <body lang="en">
-        <div class="title-section">
-          <p> </p>
-        </div>
-        <br/>
-        <div class="prefatory-section">
-          <p> </p>
-        </div>
-        <br/>
-        <div class="main-section"><br />
-          <div id="fwd">
-            <h1 class="ForewordTitle">Foreword</h1>
-            <p id="A">ABC
-            </p>
-            <div id="B" class="Note">
-              <p><span class="note_label">NOTE 1  </span>XYZ</p>
-            </div>
-            <div id="B1" class="Note">
-              <p><span class="note_label">NOTE 2  </span>XYZ1</p>
-            </div>
-          </div><br />
-          <div id="_" class="TOC">
-            <h1 class="IntroTitle">Table of contents</h1>
-          </div>
-        </div>
-      </body>
-      </html>
-    OUTPUT
 
     doc = <<~OUTPUT
       <html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><style><!--
-
 
       ol
               {margin-bottom:0cm;}
@@ -461,9 +430,6 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -504,25 +470,6 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-            <br/>
-            <div id="fwd">
-              <h1 class='ForewordTitle'>Foreword</h1>
-                <div id='FB' class='Note' coverpage='true'>
-                 <p>
-                   XYZ
-                 </p>
-               </div>
-               <div id='FC' class='Admonition AdmonitionWarning' coverpage='true'>
-                 <p class='AdmonitionTitle AdmonitionWarning' style='text-align:center;'>WARNING</p>
-                 <p>XYZ</p>
-               </div>
-            </div>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     doc = <<~OUTPUT
       #{WORD_HDR}
       <p class="page-break">
@@ -555,9 +502,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc
@@ -724,31 +668,11 @@ RSpec.describe IsoDoc do
           </foreword></preface>
           </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-      <br/>
-        <div id="fwd">
-        <h1 class="ForewordTitle">Foreword</h1>
-        <div class="Admonition AdmonitionCaution" id='_' style='page-break-after: avoid;page-break-inside: avoid;'>
-        <p class="AdmonitionTitle AdmonitionCaution" style="text-align:center;">CAUTION</p>
-        <p id='_'>Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-        </div>
-        <div id='_' class='Admonition AdmonitionCaution' style='page-break-after: avoid;page-break-inside: avoid;'>
-        <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-        </div>
-        </div>
-        </div>
-        </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes multiple-paragraph and no-paragraph admonitions" do
@@ -802,37 +726,11 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-                <br/>
-                <div id="fwd">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div id="_" class="Admonition AdmonitionCaution" style="page-break-after: avoid;page-break-inside: avoid;">
-                      <p class="AdmonitionTitle AdmonitionCaution" style="text-align:center;">CAUTION</p>
-                      <p id="_">Paragraph 1.</p>
-                      <p id="_">Paragraph 2.</p>
-                   </div>
-                   <div id="_" class="Admonition AdmonitionCaution" style="page-break-after: avoid;page-break-inside: avoid;">
-                      <div class="Note">
-                         <p>
-                            <span class="note_label">NOTE\u00a0 </span>
-                            Paragraph 3.
-                         </p>
-                      </div>
-                   </div>
-                </div>
-             </div>
-          </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes empty admonitions" do
@@ -916,32 +814,11 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-                  <br/>
-                  <div id="fwd">
-                    <h1 class="ForewordTitle">Foreword</h1>
-                    <div class="Admonition AdmonitionCaution" id="_">
-                             <p class='AdmonitionTitle AdmonitionCaution' style='text-align:center;'>Title</p>
-         <p id='_'>Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-       </div>
-       <div id='_' class='Admonition AdmonitionCaution'>
-         <p class='AdmonitionTitle AdmonitionCaution' style='text-align:center;'>Title</p>
-            <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-          </div>
-                  </div>
-                </div>
-              </body>
-          </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes box admonitions" do
@@ -1018,32 +895,11 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     INPUT
-    output = <<~OUTPUT
-      #{HTML_HDR}
-             <br/>
-             <div id="fwd">
-               <h1 class="ForewordTitle">Foreword</h1>
-               <div id="_" class="Admonition AdmonitionBox">
-                 <p class="AdmonitionTitle AdmonitionBox" style="text-align:center;">Box  1\u00a0— Title</p>
-                 <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-               </div>
-               <div id="_" class="Admonition AdmonitionBox">
-                 <p class="AdmonitionTitle AdmonitionBox" style="text-align:center;">Box  2</p>
-                 <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-               </div>
-             </div>
-           </div>
-         </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to output
   end
 
   it "processes admonitions icons" do

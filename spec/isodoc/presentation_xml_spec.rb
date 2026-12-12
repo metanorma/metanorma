@@ -235,40 +235,6 @@ RSpec.describe IsoDoc do
          </annex>
       </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      #{HTML_HDR}
-              <div id="A">
-                   <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Clause</h1>
-                   <p id="B">Text</p>
-                   <div id="C">
-                      <h2>1.1<span class="fmt-clause-delim">.</span>\u00a0 Subclause<br/><br/>“A” ‘B’</h2>
-               <p style="display:none;" class="variant-title-toc">Clause
-                  <i>A</i>
-                  <span class="stem">
-                     <math xmlns="http://www.w3.org/1998/Math/MathML">
-                        <mi>x</mi>
-                     </math>
-                  </span>
-               </p>
-                      <p id="F">Text</p>
-                   </div>
-                </div>
-                <br/>
-                <div id="G" class="Section3">
-                   <h1 class="Annex"><b>Annex A</b><br/>(normative)<br/><br/><b>Clause</b></h1>
-            <p style="display:none;" class="variant-title-toc">Clause <i>A</i>
-               <span class="stem">
-                  <math xmlns="http://www.w3.org/1998/Math/MathML">
-                     <mi>x</mi>
-                  </math>
-               </span>
-            </p>
-                   <p id="_">Text</p>
-                </div>
-             </div>
-          </body>
-       </html>
-    OUTPUT
     doc = <<~OUTPUT
        #{WORD_HDR}
                <p>\u00a0</p>
@@ -312,9 +278,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html5_equivalent_to html
     expect(strip_guid(IsoDoc::WordConvert.new({})
       .convert("test", pres_output, true)))
       .to be_html4_equivalent_to doc

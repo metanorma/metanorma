@@ -58,6 +58,7 @@ module IsoDoc
 
     def ol_label_template(_elem)
       {
+        boxed: %{<span class="fmt-label-boxed">%</span>},
         alphabet: %{%<span class="fmt-label-delim">)</span>},
         alphabet_upper: %{%<span class="fmt-label-delim">.</span>},
         roman: %{%<span class="fmt-label-delim">)</span>},

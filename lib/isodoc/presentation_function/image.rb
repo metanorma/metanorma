@@ -70,13 +70,21 @@ module IsoDoc
         return sourcecode1(elem)
       figure_fn(elem)
       figure_key(elem.at(ns("./key")))
+      multilingual_caption(elem) { figure_caption(elem) }
+    end
+
+    def figure_caption(elem)
+      a = figure_caption_autonum(elem)
+      a && figure_label?(elem) and s = "#{figure_name(elem)}#{a}"
+      [l10n(s&.strip), { caption: figure_delim(elem) }]
+    end
+
+    def figure_caption_autonum(elem)
       lbl = @xrefs.anchor(elem["id"] || elem["original-id"], :label, false)
-      lbl and a = autonum(elem["id"] || elem["original-id"], lbl)
-      figname = figure_name(elem)
-      elem.at("./ancestor::xmlns:figure") && a and
-        a += subfigure_delim
-      lbl && figure_label?(elem) and s = "#{figname}#{a}"
-      prefix_name(elem, { caption: figure_delim(elem) }, l10n(s&.strip), "name")
+      lbl or return
+      a = autonum(elem["id"] || elem["original-id"], lbl)
+      elem.at("./ancestor::xmlns:figure") and a += subfigure_delim
+      a
     end
 
     def figure_label?(elem)

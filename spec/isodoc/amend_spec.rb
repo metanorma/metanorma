@@ -276,76 +276,12 @@ RSpec.describe IsoDoc do
          </sections>
       </standard-document>
     OUTPUT
-    html = <<~OUTPUT
-      <div id="A">
-         <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Change Clause</h1>
-         <p id="C">
-            <i>
-                       This table contains information on polygon cells which are not
-                       included in ISO 10303-52. Remove table 2 completely and replace
-                       with:
-                     </i>
-         </p>
-         <div class="Quote AmendNewcontent" id="D">
-            <table id="E" class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-            <caption>Table 2\u00a0— Edges of triangle and quadrilateral cells</caption>
-               <tbody>
-                  <tr>
-                     <th colspan="2" style="font-weight:bold;text-align:center;vertical-align:middle;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;" scope="row">triangle</th>
-                     <th colspan="2" style="font-weight:bold;text-align:center;vertical-align:middle;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;" scope="row">quadrilateral</th>
-                  </tr>
-                  <tr>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">edge</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">vertices</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">edge</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">vertices</td>
-                  </tr>
-                  <tr>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">1</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">1, 2</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">1</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">1, 2</td>
-                  </tr>
-                  <tr>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">2</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">2, 3</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">2</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">2, 3</td>
-                  </tr>
-                  <tr>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">3</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">3, 1</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">3</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.0pt;">3, 4</td>
-                  </tr>
-                  <tr>
-                     <td style="text-align:left;vertical-align:top;border-top:none;border-bottom:solid windowtext 1.5pt;"/>
-                     <td style="text-align:left;vertical-align:top;border-top:none;border-bottom:solid windowtext 1.5pt;"/>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.5pt;">4</td>
-                     <td style="text-align:center;vertical-align:middle;border-top:none;border-bottom:solid windowtext 1.5pt;">4, 1</td>
-                  </tr>
-               </tbody>
-            </table>
-            <figure id="H" class="figure">
-               <figcaption>Imago</figcaption>
-            </figure>
-            <div id="F" class="example">
-               <p class="example-title">EXAMPLE A.7</p>
-               <p id="G">This is not generalised further.</p>
-            </div>
-         </div>
-      </div>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true))
-      .at("//div[@id ='A']").to_xhtml))
-      .to be_html5_equivalent_to html
   end
 
   it "processes amend subclauses" do
@@ -378,7 +314,6 @@ RSpec.describe IsoDoc do
       <clause id="_813c4603-f691-7798-852f-962a3686c35b" inline-header="false" obligation="normative">
       <title id="_d1ac9d3a-cabe-0e32-34f6-e6a8cf430fdf"><br/>canonical form</title>
 
-
       <p id="_144e133e-157f-fe37-f92b-0b4f4957c772">date and time expression where all its time scale components are <em>normalised</em> (3.1.2.15)</p>
 
       <example id="_ae7b575c-a248-e0c3-08e4-8a81f77bf1e7"><p id="_aa5637f7-8d6c-7be0-8841-5b529c05016e">example</p>
@@ -396,7 +331,6 @@ RSpec.describe IsoDoc do
       <p>This is a container of a subclause.</p>
       <clause id="xxy" inline-header="false" obligation="normative">
       <title id="_f88ca02a-e3cf-23b0-0ae4-c113bacffa23">non-canonical form</title>
-
 
       <p id="_89d15cba-4db5-02f0-9b84-945c5fdd9966">date and time expression where all its time scale components are <em>unnormalised</em> (3.1.2.1511)</p>
 
@@ -732,77 +666,6 @@ RSpec.describe IsoDoc do
          </sections>
       </standard-document>
     INPUT
-    html = <<~OUTPUT
-      <div id="A">
-         <h1>1<span class="fmt-clause-delim">.</span>\u00a0 Change Clause</h1>
-         <p id="_">Add the following terminological entries after 3.1.2.13:</p>
-         <div class="Quote AmendNewcontent">
-            <div id="F" class="example">
-               <p class="example-title">EXAMPLE 10</p>
-               <p id="G">This is not generalised further.</p>
-            </div>
-         </div>
-         <div class="Quote AmendNewcontent" id="_">
-            <p class="h1">
-               3.1.2.14<span class="fmt-clause-delim">.</span>\u00a0
-               <br/>
-               canonical form
-            </p>
-            <p id="_">
-               date and time expression where all its time scale components are
-               <i>normalised</i>
-               (3.1.2.15)
-            </p>
-            <div id="_" class="example">
-               <p class="example-title">EXAMPLE 11</p>
-               <p id="_">example</p>
-            </div>
-            <div id="_" class="Note">
-               <p>Note 1 to entry: A</p>
-            </div>
-            <table id="_" class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-               <caption>Table 3</caption>
-               <tbody>
-                  <tr>
-                     <td style="text-align:left;vertical-align:top;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;">A</td>
-                     <td style="text-align:left;vertical-align:top;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;">B</td>
-                  </tr>
-               </tbody>
-            </table>
-         </div>
-         <div class="Quote AmendNewcontent" id="xxx">
-            <p class="h1">3.1.2.15<span class="fmt-clause-delim">.</span>\u00a0 container</p>
-            <p>This is a container of a subclause.</p>
-            <div class="Quote AmendNewcontent" id="xxy">
-               <p class="h2">3.1.2.15.1<span class="fmt-clause-delim">.</span>\u00a0 non-canonical form</p>
-               <p id="_">
-                  date and time expression where all its time scale components are
-                  <i>unnormalised</i>
-                  (3.1.2.1511)
-               </p>
-               <div id="_" class="example">
-                  <p class="example-title">EXAMPLE 12</p>
-                  <p id="_">example</p>
-               </div>
-               <div id="_" class="Note">
-                  <p>
-                     <span class="note_label">NOTE 1\u00a0 </span>
-                     A
-                  </p>
-               </div>
-               <table id="_" class="MsoISOTable" style="border-width:1px;border-spacing:0;">
-                  <caption>Table 4</caption>
-                  <tbody>
-                     <tr>
-                        <td style="text-align:left;vertical-align:top;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;">A</td>
-                        <td style="text-align:left;vertical-align:top;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;">B</td>
-                     </tr>
-                  </tbody>
-               </table>
-            </div>
-         </div>
-      </div>
-    OUTPUT
 
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
@@ -810,10 +673,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(IsoDoc::HtmlConvert.new({})
-      .convert("test", pres_output, true))
-      .at("//div[@id ='A']").to_xhtml))
-      .to be_html5_equivalent_to html
 
     presxml = <<~OUTPUT
       <semx element="amend" source="_">
