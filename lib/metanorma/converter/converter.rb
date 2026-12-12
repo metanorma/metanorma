@@ -43,24 +43,32 @@ module Metanorma
           block_macro Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlockMacro
           block Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlock
         end
-        block_macro Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro
-        block_macro Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro
-        block Metanorma::Plugin::Plantuml::BlockProcessor
-        block_macro Metanorma::Plugin::Plantuml::ImageBlockMacroProcessor
+        if defined?(Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro)
+          block_macro Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro
+          block_macro Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro
+        end
+        if defined?(Metanorma::Plugin::Plantuml::BlockProcessor)
+          block Metanorma::Plugin::Plantuml::BlockProcessor
+          block_macro Metanorma::Plugin::Plantuml::ImageBlockMacroProcessor
+        end
         preprocessor Metanorma::Standoc::EmbedIncludeProcessor
         preprocessor Metanorma::Standoc::LinkProtectPreprocessor
         preprocessor Metanorma::Standoc::PassProtectPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::Json2TextPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::Yaml2TextPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::Data2TextPreprocessor
-        preprocessor Metanorma::Plugin::Lutaml::LutamlXmiUmlPreprocessor
+        if defined?(Metanorma::Plugin::Lutaml::Json2TextPreprocessor)
+          preprocessor Metanorma::Plugin::Lutaml::Json2TextPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::Yaml2TextPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::Data2TextPreprocessor
+          preprocessor Metanorma::Plugin::Lutaml::LutamlXmiUmlPreprocessor
+        end
         # MonospaceProtect must run AFTER the content-injecting preprocessors
         # (json2text/yaml2text/data2text, XMI) so that monospace in their
         # injected content is protected from Asciidoctor character
         # substitution too, consistently with hand-authored adoc.
         # metanorma/iso-10303#208
         preprocessor Metanorma::Standoc::MonospaceProtectPreprocessor
-        preprocessor Metanorma::Plugin::Glossarist::DatasetPreprocessor
+        if defined?(Metanorma::Plugin::Glossarist::DatasetPreprocessor)
+          preprocessor Metanorma::Plugin::Glossarist::DatasetPreprocessor
+        end
         preprocessor Metanorma::Standoc::NamedEscapePreprocessor
         inline_macro Metanorma::Standoc::PreferredTermInlineMacro
         inline_macro Metanorma::Standoc::DateInlineMacro
