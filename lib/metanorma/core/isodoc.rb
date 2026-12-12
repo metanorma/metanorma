@@ -51,6 +51,8 @@ module Metanorma
       #   region-specific overrides.
       # @param i18nyaml [Hash, String, nil] Either a parsed i18n hash or
       #   a path to a YAML file. Forwarded to +init_i18n+.
+      # @param punctuation [Hash, nil] The DocumentStyle punctuation binding
+      #   (+profile+, +variant+, +overrides+). Forwarded to +init_i18n+.
       # @param xml [Moxml::Node, nil] If supplied, +converter.info+
       #   is invoked against it so document-level metadata can be primed.
       # @param localdir [String, nil] If supplied, wired into both
@@ -58,14 +60,16 @@ module Metanorma
       #   resolve relative to the right directory.
       # @return [Object] the same +converter+, fully initialised.
       def self.init(converter, lang:, script:, locale: nil,
-                    i18nyaml: nil, xml: nil, localdir: nil)
+                    i18nyaml: nil, punctuation: nil, xml: nil, localdir: nil)
         if defined?(DocumentHtmlConverter) && converter.is_a?(DocumentHtmlConverter)
           return converter.configure(lang: lang, script: script, locale: locale,
                                      i18nyaml: i18nyaml, localdir: localdir)
         end
 
-        converter.init_i18n(i18nyaml: i18nyaml, language: lang,
-                            script: script, locale: locale)
+        opts = { i18nyaml: i18nyaml, language: lang, script: script,
+                 locale: locale }
+        opts[:punctuation] = punctuation if punctuation
+        converter.init_i18n(**opts)
         i18n = converter.i18n_init(lang, script, locale, i18nyaml)
         converter.metadata_init(lang, script, locale, i18n)
         converter.meta.localdir = localdir if localdir
@@ -87,7 +91,8 @@ module Metanorma
       # @param presxml [Boolean] If true (default), return the flavor's
       #   presentation-XML converter; otherwise its HTML converter.
       # @param html_engine [Symbol, String, nil] Per-call HTML engine override;
-      #   nil inherits the flavor/taste registration (legacy by default).
+      #   nil inherits the flavor/taste registration (the document engine
+      #   by default; pass +:isodoc+ for the legacy IsoDoc HTML converter).
       # @return [Object] A legacy or document-model converter, ready to pass
       #   to {.init}. Both accept the established +convert+ signature.
       # @raise [RuntimeError] If no Asciidoctor converter is registered

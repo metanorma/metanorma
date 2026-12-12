@@ -74,8 +74,10 @@ module Metanorma
         nil
       end
 
-      # Nil means inherit. Only the effective registry lookup supplies legacy
-      # defaults, so an unconfigured taste does not mask its base's choice.
+      # Nil means inherit. Only the effective registry lookup supplies the
+      # default (the document engine), so an unconfigured taste does not mask
+      # its base's choice. The IsoDoc engine stays selectable with
+      # +html_engine: :isodoc+ per call or per registration.
       def engine_for(name, kind:, override: nil)
         explicit = Flavor.engine_choice(kind, override)
         chain = flavor_chain(name)
@@ -85,7 +87,7 @@ module Metanorma
           value = entry.public_send(kind)
           return value if value
         end
-        { html_engine: :isodoc }.fetch(kind)
+        { html_engine: :document }.fetch(kind)
       end
 
       private

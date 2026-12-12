@@ -49,6 +49,7 @@ RSpec.describe Metanorma::Core::FlavorLoader do
     end
 
     it "requires the flavor gem when backend is not yet registered" do
+      allow(described_class).to receive(:gem_installed?).and_return(true)
       call_count = 0
       allow(registry).to receive(:supported_backends) do
         call_count += 1
@@ -61,6 +62,7 @@ RSpec.describe Metanorma::Core::FlavorLoader do
     context "when the flavor gem cannot be loaded" do
       before do
         allow(registry).to receive(:supported_backends).and_return([])
+        allow(described_class).to receive(:gem_installed?).and_return(true)
         allow(described_class).to receive(:require)
           .and_raise(LoadError.new("no such gem"))
       end
@@ -86,6 +88,38 @@ RSpec.describe Metanorma::Core::FlavorLoader do
         expect { described_class.load_flavor(:mystery) }
           .to raise_error(SystemExit)
       end
+    end
+  end
+end
+
+RSpec.describe Metanorma::Core::FlavorLoader do
+  describe ".load_flavor with an unknown standard type" do
+    let(:registry) { Metanorma::Registry.instance }
+
+    it "degrades to the fatal unknown-type warning without a require" do
+      allow(registry).to receive(:supported_backends).and_return([])
+      logs = []
+      allow(Metanorma::Util).to receive(:log) { |msg, lvl| logs << [msg, lvl] }
+
+      expect { described_class.load_flavor(:bogus_format) }
+        .not_to raise_error
+
+      fatal = logs.select { |_, lvl| lvl == :fatal }.map(&:first).join
+      expect(fatal).to include("is unknown to Metanorma")
+      expect(fatal).to include("metanorma-bogus_format")
+      expect(fatal).not_to include("error.log")
+      expect(fatal).not_to include("cannot load such file")
+    end
+
+    it "still requires an installed but unregistered flavor gem" do
+      allow(registry).to receive(:supported_backends).and_return([])
+      allow(described_class).to receive(:gem_installed?)
+        .and_return(true)
+      allow(described_class).to receive(:require)
+        .and_return(true)
+      allow(registry).to receive(:supported_backends).and_return([:iso])
+
+      expect(described_class.load_flavor(:iso)).to eq :iso
     end
   end
 end
