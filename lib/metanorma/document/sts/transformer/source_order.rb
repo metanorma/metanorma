@@ -44,6 +44,7 @@ module Metanorma
           def self.queues_for(node, attrs)
             wanted = attrs || node.class.attributes.keys
             return {} unless node.class.respond_to?(:attributes)
+
             wanted.each_with_object({}) do |attr, h|
               next unless node.class.attributes.key?(attr)
 

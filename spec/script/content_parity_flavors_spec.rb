@@ -9,6 +9,8 @@ load File.expand_path("../../script/content_parity.rb", __dir__)
 # new HTML generator, and compare what the new output loses with the baseline
 # in spec/fixtures/content-parity/known_losses.yml. Flavors whose gem is not
 # installed are skipped (the script reports them as source-failed).
+RETIRED_BASELINE_STATUSES = %w(source-failed legacy-failed).freeze
+
 RSpec.describe "content parity, new HTML vs legacy isodoc" do
   def known_losses
     YAML.safe_load_file(
@@ -42,7 +44,7 @@ RSpec.describe "content parity, new HTML vs legacy isodoc" do
     result = JSON.parse(out.lines.last)
     # The legacy isodoc converter is the parity baseline; the iso flavor
     # landed the engine switch, so this baseline retired with it.
-    if %w(source-failed legacy-failed).include?(result["status"]) &&
+    if RETIRED_BASELINE_STATUSES.include?(result["status"]) &&
         result["error"] =~ /uninitialized constant IsoDoc::[\w:]+::HtmlConvert/
       skip "the iso flavor removed its legacy HtmlConvert (engine switch landed)"
     end
@@ -62,7 +64,7 @@ RSpec.describe "content parity, new HTML vs legacy isodoc" do
       # The legacy isodoc converter is the parity suite's baseline; as a
       # flavor lands the engine switch its HtmlConvert is removed and the
       # parity baseline for that flavor retires with it.
-      if %w(source-failed legacy-failed).include?(result["status"]) &&
+      if RETIRED_BASELINE_STATUSES.include?(result["status"]) &&
           result["error"] =~ /uninitialized constant IsoDoc::[\w:]+::HtmlConvert/
         skip "the #{flavor} flavor removed its legacy HtmlConvert (engine switch landed)"
       end
