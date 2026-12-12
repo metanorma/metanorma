@@ -76,8 +76,15 @@ module Metanorma
 
       def blank_method(*args); end
 
+      # HTML comes from the document-model engine (metanorma-core); the old
+      # IsoDoc HTML converter is removed.
       def html_converter(node)
-        IsoDoc::Generic::HtmlConvert.new(html_extract_attributes(node))
+        Metanorma::Core::Isodoc.create(
+          :generic, presxml: false, html_engine: :document,
+                lang: node&.attr("language") || "en",
+                script: (node && html_extract_attributes(node)[:script]) ||
+                  "Latn"
+        )
       end
 
       def presentation_xml_converter(node)

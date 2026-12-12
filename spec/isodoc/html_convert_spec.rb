@@ -58,178 +58,6 @@ RSpec.describe IsoDoc::Generic do
     end
   end
 
-  it "processes default metadata" do
-    csdc = IsoDoc::Generic::HtmlConvert.new({})
-    input = <<~"INPUT"
-      <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
-      <bibdata type="standard">
-        <title language="en" format="plain">Main Title</title>
-        <docidentifier>1000</docidentifier>
-        <date type="updated"><on>2000-01-01</on></date>
-        <edition>2</edition>
-        <version>3.4</version>
-        <contributor>
-          <role type="author"/>
-          <organization>
-            <name>#{Metanorma::Generic::ORGANIZATION_NAME_SHORT}</name>
-          </organization>
-        </contributor>
-      <contributor>
-         <role type="author">
-            <description>committee</description>
-         </role>
-         <organization>
-            <name>#{Metanorma::Generic::ORGANIZATION_NAME_LONG}</name>
-            <subdivision type="Committee" subtype="A">
-               <name>TC</name>
-               <identifier>A 1</identifier>
-               <identifier type="full">A 1</identifier>
-            </subdivision>
-         </organization>
-      </contributor>
-      <contributor>
-         <role type="author">
-            <description>committee</description>
-         </role>
-         <organization>
-            <name>Acme Corp.</name>
-            <subdivision type="Committee" subtype="B">
-               <name>TC1</name>
-               <identifier>B 1</identifier>
-               <identifier type="full">B 1</identifier>
-            </subdivision>
-         </organization>
-      </contributor>
-        <contributor>
-          <role type="publisher"/>
-          <organization>
-            <name>#{Metanorma::Generic::ORGANIZATION_NAME_SHORT}</name>
-          </organization>
-        </contributor>
-        <language>en</language>
-        <script>Latn</script>
-        <status><stage>working-draft</stage></status>
-        <copyright>
-          <from>2001</from>
-          <owner>
-            <organization>
-              <name>#{Metanorma::Generic::ORGANIZATION_NAME_SHORT}</name>
-            </organization>
-          </owner>
-        </copyright>
-        <ext>
-        <doctype abbreviation="S">standard</doctype>
-        <editorialgroup>
-          <committee type="A">TC</committee>
-        </editorialgroup>
-        <comment-period type="E">
-          <from>A</from>
-          <from>B</from>
-          <from>C</from>
-          <to>D</to>
-          <reply-to>F</reply-to>
-        </comment-period>
-        <security>X</security>
-        </ext>
-      </bibdata>
-      <metanorma-extension><semantic-metadata><stage-published>false</stage-published></semantic-metadata></metanorma-extension>
-      <sections/>
-      </generic-standard>
-    INPUT
-
-    output =
-      { accesseddate: "XXX",
-        adapteddate: "XXX",
-        agency: "Acme",
-        announceddate: "XXX",
-        circulateddate: "XXX",
-        confirmeddate: "XXX",
-        copieddate: "XXX",
-        correcteddate: "XXX",
-        createddate: "XXX",
-        docnumber: "1000",
-        doctitle: "Main Title",
-        doctype: "Standard",
-        doctype_abbr: "S",
-        doctype_display: "Standard",
-        docyear: "2001",
-        draft: "3.4",
-        draftinfo: " (draft 3.4, 2000-01-01)",
-        edition: "2",
-        implementeddate: "XXX",
-        issueddate: "XXX",
-        lang: "en",
-        logo: "#{File.join(logoloc, 'logo.jpg')}",
-        metadata_extensions: { "doctype_abbreviation" => "S",
-                               "doctype" => "standard",
-                               "editorialgroup" => { "committee_type" => "A", "committee" => "TC" }, "comment-period_type" => "E", "comment-period" => { "from" => ["A", "B", "C"], "to" => "D", "reply-to" => "F" },
-                               "security" => "X" },
-        obsoleteddate: "XXX",
-        publisheddate: "XXX",
-        publisher: "Acme",
-        receiveddate: "XXX",
-        revdate: "2000-01-01",
-        revdate_monthyear: "January 2000",
-        script: "Latn",
-        stable_untildate: "XXX",
-        stage: "Working Draft",
-        stage_display: "Working Draft",
-        stageabbr: "WD",
-        tc: "TC",
-        transmitteddate: "XXX",
-        unchangeddate: "XXX",
-        unpublished: true,
-        updateddate: "2000-01-01",
-        vote_endeddate: "XXX",
-        vote_starteddate: "XXX" }
-    docxml, = csdc.convert_init(input, "test", true)
-    expect(metadata(csdc.info(docxml, nil))).to eq output
-  end
-
-  it "renders committee models from configuration" do
-    Metanorma::Generic.configure do |config|
-      config.committees = [{ "code" => "tc",
-                             "full_name" => "Technical Committee" }]
-    end
-    csdc = IsoDoc::Generic::HtmlConvert.new({})
-    input = <<~"INPUT"
-      <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
-      <bibdata type="standard">
-        <title language="en" format="plain">Main Title</title>
-        <docidentifier>1000</docidentifier>
-      <contributor>
-         <role type="author">
-            <description>committee</description>
-         </role>
-         <organization>
-            <name>#{Metanorma::Generic::ORGANIZATION_NAME_LONG}</name>
-            <subdivision type="Committee">
-               <name>TC</name>
-            </subdivision>
-         </organization>
-      </contributor>
-      <contributor>
-         <role type="author">
-            <description>committee</description>
-         </role>
-         <organization>
-            <name>#{Metanorma::Generic::ORGANIZATION_NAME_LONG}</name>
-            <subdivision type="Committee">
-               <name>Unknown</name>
-            </subdivision>
-         </organization>
-      </contributor>
-      </bibdata>
-      <sections/>
-      </generic-standard>
-    INPUT
-    docxml, = csdc.convert_init(input, "test", true)
-    meta = metadata(csdc.info(docxml, nil))
-    expect(meta[:tc]).to eq "Technical Committee"
-    expect(meta[:tc_committee]).to be_a(Metanorma::Generic::Committee)
-    expect(meta[:tc_committee].code).to eq "tc"
-  end
-
   context "with configuration options" do
     subject(:convert) do
       Asciidoctor.convert(input, backend: :generic, header_footer: true)
@@ -262,43 +90,6 @@ RSpec.describe IsoDoc::Generic do
       let(:standardstylesheet) { "spec/assets/standardstylesheet.scss" }
       let(:wordstylesheet) { "spec/assets/wordstylesheet.scss" }
       let(:pdf_stylesheet) { "spec/assets/pdf.xsl" }
-
-      it "overrides default" do
-        Metanorma::Generic.configure do |config|
-          config.logo_path = logo_path1
-        end
-        csdc = IsoDoc::Generic::HtmlConvert.new({})
-        docxml, = csdc.convert_init(<<~INPUT, "test", true)
-                    <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
-          <bibdata type="standard">
-          <langauge>en</language>
-          </bibdata>
-          </generic-standard>
-        INPUT
-        expect(metadata(csdc.info(docxml, nil)))
-          .to eq({ accesseddate: "XXX",
-                                 adapteddate: "XXX",
-                                 announceddate: "XXX",
-                                 circulateddate: "XXX",
-                                 confirmeddate: "XXX",
-                                 copieddate: "XXX",
-                                 correcteddate: "XXX",
-                                 createddate: "XXX",
-                                 implementeddate: "XXX",
-                                 issueddate: "XXX",
-                                 lang: "en",
-                                 obsoleteddate: "XXX",
-                                 publisheddate: "XXX",
-                                 receiveddate: "XXX",
-                                 script: "Latn",
-                                 stable_untildate: "XXX",
-                                 transmitteddate: "XXX",
-                                 unchangeddate: "XXX",
-                                 unpublished: false,
-                                 updateddate: "XXX",
-                                 vote_endeddate: "XXX",
-                                 vote_starteddate: "XXX" })
-      end
 
       it "processes default metadata" do
         Metanorma::Generic.configure do |config|
@@ -357,7 +148,6 @@ RSpec.describe IsoDoc::Generic do
           config.pdf_stylesheet = pdf_stylesheet
         end
 
-        csdc = IsoDoc::Generic::HtmlConvert.new({})
         wcsdc = IsoDoc::Generic::WordConvert.new({})
         input = <<~"INPUT"
               <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
@@ -479,13 +269,9 @@ RSpec.describe IsoDoc::Generic do
 
         docxml, = wcsdc.convert_init(input, "test", true)
         expect(metadata(wcsdc.info(docxml, nil))).to eq output
-        docxml, = csdc.convert_init(input, "test", true)
-        expect(metadata(csdc.info(docxml, nil))).to eq output
 
-        FileUtils.rm_f "test.html"
         FileUtils.rm_f "test.doc"
         presxml = pcsdc.convert("test", input, true)
-        csdc.convert("test", presxml, false)
         wcsdc.convert("test", presxml, false)
         doc = File.read("test.doc", encoding: "utf-8")
         expect(doc).to match(/p \{[^}]*?font-family: "?Zapf"?/m)
@@ -496,38 +282,6 @@ RSpec.describe IsoDoc::Generic do
         expect(doc).to match(/p\.note \{[^}]*?font-size: 28pt/m)
         expect(doc).to match(/aside \{[^}]*?font-size: 27pt/m)
         expect(doc).to match(/Word stylesheet/)
-        html = File.read("test.html", encoding: "utf-8")
-        expect(html).to include('<link href="Jack&x" rel="stylesheet" />')
-        expect(html).to include('<link href="Jill?x" rel="stylesheet" />')
-        expect(html).to match(/I am an HTML stylesheet/)
-        expect(html).to match(/p \{[^}]*?font-family: "?Zapf"?/m)
-        expect(html).to match(/code \{[^}]*?font-family: "?Consolas"?/m)
-        expect(html).to match(/h1 \{[^}]*?font-family: "?Comic Sans"?/m)
-        expect(html).to match(/p \{[^}]*?font-size: 30pt/m)
-        expect(html).to match(/code \{[^}]*?font-size: 29pt/m)
-        expect(html).to match(/p\.note \{[^}]*?font-size: 28pt/m)
-        expect(html).to match(/aside \{[^}]*?font-size: 27pt/m)
-        expect(strip_guid(html)
-          .gsub(%r{^.*<main}m, "<main")
-          .gsub(%r{</main>.*}m, "</main>"))
-          .to be_xml_equivalent_to <<~OUTPUT
-                <main class="main-section"><button onclick="topFunction()" id="myBtn" title="Go to top">Top</button>
-                <br/>
-              <p class="zzSTDTitle1">Main Title</p>
-              <div id="_">
-                    <h1 id="_">
-                <a class="anchor" href="#_"/>
-                <a class="header" href="#_">1<span class="fmt-clause-delim">.</span></a>
-                    </h1>
-                <p>
-                  <a href="#A">Illustration 1</a>
-                </p>
-                <figure id="A" class="figure">
-                  <figcaption>Illustration 1 — Illustration</figcaption>
-                </figure>
-              </div>
-            </main>
-          OUTPUT
       end
 
       it "configure XSLT stylesheet" do
@@ -590,94 +344,6 @@ RSpec.describe IsoDoc::Generic do
         end
       end
     end
-  end
-
-  it "processes pre" do
-    input = <<~"INPUT"
-      <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
-      <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
-      <pre>ABC</pre>
-      </foreword></preface>
-      </generic-standard>
-    INPUT
-
-    output = <<~"OUTPUT"
-      #{HTML_HDR}
-              <br/>
-              <div>
-                <h1 class="ForewordTitle">Foreword</h1>
-                <pre>ABC</pre>
-              </div>
-            </div>
-          </body>
-    OUTPUT
-
-    expect(
-      IsoDoc::Generic::HtmlConvert.new({})
-      .convert("test", input, true)
-      .gsub(%r{^.*<body}m, "<body")
-      .gsub(%r{</body>.*}m, "</body>"),
-    ).to be_xml_equivalent_to output
-  end
-
-  it "processes keyword" do
-    input = <<~"INPUT"
-      <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
-      <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
-      <keyword>ABC</keyword>
-      </foreword></preface>
-      </generic-standard>
-    INPUT
-
-    output = <<~"OUTPUT"
-      #{HTML_HDR}
-              <br/>
-              <div>
-                <h1 class="ForewordTitle">Foreword</h1>
-                <span class="keyword">ABC</span>
-              </div>
-            </div>
-          </body>
-    OUTPUT
-
-    expect(
-      IsoDoc::Generic::HtmlConvert.new({})
-      .convert("test", input, true)
-      .gsub(%r{^.*<body}m, "<body")
-      .gsub(%r{</body>.*}m, "</body>"),
-    ).to be_xml_equivalent_to output
-  end
-
-  it "processes simple terms & definitions" do
-    input = <<~INPUT
-      <generic-standard xmlns="http://riboseinc.com/isoxml">
-        <sections>
-        <terms id="H" obligation="normative" displayorder="1"><fmt-title id="_">1.&#160; Terms, Definitions, Symbols and Abbreviated Terms</fmt-title>
-          <term id="J">
-          <fmt-name id="_4c90b6bb-5c92-ee5d-63a6-a0c998553311"><span class="fmt-caption-label"><semx element="autonum" source="_3fb81d2d-0459-918b-ed88-4fd3a5b94587">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="term-Term-1">1</semx><span class="fmt-autonum-delim">.</span></span></fmt-name>
-          <fmt-preferred><p>Term2</p></fmt-preferred>
-        </term>
-         </terms>
-         </sections>
-         </generic-standard>
-    INPUT
-
-    output = <<~"OUTPUT"
-      #{HTML_HDR}
-              <div id="H"><h1>1.&#160; Terms, Definitions, Symbols and Abbreviated Terms</h1>
-        <p class="TermNum" id="J">1.1.</p>
-          <p class="Terms" style="text-align:left;">Term2</p>
-        </div>
-            </div>
-          </body>
-    OUTPUT
-
-    expect(
-      IsoDoc::Generic::HtmlConvert.new({})
-      .convert("test", input, true)
-      .gsub(%r{^.*<body}m, "<body")
-      .gsub(%r{</body>.*}m, "</body>"),
-    ).to be_xml_equivalent_to output
   end
 
   it "processes section names" do
@@ -810,74 +476,6 @@ RSpec.describe IsoDoc::Generic do
     expect(strip_guid(IsoDoc::Generic::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))).to be_xml_equivalent_to output
-  end
-
-  it "renders exactly one Contents heading in the HTML ToC" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <bibdata>
-      <title language="en">Test</title>
-      </bibdata>
-      <preface><clause type="toc" displayorder="1">
-      <fmt-title>Contents</fmt-title>
-      </clause>
-      <foreword displayorder="2" id="fwd"><fmt-title>Foreword</fmt-title>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    FileUtils.rm_f "test.html"
-    IsoDoc::Generic::HtmlConvert.new({}).convert("test", input, false)
-    html = File.read("test.html")
-    # the intro page supplies the empty #toc shell; the ToC clause supplies
-    # the single heading and the entry set (metanorma-jis#13 contract)
-    expect(html.scan(/>\s*Contents\s*</).size).to eq(1)
-    expect(html).to include(%(class="IntroTitle"))
-    expect(html).to include(%(<li class="h1"><a href="#fwd">))
-  end
-
-  it "renders bibdata.* object paths and flat keys in cover pages" do
-    dir = Dir.mktmpdir
-    template = File.join(dir, "bibdata_coverpage.html")
-    File.write(template, <<~TEMPLATE)
-      <p id="bibdata-paths">{{ bibdata.status.stage.content }}|{{ bibdata.ext.doctype.content }}|{{ bibdata.docnumber }}|{{ bibdata.ext.security.content }}</p>
-      <p id="flat-keys">{{ stage }}|{{ doctype }}|{{ docnumeric }}</p>
-    TEMPLATE
-    Metanorma::Generic.configure do |config|
-      config.htmlcoverpage = template
-      config.wordcoverpage = template
-    end
-    input = <<~INPUT
-      <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
-      <bibdata type="standard">
-        <title language="en" format="plain">Main Title</title>
-        <docidentifier primary="true">Acme 1000</docidentifier>
-        <docnumber>1000</docnumber>
-        <language>en</language>
-        <script>Latn</script>
-        <status><stage>working-draft</stage></status>
-        <ext>
-          <doctype>standard</doctype>
-          <security>X</security>
-        </ext>
-      </bibdata>
-      <sections/>
-      </generic-standard>
-    INPUT
-    FileUtils.rm_f "test.html"
-    FileUtils.rm_f "test.doc"
-    IsoDoc::Generic::HtmlConvert.new({}).convert("test", input, false)
-    IsoDoc::Generic::WordConvert.new({}).convert("test", input, false)
-    [File.read("test.html", encoding: "utf-8"),
-     File.read("test.doc", encoding: "utf-8")].each do |out|
-      expect(out).to include("working-draft|standard|1000|X")
-      expect(out).to include("Working Draft|Standard|1000")
-    end
-  ensure
-    FileUtils.rm_rf dir
-    Metanorma::Generic.configure do |config|
-      config.htmlcoverpage = Metanorma::Generic::Configuration.new.htmlcoverpage
-      config.wordcoverpage = Metanorma::Generic::Configuration.new.wordcoverpage
-    end
   end
 
   private
