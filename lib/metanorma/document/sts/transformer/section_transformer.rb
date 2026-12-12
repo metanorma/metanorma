@@ -6,6 +6,8 @@ module Metanorma
       module Transformer
         class SectionTransformer < Base
           def transform(source_clause)
+            return nil unless source_clause.is_a?(Lutaml::Model::Serializable)
+
             title_text = extract_title(source_clause)
             id_val = id_for_section(source_clause)
             content = content_of(source_clause)
@@ -54,6 +56,8 @@ module Metanorma
             attrs = BlockDispatcher::TYPED_ATTR_DISPATCH.keys + NESTED_ATTRS
 
             SourceOrder.entries(source_clause, attrs).each do |attr, item|
+              next unless item.is_a?(Lutaml::Model::Serializable)
+
               case attr
               when :clause then append(content, transform(item))
               when :term then append(content, term_transformer.transform(item))

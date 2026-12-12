@@ -40,9 +40,9 @@ module Metanorma
           private
 
           def build_fig(source_fig)
-            # The id comes from the id generator: the figure's semantic
-            # anchor when it has one (xref targets address it by that),
-            # else the derived fig_N mnconvert numbering.
+            # The id comes from the id generator: fig_N mnconvert
+            # numbering, with the figure's semantic anchor registered
+            # onto it so xrefs addressing it by anchor resolve.
             fig_id = id_generator.figure_id(source_fig)
 
             label_text = extract_label(source_fig)

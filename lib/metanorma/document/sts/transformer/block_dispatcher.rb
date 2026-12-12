@@ -100,6 +100,9 @@ module Metanorma
 
           def dispatch(source_obj)
             return nil if source_obj.nil? || source_obj.is_a?(String)
+            # Some parses leave a typed collection holding a bare Array
+            # (a collection of collections); only typed models dispatch.
+            return nil unless source_obj.is_a?(Lutaml::Model::Serializable)
 
             class_name = source_obj.class.name&.split("::")&.last
             return nil if PRESENTATION_CLASSES.include?(class_name)

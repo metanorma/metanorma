@@ -105,16 +105,16 @@ module Metanorma
           end
 
           # Xref targets address examples by their semantic anchor
-          # (e.g. <<example-a-1>> → <xref target="example-a-1"/>); the
-          # emitted target must carry the same id or the IDREF dangles
-          # (XSD 1.0 C.4 integrity — leptris enforces it, libxml2 does
-          # not). Unanchored examples carry no id.
+          # (e.g. <<example-a-1>> → <xref target="example-a-1"/>). The
+          # example emits its generated id, and the anchor registers
+          # onto it, so the IDREF resolves (XSD 1.0 C.4 integrity —
+          # leptris enforces it, libxml2 does not). Examples without a
+          # source id carry none.
           def example_target_id(source_note)
-            anchor = attribute_string(source_note, :anchor)
-            return nil if anchor.empty?
+            id = attribute_string(source_note, :id)
+            return nil if id.empty?
 
-            id_generator.register(anchor, anchor, "table") unless id_generator.id_map.key?(anchor)
-            anchor
+            id_generator.register_anchor(source_note, id)
           end
 
           def extract_paragraphs(source_note)

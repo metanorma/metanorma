@@ -375,7 +375,11 @@ module Metanorma
               end
               next if val.nil?
 
-              Array(val).each { |v| walk_model(v, seen, &blk) if v.is_a?(Object) && !v.is_a?(String) && !v.is_a?(Array) }
+              # Collections can nest (a list item's table slot, the terms
+              # container's term collection); flatten so no model is
+              # unreachable to the walk — an unwalked model's anchor is
+              # invisible to pre-registration.
+              Array(val).flatten.each { |v| walk_model(v, seen, &blk) if v.is_a?(Object) && !v.is_a?(String) && !v.is_a?(Array) }
             end
           end
 

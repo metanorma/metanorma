@@ -19,7 +19,7 @@ RSpec.describe Metanorma::Document::Sts::Transformer::NoteTransformer do
         <sections>
           <clause id="scope"><title>Scope</title>
             <p>The JSON object is shown in <xref target="example-a-1"/>.</p>
-            <example anchor="example-a-1">
+            <example id="ex_json" anchor="example-a-1">
               <p>The fully expanded JSON object.</p>
             </example>
             <example>
@@ -38,8 +38,8 @@ RSpec.describe Metanorma::Document::Sts::Transformer::NoteTransformer do
     Moxml.new.xsd_file(path)
   end
 
-  it "carries the semantic anchor as the xref'd example's id" do
-    expect(sts_xml).to include('<non-normative-example id="example-a-1">')
+  it "emits the anchored example's generated id" do
+    expect(sts_xml).to include('<non-normative-example id="ex_json">')
   end
 
   it "leaves unanchored examples without an id" do
