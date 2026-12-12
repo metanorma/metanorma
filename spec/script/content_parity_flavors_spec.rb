@@ -53,6 +53,13 @@ RSpec.describe "content parity, new HTML vs legacy isodoc" do
           result["error"] == "LoadError: cannot load such file -- #{gem_name}"
         skip "#{gem_name} is not in the bundle"
       end
+      # The legacy isodoc converter is the parity suite's baseline; as a
+      # flavor lands the engine switch its HtmlConvert is removed and the
+      # parity baseline for that flavor retires with it.
+      if result["status"] == "source-failed" &&
+          result["error"] =~ /uninitialized constant IsoDoc::\w+::HtmlConvert/
+        skip "the #{flavor} flavor removed its legacy HtmlConvert (engine switch landed)"
+      end
       if flavor == "plateau" && result["status"] == "new-failed"
         pending "the new renderer cannot load Metanorma::Plateau::Document"
       end
