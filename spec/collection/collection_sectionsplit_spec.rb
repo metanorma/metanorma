@@ -16,6 +16,39 @@ OUTPATH = "spec/fixtures/output".freeze
 
 # rubocop:disable Layout/LineLength
 RSpec.describe Metanorma::Collection do
+  it "normalizes embedded image CIDs without losing their extensions" do
+    content = "cid:deadbeef01234567.png cid:abcdef1234567890.emf cid:cover.png"
+    expect(cleanup_id(content)).to eq("cid:_.png cid:_.emf cid:cover.png")
+  end
+
+  describe "standalone sectionsplit scratch" do
+    let(:compile) { Metanorma::Compile.new }
+    let(:input) { "#{INPATH}/test_sectionsplit.xml" }
+    let(:build) { instance_double(Metanorma::Collection::Sectionsplit, build_collection: nil) }
+    let(:scratch_dirs) { [] }
+
+    before do
+      allow(Metanorma::Collection::Sectionsplit).to receive(:new) do |dir:, **|
+        scratch_dirs << dir
+        build
+      end
+    end
+
+    it "puts scratch under the compile work root without loading ISO" do
+      root = compile.init_work_root(File.read(input), work_dir: File.expand_path("work"))
+      compile.sectionsplit_convert(input, nil)
+      expect(scratch_dirs).to contain_exactly(a_string_starting_with("#{root}#{File::SEPARATOR}"))
+    end
+  end
+
+  it "matches content-hash footnote references to their bodies" do
+    first = "f09ab518-67b4-541f-80e5-000000000000"
+    second = "a415b67a-0c7a-5449-a060-000000000000"
+    xml = %(<a href="#fn:_#{first}_doc"/><a href="#fn:_#{second}_doc"/><aside id="fn:_#{first}_doc"/>)
+    expected = %(<a href="#fn:_FN1_doc"/><a href="#fn:_FN2_doc"/><aside id="fn:_FN1_doc"/>)
+    expect(normalize_footnote_anchor_nums(xml)).to eq([expected, [first, second]])
+  end
+
   it "processes section split HTML" do
     FileUtils.rm_rf "test_collection"
     FileUtils.rm_rf "test_files"
@@ -707,7 +740,7 @@ RSpec.describe Metanorma::Collection do
     OUTPUT
     expect(cleanup_guid(xml).gsub(/#{GUID}/o, ""))
       .to be_xml_equivalent_to output
-    expect(ids2 & ids1).to be_empty
+    expect(ids2 & (ids0 | ids1)).to be_empty
     expect(file2).not_to include("First annotation")
     expect(file2).not_to include("Second annotation")
     expect(file2).not_to include("Third annotation")

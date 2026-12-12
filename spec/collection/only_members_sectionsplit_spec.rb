@@ -39,7 +39,7 @@ RSpec.describe "only_members with sectionsplit" do
       .reject { |f| f.include?(".err.") }
     expect(split_parts).not_to be_empty
   ensure
-    FileUtils.rm_rf out
+    FileUtils.rm_rf(out) if out
   end
 
   it "still excludes members outside the selection" do
@@ -47,7 +47,7 @@ RSpec.describe "only_members with sectionsplit" do
 
     expect(Dir[File.join(out, "dummy*")]).to be_empty
   ensure
-    FileUtils.rm_rf out
+    FileUtils.rm_rf(out) if out
   end
 
   # The corpus's actual shape: docrefs that declare no identifier get GUID

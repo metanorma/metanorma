@@ -116,27 +116,75 @@ RSpec.describe Metanorma::Compile do
     expect(clause_titles(doc)).to include("Scope", "General")
   end
 
+  describe "JSON compatibility with Mirror" do
+    let(:input) { File.join(out, "generic.adoc") }
+
+    before do
+      File.write(input, <<~ADOC)
+        = Sample
+        :docnumber: 1
+        :novalid:
+        :no-isobib:
+
+        == Scope
+
+        This document covers JSON export.
+      ADOC
+      described_class.new.compile(
+        input,
+        type: :generic,
+        extension_keys: %i[xml json],
+      )
+    end
+
+    def mirror_json
+      guide = Metanorma::Mirror::Output::Pipeline
+        .new(xml_path: File.join(out, "generic.xml"), flavor: "generic").process
+      Metanorma::Mirror::Serialization::JsonSerializer
+        .serialize_pretty(guide.content)
+    end
+
+    it "exports the same JSON as Mirror for a real Generic document",
+       :aggregate_failures do
+      json = File.read(File.join(out, "generic.json"))
+      expect(json).to eq(mirror_json)
+      expect(clause_titles(JSON.parse(json))).to include("Scope")
+    end
+  end
+
   it "reports a model Mirror cannot serialize instead of writing null" do
     require "metanorma/mirror"
-    compile = described_class.new
-    compile.instance_variable_set(:@processor,
-                                  instance_double(Metanorma::Processor,
-                                                  short: %i[generic]))
-    # Generic can now serialize; exercise Mirror's no-content result directly.
     pipeline = instance_double(Metanorma::Mirror::Output::Pipeline,
                                process: Struct.new(:content).new(nil))
     allow(Metanorma::Mirror::Output::Pipeline).to receive(:new)
       .and_return(pipeline)
 
+    adoc = File.join(out, "generic.adoc")
+    File.write(adoc, <<~ADOC)
+      = Sample
+      :docnumber: 1
+      :novalid:
+      :no-isobib:
+
+      == Scope
+
+      Hi.
+    ADOC
+
     stale = File.join(out, "generic.json")
     File.write(stale, "{\"stale\":true}")
 
-    expect do
-      compile.send(:export_json, "<metanorma/>", out: stale)
-    end.not_to raise_error
+    compile = described_class.new
+    compile.compile(
+      adoc,
+      type: :generic,
+      extension_keys: [:json],
+      output_dir: out,
+      no_install_fonts: true,
+    )
 
     expect(compile.errors)
-      .to eq(["metanorma-mirror cannot serialize the generic document model"])
+      .to include(/cannot serialize the generic document/)
     expect(Dir[File.join(out, "*.json")]).to be_empty
   end
 
@@ -182,5 +230,43 @@ RSpec.describe Metanorma::Compile do
 
     expect(Metanorma::Mirror::Output::Pipeline)
       .to have_received(:new).with(hash_including(flavor: "cc"))
+  end
+
+  describe "#export_json" do
+    subject(:compile) { described_class.new }
+
+    let(:output) { File.join(out, "deep.json") }
+    let(:pipeline) { Metanorma::Mirror::Output::Pipeline }
+    let(:deep_model) do
+      Array.new(120).reduce("leaf") { |node, _| { "child" => node } }
+    end
+
+    before do
+      require "metanorma/mirror"
+      processor = instance_double(Metanorma::Processor, short: :iso)
+      compile.instance_variable_set(:@processor, processor)
+    end
+
+    def stub_mirror_content(content)
+      guide = instance_double(Metanorma::Mirror::Model::Guide,
+                              content: content)
+      allow(pipeline).to receive(:new)
+        .and_return(instance_double(pipeline, process: guide))
+    end
+
+    it "writes a Mirror model nested more than 100 levels deep" do
+      stub_mirror_content(deep_model)
+      compile.export_json("<metanorma/>", out: output)
+      parsed = JSON.parse(File.read(output), max_nesting: false)
+      expect(parsed).to eq(deep_model)
+    end
+
+    it "records a model stack overflow and removes stale JSON" do
+      File.write(output, "{}")
+      allow(pipeline).to receive(:new).and_raise(SystemStackError, "deep")
+      compile.export_json("<metanorma/>", out: output)
+      expect([compile.errors, File.exist?(output)])
+        .to eq([["the json output failed: SystemStackError: deep"], false])
+    end
   end
 end

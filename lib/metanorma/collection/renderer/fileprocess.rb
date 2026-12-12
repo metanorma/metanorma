@@ -432,10 +432,10 @@ module Metanorma
       end
 
       def prepend_uri(dest, type, url)
-        require "moxml"
-        frag = Moxml.new(:nokogiri)
-          .parse_fragment("<uri type='#{type}'>#{url}</uri>")
-        dest.previous = frag.first
+        uri = Nokogiri::XML::Node.new("uri", dest.native.document)
+        uri["type"] = type
+        uri.content = url
+        dest.native.add_previous_sibling(uri)
       end
 
       def update_bibitem_prep(bib, identifier)
