@@ -9,9 +9,19 @@ require_relative "macros_embed"
 require_relative "macros_link"
 require_relative "macros_nosub"
 require_relative "macros_number"
-require "metanorma-plugin-glossarist"
-require "metanorma-plugin-lutaml"
-require "metanorma-plugin-plantuml"
+# Diagram and terminology macros come from plugins the consumer
+# declares (the distribution names them; a bare library install carries
+# none). Each plugin registers its macros through the Asciidoctor
+# extension registry when it loads, so requiring the gem is all the
+# wiring a consumer needs.
+%w(metanorma-plugin-glossarist metanorma-plugin-lutaml
+   metanorma-plugin-plantuml).each do |plugin|
+  begin
+    require plugin
+  rescue LoadError
+    # absent: the macros it provides are simply not registered
+  end
+end
 
 module Metanorma
   module Standoc
