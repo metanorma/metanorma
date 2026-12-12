@@ -176,12 +176,11 @@ module IsoDoc
     def load_scss_paths(filename)
       require "sassc-embedded"
       require "isodoc/sassc_importer"
-      isodoc_path = if Gem.loaded_specs["isodoc"]
-                      File.join(Gem.loaded_specs["isodoc"].full_gem_path,
-                                "lib", "isodoc")
-                    else File.join("lib", "isodoc")
-                    end
-      [isodoc_path, File.dirname(filename)]
+      # The isodoc body lives in this gem; the retired standalone gem's
+      # spec is absent from Gem.loaded_specs, and a cwd-relative fallback
+      # breaks consumer release builds (metanorma-nist). Resolve from
+      # this file's own directory.
+      [__dir__, File.dirname(filename)]
     end
 
     def compile_scss_task(current_task)

@@ -265,7 +265,11 @@ module Metanorma
 
         # @deprecated Call Metanorma::Core::Isodoc.resolve_converter directly.
         def load_isodoc(flavor, presxml: false)
-          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml)
+          # The collection surface renders through the legacy converter's
+          # helpers (#docid_prefix, #info, #populate_template); the
+          # document HTML engine does not implement them.
+          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml,
+                                                    html_engine: :isodoc)
         end
 
         # @deprecated Call Metanorma::Core::Isodoc.create directly. Kept as
