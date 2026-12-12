@@ -1668,6 +1668,12 @@ RSpec.describe Metanorma::Standoc do
   end
 
   describe "lutaml_figure macro" do
+    before do
+      unless defined?(Metanorma::Plugin::Lutaml::LutamlPreprocessor)
+        skip "metanorma-plugin-lutaml is not in this bundle: the macro is consumer-declared"
+      end
+    end
+
     let(:example_file) { fixtures_path("test.xmi") }
     let(:input) do
       <<~TEXT
@@ -1697,6 +1703,12 @@ RSpec.describe Metanorma::Standoc do
   end
 
   describe "lutaml_uml_datamodel_description macro" do
+    before do
+      unless defined?(Metanorma::Plugin::Lutaml::LutamlPreprocessor)
+        skip "metanorma-plugin-lutaml is not in this bundle: the macro is consumer-declared"
+      end
+    end
+
     subject(:convert) do
       strip_guid(Asciidoctor.convert(input, *OPTIONS))
     end
@@ -1765,6 +1777,12 @@ RSpec.describe Metanorma::Standoc do
   end
 
   describe "lutaml_jsonschema macro" do
+    before do
+      unless defined?(Metanorma::Plugin::Lutaml::LutamlPreprocessor)
+        skip "metanorma-plugin-lutaml is not in this bundle: the macro is consumer-declared"
+      end
+    end
+
     subject(:convert) do
       strip_guid(Asciidoctor.convert(input, *OPTIONS))
     end
