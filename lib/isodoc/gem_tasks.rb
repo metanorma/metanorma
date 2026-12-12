@@ -176,12 +176,7 @@ module IsoDoc
     def load_scss_paths(filename)
       require "sassc-embedded"
       require "isodoc/sassc_importer"
-      isodoc_path = if Gem.loaded_specs["isodoc"]
-                      File.join(Gem.loaded_specs["isodoc"].full_gem_path,
-                                "lib", "isodoc")
-                    else File.join("lib", "isodoc")
-                    end
-      [isodoc_path, File.dirname(filename)]
+      [__dir__, File.dirname(filename)]
     end
 
     def compile_scss_task(current_task)
