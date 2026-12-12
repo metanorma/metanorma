@@ -10,7 +10,7 @@ gem "metanorma-cc"
 gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
 # Released flavors whose post-migration versions are still publishing
 # resolve through their migrated chore branches for now.
-gem "metanorma-iso", github: "metanorma/metanorma-iso", branch: "chore/metanorma-3-0-floor"
+gem "metanorma-iso", "~> 3.5.58"
 gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
 gem "metanorma-jis", github: "metanorma/metanorma-jis", branch: "chore/metanorma-3-0-floor"
 gem "metanorma-m3aawg", github: "metanorma/metanorma-m3aawg", branch: "chore/metanorma-3-0-floor"
