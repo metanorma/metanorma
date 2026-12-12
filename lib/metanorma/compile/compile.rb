@@ -9,7 +9,14 @@ require "yaml"
 require "fontist"
 require "fontist/manifest"
 require "metanorma-taste"
-require "metanorma/plugin/lutaml"
+# The lutaml plugin registers through the extension registry; the
+# consumer declares it (see macros.rb) — a bare library install
+# degrades to its absence rather than failing here.
+begin
+  require "metanorma/plugin/lutaml"
+rescue LoadError
+  # absent: lutaml diagram processing is not registered
+end
 require_relative "writeable"
 require_relative "validator"
 # metanorma-core defines Util without this gem's members, and a flavour
