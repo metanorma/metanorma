@@ -7,19 +7,20 @@ require_relative "../../../spec_helper"
 require "metanorma"
 
 RSpec.describe Metanorma::Collection::Util do
-  it "creates the collection converter with the legacy IsoDoc engine" do
-    # The collection renderer is the legacy render surface: it calls
-    # #info, #docid_prefix and #populate_template on the flavor's
-    # converter, which the document HTML engine does not implement. The
-    # per-call engine pin keeps collection renders on the legacy
-    # converter for every flavor until each flavor's document engine
-    # covers the collection path.
+  it "creates an IsoDoc converter supporting collection methods even when HtmlConvert is retired (#1665)" do
     conv = described_class.isodoc_create(:standoc, "en", "Latn", nil)
 
-    # The legacy IsoDoc::HtmlConvert left with the step16 converter
-    # strip; the :isodoc engine pin now resolves through the document
-    # HTML converter until each flavor's engine covers the collection
-    # path.
-    expect(conv).to be_a(Metanorma::Core::DocumentHtmlConverter)
+    expect(conv).to be_a(IsoDoc::Convert)
+    expect(conv).not_to be_a(Metanorma::Core::DocumentHtmlConverter)
+    expect(conv.docid_prefix("", +"ISO 1234")).to eq("ISO 1234")
+  end
+
+  it "loads an IsoDoc converter for manifest id lookup (#1665)" do
+    conv = described_class.load_isodoc(:standoc)
+    conv.i18n_init("en", "Latn", nil)
+
+    expect(conv).to be_a(IsoDoc::Convert)
+    expect(conv).not_to be_a(Metanorma::Core::DocumentHtmlConverter)
+    expect(conv.docid_prefix("", +"ISO 1234")).to eq("ISO 1234")
   end
 end

@@ -115,7 +115,13 @@ module Metanorma
         conv_instance.respond_to?(method_name) or
           raise "Flavor #{resolved} does not support " \
                 "#{presxml ? 'presentation XML' : 'HTML'} conversion"
-        conv_instance.send(method_name, EmptyNode.new)
+        conv = conv_instance.send(method_name, EmptyNode.new)
+        if !presxml && engine == :isodoc &&
+           defined?(DocumentHtmlConverter) && conv.is_a?(DocumentHtmlConverter)
+          fallback = conv_instance.respond_to?(:doc_converter) ? :doc_converter : :presentation_xml_converter
+          conv = conv_instance.send(fallback, EmptyNode.new)
+        end
+        conv
       end
 
       # Convenience wrapper combining {.resolve_converter} and {.init}:

@@ -265,7 +265,8 @@ module Metanorma
 
         # @deprecated Call Metanorma::Core::Isodoc.resolve_converter directly.
         def load_isodoc(flavor, presxml: false)
-          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml)
+          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: presxml,
+                                                            html_engine: :isodoc)
         end
 
         # @deprecated Call Metanorma::Core::Isodoc.create directly. Kept as
