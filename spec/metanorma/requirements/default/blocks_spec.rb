@@ -277,15 +277,13 @@ RSpec.describe Metanorma::Requirements::Default do
                   <p id="_">The measurement target shall be measured as:</p>
                   <formula id="_">
                      <stem block="true" type="MathML">
-                        <math xmlns="http://www.w3.org/1998/Math/MathML">
-                           <mstyle displaystyle="true">
-                              <mfrac>
-                                 <mi>r</mi>
-                                 <mn>1</mn>
-                              </mfrac>
-                              <mo>=</mo>
-                              <mn>0</mn>
-                           </mstyle>
+                        <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+                           <mfrac>
+                              <mi>r</mi>
+                              <mn>1</mn>
+                           </mfrac>
+                           <mo>=</mo>
+                           <mn>0</mn>
                         </math>
                         <asciimath>r/1 = 0</asciimath>
                      </stem>

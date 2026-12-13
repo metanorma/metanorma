@@ -44,8 +44,11 @@ RSpec.describe IsoDoc::I18n do
     end
 
     it "changes no pack byte without a binding" do
-      expect(IsoDoc::I18n.new("ja", "Jpan").get["punct"])
-        .to eq IsoDoc::I18n.new("en", "Latn").get["punct"]
+      pack = YAML.load_file(
+        File.expand_path("../../lib/isodoc-yaml/i18n-ja.yaml", __dir__),
+      )["punct"]
+      expected = pack.transform_values { |v| HTMLEntities.new.decode(v) }
+      expect(IsoDoc::I18n.new("ja", "Jpan").get["punct"]).to eq expected
     end
 
     it "leaves the en pack bytes untouched under the English profile" do

@@ -55,8 +55,10 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "deep merges hashes" do
-    Hash.include Metanorma::Utils::Hash
-    hash1 = { a: [1, 2], b: "c", c: 4, e: { f: { g: "1" } }, i: 6 }
+    # Isolated subclass: other gems in the bundle (ActiveSupport) also patch
+    # ::Hash#deep_merge globally, and load order would decide whose wins.
+    merged = Class.new(Hash) { prepend Metanorma::Utils::Hash }
+    hash1 = merged[{ a: [1, 2], b: "c", c: 4, e: { f: { g: "1" } }, i: 6 }]
     hash2 = { a: [3], b: "d", d: 5, e: { f: { h: "2" } }, i: nil }
     expect(hash1.deep_merge(hash2))
       .to eq({ a: [1, 2, 3], b: "d", c: 4,

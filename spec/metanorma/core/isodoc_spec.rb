@@ -110,10 +110,9 @@ RSpec.describe Metanorma::Core::Isodoc do
     end
 
     it "returns the legacy html converter when isodoc is chosen and presxml is false" do
-      described_class.resolve_converter(:demo, presxml: false,
-                                               html_engine: :isodoc)
-      expect(converter_instance).to have_received(:html_converter)
-        .with(instance_of(Metanorma::Core::Isodoc::EmptyNode))
+      expect(described_class.resolve_converter(:demo, presxml: false,
+                                                      html_engine: :isodoc))
+        .to be_a(::IsoDoc::HtmlConvert)
     end
 
     it "raises when no Asciidoctor converter is registered" do

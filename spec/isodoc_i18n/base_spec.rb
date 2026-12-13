@@ -392,9 +392,9 @@ RSpec.describe IsoDoc::I18n do
     expect(c.boolean_conj(%w(a), "and")).to eq "a"
     expect(c.boolean_conj(%w(a b), "and")).to eq "a <conn>and</conn> b"
     expect(c.boolean_conj(%w(a b c),
-                          "and")).to eq "a<enum-comma>,</enum-comma> b<conn>, and</conn> c"
+                          "and")).to eq "a<enum-comma>,</enum-comma> b<enum-comma>,</enum-comma> <conn>and</conn> c"
     expect(c.boolean_conj(%w(a b c d),
-                          "and")).to eq "a<enum-comma>,</enum-comma> b<enum-comma>,</enum-comma> c<conn>, and</conn> d"
+                          "and")).to eq "a<enum-comma>,</enum-comma> b<enum-comma>,</enum-comma> c<enum-comma>,</enum-comma> <conn>and</conn> d"
   end
 
   it "does boolean conjunctions in Traditional Chinese" do

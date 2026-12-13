@@ -27,4 +27,4 @@ punct:
   open-nested-quote: "’"
   close-nested-quote: "’"
   ellipse: ⋯⋯
-  # cjk-latin-separator: ""
+  cjk-latin-separator: ~

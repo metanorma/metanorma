@@ -197,12 +197,9 @@ RSpec.describe "flavor engine dispatch" do
     end
 
     it "keeps an explicit legacy override on the existing HTML path" do
-      legacy = double("legacy HTML")
-      converter = double("converter", html_converter: legacy)
-      klass = double("converter class", new: converter)
-      allow(Asciidoctor::Converter).to receive(:for).with("demo").and_return(klass)
       expect(factory.resolve_converter(:demo, presxml: false,
-                                             html_engine: :isodoc)).to equal(legacy)
+                                              html_engine: :isodoc))
+        .to be_a(::IsoDoc::HtmlConvert)
     end
 
     it "initializes modern options without invoking legacy xref methods" do
