@@ -5,7 +5,7 @@ module Metanorma
     module Elements
       # Deleted text of a change mark (an amendment's removed words).
       # Mixed content: its text and inline markup are document content.
-      class Del < Lutaml::Model::Serializable
+      class Del < Metanorma::Document::Components::EmptyElements::BasicElement
         include Metanorma::Document::Components::Inline::Vocabulary
 
         attribute :text, :string, collection: true

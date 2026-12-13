@@ -5,7 +5,7 @@ module Metanorma
     module Elements
       # Inserted text of a change mark (an amendment's added words).
       # Mixed content: its text and inline markup are document content.
-      class Add < Lutaml::Model::Serializable
+      class Add < Metanorma::Document::Components::EmptyElements::BasicElement
         include Metanorma::Document::Components::Inline::Vocabulary
 
         attribute :text, :string, collection: true

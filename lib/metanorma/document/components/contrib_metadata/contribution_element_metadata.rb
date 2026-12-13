@@ -7,7 +7,7 @@ module Metanorma
         # Container encoding the contribution made by a party towards a particular element in the document
         class ContributionElementMetadata < Lutaml::Model::Serializable
           attribute :date_time, :string
-          attribute :contributor, Metanorma::Document::Relaton::Contributor
+          attribute :contributor, "Metanorma::Document::Relaton::ContributionInfo"
           attribute :integrity_value,
                     Metanorma::Document::Components::ContribMetadata::IntegrityValue,
                     collection: true

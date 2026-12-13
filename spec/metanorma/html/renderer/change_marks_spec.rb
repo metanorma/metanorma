@@ -3,11 +3,28 @@
 require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
+require "metanorma/html/standard_renderer"
 
 # Amended documents mark added and removed words with <add> and <del>.
 # Both were read as empty elements, so the marked words (including the
 # amendment tags around changed text) vanished from the page.
 RSpec.describe "HTML renderer change marks" do
+  %w[add del].each do |tag|
+    it "omits #{tag} contributor metadata from plain text" do
+      xml = "<p>Before <#{tag}>" \
+            '<contrib-metadata date-time="2026-12-09T14:30:00+05:00">' \
+            "<contributor><person><name>" \
+            "<completename>Synthetic Editor</completename>" \
+            "</name></person></contributor></contrib-metadata>" \
+            "changed <em>words</em></#{tag}> after</p>"
+      model = Metanorma::Document::Components::Paragraphs::ParagraphWithFootnote
+        .from_xml(xml)
+
+      expect(Metanorma::Html::StandardRenderer.new.extract_plain_text(model))
+        .to eq("Before changed words after")
+    end
+  end
+
   def paragraph
     fixture = File.expand_path(
       "../../../fixtures/iso/is/document-en.presentation.xml", __dir__

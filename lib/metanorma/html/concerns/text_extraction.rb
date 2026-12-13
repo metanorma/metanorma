@@ -114,6 +114,8 @@ module Metanorma
               next if rendered_twin?(el.name, node)
 
               attr_name = element_to_attr[el.name]
+              next if attr_name == :contrib_metadata
+
               if attr_name
                 coll = node.public_send(attr_name)
                 obj = if coll.is_a?(Array)
