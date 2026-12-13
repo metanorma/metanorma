@@ -15,23 +15,6 @@ module Metanorma
           end
         end
 
-        class ::Hash
-          def deep_merge(second)
-            merger = proc { |_, v1, v2|
-              if ::Hash === v1 && ::Hash === v2
-                v1.merge(v2, &merger)
-              elsif ::Array === v1 && ::Array === v2
-                v2 # overwrite old with new
-              elsif [:undefined].include?(v2)
-                v1
-              else
-                v2
-              end
-            }
-            merge(second.to_h, &merger)
-          end
-        end
-
         def initialize(old, new)
           @old = load_bibitem(old)
           @new = load_bibitem(new)
@@ -112,7 +95,7 @@ module Metanorma
         def merge_by_type1(old, new, field, attributes, opt)
           old1 = array_to_hash(old[field], attributes)
           new1 = array_to_hash(new[field], attributes)
-          out = opt[:recurse] ? old1.deep_merge(new1) : old1.merge(new1)
+          out = opt[:recurse] ? deep_merge_overwrite(old1, new1) : old1.merge(new1)
           out.each_value.with_object([]) do |v, m|
             v.each { |v1| m << v1 }
           end
@@ -126,6 +109,24 @@ module Metanorma
         end
 
         private
+
+        # Deep merge where array values are replaced wholesale by the newer
+        # hash's entries (an updated relation supersedes, never unions with,
+        # the old one). Local on purpose: the global ::Hash#deep_merge keeps
+        # Metanorma::Utils::Hash's array-union semantics.
+        def deep_merge_overwrite(old, new)
+          old.merge(new) do |_, v1, v2|
+            if ::Hash === v1 && ::Hash === v2
+              deep_merge_overwrite(v1, v2)
+            elsif ::Array === v1 && ::Array === v2
+              v2
+            elsif [:undefined].include?(v2)
+              v1
+            else
+              v2
+            end
+          end
+        end
 
         # Recursively stringify all symbol keys for YAML round-trip into
         # Relaton::Bib::Item.from_yaml. lutaml-model YAML expects string keys.

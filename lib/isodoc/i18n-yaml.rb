@@ -185,18 +185,28 @@ module IsoDoc
     def load_yaml1(lang, script)
       case lang
       when "zh"
-        if script then load_yaml2("zh-#{script}")
-        else load_yaml2("zh-Hans")
+        if script.nil? || script == "Hans"
+          load_yaml2("zh-Hans")
+        else
+          # zh-Hant and friends are punctuation deltas over the en pack:
+          # without the base layer their label lookups return nil.
+          load_yaml2("zh-#{script}", load_yaml2("en"))
         end
+      when "ko"
+        # The ko pack carries punctuation only; its labels base is en.
+        load_yaml2("ko", load_yaml2("en"))
       else
         load_yaml2(lang)
       end
     end
 
-    # locally defined in calling class
-    def load_yaml2(lang)
-      YAML.load_file(File.join(File.dirname(__FILE__),
-                               "../isodoc-yaml/i18n-#{lang}.yaml"))
+    # locally defined in calling class. +base+ layers a complete pack under
+    # a delta pack (the delta's keys win); a failed load falls back to en.
+    def load_yaml2(lang, base = nil)
+      f = File.join(File.dirname(__FILE__),
+                    "../isodoc-yaml/i18n-#{lang}.yaml")
+      pack = YAML.load_file(f)
+      base ? base.deep_merge(pack) : pack
     rescue StandardError
       YAML.load_file(File.join(File.dirname(__FILE__),
                                "../isodoc-yaml/i18n-en.yaml"))
