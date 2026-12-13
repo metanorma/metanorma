@@ -1,5 +1,6 @@
 require "spec_helper"
 require "fileutils"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Generic do
   before do
@@ -26,16 +27,16 @@ RSpec.describe Metanorma::Generic do
 
   it "processes a blank document" do
     input = <<~"INPUT"
-      #{ASCIIDOC_BLANK_HDR}
+      #{GenericSpecHelpers::ASCIIDOC_BLANK_HDR}
     INPUT
 
     output = <<~"OUTPUT"
-          #{BLANK_HDR}
+          #{GenericSpecHelpers::BLANK_HDR}
       <sections> </sections>
       </metanorma>
     OUTPUT
 
-    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+    expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
       .to be_xml_equivalent_to strip_guid(output)
   end
 
@@ -48,13 +49,13 @@ RSpec.describe Metanorma::Generic do
     INPUT
 
     output = <<~"OUTPUT"
-          #{BLANK_HDR}
+          #{GenericSpecHelpers::BLANK_HDR}
       <sections> </sections>
       </metanorma>
     OUTPUT
 
     FileUtils.rm_f "test.html"
-    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+    expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
       .to be_xml_equivalent_to strip_guid(output)
     expect(File.exist?("test.html")).to be true
   end
@@ -176,7 +177,7 @@ RSpec.describe Metanorma::Generic do
       </metanorma>
     OUTPUT
 
-    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+    expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
       .to be_xml_equivalent_to strip_guid(output)
 
     output = <<~OUTPUT
@@ -265,7 +266,7 @@ RSpec.describe Metanorma::Generic do
     expect(strip_guid(Asciidoctor.convert(
                         input.sub("SECRETARIAT",
                                   "SECRETARIAT\n:publisher_abbr: SWF\n:publisher: Spatial Web Foundation\n:doctype-abbrev: Std"),
-                        *OPTIONS,
+                        *GenericSpecHelpers::OPTIONS,
                       )))
       .to be_xml_equivalent_to strip_guid(output)
   end
@@ -331,7 +332,7 @@ RSpec.describe Metanorma::Generic do
          </bibliography>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS))
     xml.at("//xmlns:bibdata").remove
     xml.at("//xmlns:metanorma-extension").remove
     expect(strip_guid(strip_guid(xml.to_xml)))
@@ -340,14 +341,14 @@ RSpec.describe Metanorma::Generic do
 
   it "strips inline header" do
     input = <<~"INPUT"
-      #{ASCIIDOC_BLANK_HDR}
+      #{GenericSpecHelpers::ASCIIDOC_BLANK_HDR}
       This is a preamble
 
       == Section 1
     INPUT
 
     output = <<~"OUTPUT"
-      #{BLANK_HDR}
+      #{GenericSpecHelpers::BLANK_HDR}
                  <preface><foreword id="_" obligation="informative">
              <title id="_">Foreword</title>
              <p id="_">This is a preamble</p>
@@ -358,20 +359,20 @@ RSpec.describe Metanorma::Generic do
            </metanorma>
     OUTPUT
 
-    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+    expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
       .to be_xml_equivalent_to output
   end
 
   it "processes inline_quoted formatting" do
     input = <<~"INPUT"
-      #{ASCIIDOC_BLANK_HDR}
+      #{GenericSpecHelpers::ASCIIDOC_BLANK_HDR}
       [keyword]#keyword#
       [strike]#strike#
       [smallcap]#smallcap#
     INPUT
 
     output = <<~"OUTPUT"
-      #{BLANK_HDR}
+      #{GenericSpecHelpers::BLANK_HDR}
                <sections>
                 <p id="_">
                <keyword>keyword</keyword>
@@ -381,7 +382,7 @@ RSpec.describe Metanorma::Generic do
                </metanorma>
     OUTPUT
 
-    expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+    expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
       .to be_xml_equivalent_to output
   end
 end

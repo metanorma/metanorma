@@ -1,4 +1,5 @@
 require "spec_helper"
+require_relative "../support/helpers"
 require "fileutils"
 
 RSpec.describe Metanorma::Requirements::Modspec do

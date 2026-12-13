@@ -1,4 +1,4 @@
-require_relative "spec_helper"
+require_relative "../../spec_helper"
 require "tmpdir"
 require "metanorma/taste_register"
 

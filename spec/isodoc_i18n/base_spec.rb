@@ -35,7 +35,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "loads language file overrides" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     expect(c.text).to eq "text2"
     expect(c.labels["text"]).to eq("text2")
     expect(c.at).to eq "at"
@@ -46,12 +46,12 @@ RSpec.describe IsoDoc::I18n do
     expect(c.labels["get"]).to eq("ABC")
     expect(c.edition).to eq "édition"
 
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.text).to eq "text"
     expect(c.edition).to eq "Auflage"
 
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: ["spec/assets/new.yaml",
-                                                  "spec/assets/zh-Hans.yaml"])
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: ["spec/isodoc_i18n/assets/new.yaml",
+                                                  "spec/isodoc_i18n/assets/zh-Hans.yaml"])
     expect(c.text).to eq "text2"
     expect(c.edition).to eq "Auflage"
   end
@@ -74,7 +74,7 @@ RSpec.describe IsoDoc::I18n do
     bad_inputs.each do |bad|
       expect { IsoDoc::I18n.new("en", "Latn", i18nyaml: bad) }
         .not_to raise_error
-      mixed = ["spec/assets/new.yaml", bad]
+      mixed = ["spec/isodoc_i18n/assets/new.yaml", bad]
       c = nil
       expect { c = IsoDoc::I18n.new("en", "Latn", i18nyaml: mixed) }
         .not_to raise_error
@@ -84,7 +84,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "loads language hash overrides" do
     c = IsoDoc::I18n.new("en", "Latn",
-                         i18nhash: YAML.load_file("spec/assets/new.yaml"))
+                         i18nhash: YAML.load_file("spec/isodoc_i18n/assets/new.yaml"))
     expect(c.text).to eq "text2"
     expect(c.at).to eq "at"
     expect(c.hashx).to eq({ "key1" => "val1", "key2" => "val2" })
@@ -102,7 +102,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Traditional Chinese localisation" do
-    c = IsoDoc::I18n.new("zh", "Hant", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("zh", "Hant", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("&lt;&lt;a&gt;&gt;"))
       .to be_xml_equivalent_to "&lt;&lt;a&gt;&gt;"
     expect(c.l10n("Code (hello, world.)"))
@@ -124,7 +124,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Simplified Chinese localisation" do
-    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code （hello， world。）"
     expect(c.l10n("计算机代码 (你好, 世界.)"))
@@ -134,7 +134,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Japanese localisation" do
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code （hello， world。）"
     expect(c.l10n("计算机代码 (你好, 世界.)"))
@@ -144,7 +144,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Chinese localisation with esc tags" do
-    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
 
     # Text inside <esc> should not be processed,
     # and <esc> tags should be stripped
@@ -197,7 +197,7 @@ RSpec.describe IsoDoc::I18n do
     # converted to the fullwidth `：` by `l10n_zh_punct`, because `<tt>`
     # content was walked as ordinary text. `<tt>` is by definition a
     # literal/code inline span; its children must be skipped by l10n.
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
 
     # Colon inside <tt> is preserved (the bug case), even though the
     # surrounding Japanese context would otherwise license conversion.
@@ -224,7 +224,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does CJK script mixing localisation" do
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("计算机代码： Japan"))
       .to be_xml_equivalent_to "计算机代码： Japan"
     expect(c.l10n("Japan：计算机代码"))
@@ -279,7 +279,7 @@ RSpec.describe IsoDoc::I18n do
     expect(c.l10n("1,"))
       .to be_xml_equivalent_to "1，"
 
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     punct = c.get["punct"]
     punct["cjk-latin-separator"] = "$"
     c.set("punct", punct)
@@ -399,7 +399,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "does boolean conjunctions in Traditional Chinese" do
     c = IsoDoc::I18n.new("zh", "Hant",
-                         i18nhash: YAML.load_file("spec/assets/zh-Hans.yaml"))
+                         i18nhash: YAML.load_file("spec/isodoc_i18n/assets/zh-Hans.yaml"))
     expect(c.boolean_conj([], "and")).to eq ""
     expect(c.boolean_conj(%w(a), "and")).to eq "a"
     expect(c.boolean_conj(%w(a b), "and")).to eq "a <conn>and</conn> b"
@@ -410,32 +410,32 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does German ordinals" do
-    c = IsoDoc::I18n.new("de", "Latn", i18nyaml: "spec/assets/de.yaml")
+    c = IsoDoc::I18n.new("de", "Latn", i18nyaml: "spec/isodoc_i18n/assets/de.yaml")
     term = c.inflection[c.edition]["grammar"]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "fünfte"
   end
 
   it "does Chinese ordinals" do
-    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     term = c.inflection[c.edition]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "第五"
-    c = IsoDoc::I18n.new("zh", "Hant", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("zh", "Hant", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     term = c.inflection[c.edition]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "第五"
   end
 
   it "does Klingon ordinals" do
-    c = IsoDoc::I18n.new("tlh", "Hans", i18nyaml: "spec/assets/zh-Hans.yaml")
+    c = IsoDoc::I18n.new("tlh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     term = c.inflection[c.edition]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "fifth"
   end
 
   it "does inflections" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     expect(c.inflect("John", number: "sg")).to eq "John"
     expect(c.inflect("Fred", number: "sg")).to eq "Fred"
     expect(c.inflect("Fred", number: "pl")).to eq "Freds"
@@ -466,7 +466,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "uses prev and foll context parameters" do
     c = IsoDoc::I18n.new("zh", "Hans",
-                         i18nyaml: "spec/assets/zh-Hans.yaml")
+                         i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
 
     # Test that context parameters are properly extracted and used
     # The comma should be converted when surrounded by CJK context
@@ -552,7 +552,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "populates variables through Liquid" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     expect(c.populate("text_liquid", { "var2" => "44", "var3" => "55" }))
       .to eq "C 44 D 55 E"
     expect(c.populate("text_liquid", { "var1" => "33" }))
@@ -564,7 +564,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses Liquid inflect filter" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     # man_liquid: "{{ 'Man' | inflect: 'case:acc' }}"
     # women_liquid: "{{ 'Woman' | inflect: 'number:pl, case:gen' }}"
     # woman_liquid: "{{ labels['woman'] | inflect: 'case:gen' }}"
@@ -580,7 +580,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses Liquid ordinal filters" do
-    c = IsoDoc::I18n.new("fr", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c = IsoDoc::I18n.new("fr", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     # ordinal_num_blank_blank: "{{ var1 | ordinal_num: '', '' }}"
     # ordinal_word_blank_blank: "{{ var1 | ordinal_word: '', '' }}"
     # ordinal_num_man_blank: "{{ var1 | ordinal_num: 'man', '' }}"
@@ -614,7 +614,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses Liquid date_i18n filter" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     d = { "var1" => "2024-09-30" }
     expect(c.populate("date_i18n_plain", d))
       .to eq "2024-09-30"
@@ -771,8 +771,8 @@ RSpec.describe IsoDoc::I18n do
   it "switches between multiple i18n instances correctly" do
     # Create two instances with different languages
     # Both use the new.yaml which has inflection definitions
-    c_fr = IsoDoc::I18n.new("fr", "Latn", i18nyaml: "spec/assets/new.yaml")
-    c_en = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/assets/new.yaml")
+    c_fr = IsoDoc::I18n.new("fr", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c_en = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
 
     # Test alternating between instances using inflect filter
     # Each instance should use its own inflection rules
@@ -811,7 +811,7 @@ end
 
 RSpec.describe "CJK decimal guard" do
   it "does not convert periods between digits to full-width" do
-    yaml = File.expand_path("../assets/zh-Hans.yaml", __dir__)
+    yaml = File.expand_path("assets/zh-Hans.yaml", __dir__)
     i18n = IsoDoc::I18n.new("zh", "Hans", i18nyaml: yaml)
     out = i18n.l10n("IFC2x3 CV2.0", "zh", "Hans")
     expect(out).to eq("IFC2x3 CV2.0")
@@ -821,7 +821,7 @@ RSpec.describe "CJK decimal guard" do
   end
 
   it "still converts sentence periods and number dashes in CJK context" do
-    yaml = File.expand_path("../assets/zh-Hans.yaml", __dir__)
+    yaml = File.expand_path("assets/zh-Hans.yaml", __dir__)
     i18n = IsoDoc::I18n.new("zh", "Hans", i18nyaml: yaml)
     out = i18n.l10n("文档结束. 下一个", "zh", "Hans")
     expect(out).to include("。")

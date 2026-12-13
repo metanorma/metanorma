@@ -1,4 +1,4 @@
-require_relative "spec_helper"
+require_relative "../../spec_helper"
 
 # Minimal isodoc-shaped double for boilerplate_snippet_convert.
 # - populate_template: returns the input verbatim, or applies the

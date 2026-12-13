@@ -1,5 +1,6 @@
 require "spec_helper"
 require "fileutils"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Utils do
   it "normalises anchors" do
@@ -11,11 +12,11 @@ RSpec.describe Metanorma::Utils do
     uuid = /^_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     expect(Metanorma::Utils.anchor_or_uuid)
       .to match (uuid)
-    expect(Metanorma::Utils.anchor_or_uuid(Dummy.new(nil)))
+    expect(Metanorma::Utils.anchor_or_uuid(UtilsSpecHelpers::Dummy.new(nil)))
       .to match (uuid)
-    expect(Metanorma::Utils.anchor_or_uuid(Dummy.new("")))
+    expect(Metanorma::Utils.anchor_or_uuid(UtilsSpecHelpers::Dummy.new("")))
       .to match (uuid)
-    expect(Metanorma::Utils.anchor_or_uuid(Dummy.new("A"))).to eq "A"
+    expect(Metanorma::Utils.anchor_or_uuid(UtilsSpecHelpers::Dummy.new("A"))).to eq "A"
   end
 
   it "generates XML snippets from Asciidoctor" do

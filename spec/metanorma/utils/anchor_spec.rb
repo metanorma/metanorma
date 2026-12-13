@@ -1,5 +1,5 @@
 require "spec_helper"
-require_relative "../lib/utils/anchor_ranges"
+require_relative "../../../lib/utils/anchor_ranges"
 
 RSpec.describe Metanorma::Utils::AnchorRanges do
   describe "#anchor_map" do

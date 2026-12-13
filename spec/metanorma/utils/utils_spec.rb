@@ -1,5 +1,6 @@
 require "spec_helper"
 require "fileutils"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Utils do
   it "has a version number" do
@@ -38,7 +39,7 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "finds file path of docfile" do
-    d = Dummy.new
+    d = UtilsSpecHelpers::Dummy.new
     expect(Metanorma::Utils.localdir(d)).to eq "./"
     d.docfile = "spec/utils_spec.rb"
     expect(Metanorma::Utils.localdir(d)).to eq "spec/"

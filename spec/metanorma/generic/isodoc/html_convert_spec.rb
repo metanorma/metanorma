@@ -1,9 +1,11 @@
 require "spec_helper"
 require "tmpdir"
+require_relative "../support/helpers"
 
 logoloc = File.expand_path(
   File.join(
-    File.dirname(__FILE__), "..", "..", "lib", "isodoc", "generic", "html"
+    File.dirname(__FILE__), "..", "..", "..", "..",
+    "lib", "isodoc", "generic", "html"
   ),
 )
 
@@ -71,7 +73,7 @@ RSpec.describe IsoDoc::Generic do
       let(:stage_abbreviations) { { "working-draft" => "wd" } }
       let(:metadata_extensions) { ["security", "insecurity"] }
       let(:webfont) { ["Jack&amp;x", "Jill?x"] }
-      let(:i18nyaml) { "spec/assets/i18n.yaml" }
+      let(:i18nyaml) { "spec/metanorma/generic/assets/i18n.yaml" }
       let(:html_bodyfont) { "Zapf" }
       let(:html_monospacefont) { "Consolas" }
       let(:html_headerfont) { "Comic Sans" }
@@ -86,10 +88,10 @@ RSpec.describe IsoDoc::Generic do
       let(:word_monospacefontsize) { "29pt" }
       let(:word_smallerfontsize) { "28pt" }
       let(:word_footnotefontsize) { "27pt" }
-      let(:htmlstylesheet) { "spec/assets/htmlstylesheet.scss" }
-      let(:standardstylesheet) { "spec/assets/standardstylesheet.scss" }
-      let(:wordstylesheet) { "spec/assets/wordstylesheet.scss" }
-      let(:pdf_stylesheet) { "spec/assets/pdf.xsl" }
+      let(:htmlstylesheet) { "spec/metanorma/generic/assets/htmlstylesheet.scss" }
+      let(:standardstylesheet) { "spec/metanorma/generic/assets/standardstylesheet.scss" }
+      let(:wordstylesheet) { "spec/metanorma/generic/assets/wordstylesheet.scss" }
+      let(:pdf_stylesheet) { "spec/metanorma/generic/assets/pdf.xsl" }
 
       it "processes default metadata" do
         Metanorma::Generic.configure do |config|
@@ -285,11 +287,13 @@ RSpec.describe IsoDoc::Generic do
       end
 
       it "configure XSLT stylesheet" do
-        stylesheet_mock("spec/assets/xsl.pdf")
+        stylesheet_mock("spec/metanorma/generic/assets/xsl.pdf")
         convert_mock(Pathname.new(File.join(File.dirname(__FILE__), "..", "..",
-                                            "spec", "assets",
+                                            "..", "..",
+                                            "spec", "metanorma", "generic",
+                                            "assets",
                                             "xsl.pdf")).cleanpath.to_s)
-        Asciidoctor.convert(File.read("spec/assets/test.pdf.adoc"), *OPTIONS)
+        Asciidoctor.convert(File.read("spec/metanorma/generic/assets/test.pdf.adoc"), *GenericSpecHelpers::OPTIONS)
         FileUtils.rm_rf("tmp.yml")
       end
 

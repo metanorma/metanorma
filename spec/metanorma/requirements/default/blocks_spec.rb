@@ -1,4 +1,5 @@
 require "spec_helper"
+require_relative "../support/helpers"
 require "open3"
 
 RSpec.describe Metanorma::Requirements::Default do

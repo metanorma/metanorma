@@ -1,6 +1,7 @@
 require "spec_helper"
 require "fileutils"
 require "tmpdir"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Generic do
   context "customize directive" do
@@ -37,7 +38,7 @@ RSpec.describe Metanorma::Generic do
     before do
       FileUtils.rm_f "test.html"
       FileUtils.mkdir_p "#{outdir}/ass1ets"
-      FileUtils.cp "spec/assets/i18n.yaml", "#{outdir}/ass1ets"
+      FileUtils.cp "spec/metanorma/generic/assets/i18n.yaml", "#{outdir}/ass1ets"
       yaml_content["i18nyaml"] = "#{outdir}/ass1ets/i18n.yaml"
       config_file.tap { |file| file.puts(yaml_content.to_yaml) }.close
 
@@ -54,7 +55,7 @@ RSpec.describe Metanorma::Generic do
     end
 
     it "recognizes `customize` option and uses supplied file as the config file" do
-      expect { Asciidoctor.convert(input, *OPTIONS) }
+      expect { Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS) }
         .to(change do
               [config.organization_name_short, config.organization_name_long,
                config.document_namespace, config.i18nyaml]
@@ -64,7 +65,7 @@ RSpec.describe Metanorma::Generic do
     end
 
     it "uses config to populate fonts" do
-      Asciidoctor.convert(input, *OPTIONS)
+      Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)
       registry = Metanorma::Registry.instance
       registry.register(Metanorma::Generic::Processor)
       expect(registry.find_processor(:generic).fonts_manifest)
@@ -74,7 +75,7 @@ RSpec.describe Metanorma::Generic do
 
   context "with configuration options" do
     subject(:convert) do
-      Asciidoctor.convert(input, *OPTIONS)
+      Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)
     end
 
     context "organization" do
@@ -136,12 +137,12 @@ RSpec.describe Metanorma::Generic do
       let(:bibliography_titles) { ["STU", "VWX"] }
       let(:committees) { ["YZ1", "234"] }
       let(:relations) { ["supersedes", "superseded-by"] }
-      let(:i18nyaml) { "spec/assets/i18n.yaml" }
-      let(:i18nyaml1) { { "en" => "spec/assets/i18n.yaml" } }
+      let(:i18nyaml) { "spec/metanorma/generic/assets/i18n.yaml" }
+      let(:i18nyaml1) { { "en" => "spec/metanorma/generic/assets/i18n.yaml" } }
       let(:published_stages) { ["approved"] }
-      let(:boilerplate) { "spec/fixtures/metanorma/boilerplate.xml" }
+      let(:boilerplate) { "spec/metanorma/generic/fixtures/metanorma/boilerplate.xml" }
       let(:boilerplate1) do
-        { "en" => "spec/fixtures/metanorma/boilerplate.xml" }
+        { "en" => "spec/metanorma/generic/fixtures/metanorma/boilerplate.xml" }
       end
 
       before do
@@ -170,7 +171,7 @@ RSpec.describe Metanorma::Generic do
       it "uses configuration options for organization and namespace" do
         FileUtils.rm_f "test.err.html"
         expect(strip_guid(Asciidoctor.convert(input,
-                                              *OPTIONS)))
+                                              *GenericSpecHelpers::OPTIONS)))
           .to be_xml_equivalent_to(output)
         # the configured default stage is recognised by definition:
         # stage_abbreviations ∪ published_stages ∪ default_stage
@@ -185,7 +186,7 @@ RSpec.describe Metanorma::Generic do
       it "validates stage against flavour repertoire and docstage-valid" do
         FileUtils.rm_f "test.err.html"
         Asciidoctor.convert(
-          input.sub(":docnumber:", ":docstage: bogus\n:docnumber:"), *OPTIONS
+          input.sub(":docnumber:", ":docstage: bogus\n:docnumber:"), *GenericSpecHelpers::OPTIONS
         )
         expect(File.read("test.err.html"))
           .to include("bogus is not a recognised status")
@@ -196,7 +197,7 @@ RSpec.describe Metanorma::Generic do
         Asciidoctor.convert(
           input.sub(":docnumber:",
                     ":docstage: draft\n:docstage-valid: draft, " \
-                    "published\n:docnumber:"), *OPTIONS
+                    "published\n:docnumber:"), *GenericSpecHelpers::OPTIONS
         )
         expect(File.read("test.err.html"))
           .not_to include("is not a recognised status")
@@ -205,7 +206,7 @@ RSpec.describe Metanorma::Generic do
         Asciidoctor.convert(
           input.sub(":docnumber:",
                     ":docstage: steady\n:docstage-valid: draft, " \
-                    "published\n:docnumber:"), *OPTIONS
+                    "published\n:docnumber:"), *GenericSpecHelpers::OPTIONS
         )
         expect(File.read("test.err.html"))
           .to include("steady is not a recognised status")
@@ -244,7 +245,7 @@ RSpec.describe Metanorma::Generic do
             workgroup1: "",
             workgroup2: "",
             version: Metanorma::Generic::VERSION }
-        expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+        expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
           .to be_xml_equivalent_to(output)
       end
 
@@ -280,7 +281,7 @@ RSpec.describe Metanorma::Generic do
             version: Metanorma::Generic::VERSION })
           .sub('<identifier type="full">A 1</identifier>', "")
           .sub('<identifier type="full">B 1</identifier>', "")
-        expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
+        expect(strip_guid(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)))
           .to be_xml_equivalent_to(output)
       end
 
@@ -294,7 +295,7 @@ RSpec.describe Metanorma::Generic do
           config.docid_template = docid_template_bibdata
           config.boilerplate = bp
         end
-        out = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+        out = Nokogiri::XML(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS))
         expect(out.at("//*[@id = 'docid-check']").text)
           .to include("[working-draft elephant 1000]")
       ensure
@@ -346,7 +347,7 @@ RSpec.describe Metanorma::Generic do
         Para
       INPUT
       FileUtils.rm_f "test.err.html"
-      Asciidoctor.convert(input, *OPTIONS)
+      Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS)
       expect(File.read("test.err.html"))
         .not_to include("is not a recognised status")
     end

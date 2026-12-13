@@ -1,5 +1,6 @@
 require "spec_helper"
 require "fileutils"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Generic::Processor do
   registry = Metanorma::Registry.instance
@@ -64,11 +65,11 @@ RSpec.describe Metanorma::Generic::Processor do
 
   it "generates IsoDoc XML from a blank document" do
     input = <<~"INPUT"
-      #{ASCIIDOC_BLANK_HDR}
+      #{GenericSpecHelpers::ASCIIDOC_BLANK_HDR}
     INPUT
 
     output = <<~"OUTPUT"
-          #{BLANK_HDR}
+          #{GenericSpecHelpers::BLANK_HDR}
           <sections> </sections>
       </metanorma>
     OUTPUT

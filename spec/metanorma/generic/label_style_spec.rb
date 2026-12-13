@@ -6,7 +6,7 @@ require "kaleidl"
 
 RSpec.describe "the metanorma-generic LADL label-style profile" do
   let(:profile_path) do
-    File.expand_path("../../lib/metanorma/generic/label_style.lml", __dir__)
+    File.expand_path("../../../lib/metanorma/generic/label_style.lml", __dir__)
   end
 
   it "loads through Kaleidl.load_profile" do

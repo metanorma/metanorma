@@ -1,4 +1,4 @@
-require_relative "spec_helper"
+require_relative "../../spec_helper"
 
 RSpec.describe Metanorma::Util do
   describe ".log" do

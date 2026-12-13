@@ -1,4 +1,5 @@
 require "spec_helper"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Requirements do
   it "has a version number" do

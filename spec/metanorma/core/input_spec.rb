@@ -1,4 +1,4 @@
-require_relative "spec_helper"
+require_relative "../../spec_helper"
 
 RSpec.describe Metanorma::Input::Asciidoc do
   it "extracts Asciidoctor document attributes" do

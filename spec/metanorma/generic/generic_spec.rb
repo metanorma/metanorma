@@ -2,6 +2,7 @@
 
 require "spec_helper"
 require "tmpdir"
+require_relative "support/helpers"
 
 RSpec.describe Metanorma::Generic do
   it "has a version number" do
@@ -18,7 +19,7 @@ RSpec.describe Metanorma::Generic do
       subject(:config) { Metanorma::Generic::Configuration.new }
 
       logoloc = File.join(
-        File.expand_path(File.join(File.dirname(__FILE__), "..", "..")),
+        File.expand_path(File.join(File.dirname(__FILE__), "..", "..", "..")),
       )
 
       let(:config_file_name) { Metanorma::Generic::YAML_CONFIG_FILE }

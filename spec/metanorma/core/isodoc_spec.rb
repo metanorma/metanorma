@@ -1,4 +1,4 @@
-require_relative "spec_helper"
+require_relative "../../spec_helper"
 
 RSpec.describe Metanorma::Core::Isodoc do
   describe Metanorma::Core::Isodoc::EmptyNode do
