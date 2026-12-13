@@ -246,6 +246,8 @@ module Metanorma
     end
 
     configure {}
-    autoload :Document, "metanorma/generic/document"
+    # Eager: the flavor-table registration in generic/document.rb must run
+    # at load time so the document HTML engine resolves :generic.
+    require "metanorma/generic/document"
   end
 end
