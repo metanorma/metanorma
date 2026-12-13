@@ -61,11 +61,23 @@ module Metanorma
           :standoc, presxml: false, html_engine: :document,
                     lang: node.attr("language") || "en",
                     script: html_extract_attributes(node)[:script] || "Latn",
-                    fonts: html_extract_attributes(node).slice(
-                      :bodyfont, :headerfont, :monospacefont
-                    ).transform_keys(bodyfont: :body, headerfont: :header,
-                                     monospacefont: :monospace).compact
+                    fonts: document_fonts(node)
         )
+      end
+
+      # The document's own font declarations, in the shape the document
+      # HTML engine takes: { body:, header:, monospace: }, the keys the
+      # header attributes body-font / header-font / monospace-font map
+      # to, absent ones left out. Every flavor's #html_converter passes
+      # this through; the engine overrides the theme's font variables
+      # with what is declared (metanorma-document#359).
+      def document_fonts(node)
+        return {} unless node
+
+        html_extract_attributes(node).slice(
+          :bodyfont, :headerfont, :monospacefont
+        ).transform_keys(bodyfont: :body, headerfont: :header,
+                         monospacefont: :monospace).compact
       end
 
       def pdf_converter(node)

@@ -48,6 +48,23 @@ RSpec.describe Metanorma::Core::Isodoc do
     expect(html).not_to include("body-font")
   end
 
+  it "reads the document's font declarations off the header attributes" do
+    node = Struct.new(:attrs) do
+      def attr(name) = attrs[name]
+    end.new({ "body-font" => "body-font", "header-font" => "header-font",
+               "script" => "Latn" })
+
+    converter = Metanorma::Standoc::Converter.new(:standoc, {})
+    expect(converter.document_fonts(node)).to eq(
+      body: "body-font", header: "header-font",
+    )
+  end
+
+  it "declares no fonts for a node without them" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, {})
+    expect(converter.document_fonts(nil)).to eq({})
+  end
+
   it "still initialises the legacy converter when fonts are given" do
     converter = described_class.create(
       :standoc, lang: "en", script: "Latn", presxml: false,
