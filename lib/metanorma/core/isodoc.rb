@@ -60,10 +60,12 @@ module Metanorma
       #   resolve relative to the right directory.
       # @return [Object] the same +converter+, fully initialised.
       def self.init(converter, lang:, script:, locale: nil,
-                    i18nyaml: nil, punctuation: nil, xml: nil, localdir: nil)
+                    i18nyaml: nil, punctuation: nil, xml: nil, localdir: nil,
+                    fonts: nil)
         if defined?(DocumentHtmlConverter) && converter.is_a?(DocumentHtmlConverter)
           return converter.configure(lang: lang, script: script, locale: locale,
-                                     i18nyaml: i18nyaml, localdir: localdir)
+                                     i18nyaml: i18nyaml, localdir: localdir,
+                                     fonts: fonts)
         end
 
         opts = { i18nyaml: i18nyaml, language: lang, script: script,
@@ -146,14 +148,19 @@ module Metanorma
       #   presentation-XML converter; otherwise its HTML converter.
       # @return [Object] a fully initialised IsoDoc-style converter.
       # @see https://github.com/metanorma/metanorma/issues/558
+      # +fonts+ ({ body:, header:, monospace: }) carries the document's own
+      # font declarations to the document HTML engine, which overrides the
+      # theme's font variables with them; the legacy converter takes its
+      # fonts through its own options and ignores the argument.
       def self.create(flavor, lang:, script:, locale: nil, i18nyaml: nil,
                       xml: nil, localdir: nil, presxml: true,
-                      html_engine: nil)
+                      html_engine: nil, fonts: nil)
         selection = {}
         selection[:html_engine] = html_engine unless html_engine.nil?
         conv = resolve_converter(flavor, presxml: presxml, **selection)
         init(conv, lang: lang, script: script, locale: locale,
-                   i18nyaml: i18nyaml, xml: xml, localdir: localdir)
+                   i18nyaml: i18nyaml, xml: xml, localdir: localdir,
+                   fonts: fonts)
       end
     end
   end
