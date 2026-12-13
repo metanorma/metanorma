@@ -60,7 +60,11 @@ module Metanorma
         Metanorma::Core::Isodoc.create(
           :standoc, presxml: false, html_engine: :document,
                     lang: node.attr("language") || "en",
-                    script: html_extract_attributes(node)[:script] || "Latn"
+                    script: html_extract_attributes(node)[:script] || "Latn",
+                    fonts: html_extract_attributes(node).slice(
+                      :bodyfont, :headerfont, :monospacefont
+                    ).transform_keys(bodyfont: :body, headerfont: :header,
+                                     monospacefont: :monospace).compact
         )
       end
 

@@ -44,7 +44,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "tsort"
   spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "logger"
-  spec.add_dependency "metanorma-document", "~> 0.5.3"
+  spec.add_dependency "metanorma-document", "~> 0.5.34"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
   spec.add_dependency "metanorma-taste", "~> 1.1.0"
   spec.add_dependency "mime-types"
