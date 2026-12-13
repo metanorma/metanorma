@@ -55,7 +55,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "pubid", "~> 2.0.3"
-  spec.add_dependency "relaton", "~> 3.1.30"
+  # Metanorma::Collection reads bibdata through Relaton.parse_bibdata
+  # (relaton/relaton#593), which landed in relaton 3.1.53.
+  spec.add_dependency "relaton", "~> 3.1.30", ">= 3.1.53"
   spec.add_dependency "relaton-iev", "~> 2.0"
   spec.add_dependency "rhoella", "~> 0.3.4"
   spec.add_dependency "rhoella-cldr", "~> 0.2.5"
