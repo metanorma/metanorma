@@ -146,7 +146,7 @@ module IsoDoc
         # the requested file's bytes are not what gets served (#1698).
         Metanorma::Util.log(
           "Style note: #{filename} has a .scss twin; compiling the twin so " \
-          "the flavor's font declarations template in.", :info,
+          "the flavor's font declarations template in.", :warning,
         )
         filename = scss
       end
