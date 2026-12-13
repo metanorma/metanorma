@@ -24,6 +24,12 @@
 #
 # See metanorma/ci#354 for the rationale and metanorma/ci#PR-number for
 # the introduction of this variant.
+#
+# Branch-local addition (this branch is a dedicated release vehicle for the
+# 3.6.0 compatibility shim, not a Cimas-managed main branch): the
+# `direct_publish` job and its dispatch input, both added 2026-12-13 because
+# the reusable-workflow path cannot publish this gem — see the comment on the
+# `direct_publish` job.
 
 name: release
 
@@ -36,6 +42,14 @@ on:
           Also, you can pass 'skip' to skip 'git tag' and do 'gem push' for the current version
         required: true
         default: 'skip'
+      direct_publish:
+        description: |
+          Build and push the shim gem from the inline `direct_publish` job in this
+          repository instead of the reusable metanorma/ci workflow. Set for the
+          3.6.0 compatibility shim; leaves the reusable `release` job skipped.
+        required: false
+        type: boolean
+        default: false
   repository_dispatch:
     types: [ do-release ]
   # The publish leg: when the release PR (head branch `release/v*`) merges,
@@ -55,7 +69,11 @@ permissions:
   pull-requests: write
 
 jobs:
+  # Skipped only when a dispatch asks for the inline leg; every other event
+  # (repository_dispatch, pull_request close, plain dispatch) behaves exactly
+  # as before.
   release:
+    if: ${{ inputs.direct_publish != true }}
     uses: metanorma/ci/.github/workflows/rubygems-release.yml@main
     with:
       next_version: ${{ github.event.inputs.next_version }}
@@ -70,3 +88,49 @@ jobs:
       # and rubygems-release.yml falls through to the OIDC/TP flow when the
       # rubygems-api-key secret is absent (metanorma/ci#416).
       pat_token: ${{ secrets.METANORMA_CI_PAT_TOKEN }}
+
+  # Publish leg for the metanorma-standoc 3.6.0 compatibility shim.
+  #
+  # Why an inline job: rubygems.org resolves the trusted publisher from the
+  # OIDC claim's `job_workflow_ref`, and for a job that `uses:` a reusable
+  # workflow that ref names the REUSABLE workflow — here
+  # metanorma/ci/.github/workflows/rubygems-release.yml@main — so the claim
+  # carries workflow filename `rubygems-release.yml` with workflow repository
+  # `metanorma/ci`. The `release` job above therefore matches the publisher
+  # entry registered for repository metanorma/metanorma in that shape, which is
+  # bound to the `metanorma` gem; a publisher key may only push gems linked to
+  # it, so the shim push is refused with "You are not allowed to push this gem"
+  # (run 49056195131). The exchange request carries no gem name
+  # (rubygems/configure-rubygems-credentials@v2.1.0 has no such input), so
+  # nothing in the reusable path can select this gem.
+  #
+  # Running the same steps inline makes `job_workflow_ref` name this file in
+  # this repository, i.e. workflow filename `release.yml` with no workflow
+  # repository — the shape of the metanorma-standoc trusted-publisher entry.
+  # Build + push only: the version is a literal in the gemspec, and the git
+  # tag and GitHub Release stay with the owner (a later plain dispatch takes
+  # the reusable path, whose idempotency guard treats the already-published
+  # 3.6.0 as success and goes on to tag).
+  direct_publish:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.direct_publish }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Configure RubyGems credentials for Trusted Publishing
+        uses: rubygems/configure-rubygems-credentials@v2.1.0
+
+      - name: Build gem
+        run: gem build metanorma-standoc.gemspec
+
+      - name: Push gem
+        run: gem push metanorma-standoc-*.gem
