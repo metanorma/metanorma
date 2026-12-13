@@ -1249,7 +1249,13 @@ module Metanorma
           pubid_html = nil
         end
 
-        content_html = render_bibitem_content(item)
+        # An identifier in the presentation tag can stand alone without
+        # formattedref. An ordinal alone still needs the metadata fallback.
+        content_html = if !pubid_html.to_s.strip.empty? && !item.formatted_ref
+                         ""
+                       else
+                         render_bibitem_content(item)
+                       end
 
         drop = Drops::BiblioEntryDrop.new(
           id: item_id,
