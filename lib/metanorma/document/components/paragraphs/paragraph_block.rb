@@ -8,6 +8,7 @@ module Metanorma
         class ParagraphBlock < Metanorma::Document::Components::Blocks::BasicBlock
           attribute :id, :string
           attribute :anchor, :string
+          attribute :deviation, :string
           attribute :alignment, :string
           attribute :semx_id, :string
           attribute :original_id, :string
@@ -130,6 +131,7 @@ module Metanorma
             mixed_content
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
+            map_attribute "deviation", to: :deviation
             map_attribute "align", to: :alignment
             map_attribute "semx-id", to: :semx_id
             map_attribute "original-id", to: :original_id

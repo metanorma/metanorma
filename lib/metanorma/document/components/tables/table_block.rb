@@ -7,6 +7,7 @@ module Metanorma
         class TableBlock < Metanorma::Document::Components::Blocks::BasicBlock
           attribute :id, :string
           attribute :anchor, :string
+          attribute :deviation, :string
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
           attribute :unnumbered, :boolean
           attribute :subsequence, :string
@@ -56,6 +57,7 @@ module Metanorma
             element "table"
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
+            map_attribute "deviation", to: :deviation
             map_element "name", to: :name
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence

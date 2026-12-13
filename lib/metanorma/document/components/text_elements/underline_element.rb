@@ -9,6 +9,8 @@ module Metanorma
         class UnderlineElement < Lutaml::Model::Serializable
           include Inline::Vocabulary
 
+          attribute :style, :string
+          attribute :type, :string
           attribute :text, :string, collection: true
           attribute :ruby, "Metanorma::Document::Components::TextElements::RubyElement",
                     collection: true
@@ -16,6 +18,8 @@ module Metanorma
           xml do
             element "underline"
             mixed_content
+            map_attribute "style", to: :style
+            map_attribute "type", to: :type
             map_content to: :text
             Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)
           end
