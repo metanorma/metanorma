@@ -29,9 +29,9 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader, ".build on a build f
     XML
   end
 
-  def build(manifest: nil)
+  def build(manifest: nil, input: root)
     described_class.build(
-      Metanorma::Document::CLI::ToSiteOptions.new(input: root, output: out, manifest: manifest),
+      Metanorma::Document::CLI::ToSiteOptions.new(input: input, output: out, manifest: manifest),
     )
   end
 
@@ -70,5 +70,25 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader, ".build on a build f
     build
     index = File.read(File.join(out, "index.html"))
     expect(index.index("part-2/")).to be < index.index("part-10/")
+  end
+
+  it "uses the manifest title whether the collection is loaded by folder or file" do
+    collection = File.join(root, "collection.presentation.xml")
+    File.write(collection, <<~XML)
+      <metanorma-collection xmlns="http://metanorma.org">
+        <entry>
+          <entry target="doc000" fileref="documents/part-2/document.presentation.xml"/>
+          <entry target="doc001" fileref="documents/part-10/document.1.presentation.xml"/>
+        </entry>
+      </metanorma-collection>
+    XML
+    manifest = File.join(root, "collection-output.yaml")
+    File.write(manifest, { "manifest" => { "title" => "Manifest title" } }.to_yaml)
+
+    [collection, root].each do |input|
+      build(input: input, manifest: manifest)
+      page = Nokogiri::HTML(File.read(File.join(out, "index.html")))
+      expect(page.at_css("h1").text).to eq("Manifest title")
+    end
   end
 end
