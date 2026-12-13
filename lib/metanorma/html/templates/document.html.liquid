@@ -12,16 +12,16 @@
 {{ styles }}
   </style>
 </head>
-<body lang="{{ lang }}">
+<body lang="{{ lang }}" data-read-time-template="{{ labels.read_time }}">
 {% endif %}
-<a href="#doc-content" class="skip-nav">Skip to content</a>
+<a href="#doc-content" class="skip-nav">{{ labels.skip_to_content }}</a>
 {{ header }}
 <div class="reading-progress" id="reading-progress"></div>
 <div class="doc-layout">
-  <aside class="toc-sidebar" id="toc-sidebar" role="navigation" aria-label="Table of contents">
+  <aside class="toc-sidebar" id="toc-sidebar" role="navigation" aria-label="{{ labels.table_of_contents_aria }}">
     <div class="toc-header">
-      <h2 class="toc-heading">Contents</h2>
-      <button class="toc-close-btn" id="toc-close-btn" aria-label="Close menu">&times;</button>
+      <h2 class="toc-heading">{{ labels.contents }}</h2>
+      <button class="toc-close-btn" id="toc-close-btn" aria-label="{{ labels.close_menu }}">&times;</button>
     </div>
     <nav class="toc-nav">
       <ul class="toc-list">
@@ -35,8 +35,8 @@
   </main>
 {{ footer }}
 </div>
-<button class="toc-hamburger" id="toc-hamburger" aria-label="Open table of contents">&#9776;</button>
-<button class="back-to-top" id="back-to-top" aria-label="Back to top"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3,8 6,4 9,8"/></svg></button>
+<button class="toc-hamburger" id="toc-hamburger" aria-label="{{ labels.open_table_of_contents }}">&#9776;</button>
+<button class="back-to-top" id="back-to-top" aria-label="{{ labels.back_to_top }}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3,8 6,4 9,8"/></svg></button>
 <div class="fn-annotation-pane" id="fn-annotation-pane">
   <div class="fn-annotation-header"><span class="fn-annotation-label" id="fn-annotation-label"></span></div>
   <div class="fn-annotation-body" id="fn-annotation-content"></div>

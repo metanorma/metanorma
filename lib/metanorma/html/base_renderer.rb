@@ -165,13 +165,15 @@ module Metanorma
       end
 
       def generate_full_document(document, theme: nil, headless: false,
-        labeller_profile: nil, labeller_labels: {}, fonts: nil, **)
+        labeller_profile: nil, labeller_labels: nil, fonts: nil,
+        i18nyaml: nil, script: nil, **)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
         reset_document_collections
         validate_presentation_xml!
+        @i18n = build_i18n(i18nyaml, script)
         @labeller = build_labeller(labeller_profile, labeller_labels)
         @numbering = @labeller || flavor_numbering
         apply_document_fonts(fonts)
@@ -183,24 +185,56 @@ module Metanorma
 
       private
 
+      # The document's label table: the flavor's i18n overlay over the
+      # shared vocabulary (isodoc-i18n, the rhoella-backed engine). It
+      # feeds both the harness chrome (document.html.liquid, the cover
+      # bands) and the LADL labeller's {key} tokens. Absent an i18nyaml,
+      # the shared English/German vocabulary applies.
+      def build_i18n(i18nyaml, script)
+        require "isodoc-i18n"
+        IsoDoc::I18n.new(language, script || "Latn",
+                         i18nyaml: i18nyaml)
+      rescue LoadError, StandardError => e
+        record_render_warning("i18n unavailable: #{e.class}: #{e.message}")
+        nil
+      end
+
+      # The loaded label table, or an empty hash when i18n is
+      # unavailable.
+      def i18n_labels
+        @i18n&.get || {}
+      end
+
+      # The flat string vocabulary a LADL profile's {key} tokens resolve
+      # against: the i18n table minus nested/non-string entries (punct
+      # maps and the like), which the engine cannot interpolate.
+      def labeller_vocab(labels)
+        return labels if labels && !labels.empty?
+
+        i18n_labels.select { |_, value| value.is_a?(String) }
+      end
+
       # Builds the LADL labeller when a profile is configured. Raises on
       # profile errors: a broken labeling profile is a configuration
       # defect and fails the render loudly.
       def build_labeller(profile_path, labels)
         profile_path.nil? || profile_path.empty? and return nil
-        Labeller.new(profile_path, labels: labels, root: @document)
+        Labeller.new(profile_path, labels: labeller_vocab(labels),
+                     root: @document)
       end
 
       # The flavor's own numbering profile, when the flavor prints
-      # kaleidl's numbers. A profile or projection failure keeps
-      # isodoc's numbers and records a warning: the document still
-      # renders.
+      # kaleidl's numbers. The profile's {key} tokens resolve against
+      # the document's i18n table, so the printed label texts ("Abb.",
+      # "Anhang") are the flavor's own. A profile or projection failure
+      # keeps isodoc's numbers and records a warning: the document
+      # still renders.
       def flavor_numbering
         flavor = flavor_name
         return nil unless flavor && LabelProfile.kaleidl?(flavor)
 
         path = LabelProfile.path_for(flavor) or return nil
-        Labeller.new(path, root: @document)
+        Labeller.new(path, labels: labeller_vocab(nil), root: @document)
       rescue StandardError => e
         record_render_warning("kaleidl numbering skipped: #{e.class}: #{e.message}")
         nil
@@ -256,6 +290,7 @@ module Metanorma
         @table_footnote_sequence = 0
         @current_section_id = nil
         @current_section_number = nil
+        @chrome_labels = nil
       end
 
       def next_table_footnote_scope
@@ -265,13 +300,14 @@ module Metanorma
 
       # Renders only the document body content (no html/head/styles
       # assembly) — for embedding classic-rendered content into a host page.
-      def generate_body(document, theme: nil, **)
+      def generate_body(document, theme: nil, i18nyaml: nil, script: nil, **)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
         reset_document_collections
         validate_presentation_xml!
+        @i18n = build_i18n(i18nyaml, script)
         @numbering = @labeller || flavor_numbering
         render(@document) || ""
       end
@@ -395,7 +431,49 @@ module Metanorma
                         "body" => body,
                         "footer" => footer,
                         "scripts" => build_scripts,
+                        "labels" => chrome_labels,
                       })
+      end
+
+      # --- Harness chrome labels ---
+
+      # The harness furniture strings (sidebar heading, figure/table
+      # list toggles, cover bands, navigation aria labels, reading
+      # time). Each resolves from the document's i18n table — the
+      # flavor's overlay decides the language — falling back to the
+      # shared English string.
+      CHROME_I18N_KEYS = {
+        "contents" => { key: "table_of_contents", default: "Contents" },
+        "figures" => { key: "figures", default: "Figures" },
+        "tables" => { key: "tables", default: "Tables" },
+        "skip_to_content" => { key: "skip_to_content",
+                               default: "Skip to content" },
+        "close_menu" => { key: "close_menu", default: "Close menu" },
+        "table_of_contents_aria" => { key: "table_of_contents",
+                                      default: "Table of contents" },
+        "open_table_of_contents" => { key: "open_table_of_contents",
+                                      default: "Open table of contents" },
+        "back_to_top" => { key: "back_to_top", default: "Back to top" },
+        "published" => { key: "published", default: "Published" },
+      }.freeze
+
+      def chrome_labels
+        @chrome_labels ||= CHROME_I18N_KEYS.each_with_object({}) do |(name, spec), out|
+          out[name] = chrome_string(spec[:key], spec[:default])
+        end.merge("read_time" => chrome_read_time_template)
+      end
+
+      # One chrome string: the i18n table's value for the key, or the
+      # English default when absent.
+      def chrome_string(key, default)
+        value = i18n_labels[key]
+        value.is_a?(String) && !value.empty? ? value : default
+      end
+
+      # The reading-time badge template: Liquid-style, `{{ minutes }}`
+      # is the only variable; mn-toc.js interpolates it client-side.
+      def chrome_read_time_template
+        chrome_string("read_time", "{{ minutes }} min read")
       end
 
       # --- Header and Footer ---

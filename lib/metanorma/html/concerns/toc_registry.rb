@@ -23,6 +23,7 @@ module Metanorma
                           "figures" => figure_drops,
                           "tables" => table_drops,
                           "has_special_lists" => has_special_lists,
+                          "labels" => chrome_labels,
                         })
         end
 

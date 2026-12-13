@@ -183,7 +183,13 @@ module Metanorma
                 end
         stage = nil if stage.respond_to?(:empty?) && stage.empty?
         if stage
-          label = { "in-force" => "Published" }.fetch(stage, stage.capitalize)
+          # Both maturity vocabularies name the published state: IHO's
+          # "in-force" and standoc's "published".
+          label = if %w[in-force published].include?(stage)
+                    chrome_string("published", "Published")
+                  else
+                    stage.capitalize
+                  end
           pub = Array(safe_attr(bibdata, :date)).find do |d|
             safe_attr(d, :type) == "published"
           end
@@ -204,10 +210,23 @@ module Metanorma
         dt = cover_doctype_value(bibdata)
         return nil unless dt
 
-        pretty = cover_date_text(dt) || dt.to_s
-        pretty = pretty.split("-").map(&:capitalize).join(" ")
+        pretty = i18n_doctype_label(dt)
         prefix = cover_publisher_prefix(bibdata)
         prefix ? "#{prefix} #{pretty}" : pretty
+      end
+
+      # The flavor's localized doctype label: the i18n `doctype` map
+      # ("doctype:\n  handbook: Handbuch") over the raw value, falling
+      # back to the capitalized raw value.
+      def i18n_doctype_label(dt)
+        raw = cover_date_text(dt) || dt.to_s
+        map = i18n_labels["doctype"]
+        if map.is_a?(Hash)
+          value = map[raw] || map[raw.downcase] ||
+            map[raw.tr("-_", "_").downcase]
+          return value if value.is_a?(String) && !value.empty?
+        end
+        raw.split("-").map(&:capitalize).join(" ")
       end
 
       def cover_doctype_id(bibdata)
@@ -260,7 +279,8 @@ module Metanorma
           on = cover_date_text(safe_attr(d, :on)) || cover_date_text(safe_attr(d, :from))
           next unless type && on
 
-          %(<span class="coverpage-date date-#{escape_html(type)}">#{escape_html(type.capitalize)}: #{escape_html(on)}</span>)
+          label = chrome_string(type, type.capitalize)
+          %(<span class="coverpage-date date-#{escape_html(type)}">#{escape_html(label)}: #{escape_html(on)}</span>)
         end
         return nil if items.empty?
 

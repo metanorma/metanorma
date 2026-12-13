@@ -28,11 +28,22 @@ window.MetanormaReader = (function() {
     try { localStorage.setItem(key, value); } catch (e) {}
   }
 
+  // Server-rendered i18n strings ride in data-* attributes (the
+  // document i18n table decides the language). `{{ var }}` tokens are
+  // interpolated here, so components never hardcode chrome text.
+  function i18nAttribute(el, name, fallback, vars) {
+    var tpl = (el && el.getAttribute(name)) || fallback;
+    return tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, function(_, key) {
+      return vars && vars[key] !== undefined ? vars[key] : '';
+    });
+  }
+
   return {
     on: on,
     off: off,
     emit: emit,
     getSetting: getSetting,
-    setSetting: setSetting
+    setSetting: setSetting,
+    i18nAttribute: i18nAttribute
   };
 })();

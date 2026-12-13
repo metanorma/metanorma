@@ -153,7 +153,8 @@
     if (tocHeading) {
       var badge = document.createElement('span');
       badge.className = 'reading-time';
-      badge.textContent = minutes + ' min read';
+      badge.textContent = R.i18nAttribute(document.body, 'data-read-time-template',
+                                          '{{ minutes }} min read', { minutes: minutes });
       tocHeading.appendChild(document.createTextNode(' '));
       tocHeading.appendChild(badge);
     }
