@@ -164,16 +164,17 @@ module Metanorma
         link_resolver ? link_resolver.href_for(target.to_s) : "##{target}"
       end
 
+      # The document i18n table rides in the options (i18nyaml, script),
+      # where the flavor's compile leg leaves it.
       def generate_full_document(document, theme: nil, headless: false,
-        labeller_profile: nil, labeller_labels: nil, fonts: nil,
-        i18nyaml: nil, script: nil, **)
+        labeller_profile: nil, labeller_labels: nil, fonts: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
         reset_document_collections
         validate_presentation_xml!
-        @i18n = build_i18n(i18nyaml, script)
+        @i18n = build_i18n(opts[:i18nyaml], opts[:script])
         @labeller = build_labeller(labeller_profile, labeller_labels)
         @numbering = @labeller || flavor_numbering
         apply_document_fonts(fonts)
@@ -220,7 +221,7 @@ module Metanorma
       def build_labeller(profile_path, labels)
         profile_path.nil? || profile_path.empty? and return nil
         Labeller.new(profile_path, labels: labeller_vocab(labels),
-                     root: @document)
+                                   root: @document)
       end
 
       # The flavor's own numbering profile, when the flavor prints
@@ -300,14 +301,14 @@ module Metanorma
 
       # Renders only the document body content (no html/head/styles
       # assembly) — for embedding classic-rendered content into a host page.
-      def generate_body(document, theme: nil, i18nyaml: nil, script: nil, **)
+      def generate_body(document, theme: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
         reset_document_collections
         validate_presentation_xml!
-        @i18n = build_i18n(i18nyaml, script)
+        @i18n = build_i18n(opts[:i18nyaml], opts[:script])
         @numbering = @labeller || flavor_numbering
         render(@document) || ""
       end

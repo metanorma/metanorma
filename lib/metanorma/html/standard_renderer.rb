@@ -218,8 +218,8 @@ module Metanorma
       # The flavor's localized doctype label: the i18n `doctype` map
       # ("doctype:\n  handbook: Handbuch") over the raw value, falling
       # back to the capitalized raw value.
-      def i18n_doctype_label(dt)
-        raw = cover_date_text(dt) || dt.to_s
+      def i18n_doctype_label(doctype)
+        raw = cover_date_text(doctype) || doctype.to_s
         map = i18n_labels["doctype"]
         if map.is_a?(Hash)
           value = map[raw] || map[raw.downcase] ||
