@@ -148,7 +148,11 @@ module Metanorma
       def load_isodoc
         @isodoc and return
         @collection.compile.load_flavor(@flavor)
-        @isodoc = Util::load_isodoc(@flavor)
+        # The docid surface (#docid_prefix, #i18n_init) is legacy IsoDoc
+        # only; the document HTML engine does not implement it.
+        @isodoc = Metanorma::Core::Isodoc.resolve_converter(
+          @flavor, presxml: false, html_engine: :isodoc,
+        )
         @isodoc.i18n_init(@lang, @script, nil) # for @i18n.all_parts in docid
       end
 
