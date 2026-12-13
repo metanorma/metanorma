@@ -155,7 +155,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
     word = <<~OUTPUT
-      #{WORD_HDR}
+      #{IsoDoc::SpecHelpers::WORD_HDR}
                     <p class="page-break">
                       <br clear='all' style='mso-special-character:line-break;page-break-before:always'/>
                     </p>
@@ -301,7 +301,7 @@ RSpec.describe IsoDoc do
     INPUT
 
     word = <<~OUTPUT
-      #{WORD_HDR}
+      #{IsoDoc::SpecHelpers::WORD_HDR}
               <p class="page-break">
                 <br clear='all' style='mso-special-character:line-break;page-break-before:always'/>
               </p>
@@ -548,7 +548,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
     word = <<~OUTPUT
-      #{WORD_HDR}
+      #{IsoDoc::SpecHelpers::WORD_HDR}
                <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
                <div id="_">
                    <h1 class="ForewordTitle">Foreword</h1>

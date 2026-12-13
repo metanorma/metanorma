@@ -1,8 +1,8 @@
 require "spec_helper"
 require "fileutils"
 
-options = { wordstylesheet: "spec/assets/word.css",
-            htmlstylesheet: "spec/assets/html.scss" }
+options = { wordstylesheet: "spec/isodoc/assets/word.css",
+            htmlstylesheet: "spec/isodoc/assets/html.scss" }
 
 RSpec.describe IsoDoc do
   it "lets flavours map paragraph types to Word styles before explicit classes" do
@@ -41,8 +41,8 @@ RSpec.describe IsoDoc do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss" },
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss" },
     ).convert("test", <<~INPUT, false)
        <iso-standard xmlns="http://riboseinc.com/isoxml">
       <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
@@ -104,9 +104,9 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
         wordcoverpage: "spec/assets/wordcover.html",
-        htmlstylesheet: "spec/assets/html.scss" },
+        htmlstylesheet: "spec/isodoc/assets/html.scss" },
     ).convert("test", input, false)
     word = File.read("test.doc")
       .sub(/^.*<div class="WordSection1">/m, '<div class="WordSection1">')
@@ -119,8 +119,8 @@ RSpec.describe IsoDoc do
       <p class="MsoNormal">\u00a0</p></div>
     OUTPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss" },
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss" },
     ).convert("test", input, false)
     word = File.read("test.doc")
       .sub(/^.*<div class="WordSection1">/m, '<div class="WordSection1">')
@@ -133,8 +133,8 @@ RSpec.describe IsoDoc do
   it "populates Word header" do
     FileUtils.rm_f "test.doc"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         header: "spec/assets/header.html" },
     ).convert("test", <<~INPUT, false)
               <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -184,8 +184,8 @@ RSpec.describe IsoDoc do
               </iso-standard>
     INPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordintropage: "spec/assets/wordintro.html" },
     ).convert("test", input, false)
     word = File.read("test.doc")
@@ -271,8 +271,8 @@ RSpec.describe IsoDoc do
               </iso-standard>
     INPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordintropage: "spec/assets/wordintro_notoc.html" },
     ).convert("test", input, false)
     word = File.read("test.doc")
@@ -296,8 +296,8 @@ RSpec.describe IsoDoc do
           <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"/><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"/></span></a></span></span></p><p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-end"/></span><span lang="EN-GB" xml:lang="EN-GB"><o:p class="MsoNormal">\u00a0</o:p></span></p></div><p class="MsoNormal">\u00a0</p></div>
       OUTPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordintropage: "" },
     ).convert("test", input, false)
     word = File.read("test.doc")
@@ -307,8 +307,8 @@ RSpec.describe IsoDoc do
   it "populates Word ToC with custom levels" do
     FileUtils.rm_f "test.doc"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordintropage: "spec/assets/wordintro.html" },
     ).convert("test", <<~INPUT, false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -457,8 +457,8 @@ RSpec.describe IsoDoc do
                     </iso-standard>
     INPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordintropage: "spec/assets/wordintro.html" },
     ).convert("test", input, false)
     word = File.read("test.doc")
@@ -504,8 +504,8 @@ RSpec.describe IsoDoc do
                           MISC
                          )
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordintropage: "spec/assets/wordintro.html" },
     ).convert("test", toc_input, false)
     word = File.read("test.doc")
@@ -897,8 +897,8 @@ RSpec.describe IsoDoc do
   it "deals with landscape and portrait pagebreaks (Word)" do
     FileUtils.rm_f "test.doc"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss", filename: "test" },
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss", filename: "test" },
     ).convert("test", <<~INPUT, false)
               <standard-document xmlns="http://riboseinc.com/isoxml">
              <bibdata type="standard">
@@ -1194,8 +1194,8 @@ RSpec.describe IsoDoc do
         </body>
     OUTPUT
     expect(IsoDoc::WordConvert
-      .new(wordstylesheet: "spec/assets/word.css",
-           htmlstylesheet: "spec/assets/html.scss", filename: "test")
+      .new(wordstylesheet: "spec/isodoc/assets/word.css",
+           htmlstylesheet: "spec/isodoc/assets/html.scss", filename: "test")
       .word_cleanup(Nokogiri::XML(input)).to_xhtml
       .sub(/^.*<body/m, "<body").sub(%r{</body>.*$}m, "</body>"))
       .to be_html4_equivalent_to output
@@ -1454,8 +1454,8 @@ RSpec.describe IsoDoc do
                </body>
     OUTPUT
     expect(strip_guid(IsoDoc::WordConvert
-      .new(wordstylesheet: "spec/assets/word.css",
-           htmlstylesheet: "spec/assets/html.scss", filename: "test")
+      .new(wordstylesheet: "spec/isodoc/assets/word.css",
+           htmlstylesheet: "spec/isodoc/assets/html.scss", filename: "test")
       .word_cleanup(Nokogiri::XML(input)).to_xhtml)
       .sub(/^.*<body/m, "<body").sub(%r{</body>.*$}m, "</body>"))
       .to be_html4_equivalent_to output
@@ -1473,7 +1473,7 @@ RSpec.describe IsoDoc do
       f.flush
       IsoDoc::WordConvert.new(
         { wordstylesheet: f.path,
-          htmlstylesheet: "spec/assets/html.scss" },
+          htmlstylesheet: "spec/isodoc/assets/html.scss" },
       ).convert("test", <<~INPUT, false)
          <iso-standard xmlns="http://riboseinc.com/isoxml">
         <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
@@ -1609,8 +1609,8 @@ RSpec.describe IsoDoc do
       </div>
     OUTPUT
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss" },
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss" },
     ).convert("test", input, false)
     word = Nokogiri::HTML5(File.read("test.doc")
       .sub(/^.*<body/m, "<body")
@@ -1624,7 +1624,7 @@ RSpec.describe IsoDoc do
     FileUtils.rm_f "test.doc"
     IsoDoc::WordConvert.new(
       { ulstyle: "l3", olstyle: "l2",
-        wordstylesheet: "spec/assets/word.css" },
+        wordstylesheet: "spec/isodoc/assets/word.css" },
     ).convert("test", <<~INPUT, false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
       <preface><foreword id="F" displayorder="1"><fmt-title id="_">Foreword</fmt-title>

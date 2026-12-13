@@ -51,7 +51,7 @@ RSpec.describe IsoDoc do
     INPUT
 
     doc = <<~DOC
-      #{WORD_HDR}
+      #{IsoDoc::SpecHelpers::WORD_HDR}
        <p>\u00a0</p>
       </div>
       <p class="section-break">

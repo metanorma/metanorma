@@ -474,8 +474,8 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
     FileUtils.rm_f "test.doc"
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/assets/word.css",
-                              htmlstylesheet: "spec/assets/html.scss" })
+    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css",
+                              htmlstylesheet: "spec/isodoc/assets/html.scss" })
       .convert("test", pres_output, false)
   end
 
@@ -584,8 +584,8 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
     FileUtils.rm_f "test.doc"
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/assets/word.css",
-                              htmlstylesheet: "spec/assets/html.scss" })
+    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css",
+                              htmlstylesheet: "spec/isodoc/assets/html.scss" })
       .convert("test", pres_output, false)
   end
 

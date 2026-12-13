@@ -1856,7 +1856,7 @@ RSpec.describe IsoDoc do
 
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options
-      .merge({ i18nyaml: "spec/assets/i18n.yaml" }))
+      .merge({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }))
       .convert("test", input.sub("LANGUAGE", "eo").sub("SCRIPT", "Latn"), true)
     expect(strip_guid(pres_output
     .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1901,7 +1901,7 @@ RSpec.describe IsoDoc do
 
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options
-        .merge({ i18nyaml: "spec/assets/i18n.yaml" }))
+        .merge({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }))
       .convert("test", input, true)
     expect(strip_guid(pres_output
     .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1942,7 +1942,7 @@ RSpec.describe IsoDoc do
 
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options
-        .merge({ i18nyaml: "spec/assets/i18n.yaml" }))
+        .merge({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }))
       .convert("test", input.sub("</bibdata>", "</bibdata>#{ext}"), true)
     expect(strip_guid(pres_output
     .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -2004,7 +2004,7 @@ RSpec.describe IsoDoc do
       </foreword>
     INPUT
     expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml" }
+      .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -2061,7 +2061,7 @@ RSpec.describe IsoDoc do
       </p>
     OUTPUT
     expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml" }
+      .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
       .at("//xmlns:p[@id='A']").to_xml))
@@ -2337,16 +2337,16 @@ RSpec.describe IsoDoc do
       .to receive(:load_yaml)
       .with("eo", "Latn", nil, anything)
       .and_return(IsoDoc::I18n.new("eo", "Latn")
-      .normalise_hash(YAML.load_file("spec/assets/i18n.yaml")))
+      .normalise_hash(YAML.load_file("spec/isodoc/assets/i18n.yaml")))
     allow_any_instance_of(IsoDoc::I18n)
       .to receive(:load_yaml)
-      .with("eo", "Latn", "spec/assets/i18n.yaml", anything)
+      .with("eo", "Latn", "spec/isodoc/assets/i18n.yaml", anything)
       .and_return(IsoDoc::I18n.new("eo", "Latn")
-      .normalise_hash(YAML.load_file("spec/assets/i18n.yaml")))
+      .normalise_hash(YAML.load_file("spec/isodoc/assets/i18n.yaml")))
     allow_any_instance_of(IsoDoc::I18n)
       .to receive(:load_yaml)
       .with("eo", "Latn", anything, kind_of(Hash))
       .and_return(IsoDoc::I18n.new("eo", "Latn")
-      .normalise_hash(YAML.load_file("spec/assets/i18n.yaml")))
+      .normalise_hash(YAML.load_file("spec/isodoc/assets/i18n.yaml")))
   end
 end

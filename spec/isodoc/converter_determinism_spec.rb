@@ -157,7 +157,7 @@ RSpec.describe "Word compilation determinism" do
         doc = Dir.chdir(dir) do
           IsoDoc::WordConvert.new(
             { wordstylesheet: File.expand_path(
-              File.join(File.dirname(__FILE__), "..", "assets", "word.css"),
+              File.join(File.dirname(__FILE__), "assets", "word.css"),
             ),
               header: File.expand_path(
                 File.join(File.dirname(__FILE__), "..", "assets",
@@ -222,7 +222,7 @@ RSpec.describe "PDF intermediate determinism" do
         Dir.chdir(dir) do
           IsoDoc::PdfConvert.new(
             { htmlstylesheet: File.expand_path(
-              File.join(File.dirname(__FILE__), "..", "assets", "html.scss"),
+              File.join(File.dirname(__FILE__), "assets", "html.scss"),
             ) },
           ).convert("test", presxml, false)
         end

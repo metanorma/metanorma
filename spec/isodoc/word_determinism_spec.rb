@@ -20,8 +20,8 @@ RSpec.describe "Word output determinism" do
   def compile(prefix)
     FileUtils.rm_f("#{prefix}.doc")
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss" },
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss" },
     ).convert(prefix, input, false)
     File.binread("#{prefix}.doc")
   end

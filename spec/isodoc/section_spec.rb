@@ -96,7 +96,7 @@ RSpec.describe IsoDoc do
         let(:output) do
           Dir.mktmpdir do |dir|
             filename = File.join(dir, "untitled")
-            converter.new({ htmlintropage: "spec/assets/htmlintro.html",
+            converter.new({ htmlintropage: "spec/isodoc/assets/htmlintro.html",
                             wordintropage: "spec/assets/wordintro.html" })
               .convert(filename, presentation, false)
             Nokogiri::HTML5(File.read("#{filename}.#{format}"))

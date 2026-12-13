@@ -132,24 +132,24 @@ RSpec.describe IsoDoc do
                                         "lib", "isodoc", "spec", "assets",
                                         "xsl.pdf")).cleanpath.to_s)
     IsoDoc::XslfoPdfConvert.new({})
-      .convert("spec/assets/iso.xml", nil, nil, nil)
+      .convert("spec/isodoc/assets/iso.xml", nil, nil, nil)
 
     stylesheet_mock("/spec/assets/xsl.pdf")
     convert_mock("/spec/assets/xsl.pdf")
     IsoDoc::XslfoPdfConvert.new({})
-      .convert("spec/assets/iso.xml", nil, nil, nil)
+      .convert("spec/isodoc/assets/iso.xml", nil, nil, nil)
   end
 
   it "passes on stylesheet parameters" do
     stylesheet_mock("xsl.pdf") # lib/isodoc/...
     convert = IsoDoc::XslfoPdfConvert.new(
       {
-        pdfstylesheet: "../../spec/examples/xsl.pdf",
-        pdfstylesheet_override: "../../lib/isodoc/xsl.pdf",
+        pdfstylesheet: "../../examples/xsl.pdf",
+        pdfstylesheet_override: "../../../lib/isodoc/xsl.pdf",
       },
     )
     baseassetpath = Pathname.new(File.join(
-                                   File.dirname(__FILE__), "..", "assets"
+                                   File.dirname(__FILE__), "assets"
                                  )).cleanpath.to_s
     overridepath = Pathname.new(File.join(
                                   File.dirname(__FILE__),
@@ -163,7 +163,7 @@ RSpec.describe IsoDoc do
         "--xsl-file-override" => overridepath,
       },
     )
-    convert.convert("spec/assets/iso.xml", nil, nil, nil)
+    convert.convert("spec/isodoc/assets/iso.xml", nil, nil, nil)
   end
 end
 

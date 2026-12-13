@@ -3,8 +3,8 @@
 require "spec_helper"
 require "fileutils"
 
-options = { wordstylesheet: "spec/assets/word.css",
-            htmlstylesheet: "spec/assets/html.scss" }
+options = { wordstylesheet: "spec/isodoc/assets/word.css",
+            htmlstylesheet: "spec/isodoc/assets/html.scss" }
 
 RSpec.describe IsoDoc do
 
@@ -23,7 +23,7 @@ RSpec.describe IsoDoc do
           </foreword></preface>
           </iso-standard>
     INPUT
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/assets/word.css" })
+    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css" })
       .convert("test", input, false)
 
     expect(File.exist?("test.doc")).to be true
@@ -33,8 +33,8 @@ RSpec.describe IsoDoc do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss" },
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss" },
     ).convert("test", <<~INPUT, false)
               <iso-standard xmlns="http://riboseinc.com/isoxml">
           <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
@@ -52,13 +52,13 @@ RSpec.describe IsoDoc do
   end
 
   it "generates Word output docs with null configuration from file" do
-    FileUtils.rm_f "spec/assets/iso.doc"
+    FileUtils.rm_f "spec/isodoc/assets/iso.doc"
     IsoDoc::WordConvert.new(
       { wordstylesheet: "word.css",
         htmlstylesheet: "html.scss" },
-    ).convert("spec/assets/iso.xml", nil, false)
-    expect(File.exist?("spec/assets/iso.doc")).to be true
-    word = File.read("spec/assets/iso.doc")
+    ).convert("spec/isodoc/assets/iso.xml", nil, false)
+    expect(File.exist?("spec/isodoc/assets/iso.doc")).to be true
+    word = File.read("spec/isodoc/assets/iso.doc")
     expect(word).to match(/one empty stylesheet/)
   end
 
@@ -73,13 +73,13 @@ RSpec.describe IsoDoc do
         monospacefontsize: "29pt",
         smallerfontsize: "28pt",
         footnotefontsize: "27pt",
-        wordstylesheet: "spec/assets/html.scss",
+        wordstylesheet: "spec/isodoc/assets/html.scss",
         wordstylesheet_override: "spec/assets/word_override.css",
         standardstylesheet: "spec/assets/std.css",
         header: "spec/assets/header.html",
         wordcoverpage: "spec/assets/wordcover.html",
         wordintropage: "spec/assets/wordintro.html",
-        i18nyaml: "spec/assets/i18n.yaml",
+        i18nyaml: "spec/isodoc/assets/i18n.yaml",
         ulstyle: "l1",
         olstyle: "l2" },
     ).convert("test", <<~INPUT, false)
@@ -112,12 +112,12 @@ RSpec.describe IsoDoc do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/html.scss",
         standardstylesheet: "spec/assets/std.css",
         header: "spec/assets/header.html",
         wordcoverpage: "spec/assets/wordcover.html",
         wordintropage: "spec/assets/wordintro.html",
-        i18nyaml: "spec/assets/i18n.yaml",
+        i18nyaml: "spec/isodoc/assets/i18n.yaml",
         ulstyle: "l1",
         olstyle: "l2" },
     ).convert("test", <<~INPUT, false)
@@ -233,8 +233,8 @@ RSpec.describe IsoDoc do
       </body>
     OUTPUT
     expect(IsoDoc::WordConvert
-      .new(wordstylesheet: "spec/assets/word.css",
-           htmlstylesheet: "spec/assets/html.scss", filename: "test")
+      .new(wordstylesheet: "spec/isodoc/assets/word.css",
+           htmlstylesheet: "spec/isodoc/assets/html.scss", filename: "test")
        .word_cleanup(Nokogiri::XML(input)).to_xhtml
        .sub(/^.*<body/m, "<body").sub(%r{</body>.*$}m, "</body>"))
       .to be_html4_equivalent_to doc
@@ -279,8 +279,8 @@ RSpec.describe IsoDoc do
       </body>
     OUTPUT
     expect(IsoDoc::WordConvert
-      .new(wordstylesheet: "spec/assets/word.css",
-           htmlstylesheet: "spec/assets/html.scss", filename: "test")
+      .new(wordstylesheet: "spec/isodoc/assets/word.css",
+           htmlstylesheet: "spec/isodoc/assets/html.scss", filename: "test")
        .word_cleanup(Nokogiri::XML(input)).to_xhtml
        .sub(/^.*<body/m, "<body").sub(%r{</body>.*$}m, "</body>"))
       .to be_xml_equivalent_to doc
@@ -323,8 +323,8 @@ RSpec.describe IsoDoc do
       </body>
     OUTPUT
     expect(IsoDoc::WordConvert
-      .new(wordstylesheet: "spec/assets/word.css",
-           htmlstylesheet: "spec/assets/html.scss", filename: "test")
+      .new(wordstylesheet: "spec/isodoc/assets/word.css",
+           htmlstylesheet: "spec/isodoc/assets/html.scss", filename: "test")
        .word_cleanup(Nokogiri::XML(input)).to_xhtml
        .sub(/^.*<body/m, "<body").sub(%r{</body>.*$}m, "</body>"))
       .to be_xml_equivalent_to doc
@@ -342,7 +342,7 @@ RSpec.describe IsoDoc do
           </foreword></preface>
           </iso-standard>
     INPUT
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/assets/word.css" })
+    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css" })
       .convert("test", input, false)
     expect(File.exist?("test.doc")).to be true
   end
@@ -391,7 +391,7 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to Canon.format_xml(presxml)
     # can't use Canon.format_xml because of raw ampersand
 
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/assets/word.css" })
+    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css" })
       .convert("test", pres_output, false)
     expect(File.exist?("test.doc")).to be true
   end

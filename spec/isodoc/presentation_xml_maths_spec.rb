@@ -213,7 +213,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     OUTPUT
     word = <<~OUTPUT
-       #{WORD_HDR}
+       #{IsoDoc::SpecHelpers::WORD_HDR}
                <p>\u00a0</p>
       </div>
       <p class="section-break">

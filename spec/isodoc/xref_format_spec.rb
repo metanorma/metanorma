@@ -149,7 +149,7 @@ RSpec.describe IsoDoc do
       </clause>
     OUTPUT
     expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml" }
+      .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'C']").to_xml))
@@ -211,7 +211,7 @@ RSpec.describe IsoDoc do
       </clause>
     OUTPUT
     expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml" }
+      .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'C']").to_xml))
@@ -603,7 +603,7 @@ RSpec.describe IsoDoc do
        </clause>
     OUTPUT
     expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml" }
+      .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'C']").to_xml))
@@ -724,7 +724,7 @@ RSpec.describe IsoDoc do
     OUTPUT
     # We pretend this is Chinese—so no capitalisation is applied
     expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
-      .new({ i18nyaml: "spec/assets/i18n.yaml", script: "Hans" }
+      .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml", script: "Hans" }
       .merge(presxml_options))
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'C']").to_xml))

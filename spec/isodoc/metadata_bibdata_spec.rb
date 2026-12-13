@@ -177,8 +177,8 @@ RSpec.describe IsoDoc::Metadata do
   it "renders bibdata fields in the Word cover page through Liquid" do
     FileUtils.rm_f "test.doc"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         wordcoverpage: "spec/assets/htmlcover_bibdata.html" },
     ).convert("test", word_input, false)
     expect(File.read("test.doc"))
@@ -189,8 +189,8 @@ RSpec.describe IsoDoc::Metadata do
   it "renders nested bibdata fields in the Word header through Liquid" do
     FileUtils.rm_f "test.doc"
     IsoDoc::WordConvert.new(
-      { wordstylesheet: "spec/assets/word.css",
-        htmlstylesheet: "spec/assets/html.scss",
+      { wordstylesheet: "spec/isodoc/assets/word.css",
+        htmlstylesheet: "spec/isodoc/assets/html.scss",
         header: "spec/assets/header_bibdata.html" },
     ).convert("test", word_input, false)
     header = File.read("test.doc")
