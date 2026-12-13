@@ -6,22 +6,54 @@ module IsoDoc
     Hash.include Metanorma::Utils::Hash
 
     def load_yaml(lang, script, i18nyaml = nil, i18nhash = nil)
-      ret = load_yaml1(lang, script)
-      ret = merge_punctuation(ret) if @punctuation
+      ret = resolve_layer_binding(load_yaml1(lang, script))
+      ret = merge_punctuation(ret, @punctuation) if @punctuation
       i18nyaml and return postprocess(merge_yaml_files(ret, i18nyaml))
-      i18nhash and return postprocess(ret.deep_merge(i18nhash))
+      i18nhash and return postprocess(merge_hash_layer(ret, i18nhash))
       postprocess(ret)
+    end
+
+    def merge_hash_layer(ret, layer)
+      binding = !@punctuation && pack_binding(layer)
+      ret = merge_punctuation(ret, binding) if binding
+      cleaned = strip_binding_from_layer(layer)
+      ret.deep_merge(cleaned)
+    end
+
+    def resolve_layer_binding(ret)
+      binding = !@punctuation && pack_binding(ret)
+      ret = merge_punctuation(ret, binding) if binding
+      ret["punct"]&.delete("binding")
+      ret
+    end
+
+    def strip_binding_from_layer(layer)
+      return layer unless layer.is_a?(::Hash) && layer["punct"].is_a?(::Hash) &&
+        layer["punct"].key?("binding")
+
+      layer.merge("punct" => layer["punct"].reject { |k, _| k == "binding" })
+    end
+
+    # A pack's punct block may carry binding: {profile:, variant:, overrides:}
+    # declaring which written-language tradition its bytes follow (#1695).
+    def pack_binding(ret)
+      declared = ret.dig("punct", "binding") or return nil
+      {
+        profile: declared["profile"],
+        variant: declared["variant"],
+        overrides: declared["overrides"],
+      }.compact
     end
 
     # The punctuation binding (the DocumentStyle shape): rhoella resolves the
     # written-language profile, and its marks overlay the pack bytes here —
     # under the caller's i18nyaml/i18nhash, which merge after this, so the
     # document always wins.
-    def merge_punctuation(labels)
+    def merge_punctuation(labels, binding = @punctuation)
       data = Rhoella::Punctuation.profile(
-        @punctuation[:profile],
-        variant: @punctuation[:variant],
-        overrides: @punctuation[:overrides]
+        binding[:profile],
+        variant: binding[:variant],
+        overrides: binding[:overrides]
       )
       labels.deep_merge("punct" => punctuation_marks(data))
     end
@@ -72,7 +104,7 @@ module IsoDoc
         next unless path_like?(y)
         next unless safe_file?(y)
 
-        ret = ret.deep_merge(YAML.load_file(y))
+        ret = merge_hash_layer(ret, YAML.load_file(y))
       end
       ret
     end

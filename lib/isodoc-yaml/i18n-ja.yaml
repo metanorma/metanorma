@@ -181,6 +181,9 @@ doctype_dict:
   technical-corrigendum: 技術正誤票
   directive: 指令
 punct:
+  binding:
+    profile: jpn-Jpan
+    variant: jis
   colon: "："
   comma: "，"
   enum-comma: "，"

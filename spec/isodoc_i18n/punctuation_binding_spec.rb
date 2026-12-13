@@ -43,12 +43,20 @@ RSpec.describe IsoDoc::I18n do
       expect(c.get["punct"]["open-quote"]).to eq left_double_quotation
     end
 
-    it "changes no pack byte without a binding" do
-      pack = YAML.load_file(
-        File.expand_path("../../lib/isodoc-yaml/i18n-ja.yaml", __dir__),
+    it "applies the pack's declared jis tradition without a document binding" do
+      pack = YAML.safe_load(
+        File.read(File.expand_path("../../lib/isodoc-yaml/i18n-ja.yaml",
+                                   __dir__)),
       )["punct"]
-      expected = pack.transform_values { |v| HTMLEntities.new.decode(v) }
-      expect(IsoDoc::I18n.new("ja", "Jpan").get["punct"]).to eq expected
+      punct = IsoDoc::I18n.new("ja", "Jpan").get["punct"]
+      # The jis overlay flips only the quote pairs; the reading comma and
+      # every byte the profile does not carry stay as the pack wrote them.
+      expect(punct["comma"]).to eq pack["comma"]
+      expect(punct["open-quote"]).to eq [0x201C].pack("U")
+      expect(punct["close-quote"]).to eq [0x201D].pack("U")
+      expect(punct["semicolon"]).to eq HTMLEntities.new.decode(pack["semicolon"])
+      expect(punct["em-dash"]).to eq pack["em-dash"]
+      expect(punct).not_to include("binding")
     end
 
     it "leaves the en pack bytes untouched under the English profile" do
