@@ -61,7 +61,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "rhoella-cldr", "~> 0.2.5"
   spec.add_dependency "roman-numerals"
   spec.add_dependency "rouge", "~> 5.0"
-  spec.add_dependency "sassc-embedded"
   spec.add_dependency "singleton"
   spec.add_dependency "sterile", "~> 1.0.14"
   spec.add_dependency "svg_conform", "~> 0.2.7"
