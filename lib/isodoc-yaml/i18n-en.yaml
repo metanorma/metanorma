@@ -232,6 +232,8 @@ inflection:
     sg: Page
     pl: Pages
 punct:
+  binding:
+    profile: eng-Latn
   colon: ":"
   comma: ","
   enum-comma: ","

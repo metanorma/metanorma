@@ -159,6 +159,8 @@ relatedterms:
   see: 见
   seealso: 参见
 punct:
+  binding:
+    profile: zho-Hans
   colon: "："
   comma: "，"
   enum-comma: "、"

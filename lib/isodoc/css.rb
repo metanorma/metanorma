@@ -141,6 +141,13 @@ module IsoDoc
       scss = filename.sub(/\.css\z/, ".scss")
       if File.extname(filename) == ".css" && File.file?(scss) &&
           sassc_available?
+        # The scss twin is preferred over a shipped precompiled css (its font
+        # variables template in), but the substitution must never be silent:
+        # the requested file's bytes are not what gets served (#1698).
+        Metanorma::Util.log(
+          "Style note: #{filename} has a .scss twin; compiling the twin so " \
+          "the flavor's font declarations template in.", :info,
+        )
         filename = scss
       end
       stylesheet = File.read(filename, encoding: "UTF-8")

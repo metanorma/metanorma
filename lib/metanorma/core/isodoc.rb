@@ -63,6 +63,15 @@ module Metanorma
                     i18nyaml: nil, punctuation: nil, xml: nil, localdir: nil,
                     fonts: nil)
         if defined?(DocumentHtmlConverter) && converter.is_a?(DocumentHtmlConverter)
+          if punctuation
+            variant = punctuation[:variant]
+            Metanorma::Util.log(
+              "Warning: the document's punctuation binding " \
+              "(#{punctuation[:profile]}#{"/#{variant}" if variant}) is not " \
+              "yet applied on the document HTML engine; rendered punctuation " \
+              "follows the flavor pack bytes.", :warning,
+            )
+          end
           return converter.configure(lang: lang, script: script, locale: locale,
                                      i18nyaml: i18nyaml, localdir: localdir,
                                      fonts: fonts)
