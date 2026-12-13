@@ -73,7 +73,17 @@ module Metanorma
         # re-sorts the results by [displayorder, split idx], so completion
         # order is unobservable. Throttled to 1 during the isodoc#641
         # fmt-xref refactor (92bd93a) and never restored. metanorma#703.
-        @pool = Concurrent::FixedThreadPool.new(4)
+        #
+        # The per-section jobs label footnotes and annotations through
+        # the ONE shared @isodoc_presxml converter (renumber_document_
+        # footnote, fn_ref_label, fn_body_label, comment_bookmark_*),
+        # whose state is not thread-safe: with more than one thread the
+        # labels land in the split pages nondeterministically, and two
+        # renders of the same collection differ byte-wise (suma's
+        # reproducible-rebuild gate fails on Ruby 4.0 runners). The pool
+        # stays at 1 until those label calls are made thread-safe or
+        # per-section converters are introduced.
+        @pool = Concurrent::FixedThreadPool.new(1)
         sectionsplit1(xml, empty, empty1, 0)
       end
 
