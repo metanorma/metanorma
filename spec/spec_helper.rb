@@ -21,10 +21,18 @@ require "rspec/matchers"
 require "canon/rspec_matchers"
 require "isodoc/spec_helpers/canon_html_input_guard"
 require_relative "../lib/metanorma-standoc"
+# the compile and collection layer's entry file (spec/collection,
+# spec/compile): its constants are referenced while the specs load
+require "metanorma"
+# this gem's own generic flavour, which registers :generic
+require "metanorma-generic"
 require "canon"
 require_relative "support/uuid_mock"
 
+# spec/support/**/ also carries specs (spec/support/bench), which RSpec loads
+# itself: requiring them here would run their examples twice.
 Dir[File.expand_path("./support/**/**/*.rb", __dir__)]
+  .reject { |f| f.end_with?("_spec.rb") }
   .sort.each { |f| require f }
 
 Canon::Config.instance.profile = :metanorma

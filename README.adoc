@@ -1,12 +1,11 @@
-= Metanorma-standoc
+= Metanorma
 
-image:https://img.shields.io/gem/v/metanorma-standoc.svg["Gem Version", link="https://rubygems.org/gems/metanorma-standoc"]
-image:https://github.com/metanorma/metanorma-standoc/workflows/rake/badge.svg["Build Status", link="https://github.com/metanorma/metanorma-standoc/actions?workflow=rake"]
-// image:https://codeclimate.com/github/metanorma/metanorma-standoc/badges/gpa.svg["Code Climate", link="https://codeclimate.com/github/metanorma/metanorma-standoc"]
-image:https://img.shields.io/github/issues-pr-raw/metanorma/metanorma-standoc.svg["Pull Requests", link="https://github.com/metanorma/metanorma-standoc/pulls"]
-image:https://img.shields.io/github/commits-since/metanorma/metanorma-standoc/latest.svg["Commits since latest",link="https://github.com/metanorma/metanorma-standoc/releases"]
+image:https://img.shields.io/gem/v/metanorma.svg["Gem Version", link="https://rubygems.org/gems/metanorma"]
+image:https://github.com/metanorma/metanorma/workflows/rake/badge.svg["Build Status", link="https://github.com/metanorma/metanorma/actions?workflow=rake"]
+image:https://img.shields.io/github/issues-pr-raw/metanorma/metanorma.svg["Pull Requests", link="https://github.com/metanorma/metanorma/pulls"]
+image:https://img.shields.io/github/commits-since/metanorma/metanorma/latest.svg["Commits since latest",link="https://github.com/metanorma/metanorma/releases"]
 
-Gem for serialising the https://github.com/metanorma/metanorma-model-standoc[Metanorma Standoc] model. 
+Consolidated core gem for Metanorma (absorbing Standoc, IsoDoc, Core, Utils, Generic, IsoDoc I18n, Requirements, Compile, and Collection).
 
 == Functionality
 
@@ -53,3 +52,65 @@ $ gem install metanorma-cli
 == Documentation
 
 See the https://www.metanorma.org[Metanorma website] for details.
+
+=== Profiling compilation
+
+Set `METANORMA_PROFILE` to log the wall-clock time of each compile phase. Any
+value other than empty, `0`, `false`, `no` or `off` turns it on; the `:profile`
+option to `Metanorma::Compile#compile` overrides the variable.
+
+[source,sh]
+----
+METANORMA_PROFILE=1 metanorma compile --type iso document.adoc
+----
+
+Each phase logs one `info` line when it ends, and a total when the run ends:
+
+[source]
+----
+[metanorma] Timing: semantic: 12.345s
+[metanorma] Timing: relaton/extract: 0.210s
+[metanorma] Timing: font install: 0.000s
+[metanorma] Timing: presentation: 20.100s
+[metanorma] Timing: html: 3.500s
+[metanorma] Timing: total: 36.200s
+----
+
+`semantic` is the Asciidoc to Semantic XML step; the other phases are font
+installation, and each output format (`xml`, `presentation`, `html`, `doc`,
+`pdf`, ...). Output formats can run in parallel (see `METANORMA_PARALLEL`), so
+phase times can add up to more than `total`.
+
+To run the synthetic table-heavy benchmark (ISO, 450 subsections and 362 table
+rows by default, output to `xml`, `presentation`, `html` and `doc`) with
+profiling on:
+
+[source,sh]
+----
+bundle exec rake bench:tables
+bundle exec rake "bench:tables[100,50]"  # subsections, rows
+----
+
+To compare against an older release, such as the 1.18.6 baseline, compile the
+same generated document under a Gemfile that pins that version. That release
+has no `METANORMA_PROFILE`, so compare its wall-clock time with the `total`
+line of the current run:
+
+[source,sh]
+----
+mkdir /tmp/mn-baseline && cd /tmp/mn-baseline
+printf 'source "https://rubygems.org"\ngem "metanorma", "1.18.6"\ngem "metanorma-iso"\n' > Gemfile
+bundle install
+bundle exec ruby -e '
+  require "metanorma"
+  require "/path/to/metanorma/spec/support/bench/table_heavy_doc"
+  Metanorma::Bench::TableHeavyDoc.new.write("tables.adoc")
+  t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  Metanorma::Compile.new.compile("tables.adoc", type: "iso", install_fonts: false,
+                                 extension_keys: %i[xml presentation html doc])
+  puts format("wall-clock: %.3fs", Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0)'
+----
+
+== Releasing
+
+See the link:docs/release/1.19-checklist.adoc[1.19 release checklist].
