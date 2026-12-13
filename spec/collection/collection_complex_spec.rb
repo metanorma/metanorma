@@ -17,6 +17,9 @@ OUTPATH = "spec/fixtures/output".freeze
 RSpec.describe Metanorma::Collection do
   context "render html & build doc, pdf, xml files from" do
     it "YAML collection" do
+      skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
       mock_pdf
       FileUtils.rm_f "#{OUTPATH}/collection.err.html"
       FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
@@ -230,6 +233,9 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "uses presentation XML directive, markup in identifiers, output folder specification in YAML" do
+      skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
       FileUtils.rm_f "#{OUTPATH}/collection.err.html"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
@@ -415,6 +421,9 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "YAML collection with renamed outputs" do
+      skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
       mock_pdf
       FileUtils.rm_f "#{OUTPATH}/collection.err.html"
       FileUtils.rm_f "#{OUTPATH}/collection1.err.html"

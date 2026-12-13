@@ -795,7 +795,7 @@ RSpec.describe Metanorma::Compile do
             type: "bogus_format",
           )
       end
-    end.to output(/cannot load such file -- metanorma-bogus_format/).to_stdout
+    end.to output(/standard type `bogus_format` is unknown to Metanorma/).to_stdout
   end
 
   it "warns when bogus format requested" do
@@ -969,8 +969,9 @@ RSpec.describe Metanorma::Compile do
     # this isn't really testing threads
   end
 
-  it "error log generated on missing flavor" do
+  it "aborts cleanly without error log on missing flavor" do
     error_log_file = "#{Date.today}-error.log"
+    FileUtils.rm_f(error_log_file)
 
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
@@ -978,7 +979,7 @@ RSpec.describe Metanorma::Compile do
                                      agree_to_terms: true)
     end.to raise_error SystemExit
 
-    expect(File.exist?(error_log_file)).to be true
+    expect(File.exist?(error_log_file)).to be false
   end
 
   it "allow mapping of virtual flavors to implemented flavors" do
