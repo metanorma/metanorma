@@ -399,36 +399,14 @@ RSpec.describe IsoDoc do
   private
 
   def have_cdata_in_script_tags(html)
-    # Split on <script> tags
-    parts = html.split(/<script[^>]*>/)
-
-    # For each part (except the first, which is before any script tag)
-    parts[1..].each do |part|
-      # Get content before closing </script> tag
-      script_content = part.split("</script>").first
-      next unless script_content
-
-      # Check if CDATA appears in the script content
-      return true if script_content.include?("CDATA")
+    Moxml.new.parse_html(html).xpath("//script").any? do |node|
+      node.to_xml.include?("CDATA")
     end
-
-    false
   end
 
   def have_cdata_in_style_tags(html)
-    # Split on <style> tags
-    parts = html.split(/<style[^>]*>/)
-
-    # For each part (except the first, which is before any style tag)
-    parts[1..].each do |part|
-      # Get content before closing </style> tag
-      style_content = part.split("</style>").first
-      next unless style_content
-
-      # Check if CDATA appears in the style content
-      return true if style_content.include?("CDATA")
+    Moxml.new.parse_html(html).xpath("//style").any? do |node|
+      node.to_xml.include?("CDATA")
     end
-
-    false
   end
 end
