@@ -348,7 +348,11 @@ module Metanorma
               Array(try(term, :definition)).each do |defn|
                 next unless node?(defn)
 
-                blocks_of(defn, :verbal_definition).each { |f| @generator.figure_id(f) if node?(f) }
+                blocks_of(defn, :verbal_definition).each do |vd|
+                  next unless node?(vd)
+
+                  blocks_of(vd, :figure).each { |f| @generator.figure_id(f) if node?(f) }
+                end
                 blocks_of(defn, :figure).each { |f| @generator.figure_id(f) if node?(f) }
                 blocks_of(defn, :table).each { |t| @generator.mark_kind(read_id(t), "table") if read_id(t) }
               end
