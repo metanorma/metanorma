@@ -2,7 +2,7 @@ require "spec_helper"
 require "rake"
 require "isodoc/gem_tasks"
 
-RSpec.describe "IsoDoc::GemTasks" do
+RSpec.describe "IsoDoc::GemTasks", mutates_repo: true do
   before :all do
     @rake_app_orig = Rake.application
     @clean_orig = CLEAN
