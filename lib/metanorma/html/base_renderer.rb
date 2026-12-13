@@ -165,7 +165,7 @@ module Metanorma
       end
 
       def generate_full_document(document, theme: nil, headless: false,
-        labeller_profile: nil, labeller_labels: {}, **)
+        labeller_profile: nil, labeller_labels: {}, fonts: nil, **)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
@@ -174,6 +174,7 @@ module Metanorma
         validate_presentation_xml!
         @labeller = build_labeller(labeller_profile, labeller_labels)
         @numbering = @labeller || flavor_numbering
+        apply_document_fonts(fonts)
 
         body = render(@document) || ""
 
@@ -286,6 +287,27 @@ module Metanorma
 
         flavor = flavor_name
         flavor ? Theme.load(flavor) : Theme.new
+      end
+
+      # The document's own font declarations (the header attributes the
+      # compile passes as `body`/`header`/`monospace`) override the
+      # theme's font variables: a document that names its fonts gets
+      # them, whatever the theme's stacks are. A bare font name is
+      # quoted as the legacy converter quoted it; a value that already
+      # carries quotes or a stack (commas) passes through as written.
+      def apply_document_fonts(fonts)
+        return unless fonts.is_a?(Hash)
+
+        { font_body: fonts[:body], font_sans: fonts[:header],
+          font_mono: fonts[:monospace] }.each do |attr, value|
+          next if value.nil? || value.to_s.empty?
+
+          theme.public_send("#{attr}=", document_font_value(value.to_s))
+        end
+      end
+
+      def document_font_value(value)
+        value.match?(/[",]/) ? value : %("#{value}")
       end
 
       # A theme override given to Generator.generate: a Theme instance,
