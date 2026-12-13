@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../spec_helper"
+require "timecop"
 
 COLLECTION_INPATH = "spec/fixtures/collection"
 COLLECTION_OUTPATH = "spec/fixtures/output"
@@ -62,20 +63,22 @@ RSpec.describe Metanorma::Collection do
     file = "#{COLLECTION_INPATH}/collection.dup.yml"
     of1 = File.join(FileUtils.pwd, "#{COLLECTION_OUTPATH}_pool2")
     of2 = File.join(FileUtils.pwd, "#{COLLECTION_OUTPATH}_pool3")
-    Metanorma::Collection.parse(file).render(
-      format: %i[presentation xml html],
-      output_folder: of1,
-      coverpage: "collection_cover.html",
-      compile: { install_fonts: false },
-      member_pool_size: 2,
-    )
-    Metanorma::Collection.parse(file).render(
-      format: %i[presentation xml html],
-      output_folder: of2,
-      coverpage: "collection_cover.html",
-      compile: { install_fonts: false },
-      member_pool_size: 3,
-    )
+    Timecop.freeze(Time.utc(2026, 1, 1, 12, 0, 0)) do
+      Metanorma::Collection.parse(file).render(
+        format: %i[presentation xml html],
+        output_folder: of1,
+        coverpage: "collection_cover.html",
+        compile: { install_fonts: false },
+        member_pool_size: 2,
+      )
+      Metanorma::Collection.parse(file).render(
+        format: %i[presentation xml html],
+        output_folder: of2,
+        coverpage: "collection_cover.html",
+        compile: { install_fonts: false },
+        member_pool_size: 3,
+      )
+    end
     %w[dummy.html dummy.1.html dummy.2.html
        dummy.xml dummy.1.xml dummy.2.xml].each do |f|
       expect(File.exist?(File.join(of1, f))).to be true
