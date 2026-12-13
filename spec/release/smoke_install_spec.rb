@@ -125,6 +125,9 @@ RSpec.describe SmokeInstall do
 
   %w[iso iec].each do |flavor|
     it "compiles the #{flavor.upcase} fixture's ISO stage metadata" do
+      skip "metanorma-#{flavor} is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-#{flavor}")
+
       # IEC inherits ISO conversion. The core bundle includes ISO, and the
       # release smoke run exercises the IEC processor itself.
       sample = "spec/fixtures/release/smoke/#{flavor}.adoc"

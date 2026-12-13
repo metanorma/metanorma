@@ -1,7 +1,19 @@
 require_relative "../spec_helper"
-require "metanorma/plugin/lutaml"
+
+LUTAML_PLUGIN_IN_BUNDLE = begin
+  require "metanorma/plugin/lutaml"
+  true
+rescue LoadError
+  false
+end
 
 RSpec.describe "lutaml XMI cache release at the compile phase boundary" do
+  before do
+    unless LUTAML_PLUGIN_IN_BUNDLE
+      skip "metanorma-plugin-lutaml is not in this bundle: the macro is consumer-declared"
+    end
+  end
+
   it "flushes the retained XMI graphs once conversion completes" do
     cache = Metanorma::Plugin::Lutaml::XmiCache::XMI_PARSE_CACHE
     cache.clear

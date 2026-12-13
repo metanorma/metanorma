@@ -150,6 +150,9 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "YAML collection with docs inline" do
+      skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
       mock_pdf
       xml_file = "#{INPATH}/collection_docinline.xml"
       mc = Metanorma::Collection
@@ -492,6 +495,9 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "XML collection with docs inline" do
+      skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
       mock_pdf
       file = "#{INPATH}/collection_docinline.xml"
       mc = Metanorma::Collection.parse file
@@ -645,6 +651,9 @@ RSpec.describe Metanorma::Collection do
   end
 
   it "processes flavor directive" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     Dir.chdir("spec")
     yaml = File.read "../#{INPATH}/collection_solo.yml"
     of = File.join(FileUtils.pwd, "../#{OUTPATH}")
@@ -831,6 +840,9 @@ RSpec.describe Metanorma::Collection do
   end
 
   it "uses local bibdata, preface in prefatory content if needed" do
+    skip "metanorma-iho is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iho")
+
     of = File.join(FileUtils.pwd, OUTPATH)
     col = Metanorma::Collection.parse "#{INPATH}/collection-iho.yml"
     col.render(

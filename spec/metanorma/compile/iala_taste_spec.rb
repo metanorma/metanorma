@@ -1,11 +1,23 @@
 require "spec_helper"
-require "metanorma-iho"
+
+IHO_IN_BUNDLE = begin
+  require "metanorma-iho"
+  true
+rescue LoadError
+  false
+end
 
 # IALA is a taste-only flavor (metanorma-taste data/iala, base flavor iho; no
 # metanorma-iala gem). Core must resolve it to iho, carry its PDF taste
 # attributes into the PDF converter options, and offer the pdf output the taste
 # declares (metanorma/metanorma#699, #686).
 RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
+  before do
+    unless IHO_IN_BUNDLE
+      skip "metanorma-iho is not in this bundle: iala is a taste of the iho base flavor"
+    end
+  end
+
   it "is registered as a taste of iho" do
     expect(Metanorma::TasteRegister.instance.aliases[:iala]).to eq :iho
   end

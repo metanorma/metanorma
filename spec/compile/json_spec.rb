@@ -10,6 +10,9 @@ RSpec.describe Metanorma::Compile do
 
   # A subprocess keeps the flavor-gem load single-shot (see mko_spec).
   def run_compile(input, type)
+    skip "metanorma-#{type} is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-#{type}")
+
     script = <<~RUBY
       require "metanorma"
       c = Metanorma::Compile.new

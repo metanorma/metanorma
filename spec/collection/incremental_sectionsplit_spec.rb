@@ -16,6 +16,11 @@ require "yaml"
 RSpec.describe "incremental build survives sectionsplit" do
   INPATH = "spec/fixtures/collection"
 
+  before do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+  end
+
   around do |ex|
     Dir.mktmpdir { |d| @store = File.join(d, "cache"); ex.run }
   end

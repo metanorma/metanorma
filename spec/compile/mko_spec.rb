@@ -10,6 +10,8 @@ RSpec.describe "mko output format" do
     rescue LoadError
       false
     end
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
     out = Dir.mktmpdir("mko-compile")
     script = <<~RUBY

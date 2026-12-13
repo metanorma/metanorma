@@ -137,6 +137,9 @@ RSpec.describe Metanorma::Compile do
     end
 
   it "overrides asciidoc options in icc" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
                                      type: :icc,
@@ -155,6 +158,9 @@ RSpec.describe Metanorma::Compile do
   end
 
   before(:all) do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     require "metanorma-iso"
     iso = Metanorma::Registry.instance.find_processor(:iso)
     Fontist::Manifest.from_hash((iso&.fonts_manifest || {}).dup).install(
@@ -793,6 +799,9 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "warns when bogus format requested" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     expect do
       supress_exit do
         Metanorma::Compile.new.compile(
@@ -807,6 +816,9 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "warns when bogus extension requested" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     expect do
       supress_exit do
         Metanorma::Compile.new.compile(
@@ -917,6 +929,9 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "don't skip Presentation XML errors" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     require "metanorma-iso"
     allow_any_instance_of(IsoDoc::Iso::HtmlConvert).to receive(:convert)
       .and_raise("Something")
@@ -967,6 +982,9 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "allow mapping of virtual flavors to implemented flavors" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     registry_instance = Metanorma::Registry.instance
     allow(registry_instance).to receive(:alias).and_return(nil)
     allow(registry_instance).to receive(:alias)
@@ -982,6 +1000,9 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "allow mapping of tastes to implemented flavors" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     expect do
       Metanorma::Compile.new.compile("spec/assets/test.adoc",
                                      type: "oiml",
@@ -1290,6 +1311,9 @@ RSpec.describe Metanorma::Compile do
     end
 
     it "demonstrates dynamic extension processing with taste overrides" do
+      skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+        LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
       require "metanorma-iso"
 
       compile = Metanorma::Compile.new
@@ -1329,6 +1353,9 @@ RSpec.describe Metanorma::Compile do
   private
 
   def mock_iso_processor_output(inname, outname, hash)
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+
     require "metanorma-iso"
     expect(Metanorma::Registry.instance.find_processor(:iso))
       .to receive(:output).with(

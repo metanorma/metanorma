@@ -3,6 +3,11 @@ require "fileutils"
 require "fontist"
 
 RSpec.describe Metanorma::Compile do
+  before do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+  end
+
   # needs to be run before collection_spec.rb for it to work
   it "aborts if include error" do
     require "metanorma-iso"
