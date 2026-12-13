@@ -227,12 +227,17 @@ module Metanorma
             copyright_year
           end
 
+          # A reader may declare the foreword as a collection (the ISO
+          # reader does); the block dispatch takes the section itself, so
+          # the collection unwraps to its first section here. Handed the
+          # raw Array, the dispatch found no attribute registry and
+          # rendered the foreword as an empty section (metanorma-document#352).
           def foreword
-            typed_root.preface&.foreword
+            Array(typed_root.preface&.foreword).first
           end
 
           def introduction
-            typed_root.preface&.introduction
+            Array(typed_root.preface&.introduction).first
           end
 
           # The preface section-like containers whose blocks the transform
