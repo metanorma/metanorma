@@ -1,0 +1,49 @@
+foreword: Antaŭparolo
+introduction: Enkonduko
+clause: klaŭzo
+table: tabelo
+source: SOURCE
+modified: modified
+scope: Amplekso
+symbols: Simboloj kai mallongigitaj terminoj
+annex: <strong>aldono</strong>
+normref: Normaj citaĵoj
+bibliography: Bibliografio
+inform_annex: informa
+all_parts: ĉiuj partoj
+norm_annex: normative
+figure: figur-etikedo duvorta
+example: Ekzempl-etikedo Duvorta
+note: NOTO
+note_xref: noto
+locality: {
+  table: Tabelo,
+  prelude: preludo
+}
+doctype_dict: {
+  brochure: broŝuro,
+  conference proceedings: konferencaktoj
+}
+stage_dict: {
+  published: publikigita,
+  circulated: eldonita
+}
+substage_dict: {
+  withdrawn: fortirita
+}
+admonition-icon: {
+  caution: ⚠️
+}
+array:
+    - elem1
+    - elem2
+    - {elem3: elem4, elem5: elem6}
+void:
+ordinal_keys: [number]
+SpelloutRules: 
+  sg: spellout-ordinal
+  pl: spellout-ordinal
+edition_ordinal: "eldono {{ var1 | ordinal_word: edition, '' }}"
+edition: eldono
+no_identifier: null
+nested_xref: "%1<comma>—</comma>%2"
