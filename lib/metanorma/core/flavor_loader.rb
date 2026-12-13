@@ -85,6 +85,10 @@ module Metanorma
       end
 
       def gem_installed?(gem_name)
+        # Folded-in flavors (metanorma-generic, metanorma-standoc) ship inside
+        # the consolidated metanorma gem on $LOAD_PATH without their own gemspec.
+        return true if $LOAD_PATH.any? { |d| File.file?(File.join(d, "#{gem_name}.rb")) }
+
         Gem::Specification.find_by_name(gem_name)
       rescue Gem::LoadError
         false
