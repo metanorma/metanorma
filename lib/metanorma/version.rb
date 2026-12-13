@@ -3,5 +3,5 @@ module Metanorma
   # it. This file is the release tooling's bump target (the top-level
   # lib/metanorma/version.rb); the bodies' own version files delegate
   # here and carry no literal of their own.
-  VERSION = "3.0.8".freeze
+  VERSION = "3.0.9".freeze
 end
