@@ -13,6 +13,8 @@ RSpec.describe "IsoDoc::Convert#generate_css .scss twin logging (#1698)" do
       File.write(scss_path, "body { font-family: $bodyfont; }\n")
 
       conv = IsoDoc::WordConvert.new({})
+      i18n = conv.i18n_init("en", "Latn", nil, nil)
+      conv.metadata_init("en", "Latn", nil, i18n)
       out = nil
       expect do
         out = conv.generate_css(css_path, false)
