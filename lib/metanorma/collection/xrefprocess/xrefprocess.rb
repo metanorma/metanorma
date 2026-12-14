@@ -54,8 +54,11 @@ module Metanorma
           svg.xpath(".//m:a", "m" => "http://www.w3.org/2000/svg").each do |a|
             /^#/.match? a["href"] or next
             a["href"] = a["href"].sub(/^#/, "")
+            # same rule as Util.add_suffix_to_attrs: an anchor already ending
+            # in the suffix was left unsuffixed, so its hotspot is too
+            target = a["href"].end_with?(suffix) ? a["href"] : "#{a['href']}#{suffix}"
             svgmap << "<target href='#{a['href']}'>" \
-              "<#{tag} target='#{a['href']}#{suffix}'/></target>"
+              "<#{tag} target='#{target}'/></target>"
           end
         end
 
