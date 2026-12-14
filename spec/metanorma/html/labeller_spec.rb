@@ -95,6 +95,23 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbered.local_for(clause)).to eq("2")
   end
 
+  it "numbers an introduction's subclauses under clause 0" do
+    subclauses = %w[i1 i2].map do |id|
+      standoc_sections::ClauseSection.new(id: id)
+    end
+    introduction = standoc_sections::Introduction.new(id: "intro",
+                                                      subsection: subclauses)
+    clause = standoc_sections::ClauseSection.new(id: "c1")
+    root = Metanorma::Standoc::Document::Root.new(
+      preface: standoc_sections::Preface.new(introduction: introduction),
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    labeller = described_class.new(profile, root: root)
+    expect(subclauses.map { |c| labeller.local_for(c) }).to eq(%w[0.1 0.2])
+    expect(labeller.local_for(introduction)).to be_nil
+    expect(labeller.local_for(clause)).to eq("1")
+  end
+
   it "finds a label by the element's id or its anchor" do
     clause = standoc_sections::ClauseSection.new(id: "_c1", anchor: "scope")
     root = Metanorma::Standoc::Document::Root.new(

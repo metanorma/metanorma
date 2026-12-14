@@ -136,6 +136,9 @@ module Metanorma
       # @param labels [Hash{String => String}] label vocabulary for the
       #   profile's `{key}` tokens (the host document's i18n table)
       # @param root [Object] the parsed document model root
+      # An introduction with subclauses is clause 0, so they number "0.1",
+      # "0.2", unless the document marks it unnumbered.
+      #
       # @param numbered_preface_introduction [Boolean] the flavor
       #   convention for the preface introduction: IALA guideline
       #   deposits number it as the first body clause, ISO/IEC deposits
@@ -149,6 +152,7 @@ module Metanorma
         @numbered_preface_introduction = numbered_preface_introduction
         @sourcecode_figures = sourcecode_figures
         @anchor_ids = {}
+        @zero_id = nil
         profile = Kaleidl.load_profile(profile_path)
         contexts = Array(profile["instances"]).select do |instance|
           instance["type"] == "LabelContext"
@@ -160,6 +164,8 @@ module Metanorma
         content = project(root, depth: 0, annex: false)
         @labels_by_id = Kaleidl::Engine.new(profile, labels).label(content)
           .labels_by_element_id
+        # Clause 0 itself prints its title alone.
+        @labels_by_id.delete(@zero_id)
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -221,6 +227,8 @@ module Metanorma
         end
         node = { "id" => node_id(element), "type" => type,
                  "children" => children }
+        # Clause 0 takes no place in the clause sequence (kaleidl 0.1.12).
+        node["number"] = "0" if @zero_id && node["id"] == @zero_id
         # An author's hand-set number ("3bis", "0") is used verbatim.
         number = attribute_value(element, :number)
         node["number"] = number if number && !UNLABELED_TYPES.include?(type)
@@ -438,13 +446,22 @@ module Metanorma
       end
 
       def hoisted_preface_introduction(preface)
-        return [] unless @numbered_preface_introduction
-
         introduction = declared_members(preface, %i[introduction]).first
         return [] if introduction.nil?
 
+        unless @numbered_preface_introduction
+          return [] unless clause_zero?(introduction)
+
+          @zero_id = element_id(introduction)
+        end
         @hoisted_id = element_id(introduction)
         [introduction]
+      end
+
+      def clause_zero?(introduction)
+        !element_id(introduction).nil? &&
+          attribute_value(introduction, :unnumbered) != "true" &&
+          section_children(introduction).any? { |child| section?(child) }
       end
 
       # Stable sort on the presentation display order; members without

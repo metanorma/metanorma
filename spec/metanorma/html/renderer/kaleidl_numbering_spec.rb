@@ -44,6 +44,14 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  # isodoc's JIS figure numbers start at 2 when the document lists its
+  # participants, so JIS prints kaleidl's.
+  it "prints kaleidl's numbers for a JIS document" do
+    html = Metanorma::Html::Generator.generate(parse("jis", xml))
+    expect(html).to include("Figure</span> 1</span>")
+    expect(html).not_to include("Figure</span> 4</span>")
+  end
+
   # kaleidl numbers table notes, subfigures and figures in examples
   # unlike isodoc on the PDF Association samples, so that taste keeps
   # the numbers isodoc wrote.
