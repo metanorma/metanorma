@@ -121,15 +121,34 @@ module Metanorma
         attr_code(id_attr(node).merge(keep_attrs(node)))
       end
 
+      # A literal block is a figure, and is captioned and numbered as one.
+      # Inside an AsciiDoc table cell the figure wrapper is a phantom: an
+      # untitled literal acquires a figure number, and every real figure
+      # after the table is numbered one higher
+      # (metanorma/metanorma#1616). It is preformatted text there, so it
+      # stays a pre; a titled literal has a caption to carry, and keeps
+      # the figure that carries it.
       def literal(node)
+        in_table_cell? && node.title.nil? and return literal_pre(node)
         noko do |xml|
           xml.figure **literal_attrs(node) do |f|
             block_title(node, f)
-            pre_attrs = id_attr(node).tap { |h| h.delete(:anchor) }
-              .merge(alt: node.attr("alt"))
-            f.pre node.lines.join("\n"), **attr_code(pre_attrs)
+            f.pre node.lines.join("\n"), **attr_code(pre_attrs(node))
           end
         end
+      end
+
+      def literal_pre(node)
+        noko do |xml|
+          # no figure to carry the user anchor, so the pre carries it
+          xml.pre node.lines.join("\n"),
+                  **attr_code(id_attr(node).merge(alt: node.attr("alt")))
+        end
+      end
+
+      def pre_attrs(node)
+        id_attr(node).tap { |h| h.delete(:anchor) }
+          .merge(alt: node.attr("alt"))
       end
 
       # NOTE: html escaping is performed by Nokogiri

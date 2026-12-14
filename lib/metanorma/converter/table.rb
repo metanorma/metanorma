@@ -56,10 +56,27 @@ module Metanorma
 
       def table_cell1(cell)
         if cell.style == :asciidoc
-          cell.content
+          in_table_cell { cell.content }
         else
           cell.text
         end
+      end
+
+      # The content of an AsciiDoc cell is converted through an inner
+      # document, and Asciidoctor leaves no path back from it to the
+      # cell (the inner document's parent is the outer document). The
+      # cell context is therefore tracked here, for the blocks that
+      # convert differently inside a cell; nesting is counted, so a
+      # table inside a cell does not close the outer cell's context.
+      def in_table_cell
+        @table_cell_nesting = (@table_cell_nesting || 0) + 1
+        yield
+      ensure
+        @table_cell_nesting -= 1
+      end
+
+      def in_table_cell?
+        !@table_cell_nesting.to_i.zero?
       end
 
       def table_cell(node, xml_tr, tblsec)

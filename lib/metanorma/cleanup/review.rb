@@ -1,6 +1,11 @@
 module Metanorma
   module Standoc
     module Review
+      # Section containers: a review block whose neighbour is one of these
+      # anchors at its title
+      SECTION_CONTAINERS =
+        %w(clause terms term-clause definitions annex references).freeze
+
       def review_cleanup(xmldoc)
         reviews = xmldoc.xpath("//annotation")
         reviews.empty? and return
@@ -40,6 +45,12 @@ module Metanorma
               when "term", "definition", "verbal-definition", "preferred",
                 "admitted", "deprecates", "related", "termnote", "termexample"
                 node.at(".//p | .//name")
+              # a section container has no legal place for a loose paragraph
+              # either: a review block that precedes all content (a
+              # comment-only preamble, metanorma/metanorma#1476) anchors at
+              # the section that follows it, in its title or first text
+              when *SECTION_CONTAINERS, "floating-title"
+                node.at("./title") || node
               end or return nil
         first_non_stem_text(ret)
       end

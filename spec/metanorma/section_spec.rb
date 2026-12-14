@@ -1347,6 +1347,125 @@
        .to be_xml_equivalent_to output
    end
 
+   # metanorma/metanorma#1476: a preamble of review blocks only carries
+   # nothing the reader sees — the blocks become annotations, which
+   # cleanup relocates to the annotation container — so it asks for no
+   # foreword. Emitting one anyway left an empty <foreword>, ahead of
+   # any authored one.
+   describe "preamble" do
+     let(:ns) { { "m" => "https://www.metanorma.org/ns/standoc" } }
+     let(:doc) do
+       Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+     end
+
+     context "with a comment-only preamble" do
+       let(:input) do
+         <<~INPUT
+           #{ASCIIDOC_BLANK_HDR}
+           ****
+           Provenance note: encoded from a licensed PDF.
+           ****
+
+           == Section 1
+
+           Text.
+         INPUT
+       end
+
+       it "emits no foreword and no preface", :aggregate_failures do
+         expect(doc.xpath("//m:foreword", ns)).to be_empty
+         expect(doc.at("//m:preface", ns)).to be_nil
+       end
+
+       it "leaves the sections to the clauses" do
+         expect(doc.at("//m:sections", ns).elements.map(&:name))
+           .to eq %w(clause)
+       end
+
+       it "keeps the review block, anchored at the section that follows it" do
+         annotation = doc.at("//m:annotation-container/m:annotation", ns)
+         expect(annotation.at(".//m:p", ns).text)
+           .to eq "Provenance note: encoded from a licensed PDF."
+         bookmark = doc.at("//m:bookmark[@anchor = '#{annotation['from']}']", ns)
+         expect(bookmark.parent.name).to eq "title"
+         expect(bookmark.parent.text).to eq "Section 1"
+       end
+
+     end
+
+     context "with a comment-only preamble ahead of an authored foreword" do
+       let(:input) do
+         <<~INPUT
+           #{ASCIIDOC_BLANK_HDR}
+           ****
+           Provenance note: encoded from a licensed PDF.
+           ****
+
+           [.preface]
+           == Foreword
+
+           This is the foreword.
+
+           == Section 1
+
+           Text.
+         INPUT
+       end
+
+       it "emits the authored foreword only", :aggregate_failures do
+         forewords = doc.xpath("//m:preface/m:foreword", ns)
+         expect(forewords.size).to eq 1
+         expect(forewords.first.at(".//m:p", ns).text)
+           .to eq "This is the foreword."
+       end
+
+     end
+
+     context "with a preamble paragraph" do
+       let(:input) do
+         <<~INPUT
+           #{ASCIIDOC_BLANK_HDR}
+           This is a preamble.
+
+           == Section 1
+
+           Text.
+         INPUT
+       end
+
+       it "still emits the foreword carrying the paragraph" do
+         foreword = doc.at("//m:preface/m:foreword", ns)
+         expect(foreword.at("./m:title", ns).text).to eq "Foreword"
+         expect(foreword.at("./m:p", ns).text).to eq "This is a preamble."
+       end
+     end
+
+     context "with a comment block and a paragraph in the preamble" do
+       let(:input) do
+         <<~INPUT
+           #{ASCIIDOC_BLANK_HDR}
+           ****
+           Review note.
+           ****
+
+           This is a preamble.
+
+           == Section 1
+
+           Text.
+         INPUT
+       end
+
+       it "emits the foreword for the paragraph, and keeps the comment" do
+         expect(doc.at("//m:preface/m:foreword/m:p", ns).text)
+           .to eq "This is a preamble."
+         expect(doc.at("//m:annotation-container/m:annotation//m:p", ns).text)
+           .to eq "Review note."
+       end
+     end
+
+   end
+
    private
 
    def mock_support_appendix
