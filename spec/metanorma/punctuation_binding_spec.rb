@@ -106,7 +106,9 @@ RSpec.describe Metanorma::Standoc::Converter do
 
   it "resolves Fluent punct term references dynamically through Rhoella::Bundle" do
     default_ja = IsoDoc::I18n.new("ja", "Jpan")
-    expect(default_ja.get["multiple_and"]).to eq "%1<enum-comma>，</enum-comma>%2"
+    # metanorma#1693: the ja enumeration separator follows the jis role
+    # (the 中点), and the term resolves from the bound punct table.
+    expect(default_ja.get["multiple_and"]).to eq "%1<enum-comma>・</enum-comma>%2"
 
     overridden = IsoDoc::I18n.new("ja", "Jpan",
                                   i18nhash: { "punct" => { "enum-comma" => "、" } })
