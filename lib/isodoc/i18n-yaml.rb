@@ -1,5 +1,6 @@
 require "yaml"
 require "metanorma-utils"
+require "rhoella"
 
 module IsoDoc
   class I18n
