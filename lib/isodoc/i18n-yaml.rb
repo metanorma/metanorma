@@ -193,6 +193,15 @@ module IsoDoc
       end
     end
 
+    def yaml_lang(lang, script)
+      case lang
+      when "en", "fr", "ru", "de", "es", "ar", "ja"
+        lang
+      when "zh"
+        script ? "#{lang}-#{script}" : "zh-Hans"
+      end
+    end
+
     def load_yaml1(lang, script)
       case lang
       when "zh"

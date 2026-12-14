@@ -671,6 +671,29 @@ RSpec.describe IsoDoc::I18n do
     expect(c_fr.populate("women_liquid"))
       .to eq "mulierum"
   end
+
+  it "maps language and script via yaml_lang for flavor I18n subclasses" do
+    c = IsoDoc::I18n.new("en", "Latn")
+    expect(c.yaml_lang("en", "Latn")).to eq "en"
+    expect(c.yaml_lang("fr", "Latn")).to eq "fr"
+    expect(c.yaml_lang("ja", "Jpan")).to eq "ja"
+    expect(c.yaml_lang("zh", "Hans")).to eq "zh-Hans"
+    expect(c.yaml_lang("zh", "Hant")).to eq "zh-Hant"
+    expect(c.yaml_lang("zh", nil)).to eq "zh-Hans"
+    expect(c.yaml_lang("tlh", "Klin")).to be_nil
+
+    flavor_i18n = Class.new(IsoDoc::I18n) do
+      def load_yaml1(lang, script)
+        @resolved_yaml_lang = yaml_lang(lang, script)
+        super
+      end
+
+      attr_reader :resolved_yaml_lang
+    end
+
+    sub = flavor_i18n.new("en", "Latn")
+    expect(sub.resolved_yaml_lang).to eq "en"
+  end
 end
 
 RSpec.describe "CJK decimal guard" do
