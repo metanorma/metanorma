@@ -11,10 +11,17 @@ module Metanorma
           attribute :note,
                     Metanorma::Document::Components::Blocks::NoteBlock, collection: true
           attribute :id, :string
+          # The list title, and its rendered form in presentation XML.
+          attribute :name,
+                    Metanorma::Document::Components::Inline::NameWithIdElement
+          attribute :fmt_name,
+                    Metanorma::Document::Components::Inline::FmtNameElement
 
           xml do
             element "list"
             map_attribute "id", to: :id
+            map_element "name", to: :name
+            map_element "fmt-name", to: :fmt_name
             map_element "li", to: :listitem
             map_element "note", to: :note
           end

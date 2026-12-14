@@ -26,7 +26,9 @@ module Metanorma
                 label_rendered = true
               end
             end
-          else
+          elsif Array(renderer.safe_attr(note, :semx)).empty?
+            # A semx-wrapped body comes through render_note_children;
+            # the mixed content here would repeat it, label metadata too.
             inline = renderer.render_mixed_inline(note)
             if inline
               if label_rendered

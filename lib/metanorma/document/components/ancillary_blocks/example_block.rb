@@ -69,6 +69,11 @@ module Metanorma
           attribute :permission, "Metanorma::Document::Components::Blocks::PermissionModel",
                     collection: true
 
+          # Admonitions inside examples.
+          attribute :admonition,
+                    Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
+                    collection: true
+
           # Paragraph blocks contributing to example content.
           attribute :paragraphs,
                     Metanorma::Document::Components::Paragraphs::ParagraphWithFootnote, collection: true
@@ -118,6 +123,7 @@ module Metanorma
             map_element "recommendation", to: :recommendation
             map_element "permission", to: :permission
             map_element "p", to: :paragraphs
+            map_element "admonition", to: :admonition
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name
           end

@@ -20,6 +20,7 @@ module Metanorma
           requirement: :render_nested_requirement,
           recommendation: :render_nested_requirement,
           permission: :render_nested_requirement,
+          admonition: :render_admonition,
         }.freeze
 
         SIMPLE_CHILDREN = {
@@ -356,6 +357,7 @@ module Metanorma
                                      })
           notes = safe_attr(list, :note)
           note_parts = Array(notes).filter_map { |note| coordinator.render(note) || "" }
+          items_html = list_title_html(list) + items_html
           return items_html if note_parts.empty?
 
           note_html = render_liquid("_element.html.liquid", {
@@ -366,6 +368,20 @@ module Metanorma
                                       "content" => note_parts.join,
                                     })
           items_html + note_html
+        end
+
+        def list_title_html(list)
+          name = safe_attr(list, :fmt_name) || safe_attr(list, :name)
+          return "" unless name
+
+          title = coordinator.render_inline_element(name).to_s.strip
+          return "" if title.empty?
+
+          render_liquid("_element.html.liquid", {
+                          "tag" => "p",
+                          "extra_attrs" => element_attrs(class: "list-title"),
+                          "content" => title,
+                        })
         end
 
         def render_list_item_content(li, labeled: false)

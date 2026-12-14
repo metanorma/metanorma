@@ -44,6 +44,20 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  # kaleidl numbers table notes, subfigures and figures in examples
+  # unlike isodoc on the PDF Association samples, so that taste keeps
+  # the numbers isodoc wrote.
+  it "keeps isodoc's numbers for the PDF Association taste" do
+    renderer = Metanorma::Html::Generator.renderer_for(document).new
+    allow(renderer).to receive(:flavor_name).and_return("pdfa")
+
+    html = renderer.generate_body(document)
+
+    expect(renderer.numbering).to be_nil
+    expect(html).to include("Table</span> 5</span>")
+    expect(html).to include("Figure</span> 4</span>")
+  end
+
   it "loads the flavor's own profile when the flavor prints kaleidl's numbers" do
     iso = parse("iso", File.join(fixtures, "iso/is/document-en.presentation.xml"))
     renderer = Metanorma::Html::Generator.renderer_for(iso).new
