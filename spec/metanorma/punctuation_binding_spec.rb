@@ -144,10 +144,41 @@ RSpec.describe Metanorma::Standoc::Converter do
     end
   end
 
-  it "derives the region binding: zh-HK admits the HK-only variant" do
+  it "derives the region binding: zh-HK admits the HK-only variant (outer and nested quotes)" do
     punct = converted_i18n_lang("zh", "Hant",
                                 ":locale: zh-HK\n:punctuation-variant: english_influenced")
     expect(punct["open-quote"]).to eq [0x201C].pack("U")
+    expect(punct["close-quote"]).to eq [0x201D].pack("U")
+    expect(punct["open-nested-quote"]).to eq [0x2018].pack("U")
+    expect(punct["close-nested-quote"]).to eq [0x2019].pack("U")
+  end
+
+  it "derives the region binding from a bare ISO 3166-1 :locale: HK" do
+    punct = converted_i18n_lang("zh", "Hant",
+                                ":locale: HK\n:punctuation-variant: english_influenced")
+    expect(punct["open-quote"]).to eq [0x201C].pack("U")
+    expect(punct["open-nested-quote"]).to eq [0x2018].pack("U")
+  end
+
+  it "derives the region binding from a regionful :language: zh-TW without :script:" do
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :novalid:
+      :no-pdf:
+      :language: zh-TW
+    INPUT
+    doc = Asciidoctor.load(input, *OPTIONS)
+    doc.convert
+    expect(doc.converter.i18n.punct["open-quote"]).to eq [0x300C].pack("U")
+    expect(doc.converter.i18n.get["source"]).to eq "來源"
+  end
+
+  it "composes a bare :punctuation-variant: with the pack's declared profile" do
+    punct = converted_i18n(":punctuation-variant: koumbun")
+    expect(punct["comma"]).to eq [0x3001].pack("U")
+    expect(punct["open-quote"]).to eq [0x300C].pack("U")
   end
 
   it "keeps the region identity strict: the HK-only variant on zh-TW is a loud miss" do
@@ -160,5 +191,11 @@ RSpec.describe Metanorma::Standoc::Converter do
   it "leaves a regionless zh-Hant document on the pack's binding" do
     punct = converted_i18n_lang("zh", "Hant", "")
     expect(punct["open-quote"]).to eq [0x300C].pack("U")
+  end
+
+  it "reads comma via rhoella pause.roles.reading_comma across scripts" do
+    expect(converted_i18n_lang("en", "Latn", "")["comma"]).to eq ","
+    expect(converted_i18n_lang("ja", "Jpan", "")["comma"]).to eq [0xFF0C].pack("U")
+    expect(converted_i18n_lang("zh", "Hant", "")["comma"]).to eq [0xFF0C].pack("U")
   end
 end
