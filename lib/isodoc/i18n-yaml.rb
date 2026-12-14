@@ -86,8 +86,49 @@ module IsoDoc
                                "nested-quote"))
       marks.update(level_marks(constructs.dig("parenthetical", "levels"),
                                "paren", "bracket"))
+      marks.update(overlay_marks(constructs))
       marks.compact
     end
+
+    # The overlay's second slice (metanorma#1693, the rhoella#158 role
+    # vocabulary): the enumeration separator, the dash family and the
+    # ellipsis follow the role each tradition binds, so the pack bytes
+    # delegate wholesale. The pack-key correspondence follows rhoella's
+    # documented table: enum-comma is pause.roles.enumerated_items,
+    # number-en-dash the numeric range, en-dash the related-item span,
+    # em-dash the typographic flow break, ellipse the ellipsis mark.
+    # cjk-latin-separator stays pack-carried: every profile binds the gap
+    # to aki or none — a typeset gap, never a character.
+    def overlay_marks(constructs)
+      {
+        "enum-comma" => role_mark(constructs["pause"], "enumerated_items"),
+        "number-en-dash" => role_mark(constructs["range"], "numeric_range"),
+        "en-dash" => role_mark(constructs["range"], "related_item_span"),
+        "em-dash" => role_mark(constructs["dash"], "flow_break"),
+        "ellipse" => role_mark(constructs["ellipsis"], "omission"),
+      }
+    end
+
+    # A role dereferences to the mark carrying it (rhoella#158): a pause
+    # role names a pause mark key, a range role names a forms: entry (the
+    # entry's mark when it is a structure), and the dash/ellipsis roles
+    # name the construct's own mark. A role the tradition leaves nil — it
+    # has no such construct — leaves the pack byte standing.
+    def role_mark(construct, role_name)
+      return unless construct.is_a?(Hash)
+
+      target = construct.dig("roles", role_name)
+      return unless target.is_a?(String)
+
+      value = if (forms = construct["forms"]).is_a?(Hash) && forms.key?(target)
+                forms[target]
+              else
+                construct[target]
+              end
+      value.is_a?(Hash) ? value["mark"] : value
+    end
+
+
 
     # Levels are ordered outermost first per rhoella's profile contract:
     # index 0 is outer, index 1 (when present) is inner.

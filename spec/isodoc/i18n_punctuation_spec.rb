@@ -1,19 +1,23 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc::I18n do
+  # metanorma#1693: the pack keys delegate to the rhoella#158 roles — the
+  # ja enumeration separator is the 中点 the tradition prescribes, and the
+  # range marks follow the range forms.
   it "declares the JIS reading comma and the fullwidth range for Japanese" do
     punct = described_class.new("ja", "Jpan").punct
-    expect(punct).to include("comma" => "，", "enum-comma" => "，",
+    expect(punct).to include("comma" => "，", "enum-comma" => "・",
                              "en-dash" => "～", "number-en-dash" => "～")
     expect(punct.values).not_to include("、", "〜")
   end
 
-  it "declares the ideographic enumeration comma and the fullwidth numeric range for Chinese" do
-    %w[Hans Hant].each do |script|
-      punct = described_class.new("zh", script).punct
-      expect(punct).to include("comma" => "，", "enum-comma" => "、",
-                               "number-en-dash" => "～")
-    end
+  it "declares the ideographic enumeration comma and the script's range for Chinese" do
+    hans = described_class.new("zh", "Hans").punct
+    expect(hans).to include("comma" => "，", "enum-comma" => "、",
+                            "number-en-dash" => "～", "en-dash" => "—")
+    hant = described_class.new("zh", "Hant").punct
+    expect(hant).to include("comma" => "，", "enum-comma" => "、",
+                            "number-en-dash" => "—", "en-dash" => "—")
   end
 
   it "switches the ja pack to the koumbun tradition under a binding" do
