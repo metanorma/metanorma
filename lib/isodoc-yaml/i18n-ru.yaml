@@ -291,6 +291,8 @@ inflection:
     grammar:
       gender: n
 punct:
+  binding:
+    profile: rus-Cyrl
   colon: ":"
   comma: ","
   enum-comma: ","

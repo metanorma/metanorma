@@ -100,4 +100,30 @@ RSpec.describe Metanorma::Standoc::Converter do
     zh = IsoDoc::I18n.new("zh", "Hans")
     expect(zh.get["multiple_and"]).to eq "%1<enum-comma>、</enum-comma><conn>和</conn>%2"
   end
+
+  it "declares every pack binding whose rhoella profile is available" do
+    declared = {
+      "en" => ["eng-Latn", nil], "de" => ["deu-Latn", nil],
+      "es" => ["spa-Latn", nil], "fr" => ["fra-Latn", nil],
+      "ru" => ["rus-Cyrl", nil], "ja" => ["jpn-Jpan", "jis"],
+      "zh-Hans" => ["zho-Hans", nil], "zh-Hant" => ["zho-Hant-TW", nil],
+    }
+    declared.each do |pack, (profile, variant)|
+      y = YAML.safe_load(
+        File.read(File.expand_path("../../lib/isodoc-yaml/i18n-#{pack}.yaml",
+                                   __dir__)),
+      )
+      expect(y.dig("punct", "binding")).to eq({ "profile" => profile,
+                                                "variant" => variant }.compact)
+    end
+    # ara-Arab marks need review; rhoella ships no Korean profile — these
+    # two packs stay hand-carried and must declare no binding.
+    %w[ar ko].each do |pack|
+      y = YAML.safe_load(
+        File.read(File.expand_path("../../lib/isodoc-yaml/i18n-#{pack}.yaml",
+                                   __dir__)),
+      )
+      expect(y.dig("punct", "binding")).to be_nil
+    end
+  end
 end
