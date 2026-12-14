@@ -140,6 +140,8 @@ module Metanorma
         def fmt_name_text(...) = @renderer.fmt_name_text(...)
         def footnote_label_text(...) = @renderer.footnote_label_text(...)
         def fn_content_html(...) = @renderer.fn_content_html(...)
+        def walk_ordered(...) = @renderer.walk_ordered(...)
+        def render(...) = @renderer.render(...)
         def amend_figure_label(figure) = @renderer.amend_figure_label(figure)
       end
 

@@ -50,12 +50,20 @@ module Metanorma
           attribute :figure,
                     Metanorma::Document::Components::AncillaryBlocks::Subfigure, collection: true
 
-          # An optional definitions list defining any symbols used in the figure.
-          attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
+          # Definition lists: the symbols used in the figure, or, in a
+          # pseudocode figure, its inputs and outputs.
+          attribute :dl, Metanorma::Document::Components::Lists::DefinitionList,
+                    collection: true
           attribute :p, Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
           attribute :sourcecode,
                     Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
+                    collection: true
+
+          # The steps of a pseudocode figure.
+          attribute :ol, Metanorma::Document::Components::Lists::OrderedList,
+                    collection: true
+          attribute :ul, Metanorma::Document::Components::Lists::UnorderedList,
                     collection: true
 
           # Pre-formatted text content within the figure (e.g., ASCII art).
@@ -103,6 +111,7 @@ module Metanorma
 
           xml do
             element "figure"
+            ordered
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
@@ -124,6 +133,8 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "p", to: :p
             map_element "sourcecode", to: :sourcecode
+            map_element "ol", to: :ol
+            map_element "ul", to: :ul
             map_element "pre", to: :pre
             map_element "key", to: :key
             map_element "fn", to: :footnotes
