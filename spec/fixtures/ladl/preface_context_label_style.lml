@@ -1,0 +1,87 @@
+// Labeller spec profile: a preface context and recommendation labels.
+// ExecutiveSummaryContext is named after the preface element it scopes,
+// so the tables of that section take their own sequence ("ES-1") and
+// the body tables start again at 1.
+instance MndPrefaceSpecLabelStyle < LabelStyle {
+  name = "mnd preface spec Label Style"
+
+  labellers = [
+    "id:clause_labeller",
+    "id:table_labeller",
+    "id:es_table_labeller",
+    "id:recommendation_labeller"
+  ]
+
+  sequences = [DecimalNumericSequence]
+
+  templates = [
+    ClauseLabelTemplate,
+    TableLabelTemplate,
+    EsTableLabelTemplate,
+    RecommendationLabelTemplate
+  ]
+
+  contexts = [DocumentContext, ClauseContext, ExecutiveSummaryContext]
+}
+
+instance DocumentContext < LabelContext {
+  name = "document"
+}
+
+instance ClauseContext < LabelContext {
+  name = "clause"
+  parent = DocumentContext
+}
+
+instance ExecutiveSummaryContext < LabelContext {
+  name = "executivesummary"
+  parent = DocumentContext
+}
+
+instance ClauseLabelTemplate < LabelTemplate {
+  pattern = "%n"
+}
+
+instance ClauseLabeller < Labeller {
+  id = "clause_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "clause"
+  template = ClauseLabelTemplate
+}
+
+instance TableLabelTemplate < LabelTemplate {
+  pattern = "Table %n"
+}
+
+instance TableLabeller < Labeller {
+  id = "table_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "table"
+  template = TableLabelTemplate
+}
+
+instance EsTableLabelTemplate < LabelTemplate {
+  pattern = "Table ES-%n"
+}
+
+instance EsTableLabeller < Labeller {
+  id = "es_table_labeller"
+  sequence = DecimalNumericSequence
+  context = ExecutiveSummaryContext
+  type = "table"
+  template = EsTableLabelTemplate
+}
+
+instance RecommendationLabelTemplate < LabelTemplate {
+  pattern = "Recommendation %n"
+}
+
+instance RecommendationLabeller < Labeller {
+  id = "recommendation_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "recommendation"
+  template = RecommendationLabelTemplate
+}

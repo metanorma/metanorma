@@ -159,6 +159,45 @@ RSpec.describe Metanorma::Html::Labeller do
     numbers = %w[ax ax1 refs n1].map { |id| labeller.number_for_id(id) }
     expect(numbers).to eq(%w[A 1 1 1])
   end
+
+  it "numbers source code outside an example as a figure unless the flavor narrows it" do
+    blocks = components::AncillaryBlocks
+    example = blocks::ExampleBlock.new(id: "ex", sourcecode: [blocks::SourcecodeBlock.new(id: "src_in")])
+    code = standoc_sections::ClauseSection.new(
+      id: "c1", sourcecode_blocks: [blocks::SourcecodeBlock.new(id: "src")], examples: [example],
+    )
+    figure = standoc_sections::ClauseSection.new(id: "c2", figures: [blocks::FigureBlock.new(id: "fig")])
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [code, figure]),
+    )
+    iso_profile = File.expand_path("../../../data/label_profiles/iso_label_style.lml", __dir__)
+    numbers = lambda do |sourcecode_figures|
+      labeller = described_class.new(iso_profile, root: root, sourcecode_figures: sourcecode_figures)
+      %w[src src_in fig].map { |id| labeller.number_for_id(id) }
+    end
+
+    expect(numbers.(true)).to eq(["1", nil, "2"])
+    expect(numbers.(false)).to eq([nil, nil, "1"])
+  end
+
+  it "scopes a preface section by the profile context named after it" do
+    table = ->(id) { components::Tables::TableBlock.new(id: id) }
+    summary = standoc_sections::ContentSection.new(id: "es", tables: [table.("es_t")])
+    foreword = standoc_sections::ContentSection.new(id: "fw", tables: [table.("fw_t")])
+    clause = standoc_sections::ClauseSection.new(
+      id: "c1", tables: [table.("t1")],
+      recommendation: [components::Blocks::RecommendationModel.new(id: "r1")]
+    )
+    root = Metanorma::Standoc::Document::Root.new(
+      preface: standoc_sections::Preface.new(foreword: foreword, executivesummary: summary),
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    profile = File.expand_path("../../fixtures/ladl/preface_context_label_style.lml", __dir__)
+    labeller = described_class.new(profile, root: root)
+
+    expect(%w[es_t fw_t t1 r1].map { |id| labeller.label_for_id(id)&.value })
+      .to eq(["Table ES-1", "Table 1", "Table 2", "Recommendation 1"])
+  end
 end
 
 RSpec.describe Metanorma::Html::BaseRenderer do

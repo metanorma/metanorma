@@ -26,7 +26,17 @@ module Metanorma
       KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc oiml
                            pdfa swf].freeze
 
+      # Flavors whose isodoc numbers only <figure> as figures: OGC narrows
+      # isodoc's FIGURE_NO_CLASS (isodoc/ogc/xref.rb), so its source code
+      # blocks take no figure number.
+      FIGURE_ONLY_FLAVORS = %w[ogc].freeze
+
       module_function
+
+      # Whether the flavor numbers a source code block as a figure.
+      def sourcecode_figures?(flavor)
+        !FIGURE_ONLY_FLAVORS.include?(flavor.to_s)
+      end
 
       # Whether the flavor prints kaleidl's numbers.
       def kaleidl?(flavor)
