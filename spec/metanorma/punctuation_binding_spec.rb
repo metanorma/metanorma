@@ -17,6 +17,23 @@ RSpec.describe Metanorma::Standoc::Converter do
     doc.converter.i18n.punct
   end
 
+
+  def converted_i18n_lang(lang, script, attributes)
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :novalid:
+      :no-pdf:
+      :language: #{lang}
+      :script: #{script}
+      #{attributes}
+    INPUT
+    doc = Asciidoctor.load(input, *OPTIONS)
+    doc.convert
+    doc.converter.i18n.punct
+  end
+
   it "reads the punctuation binding from document attributes" do
     punct = converted_i18n(<<~ATTRS)
       :punctuation-profile: jpn-Jpan
@@ -125,5 +142,23 @@ RSpec.describe Metanorma::Standoc::Converter do
       )
       expect(y.dig("punct", "binding")).to be_nil
     end
+  end
+
+  it "derives the region binding: zh-HK admits the HK-only variant" do
+    punct = converted_i18n_lang("zh", "Hant",
+                                ":locale: zh-HK\n:punctuation-variant: english_influenced")
+    expect(punct["open-quote"]).to eq [0x201C].pack("U")
+  end
+
+  it "keeps the region identity strict: the HK-only variant on zh-TW is a loud miss" do
+    expect do
+      converted_i18n_lang("zh", "Hant",
+                          ":locale: zh-TW\n:punctuation-variant: english_influenced")
+    end.to raise_error(Rhoella::Error)
+  end
+
+  it "leaves a regionless zh-Hant document on the pack's binding" do
+    punct = converted_i18n_lang("zh", "Hant", "")
+    expect(punct["open-quote"]).to eq [0x300C].pack("U")
   end
 end
