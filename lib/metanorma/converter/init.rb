@@ -341,9 +341,31 @@ module Metanorma
       end
 
       def punctuation_binding(node)
-        binding = { profile: node.attr("punctuation-profile"),
-                    variant: node.attr("punctuation-variant") }.compact
-        binding unless binding.empty?
+        profile = node.attr("punctuation-profile")
+        variant = node.attr("punctuation-variant")
+        return { profile: profile, variant: variant }.compact if profile
+
+        derived = derived_punctuation_binding
+        return nil if derived.nil? && variant.nil?
+
+        (derived || {}).merge(variant: variant).compact
+      end
+
+      # A document that states its region names a profile: zh-Hant-TW and
+      # zh-Hant-HK are the codes rhoella resolves structurally, and a pack's
+      # generic binding cannot speak for both regions. Derivation is
+      # region-scoped — without a region the pack binding stands — and an
+      # unresolvable code leaves it standing too; the explicit attributes
+      # keep rhoella's strict misses.
+      def derived_punctuation_binding
+        region = @locale.to_s.split("-", 2)[1]
+        return nil unless region
+
+        code = [@lang, @script, region].compact.join("-")
+        Rhoella::Punctuation.profile(code)
+        { profile: code }
+      rescue Rhoella::Error
+        nil
       end
 
       def init_biblio(node)
