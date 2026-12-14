@@ -37,6 +37,7 @@ module Metanorma
                             :generated_ids, :source_relative_links,
                             :carried_files, :missing_files, :carried_broken_links,
                             :not_carried, :broken_fragments, :documents, :unmapped_hotspots,
+                            :failed_members,
                             keyword_init: true) do
           def to_h
             { pages: pages, links: links, missing_by_class: missing_by_class,
@@ -49,6 +50,7 @@ module Metanorma
               unmapped_hotspots: unmapped_hotspots,
               not_carried: not_carried,
               broken_fragments: broken_fragments, documents: documents,
+              **(failed_members ? { failed_members: failed_members } : {}),
               gate: gate }
           end
 
@@ -67,7 +69,8 @@ module Metanorma
             { "missing links" => missing_by_class.except("citation").values.sum,
               "missing assets" => missing_assets.size,
               "missing files" => Array(missing_files).size,
-              "broken fragments" => Array(broken_fragments).size }
+              "broken fragments" => Array(broken_fragments).size,
+              "failed members" => Array(failed_members).size }
               .select { |_, count| count.positive? }.map { |name, count| "#{count} #{name}" }
           end
         end
@@ -76,8 +79,10 @@ module Metanorma
         # links between members written as file paths resolve. title names
         # the collection on its cover. root is the build folder whose files
         # beside the documents (schema pages, attachments) go into the site.
+        # rubocop:disable Metrics/ParameterLists
         def initialize(collection, documents:, directories: {}, flavor: nil,
-                       files: {}, title: nil, root: nil)
+                       files: {}, title: nil, root: nil, resolver: nil)
+          # rubocop:enable Metrics/ParameterLists
           @documents = documents
           @member_files = files
           @collection_files = root && CollectionFiles.new(root)
@@ -85,7 +90,8 @@ module Metanorma
           @title = title
           @flavor_options = flavor ? { flavor: flavor } : {}
           @graph = Graph.new(collection, documents: documents)
-          @resolver = LinkResolver.new(@graph, members: files, files: @collection_files)
+          @resolver = resolver&.tap { |given| given.enter(@graph) } ||
+            LinkResolver.new(@graph, members: files, files: @collection_files)
           @addresses = @resolver.addresses
           @roots = @graph.roots.to_h { |root| [root.document_key, root] }
           @missing_assets = []
@@ -96,15 +102,22 @@ module Metanorma
         end
 
         def build(out_dir)
-          @writer = OutputWriter.new(File.expand_path(out_dir))
-          place_images
-          pages = [*@graph.roots, *@graph.nodes]
-          pages.each { |node| write_page(node) }
+          pages = write_pages(OutputWriter.new(File.expand_path(out_dir)))
           served = carry_files
           write_index(served)
           report = make_report(pages, served)
           @writer.write("site-report.json", JSON.pretty_generate(report.to_h))
           report
+        end
+
+        # The ids of each page written, and the images that were not found.
+        attr_reader :page_ids, :missing_assets
+
+        # Renders every page of the collection into writer; returns the nodes.
+        def write_pages(writer)
+          @writer = writer
+          place_images
+          [*@graph.roots, *@graph.nodes].each { |node| write_page(node) }
         end
 
         private
@@ -117,13 +130,17 @@ module Metanorma
 
         def render(node)
           document = @documents.fetch(node.document_key)
-          renderer = Html::Generator.renderer_for(document, **@flavor_options).new
-          renderer.extend(Html::SitePage)
+          renderer = new_renderer(document)
           renderer.site_page = Html::SitePage::Page.new(
             node: node, graph: @graph, resolver: @resolver, order: @order,
           )
           renderer.link_resolver = @resolver.page_links(node)
           renderer.generate_full_document(document, **@flavor_options)
+        end
+
+        def new_renderer(document)
+          renderer = Html::Generator.renderer_for(document, **@flavor_options).new
+          renderer.extend(Html::SitePage)
         end
 
         # Copies the carried folders and every file a page links to; returns

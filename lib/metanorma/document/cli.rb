@@ -29,6 +29,8 @@ module Metanorma
       ToSiteOptions = Struct.new(
         :input,
         :output,
+        :check,
+        :jobs,
         :flavor,
         :manifest,
         keyword_init: true,
@@ -317,7 +319,14 @@ module Metanorma
         options = ToSiteOptions.new
         OptionParser.new do |opts|
           opts.banner = "Usage: metanorma-document to-site <input.xml | build folder> -o OUTDIR [options]"
-          opts.on("-o", "--output DIR", "Output directory (required)") { |dir| options.output = dir }
+          opts.on("--check", "Gate only: resolve links and files one member at a time, " \
+                             "writing no pages (only site-report.json, when -o is given)") do
+            options.check = true
+          end
+          opts.on("--jobs N", Integer, "With --check: members checked side by side (default: 1)") do |jobs|
+            options.jobs = jobs
+          end
+          opts.on("-o", "--output DIR", "Output directory (required without --check)") { |dir| options.output = dir }
           opts.on("-f", "--flavor FLAVOR", "Document flavor (default: auto-detect)") do |flavor|
             options.flavor = flavor
           end
@@ -329,7 +338,7 @@ module Metanorma
         raise Error, "Input path required" unless options.input
         raise Error, "File not found: #{options.input}" unless File.exist?(options.input)
         raise Error, "File not found: #{options.manifest}" if options.manifest && !File.file?(options.manifest)
-        raise Error, "Output directory required (-o OUTDIR)" unless options.output
+        raise Error, "Output directory required (-o OUTDIR)" unless options.output || options.check
 
         options
       end

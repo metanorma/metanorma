@@ -63,6 +63,22 @@ RSpec.describe "term fmt-definition rendering" do
     end
   end
 
+  # to-site renders the same model once per page, so a render that grows
+  # the model breaks a later page (the definition became its own child and
+  # the labeller recursed until the stack ran out).
+  it "leaves the definition's children as parsed" do
+    term = Metanorma::Standoc::Document::Terms::Term.from_xml(
+      "<term id='t1'><preferred><expression><name>husk</name></expression>" \
+      "</preferred><fmt-definition id='d1'><semx element='definition' " \
+      "source='_b'><p id='_p'>dry outer cover</p></semx></fmt-definition></term>",
+    )
+    parsed = term.fmt_definition.semx.to_a.dup
+
+    2.times { renderer.render(term) }
+
+    expect(term.fmt_definition.semx.to_a).to eq(parsed)
+  end
+
   describe "full-document emit of the failing shape" do
     let(:xml_path) do
       File.expand_path("../../../fixtures/iso/is/document-en.presentation.xml",

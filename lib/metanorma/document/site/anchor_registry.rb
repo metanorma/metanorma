@@ -30,6 +30,12 @@ module Metanorma
           graph.roots.each { |root| walk_document(root) }
         end
 
+        # Every anchor of one document, as id => Entry.
+        def entries_of(document_key)
+          @entries.each_value.select { |entry| entry.document_key == document_key }
+            .to_h { |entry| [entry.id, entry] }
+        end
+
         def lookup(document_key, id)
           @entries[[document_key, id]]
         end
@@ -44,15 +50,23 @@ module Metanorma
           lookup(document_key, "#{id}#{suffix}")
         end
 
-        # The "_token" that ends more than half of a document's ids, or nil.
+        # The longest "_..." tail shared by more than half of a document's
+        # ids, or nil. It can hold underscores itself ("_a_member_name").
         def id_suffix(document_key)
           @id_suffixes ||= {}
           return @id_suffixes[document_key] if @id_suffixes.key?(document_key)
 
           ids = @entries.each_key.filter_map { |key, id| id if key == document_key }
-          suffix, count = ids.filter_map { |id| id[/_[^_]+\z/] }.tally.max_by { |_, n| n }
-          @id_suffixes[document_key] = count && count * 2 > ids.size ? suffix : nil
+          counts = Hash.new(0)
+          ids.each { |id| tails(id).each { |tail| counts[tail] += 1 } }
+          shared = counts.select { |_, count| count * 2 > ids.size }.keys
+          @id_suffixes[document_key] = shared.max_by(&:length)
         end
+
+        def tails(id)
+          (1...id.length).filter_map { |at| id[at..] if id[at] == "_" }
+        end
+        private :tails
 
         # The id a heading or element carries in its page.
         def fragment_for(node)

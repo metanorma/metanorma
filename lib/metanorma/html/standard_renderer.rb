@@ -991,7 +991,9 @@ module Metanorma
         fmt_def = safe_attr(term, :fmt_definition)
         return false unless fmt_def
 
-        candidates = Array(fmt_def.semx)
+        # A copy: Array() hands back the model's own collection, and
+        # appending to it made the definition its own child.
+        candidates = Array(fmt_def.semx).dup
         candidates << fmt_def if fmt_def.is_a?(Lutaml::Model::Serializable) &&
           !fmt_def.is_a?(Metanorma::Document::Components::Inline::SemxElement)
         candidates.any? { |n| semx_tree_has_source?(n) }
