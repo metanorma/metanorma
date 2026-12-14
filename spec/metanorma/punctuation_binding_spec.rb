@@ -198,4 +198,66 @@ RSpec.describe Metanorma::Standoc::Converter do
     expect(converted_i18n_lang("ja", "Jpan", "")["comma"]).to eq [0xFF0C].pack("U")
     expect(converted_i18n_lang("zh", "Hant", "")["comma"]).to eq [0xFF0C].pack("U")
   end
+
+  # metanorma#1706: :punctuation-forms: names the style-level choices
+  # among the forms a profile admits; :punctuation-overrides: is the
+  # document tier above them. Both ride rhoella's overrides tier.
+
+  it "selects a named form through :punctuation-forms:" do
+    # the TW handbook carries the corner quote form alone; curly is the
+    # HK-admitted alternative
+    punct = converted_i18n_lang("zh", "Hant", ":punctuation-forms: quote=corner")
+    expect(punct["open-quote"]).to eq [0x300C].pack("U")
+    expect(punct["open-nested-quote"]).to eq [0x300E].pack("U")
+
+    hk = converted_i18n_lang("zh", "Hant",
+                             ":locale: zh-HK
+:punctuation-forms: quote=curly")
+    expect(hk["open-quote"]).to eq [0x201C].pack("U")
+    expect(hk["open-nested-quote"]).to eq [0x2018].pack("U")
+  end
+
+  it "refuses a form the profile does not carry" do
+    expect do
+      converted_i18n_lang("zh", "Hant", ":punctuation-forms: quote=curly")
+    end.to raise_error(Rhoella::Error, /names no form the profile carries/)
+  end
+
+  it "selects the moe dash-pair parenthetical form on zh-Hant" do
+    punct = converted_i18n_lang("zh", "Hant",
+                                ":punctuation-forms: parenthetical=dash_pair")
+    expect(punct["open-paren"]).to eq [0x2500, 0x2500].pack("U*")
+  end
+
+  it "composes :punctuation-overrides: with the derived region profile" do
+    punct = converted_i18n_lang("zh", "Hant",
+                                ":locale: zh-HK
+:punctuation-overrides: quote=curly")
+    expect(punct["open-quote"]).to eq [0x201C].pack("U")
+    expect(punct["open-nested-quote"]).to eq [0x2018].pack("U")
+  end
+
+  it "fails loudly when a form names no form the profile carries" do
+    expect do
+      converted_i18n_lang("zh", "Hant", ":punctuation-forms: quote=prose")
+    end.to raise_error(Rhoella::Error, /names no form the profile carries/)
+  end
+
+  it "fails loudly when a form names no construct" do
+    expect do
+      converted_i18n_lang("ja", "Jpan", ":punctuation-overrides: bogus=x")
+    end.to raise_error(Rhoella::Error, /names no construct/)
+  end
+
+  it "lets the document tier win over the style tier" do
+    punct = converted_i18n_lang("zh", "Hant",
+                                ":punctuation-forms: quote=curly\n:punctuation-overrides: quote=corner")
+    expect(punct["open-quote"]).to eq [0x300C].pack("U")
+  end
+
+  it "keeps documents without the attributes byte-identical" do
+    plain = converted_i18n_lang("zh", "Hant", "")
+    forms = converted_i18n_lang("zh", "Hant", ":punctuation-forms: ")
+    expect(forms).to eq plain
+  end
 end

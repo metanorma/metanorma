@@ -340,15 +340,47 @@ module Metanorma
         @i18n = @isodoc.i18n
       end
 
+      # The binding's document surfaces (#1706): :punctuation-forms: names
+      # the style-level choices among the forms a profile admits;
+      # :punctuation-overrides: carries the document's authored choices,
+      # the tier above them. Both resolve through rhoella's overrides tier
+      # — an unknown construct or an unadmitted form is its loud miss
+      # naming what the profile carries.
       def punctuation_binding(node)
+        choices = punctuation_choices(node)
         profile = node.attr("punctuation-profile")
         variant = node.attr("punctuation-variant")
-        return { profile: profile, variant: variant }.compact if profile
+        if profile
+          return { profile: profile, variant: variant,
+                   overrides: choices.empty? ? nil : choices }.compact
+        end
 
         derived = derived_punctuation_binding
-        return nil if derived.nil? && variant.nil?
+        partial = { variant: variant,
+                    overrides: choices.empty? ? nil : choices }.compact
+        return nil if derived.nil? && partial.empty?
 
-        (derived || {}).merge(variant: variant).compact
+        (derived || {}).merge(partial).compact
+      end
+
+      # `:punctuation-forms: quote=corner, dash=welle` /
+      # `:punctuation-overrides: parenthetical=parens` — comma-separated
+      # construct=form pairs; the document tier wins over the style tier
+      # when both name one construct.
+      def punctuation_choices(node)
+        %w(punctuation-forms punctuation-overrides)
+          .map { |attr| parse_punct_pairs(node.attr(attr)) }
+          .reduce({}, :merge)
+      end
+
+      def parse_punct_pairs(value)
+        return {} if value.nil? || value.strip.empty?
+
+        value.split(",").each_with_object({}) do |pair, h|
+          construct, form = pair.split("=", 2).map(&:strip)
+          h[construct.downcase] = form unless construct.nil? ||
+            form.nil? || form.empty?
+        end
       end
 
       # Region-scoped default binding delegated to rhoella's own resolution:
