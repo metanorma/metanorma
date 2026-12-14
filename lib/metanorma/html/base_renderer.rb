@@ -518,8 +518,25 @@ module Metanorma
         mn_logo = load_logo_svg(METANORMA_LOGO, height: 20)
         render_liquid("_footer.html.liquid", {
                         "mn_logo" => mn_logo,
-                        "generated_at" => Time.now.strftime("%Y-%m-%d %H:%M"),
+                        "generated_at" => generated_at_stamp,
                       })
+      end
+
+      # The footer minute breaks byte-identical builds
+      # (metanorma/metanorma-document#358): honor SOURCE_DATE_EPOCH (the
+      # reproducible-builds.org convention, seconds since the Unix epoch,
+      # interpreted in UTC) when set, so reproducible pipelines pin the
+      # stamp and identical inputs render identical footers. Everyone
+      # else keeps the live render time.
+      def generated_at_stamp
+        epoch = ENV.fetch("SOURCE_DATE_EPOCH", nil)
+        stamp =
+          if epoch&.match?(/\A\d+\z/)
+            Time.at(epoch.to_i).utc
+          else
+            Time.now
+          end
+        stamp.strftime("%Y-%m-%d %H:%M")
       end
 
       # --- Scripts ---

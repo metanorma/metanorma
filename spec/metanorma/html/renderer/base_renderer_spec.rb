@@ -301,4 +301,37 @@ RSpec.describe Metanorma::Html::BaseRenderer do
       expect(output).to include("plain")
     end
   end
+
+  describe "#generated_at_stamp" do
+    let(:renderer) { described_class.new }
+
+    around do |suite|
+      previous = ENV.fetch("SOURCE_DATE_EPOCH", nil)
+      suite.run
+      if previous.nil?
+        ENV.delete("SOURCE_DATE_EPOCH")
+      else
+        ENV["SOURCE_DATE_EPOCH"] = previous
+      end
+    end
+
+    it "honors SOURCE_DATE_EPOCH in UTC when set (metanorma-document#358)" do
+      ENV["SOURCE_DATE_EPOCH"] = "1765000000"
+      stamp = Time.at(1_765_000_000).utc.strftime("%Y-%m-%d %H:%M")
+      expect(renderer.generated_at_stamp).to eq(stamp)
+      expect(renderer.generated_at_stamp).to eq(stamp)
+    end
+
+    it "keeps the live render time when SOURCE_DATE_EPOCH is unset" do
+      ENV.delete("SOURCE_DATE_EPOCH")
+      expect(renderer.generated_at_stamp)
+        .to match(/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}\z/)
+    end
+
+    it "falls back to the live render time on a malformed epoch" do
+      ENV["SOURCE_DATE_EPOCH"] = "not-a-number"
+      expect(renderer.generated_at_stamp)
+        .to match(/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}\z/)
+    end
+  end
 end
