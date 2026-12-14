@@ -203,6 +203,9 @@ module Metanorma
         end
         node = { "id" => node_id(element), "type" => type,
                  "children" => children }
+        # An author's hand-set number ("3bis", "0") is used verbatim.
+        number = attribute_value(element, :number)
+        node["number"] = number if number && !UNLABELED_TYPES.include?(type)
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
         context = context_for(type, annex)

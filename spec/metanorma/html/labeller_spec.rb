@@ -47,6 +47,14 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(labeller.global_for(sec1)).to eq("Clause 1")
   end
 
+  it "uses an element's hand-set number as written" do
+    clause = standoc_sections::ClauseSection.new(id: "c", number: "3bis")
+    doc = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    expect(described_class.new(profile, root: doc).local_for(clause)).to eq("3bis")
+  end
+
   it "returns nil for unknown elements" do
     expect(labeller.local_for(components::Sections::BasicSection.new)).to be_nil
   end
