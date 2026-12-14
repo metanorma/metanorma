@@ -94,11 +94,37 @@ module Metanorma
         add_noko_elem(xml, "title", title, id_attr(nil))
       end
 
+      # A preamble of review blocks only (a `****` sidebar, a TODO)
+      # carries nothing the reader sees: the blocks convert to
+      # annotations, which review_cleanup relocates to the
+      # document-level annotation container. Wrapping them in a
+      # <foreword> left an empty foreword behind, ahead of any authored
+      # one (metanorma/metanorma#1476), so they are emitted unwrapped:
+      # no preamble content, no foreword.
       def preamble(node)
+        content = node.content
+        preamble_content?(content) or return content
         noko do |xml|
           xml.foreword **attr_code(section_attributes(node)) do |xml_abstract|
             section_title(xml_abstract, node.blocks[0].title || @i18n.foreword)
-            xml_abstract << node.content
+            xml_abstract << content
+          end
+        end
+      end
+
+      # Elements the document flow does not render in place: review
+      # annotations are relocated out of the flow, and a bookmark is a
+      # location marker rather than content.
+      PREAMBLE_NON_CONTENT = %w(annotation bookmark).freeze
+
+      # Whether the converted preamble carries anything the reader sees
+      def preamble_content?(content)
+        moxml_context.parse("<preamble>#{content}</preamble>").root.children
+          .any? do |child|
+          if child.element?
+            !PREAMBLE_NON_CONTENT.include?(child.name)
+          else
+            !child.text.strip.empty?
           end
         end
       end

@@ -604,4 +604,49 @@ RSpec.describe Metanorma::Standoc do
         .to be_empty
     end
   end
+
+  # metanorma/metanorma#1616: an untitled literal in an AsciiDoc cell is
+  # preformatted text, not a figure. Wrapping it in a figure gave it a
+  # figure number and pushed every real figure after the table up by one.
+  describe "a literal block in an AsciiDoc table cell" do
+    let(:ns) { { "m" => "https://www.metanorma.org/ns/standoc" } }
+    let(:input) do
+      <<~INPUT
+        #{ASCIIDOC_BLANK_HDR}
+
+        |===
+        | a
+
+        a| ....
+        literal text
+        ....
+        |===
+
+        .The real figure
+        image::spec/assets/correct.png[]
+      INPUT
+    end
+    let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
+    let(:doc) { Moxml.new(:leptris).parse(xml) }
+
+    it "emits an untitled literal as pre, and leaves one figure in the document",
+       :aggregate_failures do
+      cell = doc.at("//m:td", ns)
+      expect(cell.elements.map(&:name)).to eq %w(pre)
+      expect(cell.at("./m:pre", ns).text).to eq "literal text"
+      # the phantom figure inside the table is gone: the only figure in
+      # the sections is the authored one after the table
+      expect(doc.xpath("//m:table//m:figure", ns)).to be_empty
+      expect(doc.xpath("//m:sections//m:figure", ns).size).to eq 1
+    end
+
+    it "keeps a titled literal as a figure", :aggregate_failures do
+      titled = input.sub("a| ....", "a| .Cell caption\n....")
+      titled_doc = Moxml.new(:leptris)
+        .parse(Asciidoctor.convert(titled, *OPTIONS))
+      cell = titled_doc.at("//m:td", ns)
+      expect(cell.at("./m:figure/m:name", ns).text).to eq "Cell caption"
+      expect(cell.at("./m:figure/m:pre", ns).text).to eq "literal text"
+    end
+  end
 end

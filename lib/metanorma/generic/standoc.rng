@@ -663,6 +663,7 @@ normative or informative references, some split references into sections organiz
             <ref name="ul"/>
             <ref name="ol"/>
             <ref name="figure"/>
+            <ref name="pre"/>
           </choice>
         </oneOrMore>
       </choice>
