@@ -51,6 +51,18 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader, ".build gate fields"
     expect(report.documents.fetch("one")).to include(missing: 1)
   end
 
+  it "drops numbered diagram hotspots with no svgmap target, counted apart, without failing the gate" do
+    svg = %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><a href="3"><rect width="2" height="2"/></a></svg>)
+    member("one", %(<clause id="a"><title>A</title><figure id="f"><name>F</name><image src="data:image/svg+xml;base64,PHN2Zy8+" mimetype="image/svg+xml">#{svg}</image></figure></clause>))
+    report = build
+    expect(report.gate).to eq(pass: true, reasons: [])
+    expect(report.missing_files).to be_empty
+    expect(report.unmapped_hotspots).to eq(["one: 3"])
+    page = File.read(File.join(out, "one/clauses/1.html"))
+    expect(page).to include("<rect")
+    expect(page).not_to include('href="3"')
+  end
+
   it "checks a link's fragment against the ids of the page as written" do
     member("one", %(<clause id="a"><title>A</title><p id="para">Text.</p></clause>))
     source = described_class.load(Metanorma::Document::CLI::ToSiteOptions.new(input: root, output: out))

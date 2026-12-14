@@ -36,7 +36,7 @@ module Metanorma
                             :missing_assets, :duplicate_anchors,
                             :generated_ids, :source_relative_links,
                             :carried_files, :missing_files, :carried_broken_links,
-                            :not_carried, :broken_fragments, :documents,
+                            :not_carried, :broken_fragments, :documents, :unmapped_hotspots,
                             keyword_init: true) do
           def to_h
             { pages: pages, links: links, missing_by_class: missing_by_class,
@@ -46,6 +46,7 @@ module Metanorma
               source_relative_links: source_relative_links,
               carried_files: carried_files, missing_files: missing_files,
               carried_broken_links: carried_broken_links,
+              unmapped_hotspots: unmapped_hotspots,
               not_carried: not_carried,
               broken_fragments: broken_fragments, documents: documents,
               gate: gate }
@@ -264,6 +265,7 @@ module Metanorma
             documents: per_document(pages),
             carried_files: @collection_files&.carried_counts || {},
             missing_files: @resolver.missing_files.uniq,
+            unmapped_hotspots: @resolver.unmapped_hotspots.uniq,
             carried_broken_links: carried_broken(served),
             not_carried: not_carried(served),
             pages: pages.size,

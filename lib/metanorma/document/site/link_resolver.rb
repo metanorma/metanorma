@@ -42,6 +42,11 @@ module Metanorma
             @resolver.member_link(@node, target)
           end
 
+          # A diagram hotspot no svgmap target replaced: dropped, counted.
+          def unmapped_hotspot(target)
+            @resolver.unmapped_hotspot(@node, target)
+          end
+
           # A citation is written as text; its target is only checked, and
           # only a miss is recorded.
           def cite(target)
@@ -51,7 +56,10 @@ module Metanorma
 
         # used_files: files of the build folder that links point at;
         # missing_files: "document: target" for links to a file that is absent.
-        attr_reader :registry, :addresses, :links, :used_files, :missing_files
+        # unmapped_hotspots: "document: number" for diagram hotspots no
+        # svgmap target replaced (not a missing link or file).
+        attr_reader :registry, :addresses, :links, :used_files, :missing_files,
+                    :unmapped_hotspots
 
         def initialize(graph, registry: AnchorRegistry.new(graph),
                        addresses: PageAddresses.new(graph), members: {},
@@ -61,6 +69,7 @@ module Metanorma
           @files = files
           @used_files = []
           @missing_files = []
+          @unmapped_hotspots = []
           @member_paths = member_paths(members)
           @registry = registry
           @addresses = addresses
@@ -99,6 +108,10 @@ module Metanorma
 
         def source_relative_count
           @source_relative.size
+        end
+
+        def unmapped_hotspot(node, target)
+          @unmapped_hotspots << "#{node.document_key}: #{target}"
         end
 
         def cite(node, target)
