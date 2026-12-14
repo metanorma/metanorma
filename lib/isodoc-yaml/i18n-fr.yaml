@@ -229,6 +229,8 @@ inflection:
     grammar:
       gender: f
 punct:
+  binding:
+    profile: fra-Latn
   colon: ":"
   comma: ","
   enum-comma: ","

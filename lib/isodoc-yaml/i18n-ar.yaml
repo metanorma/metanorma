@@ -217,6 +217,7 @@ inflection:
     grammar:
       gender: f
 punct:
+  # No binding yet: ara-Arab marks (؟, RTL quotes) diverge from pack bytes and need Arabic review.
   colon: ":"
   comma: ","
   enum-comma: ","

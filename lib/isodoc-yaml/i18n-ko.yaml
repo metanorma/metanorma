@@ -1,4 +1,5 @@
 punct:
+  # No binding yet: rhoella ships no Korean punctuation profile.
   colon: ":"
   comma: ","
   enum-comma: ","
