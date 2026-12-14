@@ -149,16 +149,33 @@ module IsoDoc
     end
 
     def resolve_string_references(str, labels)
-      # Match patterns like #{self["key"]["subkey"]} or #{self.key.subkey}
-      # Linear scan (no nested quantifier) to avoid polynomial backtracking.
-      str.gsub(/\#\{[ \t]*self([^}]+)\}/) do |match|
-        path_expr = Regexp.last_match(1).rstrip
-        resolve_path(path_expr, labels, match)
+      return str unless str.include?("\#{")
+
+      out = +""
+      pos = 0
+      len = str.length
+      while pos < len
+        open_idx = str.index("\#{", pos)
+        unless open_idx
+          out << str[pos..]
+          break
+        end
+        out << str[pos...open_idx]
+        parsed = parse_self_reference(str, open_idx)
+        if parsed
+          segments, next_pos = parsed
+          original = str[open_idx...next_pos]
+          out << resolve_path(segments, labels, original)
+          pos = next_pos
+        else
+          out << "\#{"
+          pos = open_idx + 2
+        end
       end
+      out
     end
 
-    def resolve_path(path_expr, labels, original_expr)
-      segments = parse_path(path_expr)
+    def resolve_path(segments, labels, original_expr)
       current = labels
 
       segments.each do |segment|
@@ -168,8 +185,8 @@ module IsoDoc
             raise "Self-reference error: Path '#{original_expr}' not found - key '#{segment}' does not exist"
           current = current[segment]
         when Array
-          index = segment.to_i
-          segment =~ /^\d+$/ && index >= 0 && index < current.length or
+          index = Integer(segment, 10, exception: false)
+          index && index >= 0 && index < current.length or
             raise "Self-reference error: Path '#{original_expr}' not found - invalid array index '#{segment}'"
           current = current[index]
         else
@@ -180,16 +197,80 @@ module IsoDoc
       current.to_s
     end
 
-    def parse_path(path_expr)
-      # Split by dots and brackets while preserving the content
-      parts = path_expr.sub(/^\./, "").scan(/\.?([\w-]+)|\[([^\]]+)\]/)
-      parts.each_with_object([]) do |(dot_part, bracket_part), segments|
-        if dot_part
-          segments << dot_part
-        elsif bracket_part
-          segment = bracket_part.strip.gsub(/^["']|["']$/, "")
-          segments << segment
+    def parse_self_reference(str, open_idx)
+      i = skip_spaces(str, open_idx + 2)
+      return nil unless str[i, 4] == "self"
+
+      i += 4
+      segments = []
+      while i < str.length
+        case str[i]
+        when "."
+          seg, i = read_dot_segment(str, i + 1)
+          return nil unless seg
+
+          segments << seg
+        when "["
+          seg, i = read_bracket_segment(str, i + 1)
+          return nil unless seg
+
+          segments << seg
+        else
+          break
         end
+      end
+      return nil if segments.empty?
+
+      i = skip_spaces(str, i)
+      return nil unless str[i] == "}"
+
+      [segments, i + 1]
+    end
+
+    def skip_spaces(str, idx)
+      idx += 1 while idx < str.length && (str[idx] == " " || str[idx] == "\t")
+      idx
+    end
+
+    def read_dot_segment(str, idx)
+      start = idx
+      while idx < str.length
+        ch = str[idx]
+        break unless ch == "_" || ch == "-" ||
+          (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") ||
+          (ch >= "0" && ch <= "9")
+
+        idx += 1
+      end
+      return nil if idx == start
+
+      [str[start...idx], idx]
+    end
+
+    def read_bracket_segment(str, idx)
+      idx = skip_spaces(str, idx)
+      return nil if idx >= str.length
+
+      if str[idx] == '"' || str[idx] == "'"
+        quote = str[idx]
+        idx += 1
+        start = idx
+        idx += 1 while idx < str.length && str[idx] != quote
+        return nil if idx >= str.length
+
+        seg = str[start...idx]
+        idx = skip_spaces(str, idx + 1)
+        return nil unless str[idx] == "]"
+
+        [seg, idx + 1]
+      else
+        close_idx = str.index("]", idx)
+        return nil unless close_idx
+
+        seg = str[idx...close_idx].strip
+        return nil if seg.empty?
+
+        [seg, close_idx + 1]
       end
     end
 
