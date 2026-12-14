@@ -128,7 +128,48 @@ module IsoDoc
     end
 
     def postprocess(labels)
-      normalise_hash(labels)
+      resolve_fluent_terms(normalise_hash(labels))
+    end
+
+    # Resolve Fluent term references (e.g. `{ -punct-enum-comma }`) in pack
+    # strings through Rhoella::Bundle (#1673) — real FTL parsed by rhoella,
+    # never a custom parser or regex.
+    def resolve_fluent_terms(labels)
+      punct = labels["punct"]
+      return labels unless punct.is_a?(::Hash)
+
+      ftl_terms = build_punct_ftl_terms(punct)
+      resolve_ftl_node(labels, ftl_terms)
+    end
+
+    def build_punct_ftl_terms(punct)
+      punct.each_with_object(+"") do |(key, val), buf|
+        next unless val.is_a?(String) && !val.empty?
+        next if val.include?("\n") || val.include?("{") || val.include?("}")
+
+        buf << "-punct-#{key} = #{val}\n"
+      end
+    end
+
+    def resolve_ftl_node(obj, ftl_terms)
+      case obj
+      when ::Hash
+        obj.transform_values { |v| resolve_ftl_node(v, ftl_terms) }
+      when ::Array
+        obj.map { |item| resolve_ftl_node(item, ftl_terms) }
+      when String
+        format_ftl_terms(obj, ftl_terms)
+      else
+        obj
+      end
+    end
+
+    def format_ftl_terms(str, ftl_terms)
+      return str unless str.include?("{ -punct-")
+
+      bundle = Rhoella::Bundle.new(locales: [@lang || "en"], use_isolating: false)
+      bundle.add_resource("#{ftl_terms}msg = #{str}\n")
+      bundle.format("msg")
     end
 
     def normalise_hash(ret)

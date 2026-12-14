@@ -86,4 +86,18 @@ RSpec.describe Metanorma::Standoc::Converter do
     end.to output(/punctuation binding \(jpn-Jpan\/jis\) is not yet applied/).to_stdout
     expect(converter.options).not_to have_key(:punctuation)
   end
+
+  it "resolves Fluent punct term references dynamically through Rhoella::Bundle" do
+    default_ja = IsoDoc::I18n.new("ja", "Jpan")
+    expect(default_ja.get["multiple_and"]).to eq "%1<enum-comma>，</enum-comma>%2"
+
+    overridden = IsoDoc::I18n.new("ja", "Jpan",
+                                  i18nhash: { "punct" => { "enum-comma" => "、" } })
+    expect(overridden.get["multiple_and"]).to eq "%1<enum-comma>、</enum-comma>%2"
+    expect(overridden.boolean_conj(%w[a b c], "and"))
+      .to eq "a<enum-comma>、</enum-comma>b<enum-comma>、</enum-comma>c"
+
+    zh = IsoDoc::I18n.new("zh", "Hans")
+    expect(zh.get["multiple_and"]).to eq "%1<enum-comma>、</enum-comma><conn>和</conn>%2"
+  end
 end
