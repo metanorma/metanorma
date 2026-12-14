@@ -157,8 +157,13 @@ module ContentParity
 
   # ---- rendering (needs flavor gems; loaded lazily) ------------------------
 
+  # IsoDoc module of a flavor. Most are capitalised words (Iso, Plateau);
+  # acronym flavors use upper case (MPFA, M3AAWG), so match the loaded
+  # constant ignoring case before falling back to the capitalised guess.
   def class_name(flavor)
-    flavor.split("-").map(&:capitalize).join
+    guess = flavor.split("-").map(&:capitalize).join
+    found = ::IsoDoc.constants.find { |c| c.to_s.casecmp?(guess) }
+    (found || guess).to_s
   end
 
   def presentation_xml(flavor, adoc_path)
@@ -191,8 +196,24 @@ module ContentParity
     require "metanorma/document"
     require "metanorma/html"
     require "metanorma-#{flavor}"
-    root = ::Metanorma.const_get(class_name(flavor))::Document::Root
-    ::Metanorma::Html::Generator.generate(root.from_xml(pres_xml))
+    ::Metanorma::Html::Generator.generate(document_root(flavor)
+      .from_xml(pres_xml))
+  end
+
+  # The document model the engine itself uses for the flavor: the first
+  # model root on its chain in the metanorma-core flavor table (a taste
+  # falls through to its base). Raises when the flavor registers none,
+  # instead of reading the XML through another flavor's model.
+  def document_root(flavor)
+    begin
+      # Some flavors register their model only from this file.
+      require "metanorma/#{flavor}/document"
+    rescue LoadError
+      nil
+    end
+    root = ::Metanorma::Core::Flavors.model_root_class_for(flavor.to_sym)
+    root or raise ArgumentError,
+                  "no document model registered for flavor #{flavor}"
   end
 
   # Run one case and never raise: failures are data.

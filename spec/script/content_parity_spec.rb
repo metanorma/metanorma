@@ -47,6 +47,37 @@ RSpec.describe ContentParity do
     expect(r["status"]).to include("failed")
   end
 
+  describe ".document_root" do
+    let(:model) { Class.new }
+
+    before do
+      table = Metanorma::Core::FlavorRegistry.new
+      table.register(Metanorma::Core::Flavor.new(name: :house,
+                                                 model_root: model))
+      table.register(Metanorma::Core::Flavor.new(name: :house_taste,
+                                                 base_flavor: :house))
+      allow(Metanorma::Core::Flavors).to receive(:table).and_return(table)
+    end
+
+    it "uses the model the flavor registers with metanorma-core" do
+      expect(described_class.document_root("house")).to eq(model)
+    end
+
+    it "uses the base flavor's model for a taste" do
+      expect(described_class.document_root("house_taste")).to eq(model)
+    end
+
+    it "refuses a flavor with no registered model" do
+      expect { described_class.document_root("modelless") }
+        .to raise_error(ArgumentError, /no document model.*modelless/)
+    end
+  end
+
+  it "finds the IsoDoc module of an acronym flavor" do
+    stub_const("IsoDoc::HOUSEX", Module.new)
+    expect(described_class.class_name("housex")).to eq("HOUSEX")
+  end
+
   it "builds a markdown table" do
     md = described_class.markdown([{ "flavor" => "f", "case" => "c",
                                      "status" => "new-failed",
