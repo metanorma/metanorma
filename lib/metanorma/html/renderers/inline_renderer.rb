@@ -474,7 +474,7 @@ module Metanorma
                              strike underline add del smallcap string_child p semx
                              asciimath math sub_child tt_child br_child tab_child
                              stem_child figure_child formula_child sourcecode_child
-                             fn_child refterm fmt_preferred ol ul table]
+                             fn_child refterm fmt_preferred ol ul table example_child note_child]
           label_stripped = false
 
           walked = walk_ordered(element,
