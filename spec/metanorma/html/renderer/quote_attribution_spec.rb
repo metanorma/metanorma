@@ -27,4 +27,14 @@ RSpec.describe "HTML renderer quote attribution" do
     html = quote_html("<attribution><p>By <em>Someone</em></p></attribution>")
     expect(html).to include("<em>Someone</em>")
   end
+
+  # NIST SP 800-53r5 sets an epigraph inside a tip.
+  it "keeps a quote inside an admonition" do
+    admonition = Metanorma::Document::Components::MultiParagraph::AdmonitionBlock
+      .from_xml('<admonition type="tip"><quote><author>The Ware Report</author>' \
+                "<p>A system design problem.</p></quote></admonition>")
+    html = renderer.render_admonition(admonition)
+
+    expect(html).to include("A system design problem.", "— The Ware Report")
+  end
 end
