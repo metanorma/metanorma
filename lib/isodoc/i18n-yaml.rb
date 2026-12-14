@@ -150,9 +150,9 @@ module IsoDoc
 
     def resolve_string_references(str, labels)
       # Match patterns like #{self["key"]["subkey"]} or #{self.key.subkey}
-      # Allow spaces around the self expression
-      str.gsub(/\#\{\s*self([^}]+?)\s*\}/) do |match|
-        path_expr = Regexp.last_match(1)
+      # Linear scan (no nested quantifier) to avoid polynomial backtracking.
+      str.gsub(/\#\{[ \t]*self([^}]+)\}/) do |match|
+        path_expr = Regexp.last_match(1).rstrip
         resolve_path(path_expr, labels, match)
       end
     end
@@ -234,10 +234,13 @@ module IsoDoc
 
     # locally defined in calling class. +base+ layers a complete pack under
     # a delta pack (the delta's keys win); a failed load falls back to en.
+    # The base's binding declaration is stripped: it belongs to the en pack
+    # alone, never to a delta layered over it.
     def load_yaml2(lang, base = nil)
       f = File.join(File.dirname(__FILE__),
                     "../isodoc-yaml/i18n-#{lang}.yaml")
       pack = YAML.load_file(f)
+      base = strip_binding_from_layer(base) if base
       base ? base.deep_merge(pack) : pack
     rescue StandardError
       YAML.load_file(File.join(File.dirname(__FILE__),
