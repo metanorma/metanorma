@@ -63,6 +63,15 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader, ".build gate fields"
     expect(page).not_to include('href="3"')
   end
 
+  it "resolves a diagram link written without the id suffix the collection gave every id of the member" do
+    svg = %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><a href="#b.thing"><rect/></a><a href="#b.other"><rect/></a></svg>)
+    figure = %(<figure id="f_x1"><name>F</name><image src="data:image/svg+xml;base64,PHN2Zy8+" mimetype="image/svg+xml">#{svg}</image></figure>)
+    member("one", %(<clause id="a_x1"><title>A</title>#{figure}</clause><clause id="b_x1"><title>B</title><p id="b.thing_x1">Thing.</p></clause>))
+    report = build
+    expect(report.missing_links).to eq(["one: b.other"])
+    expect(File.read(File.join(out, "one/clauses/1.html"))).to include('href="2.html#b.thing_x1"')
+  end
+
   it "checks a link's fragment against the ids of the page as written" do
     member("one", %(<clause id="a"><title>A</title><p id="para">Text.</p></clause>))
     source = described_class.load(Metanorma::Document::CLI::ToSiteOptions.new(input: root, output: out))

@@ -34,6 +34,26 @@ module Metanorma
           @entries[[document_key, id]]
         end
 
+        # A compiled collection appends one suffix to every id of a member
+        # ("_iso10303-104") but leaves the hyperlinks inside its SVG
+        # diagrams as authored. The entry of id plus that suffix, if any.
+        def lookup_suffixed(document_key, id)
+          suffix = id_suffix(document_key)
+          return if suffix.nil? || id.end_with?(suffix)
+
+          lookup(document_key, "#{id}#{suffix}")
+        end
+
+        # The "_token" that ends more than half of a document's ids, or nil.
+        def id_suffix(document_key)
+          @id_suffixes ||= {}
+          return @id_suffixes[document_key] if @id_suffixes.key?(document_key)
+
+          ids = @entries.each_key.filter_map { |key, id| id if key == document_key }
+          suffix, count = ids.filter_map { |id| id[/_[^_]+\z/] }.tally.max_by { |_, n| n }
+          @id_suffixes[document_key] = count && count * 2 > ids.size ? suffix : nil
+        end
+
         # The id a heading or element carries in its page.
         def fragment_for(node)
           node.source_id.to_s.empty? ? node.anchor : node.source_id

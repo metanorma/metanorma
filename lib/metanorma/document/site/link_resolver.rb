@@ -204,7 +204,7 @@ module Metanorma
         def classify(node, target)
           member = member_target(node, target)
           key, id = member || split(node, target)
-          entry = id && @registry.lookup(key, id)
+          entry = id && (@registry.lookup(key, id) || @registry.lookup_suffixed(key, id))
           if entry
             return build(node, target, status_for(node, key),
                          href(node, entry.node, entry.fragment), entry: entry)
