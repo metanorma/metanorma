@@ -132,15 +132,9 @@ module IsoDoc
       end.join(".")
     end
 
-    # The rhoella-cldr package keys the locale data by CLDR locale id;
-    # map the lang/script pair onto the identifiers the package bakes
-    # (zh-Hans is CLDR "zh", zh-Hant is "zh-Hant"; the retired engine
-    # served these as zh-cn/zh-tw).
+    # Delegate locale fallback directly to rhoella's CLDR subtag ladder.
     def cldr_lang
-      if @lang == "zh" && @script == "Hans" then "zh"
-      elsif @lang == "zh" && @script == "Hant" then "zh-Hant"
-      else @lang
-      end
+      [@lang, @script].compact.join("-")
     end
 
     # can skip category if not present

@@ -6,11 +6,21 @@ module IsoDoc
     Hash.include Metanorma::Utils::Hash
 
     def load_yaml(lang, script, i18nyaml = nil, i18nhash = nil)
-      ret = resolve_layer_binding(load_yaml1(lang, script))
-      ret = merge_punctuation(ret, @punctuation) if @punctuation
+      ret = load_yaml1(lang, script)
+      declared = pack_binding(ret)
+      ret["punct"]&.delete("binding")
+      binding = effective_punctuation_binding(declared)
+      ret = merge_punctuation(ret, binding) if binding
       i18nyaml and return postprocess(merge_yaml_files(ret, i18nyaml))
       i18nhash and return postprocess(merge_hash_layer(ret, i18nhash))
       postprocess(ret)
+    end
+
+    def effective_punctuation_binding(declared)
+      return @punctuation if @punctuation && @punctuation[:profile]
+      return (declared || {}).merge(@punctuation) if @punctuation
+
+      declared
     end
 
     def merge_hash_layer(ret, layer)
@@ -18,13 +28,6 @@ module IsoDoc
       ret = merge_punctuation(ret, binding) if binding
       cleaned = strip_binding_from_layer(layer)
       ret.deep_merge(cleaned)
-    end
-
-    def resolve_layer_binding(ret)
-      binding = !@punctuation && pack_binding(ret)
-      ret = merge_punctuation(ret, binding) if binding
-      ret["punct"]&.delete("binding")
-      ret
     end
 
     def strip_binding_from_layer(layer)
@@ -58,6 +61,13 @@ module IsoDoc
       labels.deep_merge("punct" => punctuation_marks(data))
     end
 
+    def self.pack_tags
+      @pack_tags ||= Dir.glob(File.join(File.dirname(__FILE__),
+                                        "../isodoc-yaml/i18n-*.yaml"))
+        .map { |f| File.basename(f, ".yaml").delete_prefix("i18n-") }
+        .freeze
+    end
+
     def punctuation_marks(data)
       constructs = data["constructs"] || {}
       marks = {}
@@ -67,25 +77,23 @@ module IsoDoc
         marks["exclamation-mark"] = sentence["exclamatory"]
       end
       marks["colon"] = constructs.dig("label", "colon")
-      # The CJK traditions write their reading comma at the clause boundary;
-      # a Latin profile's clause mark is the semicolon, so the gate follows
-      # the document script the pack was chosen by.
-      marks["comma"] = constructs.dig("pause", "clause") if CJK_SCRIPTS.include?(@script)
+      if (pause = constructs["pause"]) &&
+          (comma_key = pause.dig("roles", "reading_comma"))
+        marks["comma"] = pause[comma_key]
+      end
       marks.update(level_marks(constructs.dig("quote", "levels"), "quote",
-                               "nested-quote", %w(nested quote_within_quote)))
-      marks.update(level_marks(constructs.dig("parenthetical", "levels"), "paren",
-                               "bracket"))
+                               "nested-quote"))
+      marks.update(level_marks(constructs.dig("parenthetical", "levels"),
+                               "paren", "bracket"))
       marks.compact
     end
 
-    # The outer pair and, when the profile carries one, the inner pair; a
-    # level the profile lacks leaves its keys to the pack.
-    def level_marks(levels, outer_key, inner_key, inner_roles = [])
+    # Levels are ordered outermost first per rhoella's profile contract:
+    # index 0 is outer, index 1 (when present) is inner.
+    def level_marks(levels, outer_key, inner_key)
       return {} unless levels.is_a?(Array) && levels.any?
 
-      outer = levels.find { |l| l["role"] == "default" } || levels.first
-      inner = inner_roles.empty? ? (levels - [outer]).first
-                             : levels.find { |l| inner_roles.include?(l["role"]) }
+      outer, inner = levels[0], levels[1]
       marks = { "open-#{outer_key}" => outer["open"],
                 "close-#{outer_key}" => outer["close"] }
       inner and marks.update("open-#{inner_key}" => inner["open"],
@@ -194,30 +202,30 @@ module IsoDoc
     end
 
     def yaml_lang(lang, script)
-      case lang
-      when "en", "fr", "ru", "de", "es", "ar", "ja"
-        lang
-      when "zh"
-        script ? "#{lang}-#{script}" : "zh-Hans"
-      end
+      available = self.class.pack_tags
+      primary = lang.to_s.split("-").first
+      resolved_script = script ||
+        Rhoella::Punctuation.metadata(lang, region: @locale)&.[]("scriptCode")
+      candidates = [
+        resolved_script && "#{primary}-#{resolved_script}",
+        lang,
+        primary,
+      ].compact.uniq
+      candidates.find { |tag| available.include?(tag) }
     end
 
     def load_yaml1(lang, script)
-      case lang
-      when "zh"
-        if script.nil? || script == "Hans"
-          load_yaml2("zh-Hans")
-        else
-          # zh-Hant and friends are punctuation deltas over the en pack:
-          # without the base layer their label lookups return nil.
-          load_yaml2("zh-#{script}", load_yaml2("en"))
-        end
-      when "ko"
-        # The ko pack carries punctuation only; its labels base is en.
-        load_yaml2("ko", load_yaml2("en"))
-      else
-        load_yaml2(lang)
-      end
+      tag = yaml_lang(lang, script) or return load_yaml2("en")
+
+      pack = load_yaml2(tag)
+      base_tag = pack.delete("inherits")
+      return pack unless base_tag
+
+      strip_binding_from_layer(load_yaml2(base_tag)).deep_merge(pack)
+    end
+
+    def pack_path(lang)
+      File.join(File.dirname(__FILE__), "../isodoc-yaml/i18n-#{lang}.yaml")
     end
 
     # locally defined in calling class. +base+ layers a complete pack under
@@ -225,14 +233,11 @@ module IsoDoc
     # The base's binding declaration is stripped: it belongs to the en pack
     # alone, never to a delta layered over it.
     def load_yaml2(lang, base = nil)
-      f = File.join(File.dirname(__FILE__),
-                    "../isodoc-yaml/i18n-#{lang}.yaml")
-      pack = YAML.load_file(f)
+      pack = YAML.load_file(pack_path(lang))
       base = strip_binding_from_layer(base) if base
       base ? base.deep_merge(pack) : pack
     rescue StandardError
-      YAML.load_file(File.join(File.dirname(__FILE__),
-                               "../isodoc-yaml/i18n-en.yaml"))
+      YAML.load_file(pack_path("en"))
     end
 
     def get

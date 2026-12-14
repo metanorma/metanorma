@@ -125,7 +125,11 @@ module Metanorma
       end
 
       def default_script(lang)
-        case lang
+        if defined?(Rhoella::Punctuation) && lang
+          script = Rhoella::Punctuation.metadata(lang)&.[]("scriptCode")
+          return script if script
+        end
+        case lang.to_s.split("-").first
         when "ar", "fa" then "Arab"
         when "ur" then "Aran"
         when "ru", "bg" then "Cyrl"

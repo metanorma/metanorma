@@ -1,3 +1,4 @@
+inherits: en
 punct:
   # The general Traditional Chinese standards tradition (moe); zho-Hant-HK remains selectable per document.
   binding:

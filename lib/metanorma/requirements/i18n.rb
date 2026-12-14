@@ -4,15 +4,9 @@ require_relative "../../isodoc/i18n"
 module IsoDoc
   class MnRequirementsI18n < I18n
     def load_yaml1(lang, script)
-      case lang
-      when "en", "fr", "ru", "de", "es", "ar", "ja"
-        load_yaml2(lang)
-      when "zh"
-        if script == "Hans" then load_yaml2("zh-Hans")
-        else load_yaml2("en")
-        end
-      else load_yaml2("en")
-      end
+      tag = yaml_lang(lang, script)
+      path = tag && File.join(__dir__, "i18n-yaml", "i18n-#{tag}.yaml")
+      load_yaml2(path && File.file?(path) ? tag : "en")
     end
 
     def load_yaml2(str)

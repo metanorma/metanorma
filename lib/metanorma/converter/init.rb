@@ -351,21 +351,17 @@ module Metanorma
         (derived || {}).merge(variant: variant).compact
       end
 
-      # A document that states its region names a profile: zh-Hant-TW and
-      # zh-Hant-HK are the codes rhoella resolves structurally, and a pack's
-      # generic binding cannot speak for both regions. Derivation is
-      # region-scoped — without a region the pack binding stands — and an
-      # unresolvable code leaves it standing too; the explicit attributes
-      # keep rhoella's strict misses.
+      # Region-scoped default binding delegated to rhoella's own resolution:
+      # only region-bound profiles (carrying a countryCode) override the pack's
+      # declared binding; regionless and non-splitting identities stay on the
+      # pack binding. Explicit attributes remain strict.
       def derived_punctuation_binding
-        region = @locale.to_s.split("-", 2)[1]
-        return nil unless region
+        meta = Rhoella::Punctuation.metadata(
+          @lang, script: @script, region: @locale
+        )
+        return nil unless meta && meta["countryCode"]
 
-        code = [@lang, @script, region].compact.join("-")
-        Rhoella::Punctuation.profile(code)
-        { profile: code }
-      rescue Rhoella::Error
-        nil
+        { profile: meta["locale"] }
       end
 
       def init_biblio(node)
