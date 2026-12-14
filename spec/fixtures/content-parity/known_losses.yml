@@ -8,6 +8,4 @@ cc: []
 generic: []
 itu: []
 ogc: []
-jis:
-  - "\u65e5\u672c\u5de5\u696d\u898f\u683c JIS"
-  - "1000:2026(E): 2026"
+jis: []

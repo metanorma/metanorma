@@ -227,17 +227,18 @@ module Metanorma
             copyright_year
           end
 
-          # A reader may declare the foreword as a collection (the ISO
-          # reader does); the block dispatch takes the section itself, so
-          # the collection unwraps to its first section here. Handed the
-          # raw Array, the dispatch found no attribute registry and
-          # rendered the foreword as an empty section (metanorma-document#352).
+          # Sibling forewords can occur (national and international), and
+          # the model holds one or a list depending on the flavor gem.
+          def forewords
+            Array(typed_root.preface&.foreword)
+          end
+
           def foreword
-            Array(typed_root.preface&.foreword).first
+            forewords.first
           end
 
           def introduction
-            Array(typed_root.preface&.introduction).first
+            typed_root.preface&.introduction
           end
 
           # The preface section-like containers whose blocks the transform
@@ -246,7 +247,7 @@ module Metanorma
           # like one in a clause). A profile with further preface sections
           # (national forewords, endorsements) overrides this.
           def preface_sections
-            [foreword, introduction].compact
+            [*forewords, introduction].compact
           end
 
           # Top-level sections of every kind — <clause>, <terms>,
@@ -375,11 +376,7 @@ module Metanorma
               end
               next if val.nil?
 
-              # Collections can nest (a list item's table slot, the terms
-              # container's term collection); flatten so no model is
-              # unreachable to the walk — an unwalked model's anchor is
-              # invisible to pre-registration.
-              Array(val).flatten.each { |v| walk_model(v, seen, &blk) if v.is_a?(Object) && !v.is_a?(String) && !v.is_a?(Array) }
+              Array(val).each { |v| walk_model(v, seen, &blk) if v.is_a?(Object) && !v.is_a?(String) && !v.is_a?(Array) }
             end
           end
 

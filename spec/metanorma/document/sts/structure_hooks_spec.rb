@@ -99,6 +99,15 @@ RSpec.describe "STS engine structure hooks" do
 
     after { Metanorma::Document::Sts::Profiles.delete(profile_name) }
 
+    it "keeps every sibling foreword" do
+      two = input_xml.sub("</foreword>",
+                          '</foreword><foreword id="fw2"><p>Second foreword.</p></foreword>')
+
+      xml = Metanorma::Document::Sts.convert(two, profile: profile_name)
+
+      expect(xml).to include("Foreword body text.", "Second foreword.")
+    end
+
     it "emits the foreword as a body section" do
       xml = convert_with(profile_name)
       body = xml[/<body>.*<\/body>/m]
