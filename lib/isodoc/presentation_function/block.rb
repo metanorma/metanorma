@@ -166,8 +166,14 @@ module IsoDoc
 
     def table_caption(elem)
       n = @xrefs.anchor(elem["id"] || elem["original-id"], :label, false)
-      lbl = labelled_autonum(lower2cap(@i18n.table),
-                             elem["id"] || elem["original-id"], n)
+      # An unnumbered table's caption is its name alone, as for
+      # unnumbered figures: no element label, no caption delimiter.
+      lbl = if elem["unnumbered"] == "true"
+              nil
+            else
+              labelled_autonum(lower2cap(@i18n.table),
+                               elem["id"] || elem["original-id"], n)
+            end
       [lbl, { caption: table_delim }]
     end
 

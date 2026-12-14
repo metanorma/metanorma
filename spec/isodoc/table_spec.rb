@@ -1660,3 +1660,44 @@ RSpec.describe IsoDoc do
       .convert("test", input, false)
   end
 end
+
+RSpec.describe IsoDoc do
+  context "with an unnumbered named table" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><language>de</language><script>Latn</script></bibdata>
+        <sections><clause id="c1">
+        <table id="t1" unnumbered="true">
+        <name>Bezeichnung nur</name>
+        <tbody><tr><td>1</td></tr></tbody>
+        </table>
+        <table id="t2">
+        <name>Nummerierte Tabelle</name>
+        <tbody><tr><td>2</td></tr></tbody>
+        </table>
+        </clause></sections></iso-standard>
+      XML
+    end
+
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+
+    it "renders the caption of an unnumbered table as its name alone" do
+      name = doc.at("//table[@id='t1']/fmt-name")
+      expect(name.to_xml).not_to include("fmt-caption-label")
+      expect(name.to_xml).not_to include("fmt-caption-delim")
+      expect(name.text).to eq("Bezeichnung nur")
+    end
+
+    it "keeps the label and delimiter for a numbered table" do
+      name = doc.at("//table[@id='t2']/fmt-name")
+      expect(name.at(".//span[@class = 'fmt-caption-label']").text)
+        .to match(/\w+ 1/)
+      expect(name.at(".//span[@class = 'fmt-caption-delim']")).not_to be_nil
+    end
+  end
+end
