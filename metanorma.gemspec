@@ -8,7 +8,8 @@ Gem::Specification.new do |spec|
   spec.authors       = ["Ribose Inc."]
   spec.email         = ["open.source@ribose.com"]
 
-  spec.summary       = "metanorma-standoc realises standards following the Metanorma standoc model"
+  spec.summary       = "metanorma-standoc realises standards following " \
+                       "the Metanorma standoc model"
   spec.description   = <<~DESCRIPTION
     metanorma-standoc realises standards following the Metanorma standoc model
 
@@ -38,12 +39,12 @@ Gem::Specification.new do |spec|
   spec.add_dependency "htmlentities", "~> 4.3.4"
   spec.add_dependency "image_size"
   spec.add_dependency "isoics"
-  spec.add_dependency "leptris", "~> 1.9.440", "!= 1.9.466.0"
   spec.add_dependency "japanese_calendar"
+  spec.add_dependency "leptris", "~> 1.9.440", "!= 1.9.466.0"
   spec.add_dependency "liquid"
-  spec.add_dependency "tsort"
-  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "logger"
+  spec.add_dependency "lutaml", "~> 0.12.0"
+  spec.add_dependency "marcel"
   spec.add_dependency "metanorma-document", "~> 0.5.34"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
   spec.add_dependency "metanorma-taste", "~> 1.1.0"
@@ -55,8 +56,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "pubid", "~> 2.0.3"
-  # Metanorma::Collection reads bibdata through Relaton.parse_bibdata
-  # (relaton/relaton#593), which landed in relaton 3.1.53.
   spec.add_dependency "relaton", "~> 3.1.30", ">= 3.1.53"
   spec.add_dependency "relaton-iev", "~> 2.0"
   spec.add_dependency "rhoella", "~> 0.3.4"
@@ -66,6 +65,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "singleton"
   spec.add_dependency "sterile", "~> 1.0.14"
   spec.add_dependency "svg_conform", "~> 0.2.7"
+  spec.add_dependency "tsort"
   spec.add_dependency "uri"
   spec.add_dependency "uuidtools"
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
