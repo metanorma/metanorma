@@ -14,7 +14,7 @@ require "spec_helper"
 # optional integration: absence must not break the gem, so it stays
 # undeclared (declaring it would drag the optional gem into every
 # consumer).
-RSpec.describe "the gemspec declares every load-time require" do
+RSpec.describe "the gemspec runtime dependencies" do
   subject(:undeclared_requires) do
     requires = Hash.new { |h, k| h[k] = [] }
     Dir[File.join(lib_dir, "**", "*.rb")].each do |file|
@@ -68,5 +68,15 @@ RSpec.describe "the gemspec declares every load-time require" do
     expect(undeclared_requires).to be_empty,
                                    "lib code requires gems the gemspec does not declare: " \
                                    "#{undeclared_requires.map { |k, v| "#{k} (#{v.join(', ')})" }.join('; ')}"
+  end
+
+  # The lutaml-model -> lutaml 0.12 swap (the deprecated gem is superseded):
+  # the runtime contract declares lutaml and nothing named lutaml-model.
+  it "declares lutaml and no lutaml-model after the 0.12 migration" do
+    names = Gem::Specification.load(gemspec_path).runtime_dependencies
+      .map(&:name)
+
+    expect(names).to include("lutaml")
+    expect(names).not_to include("lutaml-model")
   end
 end
