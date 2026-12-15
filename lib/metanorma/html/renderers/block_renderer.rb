@@ -452,7 +452,7 @@ module Metanorma
                                  "attrs" => attrs,
                                  "terms" => terms,
                                })
-          attached_notes_html(dl, html)
+          attached_notes_html(dl, list_title_html(dl) + html)
         end
 
         # Notes attached to a rendered list container (dl notes are not
