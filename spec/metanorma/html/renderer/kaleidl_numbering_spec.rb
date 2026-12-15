@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "metanorma-jis"
+require "metanorma-plateau"
 
 # The printed numbers come from kaleidl: every number isodoc wrote into
 # an autonum marker (titles, captions, cross-references, the contents
@@ -44,12 +46,29 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  # PLATEAU documents ride the JIS model, so the flavor table resolves a
+  # JIS document to plateau once metanorma-plateau is loaded; the numbering
+  # flavor is the one the document declares.
+  def parse_declaring(flavor)
+    declared = File.read(xml).sub('flavor="standoc"', %(flavor="#{flavor}"))
+    Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+      .flavor_class("jis").from_xml(declared)
+  end
+
   # isodoc's JIS figure numbers start at 2 when the document lists its
   # participants, so JIS prints kaleidl's.
   it "prints kaleidl's numbers for a JIS document" do
-    html = Metanorma::Html::Generator.generate(parse("jis", xml))
+    html = Metanorma::Html::Generator.generate(parse_declaring("jis"))
     expect(html).to include("Figure</span> 1</span>")
     expect(html).not_to include("Figure</span> 4</span>")
+  end
+
+  # PLATEAU restarts table and figure numbers in each chapter ("Table 4-1"),
+  # which the PLATEAU profile does not, so a PLATEAU document keeps isodoc's.
+  it "keeps isodoc's numbers for a PLATEAU document" do
+    html = Metanorma::Html::Generator.generate(parse_declaring("plateau"))
+    expect(html).to include("Figure</span> 4</span>")
+    expect(html).not_to include("Figure</span> 1</span>")
   end
 
   it "loads the flavor's own profile when the flavor prints kaleidl's numbers" do

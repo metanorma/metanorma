@@ -238,7 +238,7 @@ module Metanorma
       # keeps isodoc's numbers and records a warning: the document
       # still renders.
       def flavor_numbering
-        flavor = flavor_name
+        flavor = numbering_flavor
         return nil unless flavor && LabelProfile.kaleidl?(flavor)
 
         path = LabelProfile.path_for(flavor) or return nil
@@ -374,6 +374,22 @@ module Metanorma
         return nil unless defined?(@document) && @document
 
         Metanorma::Core::Flavors.flavor_for(@document)&.name
+      end
+
+      # Flavors that ride another flavor's model (plateau rides JIS) cannot
+      # be told apart by the flavor table, which then names the most
+      # recently registered one for every document of that model. The
+      # numbering profile follows the flavor the document declares, when
+      # that flavor shares the resolved flavor's model.
+      def numbering_flavor
+        return flavor_name unless defined?(@document) && @document.respond_to?(:flavor)
+
+        declared = @document.flavor.to_s
+        resolved = Metanorma::Core::Flavors.flavor_for(@document)
+        return flavor_name if declared.empty? || resolved.nil? || declared == resolved.name.to_s
+
+        flavor = Metanorma::Core::Flavors.find(declared.to_sym)
+        flavor && flavor.model_root_class == resolved.model_root_class ? flavor.name : flavor_name
       end
 
       # Pubid module for the current document's flavor, or nil if the
