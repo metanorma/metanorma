@@ -198,7 +198,17 @@ module IsoDoc
     # The flavor's number symbols are defaults: an authority the document
     # opts into IS the choice, so it replaces them.
     def effective_number_formatter_symbols(authority = nil)
-      authority ? {} : number_formatter_symbols
+      decimal_sign_symbols(authority ? {} : number_formatter_symbols)
+    end
+
+    # The document's own decimal sign (the DocumentStyle numbers
+    # convention resolved in metanorma, metanorma#1705) sits above every
+    # other symbol layer: Plurimath merges the constructor symbols over
+    # the locale config, the authority's options and its named formats.
+    # Absent, nothing merges and the formatter's output is unchanged.
+    def decimal_sign_symbols(symbols)
+      @number_decimal_sign or return symbols
+      symbols.merge(decimal: @number_decimal_sign)
     end
 
     # The precision an <mn> carries by its own shape when the format states

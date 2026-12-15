@@ -3,6 +3,7 @@ require "metanorma/document"
 module Metanorma
   module Standoc
     autoload :MirrorSeed, "metanorma/standoc/mirror_seed"
+    autoload :DocumentStyle, "metanorma/standoc/document_style"
   end
 end
 

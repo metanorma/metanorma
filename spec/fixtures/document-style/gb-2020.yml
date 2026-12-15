@@ -1,0 +1,187 @@
+identifier: gb-2020
+title: GB/T 1.1—2020 document style (标准化文件的结构和起草)
+language:
+  - zh
+provenance: prescribed
+punctuation:
+  profile: zho-Hans
+  provenance: prescribed
+numbering:
+  - target: clause
+    scope: body
+    pattern: "%1.%2"
+    format: arabic
+    restart: clause
+    max_depth: 5          # GB/T 1.1—2020 7.3.1, 最多可分到第五层次
+  - target: clause
+    scope: annex
+    pattern: "%1.%2"     # A.1, A.1.1 (9.6.3.1)
+    format: arabic
+    restart: annex
+  - target: annex
+    scope: body
+    pattern: "%1"        # 附录A (9.6.2)
+    format: upperalpha
+    restart: document
+  - target: figure
+    scope: body
+    pattern: "%1"        # 从引言开始一直连续到附录之前 (9.7.2.1)
+    format: arabic
+    restart: document
+    subdivision_allowed: true
+  - target: figure
+    scope: annex
+    pattern: "%1.%2"     # 图A.1
+    format: arabic
+    restart: annex
+  - target: subfigure
+    scope: body
+    pattern: "%1%2"      # a)、b)，只允许一个层次 (9.7.6.2)
+    format: loweralpha
+    restart: figure
+    max_depth: 1
+  - target: table
+    scope: body
+    pattern: "%1"        # 从引言开始一直连续到附录之前 (9.8.2.1)
+    format: arabic
+    restart: document
+    subdivision_allowed: false   # 不准许分表 (9.8.1.3)
+  - target: table
+    scope: annex
+    pattern: "%1.%2"
+    format: arabic
+    restart: annex
+  - target: formula
+    scope: body
+    pattern: "(%1)"      # (1)，与章条图表编号无关 (9.9.2)
+    format: arabic
+    restart: document
+    subdivision_allowed: false   # 不准许 (2a)、(2b)
+  - target: formula
+    scope: annex
+    pattern: "(%1.%2)"
+    format: arabic
+    restart: annex
+  - target: example
+    scope: body
+    pattern: "%1"        # 同一章(未分条)、条或术语条目中从示例1开始 (9.10.2)
+    format: arabic
+    restart: clause
+  - target: note
+    scope: body
+    pattern: "%1"        # 注1、注2，从注1开始 (9.11.2)
+    format: arabic
+    restart: clause
+  - target: term_entry
+    scope: body
+    pattern: "%1.%2.%3"  # 3.1.1，条目编号不是条编号 (8.7.3.1)
+    format: arabic
+    restart: clause
+  - target: footnote
+    scope: body
+    pattern: "%1"        # 1)、2)、3)，从前言开始全文连续 (9.12.1)
+    format: arabic
+    restart: document
+  - target: figure_footnote
+    scope: body
+    pattern: "%1"        # a)、b) 上标小写拉丁字母，每图单独编号 (9.12.2)
+    format: loweralpha
+    restart: figure
+  - target: table_footnote
+    scope: body
+    pattern: "%1"
+    format: loweralpha
+    restart: table
+lists:
+  max_depth: 2            # 7.5.2, 不宜超过两个层次
+  ordered_when_identified: true   # 7.5.3
+  level:
+    - depth: 1
+      marker: dash        # ——
+      separator: "；"
+      terminator: "。"
+      indent_chars: 2     # 10.2.2, 空两个汉字起排
+      text_indent_chars: 5
+    - depth: 2
+      marker: middot      # •
+      separator: "；"
+      terminator: "。"
+      indent_chars: 4
+      text_indent_chars: 7
+labels:
+  - element: example
+    template: "示例%1："
+    numbering: example
+    standalone_line: true  # 10.4.5, 宜单独占一行
+  - element: note
+    template: "注%1："
+    numbering: note
+  - element: figure
+    template: "图%1"
+    numbering: figure
+    title_separator: "　"
+  - element: subfigure
+    template: "%1)"
+    numbering: subfigure
+  - element: table
+    template: "表%1"
+    numbering: table
+    title_separator: "　"
+  - element: annex
+    template: "附录%1"
+    numbering: annex
+  - element: annex_obligation
+    template: "（规范性）"
+  - element: annex_obligation
+    template: "（资料性）"
+  - element: footnote
+    template: "%1)"
+    numbering: footnote
+  - element: part
+    template: "第%1部分："
+xrefs:
+  - target: chapter
+    template: "第%1章"
+  - target: clause
+    template: "%1"        # "5.2", "9.3.3b）" (9.5.3)
+  - target: annex
+    template: "附录%1"
+  - target: figure
+    template: "图%1"
+  - target: table
+    template: "表%1"
+  - target: formula
+    template: "公式(%1)"
+  - target: list_item
+    template: "%1%2"      # 9.3.3b）
+  - target: page
+    allowed: false        # 9.5.3, 不应提及页码
+    informal_prefix: "见"
+    normative_prefix: "符合"
+placement:
+  - element: table_title
+    position: above        # 表编号和表题位于表之上居中 (10.4.2.1)
+  - element: figure_title
+    position: below        # 图编号和图题位于图之下居中 (10.4.2.1)
+  - element: unit_statement
+    position: inside_top_right   # 关于单位的陈述，右上方 (9.7.4.1, 9.8.4)
+  - element: note_in_figure
+    position: above
+    order: 1               # 图中的注在图题之上 (9.7.5)
+  - element: footnote_in_figure
+    position: above
+    order: 2               # 图脚注置于图题之上，并紧跟图中的注 (9.12.2)
+  - element: note_in_table
+    position: inside_bottom
+    order: 1               # 表中的注置于表内下方 (9.11.1)
+  - element: footnote_in_table
+    position: inside_bottom
+    order: 2               # 表脚注置于表内最下方 (9.12.2)
+  - element: page_number_odd
+    position: page_bottom_right   # 单数页右下角 (10.1.3)
+  - element: page_number_even
+    position: page_bottom_left    # 双数页左下角 (10.1.3)
+  - element: running_head_odd
+    position: running_head_right  # 单数页书眉右侧 (10.1.3)
+  - element: running_head_even
+    position: running_head_left   # 双数页书眉左侧 (10.1.3)

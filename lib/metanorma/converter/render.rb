@@ -47,6 +47,7 @@ module Metanorma
           localizenumber: flex_attr_name(node, "localize-number"),
           number_authority: flex_attr_name(node, "number-authority"),
           number_authority_format: flex_attr_name(node, "number-authority-format"),
+          number_decimal_sign: document_decimal_sign(node),
           modspecidentifierbase: flex_attr_name(node,
                                                 "modspec-identifier-base"),
           sourcehighlighter: flex_attr_name(node,
@@ -63,6 +64,41 @@ module Metanorma
                     script: html_extract_attributes(node)[:script] || "Latn",
                     fonts: document_fonts(node)
         )
+      end
+
+      # The byte the number renderer's `decimal` symbol is configured
+      # with (metanorma#1705): the document's :decimal-sign: choice
+      # (comma | point) resolved against the DocumentStyle profile bound
+      # by :document-style: -- the document's choice wins over the
+      # profile's default; an unadmitted name is a loud error naming the
+      # profile's forms. With neither attribute set this is nil, and the
+      # number renderer's output is unchanged.
+      def document_decimal_sign(node)
+        sign = document_style_profile(node)
+          .decimal_sign(flex_attr_name(node, "decimal-sign"))
+        sign and Metanorma::Standoc::DocumentStyle::SIGNS.fetch(sign)
+      end
+
+      # The DocumentStyle profile the document binds, or the
+      # profile-less convention whose admitted forms are the model's
+      # sign space alone.
+      def document_style_profile(node)
+        if (path = document_style_path(node))
+          Metanorma::Standoc::DocumentStyle::Profile.load(path)
+        else
+          Metanorma::Standoc::DocumentStyle::Profile.new
+        end
+      end
+
+      # :document-style: names a DocumentStyle profile file
+      # (metanorma/standoc-models document-style/), absolute or relative
+      # to the document directory, on the :i18nyaml: precedent.
+      def document_style_path(node)
+        if (ret = flex_attr_name(node, "document-style"))
+          (Pathname.new ret).absolute? or
+            ret = File.join(@localdir, ret)
+        end
+        ret
       end
 
       # The document's own font declarations, in the shape the document
