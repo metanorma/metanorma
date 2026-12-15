@@ -39,8 +39,38 @@ module IsoDoc
     end
 
     def ol_depth(node)
-      depth = node.ancestors("ul, ol").size + 1
-      @counter.ol_type(node, depth) # defined in Xref::Counter
+      depth = list_nesting_depth(node) + 1
+      ol_label_list_value(node, depth) ||
+        @counter.ol_type(node, depth) # defined in Xref::Counter
+    end
+
+    # Ordered-list numbering styles by nesting depth, when the author has
+    # not named an ol/@type. A flavour declares its own sequence through
+    # <presentation-metadata><ol-label-list> entries (which take precedence)
+    # or by overriding ol_label_list. Entries are ol/@type values and
+    # repeat cyclically through the nesting depths.
+    def ol_label_list_value(elem, depth)
+      list = ol_label_list_from_metadata(elem.document.root) ||
+        ol_label_list(elem)
+      list or return nil
+      list[(depth - 1) % list.size].to_sym
+    end
+
+    def ol_label_list(_elem)
+      nil
+    end
+
+    # Presentation metadata is fixed for the duration of conversion, but
+    # this runs per list item: memoize per converter instance (see
+    # ul_label_list_from_metadata).
+    def ol_label_list_from_metadata(docxml)
+      if instance_variable_defined?(:@ol_label_list_from_metadata)
+        return @ol_label_list_from_metadata
+      end
+
+      list = docxml.xpath(ns("//presentation-metadata/ol-label-list"))
+        .map { |x| x.text.strip }.reject(&:empty?)
+      @ol_label_list_from_metadata = list.empty? ? nil : list
     end
 
     def ol1(elem)

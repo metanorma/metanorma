@@ -1460,4 +1460,68 @@ RSpec.describe IsoDoc do
         .map(&:text)).to eq(%w(1 1 2 2))
     end
   end
+
+  context "with ol-label-list presentation metadata" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <presentation-metadata>
+            <ol-label-list>boxed</ol-label-list>
+            <ol-label-list>alphabet</ol-label-list>
+            <ol-label-list>roman</ol-label-list>
+          </presentation-metadata>
+          <preface><foreword id="fwd" displayorder="1">
+            <ol id="l1">
+              <li id="l1i1"><p id="p1">One</p>
+                <ol id="l2">
+                  <li id="l2i1"><p id="p2">Two</p>
+                    <ol id="l3">
+                      <li id="l3i1"><p id="p3">Three</p>
+                        <ol id="l4">
+                          <li id="l4i1"><p id="p4">Four</p></li>
+                        </ol>
+                      </li>
+                    </ol>
+                  </li>
+                </ol>
+              </li>
+              <li id="l1i2">
+                <p id="p5">Explicit</p>
+                <ol id="l2b" type="arabic">
+                  <li id="l2bi1"><p id="p6">Nested explicit</p></li>
+                </ol>
+              </li>
+            </ol>
+          </foreword></preface>
+        </iso-standard>
+      XML
+    end
+
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new({}).convert("test", input, true)
+    end
+
+    it "applies the ol-label-list sequence by nesting depth, cycling" do
+      xml = Nokogiri::XML(presentation).remove_namespaces!
+      expect(xml.xpath("//ol").to_h { |o| [o["id"], o["type"]] })
+        .to eq("l1" => "boxed", "l2" => "alphabet", "l3" => "roman",
+               "l4" => "boxed", "l2b" => "arabic")
+      expect(xml.xpath("//li[@id='l1i1']/fmt-name/span[@class='fmt-label-boxed']/semx")
+        .map(&:text)).to eq(["1"])
+      expect(xml.at("//li[@id='l2i1']/fmt-name/semx").text).to eq("a")
+      expect(xml.at("//li[@id='l2i1']/fmt-name/span[@class='fmt-label-delim']").text)
+        .to eq(")")
+      expect(xml.at("//li[@id='l3i1']/fmt-name/semx").text).to eq("i")
+      expect(xml.at("//li[@id='l4i1']/fmt-name/span[@class='fmt-label-boxed']/semx")
+        .text).to eq("1")
+    end
+
+    it "lets an explicit ol/@type override the metadata sequence" do
+      xml = Nokogiri::XML(presentation).remove_namespaces!
+      li = xml.at("//li[@id='l2bi1']")
+      expect(li.parent["type"]).to eq("arabic")
+      expect(li.at("fmt-name/semx").text).to eq("1")
+      expect(li.at("fmt-name/span[@class='fmt-label-boxed']")).to be_nil
+    end
+  end
 end

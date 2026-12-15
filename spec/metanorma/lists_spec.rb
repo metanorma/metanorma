@@ -471,4 +471,17 @@ RSpec.describe Metanorma::Standoc do
   ensure
     FileUtils.remove_entry(dir) if dir
   end
+
+  it "declares the ordered list label sequence through presentation metadata" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR.sub(":docfile: test.adoc",
+                              ":docfile: test.adoc\n:presentation-metadata-ol-label-list: boxed, alphabet, roman")}
+      . List 1
+      . List 2
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml.remove_namespaces!
+    expect(xml.xpath("//presentation-metadata/ol-label-list").map(&:text))
+      .to eq(%w(boxed alphabet roman))
+  end
 end
