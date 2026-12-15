@@ -6,6 +6,25 @@ module Metanorma
       # this version on; 3.0.44 raised on every call.
       WEIGHTS_FOR_FONTIST_VERSION = Gem::Version.new("3.0.45")
 
+      # A forced index rebuild rescans the installed fonts from this version
+      # on; earlier versions reused an index younger than 60 seconds and
+      # dropped the fonts installed since.
+      INDEX_REBUILD_FOR_FONTIST_VERSION = Gem::Version.new("3.0.26")
+
+      # Fontist matches an installed family by its typographic (preferred)
+      # family name from this version on; the Google Fira Code variable font
+      # is named "Fira Code Light" and carries "Fira Code" only as its
+      # preferred family.
+      PREFERRED_FAMILY_FOR_FONTIST_VERSION = Gem::Version.new("3.0.48")
+
+      # On a fontist that predates preferred-family matching, the formula
+      # fontist picks for such a family can be the Google variable formula,
+      # whose file never resolves the family name. Route these families to
+      # the static formula that ships files named for the family itself.
+      STATIC_FORMULAS_FOR_FAMILY = {
+        "fira code" => "fira_code",
+      }.freeze
+
       # A fonts_manifest outside the grammar (nil | Array<Integer> per family).
       # Its own class, and raised before either leg reaches fontist, because
       # the legs rescue StandardError for fontist's own failures when the
@@ -62,18 +81,107 @@ module Metanorma
         end
 
         def fontist_install(manifest, agree, no_progress)
-          if agree then no_license_log
-          else
-            # Fontist.log_level = :info
-            # Shutting up Fontist 2.0's verbose logging of installation locations
-            Fontist.log_level = :fatal
+          if (formula = static_formula_for(manifest.keys.first))
+            return install_static_formula(formula, agree, no_progress)
           end
+
+          prepare_fontist_logging(agree)
           confirmation = agree ? "yes" : "no"
           install_weights(manifest, confirmation, no_progress)
           Fontist::Manifest.from_hash(manifest).install(
             confirmation: confirmation,
             no_progress: no_progress,
           ).to_hash
+        end
+
+        def prepare_fontist_logging(agree)
+          if agree then no_license_log
+          else
+            # Fontist.log_level = :info
+            # Shutting up Fontist 2.0's verbose logging of installation locations
+            Fontist.log_level = :fatal
+          end
+        end
+
+        # A whole formula installed by its key, as the fontist CLI's
+        # --formula does: the family name would pick the variable Google
+        # formula on a fontist that cannot match preferred families.
+        def install_static_formula(formula, agree, no_progress)
+          prepare_fontist_logging(agree)
+          confirmation = agree ? "yes" : "no"
+          Fontist::Font.install(formula, formula: true,
+                                confirmation: confirmation,
+                                no_progress: no_progress)
+        end
+
+        def static_formula_for(font)
+          return if preferred_family_matching?
+
+          STATIC_FORMULAS_FOR_FAMILY[font.to_s.downcase]
+        end
+
+        def preferred_family_matching?
+          Gem::Version.new(Fontist::VERSION) >=
+            PREFERRED_FAMILY_FOR_FONTIST_VERSION &&
+            defined?(Fontist::SystemFont) &&
+            Fontist::SystemFont.respond_to?(:typographic_family_cuts)
+        end
+
+        # The installed-font family index is a snapshot read from
+        # fontist_index.default_family.yml; a font installed by this process
+        # is invisible to the family lookup that verifies and locates it
+        # until the index is refreshed.
+        def refresh_fontist_index
+          reset_fontist_scan_caches
+          index = fontist_installed_index
+          return unless index
+
+          if forced_rebuild_rescans? && index.respond_to?(:rebuild)
+            index.rebuild(verbose: false)
+          else
+            update_fontist_collection(index)
+          end
+        rescue StandardError => e
+          Util.log("[fontist] The font index could not be refreshed " \
+                   "(#{cause_of(e)}); fonts installed in this run may " \
+                   "not resolve.", :debug)
+        end
+
+        def forced_rebuild_rescans?
+          Gem::Version.new(Fontist::VERSION) >=
+            INDEX_REBUILD_FOR_FONTIST_VERSION
+        end
+
+        # An older fontist's forced rebuild serves a recently written index
+        # as is; rescan the in-process collection directly instead.
+        def update_fontist_collection(index)
+          return unless index.respond_to?(:collection)
+
+          collection = index.collection
+          return unless collection.respond_to?(:update)
+
+          collection.update
+        end
+
+        def fontist_installed_index
+          return unless defined?(Fontist::Indexes) &&
+            defined?(Fontist::Indexes::FontistIndex) &&
+            Fontist::Indexes::FontistIndex.respond_to?(:instance)
+
+          Fontist::Indexes::FontistIndex.instance
+        end
+
+        def reset_fontist_scan_caches
+          return unless defined?(Fontist::SystemFont)
+
+          if Fontist::SystemFont.respond_to?(:reset_font_paths_cache)
+            Fontist::SystemFont.reset_font_paths_cache
+          elsif Fontist::SystemFont.respond_to?(:reset_fontist_font_paths_cache)
+            Fontist::SystemFont.reset_fontist_font_paths_cache
+          end
+          return unless Fontist::SystemFont.respond_to?(:reset_find_styles_cache)
+
+          Fontist::SystemFont.reset_find_styles_cache
         end
 
         # A weights declaration is read by Font.install. The manifest built
@@ -243,13 +351,19 @@ module Metanorma
         # outcome is verified separately. Fontist returns from an install whose
         # download failed without raising, which is how a manifest font used to
         # travel undetected as far as the render and stop the build there.
+        # The installed-font index is refreshed after the installs so that the
+        # verification and locate legs see the fonts this process installed.
         def install_manifest_fonts(manifest, agree, continue, no_progress)
-          manifest.each_with_object({}) do |(font, style), installed|
-            entry = { font => fontist_request(style) }
-            response = install_fonts_safe(entry, agree, continue, no_progress)
-            installed.merge!(response) if response.is_a?(Hash)
-            verify_installed(entry)
+          entries = manifest.map do |font, style|
+            { font => fontist_request(style) }
           end
+          installed = entries.each_with_object({}) do |entry, result|
+            response = install_fonts_safe(entry, agree, continue, no_progress)
+            result.merge!(response) if response.is_a?(Hash)
+          end
+          refresh_fontist_index
+          entries.each { |entry| verify_installed(entry) }
+          installed
         end
 
         # The fonts_manifest grammar: a family maps to nil, its default set,
@@ -288,7 +402,8 @@ module Metanorma
         end
 
         def weights_request_supported?
-          Fontist::Manifest::FONT_OPTIONS.include?("weights")
+          defined?(Fontist::Manifest::FONT_OPTIONS) &&
+            Fontist::Manifest::FONT_OPTIONS.include?("weights")
         end
 
         # What the locate leg asks fontist for, family by family: the whole
