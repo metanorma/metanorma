@@ -12,12 +12,17 @@ module Metanorma
       module ModelTree
         module_function
 
+        # A model can map one element name to two attributes (a preface's
+        # "clause" to both :clause and a generic :content mirror); both are
+        # filled from the same element, so only the first attribute walks.
         def children(model)
           names = model.class.mappings_for(:xml).elements.to_h do |rule|
             [rule.to, rule.name.to_s.tr("-", "_").to_sym]
           end
+          owners = names.each_with_object({}) { |(attr, name), by_name| by_name[name] ||= attr }
           Sts::Transformer::SourceOrder.entries(model).filter_map do |attr, value|
             next unless value.is_a?(Lutaml::Model::Serializable)
+            next if names.key?(attr) && owners[names[attr]] != attr
 
             [names.fetch(attr, attr), value]
           end

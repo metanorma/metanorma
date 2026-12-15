@@ -123,7 +123,7 @@ module Metanorma
 
         def index_element(owner, child)
           id = val(child, :id)
-          return if owner.nil? || id.to_s.empty?
+          return if owner.nil? || id.to_s.empty? || !id_attribute?(child)
 
           add(owner, id, id, element_class(child))
           add_anchor(owner, child, id)
@@ -137,6 +137,12 @@ module Metanorma
           return if anchor.to_s.empty? || anchor == id || id.to_s.empty?
 
           add(owner, anchor, id, element_class(element), alias_of: true)
+        end
+
+        # A relaton identifier keeps its text in :id (map_content); that is
+        # a name for a work, not an anchor of the page.
+        def id_attribute?(element)
+          element.class.mappings_for(:xml).attributes.any? { |rule| rule.to == :id }
         end
 
         def element_class(element)

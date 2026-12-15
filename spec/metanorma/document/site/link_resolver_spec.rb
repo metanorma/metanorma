@@ -91,6 +91,22 @@ RSpec.describe Metanorma::Document::Site::LinkResolver do
       expect(reg.duplicates).to match([a_hash_including(document: "lantern-frame", id: "dup")])
     end
 
+    it "does not index a document identifier's text as an anchor" do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc"><bibliography>
+          <references id="refs"><title>R</title>
+            <bibitem id="b1"><docidentifier type="X">ABC 1-1</docidentifier></bibitem>
+            <bibitem id="b2"><docidentifier type="X">ABC 1-1</docidentifier></bibitem>
+          </references></bibliography></metanorma>
+      XML
+      model = Metanorma::Standoc::Document::Root.from_xml(xml)
+      g = Metanorma::Document::Site::Graph.new(collection, documents: documents.merge("lantern-frame" => model))
+      reg = Metanorma::Document::Site::AnchorRegistry.new(g)
+      expect(reg.lookup("lantern-frame", "ABC 1-1")).to be_nil
+      expect(reg.lookup("lantern-frame", "b1")).not_to be_nil
+      expect(reg.duplicates).to be_empty
+    end
+
     it "does not treat an element named like a section, inside content, as a section" do
       xml = <<~XML
         <metanorma xmlns="https://www.metanorma.org/ns/standoc"><bibliography>

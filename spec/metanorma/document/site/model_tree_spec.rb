@@ -27,4 +27,26 @@ RSpec.describe Metanorma::Document::Site::ModelTree do
     model = model_class.new(clause: [model_class.new(id: "child")])
     expect(described_class.children(model)).to eq([[:clause, model.clause.first]])
   end
+
+  it "yields an element once when two attributes mirror the same element name" do
+    leaf = Class.new(Lutaml::Model::Serializable) do
+      attribute :id, :string
+      xml do
+        element "clause"
+        map_attribute "id", to: :id
+      end
+    end
+    mirror = Class.new(Lutaml::Model::Serializable) do
+      attribute :clause, leaf, collection: true
+      attribute :content, leaf, collection: true
+      xml do
+        element "preface"
+        ordered
+        map_element "clause", to: :clause
+        map_element "clause", to: :content
+      end
+    end
+    model = mirror.from_xml('<preface><clause id="a"/><clause id="b"/></preface>')
+    expect(described_class.children(model).map { |_, child| child.id }).to eq(%w[a b])
+  end
 end
