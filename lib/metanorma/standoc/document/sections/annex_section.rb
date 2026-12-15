@@ -20,6 +20,7 @@ module Metanorma
         attribute :number, :string
         attribute :obligation, :string
         attribute :unnumbered, :boolean
+        attribute :untitled, :boolean
         attribute :toc, :string
         attribute :inline_header, :boolean
         attribute :title,

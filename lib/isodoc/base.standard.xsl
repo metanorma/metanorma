@@ -2406,6 +2406,11 @@
 			</fo:block>
 		</xsl:for-each>
 	</xsl:template>
+	<xsl:template match="ns:fmt-title[not(../ns:title) and ../@inline-header = 'true']">
+		<fo:inline font-weight="bold">
+			<xsl:apply-templates/>
+		</fo:inline>
+	</xsl:template>
 
 	<xsl:template match="ns:dl">
 		<xsl:variable name="isAdded" select="@added"/>
@@ -2901,6 +2906,12 @@
 	</xsl:template>
 
 	<xsl:template match="ns:underline">
+		<fo:inline text-decoration="underline">
+			<xsl:apply-templates/>
+		</fo:inline>
+	</xsl:template>
+
+	<xsl:template match="ns:span[contains(concat(' ', normalize-space(@class), ' '), ' modified ')]">
 		<fo:inline text-decoration="underline">
 			<xsl:apply-templates/>
 		</fo:inline>

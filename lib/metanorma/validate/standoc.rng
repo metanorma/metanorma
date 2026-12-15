@@ -205,17 +205,20 @@ the type attribute defaults to `review` for reviews</a:documentation>
     <define name="tname">
       <element name="name">
         <ref name="RequiredId"/>
+        <ref name="LocalizedStringAttributes">
+          <a:documentation>Language of the caption; a bilingual document repeats the caption name per language</a:documentation>
+        </ref>
         <oneOrMore>
           <ref name="NestedTextElement"/>
         </oneOrMore>
       </element>
     </define>
     <define name="UlBody">
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>Caption of list</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
       <oneOrMore>
         <ref name="ul_li">
           <a:documentation>List items</a:documentation>
@@ -232,11 +235,11 @@ Sources are currently only rendered in metanorma-plateau</a:documentation>
       </ref>
     </define>
     <define name="OlBody">
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>Caption of list</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
       <oneOrMore>
         <ref name="li">
           <a:documentation>List items</a:documentation>
@@ -282,11 +285,11 @@ items: they suppress the list markers in rendering.</a:documentation>
       <ref name="BlockAttributes"/>
     </define>
     <define name="DlBody">
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>Caption of the list</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
       <oneOrMore>
         <group>
           <a:documentation>Entry-Definition pair used to constitute a definition list</a:documentation>
@@ -354,11 +357,16 @@ reqt, attach to the definition that governs (metanorma-model-iso#160)</a:documen
           <a:documentation>The widths of the columns in the table</a:documentation>
         </ref>
       </optional>
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>Caption for the table</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
+      <zeroOrMore>
+        <ref name="table-note">
+          <a:documentation>Notes specific to this block preceding the table body, e.g. units</a:documentation>
+        </ref>
+      </zeroOrMore>
       <optional>
         <ref name="thead">
           <a:documentation>Table rows constituting the table header</a:documentation>
@@ -392,11 +400,11 @@ reqt, attach to the definition that governs (metanorma-model-iso#160)</a:documen
       </ref>
     </define>
     <define name="SourceBody">
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>The caption of the block</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
       <ref name="sourcecodebody">
         <a:documentation>The sourcecode content</a:documentation>
       </ref>
@@ -416,11 +424,11 @@ and is intended to be referenced by a callout within the source code</a:document
       </ref>
     </define>
     <define name="FigureBody">
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>The caption of the block</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
       <choice>
         <a:documentation>Content of the figure</a:documentation>
         <ref name="image">
@@ -470,11 +478,11 @@ and is intended to be referenced by a callout within the source code</a:document
           <a:documentation>A URI or other reference intended to link to an externally hosted image (or equivalent)</a:documentation>
         </ref>
       </optional>
-      <optional>
+      <zeroOrMore>
         <ref name="tname">
           <a:documentation>The caption of the block</a:documentation>
         </ref>
-      </optional>
+      </zeroOrMore>
       <choice>
         <a:documentation>Content of the figure</a:documentation>
         <ref name="image-no-id">
@@ -1016,6 +1024,9 @@ page repeats the table header row and prints the localized continuation caption<
     <ref name="BlockAttributes"/>
   </define>
   <define name="ParagraphAttributes" combine="interleave">
+    <ref name="LocalizedStringAttributes">
+      <a:documentation>Language of the paragraph, e.g. for the second-language paragraph of a bilingual note</a:documentation>
+    </ref>
     <optional>
       <attribute name="type">
         <a:documentation>Semantic classification of paragraph</a:documentation>
@@ -1176,6 +1187,7 @@ parargaph sources are currently only rendered in metanorma-plateau</a:documentat
   </define>
   <define name="BasicBlock" combine="choice">
     <ref name="columnbreak"/>
+    <ref name="floating-title"/>
   </define>
   <define name="columnbreak">
     <a:documentation>Indication of a break in text rendered as columns</a:documentation>
@@ -1694,6 +1706,12 @@ numbers</a:documentation>
         <data type="boolean"/>
       </attribute>
     </optional>
+    <optional>
+      <attribute name="untitled">
+        <a:documentation>Render the clause number without a title</a:documentation>
+        <data type="boolean"/>
+      </attribute>
+    </optional>
   </define>
   <define name="reference-clause">
     <a:documentation>References clause with recursive nesting</a:documentation>
@@ -2010,9 +2028,12 @@ are siblings to subclauses (hanging paragraphs)</a:documentation>
     <choice>
       <choice>
         <oneOrMore>
-          <ref name="BasicBlock">
-            <a:documentation>Block content, mutually exclusive  with subclauses</a:documentation>
-          </ref>
+          <choice>
+            <ref name="BasicBlock">
+              <a:documentation>Block content, mutually exclusive  with subclauses</a:documentation>
+            </ref>
+            <ref name="floating-title"/>
+          </choice>
         </oneOrMore>
         <ref name="amend">
           <a:documentation>Specification of machine-readable change outlined in this section,
@@ -2135,6 +2156,12 @@ last-update date, validity period, and structured amendment records</a:documenta
     <optional>
       <attribute name="inline-header">
         <a:documentation>Render the section number and title (if present) inline with the first paragraph of the section</a:documentation>
+        <data type="boolean"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="untitled">
+        <a:documentation>Render the section number without a title</a:documentation>
         <data type="boolean"/>
       </attribute>
     </optional>
@@ -3013,6 +3040,11 @@ links within an SVG file, so that the SVG file can hyperlink to anchors within t
         <a:documentation>The ostensive depth of the floating title in the clause hierarchy: which level heading it should be presented as</a:documentation>
         <data type="int"/>
       </attribute>
+      <optional>
+        <attribute name="type">
+          <a:documentation>Semantic classification of the floating title</a:documentation>
+        </attribute>
+      </optional>
       <zeroOrMore>
         <ref name="TextElement">
           <a:documentation>Textual content of the floating title</a:documentation>
