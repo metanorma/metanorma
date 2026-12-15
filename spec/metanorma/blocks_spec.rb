@@ -881,6 +881,14 @@ RSpec.describe Metanorma::Standoc do
       expect { Asciidoctor.convert(input, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
     end
+
+    it "preserves the noindent role into presentation XML" do
+      pres = IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
+        .convert("test", Asciidoctor.convert(input, *OPTIONS), true)
+      doc = Nokogiri::XML(pres).remove_namespaces!
+      expect(doc.xpath("//p[@type='noindent']").map(&:text))
+        .to eq ["Role paragraph", "Type paragraph"]
+    end
   end
 
   describe "discrete group headings" do
@@ -935,12 +943,22 @@ RSpec.describe Metanorma::Standoc do
       expect(File).to exist(File.join(validation_output_dir, "test.err.html"))
     end
 
-    it "validates a floating title between paragraphs against the schema",
-     pending: "grammar fix: floating-title among clause blocks and its type attribute are not in standoc.rng (see the untitled-clause lane's PR description)" do
-      pending "needs grammar fix: floating-title among clause blocks and " \
-              "its type attribute are not in standoc.rng; see PR description"
+    it "validates a floating title between paragraphs against the schema" do
       expect { Asciidoctor.convert(input, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
+    end
+
+    it "survives into presentation XML as an unnumbered floating title" do
+      pres = IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
+        .convert("test", Asciidoctor.convert(input, *OPTIONS), true)
+      doc = Nokogiri::XML(pres).remove_namespaces!
+      p = doc.at("//p[@type='floating-title']")
+      expect(p).not_to be_nil
+      expect(p["depth"]).to eq "2"
+      expect(p.at("./semx")&.text).to eq "Group heading"
+      expect(p.parent.name).to eq "clause"
+      expect(doc.at("//clause[@type='toc']").text)
+        .not_to include "Group heading"
     end
   end
 

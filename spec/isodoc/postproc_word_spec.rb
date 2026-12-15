@@ -37,6 +37,27 @@ RSpec.describe IsoDoc do
     expect(word.at("//p[@id='override']")["class"]).to eq "Explicit"
   end
 
+  it "lets flavours map group headings to Word styles" do
+    converter = Class.new(IsoDoc::WordConvert) do
+      def para_type_class(node)
+        node["type"] == "floating-title" ? "GroupHeading" : super
+      end
+    end
+    stub_const("IsoDoc::GroupHeadingWordConvert", converter)
+    input = <<~XML
+      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
+        <sections><clause id="clause" displayorder="1">
+          <fmt-title>Clause</fmt-title>
+          <p id="group" type="floating-title" depth="2">Group heading</p>
+          <p id="para">Ordinary</p>
+        </clause></sections>
+      </iso-standard>
+    XML
+    word = Nokogiri::HTML(converter.new({}).convert("test", input, true))
+    expect(word.at("//p[@id='group']")["class"]).to eq "GroupHeading"
+    expect(word.at("//p[@id='para']")["class"]).to be_nil
+  end
+
   it "converts definition lists to tables for Word" do
     FileUtils.rm_f "test.doc"
     FileUtils.rm_f "test.html"

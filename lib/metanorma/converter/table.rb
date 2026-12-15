@@ -7,6 +7,7 @@ module Metanorma
           .merge(headerrows: node.attr("headerrows"),
                  alt: node.attr("alt"),
                  plain: node.option?("plain") ? "true" : nil,
+                 continued: table_continued?(node) ? "true" : nil,
                  style: node.attr("css-style"),
                  summary: node.attr("summary"),
                  width: node.attr("width"),
@@ -14,6 +15,13 @@ module Metanorma
                  # `[class="..."]` named attribute (NOT role, which is reserved
                  # for block dispatch). metanorma/metanorma-pdfa#33
                  class: node.attr("class"))
+      end
+
+      # [%continued] or [continued=true]: marks a table that continues across
+      # pages, so a continuation page repeats its header and prints the
+      # localized continuation caption.
+      def table_continued?(node)
+        node.option?("continued") || node.attr("continued") == "true"
       end
 
       def table(node)

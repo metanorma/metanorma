@@ -136,9 +136,21 @@ module IsoDoc
         end
       end
 
+      # Hook for a continued table's localized continuation caption
+      # (presentation <fmt-continued>): a flavour stylesheet maps the
+      # TableTitleContinued class to its continuation-caption style.
+      def table_continued_title_parse(node, out)
+        cont = node.at(ns("./fmt-continued")) or return
+
+        out.p class: "TableTitleContinued", style: "text-align:center;" do |p|
+          cont.children.each { |n| parse(n, p) }
+        end
+      end
+
       def table_parse(node, out)
         @in_table = true
         table_title_parse(node, out)
+        table_continued_title_parse(node, out)
         out.div align: "center", class: "table_container" do |div|
           div.table(**table_attrs(node)) do |t|
             table_parse_core(node, t)
