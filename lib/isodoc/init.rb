@@ -116,6 +116,10 @@ module IsoDoc
       # conventions for numbers (plurimath#657); unset, output is unchanged
       @number_authority = options[:number_authority]
       @number_authority_format = options[:number_authority_format]
+      # decimal-sign: the byte the document's resolved DocumentStyle
+      # decimal sign feeds the number formatter's `decimal` symbol as
+      # (metanorma#1705); unset, the formatter is untouched
+      @number_decimal_sign = options[:number_decimal_sign]
       @relatonrenderconfig = options[:relatonrenderconfig]
     end
 

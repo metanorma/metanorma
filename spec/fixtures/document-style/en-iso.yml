@@ -1,0 +1,330 @@
+identifier: en-iso
+# Caption separator byte form per the ISO CS rendering of ISO 5878 ed.2:
+# the number binds to the em dash with a no-break space ("Table 1<NBSP>— Title").
+title: ISO/IEC Directives Part 2 document style (English)
+language:
+  - en
+provenance: current_flavour   # matches what the iso flavour renders today
+punctuation:
+  profile: eng-Latn
+  provenance: current_flavour
+numbers:
+  # Published ISO documents use both decimal signs. The forms name each
+  # admitted sign with its evidence; a document instance chooses among
+  # them, and the comma is only the Directives-stated default.
+  decimal_sign:
+    default: comma
+    forms:
+      comma:
+        authority: "ISO/IEC Directives, Part 2:2021, 9.1 — the comma for the Directives' own text (its pages write 4,8; 0,0)"
+      point:
+        authority: "published ISO standards that codify existing practice or arrive through joint development (3.14)"
+  provenance: prescribed
+numbering:
+  # The introduction's subclauses number 0.1, 0.2 (DIR 2 13.4); the ISO DIS
+  # template binds IntroHeading1..9 to a dedicated multilevel whose first
+  # level renders 0.x (metanorma-iso data/iso-dis/numbering.yml, abstractNum
+  # 0, numId 8)
+  - target: clause
+    scope: frontmatter
+    pattern: "0.%1"
+    format: arabic
+    restart: document
+    provenance: prescribed
+  # DIR 2 22.3.1: Arabic numerals starting with 1 for the Scope, continuous
+  # up to but excluding annexes. 22.3.2: subdivision "as far as the fifth
+  # level (e.g. 5.1.1.1.1)". The DIS Heading multilevel (abstractNum 3,
+  # numId 4) defines nine levels; the DIR 2 prescription governs the depth.
+  - target: clause
+    scope: body
+    pattern: "%1"
+    ancestor_join: "."
+    format: arabic
+    restart: clause
+    max_depth: 5
+    provenance: prescribed
+  # DIR 2 20.4: annex clause numbers carry the annex letter followed by a
+  # full stop and start afresh with each annex; DIS abstractNum 6 levels 1+
+  - target: clause
+    scope: annex
+    pattern: "%1"
+    ancestor_join: "."
+    format: arabic
+    restart: annex
+    max_depth: 5
+    provenance: prescribed
+  # DIR 2 20.4: a capital letter, starting with "A"
+  - target: annex
+    scope: body
+    pattern: "%1"
+    format: upperalpha
+    restart: document
+    provenance: prescribed
+  # DIR 2 28.3.1: continuous, independent of the clauses and of any tables
+  - target: figure
+    scope: body
+    pattern: "%1"
+    format: arabic
+    restart: document
+    provenance: prescribed
+  # DIR 2 28.3.1: figures may instead be numbered with a clause prefix, the
+  # second number denoting the sequence in the clause; consistent within a
+  # series. The document instance selects the alternative by name.
+  - target: figure
+    scope: body
+    pattern: "%1.%2"
+    format: arabic
+    restart: clause
+    alternative: clause_prefixed
+    provenance: prescribed
+  - target: figure
+    scope: annex
+    pattern: "%1.%2"
+    format: arabic
+    restart: annex
+    provenance: prescribed   # DIR 2 20.4 (Figure A.1); abstractNum 6 level 6
+  # DIR 2 28.3.2: one level only, identified by a lowercase letter
+  - target: subfigure
+    scope: body
+    pattern: "%1"
+    format: loweralpha
+    restart: figure
+    provenance: prescribed
+  # DIR 2 29.3: continuous, independent of the clauses and of any figures
+  - target: table
+    scope: body
+    pattern: "%1"
+    format: arabic
+    restart: document
+    provenance: prescribed
+  # DIR 2 29.3: tables may likewise be numbered with a clause prefix
+  - target: table
+    scope: body
+    pattern: "%1.%2"
+    format: arabic
+    restart: clause
+    alternative: clause_prefixed
+    provenance: prescribed
+  - target: table
+    scope: annex
+    pattern: "%1.%2"
+    format: arabic
+    restart: annex
+    provenance: prescribed   # DIR 2 20.4 (Table A.1)
+  # DIR 2 27.3: Arabic numbers in parentheses, continuous by default and
+  # independent of the numbering of clauses, tables and figures
+  - target: formula
+    scope: body
+    pattern: "(%1)"
+    format: arabic
+    restart: document
+    provenance: prescribed
+  # DIR 2 27.3: formulae may instead be numbered with a clause prefix
+  - target: formula
+    scope: body
+    pattern: "(%1.%2)"
+    format: arabic
+    restart: clause
+    alternative: clause_prefixed
+    provenance: prescribed
+  # DIR 2 27.3: restarts and is preceded by the annex letter — Formula (A.1)
+  - target: formula
+    scope: annex
+    pattern: "(%1.%2)"
+    format: arabic
+    restart: annex
+    provenance: prescribed
+  # DIR 2 25.3: numbered sequentially within a clause or subclause
+  - target: example
+    scope: body
+    pattern: "%1"
+    format: arabic
+    restart: clause
+    provenance: prescribed
+  # DIR 2 24.3: numbered sequentially within a clause or subclause
+  - target: note
+    scope: body
+    pattern: "%1"
+    format: arabic
+    restart: clause
+    provenance: prescribed
+  # DIR 2 16.5.9 and Table 8: always numbered, even when a single note, and
+  # restarting in each terminological entry
+  - target: note_to_entry
+    scope: body
+    pattern: "%1"
+    format: arabic
+    restart: term_entry
+    provenance: prescribed
+  # DIR 2 16.4: entries numbered like subclauses of the Terms clause; the
+  # numbers are not considered as subclause numbers
+  - target: term_entry
+    scope: body
+    pattern: "%1.%2.%3"
+    format: arabic
+    restart: clause
+    provenance: prescribed
+  # DIR 2 26.3: sequential throughout the document, Arabic numerals
+  - target: footnote
+    scope: body
+    pattern: "%1"
+    format: arabic
+    restart: document
+    provenance: prescribed
+  # DIR 2 28.5.5: superscript lowercase letters starting with "a",
+  # restarting for each new figure; may contain requirements
+  - target: figure_footnote
+    scope: body
+    pattern: "%1"
+    format: loweralpha
+    restart: figure
+    provenance: prescribed
+  # DIR 2 29.5.2: superscript lowercase letters starting with "a",
+  # restarting for each new table; may contain requirements
+  - target: table_footnote
+    scope: body
+    pattern: "%1"
+    format: loweralpha
+    restart: table
+    provenance: prescribed
+lists:
+  max_depth: 3
+  ordered_when_identified: true
+  restart: clause
+  # DIR 2 23.4: when cross-references to list items are necessary a numbered
+  # list shall be used, and its numbering restarts at each new clause or
+  # subclause; the reference form is e.g. "3.1 b)". 23.3 Example 1 shows the
+  # ordered chain: a) at the first level, 1) nested within. The unnumbered
+  # kind is the em dash list (23.3 Examples 2 and 3; the ISO DIS template's
+  # ListContinue1 and the dash variants bind "—" at level 0 —
+  # metanorma-iso data/iso-dis/numbering.yml, abstractNum 1, 2 and 5).
+  # DIR 2 prescribes nothing below the second ordered level; the third level
+  # marker is an authored default.
+  level:
+    - depth: 1
+      marker: loweralpha_paren
+      separator: ";"
+      terminator: "."
+      provenance: prescribed
+    - depth: 2
+      marker: arabic_paren
+      separator: ";"
+      terminator: "."
+      provenance: prescribed
+    - depth: 3
+      marker: lowerroman_paren
+      separator: ";"
+      terminator: "."
+      provenance: authored_default
+labels:
+  # DIR 2 28.3.1: a figure continued over several pages repeats its
+  # designation followed by "(1 of #)"
+  - element: figure
+    template: "Figure %1"
+    numbering: figure
+    title_separator: " — "
+    continuation: "Figure %1 (%2 of %3)"
+    provenance: authored_default
+  # DIR 2 29.3: a table continued over several pages is marked
+  # "(continued)"; "(1 of #)" is the other permitted form
+  - element: table
+    template: "Table %1"
+    numbering: table
+    title_separator: " — "
+    continuation: "Table %1 (continued)"
+    provenance: authored_default
+  - element: annex
+    template: "Annex %1"
+    numbering: annex
+    provenance: prescribed
+  - element: subfigure
+    template: "%1"
+    numbering: subfigure
+    title_separator: " "
+    provenance: authored_default
+  # DIR 2 25.3: a single example in a subdivision is unnumbered
+  - element: example
+    template: "EXAMPLE %1"
+    numbering: example
+    unnumbered_when_single: true
+    provenance: prescribed
+  # DIR 2 24.3: a single note in a subdivision is unnumbered
+  - element: note
+    template: "NOTE %1"
+    numbering: note
+    unnumbered_when_single: true
+    provenance: prescribed
+  # DIR 2 16.5.9: always numbered, even a single note
+  - element: note_to_entry
+    template: "Note %1 to entry"
+    numbering: note_to_entry
+    provenance: prescribed
+  # DIR 2 29.5.3: figure and table keys
+  - element: key
+    template: "Key"
+    provenance: prescribed
+  # DIR 2 18.4: warning notices, e.g. "WARNING — The use of this document…"
+  - element: warning
+    template: "WARNING"
+    title_separator: " — "
+    provenance: prescribed
+xrefs:
+  # DIR 2 22.4: "in accordance with Clause 4"; subclauses bare, e.g. 4.1.1
+  - target: chapter
+    template: "Clause %1"
+    provenance: prescribed
+  - target: clause
+    template: "%1"
+    provenance: prescribed
+  # DIR 2 20.5: "Annex B provides further information…"
+  - target: annex
+    template: "Annex %1"
+    provenance: prescribed
+  - target: figure
+    template: "Figure %1"
+    provenance: prescribed
+  - target: table
+    template: "Table %1"
+    provenance: prescribed
+  # DIR 2 27.4: "see 10.1, Formula (3)"
+  - target: formula
+    template: "Formula (%1)"
+    provenance: prescribed
+  # DIR 2 24.4: "an explanation is provided in 7.1, Note 2" — the reference
+  # form is title case, unlike the all-caps label
+  - target: note
+    template: "Note %1"
+    provenance: prescribed
+  - target: note_to_entry
+    template: "Note %1 to entry"
+    provenance: prescribed
+  # DIR 2 25.4: "see 6.6.3, Example 5" — title case, unlike the all-caps
+  # label
+  - target: example
+    template: "Example %1"
+    provenance: prescribed
+  # DIR 2 10.6: references shall not be made to page numbers
+  - target: page
+    allowed: false
+    informal_prefix: "see"
+    normative_prefix: "shall comply with"
+    provenance: prescribed
+placement:
+  - element: table_title
+    position: above
+  - element: figure_title
+    position: below
+  - element: unit_statement
+    position: inside_top_right
+  - element: note_in_figure
+    position: above
+    order: 1
+  - element: footnote_in_figure
+    position: above
+    order: 2
+  - element: note_in_table
+    position: inside_bottom
+    order: 1
+  - element: footnote_in_table
+    position: inside_bottom
+    order: 2
