@@ -22,6 +22,7 @@ module Metanorma
         attribute :obligation, :string
         attribute :inline_header, :boolean
         attribute :unnumbered, :boolean
+        attribute :untitled, :boolean
         attribute :toc, :string
         attribute :class_attr, :string
         attribute :title,

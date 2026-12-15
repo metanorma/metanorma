@@ -4,6 +4,39 @@ require_relative "../spec_helper"
 
 RSpec.describe "StandardDocument section models" do
   describe Metanorma::Standoc::Document::Sections::ClauseSection do
+    it "preserves an explicitly untitled clause" do
+      clause = described_class.from_xml('<clause untitled="true"><p>Text</p></clause>')
+
+      expect(clause.untitled).to be(true)
+      expect(clause.to_xml).to include('untitled="true"')
+    end
+
+    it "preserves an explicitly false untitled attribute" do
+      clause = described_class.from_xml('<clause untitled="false"><title>Title</title></clause>')
+
+      expect(clause.untitled).to be(false)
+      expect(clause.to_xml).to include('untitled="false"')
+    end
+
+    it "leaves an absent untitled attribute unset" do
+      clause = described_class.from_xml("<clause><title>Title</title></clause>")
+
+      expect(clause.untitled).to be_nil
+      expect(clause.to_xml).not_to include("untitled=")
+    end
+
+    it "preserves untitled when a subclass reapplies the shared XML mappings" do
+      model = Class.new(described_class) do
+        xml do
+          element "clause"
+          Metanorma::Standoc::Document::SectionXmlMapping.apply_clause_attributes(self)
+          Metanorma::Standoc::Document::SectionXmlMapping.apply_clause_elements(self)
+        end
+      end
+
+      expect(model.from_xml('<clause untitled="true"/>').untitled).to be(true)
+    end
+
     it "parses a clause with blocks" do
       xml = <<~XML
         <clause id="_c1" type="scope" obligation="normative">
