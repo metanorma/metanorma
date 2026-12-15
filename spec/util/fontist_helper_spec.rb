@@ -508,7 +508,8 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
       saved_level = Fontist.ui.level
       formulas_path = saved_formulas.to_s
       downloads_path = Fontist.downloads_path.to_s
-      Dir.mktmpdir("fontist-routing") do |dir|
+      dir = Dir.mktmpdir("fontist-routing")
+      begin
         ENV["FONTIST_PATH"] = dir
         Fontist.log_level = :info
         reset_fontist_state
@@ -523,6 +524,13 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
           Fontist.formulas_path = saved_formulas
           ENV["FONTIST_PATH"] = saved_path
           reset_fontist_state
+        end
+      ensure
+        begin
+          FileUtils.remove_entry(dir)
+        rescue SystemCallError
+          # Windows can hold a downloaded font file open past the example.
+          nil
         end
       end
     end
