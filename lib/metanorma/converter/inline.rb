@@ -176,6 +176,7 @@ module Metanorma
                  filename: node.attr("filename") || sourceuri,
                  title: node.attr("titleattr"),
                  media: node.attr("media"), altmedia: altmedia,
+                 fonts: node.attr("fonts"),
                  alt: node.alt == node.attr("default-alt") ? nil : node.alt))
       end
 

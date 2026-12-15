@@ -802,6 +802,15 @@ and `default` for the fallback. The presence of an altsource tagged `default` is
       </optional>
       <ref name="MediaAccessibilityAttributes"/>
       <optional>
+        <attribute name="fonts">
+          <a:documentation>Source of fonts for rendering the text of an SVG image: `document` (default) renders the SVG text with the document font stack, `embedded` uses the fonts embedded in the SVG</a:documentation>
+          <choice>
+            <value>document</value>
+            <value>embedded</value>
+          </choice>
+        </attribute>
+      </optional>
+      <optional>
         <attribute name="width">
           <a:documentation>Height of image</a:documentation>
           <ref name="ImageSize"/>
