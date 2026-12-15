@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "asciidoctor"
+require "moxml"
 require "nokogiri"
 
 module Metanorma
@@ -107,7 +108,8 @@ module Metanorma
       # are spliced into the docidentifier (or the raw output if no
       # +<p>+ was produced).
       #
-      # @param xmldoc [Nokogiri::XML::Document, Nokogiri::XML::Node]
+      # @param xmldoc [Nokogiri::XML::Document, Nokogiri::XML::Node,
+      #   Moxml::Document, Moxml::Node]
       #   The document or subtree to scan. **Mutated in place**: every
       #   matched +<docidentifier @boilerplate>+ has its
       #   +@boilerplate+ attribute stripped, and (when its value was
@@ -119,8 +121,9 @@ module Metanorma
       # @param backend [Symbol] see {#boilerplate_snippet_convert}.
       # @param flush_caches [Boolean] see {#boilerplate_snippet_convert}.
       # @param localdir [String, nil] see {#boilerplate_snippet_convert}.
-      # @return [Nokogiri::XML::Document, Nokogiri::XML::Node] The
-      #   input +xmldoc+, mutated in place.
+      # @return [Nokogiri::XML::Document, Nokogiri::XML::Node,
+      #   Moxml::Document, Moxml::Node]
+      #   The input +xmldoc+, mutated in place.
       # @see .docidentifier_templates?
       def docidentifier_boilerplate_isodoc(xmldoc, isodoc, lang:, script:,
                                            backend:, flush_caches: false,
@@ -134,7 +137,7 @@ module Metanorma
             lang: lang, script: script, backend: backend,
             flush_caches: flush_caches, localdir: localdir,
           )
-          p_node = Nokogiri::XML(id).at("//p")
+          p_node = snippet_paragraph(id)
           new_children = p_node ? p_node.children.to_xml : id
           # If the rendered template is blank (e.g. a Liquid template
           # that gates on a missing docnumeric), drop the
@@ -161,7 +164,8 @@ module Metanorma
       # depending on a return-value side channel from the mutating
       # substitution method.
       #
-      # @param xmldoc [Nokogiri::XML::Document, Nokogiri::XML::Node]
+      # @param xmldoc [Nokogiri::XML::Document, Nokogiri::XML::Node,
+      #   Moxml::Document, Moxml::Node]
       # @return [Boolean]
       def docidentifier_templates?(xmldoc)
         xmldoc.xpath("//docidentifier[@boilerplate = 'true']").any?
@@ -171,7 +175,13 @@ module Metanorma
       # the metanorma stack and run an isolated Asciidoctor convert
       # against the given backend. Returns the +//sections+ subtree as
       # a Nokogiri node so callers can splice its children into a
-      # surrounding document.
+      # surrounding document. It stays a Nokogiri node: gem-external
+      # callers (metanorma-standoc's converter/cleanup and flavor
+      # overrides) consume it as +Nokogiri::XML::Node+, and
+      # +converter/utils.rb+ gates footnote renumbering on
+      # +is_a?(Nokogiri::XML::Node)+; migrating the return type is a
+      # public API change deferred to the converter-stack boundary
+      # (metanorma#1559).
       #
       # If +text+ is already valid XML (root element parses), it is
       # returned verbatim — this lets callers stash pre-converted XML
@@ -186,7 +196,7 @@ module Metanorma
       # @return [Nokogiri::XML::Node, String] +//sections+ subtree
       #   for converted Asciidoc; original +text+ if input was XML.
       def adoc2xml(text, flavour, flush_caches: false, localdir: nil)
-        Nokogiri::XML(text).root and return text
+        xml_root(text) and return text
         f = flush_caches ? ":flush-caches:\n" : ""
         doc = <<~ADOC
           = X
@@ -266,6 +276,25 @@ module Metanorma
         end
         options
       end
+
+      # First +<p>+ in the serialised snippet +id+, or nil when +id+ is
+      # not parseable XML. The snippet is serialised children of
+      # +<sections>+ and may carry several top-level elements, so wrap
+      # it in a synthetic root to parse it as a document.
+      def snippet_paragraph(id)
+        Moxml.new.parse("<snippet>#{id}</snippet>").at("//p")
+      rescue Moxml::ParseError
+        nil
+      end
+
+      # Root element of +text+ when it parses as XML, else nil.
+      def xml_root(text)
+        Moxml.new.parse(text).root
+      rescue Moxml::ParseError
+        nil
+      end
+
+      private :snippet_paragraph, :xml_root
 
       # Make every method callable as both
       # +Metanorma::Core::Boilerplate.method+ (for the metanorma
