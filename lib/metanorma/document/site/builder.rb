@@ -89,7 +89,7 @@ module Metanorma
           @directories = directories
           @title = title
           @flavor_options = flavor ? { flavor: flavor } : {}
-          @graph = Graph.new(collection, documents: documents)
+          @graph = Graph.new(collection, documents: documents, hash_content: false)
           @resolver = resolver&.tap { |given| given.enter(@graph) } ||
             LinkResolver.new(@graph, members: files, files: @collection_files)
           @addresses = @resolver.addresses
@@ -99,6 +99,7 @@ module Metanorma
           @order = ReadingOrder.new(@graph)
           @placed = {}.compare_by_identity
           @page_ids = {}
+          @numbering_cache = {}.compare_by_identity
         end
 
         def build(out_dir)
@@ -138,9 +139,24 @@ module Metanorma
           renderer.generate_full_document(document, **@flavor_options)
         end
 
+        # The printed numbers belong to the document, not to the page, so
+        # one labeller per document serves all of its pages.
+        module SharedNumbering
+          attr_writer :numbering_cache
+
+          private
+
+          def flavor_numbering
+            @numbering_cache.fetch(@document) { @numbering_cache[@document] = super }
+          end
+        end
+
         def new_renderer(document)
           renderer = Html::Generator.renderer_for(document, **@flavor_options).new
           renderer.extend(Html::SitePage)
+          renderer.extend(SharedNumbering)
+          renderer.numbering_cache = @numbering_cache
+          renderer
         end
 
         # Copies the carried folders and every file a page links to; returns

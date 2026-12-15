@@ -26,7 +26,10 @@ module Metanorma
         # depth-first source order, each with a section or document parent.
         attr_reader :roots, :nodes
 
-        def initialize(collection, documents:)
+        # hash_content: false leaves every node's content_hash nil. The hash
+        # walks a section's whole subtree, which a site build never needs.
+        def initialize(collection, documents:, hash_content: true)
+          @hash_content = hash_content
           @roots = []
           @nodes = []
           @anchors = Hash.new(0)
@@ -73,7 +76,7 @@ module Metanorma
           Node.new(document_key: key, kind: kind, model: model,
                    source_id: source_id, parent: parent, children: [],
                    anchor: anchor(key, source_id, parent),
-                   content_hash: ModelTree.content_hash(model),
+                   content_hash: @hash_content ? ModelTree.content_hash(model) : nil,
                    outgoing_links: outgoing_links(model).uniq)
         end
 

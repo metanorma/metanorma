@@ -34,6 +34,14 @@ RSpec.describe Metanorma::Document::Site::Graph do
                                                :clause, :annex, :references)
   end
 
+  it "skips the content hashes when asked not to hash content" do
+    allow(Metanorma::Document::Site::ModelTree).to receive(:content_hash).and_call_original
+    built = described_class.new(collection, documents: documents, hash_content: false)
+    expect(Metanorma::Document::Site::ModelTree).not_to have_received(:content_hash)
+    expect(built.nodes.map(&:content_hash)).to all(be_nil)
+    expect(built.nodes.map(&:anchor)).to eq(graph.nodes.map(&:anchor))
+  end
+
   it "exposes a unique anchor, hash, parent, children and links for every section" do
     anchors = (graph.roots + graph.nodes).map(&:anchor)
     expect(anchors.uniq).to eq(anchors)
