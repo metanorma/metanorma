@@ -409,6 +409,84 @@ RSpec.describe IsoDoc::I18n do
                           "and")).to eq "a<enum-comma>、</enum-comma>b<enum-comma>、</enum-comma>c<conn>與</conn>d"
   end
 
+  def expect_catalog_join(lang, script, items, conn, expected)
+    c = described_class.new(lang, script)
+    expect(c.boolean_conj(items, conn)).to eq expected
+  end
+
+  def expect_no_rhoella_join(lang, script, items, conn)
+    c = described_class.new(lang, script)
+    expect(c.rhoella_boolean_conj(items, conn)).to be_nil
+  end
+
+  def catalog_joins
+    {
+      ["ja", "Jpan", %w(a b c), "and"] =>
+        "a<enum-comma>，</enum-comma>b<enum-comma>，</enum-comma>c",
+      ["zh", "Hans", %w(a b c), "and"] =>
+        "a<enum-comma>、</enum-comma>b" \
+        "<enum-comma>、</enum-comma><conn>和</conn>c",
+      ["fr", "Latn", %w(a b c), "and"] =>
+        "a<enum-comma>,</enum-comma> b" \
+        "<enum-comma>,</enum-comma> <conn>et</conn> c",
+      ["de", "Latn", %w(a b c), "and"] =>
+        "a<enum-comma>,</enum-comma> b" \
+        "<enum-comma>,</enum-comma> <conn>und</conn> c",
+      ["es", "Latn", %w(a b), "and"] => "a <conn>y<//conn> b",
+      ["ru", "Cyrl", %w(a b c), "and"] =>
+        "a<enum-comma>,</enum-comma> b" \
+        "<enum-comma>,</enum-comma> <conn>и</conn> c",
+    }
+  end
+
+  it "serves the English join from Rhoella::Cldr.list" do
+    c = described_class.new("en", "Latn")
+    expect(c.rhoella_boolean_conj(%w(a b c), "and")).to eq(
+      "a<enum-comma>,</enum-comma> b" \
+      "<enum-comma>,</enum-comma> <conn>and</conn> c",
+    )
+  end
+
+  it "uses the rhoella join where the catalog agrees" do
+    c = described_class.new("en", "Latn")
+    expect(c.boolean_conj(%w(a b c), "and"))
+      .to eq c.rhoella_boolean_conj(%w(a b c), "and")
+  end
+
+  it "confirms the CLDR list pattern drives the join" do
+    expect(Rhoella::Cldr.list(%w(a b c), locale: "en", conj: "and"))
+      .to eq "a, b, and c"
+  end
+
+  it "serves the English or-join from Rhoella::Cldr.list" do
+    c = described_class.new("en", "Latn")
+    expect(c.rhoella_boolean_conj(%w(a b), "or"))
+      .to eq "a <conn>or</conn> b"
+  end
+
+  it "serves the English enumeration comma from Rhoella::Cldr.list" do
+    expect(described_class.new("en", "Latn").rhoella_enum_comma)
+      .to eq "<enum-comma>,</enum-comma> "
+  end
+
+  it "keeps the catalog join bytes where Rhoella::Cldr.list diverges" do
+    catalog_joins.each do |(lang, script, items, conn), expected|
+      expect_catalog_join(lang, script, items, conn, expected)
+    end
+    expect_no_rhoella_join("ja", "Jpan", %w(a b c), "and")
+    expect_no_rhoella_join("fr", "Latn", %w(a b c), "and")
+  end
+
+  it "keeps the Japanese enumeration comma on the catalog mark" do
+    ja = described_class.new("ja", "Jpan")
+    expect(ja.rhoella_enum_comma).to be_nil
+  end
+
+  it "uses the catalog enumeration comma mark where rhoella diverges" do
+    expect(described_class.new("ja", "Jpan").enum_comma)
+      .to eq "<enum-comma>，</enum-comma>"
+  end
+
   it "does German ordinals" do
     c = IsoDoc::I18n.new("de", "Latn", i18nyaml: "spec/isodoc_i18n/assets/de.yaml")
     term = c.inflection[c.edition]["grammar"]
