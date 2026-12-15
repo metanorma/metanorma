@@ -12,7 +12,12 @@ module Metanorma
     # exactly as in the single-page output.
     module SitePage
       # Page = what the builder knows about the page being rendered.
-      Page = Struct.new(:node, :graph, :resolver, :order, :home_href, keyword_init: true)
+      Page = Struct.new(:node, :graph, :resolver, :order, :home_href, :nav_cache, keyword_init: true)
+
+      # What the navigation of every page of one document tree shares: the
+      # pages in reading order, each one's place in it, title and depth. None
+      # of it depends on the page being rendered, so it is worked out once.
+      Outline = Struct.new(:root, :pages, :positions, :titles, :depths, keyword_init: true)
 
       attr_accessor :site_page
 
@@ -96,21 +101,48 @@ module Metanorma
 
       def site_nav(page)
         node = page.node
-        root = node
-        root = root.parent until root.parent.nil?
+        outline = nav_outline(page)
+        root = outline.root
+        order = outline.pages
         addresses = page.resolver.addresses
-        link = ->(n) { { "href" => addresses.relative(node, n), "title" => page_title(n) } }
-        order = depth_first(root)
-        at = order.index { |n| n.equal?(node) }
+        link = ->(n) { { "href" => addresses.relative(node, n), "title" => outline.titles[n] } }
+        at = outline.positions[node]
         render_liquid("_site_nav.html.liquid", {
                         "home_href" => relative_to_root(node),
                         "document_href" => addresses.relative(node, root),
-                        "document_title" => page_title(root),
+                        "document_title" => outline.titles[root],
                         "parent" => node.parent && link.call(node.parent),
                         "prev" => at.positive? ? link.call(order[at - 1]) : nil,
                         "next" => order[at + 1] ? link.call(order[at + 1]) : nil,
-                        "tree" => tree_items(order, node, link),
+                        "tree" => order.map { |n| link.call(n).merge("depth" => outline.depths[n], "current" => n.equal?(node)) },
                       })
+      end
+
+      # The outline of the tree the page belongs to, kept for the pages that
+      # follow it when the builder supplies a cache.
+      def nav_outline(page)
+        root = page.node
+        root = root.parent until root.parent.nil?
+        cache = page.nav_cache || {}.compare_by_identity
+        cache[root] ||= build_outline(root)
+      end
+
+      def build_outline(root)
+        pages = depth_first(root)
+        outline = Outline.new(root: root, pages: pages, positions: {}.compare_by_identity,
+                              titles: {}.compare_by_identity, depths: {}.compare_by_identity)
+        pages.each_with_index do |n, i|
+          outline.positions[n] = i
+          outline.titles[n] = page_title(n)
+          outline.depths[n] = depth_of(n)
+        end
+        outline
+      end
+
+      def depth_of(node)
+        depth = 0
+        depth += 1 while (node = node.parent)
+        depth
       end
 
       def reading_order(nodes)
@@ -125,15 +157,6 @@ module Metanorma
       def relative_to_root(node)
         addresses = site_page.resolver.addresses
         addresses.url_between(addresses.file(node), "index.html")
-      end
-
-      def tree_items(order, node, link)
-        order.map do |n|
-          depth = 0
-          up = n
-          (depth += 1 and up = up.parent) while up.parent
-          link.call(n).merge("depth" => depth, "current" => n.equal?(node))
-        end
       end
     end
   end

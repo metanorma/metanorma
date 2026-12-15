@@ -44,6 +44,13 @@ RSpec.describe Metanorma::Document::Site::Builder do
     expect(Metanorma::Html::Labeller).to have_received(:new).at_most(2).times
   end
 
+  it "works out the navigation of each document once, not once per page" do
+    allow(Metanorma::Html::SitePage::Outline).to receive(:new).and_call_original
+    report
+    expect(pages.size).to be > 2
+    expect(Metanorma::Html::SitePage::Outline).to have_received(:new).at_most(2).times
+  end
+
   it "builds one page per section and per document, plus an index of documents" do
     report
     expect(pages).to include("index.html", "lantern-frame/index.html",

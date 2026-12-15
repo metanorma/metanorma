@@ -100,6 +100,7 @@ module Metanorma
           @placed = {}.compare_by_identity
           @page_ids = {}
           @numbering_cache = {}.compare_by_identity
+          @nav_cache = {}.compare_by_identity
         end
 
         def build(out_dir)
@@ -133,7 +134,7 @@ module Metanorma
           document = @documents.fetch(node.document_key)
           renderer = new_renderer(document)
           renderer.site_page = Html::SitePage::Page.new(
-            node: node, graph: @graph, resolver: @resolver, order: @order,
+            node: node, graph: @graph, resolver: @resolver, order: @order, nav_cache: @nav_cache,
           )
           renderer.link_resolver = @resolver.page_links(node)
           renderer.generate_full_document(document, **@flavor_options)
