@@ -3,6 +3,12 @@
 require_relative "../spec_helper"
 
 RSpec.describe "StandardDocument section models" do
+  it "keeps consumer-only ISO and GB integration specs out of standoc" do
+    pattern = File.expand_path("../../integration/metanorma/{iso,gb}/**/*_spec.rb", __dir__)
+
+    expect(Dir.glob(pattern)).to be_empty
+  end
+
   describe Metanorma::Standoc::Document::Sections::ClauseSection do
     it "preserves an explicitly untitled clause" do
       clause = described_class.from_xml('<clause untitled="true"><p>Text</p></clause>')
