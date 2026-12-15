@@ -181,6 +181,7 @@ module Metanorma
         mapping.map_attribute "obligation",    to: :obligation
         mapping.map_attribute "inline-header", to: :inline_header
         mapping.map_attribute "unnumbered",    to: :unnumbered
+        mapping.map_attribute "untitled",      to: :untitled
         mapping.map_attribute "toc",           to: :toc
         mapping.map_attribute "class",         to: :class_attr
         mapping.map_attribute "semx-id",       to: :semx_id
