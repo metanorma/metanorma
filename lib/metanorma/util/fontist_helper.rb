@@ -380,14 +380,182 @@ module Metanorma
         def weighted_styles(family, styles, weights)
           cuts = located_cuts(styles) || Fontist::Font.weights_for(family)
           by_style = weights_by_style(cuts)
+          variable_paths = variable_font_paths(family)
           if by_style.values.flatten.empty?
-            return unweighed_styles(family, styles, weights)
+            instances = instantiated_styles(weights, variable_paths)
+            return instances || unweighed_styles(family, styles, weights)
           end
 
           weights.each_with_object({}) do |weight, kept|
-            kept.merge!(cuts_at(styles, by_style,
-                                nearest_weight(family, weight, cuts)))
+            kept.merge!(styles_at_weight(family, weight, styles, by_style,
+                                         cuts, variable_paths))
           end
+        end
+
+        # The cuts serving one declared weight: the located static cuts at
+        # that weight; failing that, the weight instanced from the family's
+        # installed variable font when one can reach it; failing that, the
+        # nearest cut by the CSS rule.
+        def styles_at_weight(family, weight, styles, by_style, cuts,
+                             variable_paths)
+          if by_style.values.flatten.include?(weight)
+            static = static_styles(cuts_at(styles, by_style, weight),
+                                   variable_paths)
+            return static unless static.empty?
+          end
+
+          instances = instantiated_styles([weight], variable_paths)
+          instances ||
+            cuts_at(styles, by_style,
+                    nearest_weight(family, weight, cuts))
+        end
+
+        # A variable font is not a cut a renderer can use: an entry that
+        # resolves only to the variable file is dropped from the static
+        # selection, so the weight is instanced instead.
+        def static_styles(styles, variable_paths)
+          return styles if variable_paths.empty?
+
+          styles.reject do |_, entry|
+            paths = Array(entry["paths"]).map(&:to_s)
+            !paths.empty? && paths.all? { |path| variable_paths.include?(path) }
+          end
+        end
+
+        # A family whose installed source is a variable font materializes a
+        # declared weight through fontist's instance operation — the engine
+        # behind `fontist install --instance` — and the instanced file,
+        # named for its weight's instance, joins the manifest at that weight.
+        # A weight the variable file cannot reach (outside its axis range)
+        # stays uninstanced and falls through to the nearest-weight rule.
+        def instantiated_styles(weights, sources)
+          return nil if sources.empty? || !font_instancing_supported?
+
+          styles = weights.each_with_object({}) do |weight, kept|
+            sources.each do |source|
+              entry = instance_at_weight(source, weight)
+              merge_instance(kept, entry) if entry
+            end
+          end
+          styles.empty? ? nil : styles
+        end
+
+        def merge_instance(styles, entry)
+          entry.each do |label, value|
+            if styles[label]
+              styles[label] = styles[label].merge(
+                "paths" => Array(styles[label]["paths"]) |
+                  Array(value["paths"]),
+              )
+            else
+              styles[label] = value
+            end
+          end
+        end
+
+        def instance_at_weight(source, weight)
+          coordinates = { "wght" => weight }
+          instance = File.join(
+            File.dirname(source),
+            Fontist::FontOperations::Instance.file_name(File.basename(source),
+                                                        coordinates),
+          )
+          unless File.exist?(instance) && File.size(instance).positive?
+            Fontist::FontOperations::Instance.call(source, instance,
+                                                   coordinates: coordinates)
+          end
+          instance_entry(instance, weight)
+        rescue StandardError => e
+          Util.log("[fontist] '#{File.basename(source)}' could not be " \
+                   "instanced at weight #{weight} (#{cause_of(e)})", :debug)
+          nil
+        end
+
+        # The instanced file names itself after the named instance it
+        # materialized ("Source Sans 3 Medium" / "Medium"), as the locate
+        # leg labels the static cuts of the same family.
+        def instance_entry(path, weight)
+          label, full_name = instance_names(path, weight)
+          { label => { "full_name" => full_name, "weight" => weight,
+                       "paths" => [path] } }
+        end
+
+        def instance_names(path, weight)
+          file = Fontist::FontFile.from_path(path)
+          family = attribute_string(file, :family)
+          subfamily = attribute_string(file, :subfamily)
+          preferred_family = attribute_string(file, :preferred_family_name)
+          preferred_sub = attribute_string(file, :preferred_subfamily_name)
+          full_name = attribute_string(file, :full_name)
+          folded = !preferred_family.empty? &&
+            !preferred_family.casecmp?(family)
+          label = if folded && !preferred_sub.empty?
+                    preferred_sub
+                  else
+                    [subfamily, preferred_sub].find { |s| !s.empty? } ||
+                      weight.to_s
+                  end
+          full_name = "#{family} #{label}".strip if full_name.empty?
+          [label, full_name]
+        rescue StandardError
+          label = weight.to_s
+          [label, label]
+        end
+
+        def attribute_string(object, name)
+          return "" unless object.respond_to?(name)
+
+          object.public_send(name).to_s
+        end
+
+        # The installed variable font files of a family, from fontist's
+        # index (named instances are indexed individually, fontist#532).
+        def variable_font_paths(family)
+          return [] unless defined?(Fontist::SystemFont)
+
+          variable_font_entries(family).filter_map do |entry|
+            next unless variable_font_entry?(entry)
+            next unless entry.respond_to?(:path) && entry.path
+
+            entry.path.to_s
+          end.uniq
+        end
+
+        def variable_font_entries(family)
+          system_font = Fontist::SystemFont
+          entries = []
+          if system_font.respond_to?(:find_styles)
+            entries.concat(Array(system_font.find_styles(family)))
+          end
+          if system_font.respond_to?(:typographic_family_cuts)
+            entries.concat(Array(system_font.typographic_family_cuts(family)))
+          end
+          if system_font.respond_to?(:sibling_family_cuts)
+            entries.concat(Array(system_font.sibling_family_cuts(family)))
+          end
+          entries
+        rescue StandardError
+          []
+        end
+
+        def variable_font_entry?(entry)
+          return entry.variable_font if entry.respond_to?(:variable_font)
+          return false unless defined?(Fontist::FontFile) &&
+            Fontist::FontFile.respond_to?(:from_path) && entry.respond_to?(:path)
+
+          Fontist::FontFile.from_path(entry.path).variable
+        rescue StandardError
+          false
+        end
+
+        # Fontist's instance operation (fontist#530) is the named-instance
+        # selection behind `fontist install --instance`; older fontist has
+        # no such operation, and the nearest-weight resolution stands alone.
+        def font_instancing_supported?
+          defined?(Fontist::FontOperations::Instance) &&
+            Fontist::FontOperations::Instance.respond_to?(:call) &&
+            Fontist::FontOperations::Instance.respond_to?(:file_name) &&
+            defined?(Fontist::FontFile)
         end
 
         # The installed cuts of one family, weighed as the locate leg
