@@ -667,6 +667,19 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     let(:marked) { "#{header}\n[%untitled]\n== Discarded heading\n\nPara\n" }
     let(:unmarked) { "#{header}\n== {blank}\n\nPara\n" }
+    let(:marked_annex) do
+      <<~INPUT
+        #{header}
+        == Main clause
+
+        Para
+
+        [appendix%untitled]
+        == Discarded heading
+
+        Para
+      INPUT
+    end
 
     it "accepts an unmarked titleless clause in the schema" do
       expect { Asciidoctor.convert(unmarked, *OPTIONS) }
@@ -698,6 +711,15 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     it "accepts a marked titleless clause in the schema" do
       expect { Asciidoctor.convert(marked, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
+    end
+
+    it "accepts a marked titleless annex in the schema" do
+      xml = nil
+      expect { xml = Asciidoctor.convert(marked_annex, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+      doc = Nokogiri::XML(xml).remove_namespaces!
+      expect(doc.at_xpath("//annex[@untitled='true'][not(title)]"))
+        .not_to be_nil
     end
   end
 
