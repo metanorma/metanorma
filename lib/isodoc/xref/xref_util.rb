@@ -141,6 +141,7 @@ module IsoDoc
 
       def stripsemx(elem)
         elem.nil? and return elem
+        fragment_verbatim_text?(elem) and return text_node_xml(elem)
         xml = Nokogiri::XML::DocumentFragment.parse(elem)
         xml.traverse do |x|
           x.name == "semx" ||

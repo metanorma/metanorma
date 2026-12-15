@@ -32,6 +32,46 @@ module IsoDoc
         Metanorma::Utils::noko_html(&)
       end
 
+      # Character data an XML fragment parse returns as one text node
+      # holding it unchanged. "<" and "&" begin markup and entity
+      # references (a stray "&" is dropped), a carriage return becomes a
+      # line feed, "]]>" is not character data, and the C0 controls other
+      # than tab and line feed -- with U+FFFE and U+FFFF -- are dropped.
+      FRAGMENT_PARSED_AWAY =
+        /[<&\r]|\]\]>|[\x00-\x08\x0B\x0C\x0E-\x1F\u{FFFE}\u{FFFF}]/
+
+      # Calls a reused Moxml context serves before it is retired and a
+      # fresh one minted. A Moxml context can retain every wrapper minted
+      # against it for its lifetime (strong table on some rubies), so it
+      # is refreshed like the noko template (metanorma/metanorma#748).
+      TEXT_NODE_XML_CALLS = 256
+
+      # Is +text+ character data that an XML fragment parse returns as one
+      # text node holding +text+ unchanged? Only such text can skip the
+      # parser: anything else comes out of it different from what went in.
+      def fragment_verbatim_text?(text)
+        text.is_a?(String) && text.encoding == Encoding::UTF_8 &&
+          text.valid_encoding? && !text.match?(FRAGMENT_PARSED_AWAY)
+      end
+
+      # +text+ serialised as the one text node a fragment parse of it
+      # would hold, without a parse (metanorma/metanorma#1542: these
+      # fragments are built per label and per document identifier). The
+      # node is minted through Moxml and serialised with the options the
+      # parser path used, so the bytes are identical. A document/context
+      # retains the nodes built against it (metanorma/metanorma#748), so
+      # the document is per call, the context is renewed periodically,
+      # and the nodes are dropped the moment they are serialised.
+      def text_node_xml(text)
+        calls = @text_node_xml_calls = @text_node_xml_calls.to_i + 1
+        if @text_node_xml_context.nil? || calls > TEXT_NODE_XML_CALLS
+          @text_node_xml_context = Moxml.new
+          @text_node_xml_calls = 1
+        end
+        @text_node_xml_context.create_document.create_text(text)
+          .to_xml(encoding: "UTF-8", indent: 0)
+      end
+
       # Entity-decode attribute values. Values without "&" cannot carry an
       # entity, so they are returned as they are: this runs once per table
       # cell and paragraph, and the decoder plus a new Hash per call were a
