@@ -361,6 +361,11 @@ reqt, attach to the definition that governs (metanorma-model-iso#160)</a:documen
           <a:documentation>Table rows constituting the table header</a:documentation>
         </ref>
       </optional>
+      <zeroOrMore>
+        <ref name="table-note">
+          <a:documentation>Notes specific to this block, including a units note placed above the table body</a:documentation>
+        </ref>
+      </zeroOrMore>
       <ref name="tbody">
         <a:documentation>Table rows constituting the table body</a:documentation>
       </ref>
@@ -942,15 +947,6 @@ titlecase, or lowercase</a:documentation>
     <optional>
       <ref name="DisplayDirective"/>
     </optional>
-  </define>
-  <!-- Table notes may also precede the table body: the units note is the
-       table's top row and is emitted directly after the table caption. -->
-  <define name="TableBody" combine="interleave">
-    <zeroOrMore>
-      <ref name="table-note">
-        <a:documentation>Notes specific to this block, including a units note placed above the table body</a:documentation>
-      </ref>
-    </zeroOrMore>
   </define>
   <define name="TableAttributes" combine="interleave">
     <optional>
