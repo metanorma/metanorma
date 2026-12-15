@@ -1,6 +1,7 @@
 require "isodoc"
 require "htmlentities"
 require "mime/types"
+require "moxml"
 require_relative "fileprocess"
 require "metanorma-core"
 require_relative "../filelookup/filelookup"
@@ -64,7 +65,8 @@ module Metanorma
       # collection metadata
       def initialize(collection, folder, options = {}) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
         check_options options
-        @xml = Nokogiri::XML collection.to_xml # @xml is the collection manifest
+        @xml = Moxml.parse(collection.to_xml, adapter: :nokogiri,
+                                               strict: false).native # @xml is the collection manifest
         @lang = Array(collection.bibdata.language).first || "en"
         @script = Array(collection.bibdata.script).first || "Latn"
         @locale = @xml.at("//xmlns:bibdata/xmlns:locale")&.text
@@ -324,7 +326,7 @@ module Metanorma
 
       def extract_added_fonts(pres)
         File.exist?(pres) or return
-        xml = Nokogiri::XML(File.read(pres, encoding: "UTF-8"), &:huge)
+        xml = Moxml.parse(File.read(pres, encoding: "UTF-8"))
         x = xml.xpath("//*[local-name() = 'presentation-metadata']/" \
                       "*[local-name() = 'fonts']")
         x.empty? and return

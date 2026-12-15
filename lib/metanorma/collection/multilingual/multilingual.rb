@@ -1,13 +1,14 @@
+require "moxml"
+
 module Metanorma
   class Collection
     class Multilingual
       def to_xml(node)
-        node&.to_xml(encoding: "UTF-8", indent: 0,
-                     save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        node&.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
       end
 
       def xmldoc(node)
-        ret = Nokogiri::XML::Document.new
+        ret = node.context.create_document
         ret.root = node.dup
         ret
       end
@@ -622,33 +623,34 @@ module Metanorma
       end
 
       def to_bilingual(input)
-        presxml = Nokogiri::XML(input)
+        ctx = Moxml.new(:leptris)
+        presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))
         doc_first_step1 =
-          Nokogiri::XSLT(flatxml_step1("first", @align_cross_elements))
-            .transform(doc_first_input)
-        doc_first = Nokogiri::XSLT(flatxml_step2).transform(doc_first_step1)
+          ctx.xslt(flatxml_step1("first", @align_cross_elements))
+            .apply_to(doc_first_input)
+        doc_first = ctx.xslt(flatxml_step2).apply_to(doc_first_step1)
         docs_slave_input = presxml.xpath("//xmlns:doc-container[position() > 1]")
           .map do |x|
           xmldoc(x)
         end
         docs_slave_step1 = docs_slave_input.map do |x|
-          Nokogiri::XSLT(flatxml_step1("slave",
-                                       @align_cross_elements)).transform(x)
+          ctx.xslt(flatxml_step1("slave",
+                                 @align_cross_elements)).apply_to(x)
         end
         docs_slave = docs_slave_step1.map do |x|
-          Nokogiri::XSLT(flatxml_step2).transform(x)
+          ctx.xslt(flatxml_step2).apply_to(x)
         end
-        doc = Nokogiri::XML("<root xmlns='http://metanorma.org'/>")
+        doc = ctx.parse("<root xmlns='http://metanorma.org'/>")
         doc.root << doc_first.root
         docs_slave.each { |x| doc.root << x.root }
-        ret = Nokogiri::XSLT(two_column).transform(doc)
+        ret = ctx.xslt(two_column).apply_to(doc)
         presxml.at("//xmlns:doc-container[1]").replace(ret.root.children)
         to_xml(presxml)
       end
 
       def to_html(presxml)
-        xml = Nokogiri::XML(File.read(presxml))
+        xml = Moxml.parse(File.read(presxml))
         doc = xml.at("//xmlns:doc-container[1]/*")
         # will need to concatenate preface if present
         out = File.join(@outdir, "collection.bilingual.presentation.xml")

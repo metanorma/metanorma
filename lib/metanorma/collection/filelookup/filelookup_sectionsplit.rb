@@ -1,4 +1,5 @@
 require_relative "../sectionsplit/sectionsplit"
+require "moxml"
 
 module Metanorma
   class Collection
@@ -130,7 +131,8 @@ module Metanorma
         xml_basename = File.basename(file[:url])
         presfile = File.join(File.dirname(@files[key][:ref]), xml_basename)
         newkey = entry_key("#{key.strip} #{file[:title]}")
-        xml = Nokogiri::XML(File.read(presfile), &:huge)
+        xml = Moxml.parse(File.read(presfile), adapter: :nokogiri,
+                                                strict: false).native
         [presfile, newkey, xml]
       end
 
@@ -149,7 +151,7 @@ module Metanorma
                isodoc_presxml: @isodoc_presxml,
                document_suffix: @files[ident][:document_suffix])
         coll = @sectionsplit.sectionsplit.sort_by { |f| f[:order] }
-        xml = Nokogiri::XML(File.read(file, encoding: "UTF-8"), &:huge)
+        xml = Moxml.parse(File.read(file, encoding: "UTF-8"))
         [coll, @sectionsplit
           .collection_manifest(File.basename(file), coll, xml, nil,
                                File.dirname(file))]
