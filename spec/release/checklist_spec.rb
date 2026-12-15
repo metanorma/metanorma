@@ -24,6 +24,19 @@ RSpec.describe "1.19 release checklist" do # rubocop:disable RSpec/DescribeClass
                                  "script/sts_validate")
   end
 
+  it "runs STS validation through leptris, not jing", :aggregate_failures do
+    row = checklist[/^\| STS self-validation.*?(?=^\|===)/m]
+    expect(row).to include("script/sts_validate", "leptris")
+    expect(checklist).not_to match(/\bjing\b/i)
+  end
+
+  it "marks the DOCX round-trip gate as awaiting an owner ruling",
+     :aggregate_failures do
+    row = checklist[/^\| DOCX round-trip.*?(?=^\| STS)/m]
+    expect(row).to include("Owner ruling pending", "metanorma#1569")
+    expect(row).not_to include("Struck")
+  end
+
   it "has no gate row without a command" do
     expect(checklist).not_to include("No command on `main` yet")
   end
@@ -52,19 +65,17 @@ RSpec.describe "1.19 release checklist" do # rubocop:disable RSpec/DescribeClass
         "c2" => /^\| c2$.*?(?=^\| c3)/m,
         "c3" => /^\| c3$.*?(?=^\| Harness)/m,
         "Harness" => /^\| Harness \(metanorma#691\).*?(?=^\| DOCX)/m,
-        "DOCX" => /^\| DOCX round-trip.*?(?=^\| STS)/m,
       }
     end
     let(:reasons) do
       {
         "c2" => /^\* c2: .*metanorma#798/,
         "c3" => /^\* c3: .*metanorma#798/,
-        "DOCX" => /^\* DOCX round-trip \(metanorma#138\): .*1\.20/,
         "Harness" => /^\* Harness \(metanorma#691\): .*release-engineering#4/m,
       }
     end
 
-    it "no longer says the c2, c3, Harness and DOCX rows have no command" do
+    it "no longer says the c2, c3 and Harness rows have no command" do
       rows.each_value do |pattern|
         expect(checklist[pattern]).not_to include("No command on `main` yet")
       end
@@ -72,6 +83,10 @@ RSpec.describe "1.19 release checklist" do # rubocop:disable RSpec/DescribeClass
 
     it "gives a reason for each struck gate" do
       reasons.each_value { |reason| expect(struck).to match(reason) }
+    end
+
+    it "does not list the pending DOCX gate as struck" do
+      expect(struck).not_to include("DOCX")
     end
 
     it "leaves the STS row alone" do
