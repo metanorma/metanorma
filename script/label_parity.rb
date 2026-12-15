@@ -158,7 +158,8 @@ module LabelParity
     root = parse(flavor, xml_path)
     labeller = Metanorma::Html::Labeller.new(
       profile, root: root,
-               sourcecode_figures: Metanorma::Html::LabelProfile.sourcecode_figures?(flavor)
+               sourcecode_figures: Metanorma::Html::LabelProfile.sourcecode_figures?(flavor),
+               figures_in_blocks: Metanorma::Html::LabelProfile.figures_in_blocks?(flavor)
     )
     compare(numbered_elements(root), labeller, samples: samples)
   end

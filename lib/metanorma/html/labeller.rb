@@ -75,6 +75,12 @@ module Metanorma
       # the XML element their class maps (the flavor-free vocabulary of
       # the Metanorma grammar): the harness names no flavor.
       PREFACE_ELEMENTS = %w[preface].freeze
+
+      # Blocks whose figures isodoc leaves unnumbered in the flavors that
+      # call labelled_ancestor (isodoc LABELLED_ANCESTOR_ELEMENTS, less
+      # figure itself).
+      LABELLED_BLOCKS = %w[table note example requirement recommendation
+                           permission].freeze
       SECTION_ELEMENTS = %w[terms].freeze
       TERM_ELEMENTS = %w[term].freeze
 
@@ -146,9 +152,14 @@ module Metanorma
       # @param sourcecode_figures [Boolean] the flavor convention for
       #   source code blocks: isodoc numbers one outside an example as a
       #   figure (FIGURE_NO_CLASS), unless the flavor narrows that (OGC)
+      # @param figures_in_blocks [Boolean] the flavor convention for a
+      #   figure inside a table, note, example or requirement: isodoc
+      #   numbers it, except where the flavor skips it with
+      #   labelled_ancestor (plateau)
       def initialize(profile_path, root:, labels: {},
                      numbered_preface_introduction: false,
-                     sourcecode_figures: true)
+                     sourcecode_figures: true, figures_in_blocks: true)
+        @figures_in_blocks = figures_in_blocks
         @numbered_preface_introduction = numbered_preface_introduction
         @sourcecode_figures = sourcecode_figures
         @anchor_ids = {}
@@ -220,8 +231,12 @@ module Metanorma
         kind, type = classify(element, depth, annex)
         children = within_preface(kind) do
           within_example(type) do
-            children_of(element, kind).map do |child|
-              project(child, **child_params_for(kind, type, depth, annex))
+            within_figure(type) do
+              within_labelled_block(element, type) do
+                children_of(element, kind).map do |child|
+                  project(child, **child_params_for(kind, type, depth, annex))
+                end
+              end
             end
           end
         end
@@ -234,7 +249,9 @@ module Metanorma
         node["number"] = number if number && !UNLABELED_TYPES.include?(type)
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
-        context = context_for(type, annex) || preface_context_for(element, kind)
+        context = context_for(type, annex) ||
+          preface_context_for(element, kind) ||
+          block_context_for(type, kind)
         node["context"] = context if context && labeled_descendants?(node)
         node
       end
@@ -252,6 +269,16 @@ module Metanorma
         end
       end
 
+      # A numbered block (a table, say) whose own notes and examples count
+      # from 1 inside it: isodoc nested_examples numbers them per
+      # container. The profile opts in with a LabelContext named after
+      # the block type ("table").
+      def block_context_for(type, kind)
+        return nil unless kind == :block
+
+        @preface_contexts[type]
+      end
+
       def preface_context_for(element, kind)
         return nil unless kind == :section
 
@@ -266,6 +293,41 @@ module Metanorma
         yield
       ensure
         @in_preface = outer
+      end
+
+      # isodoc numbers a figure inside another figure (for example through
+      # the figure's note) as its subfigure (xref_gen_seq.rb
+      # subfigure_increment), however deeply it is nested.
+      def within_figure(type)
+        outer = @in_figure
+        @in_figure = true if %w[figure subfigure].include?(type)
+        yield
+      ensure
+        @in_figure = outer
+      end
+
+      # The block is told by its class, not its projected type: a table
+      # marked unnumbered projects as an unnumbered section, and the
+      # figures inside it stay unnumbered all the same.
+      def within_labelled_block(element, _type)
+        outer = @in_labelled_block
+        @in_labelled_block = true if labelled_block?(element)
+        yield
+      ensure
+        @in_labelled_block = outer
+      end
+
+      def labelled_block?(element)
+        BLOCK_KINDS.any? do |name, type|
+          next false unless LABELLED_BLOCKS.include?(type)
+
+          klass = self.class.model_class(name)
+          klass && element.is_a?(klass)
+        end
+      end
+
+      def unnumbered_nested_figure?(type)
+        !@figures_in_blocks && @in_labelled_block && %w[figure subfigure].include?(type)
       end
 
       def within_example(type)
@@ -338,11 +400,23 @@ module Metanorma
 
         BLOCK_KINDS.each do |block_name, type|
           klass = self.class.model_class(block_name)
-          return [:block, type] if klass && element.is_a?(klass)
+          next unless klass && element.is_a?(klass)
+
+          return [:other, "other"] if unnumbered_nested_figure?(type)
+
+          return [:block, nested_figure_type(type)]
         end
-        return [:block, "figure"] if sourcecode_figure?(element)
+        if sourcecode_figure?(element)
+          return [:other, "other"] if unnumbered_nested_figure?("figure")
+
+          return [:block, nested_figure_type("figure")]
+        end
 
         [:other, "other"]
+      end
+
+      def nested_figure_type(type)
+        @in_figure && type == "figure" ? "subfigure" : type
       end
 
       def preface?(element)

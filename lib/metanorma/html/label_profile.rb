@@ -36,11 +36,20 @@ module Metanorma
       # blocks take no figure number.
       FIGURE_ONLY_FLAVORS = %w[ogc].freeze
 
+      # Flavors that leave a figure inside a table, note or example
+      # unnumbered (isodoc labelled_ancestor in plateau's xref.rb).
+      UNNUMBERED_BLOCK_FIGURE_FLAVORS = %w[plateau].freeze
+
       module_function
 
       # Whether the flavor numbers a source code block as a figure.
       def sourcecode_figures?(flavor)
         !FIGURE_ONLY_FLAVORS.include?(flavor.to_s)
+      end
+
+      # Whether the flavor numbers a figure inside a table, note or example.
+      def figures_in_blocks?(flavor)
+        !UNNUMBERED_BLOCK_FIGURE_FLAVORS.include?(flavor.to_s)
       end
 
       # Whether the flavor prints kaleidl's numbers.

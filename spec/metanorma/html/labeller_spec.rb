@@ -197,6 +197,43 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbers.(false)).to eq([nil, nil, "1"])
   end
 
+  it "numbers a figure nested in another figure as its subfigure, like isodoc" do
+    blocks = components::AncillaryBlocks
+    inner = blocks::FigureBlock.new(id: "inner")
+    note = components::Blocks::NoteBlock.new(id: "n", figure: [inner])
+    outer = blocks::FigureBlock.new(id: "outer", note: [note])
+    clause = standoc_sections::ClauseSection.new(
+      id: "c1", figures: [outer, blocks::FigureBlock.new(id: "next")],
+    )
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    iso_profile = File.expand_path("../../../data/label_profiles/iso_label_style.lml", __dir__)
+    labeller = described_class.new(iso_profile, root: root)
+
+    expect(%w[outer inner next].map { |id| labeller.number_for_id(id) })
+      .to eq(%w[1 a 2])
+  end
+
+  it "leaves a figure inside a note unnumbered when the flavor skips it (plateau)" do
+    blocks = components::AncillaryBlocks
+    note = components::Blocks::NoteBlock.new(id: "n", figure: [blocks::FigureBlock.new(id: "in_note")])
+    clause = standoc_sections::ClauseSection.new(
+      id: "c1", notes: [note], figures: [blocks::FigureBlock.new(id: "fig")],
+    )
+    root = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    iso_profile = File.expand_path("../../../data/label_profiles/iso_label_style.lml", __dir__)
+    numbers = lambda do |figures_in_blocks|
+      labeller = described_class.new(iso_profile, root: root, figures_in_blocks: figures_in_blocks)
+      %w[in_note fig].map { |id| labeller.number_for_id(id) }
+    end
+
+    expect(numbers.(true)).to eq(%w[2 1])
+    expect(numbers.(false)).to eq([nil, "1"])
+  end
+
   it "scopes a preface section by the profile context named after it" do
     table = ->(id) { components::Tables::TableBlock.new(id: id) }
     summary = standoc_sections::ContentSection.new(id: "es", tables: [table.("es_t")])
