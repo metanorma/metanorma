@@ -72,6 +72,26 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader, ".build gate fields"
     expect(File.read(File.join(out, "one/clauses/1.html"))).to include('href="2.html#b.thing_two_words"')
   end
 
+  def diagram(target)
+    %(<figure id="f_x1"><name>F</name><image src="data:image/svg+xml;base64,PHN2Zy8+" mimetype="image/svg+xml"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><a href="##{target}"><rect/></a></svg></image></figure>)
+  end
+
+  it "prefers an existing exact id over the suffixed id" do
+    member("one", %(<clause id="a_x1"><title>A</title>#{diagram('b.thing')}</clause><clause id="b_x1"><title>B</title><p id="b.thing">Exact.</p><p id="b.thing_x1">Suffixed.</p></clause>))
+    expect(build.missing_links).to be_empty
+    expect(File.read(File.join(out, "one/clauses/1.html"))).to include('href="2.html#b.thing"')
+  end
+
+  it "does not resolve a diagram link to a longer id with the same prefix" do
+    member("one", %(<clause id="a_x1"><title>A</title>#{diagram('x.state')}</clause><clause id="b_x1"><title>B</title><p id="x.state_definition_x1">Definition.</p></clause>))
+    expect(build.missing_links).to eq(["one: x.state"])
+  end
+
+  it "does not infer a suffix shared by only half of a member's ids" do
+    member("one", %(<clause id="a"><title>A</title>#{diagram('b.thing')}</clause><clause id="b"><title>B</title><p id="b.thing_x1">Thing.</p></clause>))
+    expect(build.missing_links).to eq(["one: b.thing"])
+  end
+
   it "checks a link's fragment against the ids of the page as written" do
     member("one", %(<clause id="a"><title>A</title><p id="para">Text.</p></clause>))
     source = described_class.load(Metanorma::Document::CLI::ToSiteOptions.new(input: root, output: out))
