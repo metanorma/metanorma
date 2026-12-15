@@ -21,6 +21,7 @@ module Metanorma
           recommendation: :render_nested_requirement,
           permission: :render_nested_requirement,
           admonition: :render_admonition,
+          fmt_source: :render_section_source,
         }.freeze
 
         SIMPLE_CHILDREN = {

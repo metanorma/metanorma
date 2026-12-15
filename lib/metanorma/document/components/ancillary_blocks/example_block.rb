@@ -53,6 +53,11 @@ module Metanorma
           attribute :table, Metanorma::Document::Components::Tables::TableBlock,
                     collection: true
 
+          # The citation of where the example comes from.
+          attribute :fmt_source,
+                    "Metanorma::Document::Components::Inline::FmtSourceElement",
+                    collection: true
+
           # Figure blocks contributing to example content.
           attribute :figure,
                     Metanorma::Document::Components::AncillaryBlocks::FigureBlock, collection: true
@@ -124,6 +129,7 @@ module Metanorma
             map_element "permission", to: :permission
             map_element "p", to: :paragraphs
             map_element "admonition", to: :admonition
+            map_element "fmt-source", to: :fmt_source
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name
           end
