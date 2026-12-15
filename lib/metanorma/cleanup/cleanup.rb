@@ -205,6 +205,7 @@ module Metanorma
         # pres_metadata_cleanup
         :pres_metadata_cleanup,
         :xref_cleanup,
+        :unresolved_xref_cleanup,
         :svgmap_cleanup, # feeds: img_cleanup
         :review_cleanup,
         :toc_cleanup,

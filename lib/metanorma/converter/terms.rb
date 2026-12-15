@@ -124,11 +124,10 @@ module Metanorma
       end
 
       def termsource_origin_attrs(_node, seen_xref)
-        { case: seen_xref.children[0]["case"],
-          droploc: seen_xref.children[0]["droploc"],
-          bibitemid: seen_xref.children[0]["target"],
-          style: seen_xref.children[0]["style"],
-          format: seen_xref.children[0]["format"], type: "inline" }
+        x = seen_xref.children[0]
+        track_xref_target(x["target"])
+        { case: x["case"], droploc: x["droploc"], bibitemid: x["target"],
+          style: x["style"], format: x["format"], type: "inline" }
       end
 
       def add_term_source(node, xml_t, seen_xref, match)

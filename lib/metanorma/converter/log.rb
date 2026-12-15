@@ -236,6 +236,9 @@ module Metanorma
                       error: "Contributor is missing a role; defaulting to " \
                              "author. Set contributor.role:: explicitly",
                       severity: 1 },
+        STANDOC_75: { category: "Crossreferences",
+                      error: "Unresolved cross-reference target(s): %s",
+                      severity: 1 },
         RELATON_1: { category: "Relaton",
                      error: "(Error from Relaton) %s",
                      severity: 0 },

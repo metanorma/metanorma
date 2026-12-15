@@ -33,6 +33,7 @@ module Metanorma
         text = concatenate_attributes_to_xref_text(node)
         t = node.target.gsub(/^#/, "").gsub(%r{(\.xml|\.adoc)(#.*$)}, "\\2")
         attrs, text = inline_anchor_xref_match(text)
+        attrs["hidden"].nil? and track_xref_target(t)
         attrs.empty? and
           return { target: t, type: "inline", text:, defaultstyle: @xrefstyle }
         inline_anchor_xref_attrs1(attrs, t, text)
