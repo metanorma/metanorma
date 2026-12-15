@@ -165,6 +165,7 @@ module Metanorma
         @anchor_ids = {}
         @zero_id = nil
         profile = Kaleidl.load_profile(profile_path)
+        scope_jis_lists(profile["instances"])
         contexts = Array(profile["instances"]).select do |instance|
           instance["type"] == "LabelContext"
         end
@@ -225,6 +226,45 @@ module Metanorma
 
       attr_reader :labels_by_id
 
+      # JIS list references count from 1 in each subclause. The JIS profile
+      # supplies only a clause list labeller, so deeper lists share its counter.
+      def scope_jis_lists(instances)
+        style = instances.find { |i| i["name"] == "JisLabelStyle" } or return
+        scope_jis_terms(instances, style)
+        return if instances.any? { |i| i["name"] == "SubclauseListLabeller" }
+
+        list = instances.find { |i| i["name"] == "ListLabeller" } or return
+        properties = list["properties"].merge(
+          "id" => "subclause_list_labeller", "context" => { "ref" => "SubclauseContext" },
+        )
+        instances << list.merge("name" => "SubclauseListLabeller", "properties" => properties)
+        style["properties"]["labellers"] << "id:subclause_list_labeller"
+      end
+
+      # Terms number as subclauses, but isodoc's list_anchor_names only
+      # restarts lists at section boundaries. Keep the other subclause
+      # bindings (such as notes) on terms without giving them a list counter.
+      def scope_jis_terms(instances, style)
+        context = instances.find { |i| i["name"] == "SubclauseContext" } or return
+        @term_context = "JisTermContext"
+        instances << context.merge("name" => @term_context,
+                                   "properties" => context["properties"].merge("name" => "term"))
+        style["properties"]["contexts"] << { "ref" => @term_context }
+        labellers = instances.select do |instance|
+          instance["type"] == "Labeller" &&
+            instance.dig("properties", "context", "ref") == "SubclauseContext" &&
+            instance.dig("properties", "type") != "list"
+        end
+        labellers.each do |labeller|
+          properties = labeller["properties"].merge(
+            "id" => "term_#{labeller['properties']['id']}",
+            "context" => { "ref" => @term_context },
+          )
+          instances << labeller.merge("name" => "Term#{labeller['name']}", "properties" => properties)
+          style["properties"]["labellers"] << "id:#{properties['id']}"
+        end
+      end
+
       # Projects one model element and its numbered descendants onto the
       # LADL content tree.
       def project(element, depth:, annex:)
@@ -249,7 +289,7 @@ module Metanorma
         node["number"] = number if number && !UNLABELED_TYPES.include?(type)
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
-        context = context_for(type, annex) ||
+        context = context_for(type, annex, element) ||
           preface_context_for(element, kind) ||
           block_context_for(type, kind)
         node["context"] = context if context && labeled_descendants?(node)
@@ -338,7 +378,9 @@ module Metanorma
         @in_example = outer
       end
 
-      def context_for(type, annex)
+      def context_for(type, annex, element)
+        return @term_context if @term_context && term?(element) && type == "subclause"
+
         if annex && type == "clause" &&
             @context_names.include?(ANNEX_CLAUSE_CONTEXT)
           return ANNEX_CLAUSE_CONTEXT

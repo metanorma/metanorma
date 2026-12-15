@@ -177,6 +177,70 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbers).to eq(%w[A 1 1 1])
   end
 
+  it "restarts JIS ordered list references in each subclause" do
+    list = ->(id) { components::Lists::OrderedList.new(id: id) }
+    first = standoc_sections::ClauseSection.new(id: "s1", ordered_lists: [list.("a")])
+    second = standoc_sections::ClauseSection.new(
+      id: "s2", ordered_lists: [list.("b"), list.("c")],
+    )
+    clause = standoc_sections::ClauseSection.new(id: "top", clause: [first, second])
+    doc = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [clause]),
+    )
+    jis = described_class.new(Metanorma::Html::LabelProfile.path_for("jis"), root: doc)
+
+    expect(%w[a b c].map { |id| jis.number_for_id(id) }).to eq(%w[1 1 2])
+  end
+
+  context "with JIS lists in term definitions" do
+    let(:profile) { Metanorma::Html::LabelProfile.path_for("jis") }
+    let(:terms) do
+      note_suffixes = %w[a b]
+      standoc_sections::TermsSection.new(
+        id: "terms",
+        terms: %w[1 2].map do |number|
+          Metanorma::Standoc::Document::Terms::Term.new(
+            id: "t#{number}",
+            definition: [Metanorma::Standoc::Document::Terms::TermDefinition.new(
+              ol: [components::Lists::OrderedList.new(id: "L#{number}")],
+            )],
+            note: note_suffixes.map do |suffix|
+              Metanorma::Standoc::Document::Terms::TermNote.new(id: "n#{number}#{suffix}")
+            end,
+          )
+        end,
+      )
+    end
+
+    context "with a top-level terms section" do
+      let(:root) { standoc_sections::Sections.new(terms: [terms]) }
+
+      it "shares the list counter across terms while numbering each term" do
+        expect(%w[L1 L2].map { |id| labeller.number_for_id(id) }).to eq(%w[1 2])
+        expect(terms.terms.map { |term| labeller.local_for(term) }).to eq(%w[1.1 1.2])
+      end
+
+      it "keeps note counters scoped to each term" do
+        expect(%w[n1a n1b n2a n2b].map { |id| labeller.number_for_id(id) }).to eq(%w[1 2 1 2])
+      end
+    end
+
+    context "with a terms section nested in a clause" do
+      let(:root) do
+        clause = standoc_sections::ClauseSection.new(
+          id: "clause", terms: [terms],
+          ordered_lists: [components::Lists::OrderedList.new(id: "outer")]
+        )
+        standoc_sections::Sections.new(clause: [clause])
+      end
+
+      it "starts a section counter and shares it across terms" do
+        expect(%w[outer L1 L2].map { |id| labeller.number_for_id(id) }).to eq(%w[1 1 2])
+        expect(terms.terms.map { |term| labeller.local_for(term) }).to eq(%w[1.1.1 1.1.2])
+      end
+    end
+  end
+
   it "numbers source code outside an example as a figure unless the flavor narrows it" do
     blocks = components::AncillaryBlocks
     example = blocks::ExampleBlock.new(id: "ex", sourcecode: [blocks::SourcecodeBlock.new(id: "src_in")])
