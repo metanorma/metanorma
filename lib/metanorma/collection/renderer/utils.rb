@@ -1,4 +1,5 @@
 require "marcel"
+require "moxml"
 # The renderer reaches FontistHelper without this gem's entry file; the
 # namespace file is loaded here so the member is registered on this path.
 require_relative "../../util"
@@ -6,6 +7,102 @@ require_relative "../../util"
 module Metanorma
   class Collection
     class Renderer
+      # HTML fragment construction through the Moxml facade. The
+      # parse_html entry point gives the engine's HTML serializer, and
+      # parse_html_fragment gives the HTML fragment semantics the old
+      # builder's `<<` had (entities, inline markup, raw ampersands).
+      module HtmlTree
+        module_function
+
+        # An empty HTML document. The binary (empty) source leaves the
+        # engine document's encoding unset, the state in which its HTML
+        # serializer emits named character references (&nbsp;) as the
+        # old HTML builder did; the UTF-8 source matches the encoding
+        # the IsoDoc builder explicitly requested.
+        def document(utf8: false)
+          document = Moxml.new(:nokogiri)
+            .parse_html(utf8 ? "<html></html>" : "".b)
+          document.root&.remove
+          document
+        end
+
+        def append_element(parent, name, attrs = {})
+          el = parent.document.create_element(name)
+          attrs.each do |key, value|
+            el[key.to_s] = value.to_s unless value.nil?
+          end
+          parent.add_child(el)
+          el
+        end
+
+        def append_fragment(parent, html)
+          parent.document.context.parse_html_fragment(html.to_s).children
+            .each { |child| parent.add_child(child) }
+          parent
+        end
+      end
+
+      # Builder surface for the legacy IsoDoc HTML parse helpers, which
+      # write through a Nokogiri-Builder-shaped `out`: tag methods with
+      # attributes and blocks, `<<` inserting HTML, and `#parent`
+      # returning the current element to helpers that edit the tree
+      # directly. Elements are created through Moxml; #parent hands out
+      # the native node so those helpers (and IsoDoc's own table-tail
+      # builder) keep operating on the tree.
+      class IsodocHtmlBuilder
+        def initialize(document)
+          @document = document
+          @current = document
+        end
+
+        attr_reader :document
+
+        def parent
+          @current.native
+        end
+
+        def <<(content)
+          HtmlTree.append_fragment(@current, content)
+          self
+        end
+
+        def text(content)
+          @current.add_child(@document.create_text(content.to_s))
+          self
+        end
+
+        def method_missing(name, *args, **kwargs, &block)
+          tag = name.to_s.chomp("_")
+          attrs = {}
+          attrs.merge!(args.pop) if args.last.is_a?(Hash)
+          attrs.merge!(kwargs)
+          content = args.shift
+          args.empty? or
+            raise ArgumentError,
+                  "unexpected arguments for #{tag}: #{args.inspect}"
+          el = @document.create_element(tag)
+          attrs.each { |key, value| el[key.to_s] = value.to_s }
+          @current.add_child(el)
+          unless content.nil?
+            el.add_child(@document.create_text(content.to_s))
+          end
+          if block
+            previous = @current
+            @current = el
+            begin
+              block.arity <= 0 ? instance_eval(&block) : yield(self)
+            ensure
+              @current = previous
+            end
+          end
+          self
+        end
+
+        def respond_to_missing?(_name, _include_private = false)
+          true
+        end
+      end
+
       def dir_name_cleanse(name)
         path = Pathname.new(name)
         clean_regex = /[<>:"|?*\p{Zs}]/
@@ -291,11 +388,12 @@ module Metanorma
       def isodoc_builder(node)
         node or return
 
-        Nokogiri::HTML::Builder.new(encoding: "UTF-8") do |b|
-          b.div do |div|
-            node.children.each { |n| @isodoc.parse(n, div) }
-          end
-        end.doc.root.to_html
+        document = HtmlTree.document(utf8: true)
+        builder = IsodocHtmlBuilder.new(document)
+        builder.div do |div|
+          node.children.each { |n| @isodoc.parse(n, div) }
+        end
+        document.root.native.to_html
       end
 
       def eref2link(docxml, _presxml)

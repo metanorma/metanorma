@@ -1,6 +1,7 @@
 require "relaton"
 require "relaton/bib"
 require "metanorma-utils"
+require "moxml"
 require_relative "util/util"
 require_relative "change_set"
 require_relative "util/disambig_files"
@@ -132,18 +133,21 @@ module Metanorma
     # the document's <metanorma> presentation root (with its own xmlns) or
     # an attachment payload.
     def doccontainer1_inner(doc)
-      b = Nokogiri::XML::Builder.new do |xml|
-        xml.send(:wrapper) do |w|
-          if doc.attachment
-            doc.bibitem and w << doc.bibitem.root.to_xml
-            w.attachment Vectory::Utils::datauri(doc.file)
-          else
-            doc.to_xml w
-            w.parent.children.first["flavor"] = Util::taste2flavor(flavor)
-          end
-        end
+      context = Moxml.new(:nokogiri)
+      document = context.build(&:wrapper)
+      wrapper = document.root
+      if doc.attachment
+        doc.bibitem and wrapper.add_child(doc.bibitem.root.to_xml)
+        attachment = document.create_element("attachment")
+        attachment.add_child(
+          document.create_text(Vectory::Utils::datauri(doc.file)),
+        )
+        wrapper.add_child(attachment)
+      else
+        metanorma = doc.to_xml wrapper
+        metanorma["flavor"] = Util::taste2flavor(flavor)
       end
-      b.parent.elements.first.children.map(&:to_xml).join
+      wrapper.children.map(&:to_xml).join
     end
 
     def render(opts)
@@ -181,7 +185,7 @@ module Metanorma
     end
 
     # @param elm [String] 'prefatory' or 'final'
-    # @param builder [Nokogiri::XML::Builder]
+    # @param builder [Moxml::Builder]
     def content_to_xml(elm, builder)
       (cnt = send(elm)) or return
       @compile.load_flavor(Util::taste2flavor(flavor))
@@ -190,7 +194,7 @@ module Metanorma
           docidentifier: dummy_header_docidentifier,
         ) + cnt.strip,
       )
-      builder.send("#{elm}-content") { |b| b << out }
+      builder.create_tag("#{elm}-content").add_child(out)
     end
 
     # Pick a real docidentifier value for the prefatory dummy header so

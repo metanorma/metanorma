@@ -1,5 +1,6 @@
 require "relaton"
 require "relaton/bib"
+require "moxml"
 require_relative "../config/bibdata_parser"
 
 module Metanorma
@@ -144,16 +145,22 @@ module Metanorma
         end
       end
 
-      # @param builder [Nokogiri::XML::Builder, nil]
-      # @return [Nokogiri::XML::Builder, String]
-      def to_xml(builder = nil)
-        if builder
-          render_xml builder
+      # @param parent [Moxml::Node, nil] parent node to append the XML to
+      # @return [Moxml::Node, String]
+      def to_xml(parent = nil)
+        if parent
+          render_xml parent
         else
-          Nokogiri::XML::Builder.new do |b|
-            root = render_xml b
-            root["xmlns"] = "http://metanorma.org"
-          end.to_xml
+          context = Moxml.new(:nokogiri)
+          document = if @raw
+                       context.parse(@bibitem.root.to_xml)
+                     else
+                       context.build(&:metanorma)
+                     end
+          root = document.root
+          root.add_child(@bibitem.to_xml(bibdata: true)) unless @raw
+          root["xmlns"] = "http://metanorma.org" unless root.namespace
+          document.to_xml(declaration: true)
         end
       end
 
@@ -167,13 +174,15 @@ module Metanorma
 
       private
 
-      def render_xml(builder)
+      def render_xml(parent)
+        document = parent.document
         if @raw
-          builder.parent.add_child(@bibitem.root)
+          parent.add_child(@bibitem.root.to_xml).first
         else
-          builder.send(:metanorma) do |b|
-            b << @bibitem.to_xml(bibdata: true)
-          end
+          el = document.create_element("metanorma")
+          parent.add_child(el)
+          el.add_child(@bibitem.to_xml(bibdata: true))
+          el
         end
       end
     end
