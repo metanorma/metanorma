@@ -10,7 +10,7 @@ RSpec.describe IsoDoc do
             <doc-toc-heading-levels>5</doc-toc-heading-levels>
           </presentation-metadata></metanorma-extension>
           <sections>
-            <clause id="level1"><p>Text for level 1.</p>
+            <clause id="level1" untitled="true"><p>Text for level 1.</p>
               <clause id="level2"><p>Text for level 2.</p>
                 <clause id="level3"><p>Text for level 3.</p>
                   <clause id="level4"><p>Text for level 4.</p>
@@ -903,7 +903,7 @@ RSpec.describe IsoDoc do
       <div class="WordSection3">
             <div>
               <a name="A" id="A"></a>
-              <h1 class="noTOC">1<span class="fmt-clause-delim">.</span></h1>
+              <h1>1<span class="fmt-clause-delim">.</span></h1>
               <p class="MsoNormal">A</p>
               <a>
                 </a><a name="_" id="_"></a>
