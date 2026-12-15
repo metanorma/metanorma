@@ -54,6 +54,7 @@ module Metanorma
           quote: :render_quote,
           table: :render_table,
           formula: :render_formula,
+          figure: :render_figure,
         }.freeze
 
         def render_admonition_children(model)
