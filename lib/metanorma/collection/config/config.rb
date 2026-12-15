@@ -1,4 +1,5 @@
 require "lutaml/model"
+require "moxml"
 require_relative "../../array_monkeypatch"
 require_relative "compile_options"
 require_relative "converters"
@@ -99,9 +100,12 @@ module Metanorma
           raw = if n.elements.size == 1
                   "<#{type}-content>#{x}</#{type}-content>"
                 else
-                  b = Nokogiri::XML::Builder.new
+                  # Config serialization is pinned to the nokogiri XML
+                  # adapter; build the content wrapper through Moxml on
+                  # that same engine.
+                  b = Moxml::Builder.new(Moxml.new(:nokogiri))
                   model.collection.content_to_xml(type, b)
-                  b.parent.elements.first.to_xml
+                  b.document.root.to_xml
                 end
           add_raw_xml_element(doc, raw)
         end

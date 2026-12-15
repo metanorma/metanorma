@@ -1,7 +1,7 @@
 module Metanorma
   class Collection
     class Renderer
-      # @param elm [Nokogiri::XML::Element]
+      # @param entry [Collection::Manifest]
       # @return [String]
       def indexfile_title(entry)
         titles = entry.bibdata && Array(entry.bibdata.title)
@@ -17,25 +17,27 @@ module Metanorma
       # looked up in @files[id][:bibdata]
       #
       # @param mnf [Collection::Manifest]
-      # @param builder [Nokogiri::XML::Builder]
-      def indexfile_docref(mnf, builder)
+      # @param parent [Moxml::Node]
+      def indexfile_docref(mnf, parent)
         Array(mnf.entry).detect(&:index) or return ""
-        builder.ul { |b| docrefs(mnf, b) }
+        ul = HtmlTree.append_element(parent, "ul")
+        docrefs(mnf, ul)
+        ul
       end
 
       # A document entry can carry nested entries of its own (publication >
       # part > section, metanorma-cli#496); the block, if given, renders
       # them inside the document's list item.
-      def docrefs(mnf, builder)
+      def docrefs(mnf, parent)
         ident = docref_ident(mnf)
-        builder.li do |li|
-          li.a href: index_link(mnf, ident) do |a|
-            a << ident.split(/([<>&])/).map do |x|
-              /[<>&]/.match?(x) ? x : @c.encode(x, :hexadecimal)
-            end.join
-          end
-          yield li if block_given?
-        end
+        li = HtmlTree.append_element(parent, "li")
+        a = HtmlTree.append_element(li, "a",
+                                    href: index_link(mnf, ident))
+        HtmlTree.append_fragment(a, ident.split(/([<>&])/).map do |x|
+          /[<>&]/.match?(x) ? x : @c.encode(x, :hexadecimal)
+        end.join)
+        yield li if block_given?
+        li
       end
 
       def docref_ident(docref)
@@ -45,13 +47,12 @@ module Metanorma
 
       # nested entries of a document entry, as a sublist of its list item;
       # all: list them regardless of their index flag
-      def nested_docrefs(mnf, builder, all: true)
+      def nested_docrefs(mnf, parent, all: true)
         kids = Array(mnf.entry)
         all or kids = kids.select { |e| index?(e) }
         kids.empty? and return
-        builder.ul do |u|
-          kids.each { |e| u << indexfile1(e, all:) }
-        end
+        ul = HtmlTree.append_element(parent, "ul")
+        kids.each { |e| append_indexfile1(ul, e, all:) }
       end
 
       # Check if file has a recognized MIME type (other than XML)
@@ -98,30 +99,38 @@ module Metanorma
       end
 
       def build_indexfile1(mnf, all: false)
-        Nokogiri::HTML::Builder.new do |b|
-          if mnf.file
-            docrefs(mnf, b) do |li|
-              nested_docrefs(mnf, li, all:)
-            end
-          else
-            b.li do |l|
-              l << indexfile_title(mnf)
-              l.ul do |u|
-                Array(mnf.entry).each { |e| u << indexfile1(e, all:) }
-              end
-            end
+        document = HtmlTree.document
+        append_indexfile1(document, mnf, all:)
+        document
+      end
+
+      def append_indexfile1(parent, mnf, all: false)
+        if mnf.file
+          docrefs(mnf, parent) do |li|
+            nested_docrefs(mnf, li, all:)
+          end
+        else
+          li = HtmlTree.append_element(parent, "li")
+          HtmlTree.append_fragment(li, indexfile_title(mnf).to_s)
+          ul = HtmlTree.append_element(li, "ul")
+          Array(mnf.entry).each do |e|
+            next unless all || index?(e)
+
+            append_indexfile1(ul, e, all:)
           end
         end
       end
 
       def cleanup_indexfile1(ret)
-        ret = ret.doc.root
-        ret.xpath("/ul").each do |u|
+        root = ret.root
+        root.xpath("/ul").each do |u|
           if u.at("./li/ul") && !u.at("./li[text()]")
-            u.replace(u.xpath("./li/ul"))
+            nodes = u.xpath("./li/ul")
+            nodes.each { |n| u.add_previous_sibling(n) }
+            u.remove
           end
         end
-        ret.to_html
+        root.native.to_html
       end
 
       # object to construct navigation out of in Liquid
@@ -146,12 +155,10 @@ module Metanorma
       def index_object_docrefs(mnf)
         files = Array(mnf.entry).select(&:file)
         files.empty? and return nil
-        r = Nokogiri::HTML::Builder.new do |b|
-          b.ul do |u|
-            files.each { |f| docrefs(f, u) { |li| nested_docrefs(f, li) } }
-          end
-        end
-        r.doc.root&.to_html&.tr("\n", " ")
+        document = HtmlTree.document
+        ul = HtmlTree.append_element(document, "ul")
+        files.each { |f| docrefs(f, ul) { |li| nested_docrefs(f, li) } }
+        document.root.native.to_html.tr("\n", " ")
       end
 
       def liquid_docrefs(mnfs)

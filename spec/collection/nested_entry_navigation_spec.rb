@@ -97,4 +97,25 @@ RSpec.describe Metanorma::Collection::Renderer do
       ["S-4 Part A", "S-4 Part B", "S-4 B-100", "S-4 B-200", "S-4 B-210"],
     )
   end
+
+  it "renders identifier markup and entities in navigation links" do
+    m = Metanorma::Collection::Config::Config.from_yaml(<<~YAML).manifest
+      manifest:
+        level: collection
+        title: Publication
+        docref:
+          - file: sup.xml
+            identifier: "ISO 1701<sup>x</sup>:1974"
+          - file: nbsp.xml
+            identifier: "ISO 1702"
+    YAML
+    html = renderer.indexfile(m)
+
+    expect(html).to include "ISO&nbsp;1702"
+    doc = nav(html)
+    expect(doc.at(".//a/sup").text).to eq "x"
+    docrefs = nav(renderer.index_object(m)[:docrefs])
+    expect(docrefs.at(".//a/sup").text).to eq "x"
+    expect(renderer.index_object(m)[:docrefs]).to include "ISO&nbsp;1702"
+  end
 end
