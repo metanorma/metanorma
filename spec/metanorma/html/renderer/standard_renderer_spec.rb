@@ -14,6 +14,57 @@ RSpec.describe Metanorma::Html::StandardRenderer do
   let(:page) { Nokogiri::HTML(html) }
 
   describe "#render_section" do
+    context "with a title-less inline clause" do
+      let(:renderer) { described_class.new }
+      let(:xml) do
+        <<~XML
+          <clause id="untitled" inline-header="true">
+            <fmt-title><span class="fmt-caption-label">3.1.</span></fmt-title>
+            <p id="body">Clause body.</p>
+            <clause id="child">
+              <title>Child title</title>
+              <fmt-title>3.1.1. Child title</fmt-title>
+              <p>Child body.</p>
+            </clause>
+          </clause>
+        XML
+      end
+      let(:doc) do
+        Metanorma::Standoc::Document::Sections::ClauseSection.from_xml(xml)
+      end
+      let(:html) { renderer.render(doc, level: 2) }
+      let(:page) { Nokogiri::HTML.fragment(html) }
+
+      it "renders only the number inline immediately before the body" do
+        section = page.at_css("#untitled")
+        expect(section.xpath("./h1|./h2|./h3|./h4|./h5|./h6")).to be_empty
+        label = section.at_css("span.inline-header")
+        expect(label.at_css("b").text).to eq("3.1.")
+        expect(label.next_element["id"]).to eq("body")
+        expect(page.at_css("#body").text).to eq("Clause body.")
+      end
+
+      it "omits the clause from the TOC and retains its titled descendant" do
+        expect(page.at_css("#child h3").text).to eq("3.1.1. Child title")
+        toc = Nokogiri::HTML.fragment(renderer.build_toc_html(renderer.toc_entries))
+        expect(toc.css("a").map { |link| link["href"] }).to eq(["#child"])
+      end
+
+      it "keeps headings and TOC entries for clauses with semantic titles" do
+        doc.title = doc.clause.first.title
+        expect(page.at_css("#untitled > h2").text).to eq("3.1.")
+        expect(renderer.toc_entries.map { |entry| entry[:id] })
+          .to eq(%w[untitled child])
+      end
+
+      it "preserves an explicit non-inline heading" do
+        doc.inline_header = false
+        expect(page.at_css("#untitled > h2").text).to eq("3.1.")
+        expect(renderer.toc_entries.map { |entry| entry[:id] })
+          .to eq(%w[untitled child])
+      end
+    end
+
     it "renders clause sections with nested headings" do
       headings = page.css("main div[id] h2, main div[id] h3")
       expect(headings.length).to be > 0

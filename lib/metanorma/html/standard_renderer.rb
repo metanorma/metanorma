@@ -1581,10 +1581,17 @@ module Metanorma
         section_id = safe_attr(section, :id)
         title_content = render_mixed_inline(title_element)
         title_text = extract_plain_text(title_element)
-        register_toc_entry(id: section_id, level: level, text: title_text)
-
         @current_section_id = section_id
         @current_section_number = title_text
+
+        if safe_attr(section, :inline_header) && !safe_attr(section, :title)
+          return render_liquid("_inline_span.html.liquid", {
+                                 "attrs" => ' class="zzMoveToFollowing inline-header"',
+                                 "content" => "<b>#{title_content}</b>",
+                               })
+        end
+
+        register_toc_entry(id: section_id, level: level, text: title_text)
 
         h = "h#{[[level, 6].min, 1].max}"
         title_class = default_class.empty? ? "" : " class=\"#{default_class}\""
