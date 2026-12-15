@@ -44,6 +44,7 @@ module Metanorma
         attribute :html_details_open, :string
         attribute :output_extensions, :string
         attribute :fonts, :string, collection: true
+        attribute :ol_label_list, :string, collection: true
         attribute :name, :string
         attribute :value, :string
 
@@ -100,6 +101,7 @@ module Metanorma
           map_element "html-details-open", to: :html_details_open
           map_element "output-extensions", to: :output_extensions
           map_element "fonts", to: :fonts
+          map_element "ol-label-list", to: :ol_label_list
           map_element "name", to: :name
           map_element "value", to: :value
         end

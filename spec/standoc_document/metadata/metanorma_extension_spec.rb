@@ -66,6 +66,17 @@ RSpec.describe "StandardDocument metadata classes" do
       expect(described_class.from_xml(xml).to_xml).to be_xml_equivalent_to(xml)
     end
 
+    # metanorma#1478
+    it "round-trips ordered list label sequence entries" do
+      xml = "<presentation-metadata><document-scheme>2013</document-scheme>" \
+            "<ol-label-list>boxed</ol-label-list>" \
+            "<ol-label-list>alphabet</ol-label-list>" \
+            "<ol-label-list>roman</ol-label-list></presentation-metadata>"
+      pm = described_class.from_xml(xml)
+      expect(pm.ol_label_list).to eq(%w(boxed alphabet roman))
+      expect(pm.to_xml).to be_xml_equivalent_to(xml)
+    end
+
     # metanorma/metanorma-cli#155
     it "round-trips output-extensions" do
       xml = "<presentation-metadata><document-scheme>2013</document-scheme>" \
