@@ -713,6 +713,26 @@ RSpec.describe Metanorma::Standoc, type: :validation do
         .to output(/Syntax Valid!/).to_stderr
     end
 
+    it "accepts a marked titleless subclause after a parent paragraph" do
+      input = <<~INPUT
+        #{header}
+        == Main
+
+        Para
+
+        [%untitled]
+        === Discarded
+
+        Para
+      INPUT
+      xml = nil
+      expect { xml = Asciidoctor.convert(input, *OPTIONS) }
+        .to output(/Syntax Valid!/).to_stderr
+      doc = Nokogiri::XML(xml).remove_namespaces!
+      path = "//sections/clause[p]/clause[@untitled='true'][not(title)]"
+      expect(doc.at_xpath(path)).not_to be_nil
+    end
+
     it "accepts a marked titleless annex in the schema" do
       xml = nil
       expect { xml = Asciidoctor.convert(marked_annex, *OPTIONS) }

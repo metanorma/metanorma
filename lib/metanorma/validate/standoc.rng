@@ -2793,6 +2793,12 @@ to better fit some local requirement, though still with the intent of retaining 
     <element name="clause">
       <ref name="Basic-Section-Attributes"/>
       <optional>
+        <attribute name="untitled">
+          <a:documentation>Intentionally untitled clause: suppresses the missing-title warning</a:documentation>
+          <data type="boolean"/>
+        </attribute>
+      </optional>
+      <optional>
         <attribute name="inline-header">
           <a:documentation>Render the section number and title (if present) inline with the first paragraph of the section</a:documentation>
           <data type="boolean"/>
