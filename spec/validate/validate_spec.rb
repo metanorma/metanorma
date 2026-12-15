@@ -774,7 +774,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).to include("STANDOC_7")
+      expect(errors).to include("<td>STANDOC_7</td>")
       expect(errors).to include("value of attribute \"align\" is invalid")
     end
 
@@ -793,7 +793,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).not_to include("STANDOC_7")
+      expect(errors).not_to include("<td>STANDOC_7</td>")
       expect(errors).not_to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -805,7 +805,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("expected one of")
       expect(errors).not_to include("STANDOC_38")
       expect(errors).not_to include("Crossreference target X is undefined")
-      expect(errors).to include("STANDOC_7")
+      expect(errors).to include("<td>STANDOC_7</td>")
       expect(errors).to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -817,7 +817,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).not_to include("STANDOC_7")
+      expect(errors).not_to include("<td>STANDOC_7</td>")
       expect(errors).not_to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -830,7 +830,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).to include("<code>ISO 0a</code>")
       expect(errors).not_to include("STANDOC_38")
       expect(errors).not_to include("Crossreference target X is undefined")
-      expect(errors).to include("STANDOC_7")
+      expect(errors).to include("<td>STANDOC_7</td>")
       expect(errors).to include("value of attribute \"align\" is invalid")
     end
 
@@ -844,7 +844,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("Crossreference target X is undefined")
       expect(errors).not_to include("value of attribute \"align\" is invalid")
       # other messages under the same codes survive the text filter
-      expect(errors).to include("STANDOC_7")
+      expect(errors).to include("<td>STANDOC_7</td>")
     end
 
     it "filters errors by location in Metanorma log" do
