@@ -45,50 +45,57 @@ module Metanorma
       end
 
       def sources_table_cleanup(xmldoc)
-        nomatches = false
-        until nomatches
-          nomatches = true
-          xmldoc.xpath("//table/following-sibling::*[1]" \
-                       "[self::source]").each do |n|
-            n.previous_element << n.remove
-            nomatches = false
+        xmldoc.xpath("//table/following-sibling::*[1]" \
+                     "[self::source]").each do |source|
+          table = source.previous_element
+          while (n = table.next_element)&.name == "source"
+            n.namespace.nil? or break
+            table << n.remove
           end
         end
       end
 
       # move notes into table
       def notes_table_cleanup(xmldoc)
-        nomatches = false
-        until nomatches
-          nomatches = true
-          xmldoc.xpath("//table/following-sibling::*[1]" \
-                       "[self::note[not(@keep-separate = 'true')]]").each do |n|
+        query = "//table/following-sibling::*[1]" \
+                "[self::note[not(@keep-separate = 'true')]]"
+        xmldoc.xpath(query).each do |note|
+          table = note.previous_element
+          while (n = table.next_element)&.name == "note" &&
+              n.namespace.nil? && n["keep-separate"] != "true"
             n.delete("keep-separate")
-            n.previous_element << n.remove
-            nomatches = false
+            table << n.remove
           end
         end
       end
 
       def tr_style_cleanup(xmldoc)
-        xmldoc.xpath("//tr[.//tr-style]").each do |tr|
-          ret = tr.xpath(".//tr-style").each_with_object([]) do |s, m|
-            m << s.text
-          end
-          tr["style"] = ret.join(";")
-        end
-        xmldoc.xpath(".//tr-style").each(&:remove)
+        table_style_cleanup(xmldoc, "tr-style", "ancestor::tr")
       end
 
       def td_style_cleanup(xmldoc)
-        xmldoc.xpath("//td[.//td-style] | //th[.//td-style]").each do |tr|
-          ret = tr.xpath(".//td-style").each_with_object([]) do |s, m|
-            m << s.text
-          end
-          tr["style"] = ret.join(";")
-        end
-        xmldoc.xpath(".//td-style").each(&:remove)
+        table_style_cleanup(xmldoc, "td-style", "ancestor::td | ancestor::th")
       end
+
+      def table_style_cleanup(xmldoc, marker, ancestors)
+        styles = xmldoc.xpath(".//#{marker}")
+        table_style_containers(styles, ancestors).each do |container, values|
+          container["style"] = values.join(";")
+        end
+        styles.each(&:remove)
+      end
+
+      def table_style_containers(styles, ancestors)
+        styles.each_with_object({}) do |style, containers|
+          text = style.text
+          # Nested tables contribute to every containing row/cell, as before.
+          style.xpath(ancestors).each do |container|
+            (containers[container] ||= []) << text
+          end
+        end
+      end
+
+      private :table_style_cleanup, :table_style_containers
     end
   end
 end
