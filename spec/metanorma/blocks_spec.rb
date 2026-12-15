@@ -1506,6 +1506,58 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  it "carries the SVG font source into semantic XML" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+
+      image::spec/examples/odf.svg[fonts=embedded]
+      image::spec/examples/odf.svg[fonts=document]
+      image::spec/examples/odf.svg[]
+    INPUT
+    images = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      .xpath("//xmlns:image")
+    expect(images.map { |i| i["fonts"] }).to eq ["embedded", "document", nil]
+  end
+
+  it "validates the SVG font source attributes against the standoc grammar" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR.rstrip}
+      :docnumber: 1
+      :copyright-holder: Ribose
+
+      == Measurements
+
+      image::spec/examples/odf.svg[fonts=embedded]
+      image::spec/examples/odf.svg[fonts=document]
+    INPUT
+    schema = Leptris::XML::RelaxNG.parse_file(
+      File.expand_path("../../lib/metanorma/validate/standoc-compile.rng",
+                       __dir__),
+    )
+    doc = Leptris::XML.parse(Asciidoctor.convert(input, *OPTIONS),
+                             readonly: true)
+    expect(schema.validate_errors(doc)).to be_empty
+  end
+
+  it "rejects an unknown SVG font source value in the standoc grammar" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR.rstrip}
+      :docnumber: 1
+      :copyright-holder: Ribose
+
+      == Measurements
+
+      image::spec/examples/odf.svg[fonts=remote]
+    INPUT
+    schema = Leptris::XML::RelaxNG.parse_file(
+      File.expand_path("../../lib/metanorma/validate/standoc-compile.rng",
+                       __dir__),
+    )
+    doc = Leptris::XML.parse(Asciidoctor.convert(input, *OPTIONS),
+                             readonly: true)
+    expect(schema.validate_errors(doc)).not_to be_empty
+  end
+
   it "processes data URI images" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}

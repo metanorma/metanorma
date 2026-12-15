@@ -1,4 +1,5 @@
 require "spec_helper"
+require "base64"
 
 RSpec.describe IsoDoc do
   it "duplicates EMF and SVG files" do
@@ -616,5 +617,30 @@ RSpec.describe IsoDoc do
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
       .to be_xml_equivalent_to (presxml)
+  end
+
+  it "carries the SVG font source through presentation XML" do
+    svg = Base64.strict_encode64(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' \
+      '<rect width="10" height="10"/></svg>',
+    )
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata/>
+        <sections>
+          <clause id="A" inline-header="false" obligation="normative">
+            <title>Clause</title>
+            <figure id="B">
+              <image src="spec/assets/odf.svg" mimetype="image/svg+xml" alt="1" fonts="embedded"/>
+              <image src="data:image/svg+xml;base64,#{svg}" mimetype="image/svg+xml" alt="2" fonts="document"/>
+            </figure>
+          </clause>
+        </sections>
+      </iso-standard>
+    INPUT
+    xml = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    images = Nokogiri::XML(xml).xpath("//xmlns:image")
+    expect(images.map { |i| i["fonts"] }).to eq ["embedded", "document"]
   end
 end
