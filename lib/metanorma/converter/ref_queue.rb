@@ -37,10 +37,20 @@ module Metanorma
         ret = refs.each_with_object(Queue.new) do |ref, res|
           idx = ref[:code] + (ref[:match] ? ref[:match][:anchor] : "")
           seen[idx] and next
-          i = fetch_ref_async(ref.merge(ord: i), i, res)
+          i = references_fetch1(ref, res, i)
           /[A-Za-z]/.match?(idx) and seen[idx] = true
         end
         [ret, i]
+      end
+
+      def references_fetch1(ref, res, index)
+        ref = ref.merge(ord: index)
+        if unresolved_xref_code?(ref[:code])
+          res << [ref, index, nil]
+          index + 1
+        else
+          fetch_ref_async(ref, index, res)
+        end
       end
 
       def reference_queue(results, size)
@@ -160,7 +170,65 @@ module Metanorma
       def unfetchable_ref_code?(ref)
         ref[:code].nil? || ref[:code].empty? || ref[:no_year] ||
           /^\(.+\)$/.match?(ref[:code]) ||
-          (@bibdb.nil? && !ref[:localfile])
+          (@bibdb.nil? && !ref[:localfile]) ||
+          unresolved_xref_code?(ref[:code])
+      end
+
+      # metanorma#1310: a code that reproduces an unanchored xref/eref
+      # target (directly, or through Pubid normalisation of a URN target)
+      # is not a bibliographic citation whose relaton fetch should be
+      # attempted. Escalating it turns a markup defect into network
+      # lookups; the target is reported once as an unresolved
+      # cross-reference by the cleanup pass instead.
+      def unresolved_xref_code?(code)
+        return false if code.nil? || code.empty?
+
+        code = code.to_s
+        @refids&.include?(code) and return false
+        @unresolved_xref_targets&.key?(code) and return true
+        xref_target_code_candidates.key?(code)
+      end
+
+      def xref_target_code_candidates
+        @xref_target_code_candidates ||=
+          unresolved_xref_candidate_targets.each_with_object({}) do |t, m|
+            m[t] = true
+            xref_target_pubid_codes(t).each { |c| m[c] = true }
+          end
+      end
+
+      def unresolved_xref_candidate_targets
+        keys = []
+        keys.concat(@xref_targets&.keys || [])
+        keys.concat(@unresolved_xref_targets&.keys || [])
+        keys.uniq
+      end
+
+      def xref_target_pubid_codes(target)
+        forms = [target]
+        target.match?(/\Aurn_/i) and forms << target.gsub("_", ":")
+        forms.filter_map { |f| xref_target_pubid_code(f) }.uniq
+      end
+
+      def xref_target_pubid_code(target)
+        target.include?(":") or return nil
+        require "pubid"
+        Pubid.parse(target).to_s
+      rescue StandardError
+        nil
+      end
+
+      def track_xref_target(target)
+        target.nil? || target.empty? and return
+        @xref_targets ||= {}
+        @xref_targets[target] = true
+        @xref_target_code_candidates = nil
+      end
+
+      def record_unresolved_xref_targets(targets)
+        @unresolved_xref_targets ||= {}
+        targets.each { |t| @unresolved_xref_targets[t] = true }
+        @xref_target_code_candidates = nil
       end
 
       def fetch_ref_async(ref, idx, res)

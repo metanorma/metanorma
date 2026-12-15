@@ -182,6 +182,64 @@ module Metanorma
           .each { |e| e["style"] = @erefstyle }
       end
 
+      UNRESOLVED_XREF_TAGS = {
+        "xref" => %w(target to),
+        "eref" => %w(bibitemid),
+        "origin" => %w(bibitemid),
+        "source" => %w(bibitemid target),
+        "citation" => %w(bibitemid),
+        "termsource" => %w(bibitemid),
+        "location" => %w(target),
+      }.freeze
+
+      # metanorma#1310: collect every cross-reference target that names no
+      # anchor in the document, report the set once (log category
+      # Crossreferences plus the build warning channel), and hand the
+      # targets to the converter so the bibliography pass does not escalate
+      # them into relaton fetches.
+      def unresolved_xref_cleanup(xmldoc)
+        @unresolved_xrefs_reported and return
+        targets = unresolved_xref_targets(xmldoc)
+        targets.empty? and return
+        @unresolved_xrefs_reported = true
+        @unresolved_xref_targets = targets
+        report_unresolved_xref_targets(targets)
+      end
+
+      def report_unresolved_xref_targets(targets)
+        @conv.record_unresolved_xref_targets(targets)
+        list = targets.join(", ")
+        @log.add("STANDOC_75", nil, params: [list])
+        ::Metanorma::Util.log(
+          "[metanorma] Warning: unresolved cross-reference target(s): #{list}",
+          :warning,
+        )
+      end
+
+      def unresolved_xref_targets(xmldoc)
+        anchors = document_xref_anchors(xmldoc)
+        unresolved_xref_candidates(xmldoc).each_with_object([]) do |t, m|
+          next if t.nil? || t.empty? || anchors[t] || m.include?(t)
+
+          m << t
+        end.sort
+      end
+
+      def unresolved_xref_candidates(xmldoc)
+        UNRESOLVED_XREF_TAGS.flat_map do |tag, attrs|
+          attrs.flat_map do |attr|
+            xmldoc.xpath("//#{tag}/@#{attr}").map(&:text)
+          end
+        end
+      end
+
+      def document_xref_anchors(xmldoc)
+        anchors = {}
+        xmldoc.xpath("//*[@anchor]").each { |x| anchors[x["anchor"]] = true }
+        xmldoc.xpath("//*[@id]").each { |x| anchors[x["id"]] = true }
+        anchors
+      end
+
       include ::Metanorma::Standoc::Regex
     end
   end

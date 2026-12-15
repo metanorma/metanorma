@@ -37,6 +37,7 @@ module Metanorma
         @fn_number ||= 0
         @refids = Set.new
         @anchors = {}
+        @xref_targets = {}
         @seen_headers = []
         @seen_headers_canonical = []
         @embed_hdr = []
