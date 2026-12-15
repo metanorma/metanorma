@@ -196,9 +196,14 @@ module IsoDoc
       self.class::AGENCIES.include?(text)
     end
 
+    # Render a document identifier: its spaces become non-breaking, so the
+    # identifier breaks nowhere. Character data needs no node walk and is
+    # serialised as the text node a parse of it would hold.
     def docid_l10n(text, citation: true)
       text.nil? and return text
       docid_all_parts(text, citation)
+      fragment_verbatim_text?(text) and
+        return text_node_xml(text.gsub(/ /, "\u00a0"))
       x = Nokogiri::XML::DocumentFragment.parse(text)
       (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
         n.replace(n.text.gsub(/ /, "&#xa0;"))
