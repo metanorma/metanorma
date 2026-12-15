@@ -58,7 +58,11 @@ module IsoDoc
       i18n_delim("note", "<tab/>")
     end
 
+    # A units note (the JIS 単位 row: semantic <note type="units">) is a data
+    # row, not a labelled note: leave it unnumbered and without a NOTE caption
+    # or xref label so renderers can place it as the SDO's unit row.
     def note1(elem)
+      elem["type"] == "units" and return
       %w(bibdata bibitem).include?(elem.parent.name) ||
         elem["notag"] == "true" or lbl = note_label(elem)
       caption = prefix_name(elem, { label: note_delim(elem) }, lbl, "name")
@@ -162,6 +166,27 @@ module IsoDoc
       table_css(elem)
       table1_caption?(elem) or return
       multilingual_caption(elem) { table_caption(elem) }
+      table_continued(elem)
+    end
+
+    # A continued table (semantic @continued="true") carries a localized
+    # continuation caption alongside its regular caption: the table label
+    # plus the localized word "continued", parenthesised per the document
+    # language's punctuation. Renderers print it on continuation pages.
+    def table_continued(elem)
+      elem["continued"] == "true" or return
+      fmt = elem.at(ns("./fmt-name")) or return
+      label = fmt.at(ns("./span[@class = 'fmt-caption-label']")) or return
+      fmt.add_next_sibling("<fmt-continued>#{to_xml(label.children)}" \
+                           "#{table_continued_suffix}</fmt-continued>")
+    end
+
+    def table_continued_suffix
+      punct = @i18n.get["punct"] || {}
+      open = punct["open-paren"] || "("
+      close = punct["close-paren"] || ")"
+      sep = %w(Hans Hant Jpan Kore).include?(@script) ? "" : " "
+      "#{sep}#{open}#{@i18n.continued || 'continued'}#{close}"
     end
 
     def table_caption(elem)

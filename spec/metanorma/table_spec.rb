@@ -35,10 +35,7 @@ RSpec.describe Metanorma::Standoc do
       expect(table["units"]).to be_nil
     end
 
-    it "validates units notes in tables against the schema",
-     pending: "grammar fix: table-note has no type attribute in standoc.rng (see the untitled-clause lane's PR description)" do
-      pending "needs grammar fix: table-note has no type attribute in " \
-              "standoc.rng; see PR description"
+    it "validates units notes in tables against the schema" do
       expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
         .to be_empty
     end
@@ -560,5 +557,51 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to output
+  end
+
+  context "with a continued table" do
+    let(:input) do
+      <<~INPUT
+        #{ASCIIDOC_BLANK_HDR.rstrip}
+        :docnumber: 1
+        :copyright-holder: Ribose
+
+        == Measurements
+
+        .Dimensions
+        [%continued,options=header]
+        |===
+        |Width |Length
+        |10 |20
+        |===
+      INPUT
+    end
+
+    let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
+    let(:table) { Nokogiri::XML(xml).at("//xmlns:table") }
+
+    it "marks a continued table in the semantic XML" do
+      expect(table["continued"]).to eq "true"
+    end
+
+    it "leaves an ordinary table unmarked" do
+      plain = input.sub("[%continued,options=header]", "[options=header]")
+      expect(Nokogiri::XML(Asciidoctor.convert(plain, *OPTIONS))
+        .at("//xmlns:table")["continued"]).to be_nil
+    end
+
+    it "accepts the named attribute form" do
+      named = input.sub("[%continued,options=header]",
+                        "[continued=true,options=header]")
+      expect(Nokogiri::XML(Asciidoctor.convert(named, *OPTIONS))
+        .at("//xmlns:table")["continued"]).to eq "true"
+    end
+
+    it "validates the continued table against the schema" do
+      path = "../../lib/metanorma/validate/standoc-compile.rng"
+      schema = Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
+      expect(schema.validate_errors(Leptris::XML.parse(xml, readonly: true)))
+        .to be_empty
+    end
   end
 end

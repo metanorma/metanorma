@@ -70,14 +70,17 @@ module IsoDoc
         return "Sourcecode" if @annotation
         return "MsoCommentText" if @in_comment
         return "Note" if @note
+
+        c = para_type_class(node) and return c
         if node["type"] == "floating-title"
           return "h#{node['depth']}"
         end
 
-        n = para_type_class(node) || node["class"] and return n
-        nil
+        node["class"]
       end
 
+      # Flavour hook: map a paragraph's semantic @type (e.g. "noindent",
+      # "floating-title") to a Word style class before the authored class.
       def para_type_class(_node)
         nil
       end

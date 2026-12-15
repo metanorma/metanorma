@@ -689,6 +689,11 @@ normative or informative references, some split references into sections organiz
     <define name="table-note">
       <element name="note">
         <ref name="OptionalId"/>
+        <optional>
+          <attribute name="type">
+            <a:documentation>Semantic classification of note</a:documentation>
+          </attribute>
+        </optional>
         <oneOrMore>
           <ref name="paragraph-with-footnote"/>
         </oneOrMore>
@@ -929,10 +934,26 @@ titlecase, or lowercase</a:documentation>
       <ref name="DisplayDirective"/>
     </optional>
   </define>
+  <!-- Table notes may also precede the table body: the units note is the
+       table's top row and is emitted directly after the table caption. -->
+  <define name="TableBody" combine="interleave">
+    <zeroOrMore>
+      <ref name="table-note">
+        <a:documentation>Notes specific to this block, including a units note placed above the table body</a:documentation>
+      </ref>
+    </zeroOrMore>
+  </define>
   <define name="TableAttributes" combine="interleave">
     <optional>
       <attribute name="plain">
         <a:documentation>Render as a plain attribute, with no shading or borders</a:documentation>
+        <data type="boolean"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="continued">
+        <a:documentation>Mark the table as one that continues across pages: a continuation
+page repeats the table header row and prints the localized continuation caption</a:documentation>
         <data type="boolean"/>
       </attribute>
     </optional>
@@ -1372,6 +1393,7 @@ its presence marks the document as not ready for publication</a:documentation>
       <ref name="inputform"/>
       <ref name="toc"/>
       <ref name="passthrough"/>
+      <ref name="floating-title"/>
     </choice>
   </define>
   <define name="toc">
@@ -2849,6 +2871,11 @@ links within an SVG file, so that the SVG file can hyperlink to anchors within t
     <a:documentation>A floating title, outside of the clause hierarchy of the document</a:documentation>
     <element name="floating-title">
       <ref name="RequiredId"/>
+      <optional>
+        <attribute name="type">
+          <a:documentation>Semantic classification of the floating title</a:documentation>
+        </attribute>
+      </optional>
       <attribute name="depth">
         <a:documentation>The ostensive depth of the floating title in the clause hierarchy: which level heading it should be presented as</a:documentation>
         <data type="int"/>

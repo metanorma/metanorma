@@ -1700,4 +1700,118 @@ RSpec.describe IsoDoc do
       expect(name.at(".//span[@class = 'fmt-caption-delim']")).not_to be_nil
     end
   end
+
+  context "with a continued table" do
+    let(:input) do
+      <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><language>en</language><script>Latn</script></bibdata>
+        <sections><clause id="c1">
+          <table id="t1" continued="true"><name>Dimensions</name>
+            <thead><tr><th>Width</th></tr></thead>
+            <tbody><tr><td>10</td></tr></tbody>
+          </table>
+          <table id="t2"><name>Ordinary</name>
+            <tbody><tr><td>1</td></tr></tbody>
+          </table>
+        </clause></sections></iso-standard>
+      XML
+    end
+
+    let(:presentation) do
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+
+    it "emits the localized continuation caption for a continued table" do
+      expect(doc.at("//table[@id='t1']/fmt-continued").text)
+        .to eq "Table 1 (continued)"
+    end
+
+    it "places the continuation caption after the table caption" do
+      names = doc.at("//table[@id='t1']").element_children.map(&:name)
+      expect(names.index("fmt-continued")).to eq(names.index("fmt-name") + 1)
+    end
+
+    it "does not add a continuation caption to an ordinary table" do
+      expect(doc.at("//table[@id='t2']/fmt-continued")).to be_nil
+    end
+
+    it "localizes the continuation caption" do
+      zh = input.sub(%r{<language>en</language><script>Latn</script>},
+                     "<language>zh</language><script>Hans</script>")
+      pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", zh, true)
+      doc = Nokogiri::XML(pres).remove_namespaces!
+      expect(doc.at("//table[@id='t1']/fmt-continued").text)
+        .to eq "表1（续）"
+    end
+
+    it "renders the continuation caption in Word with a style hook" do
+      word = IsoDoc::WordConvert.new({}).convert("test", presentation, true)
+      para = Nokogiri::HTML5(word).at_css("p.TableTitleContinued")
+      expect(para&.text).to eq "Table 1 (continued)"
+      expect(para["style"]).to eq "text-align:center;"
+    end
+
+    it "is ignored by the document HTML engine" do
+      require "metanorma/standoc/document"
+      require "metanorma/html"
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+          <bibdata type="standard"><title language="en">T</title><docidentifier>TEST 1</docidentifier><language>en</language><script>Latn</script></bibdata>
+          <sections><clause id="c"><fmt-title>1 Scope</fmt-title>
+            <table id="t1" continued="true"><fmt-name>Table 1 — Dimensions</fmt-name>
+              <fmt-continued>Table 1 (continued)</fmt-continued>
+              <thead><tr><th>Width</th></tr></thead>
+              <tbody><tr><td>CellValue</td></tr></tbody>
+            </table>
+          </clause></sections>
+        </metanorma>
+      XML
+      html = Metanorma::Core::Isodoc.create(
+        :standoc, presxml: false, html_engine: :document, lang: "en",
+                  script: "Latn"
+      ).convert("test.presentation.xml", xml, true)
+      expect(html).to include "CellValue"
+      expect(html).not_to include "continued"
+    end
+  end
+
+  context "with a table units note" do
+    let(:presentation) do
+      input = <<~XML
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><language>en</language><script>Latn</script></bibdata>
+        <sections><clause id="c1">
+          <table id="t1"><name>Dimensions</name>
+            <note type="units"><p>mm</p></note>
+            <tbody><tr><td>10</td></tr></tbody>
+          </table>
+        </clause></sections></iso-standard>
+      XML
+      IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", input, true)
+    end
+    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+
+    it "keeps the units note unlabelled and without a note xref" do
+      note = doc.at("//table[@id='t1']/note[@type='units']")
+      expect(note).not_to be_nil
+      expect(note.at("./fmt-name")).to be_nil
+      expect(note.at("./fmt-xref-label")).to be_nil
+      expect(note["autonum"]).to be_nil
+      expect(note.text).to eq "mm"
+    end
+
+    it "renders the units note in Word without a NOTE label" do
+      word = IsoDoc::WordConvert.new({}).convert("test", presentation, true)
+      html = Nokogiri::HTML5(word)
+      unit = html.at_css("div.units")
+      expect(unit).not_to be_nil
+      expect(unit.text).to eq "mm"
+      expect(html.text).not_to include "NOTE"
+    end
+  end
 end

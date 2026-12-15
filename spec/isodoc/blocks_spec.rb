@@ -37,6 +37,31 @@ RSpec.describe IsoDoc do
     end
   end
 
+  it "keeps a figure units note unlabelled in presentation XML and Word" do
+    input = <<~XML
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections><clause id="clause"><title>Clause</title>
+          <figure id="fig"><name>Setup</name>
+            <image src="example.png" mimetype="image/png"/>
+            <note type="units"><p>mm</p></note>
+          </figure>
+        </clause></sections>
+      </iso-standard>
+    XML
+    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    note = Nokogiri::XML(output).at("//xmlns:figure/xmlns:note[@type='units']")
+    expect(note).not_to be_nil
+    expect(note.at("./xmlns:fmt-name")).to be_nil
+    expect(note.at("./xmlns:fmt-xref-label")).to be_nil
+    expect(note["autonum"]).to be_nil
+    word = Nokogiri::HTML5(IsoDoc::WordConvert.new({})
+      .convert("test", output, true))
+    unit = word.at_css("div.units")
+    expect(unit&.text).to eq "mm"
+    expect(word.text).not_to include "NOTE"
+  end
+
   it "processes examples" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
