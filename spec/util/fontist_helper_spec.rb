@@ -120,10 +120,16 @@ RSpec.describe Metanorma::Util::FontistHelper, :fontist do
     end
 
     context "naming a weight the installed static cuts lack" do
-      # The warm install leaves the family's variable font on disk beside
-      # its static cuts; 550 lies on the weight axis but no static cut
-      # carries it.
+      # The family's variable font sits on disk beside its static cuts; 550
+      # lies on the weight axis but no static cut carries it. fontist's
+      # default install takes the static variant where a family offers both,
+      # so the variable font is installed explicitly here.
       let(:weights) { [550] }
+
+      before do
+        Fontist::Font.install(family, variable: true, force: true,
+                                      confirmation: "yes", no_progress: true)
+      end
 
       it "instantiates the weight from the variable font at its true weight" do
         manifest = described_class.location_manifest(processor, {})
