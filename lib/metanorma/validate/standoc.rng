@@ -1633,6 +1633,12 @@ attribute on a component option</a:documentation>
   <define name="Section-Attributes">
     <ref name="Basic-Section-Attributes"/>
     <optional>
+      <attribute name="untitled">
+        <a:documentation>Intentionally untitled clause: suppresses the missing-title warning</a:documentation>
+        <data type="boolean"/>
+      </attribute>
+    </optional>
+    <optional>
       <attribute name="inline-header">
         <a:documentation>Render the section number and title (if present) inline with the first paragraph of the section</a:documentation>
         <data type="boolean"/>
@@ -2092,6 +2098,12 @@ last-update date, validity period, and structured amendment records</a:documenta
   </define>
   <define name="Annex-Section-Attributes">
     <ref name="Basic-Section-Attributes"/>
+    <optional>
+      <attribute name="untitled">
+        <a:documentation>Intentionally untitled clause: suppresses the missing-title warning</a:documentation>
+        <data type="boolean"/>
+      </attribute>
+    </optional>
     <optional>
       <attribute name="inline-header">
         <a:documentation>Render the section number and title (if present) inline with the first paragraph of the section</a:documentation>

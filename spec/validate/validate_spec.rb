@@ -696,8 +696,6 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     end
 
     it "accepts a marked titleless clause in the schema" do
-      pending "needs grammar fix: Section-Attributes has no " \
-              "untitled attribute in standoc.rng; see PR description"
       expect { Asciidoctor.convert(marked, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
     end
