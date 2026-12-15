@@ -1,11 +1,13 @@
+require "moxml"
+
 module Metanorma
   class Collection
     class Sectionsplit
       def build_collection
         collection_setup(@base, @dir)
         files = sectionsplit
-        input_xml = Nokogiri::XML(File.read(@input_filename,
-                                            encoding: "UTF-8"), &:huge)
+        input_xml = Moxml.parse(File.read(@input_filename,
+                                          encoding: "UTF-8"))
         collection_manifest(@base, files, input_xml, @xml, @dir).render(
           { format: %i(html), output_folder: "#{@output_filename}_collection",
             coverpage: File.join(@dir, "cover.html") }.merge(@compile_opts),

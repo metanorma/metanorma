@@ -1,4 +1,5 @@
 require "lutaml/model"
+require "moxml"
 require_relative "../../array_monkeypatch"
 require_relative "compile_options"
 require_relative "converters"
@@ -95,7 +96,7 @@ module Metanorma
 
         def content_to_xml(model, _parent, doc, type)
           x = model.send("#{type}_content") or return
-          n = Nokogiri::XML(x)
+          n = Moxml.parse(x, adapter: :nokogiri, strict: false).native
           raw = if n.elements.size == 1
                   "<#{type}-content>#{x}</#{type}-content>"
                 else

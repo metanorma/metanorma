@@ -2,6 +2,7 @@
 
 require "digest"
 require "metanorma-core"
+require "moxml"
 
 module Metanorma
   class Collection
@@ -136,7 +137,7 @@ module Metanorma
       end
 
       def retrieve_id_from_doc(file)
-        x = Nokogiri::XML(File.read(File.join(@dir, file)), &:huge)
+        x = Moxml.parse(File.read(File.join(@dir, file)))
         i = x.at("//xmlns:bibdata/xmlns:docidentifier[@primary = 'true']") ||
           x.at("//xmlns:bibdata/xmlns:docidentifier")
         i or return nil

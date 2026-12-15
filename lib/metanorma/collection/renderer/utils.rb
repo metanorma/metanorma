@@ -1,4 +1,5 @@
 require "marcel"
+require "moxml"
 # The renderer reaches FontistHelper without this gem's entry file; the
 # namespace file is loaded here so the member is registered on this path.
 require_relative "../../util"
@@ -236,7 +237,8 @@ module Metanorma
         end
         path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
         svg = svg_in_path?(path) or return
-        img.children = (Nokogiri::XML(svg).root)
+        img.children = Moxml.parse(svg, adapter: :nokogiri,
+                                        strict: false).native.root
         img["src"] = nil
         true
       end

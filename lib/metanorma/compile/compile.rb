@@ -4,6 +4,7 @@ require "digest"
 require "fileutils"
 require "tmpdir"
 require "nokogiri"
+require "moxml"
 require "htmlentities"
 require "yaml"
 require "fontist"
@@ -81,7 +82,7 @@ module Metanorma
       end
 
       # Step 2: Prepare output paths
-      xml = Nokogiri::XML(semantic_xml, &:huge)
+      xml = Moxml.parse(semantic_xml)
       bibdata = extract_relaton_metadata(xml)
       # bibdata is a Node of the full-document DOM: keeping it pins the
       # whole DOM (gigabytes for large documents) for the entire output

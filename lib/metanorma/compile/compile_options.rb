@@ -1,4 +1,5 @@
 require "csv"
+require "moxml"
 
 module Metanorma
   class Compile
@@ -13,7 +14,7 @@ module Metanorma
         "*[local-name()='output-extensions']".freeze
 
       def extract_xml_options(file)
-        xml = Nokogiri::XML(file, &:huge)
+        xml = Moxml.parse(file, strict: false)
         xml.root or return {}
         # Keys are set only when present: options_in_file merges this hash
         # over the AsciiDoc header options, and an absent key must not

@@ -1,6 +1,7 @@
 require "relaton"
 require "relaton/bib"
 require "metanorma-utils"
+require "moxml"
 require_relative "util/util"
 require_relative "change_set"
 require_relative "util/disambig_files"
@@ -227,7 +228,7 @@ module Metanorma
       c1 = Util::isodoc_create(Util::taste2flavor(@flavor), @manifest.lang,
                                @manifest.script, x,
                                presxml: true).convert(filepath, nil, true)
-      presxml = Nokogiri::XML(c1)
+      presxml = Moxml.parse(c1, adapter: :nokogiri, strict: false).native
       prefatory_extract_xml(presxml)
     end
 
@@ -242,7 +243,7 @@ module Metanorma
     def prefatory_parse_semantic(cnt)
       c = Asciidoctor.convert(cnt, backend: Util::taste2flavor(flavor).to_sym,
                                    header_footer: true)
-      x = Nokogiri::XML(c)
+      x = Moxml.parse(c, adapter: :nokogiri, strict: false).native
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }
       b = x.at("//xmlns:bibdata")
       prefatory_parse_fix_bibdata(b)
@@ -251,7 +252,8 @@ module Metanorma
       # the collection document and must never enter the chunk — merging
       # it in produced bibitems with two <edition> elements that abort
       # relaton re-parses (relaton/relaton-db#149).
-      collection_bib = Nokogiri::XML(@bibdata.to_xml(bibdata: true))
+      collection_bib = Moxml.parse(@bibdata.to_xml(bibdata: true),
+                                   adapter: :nokogiri, strict: false).native
       collection_bib.xpath("//*[local-name()='edition']").each(&:remove)
       b.children = ::Metanorma::Standoc::Cleanup::MergeBibitems
         .new(b.to_xml, collection_bib.root.to_xml).merge.to_noko.children

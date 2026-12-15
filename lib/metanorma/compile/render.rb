@@ -55,9 +55,9 @@ module Metanorma
     # DOM it was parsed from — for large documents that DOM is the
     # bulk of the compile's retained memory through the output phase.
     def reroot_bibdata(bibdata)
-      return bibdata unless bibdata.is_a?(Nokogiri::XML::Node)
+      return bibdata unless bibdata.is_a?(Moxml::Node)
 
-      doc = Nokogiri::XML(bibdata.to_xml)
+      doc = Moxml.parse(bibdata.to_xml)
       doc.at("//bibdata") || doc.at("//xmlns:bibdata") ||
         doc.root || bibdata
     end
