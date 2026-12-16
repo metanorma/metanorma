@@ -239,6 +239,10 @@ module Metanorma
         STANDOC_75: { category: "Crossreferences",
                       error: "Unresolved cross-reference target(s): %s",
                       severity: 1 },
+        STANDOC_76: { category: "Crossreferences",
+                      error: "Crossreference target %s points to an " \
+                             "unnumbered %s block and will render as (??)",
+                      severity: 1 },
         RELATON_1: { category: "Relaton",
                      error: "(Error from Relaton) %s",
                      severity: 0 },
