@@ -25,3 +25,17 @@ Do NOT:
 ## ABSOLUTE RULE: No regex for HTML stripping
 
 Never use regex (`/<[^>]+>/`) to strip HTML tags from rendered output. Text extraction must work directly on model objects via `extract_plain_text` (which walks `element_order` and typed attributes). If you need plain text from a model element, use `extract_plain_text(element)`, not `strip_html(render(element))`.
+
+## ABSOLUTE RULE: the legacy isodoc HTML and Word (DOC/MHTML) stacks are FROZEN
+
+This repository is the new HTML engine (`Metanorma::Html`, `lib/metanorma/html/`), reached by `html_engine: :document` (the default; `DocumentHtmlConverter`). New HTML work goes here (or the flavor's HTML renderer).
+
+The legacy isodoc HTML (`IsoDoc::HtmlConvert`, `lib/isodoc/html_function*`, `lib/isodoc/function/*` in metanorma) and the legacy Word (`IsoDoc::WordConvert`, `.doc` MHTML) stacks are kept ONLY as the reference side of the old-vs-new parity comparison (B5, metanorma/ci#507). They are FROZEN: no feature, no behaviour fix, no spec change. They are deleted under B6 (metanorma/metanorma#1545) after the parity sign-off.
+
+`IsoDoc::WordConvert` is NOT DOCX — it produces the legacy `.doc` MHTML. DOCX is produced by the Uniword adapters (metanorma-iso `IsoDoc::Iso::Docx::Adapter`; metanorma-gb `IsoDoc::Gb::Docx`).
+
+PDF/XSLT is Intelligent2013's lane — do not edit.
+
+New features (e.g. untitled clauses: metanorma/metanorma#1482) are implemented in the new engines only — HTML: this repository's HTML renderer; DOCX: the Uniword adapter; PDF: Intelligent2013.
+
+See metanorma/metanorma#1752.
