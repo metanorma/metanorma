@@ -50,11 +50,17 @@ module IsoDoc
     end
 
     def mark_untitled_inline_header(elem)
-      return unless elem.name == "clause" && !elem["inline-header"] &&
+      return unless elem.name == "clause" &&
         !elem.at(ns("./title")) &&
-        !%w(sections preface bibliography).include?(elem.parent.name)
+        !%w(preface bibliography).include?(elem.parent.name)
+      return unless elem["untitled"] == "true" ||
+        implicit_untitled_inline_header?(elem)
 
       elem["inline-header"] = "true"
+    end
+
+    def implicit_untitled_inline_header?(elem)
+      !elem["inline-header"] && elem.parent.name != "sections"
     end
 
     def clause1_prep(elem)

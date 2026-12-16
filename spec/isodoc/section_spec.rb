@@ -91,6 +91,44 @@ RSpec.describe IsoDoc do
       expect(inline_marker('<colophon id="qa"/>', "<sections>")).to be_nil
     end
 
+    context "with converter-emitted untitled attributes" do
+      let(:input) do
+        super().gsub("<clause ",
+                     '<clause inline-header="false" untitled="true" ')
+      end
+
+      it "marks number-only formatted titles inline at levels 1 to 5" do
+        expected = [["1", "1.", "true"], ["2", "1.1.", "true"],
+                    ["3", "1.1.1.", "true"], ["4", "1.1.1.1.", "true"],
+                    ["5", "1.1.1.1.1.", "true"]]
+        expect(formatted_titles).to eq(expected)
+      end
+
+      it "does not mark titled clauses even with the untitled marker" do
+        clause = Nokogiri::XML(presentation).at("//*[@id = 'titled']")
+        expect(clause["inline-header"]).to eq("false")
+      end
+
+      it "keeps marked unnumbered clauses out of inline headings" do
+        element = '<clause id="qa" inline-header="false" ' \
+                  'untitled="true" unnumbered="true"/>'
+        expect(inline_marker(element, "</sections>")).to eq("false")
+      end
+
+      it "keeps a marked colophon out of inline headings" do
+        element = '<colophon id="qa" inline-header="false" untitled="true"/>'
+        expect(inline_marker(element, "<sections>")).to eq("false")
+      end
+
+      %w(preface bibliography).each do |parent|
+        it "excludes marked clauses in #{parent}" do
+          element = "<#{parent}><clause id='qa' inline-header='false' " \
+                    "untitled='true'/></#{parent}>"
+          expect(inline_marker(element, "<sections>")).to eq("false")
+        end
+      end
+    end
+
     { doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
         let(:output) do
