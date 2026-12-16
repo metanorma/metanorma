@@ -20,6 +20,9 @@ module Metanorma
                     collection: true
           attribute :table, "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
+          attribute :fmt_source,
+                    "Metanorma::Document::Components::Inline::FmtSourceElement",
+                    collection: true
           attribute :fmt_fn_label, "Metanorma::Document::Components::Inline::FmtFnLabelElement"
 
           xml do
@@ -35,6 +38,7 @@ module Metanorma
             map_element "ul", to: :ul
             map_element "ol", to: :ol
             map_element "table", to: :table
+            map_element "fmt-source", to: :fmt_source
             map_element "fmt-fn-label", to: :fmt_fn_label
           end
         end

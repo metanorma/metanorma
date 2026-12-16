@@ -702,7 +702,16 @@ module Metanorma
               popup_parts << (coordinator.render(block) || "")
             end
           end
+          popup_parts.concat(fn_source_parts(fn))
           popup_parts.join
+        end
+
+        # A footnote's source attribution. A span, since the same body is
+        # shown in the inline popup.
+        def fn_source_parts(fn)
+          Array(safe_attr(fn, :fmt_source)).map do |source|
+            %( <span class="source">#{render_mixed_inline(source)}</span>)
+          end
         end
 
         # The presentation autonum label of a footnote ("19" for
