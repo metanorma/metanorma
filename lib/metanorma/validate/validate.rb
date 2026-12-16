@@ -223,7 +223,24 @@ module Metanorma
       # manually check for xref/@target et sim. integrity
       def xref_validate(doc)
         xref_validate_exists(doc)
+        xref_validate_unnumbered(doc)
         xref_range_record(doc)
+      end
+
+      def xref_validate_unnumbered(doc)
+        targets = {}
+        doc.xpath("//formula[@unnumbered='true']").each do |formula|
+          [formula["id"], formula["anchor"]].compact.each do |target|
+            targets[target] = formula
+          end
+        end
+        return if targets.empty?
+
+        doc.xpath("//xref/@target | //fmt-xref/@target").each do |x|
+          formula = targets[x.text] or next
+          @log.add("STANDOC_76", x.parent,
+                   params: [x.text, formula.name])
+        end
       end
 
       def xref_validate_exists(doc)
