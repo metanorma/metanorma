@@ -14,6 +14,25 @@ RSpec.describe Metanorma::Html::StandardRenderer do
   let(:page) { Nokogiri::HTML(html) }
 
   describe "#render_section" do
+    context "with an untitled inline clause in an ISO document" do
+      let(:xml) do
+        super().sub("<sections>", <<~XML)
+          <sections>
+          <clause id="UNT" untitled="true" inline-header="true">
+            <fmt-title depth="1"><span class="fmt-caption-label">9.</span></fmt-title>
+            <p id="UP">Level one text UNTITLED-L1.</p>
+          </clause>
+        XML
+      end
+
+      it "places the number at the start of the ISO paragraph" do
+        paragraph = page.at_css("#UNT > p#UP")
+        expect(paragraph.text).to match(/\A\d+\.\u00a0Level one text UNTITLED-L1\.\z/)
+        expect(paragraph.at_css("span.inline-header > b").text).to match(/\A\d+\.\z/)
+        expect(page.css("#UNT > span.inline-header")).to be_empty
+      end
+    end
+
     context "with explicitly untitled clauses" do
       let(:renderer) { described_class.new }
       let(:untitled_clauses) do
@@ -75,6 +94,7 @@ RSpec.describe Metanorma::Html::StandardRenderer do
           <clause id="untitled" inline-header="true">
             <fmt-title><span class="fmt-caption-label">3.1.</span></fmt-title>
             <p id="body">Clause body.</p>
+            <p id="later">Later paragraph.</p>
             <clause id="child">
               <title>Child title</title>
               <fmt-title>3.1.1. Child title</fmt-title>
@@ -89,13 +109,37 @@ RSpec.describe Metanorma::Html::StandardRenderer do
       let(:html) { renderer.render(doc, level: 2) }
       let(:page) { Nokogiri::HTML.fragment(html) }
 
-      it "renders only the number inline immediately before the body" do
+      let(:list_clause_xml) do
+        <<~XML
+          <clause id="untitled" untitled="true" inline-header="true">
+            <fmt-title>3.1.</fmt-title>
+            <ul><li><p>List item.</p></li></ul>
+            <p id="body">Clause body.</p>
+          </clause>
+        XML
+      end
+
+      it "renders only the number inside the first body paragraph" do
         section = page.at_css("#untitled")
         expect(section.xpath("./h1|./h2|./h3|./h4|./h5|./h6")).to be_empty
         label = section.at_css("span.inline-header")
         expect(label.at_css("b").text).to eq("3.1.")
-        expect(label.next_element["id"]).to eq("body")
-        expect(page.at_css("#body").text).to eq("Clause body.")
+        expect(label.parent["id"]).to eq("body")
+        expect(page.at_css("#body").text).to eq("3.1.\u00a0Clause body.")
+        expect(page.at_css("#later").text).to eq("Later paragraph.")
+        expect(section.css("span.inline-header").size).to eq(1)
+      end
+
+      (1..5).each do |level|
+        it "renders a marked untitled clause inline at level #{level}" do
+          doc.untitled = true
+          fragment = Nokogiri::HTML.fragment(renderer.render(doc, level: level))
+          section = fragment.at_css("#untitled")
+
+          expect(section.xpath("./h1|./h2|./h3|./h4|./h5|./h6")).to be_empty
+          expect(section.at_css("#body > span.inline-header b").text).to eq("3.1.")
+          expect(section.at_css("#body").text).to eq("3.1.\u00a0Clause body.")
+        end
       end
 
       it "omits the clause from the TOC and retains its titled descendant" do
@@ -116,6 +160,16 @@ RSpec.describe Metanorma::Html::StandardRenderer do
         expect(page.at_css("#untitled > h2").text).to eq("3.1.")
         expect(renderer.toc_entries.map { |entry| entry[:id] })
           .to eq(%w[untitled child])
+      end
+
+      it "keeps the number before a leading list instead of attaching it to a later paragraph" do
+        clause = Metanorma::Standoc::Document::Sections::ClauseSection.from_xml(list_clause_xml)
+        fragment = Nokogiri::HTML.fragment(renderer.render(clause, level: 2))
+        label = fragment.at_css("#untitled > span.inline-header")
+        expect(label.text).to eq("3.1.")
+        expect(label.next_element.name).to eq("ul")
+        expect(fragment.at_css("li p").text).to eq("List item.")
+        expect(fragment.at_css("#body").text).to eq("Clause body.")
       end
 
       it "retains titled descendants when inline-header is absent" do

@@ -373,8 +373,52 @@ module Metanorma
         parts.join
       end
 
+      # ISO registers its own render_clause, which renders the title and
+      # body separately. Share the paragraph label path for inline numbers.
+      def render(node, **opts)
+        return super unless node.respond_to?(:inline_header) && node.inline_header
+        return super unless lookup_dispatch(node.class, :render_registry) == :render_clause
+
+        inline = inline_clause_paragraph(node)
+        return super unless inline
+        return if skip_coverpage_node?(node)
+
+        render_clause_body(node, opts.fetch(:level, 1), inline)
+      end
+
       def render_clause_section(section, level: 1, **)
+        render_clause_body(section, level, inline_clause_paragraph(section))
+      end
+
+      def render_clause_body(section, level, inline)
+        previous = @inline_clause
+        @inline_clause = inline
         render_section(section, level: level, with_subsections: true)
+      ensure
+        @inline_clause = previous
+      end
+      private :render_clause_body
+
+      def inline_clause_paragraph(section)
+        return unless safe_attr(section, :inline_header)
+        return if safe_attr(section, :title) || !safe_attr(section, :fmt_title)
+
+        first = collect_ordered_children(section).find do |node|
+          !node.is_a?(String) &&
+            !node.equal?(safe_attr(section, :fmt_title)) &&
+            !node.is_a?(Metanorma::Document::Components::Inline::FmtXrefLabelElement)
+        end
+        return unless first.is_a?(Metanorma::Document::Components::Paragraphs::ParagraphBlock)
+
+        { section: section, paragraph: first }
+      end
+
+      def render_paragraph(paragraph, **opts)
+        if @inline_clause && paragraph.equal?(@inline_clause[:paragraph])
+          opts = opts.merge(label: @inline_clause[:label],
+                            label_class: "inline-header")
+        end
+        super
       end
 
       def render_annex_section(section, level: 1, **)
@@ -1583,6 +1627,11 @@ module Metanorma
         title_text = extract_plain_text(title_element)
         @current_section_id = section_id
         @current_section_number = title_text
+
+        if @inline_clause && section.equal?(@inline_clause[:section])
+          @inline_clause[:label] = "<b>#{title_content}</b>"
+          return nil
+        end
 
         if untitled_inline_section?(section, title_content)
           return render_liquid("_inline_span.html.liquid", {
