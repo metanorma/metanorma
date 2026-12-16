@@ -129,8 +129,14 @@ RSpec.describe IsoDoc do
       end
     end
 
-    { doc: IsoDoc::WordConvert }.each do |format, converter|
+    { html: IsoDoc::HtmlConvert,
+      doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
+        let(:input) do
+          super().gsub(/<clause id="(level[1-5])"/,
+                       '<clause untitled="true" id="\1"')
+        end
+
         let(:output) do
           Dir.mktmpdir do |dir|
             filename = File.join(dir, "untitled")
@@ -142,9 +148,10 @@ RSpec.describe IsoDoc do
         end
 
         let(:toc_entries) do
-          toc = output.at_css(".WordSection2")
+          toc = output.at_css(format == :html ? "#toc" : ".WordSection2")
           toc.css(".MsoTocTextSpan").each(&:remove)
-          toc.css("a[href]").map do |link|
+          links = toc.css(format == :html ? "li > a[href]" : "a[href]")
+          links.map do |link|
             link.text.tr("\u00a0", " ").split.join(" ")
           end
         end
@@ -165,8 +172,8 @@ RSpec.describe IsoDoc do
           expect(inline_headings).to eq(expected)
         end
 
-        it "omits inline numbers from the table of contents" do
-          expect(toc_entries).to eq(["1.", "1.1.1.1.2. Titled clause"])
+        it "omits all untitled clauses from the table of contents" do
+          expect(toc_entries).to eq(["1.1.1.1.2. Titled clause"])
         end
       end
     end
