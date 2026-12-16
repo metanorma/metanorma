@@ -1584,7 +1584,7 @@ module Metanorma
         @current_section_id = section_id
         @current_section_number = title_text
 
-        if safe_attr(section, :inline_header) && !safe_attr(section, :title)
+        if untitled_inline_section?(section, title_content)
           return render_liquid("_inline_span.html.liquid", {
                                  "attrs" => ' class="zzMoveToFollowing inline-header"',
                                  "content" => "<b>#{title_content}</b>",
@@ -1600,6 +1600,23 @@ module Metanorma
                         "class_attr" => title_class,
                         "content" => title_content,
                       })
+      end
+
+      def untitled_inline_section?(section, title_content)
+        return false if safe_attr(section, :title)
+
+        inline = safe_attr(section, :inline_header)
+        return inline unless inline.nil?
+        return false unless section.is_a?(Metanorma::Standoc::Document::Sections::ClauseSection)
+
+        # Presentation XML can omit inline-header on a number-only clause.
+        # Require a caption label so a formatted-only title stays a heading.
+        title = Nokogiri::HTML.fragment(title_content)
+        labels = title.css(".caption-label")
+        return false if labels.empty?
+
+        labels.remove
+        title.text.tr("\u00a0", " ").strip.empty?
       end
 
       def render_standard_section_blocks(section, level)

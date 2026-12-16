@@ -5,11 +5,11 @@ require "metanorma/html/generator"
 
 RSpec.describe Metanorma::Html::StandardRenderer do
   (1..5).each do |level|
-    context "with an untitled clause at level #{level}" do
+    shared_examples "an untitled clause at level #{level}" do
       let(:number) { Array.new(level, "1").join(".") }
       let(:xml) do
         <<~XML
-          <clause id="untitled" inline-header="true">
+          <clause id="untitled" #{inline_header}>
             <fmt-title><span class="fmt-caption-label">#{number}.</span></fmt-title>
             <p id="body">Clause body.</p>
           </clause>
@@ -38,6 +38,18 @@ RSpec.describe Metanorma::Html::StandardRenderer do
         toc = Nokogiri::HTML.fragment(renderer.build_toc_html(renderer.toc_entries))
         expect(toc.css('a[href="#untitled"]')).to be_empty
       end
+    end
+
+    context "with inline-header at level #{level}" do
+      let(:inline_header) { 'inline-header="true"' }
+
+      it_behaves_like "an untitled clause at level #{level}"
+    end
+
+    context "without inline-header at level #{level}" do
+      let(:inline_header) { "" }
+
+      it_behaves_like "an untitled clause at level #{level}"
     end
   end
 end

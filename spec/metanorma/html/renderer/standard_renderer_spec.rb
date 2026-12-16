@@ -63,6 +63,23 @@ RSpec.describe Metanorma::Html::StandardRenderer do
         expect(renderer.toc_entries.map { |entry| entry[:id] })
           .to eq(%w[untitled child])
       end
+
+      it "retains titled descendants when inline-header is absent" do
+        doc.inline_header = nil
+        expect(page.at_css("#untitled > h2")).to be_nil
+        expect(page.at_css("#child h3").text).to eq("3.1.1. Child title")
+        expect(renderer.toc_entries.map { |entry| entry[:id] }).to eq(["child"])
+      end
+
+      it "keeps formatted title text as a heading when inline-header is absent" do
+        doc.inline_header = nil
+        doc.fmt_title = doc.fmt_title.class.from_xml(<<~XML)
+          <fmt-title><span class="fmt-caption-label">3.1.</span> Heading</fmt-title>
+        XML
+        expect(page.at_css("#untitled > h2").text).to eq("3.1. Heading")
+        expect(renderer.toc_entries.map { |entry| entry[:id] })
+          .to eq(%w[untitled child])
+      end
     end
 
     it "renders clause sections with nested headings" do
