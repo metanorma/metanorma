@@ -87,6 +87,27 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(labeller.number_for_id("c")).to eq("1")
   end
 
+  it "numbers a units note only where the flavor's isodoc does" do
+    figure = components::AncillaryBlocks::FigureBlock.from_xml(<<~XML)
+      <figure id="f"><note id="u" type="units"><p>Unit: mm</p></note>
+        <note id="n"><p>A note.</p></note></figure>
+    XML
+    doc = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(
+        clause: [standoc_sections::ClauseSection.new(id: "c", figures: [figure])],
+      ),
+    )
+    iso_profile = File.expand_path("../../../data/label_profiles/iso_label_style.lml", __dir__)
+    numbers = lambda do |flavor|
+      units = Metanorma::Html::LabelProfile.units_notes?(flavor)
+      labeller = described_class.new(iso_profile, root: doc, units_notes: units)
+      %w[u n].map { |id| labeller.number_for_id(id) }
+    end
+
+    expect(numbers.("jis")).to eq([nil, "1"])
+    expect(numbers.("ogc")).to eq(%w[1 2])
+  end
+
   it "returns nil for unknown elements" do
     expect(labeller.local_for(components::Sections::BasicSection.new)).to be_nil
   end

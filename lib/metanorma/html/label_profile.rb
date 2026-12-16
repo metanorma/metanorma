@@ -40,7 +40,17 @@ module Metanorma
       # unnumbered (isodoc labelled_ancestor in plateau's xref.rb).
       UNNUMBERED_BLOCK_FIGURE_FLAVORS = %w[plateau].freeze
 
+      # Flavors whose isodoc gives a units note no number: ISO and those
+      # built on it (metanorma-iso's iso/xref.rb). Others number it.
+      UNNUMBERED_UNITS_NOTE_FLAVORS = %w[iso gb jis dsa elf enosema icc
+                                         oiml].freeze
+
       module_function
+
+      # Whether the flavor numbers a note of type units.
+      def units_notes?(flavor)
+        !UNNUMBERED_UNITS_NOTE_FLAVORS.include?(flavor.to_s)
+      end
 
       # Whether the flavor numbers a source code block as a figure.
       def sourcecode_figures?(flavor)
