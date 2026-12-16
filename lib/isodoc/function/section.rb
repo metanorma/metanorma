@@ -21,6 +21,7 @@ module IsoDoc
           node.children.reject { |c1| c1.name == "fmt-title" }.each do |c1|
             parse(c1, div)
           end
+          untitled_clause_number(node, div.parent)
         end
       end
 
@@ -31,7 +32,43 @@ module IsoDoc
           node.elements.reject { |c1| c1.name == "fmt-title" }.each do |c1|
             parse(c1, s)
           end
+          untitled_clause_number(node, s.parent)
         end
+      end
+
+      def untitled_clause_number(node, container)
+        return unless untitled_numbered_clause?(node)
+
+        heading = container.element_children.first
+        return unless untitled_number_heading?(heading)
+
+        paragraph = heading.next_element
+        return unless paragraph&.name == "p"
+
+        untitled_number_span(heading)
+        paragraph.add_first_child(heading.remove)
+      end
+
+      def untitled_numbered_clause?(node)
+        node["untitled"] == "true" && node["unnumbered"] != "true" &&
+          !node.at(ns("./title"))
+      end
+
+      def untitled_number_heading?(heading)
+        heading && /\S/.match?(heading.text) &&
+          (heading.name.match?(/\Ah[1-6]\z/) ||
+           heading["class"] == "zzMoveToFollowing inline-header")
+      end
+
+      def untitled_number_span(heading)
+        if heading.name != "span"
+          heading.name = "span"
+          bold = heading.document.create_element("b")
+          bold.children = heading.children
+          bold.add_child("\u00a0")
+          heading.add_child(bold)
+        end
+        heading["class"] = "inline-header"
       end
 
       def annex_attrs(node)

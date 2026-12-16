@@ -156,20 +156,19 @@ RSpec.describe IsoDoc do
           end
         end
 
-        let(:inline_headings) do
-          output.css("span.zzMoveToFollowing.inline-header").map do |header|
-            paragraph = header.next_element
-            [header.at_css("b").text.tr("\u00a0", " ").strip,
-             paragraph.name, paragraph.text.strip]
+        let(:inline_paragraphs) do
+          output.css("span.inline-header").map do |header|
+            [header.parent.name,
+             header.parent.text.tr("\u00a0", " ").split.join(" ")]
           end
         end
 
-        it "places each inline number before the first paragraph" do
-          numbers = %w(1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.)
-          expected = numbers.map.with_index(2) do |n, level|
-            [n, "p", "Text for level #{level}."]
+        it "puts untitled numbers inside paragraphs at levels 1 to 5" do
+          numbers = %w(1. 1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.)
+          expected = numbers.map.with_index(1) do |number, level|
+            ["p", "#{number} Text for level #{level}."]
           end
-          expect(inline_headings).to eq(expected)
+          expect(inline_paragraphs).to eq(expected)
         end
 
         it "omits all untitled clauses from the table of contents" do
