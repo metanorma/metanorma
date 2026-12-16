@@ -28,3 +28,7 @@ wmo:
   # Sample headers override this list, e.g. sources/1.1.0/PS/document.adoc
   # requests XML, HTML and PDF.
   formats: [html, doc, pdf]
+cie:
+  repo: metanorma/mn-samples-cie
+  # Sample headers request XML, HTML, PDF and RXL.
+  formats: [html, pdf, rxl]
