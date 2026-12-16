@@ -53,7 +53,7 @@ RSpec.describe IsoDoc do
     end
 
     it "keeps number-only formatted titles at levels 1 to 5" do
-      expected = [["1", "1.", nil], ["2", "1.1.", "true"],
+      expected = [["1", "1.", "true"], ["2", "1.1.", "true"],
                   ["3", "1.1.1.", "true"], ["4", "1.1.1.1.", "true"],
                   ["5", "1.1.1.1.1.", "true"]]
       expect(formatted_titles).to eq(expected)
