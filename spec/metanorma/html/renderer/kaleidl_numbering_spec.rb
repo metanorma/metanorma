@@ -44,6 +44,10 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       expect(html).to include("Table</span> 5</span>")
       expect(html).to include("Figure</span> 4</span>")
     end
+
+    it "uses kaleidl for bsh once its mixed-join profile is available" do
+      expect(Metanorma::Html::LabelProfile.kaleidl?("bsh")).to be(true)
+    end
   end
 
   # PLATEAU documents ride the JIS model, so the flavor table resolves a
