@@ -140,8 +140,10 @@ module Metanorma
         cached = NS_CACHE[xpath] and return cached.dup
 
         NS_CACHE.clear if NS_CACHE.size >= NS_CACHE_LIMIT
-        NS_CACHE[xpath] = rewrite_ns(xpath).freeze
-        NS_CACHE[xpath].dup
+        # return the local: another render thread may clear the cache
+        result = rewrite_ns(xpath).freeze
+        NS_CACHE[xpath] = result
+        result.dup
       end
 
       def rewrite_ns(xpath)
