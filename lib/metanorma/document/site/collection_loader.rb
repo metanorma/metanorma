@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
+require "delegate"
 require "yaml"
-require_relative "builder"
+require_relative "stream_builder"
 require_relative "checker"
 
 module Metanorma
@@ -25,22 +26,21 @@ module Metanorma
                             :title, :root, keyword_init: true)
 
         def build(options)
-          source = load(options)
+          # Both read the members one at a time, so none is parsed here.
+          source = load(options, parse: false)
+          jobs = options.jobs || 1
           if options.check
-            checker = Checker.new(source, flavor: options.flavor, jobs: options.jobs || 1)
+            checker = Checker.new(source, flavor: options.flavor, jobs: jobs)
             return checker.check(options.output)
           end
 
-          Builder.new(source.collection, documents: source.documents,
-                                         directories: source.directories,
-                                         files: source.files,
-                                         title: source.title,
-                                         root: source.root,
-                                         flavor: options.flavor)
+          StreamBuilder.new(source, flavor: options.flavor, jobs: jobs)
             .build(options.output)
         end
 
-        def load(options)
+        # parse: false leaves the members' models (Source#documents) nil.
+        def load(options, parse: true)
+          options = Unparsed.new(options) unless parse
           path = File.expand_path(options.input)
           return load_directory(File.realpath(path), options).tap { |source| source.root = File.realpath(path) } if File.directory?(path)
 
@@ -157,9 +157,11 @@ module Metanorma
           text.empty? ? nil : text
         end
 
-        # A check parses one member at a time itself, so none is parsed here.
+        # Options of a load whose caller parses the members itself.
+        class Unparsed < SimpleDelegator; end
+
         def models(files, options)
-          return if options.respond_to?(:check) && options.check
+          return if options.is_a?(Unparsed)
 
           files.transform_values { |file| parse(file, options.flavor) }
         end
@@ -182,13 +184,18 @@ module Metanorma
         end
 
         def parse(path, flavor)
+          model_class(path, flavor).from_xml(File.read(path))
+        end
+
+        # The root model class of a member; naming it loads its flavor.
+        def model_class(path, flavor)
           step = Mirror::Output::Pipeline::Steps::ParseXml.new
           # infer_flavor answers "" for an absolute path with a leading "/".
           inferred = step.infer_flavor(path).to_s
           named = flavor || (inferred.empty? ? "standoc" : inferred)
           canonical = CLI.canonical_flavor(named).to_s
           name = canonical.empty? ? named : canonical
-          step.flavor_class(name).from_xml(File.read(path))
+          step.flavor_class(name)
         end
       end
     end

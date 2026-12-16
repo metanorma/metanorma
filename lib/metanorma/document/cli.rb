@@ -329,6 +329,9 @@ module Metanorma
       def self.to_site(argv)
         options = parse_to_site_options(argv)
         require_relative "site/collection_loader"
+        # A site build is long and almost all Ruby, so YJIT shortens it, for
+        # a little more memory.
+        RubyVM::YJIT.enable if defined?(RubyVM::YJIT.enable)
         report = Site::CollectionLoader.build(options)
         puts JSON.pretty_generate(report.to_h)
         report.failed? ? 1 : 0
@@ -342,7 +345,7 @@ module Metanorma
                              "writing no pages (only site-report.json, when -o is given)") do
             options.check = true
           end
-          opts.on("--jobs N", Integer, "With --check: members checked side by side (default: 1)") do |jobs|
+          opts.on("--jobs N", Integer, "Members read side by side (default: 1)") do |jobs|
             options.jobs = jobs
           end
           opts.on("-o", "--output DIR", "Output directory (required without --check)") { |dir| options.output = dir }

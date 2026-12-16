@@ -38,17 +38,21 @@ RSpec.describe Metanorma::Document::Site::Builder do
 
   it "numbers each document once, not once per page" do
     allow(Metanorma::Html::Labeller).to receive(:new).and_call_original
+    # Counted in this process, so no member is read in another one.
+    allow(Metanorma::Document::Site::StreamBuilder).to receive(:fork?).and_return(false)
     options.flavor = "iso"
     report
     expect(pages.size).to be > 2
-    expect(Metanorma::Html::Labeller).to have_received(:new).at_most(2).times
+    expect(Metanorma::Html::Labeller).to have_received(:new).twice
   end
 
   it "works out the navigation of each document once, not once per page" do
     allow(Metanorma::Html::SitePage::Outline).to receive(:new).and_call_original
+    # Counted in this process, so no member is read in another one.
+    allow(Metanorma::Document::Site::StreamBuilder).to receive(:fork?).and_return(false)
     report
     expect(pages.size).to be > 2
-    expect(Metanorma::Html::SitePage::Outline).to have_received(:new).at_most(2).times
+    expect(Metanorma::Html::SitePage::Outline).to have_received(:new).twice
   end
 
   it "builds one page per section and per document, plus an index of documents" do

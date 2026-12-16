@@ -171,8 +171,8 @@ module Metanorma
         end
 
         def write_index(served)
-          documents = @graph.roots.map do |root|
-            { "href" => @addresses.url(@addresses.file(root)), "title" => document_title(root) }
+          documents = cover_documents.map do |file, title|
+            { "href" => @addresses.url(file), "title" => title }
           end
           renderer = Html::BaseRenderer.new
           @writer.write("index.html",
@@ -180,6 +180,11 @@ module Metanorma
                                                "title" => @title || "Documents",
                                                "documents" => documents,
                                                "files" => cover_files(served)))
+        end
+
+        # [page file, title] of each document, for the cover.
+        def cover_documents
+          @graph.roots.map { |root| [@addresses.file(root), document_title(root)] }
         end
 
         # Carried files by folder, for the cover.

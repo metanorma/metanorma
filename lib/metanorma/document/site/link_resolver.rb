@@ -204,14 +204,14 @@ module Metanorma
         def classify(node, target)
           member = member_target(node, target)
           key, id = member || split(node, target)
-          entry = id && (@registry.lookup(key, id) || @registry.lookup_suffixed(key, id))
+          entry = id && find_entry(key, id)
           if entry
             return build(node, target, status_for(node, key),
                          href(node, entry.node, entry.fragment), entry: entry)
           end
 
           doc_key = member ? key : target
-          doc = id.nil? || !member ? @graph.roots.find { |root| root.document_key == doc_key } : nil
+          doc = id.nil? || !member ? find_document(doc_key) : nil
           if doc
             return build(node, target, status_for(node, doc_key),
                          href(node, doc, nil))
@@ -220,6 +220,14 @@ module Metanorma
           return build(node, target, :external, target) if safe_external?(target)
 
           build(node, target, :missing, nil)
+        end
+
+        def find_entry(key, id)
+          @registry.lookup(key, id) || @registry.lookup_suffixed(key, id)
+        end
+
+        def find_document(key)
+          @graph.roots.find { |root| root.document_key == key }
         end
 
         # Only web and mail links leave the site; any other scheme
