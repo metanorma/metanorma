@@ -46,7 +46,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "metanorma-mirror", "~> 1.0"
   spec.add_dependency "mml", "~> 2.4"
   spec.add_dependency "mn-requirements", ">= 0.2.1"
-  spec.add_dependency "moxml", "~> 0.6"
+  spec.add_dependency "moxml", "~> 0.6.55"
   spec.add_dependency "plurimath", "~> 0.12.1"
   spec.add_dependency "pubid", "~> 2.0.3"
   spec.add_dependency "relaton", "~> 3.1.30"
