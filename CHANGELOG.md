@@ -16,6 +16,7 @@
 
 - Roundtrip fidelity: missing attributes, model corrections, and Canon config alignment
 - Stale `Semantic::Root` reference in rake task
+- Number substitution and label parity follow isodoc's explicit branch-number autonum: when the autonum marker carries the whole branch number ("A 1.1"), substitute and compare the rendered local label rather than the sequence segment
 
 ## [0.1.0] - 2022-03-11
 

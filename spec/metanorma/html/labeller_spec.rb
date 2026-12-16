@@ -55,6 +55,38 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(described_class.new(profile, root: doc).local_for(clause)).to eq("3bis")
   end
 
+  # isodoc writes an explicit branch-number whole inside the autonum
+  # marker ("1.1"); the substitution must print the rendered local label
+  # rather than the leaf sequence segment ("1").
+  it "substitutes the rendered local label for an explicit branch-number" do
+    child = standoc_sections::ClauseSection.from_xml(<<~XML)
+      <clause id="c">
+        <fmt-xref-label><semx element="autonum" source="c">1.1</semx></fmt-xref-label>
+      </clause>
+    XML
+    parent = standoc_sections::ClauseSection.new(id: "p", clause: [child])
+    doc = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [parent]),
+    )
+    labeller = described_class.new(profile, root: doc)
+    expect(labeller.local_for(child)).to eq("1.1")
+    expect(labeller.number_for_id("c")).to eq("1.1")
+  end
+
+  it "substitutes the sequence segment for an ordinary autonum marker" do
+    child = standoc_sections::ClauseSection.from_xml(<<~XML)
+      <clause id="c">
+        <fmt-xref-label><semx element="autonum" source="c">1</semx></fmt-xref-label>
+      </clause>
+    XML
+    parent = standoc_sections::ClauseSection.new(id: "p", clause: [child])
+    doc = Metanorma::Standoc::Document::Root.new(
+      sections: standoc_sections::Sections.new(clause: [parent]),
+    )
+    labeller = described_class.new(profile, root: doc)
+    expect(labeller.number_for_id("c")).to eq("1")
+  end
+
   it "returns nil for unknown elements" do
     expect(labeller.local_for(components::Sections::BasicSection.new)).to be_nil
   end

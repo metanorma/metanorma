@@ -137,10 +137,16 @@ module LabelParity
     counts.merge("samples" => notes)
   end
 
+  # isodoc writes the sequence segment ("1") in the autonum marker for an
+  # ordinary element, but the whole branch number ("A 1.1") when the source
+  # sets an explicit branch-number. kaleidl's rendered local label and
+  # reference cover both contracts.
   def classify(entry, label)
     return "unlabeled" if label.nil?
 
-    label.sequence_value.to_s == entry[:number] ? "match" : "differ"
+    numbers = [label.sequence_value, label.value, label.reference]
+      .map { |v| squash(v.to_s) }
+    numbers.include?(entry[:number]) ? "match" : "differ"
   end
 
   def text_match?(entry, label)

@@ -164,6 +164,7 @@ module Metanorma
         @sourcecode_figures = sourcecode_figures
         @anchor_ids = {}
         @zero_id = nil
+        @isodoc_autonum = {}
         profile = Kaleidl.load_profile(profile_path)
         scope_jis_lists(profile["instances"])
         contexts = Array(profile["instances"]).select do |instance|
@@ -206,10 +207,22 @@ module Metanorma
         labels_by_id[key.to_s] || labels_by_id[@anchor_ids[key.to_s]]
       end
 
-      # The element's own number in its sequence ("3", "A", "b"): what
-      # isodoc writes inside <semx element="autonum" source="ID">.
+      # The element's own number as isodoc writes it inside
+      # <semx element="autonum" source="ID">: the sequence segment ("3")
+      # normally, or the whole rendered local label when the source sets
+      # an explicit branch-number ("A 1.1"). The presentation's autonum
+      # marker is the authority: when it matches the label's local
+      # value, that value is what isodoc prints and kaleidl substitutes.
       def number_for_id(key)
-        label_for_id(key)&.sequence_value
+        label = label_for_id(key) or return nil
+
+        id = labels_by_id.key?(key.to_s) ? key.to_s : @anchor_ids[key.to_s]
+        autonum = @isodoc_autonum[id]
+        if autonum && squash_text(autonum) == squash_text(label.value)
+          return label.value
+        end
+
+        label.sequence_value
       end
 
       # The local label for a model element, or nil when it is unlabeled.
@@ -293,7 +306,73 @@ module Metanorma
           preface_context_for(element, kind) ||
           block_context_for(type, kind)
         node["context"] = context if context && labeled_descendants?(node)
+        record_isodoc_autonum(element, node["id"])
         node
+      end
+
+      # isodoc writes a numbered element's own number inside the
+      # <semx element="autonum" source="ID"> marker of its own
+      # <fmt-xref-label>. The marker text is the sequence segment ("1")
+      # normally, and the whole branch number ("A 1.1") when the source
+      # sets an explicit branch-number.
+      def record_isodoc_autonum(element, id)
+        autonum = isodoc_autonum(element)
+        @isodoc_autonum[id] = autonum if autonum
+      end
+
+      def isodoc_autonum(element)
+        return nil unless element.class.attributes.key?(:fmt_xref_label)
+
+        label = Array(element.fmt_xref_label).find do |l|
+          l.is_a?(Metanorma::Document::Components::Inline::FmtXrefLabelElement) &&
+            l.container.to_s.empty?
+        end
+        return nil unless label
+
+        keys = %i[id anchor].filter_map { |name| attribute_value(element, name) }
+        return nil if keys.empty?
+
+        autonum_text(label, keys)
+      end
+
+      # The text of the autonum marker whose source is the element itself.
+      def autonum_text(node, keys)
+        return nil unless node.is_a?(Lutaml::Model::Serializable)
+
+        each_content_child(node) do |child|
+          next if child.is_a?(String)
+
+          if child.is_a?(Metanorma::Document::Components::Inline::SemxElement) &&
+              child.element_attr == "autonum" && keys.include?(child.source.to_s)
+            return squash_text(mixed_text(child))
+          end
+
+          found = autonum_text(child, keys)
+          return found if found
+        end
+        nil
+      end
+
+      def each_content_child(node, &)
+        children = node.each_mixed_content.to_a
+        if children.empty? && node.class.attributes.key?(:text)
+          children = Array(node.text)
+        end
+        children.each(&)
+      end
+
+      def mixed_text(node)
+        return node.to_s unless node.is_a?(Lutaml::Model::Serializable)
+
+        children = node.each_mixed_content.to_a
+        if children.empty? && node.class.attributes.key?(:text)
+          children = Array(node.text)
+        end
+        children.map { |child| mixed_text(child) }.join
+      end
+
+      def squash_text(text)
+        text.to_s.tr(" ", " ").gsub(/\s+/, " ").strip
       end
 
       # Profile contexts that scope one kind of preface section: a
