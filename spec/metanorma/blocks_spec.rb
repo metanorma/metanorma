@@ -537,217 +537,116 @@ RSpec.describe Metanorma::Standoc do
       ****
     INPUT
     output = <<~OUTPUT
-      <metanorma xmlns="https://www.metanorma.org/ns/standoc"  type="semantic" version="#{Metanorma::Standoc::VERSION}" flavor='standoc'>
-       <bibdata type="standard">
-         <title language="en" type="main">Document title</title>
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic" version="#{Metanorma::Standoc::VERSION}" flavor="standoc">
+      <bibdata type="standard">
+      <title language="en" type="main">Document title</title>
+      <version>1.2</version><language>en</language><script>Latn</script><status><stage>published</stage></status><copyright><from>#{Date.today.year}</from></copyright><ext><doctype>standard</doctype><flavor>standoc</flavor></ext></bibdata>
+      <preface><foreword id="_5" anchor="foreword" obligation="informative">
+      <title id="_64">Foreword</title>
+      <p id="_7"><em><strong><bookmark id="_65" anchor="_65"/>Foreword</strong></em></p>
 
 
-         <version>1.2</version>
-         <language>en</language>
-         <script>Latn</script>
-         <status><stage>published</stage></status>
-         <copyright>
-           <from>#{Date.today.year}</from>
-         </copyright>
-         <ext>
-         <doctype>standard</doctype>
-            <flavor>standoc</flavor>
-         </ext>
-       </bibdata>
-            <preface>
-              <foreword id="_1" obligation="informative">
-                 <title id="_66">
-                    <bookmark id="_68" anchor="_68"/>
-                    <bookmark id="_69" anchor="_69"/>
-                    Foreword
-                 </title>
-              </foreword>
-           </preface>
-           <sections>
-              <foreword id="_7" anchor="foreword" obligation="informative">
-                 <title id="_67">Foreword</title>
-                 <p id="_9">
-                    <em>
-                       <strong>
-                          <bookmark id="_70" anchor="_70"/>
-                          Foreword
-                       </strong>
-                    </em>
-                 </p>
-              </foreword>
-              <clause id="_15" inline-header="false" obligation="normative">
-                 <title id="_16">
-                    <bookmark id="_71" anchor="_71"/>
-                    Clause title
-                 </title>
-              </clause>
-              <clause id="_19" inline-header="false" obligation="normative">
-                 <p id="_79">
-                    <bookmark id="_72" anchor="_72"/>
-                 </p>
-              </clause>
-              <clause id="_23" inline-header="false" obligation="normative">
-                 <p id="_27">
-                    <bookmark id="_73" anchor="_73"/>
-                    Following paragraph
-                 </p>
-              </clause>
-              <clause id="_28" inline-header="false" obligation="normative">
-                 <p id="_30">
-                    <bookmark id="_74" anchor="_74"/>
-                    Express the mass fraction of each defect using
-                    <xref target="formulaA-1"/>
-                    :
-                 </p>
-                 <formula id="_31" anchor="formulaA-1">
-                    <stem block="true" type="MathML">
-                       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
-                           <mi>w</mi>
-                           <mo>=</mo>
-                           <mfrac>
-                              <msub>
-                                 <mi>m</mi>
-                                 <mi>D</mi>
-                              </msub>
-                              <msub>
-                                 <mi>m</mi>
-                                 <mi>s</mi>
-                              </msub>
-                           </mfrac>
-                       </math>
-                       <asciimath>w = (m_D) / (m_s)</asciimath>
-                    </stem>
-                    <key>
-                    <dl id="_33">
-                       <dt>
-                          <stem block="false" type="MathML">
-                             <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
-                                 <mi>w</mi>
-                             </math>
-                             <asciimath>w</asciimath>
-                          </stem>
-                       </dt>
-                       <dd id="_34">
-                          <p id="_80">is the mass fraction of grains with a particular defect in the test</p>
-                       </dd>
-                    </dl>
-                    </key>
-                 </formula>
-              </clause>
-              <clause id="_37" inline-header="false" obligation="normative">
-                 <p id="_39">
-                    Express the mass fraction of each defect using
-                    <xref target="formulaA-1"/>
-                    :
-                 </p>
-                 <formula id="_40" anchor="formulaA-1">
-                    <stem block="true" type="MathML">
-                       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
-                           <mi>w</mi>
-                           <mo>=</mo>
-                           <mfrac>
-                              <msub>
-                                 <mi>m</mi>
-                                 <mi>D</mi>
-                              </msub>
-                              <msub>
-                                 <mi>m</mi>
-                                 <mi>s</mi>
-                              </msub>
-                           </mfrac>
-                       </math>
-                       <asciimath>w = (m_D) / (m_s)</asciimath>
-                    </stem>
-                    <key>
-                    <dl id="_42">
-                       <dt>
-                          <bookmark id="_75" anchor="_75"/>
-                          w
-                       </dt>
-                       <dd id="_43">
-                          <p id="_81">is the mass fraction of grains with a particular defect in the test</p>
-                       </dd>
-                    </dl>
-                    </key>
-                 </formula>
-              </clause>
-              <clause id="_46" inline-header="false" obligation="normative">
-                 <note id="_48">
-                    <p id="_82">
-                       <bookmark id="_76" anchor="_76"/>
-                       Text
-                    </p>
-                 </note>
-              </clause>
-              <clause id="_51" inline-header="false" obligation="normative">
-                 <table id="_53">
-                    <tbody>
-                       <tr id="_54">
-                          <td id="_55" valign="top" align="left">
-                             <bookmark id="_77" anchor="_77"/>
-                             A
-                          </td>
-                       </tr>
-                    </tbody>
-                 </table>
-              </clause>
-              <clause id="_58" inline-header="false" obligation="normative">
-                 <table id="_60">
-                    <name id="_61">Caption</name>
-                    <tbody>
-                       <tr id="_62">
-                          <td id="_63" valign="top" align="left">
-                             <bookmark id="_78" anchor="_78"/>
-                             A
-                          </td>
-                       </tr>
-                    </tbody>
-                 </table>
-              </clause>
-           </sections>
-           <annotation-container>
-              <annotation id="_3" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_68" to="_68">
-                 <p id="_4">Initial review 1</p>
-              </annotation>
-              <annotation id="_5" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_69" to="_69">
-                 <p id="_6">Initial review 2</p>
-              </annotation>
-              <annotation id="_10" reviewer="ISO" date="20170101T00:00:00Z" type="whatever" from="foreword" to="foreword">
-                 <p id="_11">A Foreword shall appear in each document. The generic text is shown here. It does not contain requirements, recommendations or permissions.</p>
-                 <p id="_12">
-                    For further information on the Foreword, see
-                    <strong>ISO/IEC Directives, Part 2, 2016, Clause 12.</strong>
-                 </p>
-              </annotation>
-              <annotation id="_13" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_70" to="_70">
-                 <p id="_14">Blank review</p>
-              </annotation>
-              <annotation id="_17" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_71" to="_71">
-                 <p id="_18">Second Blank review</p>
-              </annotation>
-              <annotation id="_21" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_72" to="_72">
-                 <p id="_22">Third Blank review</p>
-              </annotation>
-              <annotation id="_25" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_73" to="_73">
-                 <p id="_26">Fourth Blank review</p>
-              </annotation>
-              <annotation id="_35" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_74" to="_74">
-                 <p id="_36">Fifth Blank review</p>
-              </annotation>
-              <annotation id="_44" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_75" to="_75">
-                 <p id="_45">Sixth Blank review</p>
-              </annotation>
-              <annotation id="_49" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_76" to="_76">
-                 <p id="_50">Seventh Blank review</p>
-              </annotation>
-              <annotation id="_56" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_77" to="_77">
-                 <p id="_57">Eighth Blank review</p>
-              </annotation>
-              <annotation id="_64" reviewer="(Unknown)" date="#{Date.today}T00:00:00Z" type="review" from="_78" to="_78">
-                 <p id="_65">Ninth Blank review</p>
-              </annotation>
-           </annotation-container>
-        </metanorma>
+      </foreword></preface><sections>
+
+
+      <clause id="_13" inline-header="false" obligation="normative">
+      <title id="_14"><bookmark id="_66" anchor="_66"/><bookmark id="_67" anchor="_67"/><bookmark id="_68" anchor="_68"/>Clause title</title>
+      </clause>
+
+      <clause id="_17" inline-header="false" obligation="normative"><p id="_76"><bookmark id="_69" anchor="_69"/> </p></clause>
+
+      <clause id="_21" inline-header="false" obligation="normative">
+      <p id="_25"><bookmark id="_70" anchor="_70"/>Following paragraph</p>
+      </clause>
+
+      <clause id="_26" inline-header="false" obligation="normative"><p id="_28"><bookmark id="_71" anchor="_71"/>Express the mass fraction of each defect using <xref target="formulaA-1"/>:</p>
+
+      <formula id="_29" anchor="formulaA-1"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+        <mi>w</mi>
+        <mo>=</mo>
+        <mfrac>
+          <msub>
+            <mi>m</mi>
+            <mi>D</mi>
+          </msub>
+          <msub>
+            <mi>m</mi>
+            <mi>s</mi>
+          </msub>
+        </mfrac>
+      </math><asciimath>w = (m_D) / (m_s)</asciimath></stem><key><dl id="_31"><dt><stem block="false" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+        <mi>w</mi>
+      </math><asciimath>w</asciimath></stem></dt>
+      <dd id="_32"><p id="_77">is the mass fraction of grains with a particular defect in the test</p>
+      </dd>
+      </dl></key></formula>
+
+
+
+
+
+      </clause>
+
+      <clause id="_35" inline-header="false" obligation="normative"><p id="_37">Express the mass fraction of each defect using <xref target="formulaA-1"/>:</p>
+
+      <formula id="_38" anchor="formulaA-1"><stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
+        <mi>w</mi>
+        <mo>=</mo>
+        <mfrac>
+          <msub>
+            <mi>m</mi>
+            <mi>D</mi>
+          </msub>
+          <msub>
+            <mi>m</mi>
+            <mi>s</mi>
+          </msub>
+        </mfrac>
+      </math><asciimath>w = (m_D) / (m_s)</asciimath></stem><key><dl id="_40"><dt><bookmark id="_72" anchor="_72"/>w</dt>
+      <dd id="_41"><p id="_78">is the mass fraction of grains with a particular defect in the test</p>
+      </dd>
+      </dl></key></formula>
+
+
+
+
+
+      </clause>
+
+      <clause id="_44" inline-header="false" obligation="normative"><note id="_46"><p id="_79"><bookmark id="_73" anchor="_73"/>Text</p>
+      </note>
+
+      </clause>
+
+      <clause id="_49" inline-header="false" obligation="normative"><table id="_51"><tbody><tr id="_52"><td id="_53" valign="top" align="left"><bookmark id="_74" anchor="_74"/>A</td>
+      </tr></tbody>
+      </table>
+
+      </clause>
+
+      <clause id="_56" inline-header="false" obligation="normative"><table id="_58">
+      <name id="_59">Caption</name>
+      <tbody><tr id="_60"><td id="_61" valign="top" align="left"><bookmark id="_75" anchor="_75"/>A</td>
+      </tr></tbody>
+      </table>
+
+      </clause>
+      </sections>
+      <annotation-container><annotation id="_8" reviewer="ISO" from="foreword" to="foreword" type="whatever" date="20170101T00:00:00Z"><p id="_9">A Foreword shall appear in each document. The generic text is shown here. It does not contain requirements, recommendations or permissions.</p>
+
+      <p id="_10">For further information on the Foreword, see <strong>ISO/IEC Directives, Part 2, 2016, Clause 12.</strong></p>
+      </annotation><annotation id="_11" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_65" to="_65"><p id="_12">Blank review</p>
+      </annotation><annotation id="_1" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_66" to="_66"><p id="_2">Initial review 1</p>
+      </annotation><annotation id="_3" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_67" to="_67"><p id="_4">Initial review 2</p>
+      </annotation><annotation id="_15" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_68" to="_68"><p id="_16">Second Blank review</p>
+      </annotation><annotation id="_19" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_69" to="_69"><p id="_20">Third Blank review</p>
+      </annotation><annotation id="_23" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_70" to="_70"><p id="_24">Fourth Blank review</p>
+      </annotation><annotation id="_33" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_71" to="_71"><p id="_34">Fifth Blank review</p>
+      </annotation><annotation id="_42" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_72" to="_72"><p id="_43">Sixth Blank review</p>
+      </annotation><annotation id="_47" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_73" to="_73"><p id="_48">Seventh Blank review</p>
+      </annotation><annotation id="_54" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_74" to="_74"><p id="_55">Eighth Blank review</p>
+      </annotation><annotation id="_62" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_75" to="_75"><p id="_63">Ninth Blank review</p>
+      </annotation></annotation-container></metanorma>
     OUTPUT
     xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
