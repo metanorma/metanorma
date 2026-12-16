@@ -40,7 +40,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "image_size"
   spec.add_dependency "isoics"
   spec.add_dependency "japanese_calendar"
-  spec.add_dependency "leptris", "~> 1.10"
+  spec.add_dependency "leptris", "~> 1.10.1"
   spec.add_dependency "liquid"
   spec.add_dependency "logger"
   spec.add_dependency "lutaml", "~> 0.12.0"
