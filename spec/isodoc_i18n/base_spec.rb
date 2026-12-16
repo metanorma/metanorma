@@ -422,7 +422,7 @@ RSpec.describe IsoDoc::I18n do
   def catalog_joins
     {
       ["ja", "Jpan", %w(a b c), "and"] =>
-        "a<enum-comma>，</enum-comma>b<enum-comma>，</enum-comma>c",
+        "a<enum-comma>・</enum-comma>b<enum-comma>・</enum-comma>c",
       ["zh", "Hans", %w(a b c), "and"] =>
         "a<enum-comma>、</enum-comma>b" \
         "<enum-comma>、</enum-comma><conn>和</conn>c",
@@ -484,7 +484,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "uses the catalog enumeration comma mark where rhoella diverges" do
     expect(described_class.new("ja", "Jpan").enum_comma)
-      .to eq "<enum-comma>，</enum-comma>"
+      .to eq "<enum-comma>・</enum-comma>"
   end
 
   it "does German ordinals" do
