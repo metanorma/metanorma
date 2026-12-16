@@ -39,12 +39,13 @@ module Metanorma
 
         # raw XML file, can be used to put in entire file instead of just bibitem
         def raw_file(filename)
-          doc = Nokogiri::XML(File.read(filename, encoding: "UTF-8"), &:huge)
+          doc = Moxml.parse(File.read(filename, encoding: "UTF-8"),
+                            adapter: :nokogiri, strict: false).native
           new(doc, filename, raw: true)
         end
 
         def attachment_bibitem(identifier)
-          Nokogiri::XML <<~DOCUMENT
+          Moxml.parse <<~DOCUMENT, adapter: :nokogiri, strict: false
             <bibdata><docidentifier>#{identifier}</docidentifier></bibdata>
           DOCUMENT
         end
@@ -113,7 +114,11 @@ module Metanorma
           # Relaton models a single <edition>; flavors emit a language-neutral
           # edition plus localized variants (<edition language="en">first
           # edition</edition>). Keep the language-neutral one for bibdata.
-          b.xpath("//xmlns:edition[@language != '']").each(&:remove)
+          # Filtered in Ruby: XPath 1.0's @language != '' is false for a
+          # missing attribute, a semantics not every adapter shares.
+          b.xpath("//xmlns:edition").each do |e|
+            !e["language"].to_s.empty? and e.remove
+          end
           r.from_xml(b.to_xml)
         end
 
@@ -134,8 +139,7 @@ module Metanorma
           else
             case format(file)
             when :xml
-              from_xml (Nokogiri::XML(File.read(file, encoding: "UTF-8"),
-                                      &:huge))
+              from_xml(Moxml.parse(File.read(file, encoding: "UTF-8")))
             when :yaml
               Config::BibdataParser.from_yaml(
                 YAML.safe_load_file(file, permitted_classes: [Date, Symbol]),

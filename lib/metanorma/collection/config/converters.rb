@@ -1,5 +1,6 @@
 require "relaton/bib"
 require "relaton/bib/hash_parser_v1"
+require "moxml"
 require_relative "namespaces"
 
 module Metanorma
@@ -99,11 +100,11 @@ module Metanorma
         # MetanormaCollectionNamespace so it inherits cleanly from the
         # metanorma-collection root rather than emitting `xmlns=""`.
         def add_raw_xml_element(doc, raw)
-          parsed = Nokogiri::XML.fragment(raw)
-          src = parsed.elements.first or return
+          parsed = Moxml.new.parse_fragment(raw)
+          src = parsed.find(&:element?) or return
           el = doc.create_and_add_element(src.name)
           el.namespace_class = MetanormaCollectionNamespace
-          src.attribute_nodes.each do |a|
+          src.attributes.each do |a|
             doc.add_attribute(el, a.name, a.value)
           end
           el.raw_content = src.children.map(&:to_xml).join

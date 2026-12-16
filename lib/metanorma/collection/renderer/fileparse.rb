@@ -1,3 +1,5 @@
+require "moxml"
+
 module Metanorma
   class Collection
     class Renderer
@@ -91,7 +93,11 @@ module Metanorma
       ## This is the single discriminator that decides which grammar `xml`
       ## carries and therefore which passes in update_xrefs run.
       def update_xrefs_prep(file, docid)
-        docxml = file.is_a?(String) ? Nokogiri::XML(file, &:huge) : file
+        docxml = if file.is_a?(String)
+                   Moxml.parse(file, adapter: :nokogiri, strict: false).native
+                 else
+                   file
+                 end
         supply_repo_ids(docxml)
         sso = @files.get(docid, :sectionsplit_output)
         [docxml, sso]

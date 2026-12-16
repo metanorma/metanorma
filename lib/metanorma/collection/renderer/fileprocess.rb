@@ -3,6 +3,7 @@
 require "isodoc"
 require "metanorma-utils"
 require "concurrent-ruby"
+require "moxml"
 require_relative "fileparse"
 require_relative "filelocation"
 require_relative "../artifact_store"
@@ -338,7 +339,7 @@ module Metanorma
       end
 
       def gather_internal_refs1(file, ident, refs)
-        f = Nokogiri::XML(file, &:huge)
+        f = Moxml.parse(file)
         !@files.get(ident, :sectionsplit) and
           gather_internal_refs_indirect(f, refs)
         key = @files.get(ident, :indirect_key) and
@@ -398,7 +399,7 @@ module Metanorma
       end
 
       def locate_internal_refs1_prep(file)
-        xml = Nokogiri::XML(file, &:huge)
+        xml = Moxml.parse(file)
         r = xml.root["document_suffix"]
         ret = xml.xpath("//*[@id]").each_with_object({}) do |i, x|
           x[i["id"]] = i
@@ -432,10 +433,10 @@ module Metanorma
       end
 
       def prepend_uri(dest, type, url)
-        uri = Nokogiri::XML::Node.new("uri", dest.native.document)
+        uri = dest.document.create_element("uri")
         uri["type"] = type
         uri.content = url
-        dest.native.add_previous_sibling(uri)
+        dest.add_previous_sibling(uri)
       end
 
       def update_bibitem_prep(bib, identifier)

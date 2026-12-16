@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "writeable"
+require "moxml"
 
 module Metanorma
   class Compile
@@ -15,7 +16,7 @@ module Metanorma
           extract_types = %i[sourcecode image requirement]
         FileUtils.rm_rf dirname
         FileUtils.mkdir_p dirname
-        xml = Nokogiri::XML(isodoc, &:huge)
+        xml = Moxml.parse(isodoc)
         extract_types.each do |type|
           case type
           when :sourcecode
