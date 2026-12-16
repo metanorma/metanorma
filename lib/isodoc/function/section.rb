@@ -38,6 +38,7 @@ module IsoDoc
 
       def untitled_clause_number(node, container)
         return unless untitled_numbered_clause?(node)
+        return unless paragraph_first?(node)
 
         heading = container.element_children.first
         return unless untitled_number_heading?(heading)
@@ -47,6 +48,12 @@ module IsoDoc
 
         untitled_number_span(heading)
         paragraph.add_first_child(heading.remove)
+      end
+
+      # Word also renders table captions as paragraphs. Check the source block.
+      def paragraph_first?(node)
+        node.elements.find { |child| !child.name.start_with?("fmt-") }
+          &.name == "p"
       end
 
       def untitled_numbered_clause?(node)

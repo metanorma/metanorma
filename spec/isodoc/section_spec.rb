@@ -30,6 +30,16 @@ RSpec.describe IsoDoc do
         .convert("test", input, true)
     end
 
+    def render_output(converter, format, xml)
+      Dir.mktmpdir do |dir|
+        filename = File.join(dir, "untitled")
+        converter.new({ htmlintropage: "spec/isodoc/assets/htmlintro.html",
+                        wordintropage: "spec/assets/wordintro.html" })
+          .convert(filename, xml, false)
+        Nokogiri::HTML5(File.read("#{filename}.#{format}"))
+      end
+    end
+
     def formatted_titles
       xml = Nokogiri::XML(presentation)
       (1..5).map do |level|
@@ -137,15 +147,7 @@ RSpec.describe IsoDoc do
                        '<clause untitled="true" id="\1"')
         end
 
-        let(:output) do
-          Dir.mktmpdir do |dir|
-            filename = File.join(dir, "untitled")
-            converter.new({ htmlintropage: "spec/isodoc/assets/htmlintro.html",
-                            wordintropage: "spec/assets/wordintro.html" })
-              .convert(filename, presentation, false)
-            Nokogiri::HTML5(File.read("#{filename}.#{format}"))
-          end
-        end
+        let(:output) { render_output(converter, format, presentation) }
 
         let(:toc_entries) do
           toc = output.at_css(format == :html ? "#toc" : ".WordSection2")
@@ -174,6 +176,28 @@ RSpec.describe IsoDoc do
         it "omits all untitled clauses from the table of contents" do
           expect(toc_entries).to eq(["1.1.1.1.2. Titled clause"])
         end
+      end
+    end
+
+    context "with a table first in an untitled Word clause" do
+      let(:input) do
+        super().sub('<clause id="level2"><p>Text for level 2.</p>', <<~XML)
+          <clause id="level2" untitled="true">
+            <table id="first">
+              <tbody><tr><td>a</td><td>b</td></tr></tbody>
+            </table>
+            <p>After the table.</p>
+        XML
+      end
+
+      let(:output) { render_output(IsoDoc::WordConvert, :doc, presentation) }
+
+      it "keeps the clause number outside the Word table caption" do
+        caption = output.at_css("p.TableTitle")
+        texts = [caption.previous_element, caption].map do |element|
+          element.text.tr("\u00a0", " ").strip
+        end
+        expect(texts).to eq(["1.1.", "Table 1"])
       end
     end
   end
