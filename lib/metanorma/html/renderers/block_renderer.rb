@@ -102,7 +102,10 @@ module Metanorma
         def render_table(table, **_opts)
           return nil if coordinator.skip_coverpage_node?(table)
 
-          attrs = element_attrs(id: safe_attr(table, :id), class: "table-block")
+          attrs = element_attrs(
+            id: safe_attr(table, :id),
+            class: table_html_classes(table),
+          )
           table_id = safe_attr(table, :id)
           name_el = safe_attr(table, :fmt_name) || safe_attr(table, :name)
           if table_id && name_el
@@ -185,6 +188,11 @@ module Metanorma
             end
           end
           out.join
+        end
+
+        def table_html_classes(table)
+          ["table-block", safe_attr(table, :class_attr)]
+            .map(&:to_s).reject(&:empty?).join(" ")
         end
 
         # The summary an author gives a table (its accessible description),
@@ -364,12 +372,32 @@ module Metanorma
             align: safe_attr(cell, :alignment),
             valign: safe_attr(cell, :vertical_alignment),
           )
-          content = coordinator.render_cell_content(cell)
+          content = wrap_table_cell_content(
+            coordinator.render_cell_content(cell).to_s,
+          )
           render_liquid("_element.html.liquid", {
                           "tag" => tag_name,
                           "extra_attrs" => attrs,
                           "content" => content,
                         })
+        end
+
+        # postMN parity: keep td/th content visually aligned by wrapping
+        # all generated content in a paragraph, unless the renderer already
+        # emitted exactly one paragraph.
+        def wrap_table_cell_content(content)
+          html = content.to_s.strip
+          return "" if html.empty?
+          return html if single_paragraph_html?(html)
+          return html if html.match?(/\A<(?:div|ul|ol|dl|table|figure|pre|section)\b/i)
+
+          "<p>#{html}</p>"
+        end
+
+        def single_paragraph_html?(html)
+          stripped = html.strip
+          stripped.start_with?("<p") && stripped.end_with?("</p>") &&
+            stripped.scan("</p>").length == 1
         end
 
         def render_ordered_list(ol, **_opts)
@@ -547,18 +575,52 @@ module Metanorma
                                      id: safe_attr(image, :id),
                                      class: "figure-svg",
                                    ),
-                                   "content" => svg_xml,
+                                   "content" => clean_inline_svg(svg_xml),
                                  })
           end
 
+          src = image_source(image)
+          raster = !svg_source?(src)
           attrs = element_attrs(
             id: safe_attr(image, :id),
-            src: image_source(image),
+            src: src,
             alt: safe_attr(image, :alt),
-            height: safe_attr(image, :height),
-            width: safe_attr(image, :width),
+            loading: "lazy",
+            height: raster ? safe_attr(image, :height) : nil,
+            width: raster ? safe_attr(image, :width) : nil,
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        # postMN parity: browser-native lazy loading; SVGs stay responsive
+        # by dropping their fixed dimensions.
+        def svg_source?(src)
+          src.to_s.match?(/\.svg(?:[?#]|$)/i)
+        end
+
+        # Inline SVG is already document content. Adjust only the opening
+        # tag's fixed sizing attributes, leaving all other SVG content
+        # untouched.
+        def clean_inline_svg(svg_xml)
+          svg_xml.to_s.sub(/<svg\b[^>]*>/m) do |tag|
+            cleaned = tag.gsub(
+              /\s(?:preserveAspectRatio|width|height)="[^"]*"/,
+              "",
+            )
+            style = cleaned.match(/\sstyle="([^"]*)"/)
+            if style
+              rules = style[1].split(";").map(&:strip).reject do |rule|
+                rule.empty? || rule.match?(/\A(?:width|height)\s*:/i)
+              end
+              cleaned = if rules.empty?
+                          cleaned.sub(/\sstyle="[^"]*"/, "")
+                        else
+                          cleaned.sub(/\sstyle="[^"]*"/,
+                                      %( style="#{rules.join('; ')}"))
+                        end
+            end
+            cleaned
+          end
         end
 
         # In a multi-page site the diagram's links go through the site.

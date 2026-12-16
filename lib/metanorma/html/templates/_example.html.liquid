@@ -1,3 +1,10 @@
+{% if block.collapsible %}
+<details{% if block.id %} id="{{ block.id }}"{% endif %} class="{{ block.css_class }}">
+<summary class="example-label">{{ block.label_html }}</summary>
+{{ block.content_html }}
+</details>
+{% else %}
 <div{% if block.id %} id="{{ block.id }}"{% endif %} class="{{ block.css_class }}">
 {{ block.content_html }}
 </div>
+{% endif %}

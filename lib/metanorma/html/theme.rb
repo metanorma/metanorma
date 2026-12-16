@@ -163,6 +163,7 @@ module Metanorma
       }
       attribute :preface_wrap, :boolean, default: -> { false }
       attribute :toc_filter_types, :string, collection: true, default: -> { [] }
+      attribute :collapsible_examples, :boolean, default: -> { false }
 
       # --- Non-YAML state (set programmatically) ---
       attr_accessor :theme_dir, :inherited_theme_dirs

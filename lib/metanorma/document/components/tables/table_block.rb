@@ -42,6 +42,7 @@ module Metanorma
 
           attribute :width, :string
           attribute :align, :string
+          attribute :class_attr, :string
           attribute :json_type, :string
 
           def json_type
@@ -68,6 +69,7 @@ module Metanorma
             map_attribute "uri", to: :uri
             map_attribute "width", to: :width
             map_attribute "align", to: :align
+            map_attribute "class", to: :class_attr
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum
             map_attribute "displayorder", to: :displayorder

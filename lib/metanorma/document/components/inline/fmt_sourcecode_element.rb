@@ -10,7 +10,7 @@ module Metanorma
           attribute :lang, :string
           attribute :id, :string
           attribute :semx_id, :string
-          attribute :text, :string
+          attribute :text, :string, collection: true
           attribute :span, SpanElement, collection: true
           attribute :callout, "Metanorma::Document::Components::ReferenceElements::Callout",
                     collection: true
@@ -18,6 +18,7 @@ module Metanorma
 
           xml do
             element "fmt-sourcecode"
+            mixed_content
             map_attribute "lang", to: :lang
             map_attribute "id", to: :id
             map_attribute "semx-id", to: :semx_id
