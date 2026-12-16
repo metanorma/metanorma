@@ -77,4 +77,94 @@ RSpec.describe "base.standard.xsl fmt-era constructs" do
       "ns:fmt-concept", "ns:fmt-termsource", "ns:fmt-stem",
     )
   end
+
+  describe "untitled clauses" do
+    let(:namespaces) do
+      { "xsl" => "http://www.w3.org/1999/XSL/Transform",
+        "fo" => "http://www.w3.org/1999/XSL/Format",
+        "ns" => "https://www.metanorma.org/ns/standoc" }
+    end
+    let(:clause_match) { "ns:clause[@inline-header = 'true' and not(ns:title)]" }
+
+    # Exercise the paragraph and caption templates without the full stylesheet's
+    # Java extensions. The complete PDF is rendered separately with mn2pdf.
+    let(:renderer) do
+      sheet = Nokogiri::XML(<<~XML)
+        <xsl:stylesheet version="1.0"
+            xmlns:xsl="#{namespaces['xsl']}" xmlns:fo="#{namespaces['fo']}"
+            xmlns:ns="#{namespaces['ns']}">
+          <xsl:variable name="linebreak" select="'&#x2028;'"/>
+          <xsl:template match="/">
+            <fo:block><xsl:apply-templates/></fo:block>
+          </xsl:template>
+        </xsl:stylesheet>
+      XML
+      ["ns:p", "ns:fmt-xref-label", "#{clause_match}/ns:fmt-title"].each do |match|
+        xsl.xpath("//xsl:template", namespaces)
+          .select { |template| template["match"] == match && !template["mode"] }
+          .each { |template| sheet.root.add_child(template.dup) }
+      end
+      Nokogiri::XSLT(sheet.to_xml)
+    end
+
+    def clause_xml(depth, attributes: 'inline-header="true"', prefix: "")
+      number = Array.new(depth, "1").join(".")
+      Nokogiri::XML(<<~XML)
+        <clause xmlns="#{namespaces['ns']}" #{attributes}>
+          #{prefix}
+          <fmt-title depth="#{depth}">
+            <span class="fmt-caption-label"><span class="autonum">#{number}</span><span class="fmt-caption-delim">.</span></span>
+            <semx>Title mirror must not print</semx>
+          </fmt-title>
+          <fmt-xref-label>Clause #{number}</fmt-xref-label>
+          <p id="first">Level #{depth} body.</p>
+          <p id="second">Another paragraph.</p>
+        </clause>
+      XML
+    end
+
+    (1..5).each do |depth|
+      it "renders the bare number and first paragraph inline at depth #{depth}" do
+        result = renderer.transform(clause_xml(depth))
+        inlines = result.xpath("/fo:block/fo:inline", namespaces)
+        expect(inlines.map(&:text)).to eq(
+          ["#{Array.new(depth, '1').join('.')}.", "Level #{depth} body."],
+        )
+        expect(inlines.first["font-weight"]).to eq("bold")
+        expect(result.at_xpath("//fo:block[@id = 'second']", namespaces).text)
+          .to eq("Another paragraph.")
+        expect(result.text).not_to include("Title mirror", "Clause")
+      end
+    end
+
+    it "does not make later paragraphs inline when another block precedes them" do
+      input = clause_xml(2)
+      input.at_xpath("//ns:p", namespaces).add_previous_sibling("<ul><li>List</li></ul>")
+      result = renderer.transform(input)
+      expect(result.at_xpath("//fo:block[@id = 'first']", namespaces)).not_to be_nil
+    end
+
+    it "leaves titled and explicitly non-inline clauses on their existing path" do
+      inputs = [clause_xml(2, prefix: "<title>Heading</title>"),
+                clause_xml(2, attributes: 'inline-header="false"'),
+                clause_xml(2, attributes: "")]
+      inputs.each do |input|
+        result = renderer.transform(input)
+        expect(result.at_xpath("//fo:inline[@font-weight = 'bold']", namespaces)).to be_nil
+        expect(result.at_xpath("//fo:block[@id = 'first']", namespaces)).not_to be_nil
+      end
+    end
+
+    it "omits untitled TOC entries and their caption text while visiting subclauses" do
+      template = xsl.xpath("//xsl:template[@mode = 'contents']", namespaces)
+        .find { |node| node["match"] == clause_match }
+      expect(template).not_to be_nil
+      expect(template.element_children.map(&:name)).to eq(["apply-templates"])
+      traversal = template.element_children.first
+      expect(traversal["mode"]).to eq("contents")
+      expect(traversal["select"])
+        .to eq("*[not(self::ns:fmt-title or self::ns:fmt-xref-label)]")
+      expect(template.text.strip).to be_empty
+    end
+  end
 end

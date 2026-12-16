@@ -621,6 +621,11 @@
 		</xsl:if>
 	</xsl:template>
 
+	<!-- Untitled inline clauses have no TOC entry, but their titled subclauses may. -->
+	<xsl:template match="ns:clause[@inline-header = 'true' and not(ns:title)]" mode="contents">
+		<xsl:apply-templates select="*[not(self::ns:fmt-title or self::ns:fmt-xref-label)]" mode="contents"/>
+	</xsl:template>
+
 	<xsl:template match="ns:p | ns:termsource | ns:termnote" mode="contents"/>
 	<xsl:template match="ns:references/ns:bibitem" mode="contents"/>
 	
@@ -852,6 +857,8 @@
 			<xsl:choose>
 				<xsl:when test="$inline = 'true'">fo:inline</xsl:when>
 				<xsl:when test="../@inline-header = 'true' and $previous-element = 'title'">fo:inline</xsl:when>
+				<!-- The xref label cache may separate an untitled caption from its paragraph. -->
+				<xsl:when test="parent::ns:clause[@inline-header = 'true' and not(ns:title)] and preceding-sibling::*[not(self::ns:fmt-xref-label)][1][self::ns:fmt-title]">fo:inline</xsl:when>
 				<!-- first paragraph after inline title -->
 				<xsl:when test="local-name(..) = 'admonition'">fo:inline</xsl:when>
 				<xsl:otherwise>fo:block</xsl:otherwise>
@@ -2376,8 +2383,8 @@
 	     * fmt-title duplicates the semantic title's text but is the only
 	       carrier of the clause number (its caption-label span) and, on an
 	       annex, of the obligation marker: keep those, drop the text. A
-	       fmt-title without a semantic title (the TOC heading) renders
-	       whole. -->
+	       fmt-title without a semantic title renders whole, except for
+	       untitled inline clauses, which render only their caption label. -->
 	<xsl:template match="ns:fmt-fn-body | ns:fmt-footnote-container"/>
 	<xsl:template match="ns:fmt-xref-label"/>
 	<xsl:template match="ns:fmt-identifier"/>
@@ -2385,6 +2392,12 @@
 	<xsl:template match="ns:dl/ns:name | ns:dl/ns:fmt-name" mode="presentation">
 		<xsl:apply-templates/>
 	</xsl:template>
+	<xsl:template match="ns:clause[@inline-header = 'true' and not(ns:title)]/ns:fmt-title">
+		<fo:inline font-weight="bold" padding-right="2mm" keep-with-next="always">
+			<xsl:apply-templates select=".//ns:span[@class = 'fmt-caption-label']"/>
+		</fo:inline>
+	</xsl:template>
+
 	<xsl:template match="ns:fmt-title[../ns:title]">
 		<xsl:apply-templates select=".//ns:span[@class = 'fmt-caption-label']"/>
 		<xsl:for-each select=".//ns:span[@class = 'fmt-obligation']">
