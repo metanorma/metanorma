@@ -239,7 +239,13 @@ module Metanorma
         # Updates ID references in a CSS style string.
         # Replicates Vectory update_ids_css_string
         def update_ids_css_string(style, ids, suffix)
+          # a document has thousands of ids and most styles name none, so
+          # only build the patterns for an id the style actually contains
+          return style unless style.include?("#") || style.include?("[")
+
           ids.each do |i|
+            next unless style.include?(i)
+
             style = style.gsub(%r[##{i}\b],
                                sprintf("#%<id>s_%<suffix>s", id: i,
                                                              suffix: suffix))

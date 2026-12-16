@@ -221,7 +221,7 @@ presxml)
       # renderer instance state, so members on the render pool cannot reset
       # each other's state mid-pass.
       def update_indirect_refs_prep(docxml, presxml)
-        memo = { updated_anchors: {}, indirect_keys: {},
+        memo = { updated_anchors: {}, indirect_keys: {}, prefixes: {},
                  bibitems: Util::gather_bibitems(docxml),
                  erefs: Util::gather_bibitemids(docxml, presxml),
                  doc_suffix: docxml.root["document_suffix"],
@@ -230,7 +230,8 @@ presxml)
       end
 
       def indirect_ref_key(memo, schema, id, add_suffix)
-        /^#{schema}_/.match?(id) and return id
+        prefix = memo[:prefixes][schema] ||= "#{schema}_"
+        id.to_s.start_with?(prefix) and return id
         keys = memo[:indirect_keys]
         x = keys.dig(schema, id) and return x
         keys[schema] ||= {}

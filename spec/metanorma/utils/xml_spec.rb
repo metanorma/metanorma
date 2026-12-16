@@ -8,6 +8,15 @@ RSpec.describe Metanorma::Utils do
     expect(Metanorma::Utils.to_ncname("Löwe")).to eq "Löwe"
   end
 
+  it "namespaces an XPath the same way after its result is changed" do
+    Metanorma::Utils.ns("//sections/clause[title]")
+    cached = Metanorma::Utils.ns("//sections/clause[title]")
+    expect(cached).to eq "//xmlns:sections/xmlns:clause[xmlns:title]"
+    cached << "/changed"
+    expect(Metanorma::Utils.ns("//sections/clause[title]"))
+      .to eq "//xmlns:sections/xmlns:clause[xmlns:title]"
+  end
+
   it "sets metanorma IDs if not provided" do
     uuid = /^_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     expect(Metanorma::Utils.anchor_or_uuid)
