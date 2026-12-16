@@ -69,6 +69,8 @@ module IsoDoc
         # docxml.xpath("//h1 | //h2[not(ancestor::*[@class = 'Section3'])]").
         xpath = (1..level).each.map { |i| "//h#{i}" }.join (" | ")
         docxml.xpath(xpath).each do |h|
+          next if h["class"] == "noTOC"
+
           toc += word_toc_entry(h.name[1].to_i, header_strip(h))
         end
         toc.sub(/(<p class="MsoToc1">)/,

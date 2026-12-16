@@ -7,10 +7,17 @@ module IsoDoc
         { id: node["id"] }
       end
 
+      def clause_heading_attrs(node)
+        return {} unless node["untitled"] == "true" && !node.at(ns("./title"))
+
+        { class: "noTOC" }
+      end
+
       # used for subclauses
       def clause_parse(node, out)
         out.div(**attr_code(clause_attrs(node))) do |div|
-          clause_parse_title(node, div, node.at(ns("./fmt-title")), out)
+          clause_parse_title(node, div, node.at(ns("./fmt-title")), out,
+                             clause_heading_attrs(node))
           node.children.reject { |c1| c1.name == "fmt-title" }.each do |c1|
             parse(c1, div)
           end
@@ -19,7 +26,8 @@ module IsoDoc
 
       def clause(node, out)
         out.div(**attr_code(clause_attrs(node))) do |s|
-          clause_name(node, node.at(ns("./fmt-title")), s, nil)
+          clause_name(node, node.at(ns("./fmt-title")), s,
+                      clause_heading_attrs(node))
           node.elements.reject { |c1| c1.name == "fmt-title" }.each do |c1|
             parse(c1, s)
           end
