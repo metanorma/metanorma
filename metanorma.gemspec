@@ -51,7 +51,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mime-types"
   spec.add_dependency "mml"
   spec.add_dependency "mn2pdf", ">= 2.13"
-  spec.add_dependency "moxml", "~> 0.6.1"
+  spec.add_dependency "moxml", "~> 0.6.55"
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
