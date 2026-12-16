@@ -3040,11 +3040,6 @@ links within an SVG file, so that the SVG file can hyperlink to anchors within t
         <a:documentation>The ostensive depth of the floating title in the clause hierarchy: which level heading it should be presented as</a:documentation>
         <data type="int"/>
       </attribute>
-      <optional>
-        <attribute name="type">
-          <a:documentation>Semantic classification of the floating title</a:documentation>
-        </attribute>
-      </optional>
       <zeroOrMore>
         <ref name="TextElement">
           <a:documentation>Textual content of the floating title</a:documentation>
