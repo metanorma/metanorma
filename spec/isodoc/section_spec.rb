@@ -133,7 +133,7 @@ RSpec.describe IsoDoc do
       doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
         let(:input) do
-          super().gsub(/<clause id="(level[1-5])"/,
+          super().gsub(/<clause id="(level[1-5])"(?! untitled)/,
                        '<clause untitled="true" id="\1"')
         end
 
