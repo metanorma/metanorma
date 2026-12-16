@@ -4,7 +4,14 @@ module Metanorma
   class Collection
     class Multilingual
       def to_xml(node)
-        node&.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+        return unless node
+
+        options = { encoding: "UTF-8", indent: 0, expand_empty: false }
+        # The declaration names the UTF-8 encoding: without it a document
+        # without one is re-read as ASCII and re-serialized with numeric
+        # character references (Nokogiri's AS_XML save always wrote it).
+        options[:declaration] = true if node.is_a?(Moxml::Document)
+        node.to_xml(**options)
       end
 
       def xmldoc(node)
@@ -623,7 +630,7 @@ module Metanorma
       end
 
       def to_bilingual(input)
-        ctx = Moxml.new(:leptris)
+        ctx = Moxml.new(:nokogiri)
         presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))
         doc_first_step1 =
