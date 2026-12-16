@@ -114,7 +114,11 @@ module Metanorma
           # Relaton models a single <edition>; flavors emit a language-neutral
           # edition plus localized variants (<edition language="en">first
           # edition</edition>). Keep the language-neutral one for bibdata.
-          b.xpath("//xmlns:edition[@language != '']").each(&:remove)
+          # Filtered in Ruby: XPath 1.0's @language != '' is false for a
+          # missing attribute, a semantics not every adapter shares.
+          b.xpath("//xmlns:edition").each do |e|
+            !e["language"].to_s.empty? and e.remove
+          end
           r.from_xml(b.to_xml)
         end
 
