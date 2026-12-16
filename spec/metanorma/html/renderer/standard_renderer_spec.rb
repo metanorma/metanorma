@@ -14,6 +14,60 @@ RSpec.describe Metanorma::Html::StandardRenderer do
   let(:page) { Nokogiri::HTML(html) }
 
   describe "#render_section" do
+    context "with explicitly untitled clauses" do
+      let(:renderer) { described_class.new }
+      let(:untitled_clauses) do
+        titled_child = <<~XML
+          <clause id="titled-child" untitled="false">
+            <title>Titled child</title><fmt-title>2.1.1.1.1.1. Titled child</fmt-title>
+            <p>Titled child body.</p>
+          </clause>
+        XML
+        5.downto(1).reduce(titled_child) do |child, depth|
+          number = "2#{'.1' * (depth - 1)}"
+          <<~XML
+            <clause id="untitled-#{depth}" untitled="true">
+              <fmt-title>#{number}.</fmt-title>
+              <p>Untitled body #{depth}.</p>
+              #{child}
+            </clause>
+          XML
+        end
+      end
+      let(:xml) do
+        <<~XML
+          <clause id="parent">
+            <title>Titled parent</title><fmt-title>1. Titled parent</fmt-title>
+            <p>Parent body.</p>
+            #{untitled_clauses}
+          </clause>
+        XML
+      end
+      let(:doc) do
+        Metanorma::Standoc::Document::Sections::ClauseSection.from_xml(xml)
+      end
+      let(:html) { renderer.render(doc, level: 1) }
+      let(:page) { Nokogiri::HTML.fragment(html) }
+
+      it "excludes five nested untitled levels while preserving titled entries" do
+        expect(page.at_css("#titled-child").text).to include("Titled child body.")
+        toc = Nokogiri::HTML.fragment(renderer.build_toc_html(renderer.toc_entries))
+        expect(toc.css("a").map { |link| link["href"] })
+          .to eq(%w[#parent #titled-child])
+        expect(renderer.toc_entries.map { |entry| entry[:text] })
+          .to eq(["1. Titled parent", "2.1.1.1.1.1. Titled child"])
+      end
+
+      it "renders the numbers and content at every untitled level" do
+        (1..5).each do |depth|
+          section = page.at_css("#untitled-#{depth}")
+          number = "2#{'.1' * (depth - 1)}"
+          expect(section.at_css("h#{depth + 1}").text).to eq("#{number}.")
+          expect(section.at_css("p").text).to eq("Untitled body #{depth}.")
+        end
+      end
+    end
+
     context "with a title-less inline clause" do
       let(:renderer) { described_class.new }
       let(:xml) do

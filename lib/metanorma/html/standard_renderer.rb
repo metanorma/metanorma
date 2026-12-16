@@ -1591,7 +1591,9 @@ module Metanorma
                                })
         end
 
-        register_toc_entry(id: section_id, level: level, text: title_text)
+        unless safe_attr(section, :untitled)
+          register_toc_entry(id: section_id, level: level, text: title_text)
+        end
 
         h = "h#{[[level, 6].min, 1].max}"
         title_class = default_class.empty? ? "" : " class=\"#{default_class}\""
