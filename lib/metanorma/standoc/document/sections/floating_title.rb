@@ -5,6 +5,9 @@ module Metanorma
     module Sections
       # A floating title, outside of the clause hierarchy
       class FloatingTitle < Metanorma::Standoc::Document::Blocks::StandardBlockNoNotes
+        # The title is the element's own inline content.
+        include Metanorma::Document::Components::Inline::Vocabulary
+
         attribute :depth, :integer
 
         attribute :semx_id, :string
@@ -14,6 +17,10 @@ module Metanorma
 
         xml do
           element "floating-title"
+          mixed_content
+          map_content to: :text
+          Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping
+            .apply_inline_mappings(self)
           map_attribute "depth", to: :depth
 
           map_attribute "semx-id", to: :semx_id

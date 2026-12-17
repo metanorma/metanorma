@@ -35,6 +35,9 @@ module Metanorma
                   collection: true
         attribute :p,
                   Metanorma::Document::Components::Paragraphs::ParagraphBlock, collection: true
+        # An amendment quotes the reference entries it changes or adds.
+        attribute :quote,
+                  Metanorma::Document::Components::MultiParagraph::QuoteBlock, collection: true
         attribute :table,
                   Metanorma::Document::Components::Tables::TableBlock, collection: true
         attribute :ol,
@@ -72,8 +75,10 @@ module Metanorma
                   "Metanorma::Standoc::Document::Sections::ClauseSection",
                   collection: true
 
+        # Ordered: quoted entries sit between the sentences that introduce them.
         xml do
           element "references"
+          ordered
           map_attribute "normative", to: :normative
           map_attribute "obligation", to: :obligation
           map_attribute "hidden", to: :hidden
@@ -83,6 +88,7 @@ module Metanorma
           map_attribute "displayorder", to: :displayorder
           map_element "title", to: :title
           map_element "p", to: :p
+          map_element "quote", to: :quote
           map_element "note", to: :note
           map_element "admonition", to: :admonition
           map_element "bibitem", to: :references

@@ -37,3 +37,13 @@ Gemfile.lock
 /test/
 /top_down_diagram.presentation.xml
 /xref_error.*
+
+# Files that spec runs write; never commit them
+/log.err.html
+/_attach_attachments/
+/spec/assets/_attach_attachments/
+/spec/assets/img.svg
+/spec/assets/odf1.emf
+/spec/examples/*.log.txt
+/spec/isodoc/assets/iso.doc
+/spec/relatondb/
