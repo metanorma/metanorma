@@ -255,9 +255,15 @@ module Metanorma
           return nil if unknown_tokens_in(template).any?
 
           values = token_values(entry, index: index, group: group)
-          template.gsub(TOKEN_PATTERN) do
+          path = template.gsub(TOKEN_PATTERN) do
             values.fetch(Regexp.last_match(1), "").to_s
           end
+          # A leading token such as {ancestor_path} can be empty for a root
+          # entry; collapse the resulting empty segments without turning a
+          # deliberately absolute template into a relative path.
+          path = path.gsub(%r{/+}, "/")
+          path = path.sub(%r{\A/+}, "") unless template.start_with?("/")
+          path
         end
 
         def token_values(entry, index:, group: nil)
