@@ -9,8 +9,9 @@ namespace :parity do
 
     path = args[:path]
     abort "Usage: parity:html[flavor,path]" unless args[:flavor] && path
-    pattern = File.join(path, "**", "*.presentation.xml")
-    files = File.directory?(path) ? Dir.glob(pattern) : [path]
+    abort "No such file or directory: #{path}" unless File.exist?(path)
+
+    files = Dir.exist?(path) ? Dir["#{path}/**/*.presentation.xml"] : [path]
     abort "No *.presentation.xml files in #{path}" if files.empty?
 
     comparer = Metanorma::Parity::HtmlContent.new(args[:flavor].to_sym)
