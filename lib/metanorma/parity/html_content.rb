@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "tmpdir"
+require "uri"
 require "nokogiri"
 require "metanorma"
 require "metanorma-standoc"
@@ -15,6 +16,8 @@ module Metanorma
                  ".table-caption"
       HEADINGS = "h1, h2, h3, h4, h5, h6, h7, h8, .inline-header"
       FOOTNOTES = ".footnote, .TableFootnote, [role='doc-footnote']"
+      FOOTNOTE_REFS = "a.FootnoteRef, a.TableFootnoteRef, a.footnote-ref, " \
+                      "a.fn-link, a[role='doc-noteref']"
 
       def initialize(flavor)
         @flavor = flavor
@@ -30,8 +33,9 @@ module Metanorma
       end
 
       def differences(reference, candidate)
-        old = content(reference)
-        new = content(candidate)
+        old, new = clean_bodies(reference, candidate).map do |body|
+          content(body)
+        end
         old.each_with_object({}) do |(category, entries), diff|
           next if entries == new[category]
 
@@ -40,6 +44,15 @@ module Metanorma
       end
 
       private
+
+      def clean_bodies(*html)
+        bodies = html.map { |source| Nokogiri::HTML5(source).at_css("body") }
+        # The presentation TOC clause keeps its ID in both engines, but the
+        # document engine does not mark its in-body heading as a TOC.
+        toc_ids = bodies.flat_map { |body| body.css(TOC) }
+          .filter_map { |node| node["id"] }
+        bodies.map { |body| clean_body(body, toc_ids) }
+      end
 
       def render(engine, path, xml, dir)
         converter = Core::Isodoc.resolve_converter(
@@ -50,30 +63,44 @@ module Metanorma
         File.read(output, encoding: "UTF-8")
       end
 
-      def clean_body(html)
-        body = Nokogiri::HTML5(html).at_css("body")
+      def clean_body(body, toc_ids)
+        remove_toc(body, toc_ids)
+        # The sections wrapper repeats the generated document title in an
+        # unlabelled paragraph. Authored paragraphs carry their own IDs.
+        body.css(".doc-title + div > p:first-child:not([id])").remove
         body.css("style, script, .skip-nav, .doc-header, .doc-footer, " \
-                 ".toc-heading, .footnotes-title, .footnote-backref").remove
+                 ".toc-heading, .title-section, .doc-title, .zzSTDTitle1, " \
+                 ".footnotes-title, .footnote-backref, .fn-popup").remove
         body.css("br").each { |br| br.replace(" ") }
         body
       end
 
+      def remove_toc(body, toc_ids)
+        body.css("[id]").each do |node|
+          node.remove if toc_ids.include?(node["id"])
+        end
+        body.css(TOC).remove
+      end
+
       # Extract captions before their containers so a lost caption is
       # reported once, even when the legacy engine used a paragraph.
-      def content(html)
-        body = clean_body(html)
-        { toc: toc_entries(body),
-          xrefs: xrefs(body),
-          captions: extract(body, CAPTIONS),
-          footnotes: extract(body, FOOTNOTES),
+      def content(body)
+        targets = index_targets(body)
+        clean_footnotes(body, targets)
+        captions = extract(body, CAPTIONS)
+        { xrefs: xrefs(body, targets),
+          captions: captions,
+          footnotes: footnotes(body, targets),
           headings: extract(body, HEADINGS),
           tables: tables(body),
           figures: figures(body),
           paragraphs: extract(body, "p") }
       end
 
-      def toc_entries(body)
-        body.css(TOC).remove.css("a").map { |link| text(link) }
+      def index_targets(body)
+        body.css("[id], a[name]").to_h do |node|
+          [node["id"] || node["name"], node]
+        end
       end
 
       def text(node)
@@ -84,11 +111,68 @@ module Metanorma
         body.css(selector).remove.map { |node| text(node) }.reject(&:empty?)
       end
 
-      def xrefs(body)
+      def xrefs(body, targets)
         body.css("a[href^='#'], a.xref[href]").reject do |link|
-          link.matches?(".anchor, .header, .FootnoteRef, .TableFootnoteRef, " \
-                        ".footnote-ref, [role='doc-noteref']")
-        end.map { |link| link["href"] }
+          link.matches?(".anchor, .header, #{FOOTNOTE_REFS}")
+        end.map { |link| [text(link), target_text(link, targets)] }
+      end
+
+      def target(link, targets)
+        href = link["href"].to_s
+        return unless href.start_with?("#")
+
+        targets[URI::DEFAULT_PARSER.unescape(href.delete_prefix("#"))]
+      end
+
+      def target_text(link, targets)
+        node = target(link, targets)
+        return ["unresolved", link["href"]] unless node
+
+        return text(node) if node.parent.nil? || node.matches?(FOOTNOTES)
+
+        destination_text(node)
+      end
+
+      def destination_text(node)
+        # Keep caption loss in captions, while distinguishing even two
+        # otherwise identical figures by their document-order number.
+        if node.matches?("figure, div.figure")
+          return ["figure",
+                  node.document.css("figure, div.figure").index(node) + 1]
+        end
+
+        heading = node.element_children.find do |child|
+          child.matches?(HEADINGS)
+        end
+        text(heading || node)
+      end
+
+      def clean_footnotes(body, targets)
+        body.css(FOOTNOTES).each do |note|
+          note.css(".footnote-label, span.TableFootnoteRef").remove
+          note.css("a[href^='#']").each do |link|
+            link.remove if footnote_decoration?(link, note, targets)
+          end
+        end
+      end
+
+      def footnote_decoration?(link, note, targets)
+        destination = target(link, targets)
+        # Legacy notes contain a copy of the marker and an unclassed
+        # backlink. Identify these by their destination, not their text.
+        destination&.matches?(FOOTNOTE_REFS) ||
+          (link.matches?(FOOTNOTE_REFS) && destination == note)
+      end
+
+      def footnotes(body, targets)
+        notes = body.css(FOOTNOTES).remove
+        referenced = []
+        entries = body.css(FOOTNOTE_REFS).map do |link|
+          referenced << target(link, targets)
+          [text(link), target_text(link, targets)]
+        end
+        # Unreferenced bodies still count: losing a note must be reported.
+        entries + (notes.to_a - referenced).map { |note| [nil, text(note)] }
       end
 
       def tables(body)

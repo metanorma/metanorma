@@ -37,13 +37,12 @@ RSpec.describe Metanorma::Parity::HtmlContent do
   let(:removed_content) do
     {
       headings: [["1 Scope"], []],
-      toc: [["1 Scope"], []],
       paragraphs: [["See Figure 1."], []],
       tables: [[[["Data"]]], []],
       figures: [[["", ["Flow"]]], []],
       captions: [["Table 1", "Figure 1 — Process"], []],
-      footnotes: [["First note"], []],
-      xrefs: [["#diagram"], []],
+      footnotes: [[[nil, "First note"]], []],
+      xrefs: [[["Figure 1", ["figure", 1]]], []],
     }
   end
 
@@ -61,6 +60,116 @@ RSpec.describe Metanorma::Parity::HtmlContent do
   it "detects lost content in every category" do
     expect(comparer.differences(reference, "<body></body>"))
       .to eq(removed_content)
+  end
+
+  context "with generated furniture" do
+    let(:generated) do
+      <<~HTML
+        <div class="title-section"><p>Published XXX</p></div>
+        <div class="TOC" id="contents"><h1>Contents</h1></div>
+        <p class="zzSTDTitle1">Title</p>
+      HTML
+    end
+    let(:replacement) do
+      <<~HTML
+        <h2 class="toc-heading">Contents</h2>
+        <nav class="toc-nav"><a href="#clause">1 Scope</a></nav>
+        <div id="contents"><h1>Contents</h1></div>
+        <p class="doc-title">Title</p><div><p>Title</p></div>
+      HTML
+    end
+
+    def authored
+      '<h2 id="clause">Contents</h2><p>Published XXX</p><p>Title</p>'
+    end
+
+    it "ignores generated furniture by structure" do
+      expect(comparer.differences(generated + authored, replacement + authored))
+        .to be_empty
+    end
+
+    it "preserves authored content with the same text as generated furniture" do
+      expect(comparer.differences(generated + authored, replacement).keys)
+        .to contain_exactly(:headings, :paragraphs)
+    end
+  end
+
+  context "with resolved cross-references" do
+    let(:links) do
+      '<a href="#one">See clause</a><div id="one"><h2>1 Scope</h2></div>' \
+        '<div id="two"><h2>2 Requirements</h2></div>'
+    end
+
+    it "compares destination headings regardless of fragment IDs" do
+      expect(comparer.differences(links, links.gsub("one", "renamed")))
+        .to be_empty
+    end
+
+    it "detects a changed destination with unchanged link text" do
+      expect(comparer.differences(links,
+                                  links.sub('href="#one"', 'href="#two"')))
+        .to eq(xrefs: [[["See clause", "1 Scope"]],
+                       [["See clause", "2 Requirements"]]])
+    end
+
+    it "detects changed link text" do
+      expect(comparer.differences(links,
+                                  links.sub("See clause", "See elsewhere")))
+        .to have_key(:xrefs)
+    end
+
+    it "does not match a dangling reference to a resolved one" do
+      expect(comparer.differences(links,
+                                  links.sub('href="#one"', 'href="#missing"')))
+        .to have_key(:xrefs)
+    end
+
+    it "distinguishes links to otherwise identical figures" do
+      figures = '<figure id="a"><img alt="Flow"></figure>' \
+                '<figure id="b"><img alt="Flow"></figure>'
+      old = %(<a href="#a">Figure</a>#{figures})
+      expect(comparer.differences(old, old.sub('href="#a"', 'href="#b"')))
+        .to have_key(:xrefs)
+    end
+  end
+
+  context "with footnote references" do
+    let(:old_notes) do
+      <<~HTML
+        <p>Text<a class="FootnoteRef" id="fnref:1" href="#fn:1"><sup>1</sup></a></p>
+        <aside class="footnote" id="fn:1"><p><a class="FootnoteRef" href="#fn:1">1</a>First note</p><a href="#fnref:1">Back</a></aside>
+        <aside class="footnote" id="fn:2"><p>Second note</p></aside>
+      HTML
+    end
+    let(:new_notes) do
+      <<~HTML
+        <p>Text<span class="fn-marker"><a class="fn-link" id="fnref-1" href="#footnote-1">1</a><span class="fn-popup">First note</span></span></p>
+        <div class="footnote" id="footnote-1"><a class="footnote-backref" href="#fnref-1">Return</a><span class="footnote-label">1</span><p>First note</p></div>
+        <div class="footnote" id="footnote-2"><p>Second note</p></div>
+      HTML
+    end
+
+    it "compares marker text and footnote text despite different markup" do
+      expect(comparer.differences(old_notes, new_notes)).to be_empty
+    end
+
+    it "reports changed footnote content only under footnotes" do
+      changed = new_notes.gsub("First note", "Changed note")
+      expect(comparer.differences(old_notes, changed)).to eq(footnotes: [
+        [["1", "First note"], [nil, "Second note"]],
+        [["1", "Changed note"], [nil, "Second note"]],
+      ])
+    end
+
+    it "detects a reference redirected to another existing footnote" do
+      changed = new_notes.sub('href="#footnote-1"', 'href="#footnote-2"')
+      expect(comparer.differences(old_notes, changed).keys).to eq([:footnotes])
+    end
+
+    it "detects a dangling footnote reference" do
+      changed = new_notes.sub('href="#footnote-1"', 'href="#missing"')
+      expect(comparer.differences(old_notes, changed).keys).to eq([:footnotes])
+    end
   end
 
   def stub_engine(engine, path, xml, html)
@@ -85,6 +194,73 @@ RSpec.describe Metanorma::Parity::HtmlContent do
 
   it "compares both engines on the same presentation XML" do
     expect(compare_sample.keys).to eq([:tables])
+  end
+
+  context "with compiled AsciiDoc documents" do
+    let(:changed_note_diff) do
+      { footnotes: [
+        [["1", "First note."], ["2", "Second note."]],
+        [["1", "Changed note."], ["2", "Second note."]],
+      ] }
+    end
+
+    around do |example|
+      Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } }
+    end
+
+    def compile_fixture(name)
+      xml = Asciidoctor.convert_file(
+        fixture_source(name),
+        backend: :standoc, safe: :unsafe, to_file: false, header_footer: true,
+        attributes: { "nodoc" => "", "novalid" => "", "no-isobib" => "" }
+      )
+      path = File.expand_path("sample.presentation.xml")
+      Metanorma::Core::Isodoc.resolve_converter(:standoc)
+        .convert("sample.xml", xml, false, path)
+      path
+    end
+
+    def fixture_source(name)
+      path = File.expand_path("../../fixtures/parity/#{name}", __dir__)
+      FileUtils.cp_r(File.dirname(path), "source")
+      File.join("source", File.basename(path))
+    end
+
+    it "reports parity for the minimal standoc document" do
+      expect(comparer.compare(compile_fixture("minimal.adoc"))).to be_empty
+    end
+
+    it "reports parity for the complete mn-samples IALA R1025 document" do
+      expect(comparer.compare(compile_fixture("r1025/document.adoc")))
+        .to be_empty
+    end
+
+    def render_fixture(name)
+      path = compile_fixture(name)
+      xml = File.read(path)
+      %i[isodoc document].map do |engine|
+        comparer.send(:render, engine, path, xml, Dir.pwd)
+      end
+    end
+
+    it "reports an authored paragraph changed in real engine output" do
+      legacy, document = render_fixture("minimal.adoc")
+      changed = document.sub("One paragraph.", "Changed paragraph.")
+      expect(comparer.differences(legacy, changed)).to eq(
+        paragraphs: [["One paragraph."], ["Changed paragraph."]],
+      )
+    end
+
+    it "reports parity for real cross-references and footnotes" do
+      expect(comparer.differences(*render_fixture("footnotes.adoc")))
+        .to be_empty
+    end
+
+    it "detects changed footnote content in real engine output" do
+      legacy, document = render_fixture("footnotes.adoc")
+      changed = document.gsub("First note.", "Changed note.")
+      expect(comparer.differences(legacy, changed)).to eq(changed_note_diff)
+    end
   end
 
   context "with both real engines" do

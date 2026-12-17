@@ -2,10 +2,20 @@
 
 require "spec_helper"
 require "rake"
+require "metanorma/parity/html_content"
 
 RSpec.describe Rake::Task do
   let(:failed_exit) do
     an_instance_of(SystemExit).and(have_attributes(status: 1))
+  end
+
+  let(:link_diff_output) do
+    <<~OUTPUT
+      sample.presentation.xml: differences (-isodoc +document)
+        xrefs:
+          -1 ["See clause", "1 Scope"]
+          +1 ["See clause", "2 Terms"]
+    OUTPUT
   end
 
   around do |example|
@@ -22,6 +32,29 @@ RSpec.describe Rake::Task do
   it "aborts parity:html with a short message for a missing path" do
     expect { run_parity("missing") }
       .to output("No such file or directory: missing\n").to_stderr
+      .and raise_error(failed_exit)
+  end
+
+  def comparison_result(diff)
+    File.write("sample.presentation.xml", "<metanorma/>")
+    comparer = instance_double(Metanorma::Parity::HtmlContent)
+    allow(Metanorma::Parity::HtmlContent).to receive(:new)
+      .with(:standoc).and_return(comparer)
+    allow(comparer).to receive(:compare).with("sample.presentation.xml")
+      .and_return(diff)
+  end
+
+  it "reports parity and succeeds for an empty content diff" do
+    comparison_result({})
+    expect { run_parity("sample.presentation.xml") }
+      .to output("sample.presentation.xml: parity\n").to_stdout
+  end
+
+  it "reports resolved link differences and exits unsuccessfully" do
+    comparison_result(xrefs: [[["See clause", "1 Scope"]],
+                              [["See clause", "2 Terms"]]])
+    expect { run_parity("sample.presentation.xml") }
+      .to output(link_diff_output).to_stdout
       .and raise_error(failed_exit)
   end
 end

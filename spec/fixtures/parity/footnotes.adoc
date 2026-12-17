@@ -1,0 +1,10 @@
+= Footnotes
+
+== Scope
+
+See <<other>>. One paragraph.footnote:[First note.]
+
+[[other]]
+== Other
+
+Another paragraph.footnote:[Second note.]

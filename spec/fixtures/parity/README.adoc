@@ -1,0 +1,9 @@
+= HTML parity fixtures
+
+`minimal.adoc` is the minimal standoc document from the task card.
+`footnotes.adoc` exercises cross-references and two distinct footnote targets.
+
+`r1025/` is an unmodified copy of `sources/r1025/` from
+https://github.com/metanorma/mn-samples-iala/tree/1a986f72c16846626db994f3b6219f5379a240f6/sources/r1025[mn-samples-iala at 1a986f72c16846626db994f3b6219f5379a240f6].
+It is compiled with the standoc backend so both HTML engines use the
+same presentation XML without requiring an external flavor gem.
