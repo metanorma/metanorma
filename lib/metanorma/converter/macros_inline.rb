@@ -202,6 +202,47 @@ module Metanorma
       end
     end
 
+    # Inline QR Code: qr:https://example.org/webcode/1[width=22mm]
+    #
+    # Encodes the target URL as a QR Code (SVG, via the claricle-qr gem) and
+    # embeds it as an inline image. Optional attributes: width (mm), height,
+    # alt, error (L/M/Q/H).
+    class QrInlineMacro < Asciidoctor::Extensions::InlineMacroProcessor
+      use_dsl
+      named :qr
+
+      def process(_parent, target, attrs)
+        require "qr"
+        require "cgi"
+        code = Qr.make(target, **qr_make_opts(attrs))
+        width = attrs["width"]
+        svg = code.svg(size_mm: qr_size_mm(width))
+        %{<image src="data:image/svg+xml;base64,#{[svg].pack('m0')}" } +
+          qr_image_attrs(attrs, width)
+      end
+
+      private
+
+      def qr_make_opts(attrs)
+        error = attrs["error"] || attrs["ecc"]
+        error ? { error: error } : {}
+      end
+
+      def qr_size_mm(width)
+        m = /\A(\d+(?:\.\d+)?)\s*mm\z/.match(width.to_s)
+        m ? m[1].to_f : 32.0
+      end
+
+      def qr_image_attrs(attrs, width)
+        ret = %{mimetype="image/svg+xml" }
+        alt = attrs["alt"] || "QR code"
+        ret += %{alt="#{CGI.escapeHTML(alt)}" }
+        ret += %{width="#{CGI.escapeHTML(width)}" } if width
+        ret += %{height="#{CGI.escapeHTML(attrs['height'])}"} if attrs["height"]
+        ret
+      end
+    end
+
     class TdStyleInlineMacro < Asciidoctor::Extensions::InlineMacroProcessor
       use_dsl
       named :"td-style"
