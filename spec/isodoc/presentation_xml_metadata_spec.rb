@@ -24,8 +24,6 @@ RSpec.describe IsoDoc do
                 </fmt-title>
                 <sourcecode id="_"><body>.green { background-color: green }</body></sourcecode>
              </clause>
-             <source-highlighter-css>
-       .green { background-color: green }</source-highlighter-css>
           </metanorma-extension>
        </iso-standard>
     OUTPUT

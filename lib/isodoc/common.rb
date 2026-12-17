@@ -27,6 +27,7 @@ module IsoDoc
     include Function::Terms
     include Function::ToWordHtml
     include Function::Utils
+    include SourceHighlightBackend
 
     extend ::IsoDoc::ClassUtils
   end

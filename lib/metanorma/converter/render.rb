@@ -52,6 +52,7 @@ module Metanorma
                                                 "modspec-identifier-base"),
           sourcehighlighter: flex_attr_name(node,
                                             "source-highlighter") != "false",
+          source_theme: flex_attr_name(node, "source-theme"),
         }
       end
 
@@ -156,6 +157,9 @@ module Metanorma
           tocexamples: @tocexamples,
           fonts: flex_attr_name(node, "fonts"),
           fontlicenseagreement: flex_attr_name(node, "font-license-agreement"),
+          sourcehighlighter: flex_attr_name(node,
+                                            "source-highlighter") != "false",
+          source_theme: flex_attr_name(node, "source-theme"),
         }
 
         if fonts_manifest = node.attr(FONTS_MANIFEST)
@@ -179,6 +183,9 @@ module Metanorma
             flex_attr_name(node, x)
         end
         absolute_path_pdf_attributes(pdf_options)
+        pdf_options[:sourcehighlighter] =
+          flex_attr_name(node, "source-highlighter") != "false"
+        pdf_options[:source_theme] = flex_attr_name(node, "source-theme")
         pdf_options.merge(fonts_manifest_option(node) || {})
       end
 

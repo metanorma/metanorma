@@ -9,6 +9,7 @@ require "liquid"
 require "htmlentities"
 require "relaton/render"
 
+require "isodoc/source_highlighter"
 require "isodoc/common"
 require "isodoc/asset_store"
 require "isodoc/convert"

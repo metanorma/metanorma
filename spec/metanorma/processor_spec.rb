@@ -199,7 +199,7 @@ QU1FOiB0ZXN0Cgo=
     :font-license-agreement: no-install-fonts
     :localize-number: 3
     :modspec-identifier-base: mybase
-    :source-highlighter: rouge
+    :source-highlighter: semalume
     :word-stylesheet: word.css
     :word-stylesheet-override: word-override.css
     :standard-stylesheet: standard.css
