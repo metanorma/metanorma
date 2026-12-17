@@ -1,0 +1,1013 @@
+# frozen_string_literal: true
+
+module Metanorma
+  module Document
+    class SiteModel < Lutaml::Model::Serializable
+      # Builds a SiteModel from a collection graph, a selected view and an
+      # output layout. Path policy, collisions, orphaned entries, unresolved
+      # links and redirect problems become typed diagnostics on the model.
+      class Builder
+        REFERENCE_LINK_TYPES = Collection::Relation::REFERENCE_TYPES
+        LANGUAGE_FIELDS = %i[locale language].freeze
+        DEFAULT_VARIANT_VALUES = %w[latest current].freeze
+
+        def initialize(graph:, view:, layout:, site: nil, profile: nil,
+                       **options)
+          @graph = graph
+          @view = view
+          @layout = layout
+          @site = site
+          @profile = profile
+          @option_metadata = options[:metadata] || {}
+          @option_assets = options[:assets] || []
+          @option_theme = options[:theme]
+          @option_profiles = options[:profiles] || []
+        end
+
+        def build
+          reset
+          policy = routing_policy
+          validate_policy(policy)
+          style = effective_style(policy)
+          base_path = normalize_base_path(@site&.base_path)
+
+          entries = @view.entries(@graph)
+          layout_result = @layout.envelopes(entries)
+          append_diagnostics(layout_result.diagnostics)
+          append_view_diagnostics
+          append_graph_diagnostics
+
+          build_routes(layout_result, policy, base_path, style)
+          build_view_entries
+          meta = build_metadata(base_path, policy, entries)
+          assign_route_urls(meta)
+          redirects = build_redirects(base_path, policy)
+          apply_route_aliases(redirects)
+          report_orphans(entries)
+
+          theme_ref, profile_refs = build_profiles
+
+          SiteModel.new(
+            schema_version: SCHEMA_VERSION,
+            contract_version: CONTRACT_VERSION,
+            view_name: @view.name,
+            layout_name: @layout.name,
+            metadata: meta,
+            routes: @routes,
+            view_entries: @view_entries,
+            navigation: build_navigation(meta),
+            variants: build_variants,
+            redirects: redirects,
+            search: build_search,
+            assets: normalize_assets,
+            theme: theme_ref,
+            profiles: profile_refs,
+            sitemap: build_sitemap(meta),
+            robots: build_robots(meta, base_path),
+            not_found: build_not_found(base_path, policy),
+            structured_data: build_structured_data(meta),
+            diagnostics: @diagnostics,
+          )
+        end
+
+        private
+
+        def reset
+          @diagnostics = []
+          @diagnostic_keys = {}
+          @routes = []
+          @envelopes = []
+          @view_entries = []
+          @route_by_node_id = {}
+          @entry_by_node_id = {}
+          @collection_entry_by_node_id = {}
+          @placed_node_ids = {}
+          @placed_collection_entries = []
+          @used_chunk_paths = {}
+        end
+
+        # -- diagnostics -------------------------------------------------
+
+        def add_diagnostic(code, message, subject, details = {},
+                           severity: "error")
+          diagnostic = Collection::Diagnostic.new(
+            code: code,
+            severity: severity,
+            message: message,
+            subject: subject.to_s,
+            details: details,
+          )
+          append_diagnostic(diagnostic)
+        end
+
+        def append_diagnostics(diagnostics)
+          Array(diagnostics).each { |diagnostic| append_diagnostic(diagnostic) }
+        end
+
+        def append_diagnostic(diagnostic)
+          key = [diagnostic.code, diagnostic.subject, diagnostic.message]
+          return if @diagnostic_keys[key]
+
+          @diagnostic_keys[key] = true
+          @diagnostics << diagnostic
+        end
+
+        # -- input validation --------------------------------------------
+
+        def routing_policy
+          @site&.routing_policy || Collection::RoutingPolicy.new
+        end
+
+        def validate_policy(policy)
+          style = policy.html_extension_style.to_s
+          return if Collection::RoutingPolicy::HTML_EXTENSION_STYLES
+            .include?(style)
+
+          add_diagnostic(
+            "invalid_routing_policy",
+            "Unknown html_extension_style '#{style}'",
+            "site",
+            {
+              "html_extension_style" => style,
+              "allowed" => Collection::RoutingPolicy::HTML_EXTENSION_STYLES,
+            },
+          )
+        end
+
+        def effective_style(policy)
+          style = policy.html_extension_style.to_s
+          return style if Collection::RoutingPolicy::HTML_EXTENSION_STYLES
+            .include?(style)
+
+          "default"
+        end
+
+        def append_view_diagnostics
+          append_diagnostics(@view.validate_structure.diagnostics)
+          return if @view.query.nil?
+
+          append_diagnostics(@view.query.validate(@graph).diagnostics)
+        end
+
+        def append_graph_diagnostics
+          append_diagnostics(@graph.validate.diagnostics)
+        end
+
+        # -- routes ------------------------------------------------------
+
+        def build_routes(layout_result, policy, base_path, style)
+          used_routes = {}
+          used_files = {}
+          layout_result.envelopes.each do |envelope|
+            raw = envelope.path.to_s
+            route_rel, file_rel = route_paths(raw, style)
+            route_path = join_route(base_path, route_rel,
+                                    trailing_slash: policy.trailing_slash)
+            entry_ids = envelope.entries.filter_map do |entry|
+              entry.node&.id&.to_s
+            end
+            next if colliding_route?(used_routes, used_files,
+                                     route_path, file_rel, entry_ids)
+
+            primary = envelope.entries.first
+            node = primary&.node
+            route = Route.new(
+              path: route_path,
+              file_path: file_rel,
+              layout_path: raw,
+              key: envelope.key,
+              title: primary&.title,
+              kind: node&.kind,
+              entry_ids: entry_ids,
+              primary_entry_id: entry_ids.first,
+              variant: variant_string(node),
+              locale: node&.variant_scope&.locale,
+              edition: node&.variant_scope&.edition,
+              canonical: true,
+              aliases: [],
+              data_chunk: data_chunk_path(route_path),
+            )
+            used_routes[route_path] = true
+            used_files[file_rel] = route_path
+            @routes << route
+            @envelopes << [route, envelope]
+          end
+        end
+
+        def colliding_route?(used_routes, used_files, route_path,
+                             file_rel, entry_ids)
+          if used_routes.key?(route_path)
+            add_diagnostic(
+              "route_collision",
+              "Route path collision at '#{route_path}'",
+              route_path,
+              { "path" => route_path, "entry_ids" => entry_ids },
+            )
+            return true
+          end
+          if used_files.key?(file_rel)
+            add_diagnostic(
+              "file_collision",
+              "File path collision at '#{file_rel}'",
+              file_rel,
+              {
+                "path" => file_rel,
+                "route_paths" => [used_files[file_rel], route_path],
+              },
+            )
+            return true
+          end
+          false
+        end
+
+        def route_paths(raw, style)
+          path = raw.to_s.sub(%r{\A/+}, "")
+          case style
+          when "drop"
+            rel = path.sub(/\.html?\z/, "")
+            [rel, rel]
+          when "indexify"
+            indexify_paths(path)
+          else
+            [path, path]
+          end
+        end
+
+        def indexify_paths(path)
+          if path == "index.html" || path.end_with?("/index.html")
+            dir = path == "index.html" ? "" : path.delete_suffix("index.html")
+            [dir, path]
+          else
+            base = path.sub(/\.html?\z/, "").sub(%r{/+\z}, "")
+            return ["", "index.html"] if base.empty?
+
+            ["#{base}/", "#{base}/index.html"]
+          end
+        end
+
+        def join_route(base_path, relative, trailing_slash: false)
+          base = base_path.to_s.sub(%r{\A/+}, "").sub(%r{/+\z}, "")
+          rel = relative.to_s.sub(%r{\A/+}, "")
+          path = if rel.empty?
+                   base.empty? ? "/" : "/#{base}/"
+                 else
+                   parts = []
+                   parts << base unless base.empty?
+                   parts << rel
+                   "/#{parts.join('/')}"
+                 end
+          if trailing_slash && !path.end_with?("/") &&
+              !path.match?(/\.[A-Za-z0-9]+\z/)
+            path = "#{path}/"
+          end
+          path
+        end
+
+        def normalize_base_path(value)
+          path = value.to_s.strip
+          return "" if path.empty? || path == "/"
+
+          path = path.sub(%r{/+\z}, "")
+          path = "/#{path}" unless path.start_with?("/")
+          path
+        end
+
+        def data_chunk_path(route_path)
+          slug = Collection::Graph.slug(route_path.to_s)
+          slug = "route" if slug.empty?
+          candidate = "data/#{slug}.json"
+          index = 2
+          while @used_chunk_paths[candidate]
+            candidate = "data/#{slug}-#{index}.json"
+            index += 1
+          end
+          @used_chunk_paths[candidate] = true
+          candidate
+        end
+
+        def variant_string(node)
+          return nil if node.nil?
+
+          scope = node.variant_scope.to_scope_hash
+          return nil if scope.empty?
+
+          scope.map { |key, value| "#{key}=#{value}" }.join(",")
+        end
+
+        # -- view entries -------------------------------------------------
+
+        def build_view_entries
+          @envelopes.each do |route, envelope|
+            envelope.entries.each do |collection_entry|
+              add_collection_entry(collection_entry, route)
+            end
+          end
+          resolve_entry_context
+        end
+
+        def add_collection_entry(collection_entry, route)
+          node = collection_entry.node
+          id = node&.id.to_s
+          if @route_by_node_id.key?(id)
+            add_diagnostic(
+              "duplicate_route_entry",
+              "Entry '#{id}' is assigned to multiple routes",
+              id,
+              {
+                "entry_id" => id,
+                "routes" => [@route_by_node_id[id], route.path],
+              },
+            )
+            return
+          end
+          @route_by_node_id[id] = route.path
+          @placed_node_ids[id] = true
+          @placed_collection_entries << collection_entry
+          @collection_entry_by_node_id[id] = collection_entry
+          entry = build_view_entry(collection_entry, route)
+          @view_entries << entry
+          @entry_by_node_id[id] = entry
+        end
+
+        def build_view_entry(collection_entry, route)
+          node = collection_entry.node
+          scope = node&.variant_scope
+          ViewEntry.new(
+            id: node&.id.to_s,
+            route: route.path,
+            title: collection_entry.title || node&.title,
+            node_type: node&.kind,
+            variant: variant_string(node),
+            locale: scope&.locale,
+            edition: scope&.edition,
+            address: collection_entry.address,
+            anchor: collection_entry.anchor,
+            numbering: collection_entry.numbering,
+            level: collection_entry.level,
+            parent_id: collection_entry.ancestors.last&.id,
+            ancestors: collection_entry.ancestors.map(&:id),
+            description: entry_description(node),
+            canonical_identity: node&.canonical_id,
+          )
+        end
+
+        def entry_description(node)
+          return nil if node.nil?
+
+          %w[description summary abstract].each do |key|
+            value = node.metadata_value(key)
+            return value.to_s unless value.nil? || value.to_s.empty?
+          end
+          nil
+        end
+
+        def resolve_entry_context
+          @view_entries.each do |entry|
+            collection_entry = @collection_entry_by_node_id[entry.id]
+            next if collection_entry.nil?
+
+            entry.breadcrumb = build_breadcrumb(entry, collection_entry)
+            entry.links = build_links(entry, collection_entry)
+          end
+        end
+
+        def build_breadcrumb(entry, collection_entry)
+          crumbs = collection_entry.ancestors.map do |ancestor|
+            Breadcrumb.new(
+              id: ancestor.id,
+              kind: ancestor.kind,
+              title: ancestor.title,
+              route: @route_by_node_id[ancestor.id],
+            )
+          end
+          crumbs << Breadcrumb.new(
+            id: entry.id, kind: entry.node_type, title: entry.title,
+            route: entry.route
+          )
+          crumbs
+        end
+
+        def build_links(entry, collection_entry)
+          collection_entry.outgoing_links.map do |outgoing|
+            target_node = resolve_link_target(outgoing.target)
+            target_id = target_node&.id || outgoing.target
+            target_route = @route_by_node_id[target_id] ||
+              @route_by_node_id[outgoing.target.to_s]
+            report_unresolved_link(entry, collection_entry, outgoing,
+                                   target_node, target_route)
+            Link.new(
+              type: outgoing.type,
+              target: target_id,
+              title: outgoing.target_title || target_node&.title ||
+                outgoing.target,
+              route: target_route,
+            )
+          end
+        end
+
+        def resolve_link_target(reference)
+          target = @graph.resolve(reference)
+          return target if target
+
+          candidates = @graph.resolve_all(reference)
+          candidates.find { |node| @route_by_node_id.key?(node.id.to_s) } ||
+            candidates.first
+        end
+
+        def report_unresolved_link(entry, collection_entry, outgoing,
+                                   target_node, target_route)
+          return if target_route
+          return unless REFERENCE_LINK_TYPES.include?(outgoing.type.to_s)
+          return if target_node.nil?
+
+          add_diagnostic(
+            "unresolved_internal_link",
+            "Link from '#{entry.id}' to '#{outgoing.target}' has no route " \
+            "in this site model",
+            outgoing.target.to_s,
+            {
+              "from" => collection_entry.node&.id.to_s,
+              "target" => outgoing.target.to_s,
+              "type" => outgoing.type.to_s,
+            },
+          )
+        end
+
+        # -- metadata ------------------------------------------------------
+
+        def build_metadata(base_path, policy, entries)
+          site_meta = @site&.metadata || {}
+          title = option_metadata(:title) ||
+            metadata_value(site_meta, :title) || @view.name.to_s
+          title = "Site" if title.empty?
+          description = option_metadata(:description) ||
+            metadata_value(site_meta, :description)
+          site_name = option_metadata(:site_name) ||
+            metadata_value(site_meta, :site_name) || title
+          language = option_metadata(:language) ||
+            metadata_value(site_meta, :language) ||
+            default_language(entries)
+          direction = option_metadata(:direction) ||
+            metadata_value(site_meta, :direction) || "ltr"
+          base_url = option_metadata(:base_url) || @site&.base_url
+          keywords = Array(option_metadata(:keywords) ||
+            metadata_value(site_meta, :keywords)).map(&:to_s)
+          Metadata.new(
+            title: title,
+            description: description,
+            site_name: site_name,
+            language: language,
+            direction: direction,
+            base_url: base_url,
+            base_path: base_path.empty? ? nil : base_path,
+            start_route: resolve_start_route(base_path, policy),
+            keywords: keywords,
+            edit_url: @site&.edit_url,
+          )
+        end
+
+        def option_metadata(key)
+          @option_metadata[key.to_sym] || @option_metadata[key.to_s]
+        end
+
+        def metadata_value(hash, key)
+          return nil unless hash.respond_to?(:[])
+
+          hash[key.to_s] || hash[key.to_sym]
+        end
+
+        def default_language(entries)
+          entries.each do |entry|
+            scope = entry.node&.variant_scope
+            LANGUAGE_FIELDS.each do |field|
+              value = scope&.public_send(field).to_s
+              return value unless value.empty?
+            end
+          end
+          "en"
+        end
+
+        def resolve_start_route(base_path, policy)
+          raw = @site&.start_route.to_s
+          root = join_route(base_path, "")
+          return default_start_route(base_path, root) if raw.strip.empty?
+
+          candidates = start_route_candidates(raw, base_path, policy)
+          found = candidates.find do |candidate|
+            @routes.any? { |route| route.path == candidate }
+          end
+          return found if found
+
+          add_diagnostic(
+            "unresolved_start_route",
+            "Start route '#{raw}' is not among the site routes",
+            raw,
+            { "start_route" => raw, "candidates" => candidates },
+          )
+          default_start_route(base_path, root)
+        end
+
+        def default_start_route(base_path, root)
+          index = @routes.find { |route| route.layout_path == "index.html" }
+          return index.path if index
+
+          rooted = [root, join_route(base_path, "", trailing_slash: true)]
+          route = @routes.find { |item| rooted.include?(item.path) }
+          return route.path if route
+
+          @routes.first&.path || root
+        end
+
+        def start_route_candidates(raw, base_path, policy)
+          style = effective_style(policy)
+          if raw.start_with?("/")
+            candidates = [raw]
+            unless base_path.empty?
+              candidates << join_route(base_path, raw.sub(%r{\A/+}, ""),
+                                       trailing_slash: policy.trailing_slash)
+            end
+            if policy.trailing_slash && !raw.end_with?("/")
+              candidates << "#{raw.sub(%r{/+\z}, '')}/"
+            end
+            candidates
+          else
+            rel, = route_paths(raw, style)
+            [
+              join_route(base_path, rel,
+                         trailing_slash: policy.trailing_slash),
+              join_route(base_path, raw,
+                         trailing_slash: policy.trailing_slash),
+            ]
+          end.uniq
+        end
+
+        def absolute_url(base_url, path, base_path: nil)
+          RenderHelpers.absolute_url(base_url, path,
+                                     base_path: base_path)
+        end
+
+        # -- route URLs, alternates, aliases -----------------------------
+
+        def assign_route_urls(meta)
+          @routes.each do |route|
+            route.canonical_url = absolute_url(meta.base_url, route.path,
+                                               base_path: meta.base_path)
+          end
+          alternate_groups.each_value do |group|
+            assign_alternates(group)
+          end
+        end
+
+        def alternate_groups
+          groups = Hash.new { |hash, key| hash[key] = [] }
+          @routes.each do |route|
+            entry = @entry_by_node_id[route.primary_entry_id]
+            canonical = entry&.canonical_identity.to_s
+            next if canonical.empty?
+
+            groups[canonical] << route
+          end
+          groups
+        end
+
+        def assign_alternates(group)
+          return if group.length < 2
+
+          alternates = group.filter_map do |route|
+            entry = @entry_by_node_id[route.primary_entry_id]
+            language = entry&.locale.to_s
+            next if language.empty?
+
+            Alternate.new(
+              hreflang: language,
+              path: route.path,
+              href: route.canonical_url || route.path,
+            )
+          end.uniq(&:hreflang).sort_by(&:hreflang)
+          return if alternates.length < 2
+
+          group.each { |route| route.alternates = alternates }
+        end
+
+        def build_redirects(base_path, policy)
+          configured = @site&.redirects || []
+          redirect_map = {}
+          result = configured.each_with_index.filter_map do |redirect, index|
+            build_redirect(redirect, index, base_path, policy, redirect_map)
+          end
+          validate_redirect_targets(result, redirect_map)
+          detect_redirect_loops(redirect_map)
+          result
+        end
+
+        def build_redirect(redirect, index, base_path, policy, redirect_map)
+          from = normalize_redirect_path(redirect.from, base_path, policy)
+          to = normalize_redirect_path(redirect.to, base_path, policy)
+          if from.empty? || to.empty?
+            add_diagnostic(
+              "invalid_redirect",
+              "Redirect at index #{index} needs from and to",
+              "site.redirects[#{index}]",
+              { "index" => index },
+            )
+            return nil
+          end
+          if redirect_map.key?(from)
+            add_diagnostic(
+              "duplicate_redirect",
+              "Duplicate redirect source '#{from}'",
+              from,
+              { "from" => from },
+            )
+            return nil
+          end
+          if @routes.any? { |route| route.path == from }
+            add_diagnostic(
+              "redirect_route_collision",
+              "Redirect source '#{from}' collides with a site route",
+              from,
+              { "from" => from },
+            )
+          end
+          redirect_map[from] = to
+          SiteBundle::Redirect.new(
+            from: from,
+            to: to,
+            status: redirect.status || 301,
+            reason: "configured",
+          )
+        end
+
+        def normalize_redirect_path(value, base_path, policy)
+          raw = value.to_s.strip
+          return "" if raw.empty?
+
+          if raw.start_with?("/")
+            return raw if base_path.empty?
+            return raw if raw == base_path ||
+              raw.start_with?("#{base_path}/")
+
+            join_route(base_path, raw.sub(%r{\A/+}, ""),
+                       trailing_slash: policy.trailing_slash)
+          else
+            rel, = route_paths(raw, effective_style(policy))
+            join_route(base_path, rel,
+                       trailing_slash: policy.trailing_slash)
+          end
+        end
+
+        def validate_redirect_targets(result, redirect_map)
+          route_paths = @routes.map(&:path)
+          result.each do |redirect|
+            next if route_paths.include?(redirect.to)
+            next if redirect_map.key?(redirect.to)
+
+            add_diagnostic(
+              "unresolved_redirect_target",
+              "Redirect from '#{redirect.from}' targets unknown route " \
+              "'#{redirect.to}'",
+              redirect.to,
+              { "from" => redirect.from, "to" => redirect.to },
+            )
+          end
+        end
+
+        def detect_redirect_loops(redirect_map)
+          reported = {}
+          redirect_map.each_key do |start|
+            chain = [start]
+            current = redirect_map[start]
+            while current && redirect_map.key?(current)
+              if chain.include?(current)
+                cycle = chain[chain.index(current)..] + [current]
+                key = cycle.uniq.sort
+                unless reported[key]
+                  reported[key] = true
+                  add_diagnostic(
+                    "redirect_loop",
+                    "Redirect loop: #{cycle.join(' -> ')}",
+                    start,
+                    { "chain" => cycle },
+                  )
+                end
+                break
+              end
+              chain << current
+              current = redirect_map[current]
+            end
+          end
+        end
+
+        def apply_route_aliases(redirects)
+          redirects.each do |redirect|
+            route = @routes.find { |item| item.path == redirect.to }
+            next if route.nil? || route.aliases.include?(redirect.from)
+
+            route.aliases << redirect.from
+          end
+        end
+
+        def report_orphans(entries)
+          entries.each do |collection_entry|
+            id = collection_entry.node&.id.to_s
+            next if @placed_node_ids[id]
+            next if @diagnostics.any? do |diagnostic|
+              diagnostic.code == "orphan_entry" &&
+                diagnostic.subject == id
+            end
+
+            add_diagnostic(
+              "orphan_entry",
+              "Entry '#{id}' was not placed by layout '#{@layout.name}'",
+              id,
+              {
+                "entry_id" => id,
+                "layout" => @layout.name.to_s,
+                "reason" => "not_placed_by_layout",
+              },
+            )
+          end
+        end
+
+        # -- derived trees and indexes -----------------------------------
+
+        def build_navigation(meta)
+          base_id = @view.name.to_s.empty? ? "main" : @view.name.to_s
+          title = meta.title.to_s.empty? ? "Navigation" : meta.title
+          trees = [navigation_tree(base_id, title, nil, @view_entries)]
+          groups = @view_entries.group_by { |entry| entry.variant.to_s }
+            .reject { |variant, _| variant.empty? }
+          if groups.length > 1
+            groups.each do |variant, group_entries|
+              trees << navigation_tree(
+                "#{base_id}-#{Collection::Graph.slug(variant)}",
+                "#{title} (#{variant})",
+                variant,
+                group_entries,
+              )
+            end
+          end
+          trees
+        end
+
+        def navigation_tree(id, title, variant, entries)
+          roots = {}
+          entries.each do |entry|
+            crumbs = entry.breadcrumb
+            if crumbs.empty?
+              crumbs = [Breadcrumb.new(
+                id: entry.id, kind: entry.node_type, title: entry.title,
+                route: entry.route
+              )]
+            end
+            insert_navigation_crumbs(roots, crumbs)
+          end
+          SiteBundle::NavigationTree.new(
+            id: id,
+            title: title,
+            variant: variant,
+            entries: roots.values.map { |node| navigation_entry(node) },
+          )
+        end
+
+        def insert_navigation_crumbs(roots, crumbs)
+          children = roots
+          crumbs.each do |crumb|
+            node = (children[crumb.id] ||= {
+              id: crumb.id,
+              kind: crumb.kind,
+              title: crumb.title,
+              route: crumb.route,
+              children: {},
+            })
+            node[:route] ||= crumb.route
+            node[:title] ||= crumb.title
+            node[:kind] ||= crumb.kind
+            children = node[:children]
+          end
+        end
+
+        def navigation_entry(node)
+          SiteBundle::NavigationEntry.new(
+            label: node[:title].to_s,
+            title: node[:title],
+            route: node[:route],
+            kind: node[:kind],
+            children: node[:children].values.map do |child|
+              navigation_entry(child)
+            end,
+          )
+        end
+
+        def build_variants
+          Collection::Variant::FIELDS.filter_map do |field|
+            variant_index(field)
+          end
+        end
+
+        def variant_index(field)
+          pairs = []
+          seen = {}
+          @placed_collection_entries.each do |collection_entry|
+            node = collection_entry.node
+            next if node.nil?
+
+            value = node.variant_scope.public_send(field).to_s
+            next if value.empty? || seen[value]
+
+            seen[value] = true
+            pairs << [value, @route_by_node_id[node.id.to_s]]
+          end
+          return nil if pairs.empty?
+
+          default_value = pairs.find do |(value, _)|
+            DEFAULT_VARIANT_VALUES.include?(value)
+          end || pairs.first
+          values = pairs.map do |(value, route)|
+            SiteBundle::VariantValue.new(
+              value: value,
+              label: value,
+              route: route,
+              default: value == default_value.first,
+              prerelease: prerelease_value?(value),
+            )
+          end
+          SiteBundle::VariantIndex.new(
+            name: field.to_s,
+            label: field.to_s.split("_").map(&:capitalize).join(" "),
+            values: values,
+          )
+        end
+
+        def prerelease_value?(value)
+          value.to_s.match?(
+            /(?:\A|[^a-z])(pre|preview|draft|alpha|beta|rc|unstable|snapshot|nightly)(?:[^a-z]|\z)/i,
+          )
+        end
+
+        def build_search
+          documents = @view_entries.map { |entry| search_document(entry) }
+          SiteBundle::SearchIndex.new(
+            documents: documents,
+            facets: search_facets(documents),
+          )
+        end
+
+        def search_document(entry)
+          SiteBundle::SearchDocument.new(
+            id: entry.id,
+            route: entry.route,
+            title: entry.title,
+            kind: entry.node_type,
+            variant: entry.variant,
+            headings: entry.breadcrumb.filter_map(&:title).uniq,
+            excerpt: entry.description,
+            facets: search_document_facets(entry),
+          )
+        end
+
+        def search_document_facets(entry)
+          facets = {}
+          facets["kind"] = [entry.node_type] unless entry.node_type.to_s.empty?
+          facets["locale"] = [entry.locale] unless entry.locale.to_s.empty?
+          facets["edition"] = [entry.edition] unless entry.edition.to_s.empty?
+          facets["variant"] = [entry.variant] unless entry.variant.to_s.empty?
+          facets["view"] = [@view.name.to_s] unless @view.name.to_s.empty?
+          facets
+        end
+
+        def search_facets(documents)
+          aggregate = {}
+          documents.each do |document|
+            document.facets.each do |key, values|
+              (aggregate[key] ||= []).concat(Array(values))
+            end
+          end
+          aggregate.transform_values { |values| values.uniq.sort }
+        end
+
+        # -- profiles and assets -----------------------------------------
+
+        def build_profiles
+          refs = []
+          refs << convert_profile(@profile) if @profile
+          Array(@option_profiles).each do |profile|
+            refs << convert_profile(profile)
+          end
+          theme_ref = if @option_theme
+                        convert_profile(@option_theme)
+                      else
+                        refs.find do |ref|
+                          ref.kind.to_s == "theme"
+                        end
+                      end
+          profiles = refs.reject { |ref| ref.equal?(theme_ref) }
+          [theme_ref, profiles]
+        end
+
+        def convert_profile(profile)
+          return profile if profile.is_a?(SiteBundle::ThemeProfileRef)
+
+          unless profile.respond_to?(:name)
+            return SiteBundle::ThemeProfileRef.new(
+              kind: "profile", name: profile.to_s,
+            )
+          end
+
+          options = if profile.respond_to?(:options) &&
+              profile.options.is_a?(Hash)
+                      profile.options
+                    else
+                      {}
+                    end
+          checksum = options["checksum"] || options[:checksum]
+          kind = profile.respond_to?(:kind) ? profile.kind.to_s : ""
+          SiteBundle::ThemeProfileRef.new(
+            kind: kind.empty? ? "profile" : kind,
+            name: profile.name,
+            version: profile.respond_to?(:version) ? profile.version : nil,
+            checksum: checksum,
+          )
+        end
+
+        def normalize_assets
+          refs = []
+          seen = {}
+          Array(@option_assets).each do |asset|
+            unless asset.is_a?(SiteBundle::AssetRef)
+              add_diagnostic(
+                "invalid_asset",
+                "Asset must be a SiteBundle::AssetRef",
+                asset.to_s,
+              )
+              next
+            end
+            path = asset.path.to_s
+            unless FileWriter.safe?(path)
+              add_diagnostic(
+                "invalid_asset_path",
+                "Asset path '#{path}' is not a safe relative path",
+                path,
+                { "path" => path },
+              )
+              next
+            end
+            next if seen[path]
+
+            seen[path] = true
+            refs << asset
+          end
+          refs
+        end
+
+        # -- auxiliary artifacts -----------------------------------------
+
+        def build_sitemap(meta)
+          entries = @routes.map do |route|
+            SitemapEntry.new(
+              path: route.path,
+              url: absolute_url(meta.base_url, route.path,
+                                base_path: meta.base_path),
+              alternates: route.alternates,
+            )
+          end
+          Sitemap.new(base_url: meta.base_url, entries: entries)
+        end
+
+        def build_robots(meta, base_path)
+          sitemap_path = join_route(base_path, "sitemap.xml")
+          Robots.new(
+            user_agent: "*",
+            allow: ["/"],
+            disallow: [],
+            sitemap_url: absolute_url(meta.base_url, sitemap_path,
+                                      base_path: base_path.empty? ? nil : base_path),
+          )
+        end
+
+        def build_not_found(base_path, policy)
+          route_rel, file_rel = route_paths("404.html", effective_style(policy))
+          NotFound.new(
+            route: join_route(base_path, route_rel,
+                              trailing_slash: policy.trailing_slash),
+            file_path: file_rel,
+            title: "Not found",
+            description: "The requested page was not found.",
+          )
+        end
+
+        def build_structured_data(meta)
+          StructuredData.new(
+            context: "https://schema.org",
+            schema_type: "WebSite",
+            name: meta.site_name || meta.title,
+            url: meta.base_url.to_s.empty? ? nil : meta.base_url,
+            description: meta.description,
+            in_language: meta.language,
+            keywords: meta.keywords,
+          )
+        end
+      end
+    end
+  end
+end
