@@ -3,6 +3,7 @@
 .rspec_status
 coverage/
 /tmp/parity-coverage/
+/tmp/coverage/
 spec/examples/.byebug_history
 spec/examples/.tmp.xml
 spec/examples/_images/
