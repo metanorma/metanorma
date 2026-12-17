@@ -1,0 +1,102 @@
+schema_version: 1
+id: example
+outputs:
+  - site-spa
+  - site-static
+title: Example Site
+tagline: Example tagline
+description: Example description.
+language: en
+direction: ltr
+brand:
+  name: Example Org
+  publisher: Example Publisher
+  url: https://example.org/
+  home_label: Example Home
+  logo:
+    file: assets/example-logo.svg
+    alt: Example logo
+palette:
+  primary: '#112233'
+  accent: '#445566'
+  accent_deep: '#667788'
+  primary_light: '#eef1f4'
+  accent_light: '#f5f0e8'
+  warm: '#aa3344'
+  warm_light: '#fbeef0'
+  gradient: 'linear-gradient(135deg, #112233 0%, #445566 100%)'
+typography:
+  font_body: Example Sans
+  font_sans: Example Sans
+  font_mono: Example Mono
+  font_url: https://fonts.example.test/css2?family=Example+Sans&display=swap
+labels:
+  home: Home
+  documents: Documents
+  all_documents: All documents
+  contents: Contents
+  on_this_page: On this page
+  previous: Previous
+  next: Next
+  search: Search
+  no_results: Nothing here
+  skip_to_content: Jump to content
+  not_found: Missing page
+route_defaults:
+  start_route: index.html
+  index_file: index.html
+  html_extension: html
+  trailing_slash: false
+metadata:
+  site_name: Example Site Name
+  locale: en
+  publisher: Example Publisher
+  keywords:
+    - example
+    - profile
+  color_scheme: light
+  social:
+    image: assets/example-logo.svg
+    image_alt: Example social image
+    open_graph_type: website
+    twitter_card: summary
+search:
+  enabled: true
+  placeholder: Search example
+  shortcut: /
+  minimum_query_length: 2
+  no_results: Nothing here
+theme:
+  name: example
+  profile: theme.yaml
+  stylesheet: example-theme.css
+  stylesheet_source: example-theme.scss
+  default_mode: light
+  modes:
+    - light
+    - dark
+accessibility:
+  standard: WCAG 2.2 AA
+  skip_link: true
+  landmarks: true
+  focus_visible: true
+  reduced_motion: true
+  minimum_contrast_ratio: 4.5
+profiles:
+  config: config.yaml
+  theme: theme.yaml
+  labels: i18n.yaml
+  label_style: label-style.lml
+  pdf_stylesheet: document.xsl
+  relaton_render: relaton.yaml
+  stylesheet: example-theme.css
+  stylesheet_source: example-theme.scss
+  copyright: copyright.adoc
+page_profiles:
+  document: theme.yaml
+  home: theme.yaml
+component_profiles:
+  cover: templates/cover.html.liquid
+  intro: templates/intro.html.liquid
+  header: theme.yaml
+  footer: theme.yaml

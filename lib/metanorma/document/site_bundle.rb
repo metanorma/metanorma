@@ -23,6 +23,7 @@ module Metanorma
       autoload :SearchIndex, "#{__dir__}/site_bundle/search_index"
       autoload :SiteMetadata, "#{__dir__}/site_bundle/site_metadata"
       autoload :ThemeProfileRef, "#{__dir__}/site_bundle/theme_profile_ref"
+      autoload :ThemeTokens, "#{__dir__}/site_bundle/theme_tokens"
       autoload :VariantIndex, "#{__dir__}/site_bundle/variant_index"
       autoload :VariantValue, "#{__dir__}/site_bundle/variant_value"
       autoload :ViewEntry, "#{__dir__}/site_bundle/view_entry"
@@ -39,6 +40,8 @@ module Metanorma
       attribute :variants, VariantIndex, collection: true, default: -> { [] }
       attribute :search, SearchIndex
       attribute :theme, ThemeProfileRef
+      attribute :theme_tokens, ThemeTokens
+      attribute :site_profile, Collection::SiteProfile
       attribute :profiles, ThemeProfileRef, collection: true, default: -> { [] }
       attribute :assets, AssetRef, collection: true, default: -> { [] }
       attribute :redirects, Redirect, collection: true, default: -> { [] }
@@ -53,6 +56,8 @@ module Metanorma
         map "variants", to: :variants, render_empty: true
         map "search", to: :search, render_nil: false
         map "theme", to: :theme, render_nil: false
+        map "theme_tokens", to: :theme_tokens, render_nil: false
+        map "site_profile", to: :site_profile, render_nil: false
         map "profiles", to: :profiles, render_empty: true
         map "assets", to: :assets, render_empty: true
         map "redirects", to: :redirects, render_empty: true

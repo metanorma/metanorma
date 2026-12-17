@@ -123,6 +123,78 @@ module Metanorma
             checksum: checksum(content),
           )
         end
+
+        CSS_VARIABLE = /\A--[a-z0-9-]+\z/
+
+        # CSS custom properties and generic rules derived from site/theme
+        # profile tokens. No palette or font values live in the engine; the
+        # rules reference the profile-declared variables.
+        def theme_stylesheet(tokens, accessibility: nil)
+          return nil if tokens.nil?
+
+          lines = theme_variable_block(tokens.css_variables)
+          lines.concat(theme_rules(tokens, accessibility))
+          lines.empty? ? nil : lines.join("\n")
+        end
+
+        def theme_variable_block(variables)
+          return [] unless variables.is_a?(Hash)
+
+          entries = variables.filter_map do |name, value|
+            key = name.to_s
+            next unless key.match?(CSS_VARIABLE)
+
+            "  #{key}: #{css_value(value)};"
+          end
+          return [] if entries.empty?
+
+          [":root {", *entries.sort, "}"]
+        end
+
+        def theme_rules(tokens, accessibility)
+          rules = []
+          mode = tokens.default_mode.to_s
+          unless mode.empty?
+            scheme = %w[dark oled night].include?(mode) ? "dark" : "light"
+            rules << "html { color-scheme: #{scheme}; }"
+          end
+          variables = tokens.css_variables.is_a?(Hash) ? tokens.css_variables : {}
+          if variables["--site-font-body"]
+            rules << "body { font-family: var(--site-font-body, " \
+                     "system-ui, sans-serif); }"
+          end
+          if variables["--site-color-primary"]
+            rules << "a { color: var(--site-color-primary, currentColor); }"
+          end
+          rules.concat(focus_rules(variables, accessibility))
+          rules.concat(motion_rules(accessibility))
+          rules
+        end
+
+        def focus_rules(variables, accessibility)
+          return [] unless accessibility.nil? || accessibility.focus_visible
+          return [] unless variables["--site-color-accent"]
+
+          [":focus-visible { outline: 2px solid " \
+           "var(--site-color-accent, currentColor); outline-offset: 2px; }"]
+        end
+
+        def motion_rules(accessibility)
+          return [] unless accessibility.nil? || accessibility.reduced_motion
+
+          [
+            "@media (prefers-reduced-motion: reduce) {",
+            "  *, *::before, *::after { animation-duration: 0.01ms " \
+            "!important; animation-iteration-count: 1 !important; " \
+            "transition-duration: 0.01ms !important; scroll-behavior: auto " \
+            "!important; }",
+            "}",
+          ]
+        end
+
+        def css_value(value)
+          value.to_s.gsub(/[\r\n;{}<>]/, "")
+        end
       end
     end
   end

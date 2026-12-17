@@ -54,6 +54,14 @@ module Metanorma
                "metanorma/document/collection/extension_reference"
       autoload :ProfileReference,
                "metanorma/document/collection/profile_reference"
+      autoload :ProfileValueCheck,
+               "metanorma/document/collection/profile_value_check"
+      autoload :SiteProfile, "metanorma/document/collection/site_profile"
+      autoload :ThemeProfile, "metanorma/document/collection/theme_profile"
+      autoload :ProfileAsset, "metanorma/document/collection/profile_asset"
+      autoload :ProfileLoader, "metanorma/document/collection/profile_loader"
+      autoload :ProfileResolver,
+               "metanorma/document/collection/profile_resolver"
       autoload :ConfigurationLoader,
                "metanorma/document/collection/configuration_loader"
       autoload :GraphLoader, "metanorma/document/collection/graph_loader"
