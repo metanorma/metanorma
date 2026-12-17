@@ -1,0 +1,112 @@
+<bibdata type="standard" schema-version="v1.5.6">
+  <fetched>2026-12-17</fetched>
+  <title language="en" script="Latn" type="title-main">Selection of standards and standard-like documents for defence products and services. Order of preference</title>
+  <title language="en" script="Latn" type="main">Selection of standards and standard-like documents for defence products and services. Order of preference</title>
+  <uri type="src">https://shop.bsigroup.com/products/selection-of-standards-and-standard-like-documents-for-defence-products-and-services-order-of-preference</uri>
+  <docidentifier type="BSI" primary="true">BS EN 16341</docidentifier>
+  <docidentifier type="ISBN">978 0 580 71993 6</docidentifier>
+  <docnumber>16341</docnumber>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      <name language="en" script="Latn">British Standards Institution</name>
+      <abbreviation language="en" script="Latn">BSI</abbreviation>
+      <uri>https://www.bsigroup.com/</uri>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      <name language="en" script="Latn">British Standards Institution</name>
+      <subdivision type="technical-committee">
+        <name>DEF/1</name>
+      </subdivision>
+      <abbreviation language="en" script="Latn">BSI</abbreviation>
+      <uri>https://www.bsigroup.com/</uri>
+    </organization>
+  </contributor>
+  <language>en</language>
+  <script>Latn</script>
+  <status>
+    <stage>Current</stage>
+  </status>
+  <copyright>
+    <from>2013</from>
+    <owner>
+      <organization>
+        <name language="en" script="Latn">British Standards Institution</name>
+        <abbreviation language="en" script="Latn">BSI</abbreviation>
+        <uri>https://www.bsigroup.com/</uri>
+      </organization>
+    </owner>
+  </copyright>
+  <relation type="instanceOf">
+    <bibitem type="standard">
+      <title language="en" script="Latn" type="title-main">Selection of standards and standard-like documents for defence products and services. Order of preference</title>
+      <title language="en" script="Latn" type="main">Selection of standards and standard-like documents for defence products and services. Order of preference</title>
+      <uri type="src">https://shop.bsigroup.com/products/selection-of-standards-and-standard-like-documents-for-defence-products-and-services-order-of-preference</uri>
+      <docidentifier type="BSI" primary="true">BS EN 16341:2012</docidentifier>
+      <docidentifier type="ISBN">978 0 580 71993 6</docidentifier>
+      <docnumber>16341</docnumber>
+      <date type="published">
+        <on>2013-01-31</on>
+      </date>
+      <contributor>
+        <role type="publisher"/>
+        <organization>
+          <name language="en" script="Latn">British Standards Institution</name>
+          <abbreviation language="en" script="Latn">BSI</abbreviation>
+          <uri>https://www.bsigroup.com/</uri>
+        </organization>
+      </contributor>
+      <contributor>
+        <role type="author">
+          <description>committee</description>
+        </role>
+        <organization>
+          <name language="en" script="Latn">British Standards Institution</name>
+          <subdivision type="technical-committee">
+            <name>DEF/1</name>
+          </subdivision>
+          <abbreviation language="en" script="Latn">BSI</abbreviation>
+          <uri>https://www.bsigroup.com/</uri>
+        </organization>
+      </contributor>
+      <language>en</language>
+      <script>Latn</script>
+      <abstract language="en" script="Latn"/>
+      <status>
+        <stage>Current</stage>
+      </status>
+      <copyright>
+        <from>2013</from>
+        <owner>
+          <organization>
+            <name language="en" script="Latn">British Standards Institution</name>
+            <abbreviation language="en" script="Latn">BSI</abbreviation>
+            <uri>https://www.bsigroup.com/</uri>
+          </organization>
+        </owner>
+      </copyright>
+      <place>
+        <city>London</city>
+      </place>
+    </bibitem>
+  </relation>
+  <place>
+    <city>London</city>
+  </place>
+  <ext schema-version="v1.1.3">
+    <doctype>standard</doctype>
+    <flavor>bsi</flavor>
+    <ics>
+      <code>95.040</code>
+      <text>Military engineering</text>
+    </ics>
+    <structuredidentifier>
+      <project-number>BS EN 16341</project-number>
+    </structuredidentifier>
+  </ext>
+</bibdata>

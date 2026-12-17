@@ -15,8 +15,11 @@ RSpec.describe Metanorma::Standoc::Document::Sections::ClauseSection do
     XML
   end
 
-  it "reads the key and keeps its list" do
+  it "reads the key" do
     expect(section.key.size).to eq 1
+  end
+
+  it "keeps the text of the key's list" do
     expect(section.to_xml).to include("alternating current")
   end
 
