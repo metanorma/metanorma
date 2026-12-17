@@ -770,8 +770,13 @@ module Metanorma
       end
 
       def declared_children(element)
-        element.class.attributes.each_key.flat_map do |name|
-          Array(element.public_send(name)).grep(Lutaml::Model::Serializable)
+        element.class.attributes.each_key.with_object([]) do |name, children|
+          value = element.public_send(name)
+          next if value.nil?
+
+          Array(value).each do |child|
+            children << child if child.is_a?(Lutaml::Model::Serializable)
+          end
         end
       end
 
