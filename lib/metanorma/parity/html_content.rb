@@ -18,6 +18,8 @@ module Metanorma
       FOOTNOTES = ".footnote, .TableFootnote, [role='doc-footnote']"
       FOOTNOTE_REFS = "a.FootnoteRef, a.TableFootnoteRef, a.footnote-ref, " \
                       "a.fn-link, a[role='doc-noteref']"
+      # Link destinations identified by kind and document-order number.
+      NUMBERED = { "figure" => "figure, div.figure", "table" => "table" }.freeze
 
       def initialize(flavor)
         @flavor = flavor
@@ -134,11 +136,13 @@ module Metanorma
       end
 
       def destination_text(node)
-        # Keep caption loss in captions, while distinguishing even two
-        # otherwise identical figures by their document-order number.
-        if node.matches?("figure, div.figure")
-          return ["figure",
-                  node.document.css("figure, div.figure").index(node) + 1]
+        # Keep caption and cell changes in their own categories, while
+        # distinguishing even two otherwise identical figures or tables by
+        # their document-order number.
+        NUMBERED.each do |kind, selector|
+          next unless node.matches?(selector)
+
+          return [kind, node.document.css(selector).index(node) + 1]
         end
 
         heading = node.element_children.find do |child|
@@ -165,14 +169,28 @@ module Metanorma
       end
 
       def footnotes(body, targets)
-        notes = body.css(FOOTNOTES).remove
-        referenced = []
-        entries = body.css(FOOTNOTE_REFS).map do |link|
-          referenced << target(link, targets)
-          [text(link), target_text(link, targets)]
-        end
+        notes = remove_footnotes(body)
+        links = body.css(FOOTNOTE_REFS)
+        referenced = links.filter_map { |link| target(link, targets) }
         # Unreferenced bodies still count: losing a note must be reported.
-        entries + (notes.to_a - referenced).map { |note| [nil, text(note)] }
+        links.map { |link| [text(link), target_text(link, targets)] } +
+          unreferenced(notes, referenced).map { |note| [nil, text(note)] }
+      end
+
+      # Legacy table notes nest a p.TableFootnote in the referenced div, and
+      # the document engine wraps its note in an unlabelled div. Remove only
+      # the outermost note, so the referenced element keeps its text.
+      def remove_footnotes(body)
+        body.css(FOOTNOTES).reject { |note| note.ancestors(FOOTNOTES).any? }
+          .each(&:unlink)
+      end
+
+      def unreferenced(notes, referenced)
+        notes.reject do |note|
+          referenced.any? do |node|
+            node == note || node.ancestors.include?(note)
+          end
+        end
       end
 
       def tables(body)

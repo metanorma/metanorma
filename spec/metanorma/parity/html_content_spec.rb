@@ -131,6 +131,48 @@ RSpec.describe Metanorma::Parity::HtmlContent do
       expect(comparer.differences(old, old.sub('href="#a"', 'href="#b"')))
         .to have_key(:xrefs)
     end
+
+    it "matches links to the same table despite different cell markup" do
+      old = '<a href="#t">Table 1</a><table id="t"><tr><td>A</td>' \
+            "<td>B</td></tr></table>"
+      new = '<a href="#t">Table 1</a><table id="t"><tr><td> A </td>' \
+            "<td> B </td></tr></table>"
+      expect(comparer.differences(old, new)).to be_empty
+    end
+
+    it "distinguishes links to different tables" do
+      tables = '<table id="a"><tr><td>A</td></tr></table>' \
+               '<table id="b"><tr><td>B</td></tr></table>'
+      old = %(<a href="#a">Table</a>#{tables})
+      expect(comparer.differences(old, old.sub('href="#a"', 'href="#b"')))
+        .to have_key(:xrefs)
+    end
+  end
+
+  context "with table footnotes" do
+    let(:old_notes) do
+      <<~HTML
+        <table><tr><td>cell<a class="TableFootnoteRef" href="#fn:t1">a</a></td></tr>
+        <tfoot><tr><td><div id="fn:t1" class="TableFootnote"><p id="p1" class="TableFootnote"><span class="TableFootnoteRef">a</span> Table note.</p></div></td></tr></tfoot></table>
+      HTML
+    end
+    let(:new_notes) do
+      <<~HTML
+        <table><tr><td>cell<a class="TableFootnoteRef" href="#t-fn-1">a</a></td></tr>
+        <tfoot><tr><td><div class="TableFootnote"><div class="TableFootnote" id="t-fn-1"><a class="footnote-backref" href="#t-fnref-1">↩</a><span class="TableFootnoteRef">a</span> Table note.</div></div></td></tr></tfoot></table>
+      HTML
+    end
+
+    it "resolves a note whose body nests another footnote element" do
+      expect(comparer.differences(old_notes, new_notes)).to be_empty
+    end
+
+    it "reports changed table footnote content" do
+      changed = new_notes.sub("Table note.", "Changed note.")
+      expect(comparer.differences(old_notes, changed)).to eq(footnotes: [
+        [["a", "Table note."]], [["a", "Changed note."]]
+      ])
+    end
   end
 
   context "with footnote references" do
@@ -253,6 +295,16 @@ RSpec.describe Metanorma::Parity::HtmlContent do
 
     it "reports parity for real cross-references and footnotes" do
       expect(comparer.differences(*render_fixture("footnotes.adoc")))
+        .to be_empty
+    end
+
+    it "reports parity for a real cross-reference to a table" do
+      expect(comparer.differences(*render_fixture("table_xref.adoc")))
+        .to be_empty
+    end
+
+    it "reports parity for a real table footnote" do
+      expect(comparer.differences(*render_fixture("table_footnote.adoc")))
         .to be_empty
     end
 
