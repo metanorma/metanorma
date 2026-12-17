@@ -131,7 +131,22 @@ module Metanorma
         doc.fragment(xml)
       end
 
+      # The same few XPaths are rewritten millions of times in one build, so
+      # keep each result. Bounded, because some XPaths embed ids.
+      NS_CACHE_LIMIT = 10_000
+
       def ns(xpath)
+        cache = (@ns_cache ||= {})
+        cached = cache[xpath] and return cached.dup
+
+        cache.clear if cache.size >= NS_CACHE_LIMIT
+        # return the local: another render thread may clear the cache
+        result = rewrite_ns(xpath).freeze
+        cache[xpath] = result
+        result.dup
+      end
+
+      def rewrite_ns(xpath)
         xpath.gsub(%r{/([a-zA-Z])}, "/xmlns:\\1")
           .gsub(%r{::([a-zA-Z])}, "::xmlns:\\1")
           .gsub(%r{\[([a-zA-Z][a-z0-9A-Z@/-]* ?=)}, "[xmlns:\\1")
