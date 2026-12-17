@@ -85,8 +85,6 @@ module Metanorma
                "metanorma/document/collection/transform_definition"
       autoload :TransformDefinition,
                "metanorma/document/collection/transform_definition"
-      autoload :TransformLoadResult,
-               "metanorma/document/collection/transform_loader"
       autoload :TransformLoader,
                "metanorma/document/collection/transform_loader"
       autoload :TransformOperator,
