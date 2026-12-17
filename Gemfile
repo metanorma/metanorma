@@ -12,6 +12,7 @@ gem "metanorma-iec", github: "metanorma/metanorma-iec", branch: "main"
 # resolve through their migrated chore branches for now.
 gem "metanorma-iso", "~> 3.5.58"
 gem "metanorma-itu", github: "metanorma/metanorma-itu", branch: "main"
+gem "metanorma-ieee", github: "metanorma/metanorma-ieee", branch: "main"
 gem "metanorma-jis", github: "metanorma/metanorma-jis", branch: "main"
 gem "metanorma-m3aawg", github: "metanorma/metanorma-m3aawg", branch: "main"
 gem "metanorma-mirror", github: "metanorma/metanorma-mirror", branch: "main"

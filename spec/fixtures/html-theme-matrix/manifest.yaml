@@ -256,6 +256,8 @@ rows:
     kind: flavor
     theme: ieee
     status: parity_pending
+    reason: Theme homed in metanorma-ieee (metanorma-document#219); the
+      engine copy is stripped
     gates:
     - flavor model/renderer adoption
     - legacy comparison
@@ -288,6 +290,8 @@ rows:
     kind: flavor
     theme: itu
     status: parity_pending
+    reason: Theme homed in metanorma-itu (metanorma-document#219); the
+      engine copy is stripped
     gates:
     - flavor model/renderer adoption
     - legacy comparison

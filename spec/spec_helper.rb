@@ -16,6 +16,9 @@ require "metanorma/cc/document"
 require "metanorma/taste"
 require "metanorma/iso/document"
 require "metanorma/itu/document"
+require "metanorma/itu/html"
+require "metanorma/ieee/document"
+require "metanorma/ieee/html"
 require "metanorma/ogc/document"
 Dir[File.join(__dir__, "support/**/*.rb")].each { |f| require f }
 
