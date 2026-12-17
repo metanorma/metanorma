@@ -1,0 +1,42 @@
+schema_version: "1"
+collection: s4-demo
+title: S-4 Demo Collection
+edition: "4.10.0"
+documents:
+  - identifier: s4-part-1
+    canonical: urn:ihO:std:ihO:S-4:ed4.10.0:part-1
+    path: documents/s4-part-1.adoc
+    title: Part 1
+    kind: section
+    order: 1
+    aliases:
+      - s4-1
+    content_hash: sha256:part-1
+    variant:
+      edition: "4.10.0"
+      locale: en
+    metadata:
+      part: A
+  - identifier: s4-part-2
+    canonical: urn:ihO:std:ihO:S-4:ed4.10.0:part-2
+    path: documents/s4-part-2.adoc
+    title: Part 2
+    kind: section
+    order: 2
+    content_hash: sha256:part-2
+    variant:
+      edition: "4.10.0"
+      locale: en
+    metadata:
+      part: B
+  - identifier: s4-part-3
+    canonical: urn:ihO:std:ihO:S-4:ed4.10.0:part-3
+    path: documents/s4-part-3.adoc
+    title: Part 3
+    kind: clause
+    parent: s4-part-1
+    order: 1
+    content_hash: sha256:part-3
+    variant:
+      edition: "4.10.0"
+      locale: en

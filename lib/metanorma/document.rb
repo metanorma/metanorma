@@ -15,6 +15,7 @@ module Metanorma
   # programs communicating with one another with XML files, but also allow
   # for a seamless migration from/to those.
   module Document
+    autoload :Collection, "metanorma/document/collection"
     autoload :Components, "metanorma/document/components"
     # Stage 2 of the committee reference (relaton/relaton#680, part 6):
     # presentation XML → the one committee shape, resolved through the unit

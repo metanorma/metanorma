@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+require "lutaml/model"
+
+module Metanorma
+  module Document
+    # Model-driven collection layer: a typed graph of information nodes and
+    # relations, declarative graph views, output layouts, static rendering
+    # configuration, and source adapters. Every model is declared with
+    # lutaml-model so serialization is generated, never hand-written.
+    module Collection
+      autoload :Identity, "metanorma/document/collection/identity"
+      autoload :HashDefaults, "metanorma/document/collection/hash_defaults"
+      autoload :Variant, "metanorma/document/collection/variant"
+      autoload :SourceBinding, "metanorma/document/collection/source_binding"
+      autoload :PayloadReference,
+               "metanorma/document/collection/payload_reference"
+      autoload :InformationNode,
+               "metanorma/document/collection/information_node"
+      autoload :Node, "metanorma/document/collection/node"
+      autoload :Relation, "metanorma/document/collection/relation"
+      autoload :Diagnostic, "metanorma/document/collection/diagnostic"
+      autoload :ValidationResult,
+               "metanorma/document/collection/validation_result"
+      autoload :Graph, "metanorma/document/collection/graph"
+      autoload :MergeResult, "metanorma/document/collection/merge_result"
+      autoload :Entry, "metanorma/document/collection/entry"
+      autoload :ContextNode, "metanorma/document/collection/entry"
+      autoload :OutgoingLink, "metanorma/document/collection/entry"
+      autoload :NodeQuery, "metanorma/document/collection/node_query"
+      autoload :Predicate, "metanorma/document/collection/node_query"
+      autoload :View, "metanorma/document/collection/view"
+      autoload :OutputLayout, "metanorma/document/collection/output_layout"
+      autoload :Envelope, "metanorma/document/collection/output_layout"
+      autoload :LayoutResult, "metanorma/document/collection/output_layout"
+      autoload :SourceAdapter, "metanorma/document/collection/source_adapter"
+      autoload :SourceResult, "metanorma/document/collection/source_adapter"
+      autoload :ManifestAdapter,
+               "metanorma/document/collection/manifest_adapter"
+      autoload :SourceManifest,
+               "metanorma/document/collection/manifest_adapter"
+      autoload :ManifestEntry,
+               "metanorma/document/collection/manifest_adapter"
+      autoload :RenderingConfiguration,
+               "metanorma/document/collection/rendering_configuration"
+      autoload :SourceConfig, "metanorma/document/collection/source_config"
+      autoload :Parameter, "metanorma/document/collection/parameter"
+      autoload :OutputConfig, "metanorma/document/collection/output_config"
+      autoload :SiteSettings, "metanorma/document/collection/site_settings"
+      autoload :RoutingPolicy, "metanorma/document/collection/site_settings"
+      autoload :Redirect, "metanorma/document/collection/site_settings"
+      autoload :ExtensionReference,
+               "metanorma/document/collection/extension_reference"
+      autoload :ProfileReference,
+               "metanorma/document/collection/profile_reference"
+    end
+  end
+end
