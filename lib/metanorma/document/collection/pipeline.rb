@@ -180,27 +180,34 @@ module Metanorma
                    graph: nil, root: nil, builder_options: {},
                    serializer_options: {})
             diagnostics = []
-            base_root = root
-            if base_root.nil? && config_path
-              base_root = File.dirname(File.expand_path(config_path))
-            end
+            config_file = resolve_config_path(config_path, root)
+            config_root = config_file ? File.dirname(config_file) : nil
 
             config = configuration
-            if config.nil? && config_path
-              result = ConfigurationLoader.load_file(config_path)
+            if config.nil? && config_file
+              result = ConfigurationLoader.load_file(config_file)
               diagnostics.concat(result.diagnostics)
               config = result.configuration if result.valid?
             end
 
+            base_root = if root.nil?
+                          infer_root(config, config_root)
+                        else
+                          File.expand_path(root.to_s)
+                        end
+
             graph_object = graph
             if graph_object.nil? && graph_path
-              result = GraphLoader.load_file(graph_path)
+              graph_file = resolve_graph_path(graph_path, base_root, config_root)
+              result = GraphLoader.load_file(graph_file)
               diagnostics.concat(result.diagnostics)
               graph_object = result.graph
             end
 
             if graph_object.nil? && config && graph_path.nil?
-              graph_object, mat_diags = materialize_graph(config, base_root)
+              graph_object, mat_diags = materialize_graph(
+                config, base_root, config_root: config_root
+              )
               diagnostics.concat(mat_diags)
             end
 
@@ -216,7 +223,7 @@ module Metanorma
 
           alias from_files load
 
-          def materialize_graph(config, root)
+          def materialize_graph(config, root, config_root: nil)
             diagnostics = []
             graphs = []
             Array(config.sources).each do |source|
@@ -233,7 +240,8 @@ module Metanorma
                 next
               end
               result = adapter_class.new(
-                root: source_root_path(source, root),
+                root: source_root_path(source, root,
+                                       config_root: config_root),
                 options: (source.options || {}).transform_keys(&:to_s),
               ).materialize
               diagnostics.concat(result.diagnostics)
@@ -257,11 +265,123 @@ module Metanorma
 
           private
 
-          def source_root_path(source, root)
+          # Resolves a configuration file path. Relative paths are looked up
+          # under an explicit root first, then the working directory.
+          def resolve_config_path(config_path, root)
+            return nil if config_path.nil?
+
+            path = config_path.to_s
+            return File.expand_path(path) if absolute_path?(path)
+
+            candidates = []
+            candidates << File.expand_path(path, root.to_s) unless root.to_s.empty?
+            candidates << File.expand_path(path)
+            candidates.find { |candidate| File.file?(candidate) } ||
+              candidates.last
+          end
+
+          # Resolves a graph document path relative to an explicit root or
+          # the configuration directory, falling back to the working
+          # directory. Explicit absolute paths are used verbatim.
+          def resolve_graph_path(graph_path, root, config_root)
+            path = graph_path.to_s
+            return File.expand_path(path) if absolute_path?(path)
+
+            bases = [root, config_root].compact.map(&:to_s)
+              .reject(&:empty?).uniq
+            bases.each do |base|
+              candidate = File.expand_path(path, base)
+              return candidate if File.file?(candidate)
+            end
+            candidate = File.expand_path(path)
+            return candidate if File.file?(candidate)
+
+            File.expand_path(path, bases.first || Dir.pwd)
+          end
+
+          # When the configuration lives in a nested directory (for example
+          # collection-graph/config/smol.yml) its sources may declare a root
+          # "." meaning the repository root above the configuration
+          # directory. Resolve the effective pipeline root from the source
+          # artifacts so destinations and relative paths share that root.
+          def infer_root(config, config_root)
+            return config_root if config.nil? || config_root.nil?
+
+            expanded_config_root = File.expand_path(config_root)
+            Array(config.sources).each do |source|
+              candidate = source_root_path(
+                source, config_root, config_root: config_root
+              )
+              next if candidate.to_s.empty?
+              next if File.expand_path(candidate) == expanded_config_root
+
+              return candidate
+            end
+            config_root
+          end
+
+          def source_root_path(source, root, config_root: nil)
             raw = source.root.to_s
             raw = "." if raw.empty?
-            base = root.to_s.empty? ? "." : root.to_s
-            File.expand_path(raw, base)
+            return File.expand_path(raw) if absolute_path?(raw)
+
+            bases = source_root_bases(root, config_root)
+            bases.each do |base|
+              candidate = File.expand_path(raw, base)
+              next unless File.directory?(candidate)
+
+              return candidate if source_artifact?(source, candidate)
+            end
+            File.expand_path(raw, bases.first || Dir.pwd)
+          end
+
+          # When the pipeline root is derived from the configuration file
+          # directory, a source root declared "." may refer to the
+          # repository root above a nested config directory (for example
+          # collection-graph/config/smol.yml in a collection repository).
+          # Search the configuration directory and its ancestors for the
+          # declared source artifact instead of assuming the config
+          # directory itself is the source root.
+          def source_root_bases(root, config_root)
+            base = root.to_s.empty? ? (config_root || Dir.pwd) : root.to_s
+            expanded = File.expand_path(base)
+            roots = [expanded]
+            return roots if config_root.to_s.empty?
+            return roots unless expanded == File.expand_path(config_root)
+
+            current = expanded
+            loop do
+              parent = File.dirname(current)
+              break if parent == current
+
+              current = parent
+              roots << current
+            end
+            roots
+          end
+
+          def source_artifact?(source, base)
+            options = (source.options || {}).transform_keys(&:to_s)
+            candidates = []
+            %w[manifest manifest_file graph graph_file].each do |key|
+              value = options[key].to_s
+              candidates << value unless value.empty?
+            end
+            if candidates.any? do |relative|
+                 File.file?(File.expand_path(relative, base))
+               end
+              return true
+            end
+
+            %w[
+              collection-graph.yaml collection-graph.yml collection-graph.json
+              model/collection-graph.yaml model/collection-graph.yml
+              model/collection-graph.json
+            ].any? { |relative| File.file?(File.expand_path(relative, base)) }
+          end
+
+          def absolute_path?(path)
+            path.start_with?("/") || path.match?(/\A[A-Za-z]:[\\\/]/)
           end
 
           def merge_graphs(graphs, diagnostics)
@@ -693,15 +813,62 @@ module Metanorma
           diagnostics
         end
 
-        def site_model_for(_output_config, view, layout, profile)
-          key = [view.name.to_s, layout.name.to_s, profile&.name.to_s]
+        def site_model_for(output_config, view, layout, profile)
+          kind = output_config.kind.to_s
+          link_routes = link_routes_for(kind, layout)
+          key = [view.name.to_s, layout.name.to_s, profile&.name.to_s,
+                 link_routes]
+          options = {
+            collection: @configuration.collection,
+            edition: @configuration.edition,
+            content_fallback: true,
+            link_routes: link_routes,
+          }.merge(@builder_options)
           @models_cache[key] ||= SiteModel.build(
             graph: @graph,
             view: view,
             layout: layout,
             site: @configuration.site,
             profile: profile,
-            **@builder_options,
+            **options,
+          )
+        end
+
+        # Routes from sibling outputs of the same serialization kind and
+        # layout let a view link to nodes routed by another output in the
+        # same site (for example document entries linking to schema pages).
+        def link_routes_for(kind, layout)
+          @link_routes_cache ||= {}
+          key = [kind, layout.name.to_s]
+          @link_routes_cache[key] ||= build_link_routes(kind, layout)
+        end
+
+        def build_link_routes(kind, layout)
+          routes = {}
+          Array(@configuration.outputs).each do |config|
+            next unless config.kind.to_s == kind
+            next unless config.layout.to_s == layout.name.to_s
+
+            view = @configuration.view(config.view)
+            next if view.nil?
+
+            route_index_for(view, layout).each do |id, route|
+              routes[id] ||= route
+            end
+          end
+          routes
+        end
+
+        def route_index_for(view, layout)
+          @route_index_cache ||= {}
+          key = [view.name.to_s, layout.name.to_s]
+          @route_index_cache[key] ||= SiteModel::Builder.route_index(
+            graph: @graph,
+            view: view,
+            layout: layout,
+            site: @configuration.site,
+            collection: @configuration.collection,
+            edition: @configuration.edition,
           )
         end
 

@@ -37,32 +37,42 @@ module Metanorma
 
         def add_node(node)
           nodes << node
+          invalidate_indexes
           self
         end
 
         def add_relation(relation)
           relations << relation
+          invalidate_indexes
           self
         end
 
-        def node_by_id(id)
-          nodes.find { |node| node.id.to_s == id.to_s }
+        def node_by_id(id, scope: nil)
+          ensure_indexes
+          candidates = @nodes_by_id[id.to_s] || []
+          return candidates.first if scope.nil?
+
+          candidates.find { |node| scope.in_scope?(node) }
         end
 
         # Every node matching a local id, canonical identity, or alias.
-        def resolve_all(reference)
+        def resolve_all(reference, scope: nil)
           return [] if reference.nil?
 
           ref = reference.to_s
           return [] if ref.empty?
 
-          nodes.select { |node| node.matches_reference?(ref) }
+          ensure_indexes
+          candidates = @reference_index[ref] || []
+          return candidates if scope.nil?
+
+          candidates.select { |node| scope.in_scope?(node) }
         end
 
         # Resolve a reference to a single node; variants can be disambiguated
         # with +variant+ (a Variant or a hash of variant fields).
-        def resolve(reference, variant: nil)
-          candidates = resolve_all(reference)
+        def resolve(reference, variant: nil, scope: nil)
+          candidates = resolve_all(reference, scope: scope)
           return nil if candidates.empty?
 
           if variant
@@ -73,20 +83,22 @@ module Metanorma
           candidates.length == 1 ? candidates.first : nil
         end
 
-        def find_node(reference, variant: nil)
-          resolve(reference, variant: variant)
+        def find_node(reference, variant: nil, scope: nil)
+          resolve(reference, variant: variant, scope: scope)
         end
 
-        def nodes_with_identity(identity)
+        def nodes_with_identity(identity, scope: nil)
           canonical = identity.is_a?(Identity) ? identity.canonical : identity
           canonical = canonical.to_s
           return [] if canonical.empty?
 
-          nodes.select { |node| node.canonical_id.to_s == canonical }
+          list = scope ? scope.nodes : nodes
+          list.select { |node| node.canonical_id.to_s == canonical }
         end
 
-        def nodes_of_kind(kind)
-          nodes.select { |node| node.kind.to_s == kind.to_s }
+        def nodes_of_kind(kind, scope: nil)
+          list = scope ? scope.nodes : nodes
+          list.select { |node| node.kind.to_s == kind.to_s }
         end
 
         def same_node?(first, second)
@@ -98,51 +110,106 @@ module Metanorma
             first.variant_key == second.variant_key
         end
 
-        def structural_parent_relation(node)
-          incoming = relations.each_with_index.select do |relation, _index|
+        def structural_parent_relation(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @structural_parent_relation_cache[node] if
+              @structural_parent_relation_cache.key?(node)
+
+            result = compute_structural_parent_relation(node, nil)
+            @structural_parent_relation_cache[node] = result
+            result
+          else
+            compute_structural_parent_relation(node, scope)
+          end
+        end
+
+        def compute_structural_parent_relation(node, scope)
+          entries = incoming_relation_entries(node)
+          incoming = entries.select do |relation, _index|
             relation.structural? &&
-              resolve_all(relation.to).any? { |target| same_node?(target, node) }
+              scope_relation_endpoint?(relation.from, scope) &&
+              (scope.nil? || scope.in_scope?(node))
           end
           incoming.min_by { |relation, index| [order_value(relation), index] }
             &.first
         end
 
-        def structural_parent(node)
-          relation = structural_parent_relation(node)
-          return nil unless relation
+        def structural_parent(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @structural_parent_cache[node] if
+              @structural_parent_cache.key?(node)
 
-          resolve_for_context(relation.from, node)
+            relation = structural_parent_relation(node)
+            result = relation ? resolve_for_context(relation.from, node) : nil
+            @structural_parent_cache[node] = result
+            result
+          else
+            relation = structural_parent_relation(node, scope: scope)
+            return nil unless relation
+
+            resolve_for_context(relation.from, node, scope: scope)
+          end
         end
 
-        def structural_children(node)
-          outgoing = relations.each_with_index.select do |relation, _index|
-            relation.structural? && endpoint_matches?(relation.from, node)
+        def structural_children(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @structural_children_cache[node] if
+              @structural_children_cache.key?(node)
+
+            result = compute_structural_children(node, nil)
+            @structural_children_cache[node] = result
+            result
+          else
+            compute_structural_children(node, scope)
+          end
+        end
+
+        def compute_structural_children(node, scope)
+          outgoing = outgoing_relation_entries(node).select do |relation, _index|
+            relation.structural? &&
+              (scope.nil? || (scope.in_scope?(node) &&
+                scope_relation_endpoint?(relation.to, scope)))
           end
           outgoing.sort_by { |relation, index| [order_value(relation), index] }
             .filter_map do |relation, _index|
-              resolve_for_context(relation.to, node)
+              resolve_for_context(relation.to, node, scope: scope)
             end
             .uniq { |child| node_key(child) }
         end
 
-        def structural_roots
-          nodes.reject do |node|
-            relations.any? do |relation|
+        def structural_roots(scope: nil)
+          list = scope ? scope.nodes : nodes
+          list.reject do |node|
+            incoming_relation_entries(node).any? do |relation, _index|
               relation.structural? &&
-                resolve_all(relation.to).any? do |target|
-                  same_node?(target, node)
-                end
+                scope_relation_endpoint?(relation.from, scope)
             end
           end
         end
 
-        def ancestors_of(node)
+        def ancestors_of(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @ancestors_cache[node] if @ancestors_cache.key?(node)
+
+            result = compute_ancestors_of(node, nil)
+            @ancestors_cache[node] = result
+            result
+          else
+            compute_ancestors_of(node, scope)
+          end
+        end
+
+        def compute_ancestors_of(node, scope)
           chain = []
           visited = {}
           current = node
           loop do
             visited[node_key(current)] = true
-            parent = structural_parent(current)
+            parent = structural_parent(current, scope: scope)
             break if parent.nil?
 
             key = node_key(parent)
@@ -154,15 +221,47 @@ module Metanorma
           chain
         end
 
-        def structural_root(node)
-          ancestors_of(node).first || node
+        def structural_root(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @structural_root_cache[node] if
+              @structural_root_cache.key?(node)
+
+            result = ancestors_of(node).first || node
+            @structural_root_cache[node] = result
+            result
+          else
+            ancestors_of(node, scope: scope).first || node
+          end
         end
 
-        def level_of(node)
-          ancestors_of(node).length
+        def level_of(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @level_cache[node] if @level_cache.key?(node)
+
+            result = ancestors_of(node).length
+            @level_cache[node] = result
+            result
+          else
+            ancestors_of(node, scope: scope).length
+          end
         end
 
-        def numbering_for(node)
+        def numbering_for(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @numbering_cache[node] if @numbering_cache.key?(node)
+
+            result = compute_numbering(node, nil)
+            @numbering_cache[node] = result
+            result
+          else
+            compute_numbering(node, scope)
+          end
+        end
+
+        def compute_numbering(node, scope)
           segments = []
           visited = {}
           current = node
@@ -171,14 +270,24 @@ module Metanorma
             break if visited[key]
 
             visited[key] = true
-            parent = structural_parent(current)
+            relation = structural_parent_relation(current, scope: scope)
+            break if relation.nil?
+
+            parent = resolve_for_context(relation.from, current, scope: scope)
             break if parent.nil?
 
-            siblings = structural_children(parent)
-            index = siblings.index { |sibling| same_node?(sibling, current) }
-            break if index.nil?
+            segment = relation.order
+            if segment.nil?
+              siblings = structural_children(parent, scope: scope)
+              index = siblings.index do |sibling|
+                same_node?(sibling, current)
+              end
+              break if index.nil?
 
-            segments.unshift(index + 1)
+              segment = index + 1
+            end
+
+            segments.unshift(segment)
             current = parent
           end
           return nil if segments.empty?
@@ -196,8 +305,21 @@ module Metanorma
 
         # Anchor-style address: the structural root's canonical identity (or
         # anchor) plus the node's anchor as a fragment.
-        def address_for(node)
-          root = structural_root(node)
+        def address_for(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @address_cache[node] if @address_cache.key?(node)
+
+            result = compute_address_for(node, nil)
+            @address_cache[node] = result
+            result
+          else
+            compute_address_for(node, scope)
+          end
+        end
+
+        def compute_address_for(node, scope)
+          root = structural_root(node, scope: scope)
           base = root.identity&.canonical.to_s
           base = anchor_for(root) if base.empty?
           return base if same_node?(root, node)
@@ -205,19 +327,61 @@ module Metanorma
           "#{base}##{anchor_for(node)}"
         end
 
-        def outgoing_relations(node)
-          relations.select do |relation|
-            endpoint_matches?(relation.from, node)
+        def outgoing_relations(node, scope: nil)
+          if scope.nil?
+            ensure_indexes
+            return @outgoing_relations_cache[node] if
+              @outgoing_relations_cache.key?(node)
+
+            result = compute_outgoing_relations(node, nil)
+            @outgoing_relations_cache[node] = result
+            result
+          else
+            compute_outgoing_relations(node, scope)
+          end
+        end
+
+        def compute_outgoing_relations(node, scope)
+          outgoing_relation_entries(node).filter_map do |relation, _index|
+            next if scope && !(scope.in_scope?(node) &&
+              scope_relation_endpoint?(relation.to, scope))
+
+            relation
           end
         end
 
         def validate
+          if validation_cache_current?
+            return @validation_cache[1]
+          end
+
           diagnostics = []
           validate_node_identities(diagnostics)
           validate_aliases(diagnostics)
           validate_relations(diagnostics)
           validate_structural_cycles(diagnostics)
-          ValidationResult.new(diagnostics: diagnostics)
+          result = ValidationResult.new(diagnostics: diagnostics)
+          @validation_cache = [validation_signature, result]
+          result
+        end
+
+        def validation_cache_current?
+          return false unless @validation_cache
+
+          signature = @validation_cache[0]
+          signature[0] == nodes.length &&
+            signature[1].equal?(nodes.first) &&
+            signature[2].equal?(nodes.last) &&
+            signature[3] == relations.length &&
+            signature[4].equal?(relations.first) &&
+            signature[5].equal?(relations.last)
+        end
+
+        def validation_signature
+          [
+            nodes.length, nodes.first, nodes.last,
+            relations.length, relations.first, relations.last
+          ]
         end
 
         # Identity-keyed merge. Compatible nodes (same identity and variant,
@@ -246,6 +410,7 @@ module Metanorma
           self.nodes = result.graph.nodes
           self.relations = result.graph.relations
           self.metadata = result.graph.metadata
+          invalidate_indexes
           self
         end
 
@@ -259,8 +424,124 @@ module Metanorma
           node.matches_reference?(reference)
         end
 
-        def resolve_for_context(reference, context_node)
-          candidates = resolve_all(reference)
+        # -- reference and relation indexes --------------------------------
+        #
+        # Lookups and traversal are hot paths: validation walks every
+        # relation endpoint and site builds resolve links per entry. The
+        # indexes are derived lazily from the current nodes/relations and
+        # rebuilt whenever the graph arrays are replaced or extended.
+
+        def invalidate_indexes
+          @reference_index = nil
+          @nodes_by_id = nil
+          @outgoing_index = nil
+          @incoming_index = nil
+          @validation_cache = nil
+          @structural_parent_relation_cache = nil
+          @structural_parent_cache = nil
+          @structural_children_cache = nil
+          @ancestors_cache = nil
+          @structural_root_cache = nil
+          @level_cache = nil
+          @numbering_cache = nil
+          @address_cache = nil
+          @outgoing_relations_cache = nil
+        end
+
+        def indexes_current?
+          @reference_index &&
+            @reference_index_node_count == nodes.length &&
+            @reference_index_first.equal?(nodes.first) &&
+            @reference_index_last.equal?(nodes.last) &&
+            @outgoing_index && @incoming_index &&
+            @relation_index_count == relations.length &&
+            @relation_index_first.equal?(relations.first) &&
+            @relation_index_last.equal?(relations.last)
+        end
+
+        def ensure_indexes
+          return if indexes_current?
+
+          build_indexes
+        end
+
+        def build_indexes
+          build_reference_index
+          build_relation_indexes
+          reset_traversal_caches
+          @reference_index_node_count = nodes.length
+          @reference_index_first = nodes.first
+          @reference_index_last = nodes.last
+          @relation_index_count = relations.length
+          @relation_index_first = relations.first
+          @relation_index_last = relations.last
+        end
+
+        def reset_traversal_caches
+          @structural_parent_relation_cache = {}.compare_by_identity
+          @structural_parent_cache = {}.compare_by_identity
+          @structural_children_cache = {}.compare_by_identity
+          @ancestors_cache = {}.compare_by_identity
+          @structural_root_cache = {}.compare_by_identity
+          @level_cache = {}.compare_by_identity
+          @numbering_cache = {}.compare_by_identity
+          @address_cache = {}.compare_by_identity
+          @outgoing_relations_cache = {}.compare_by_identity
+        end
+
+        def build_reference_index
+          @reference_index = {}
+          @nodes_by_id = {}
+          nodes.each do |node|
+            node.references.each do |reference|
+              ref = reference.to_s
+              next if ref.empty?
+
+              list = (@reference_index[ref] ||= [])
+              list << node unless list.last.equal?(node)
+            end
+            id = node.id.to_s
+            next if id.empty?
+
+            (@nodes_by_id[id] ||= []) << node
+          end
+          @reference_index.each_value(&:freeze)
+          @nodes_by_id.each_value(&:freeze)
+        end
+
+        def build_relation_indexes
+          @outgoing_index = Hash.new { |hash, key| hash[key] = [] }
+          @outgoing_index.compare_by_identity
+          @incoming_index = Hash.new { |hash, key| hash[key] = [] }
+          @incoming_index.compare_by_identity
+          relations.each_with_index do |relation, index|
+            @reference_index.fetch(relation.from.to_s, []).each do |node|
+              @outgoing_index[node] << [relation, index]
+            end
+            @reference_index.fetch(relation.to.to_s, []).each do |node|
+              @incoming_index[node] << [relation, index]
+            end
+          end
+        end
+
+        def incoming_relation_entries(node)
+          ensure_indexes
+          @incoming_index[node] || []
+        end
+
+        def outgoing_relation_entries(node)
+          ensure_indexes
+          @outgoing_index[node] || []
+        end
+
+        def scope_relation_endpoint?(reference, scope)
+          return true if scope.nil?
+
+          !resolve_all(reference, scope: scope).empty?
+        end
+
+        def resolve_for_context(reference, context_node, scope: nil)
+          candidates = resolve_all(reference, scope: scope)
           return nil if candidates.empty?
           return candidates.first unless context_node
 

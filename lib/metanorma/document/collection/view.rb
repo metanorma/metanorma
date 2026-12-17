@@ -26,15 +26,16 @@ module Metanorma
           query || NodeQuery.new
         end
 
-        def entries(graph)
-          query_or_default.select(graph)
+        def entries(graph, scope: nil)
+          query_or_default.select(graph, scope: scope)
         end
 
         alias select entries
 
-        def validate(graph)
-          diagnostics = query_or_default.validate(graph).diagnostics.dup
-          if entries(graph).empty?
+        def validate(graph, scope: nil)
+          target = scope || graph
+          diagnostics = query_or_default.validate(target).diagnostics.dup
+          if entries(graph, scope: scope).empty?
             diagnostics << Diagnostic.new(
               code: "empty_view",
               severity: "error",
