@@ -1,0 +1,19 @@
+= Tables
+
+== Scope
+
+See <<tab1>> for data.
+
+[[tab1]]
+.Data table
+|===
+| A | B
+
+| 1 | 2
+|===
+
+|===
+| C | D
+
+| cell footnote:[Table note.] | 4
+|===

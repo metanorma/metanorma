@@ -12,6 +12,9 @@
 
 require "simplecov"
 SimpleCov.start do
+  # coverage/ holds committed files: write each run's output elsewhere so it
+  # never lands in a commit.
+  coverage_dir "tmp/coverage"
   add_filter "/spec/"
 end
 

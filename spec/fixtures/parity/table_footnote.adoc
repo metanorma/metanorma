@@ -1,0 +1,9 @@
+= Table footnote
+
+== Scope
+
+|===
+| A | B
+
+| cell footnote:[Table note.] | 2
+|===
