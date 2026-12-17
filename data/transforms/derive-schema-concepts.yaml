@@ -1,0 +1,52 @@
+# Declarative, runtime-independent transform: derive one concept summary per
+# schema node. The declaration contains only typed steps and expressions;
+# runtime implementations load and execute it without embedding code here.
+id: derive-schema-concepts
+version: "1"
+api_version: "1"
+description: >-
+  Derive a concept node for each schema node with schema metadata and a
+  derived-from relation to the source schema.
+input: collection-graph
+output: collection-graph
+parameters:
+  - name: suffix
+    type: string
+    default: concept
+    description: Suffix used in derived concept node ids
+steps:
+  - type: select
+    query:
+      kind: schema
+  - type: derive_nodes
+    relation_type: derived-from
+    relation_role: derivation
+    template:
+      id:
+        function: concat
+        arguments:
+          - literal: "concept-summary:"
+          - path: node.id
+      kind:
+        literal: concept
+      title:
+        function: concat
+        arguments:
+          - path: node.title
+          - literal: " summary"
+      canonical:
+        function: concat
+        arguments:
+          - literal: "urn:derived:concept-summary:"
+          - path: node.id
+      inherit_variant: true
+      metadata:
+        - key: schema_id
+          value:
+            path: node.id
+        - key: schema_title
+          value:
+            path: node.title
+        - key: generated_suffix
+          value:
+            path: params.suffix

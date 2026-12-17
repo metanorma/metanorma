@@ -17,6 +17,8 @@ module Metanorma
         attribute :variants, Variant
         attribute :parameters, Parameter, collection: true,
                                           default: -> { [] }
+        attribute :transforms, TransformReference, collection: true,
+                                                    default: -> { [] }
         attribute :views, View, collection: true, default: -> { [] }
         attribute :layouts, OutputLayout, collection: true,
                                           default: -> { [] }
@@ -37,6 +39,7 @@ module Metanorma
           map "query", to: :query
           map "variants", to: :variants
           map "parameters", to: :parameters
+          map "transforms", to: :transforms
           map "views", to: :views
           map "layouts", to: :layouts
           map "profiles", to: :profiles
@@ -54,6 +57,7 @@ module Metanorma
           map "query", to: :query
           map "variants", to: :variants
           map "parameters", to: :parameters
+          map "transforms", to: :transforms
           map "views", to: :views
           map "layouts", to: :layouts
           map "profiles", to: :profiles
@@ -91,6 +95,7 @@ module Metanorma
           diagnostics = []
           duplicate_name_diagnostics(diagnostics)
           parameter_diagnostics(diagnostics)
+          transform_diagnostics(diagnostics)
           source_diagnostics(diagnostics, adapters)
           query_diagnostics(diagnostics)
           view_diagnostics(diagnostics)
@@ -148,6 +153,26 @@ module Metanorma
               "parameter[#{index}]",
               { "index" => index },
             )
+          end
+        end
+
+        def transform_diagnostics(diagnostics)
+          transforms.each_with_index do |item, index|
+            label = item.name.to_s.empty? ? "transform[#{index}]" : item.name
+            if item.file.to_s.empty?
+              diagnostics << diagnostic(
+                "missing_transform_file",
+                "Transform reference '#{label}' has no declaration file",
+                label.to_s,
+              )
+            end
+            if item.name.to_s.empty? && !item.file.to_s.empty?
+              diagnostics << diagnostic(
+                "missing_transform_name",
+                "Transform reference at index #{index} has no name",
+                label.to_s,
+              )
+            end
           end
         end
 

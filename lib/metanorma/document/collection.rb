@@ -63,6 +63,34 @@ module Metanorma
                "metanorma/document/collection/graph_document_adapter"
       autoload :CollectionManifestAdapter,
                "metanorma/document/collection/graph_document_adapter"
+      autoload :TransformParameter,
+               "metanorma/document/collection/transform_definition"
+      autoload :TransformExpression,
+               "metanorma/document/collection/transform_expression"
+      autoload :TransformAssignment,
+               "metanorma/document/collection/transform_expression"
+      autoload :TransformTemplate,
+               "metanorma/document/collection/transform_expression"
+      autoload :TransformReference,
+               "metanorma/document/collection/transform_reference"
+      autoload :TransformStep,
+               "metanorma/document/collection/transform_definition"
+      autoload :TransformDefinition,
+               "metanorma/document/collection/transform_definition"
+      autoload :TransformLoadResult,
+               "metanorma/document/collection/transform_loader"
+      autoload :TransformLoader,
+               "metanorma/document/collection/transform_loader"
+      autoload :TransformOperator,
+               "metanorma/document/collection/transform_operator"
+      autoload :TransformOperatorResult,
+               "metanorma/document/collection/transform_operator"
+      autoload :TransformRegistry,
+               "metanorma/document/collection/transform_operator"
+      autoload :TransformExecutionResult,
+               "metanorma/document/collection/transform_executor"
+      autoload :TransformExecutor,
+               "metanorma/document/collection/transform_executor"
       autoload :Pipeline, "metanorma/document/collection/pipeline"
       autoload :SitePipeline, "metanorma/document/collection/pipeline"
     end
