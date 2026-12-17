@@ -25,11 +25,8 @@ module IsoDoc
 
     def sourcehighlighter
       @sourcehighlighter or return
-      Rouge::Formatter.enable_escape!
-      f = Rouge::Formatters::HTML.new
-      opts = { gutter_class: "rouge-gutter", code_class: "rouge-code" }
-      f1 = Rouge::Formatters::HTMLLineTable.new(f, opts)
-      { formatter: f, formatter_line: f1 }
+      { formatter: IsoDoc::SourceHighlighter.formatter,
+        formatter_line: IsoDoc::SourceHighlighter.line_table_formatter }
     end
 
     def callouts(elem)
@@ -193,13 +190,9 @@ module IsoDoc
     end
 
     def source_lex(elem, lang)
-      lexer = Rouge::Lexer.find(lang || "plaintext") ||
-        Rouge::Lexer.find("plaintext")
-      l = Rouge::Lexers::Escape.new(start: "{^^{", end: "}^^}", lang: lexer)
       source_collapse_markup_newlines(elem)
       source = to_xml(elem.children).gsub("<", "{^^{<").gsub(">", ">}^^}")
-      l.lang.reset!
-      l.lex(@c.decode(source))
+      IsoDoc::SourceHighlighter.tokenize(@c.decode(source), lang)
     end
 
     # Embedded markup serialised across multiple lines (e.g. pretty-printed

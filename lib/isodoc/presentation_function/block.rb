@@ -1,7 +1,6 @@
 require_relative "image"
 require_relative "sourcecode"
 require_relative "autonum"
-require "rouge"
 
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
