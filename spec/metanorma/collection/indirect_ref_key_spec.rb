@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe "Metanorma::Collection::Renderer#indirect_ref_key" do
+RSpec.describe "Metanorma::Collection::Renderer#indirect_ref_key" do # rubocop:disable RSpec/DescribeClass
   it "keeps an id that already carries its schema prefix" do
     expect(key("action_schema_act")).to eq "action_schema_act"
   end
