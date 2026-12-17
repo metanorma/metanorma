@@ -50,12 +50,12 @@ module IsoDoc
       # Bordering is governed by %plain only, NOT by the presence of a custom
       # @class (metanorma/metanorma-pdfa#33). A non-plain table -- including one
       # carrying a custom class, or the internal modspec variant -- keeps the
-      # ISO borders. The internal `rouge-line-table` (sourcecode line numbering)
+      # ISO borders. The internal `sourcecode-line-table` (sourcecode line numbering)
       # and `dl` (a definition list rendered as a table) are exceptions: like
       # %plain they are unbordered and mutually exclusive with MsoISOTable.
       def bordered_table_style(node, klass = nil)
         node["plain"] == "true" and return ""
-        %w(rouge-line-table dl).include?(klass) and return ""
+        %w(sourcecode-line-table dl).include?(klass) and return ""
         "border-width:1px;border-spacing:0;"
       end
 
@@ -70,12 +70,12 @@ module IsoDoc
       # metanorma/metanorma-pdfa#33: a custom @class is ADDITIVE -- it augments
       # the computed base class (MsoISOTable, or "plain" under %plain) rather
       # than replacing it, and is orthogonal to bordering. `modspec`, the
-      # sourcecode line-numbering `rouge-line-table`, and `dl` (a definition list
+      # sourcecode line-numbering `sourcecode-line-table`, and `dl` (a definition list
       # rendered as a table) stay grandfathered internal values with replace
       # semantics (mutually exclusive with MsoISOTable).
       def table_html_class(node, custom)
         node["plain"] == "true" and return ["plain", custom].compact.join(" ")
-        %w(modspec rouge-line-table dl).include?(custom) and return custom
+        %w(modspec sourcecode-line-table dl).include?(custom) and return custom
         ["MsoISOTable", custom].compact.join(" ")
       end
 
@@ -165,12 +165,12 @@ module IsoDoc
       end
 
       # Cell bordering follows %plain only, not the custom @class, with
-      # `rouge-line-table` excluded like %plain (see bordered_table_style).
+      # `sourcecode-line-table` excluded like %plain (see bordered_table_style).
       # metanorma/metanorma-pdfa#33
       def table_bordered?(node)
         table = node.parent.parent
         table["plain"] == "true" and return false
-        %w(rouge-line-table dl).include?(table["class"]) and return false
+        %w(sourcecode-line-table dl).include?(table["class"]) and return false
         true
       end
 

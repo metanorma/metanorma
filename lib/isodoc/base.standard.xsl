@@ -4293,6 +4293,48 @@
 	<!-- ========================== -->
 	<!-- Source code -->
 	<!-- ========================== -->
+	<xsl:template match="ns:sourcecode//ns:span[@role]" priority="3">
+		<fo:inline>
+			<xsl:if test="@foreground">
+				<xsl:attribute name="color"><xsl:value-of select="@foreground"/></xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@background">
+				<xsl:attribute name="background-color"><xsl:value-of select="@background"/></xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@bold = 'true'">
+				<xsl:attribute name="font-weight">bold</xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@font-weight">
+				<xsl:attribute name="font-weight"><xsl:value-of select="@font-weight"/></xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@italic = 'true'">
+				<xsl:attribute name="font-style">italic</xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@font-style">
+				<xsl:attribute name="font-style"><xsl:value-of select="@font-style"/></xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@underline = 'true' or @overline = 'true' or @strikethrough = 'true'">
+				<xsl:attribute name="text-decoration">
+					<xsl:choose>
+						<xsl:when test="@underline = 'true'">underline</xsl:when>
+						<xsl:when test="@overline = 'true'">overline</xsl:when>
+						<xsl:otherwise>line-through</xsl:otherwise>
+					</xsl:choose>
+				</xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@font-family">
+				<xsl:attribute name="font-family"><xsl:value-of select="@font-family"/></xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@superscript = 'true'">
+				<xsl:attribute name="vertical-align">super</xsl:attribute>
+			</xsl:if>
+			<xsl:if test="@subscript = 'true'">
+				<xsl:attribute name="vertical-align">sub</xsl:attribute>
+			</xsl:if>
+			<xsl:apply-templates/>
+		</fo:inline>
+	</xsl:template>
+
 	<xsl:template match="ns:sourcecode" name="sourcecode">
 		<fo:block-container margin-left="0mm">
 			<xsl:copy-of select="@id"/>

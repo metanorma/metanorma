@@ -97,7 +97,7 @@ module IsoDoc
       # custom @class no longer nulls it. The class is HTML-only and is not
       # emitted to Word output (Word CSS is too inflexible), but a custom-class
       # table must still render as a normal bordered ISO table.
-      # Exception: the internal `rouge-line-table` (sourcecode line numbering)
+      # Exception: the internal `sourcecode-line-table` (sourcecode line numbering)
       # and `dl` (a definition list rendered as a table) take no ISO border and
       # keep their own class -- returning nil drops the Word MsoISOTable override
       # (see table_attrs) so the HTML super class survives.
@@ -105,7 +105,7 @@ module IsoDoc
       def table_border_css(node)
         style = "border-spacing:0;border-width:1px;"
         node["style"] || node["plain"] == "true" and style = ""
-        %w(rouge-line-table dl).include?(node["class"]) and style = nil
+        %w(sourcecode-line-table dl).include?(node["class"]) and style = nil
         style
       end
 

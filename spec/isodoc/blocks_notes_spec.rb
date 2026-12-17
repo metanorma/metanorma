@@ -409,14 +409,14 @@ RSpec.describe IsoDoc do
               text-decoration: line-through;
       }
 
-      table.rouge-line-table {
+      table.sourcecode-line-table {
         border:none;
         mso-border-alt:none;
         mso-border-insideh:none;
         mso-border-insidev:none;
       }
 
-      td.rouge-code p.Sourcecode {
+      td.sourcecode-code p.Sourcecode {
         margin: 0px;
       }
 
