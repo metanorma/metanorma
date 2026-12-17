@@ -30,8 +30,7 @@ module Metanorma
       end
 
       def differences(reference, candidate)
-        old = content(reference)
-        new = content(candidate)
+        old, new = contents(reference, candidate)
         old.each_with_object({}) do |(category, entries), diff|
           next if entries == new[category]
 
@@ -40,6 +39,15 @@ module Metanorma
       end
 
       private
+
+      def contents(reference, candidate)
+        reference = Nokogiri::HTML5(reference)
+        candidate = Nokogiri::HTML5(candidate)
+        # The document engine does not mark the authored TOC clause as .TOC.
+        # Its stable presentation-XML id identifies the same layout heading.
+        toc_ids = reference.css(".TOC[id]").map { |node| node["id"] }
+        [content(reference, toc_ids), content(candidate, toc_ids)]
+      end
 
       def render(engine, path, xml, dir)
         converter = Core::Isodoc.resolve_converter(
@@ -50,19 +58,39 @@ module Metanorma
         File.read(output, encoding: "UTF-8")
       end
 
-      def clean_body(html)
-        body = Nokogiri::HTML5(html).at_css("body")
+      def clean_body(html, toc_ids)
+        body = html.at_css("body")
+        remove_toc_heading(body, toc_ids)
         body.css("style, script, .skip-nav, .doc-header, .doc-footer, " \
+                 ".title-section, .doc-title, " \
                  ".toc-heading, .footnotes-title, .footnote-backref").remove
         body.css("br").each { |br| br.replace(" ") }
         body
       end
 
+      def remove_toc_heading(body, toc_ids)
+        body.css("[id]").each do |node|
+          node.remove if toc_ids.include?(node["id"])
+        end
+        body.css(TOC).css("a[href]").each do |link|
+          link.remove if toc_ids.include?(link["href"].delete_prefix("#"))
+        end
+      end
+
+      # Read the legacy browser TOC's selector without executing JavaScript.
+      def browser_toc_selector(html)
+        return if html.css(TOC).any? { |toc| toc.at_css("ul, ol") }
+
+        html.css("script").map(&:text).join("\n")
+          .match(/function toclevel\(\)\s*\{\s*return "([^"]+)"/)&.[](1)
+      end
+
       # Extract captions before their containers so a lost caption is
       # reported once, even when the legacy engine used a paragraph.
-      def content(html)
-        body = clean_body(html)
-        { toc: toc_entries(body),
+      def content(html, toc_ids)
+        selector = browser_toc_selector(html)
+        body = clean_body(html, toc_ids)
+        { toc: toc_entries(body, selector),
           xrefs: xrefs(body),
           captions: extract(body, CAPTIONS),
           footnotes: extract(body, FOOTNOTES),
@@ -72,8 +100,18 @@ module Metanorma
           paragraphs: extract(body, "p") }
       end
 
-      def toc_entries(body)
-        body.css(TOC).remove.css("a").map { |link| text(link) }
+      def toc_entries(body, selector)
+        entries = static_toc_entries(body)
+        return entries unless entries.empty? && selector
+
+        body.css("main").flat_map { |main| main.css(selector) }
+          .uniq.map { |heading| text(heading) }.reject(&:empty?)
+      end
+
+      def static_toc_entries(body)
+        body.css(TOC).remove.css("a").reject do |link|
+          link.matches?(".anchor, .header")
+        end.map { |link| text(link) }.reject(&:empty?)
       end
 
       def text(node)
