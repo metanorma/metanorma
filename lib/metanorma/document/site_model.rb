@@ -36,6 +36,7 @@ module Metanorma
       autoload :ContentRenderer,
                "metanorma/document/site_model/content_renderer"
       autoload :SpaRuntime, "metanorma/document/site_model/spa_runtime"
+      autoload :SiteRuntime, "metanorma/document/site_model/site_runtime"
       autoload :Builder, "metanorma/document/site_model/builder"
       autoload :FileWriter, "metanorma/document/site_model/file_writer"
       autoload :RenderHelpers, "metanorma/document/site_model/render_helpers"

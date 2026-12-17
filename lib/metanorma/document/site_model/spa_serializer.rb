@@ -21,6 +21,9 @@ module Metanorma
         REDIRECTS_PATH = "_redirects"
         APP_SCRIPT_PATH = "assets/app.iife.js"
         APP_STYLESHEET_PATH = "assets/app.css"
+        THEME_BOOTSTRAP = <<~JS.strip
+          (function(){try{var m=localStorage.getItem('metanorma-site-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-theme-mode',m);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();
+        JS
 
         def initialize(model,
                        runtime_schema_version: SiteBundle::SCHEMA_VERSION,
@@ -336,6 +339,8 @@ module Metanorma
           end
           lines << "  <meta name=\"metanorma-host-fallback\" " \
                    "content=\"#{esc(meta.href_for(SHELL_PATH))}\">"
+          lines << "  <meta name=\"color-scheme\" content=\"light dark\">"
+          lines << "  <script>#{THEME_BOOTSTRAP}</script>"
           lines << "  <link rel=\"preload\" as=\"fetch\" " \
                    "href=\"#{esc(bundle_href)}\" crossorigin>"
           lines << "  <link rel=\"stylesheet\" " \
@@ -343,16 +348,16 @@ module Metanorma
           lines.push(
             "</head>",
             "<body>",
-            "  <a class=\"skip-link\" href=\"#metanorma-app\">" \
+            "  <a class=\"skip-link\" href=\"#main-content\">" \
             "Skip to main content</a>",
-            "  <div id=\"metanorma-app\" role=\"main\" " \
+            "  <div id=\"metanorma-app\" " \
             "data-bundle=\"#{esc(bundle_href)}\" " \
             "data-start-route=\"#{esc(start)}\" " \
             "data-base-path=\"#{esc(meta.base_path)}\" " \
             "data-fallback=\"#{esc(meta.href_for(SHELL_PATH))}\" " \
             "data-contract-version=\"#{esc(CONTRACT_VERSION)}\" " \
             "data-schema-version=\"#{esc(SCHEMA_VERSION)}\"></div>",
-            "  <div id=\"route-announcer\" " \
+            "  <div id=\"route-announcer\" class=\"sr-only\" " \
             "aria-live=\"polite\" role=\"status\"></div>",
             "  <noscript><p><a href=\"#{esc(start)}\">" \
             "#{esc(meta.title)}</a></p></noscript>",
@@ -399,7 +404,7 @@ module Metanorma
           @asset_content_files ||= begin
             seen = {}
             files = add_fallback_assets(
-              frontend_dist_files + supplied_asset_files,
+              runtime_files + supplied_asset_files,
             )
             files.each_with_object([]) do |file, result|
               next if seen[file.path]
@@ -408,6 +413,30 @@ module Metanorma
               result << file
             end
           end
+        end
+
+        # Built site runtime assets. An explicit frontend_dist directory
+        # takes precedence; otherwise the checked-in runtime bundle under
+        # data/site_runtime is used, falling back to a built frontend
+        # directory if one exists locally.
+        def runtime_files
+          @runtime_files ||= if @frontend_dist.nil?
+                               checked_in_runtime_files
+                             elsif frontend_dist_missing?
+                               []
+                             else
+                               read_runtime_directory(@frontend_dist)
+                             end
+        end
+
+        def checked_in_runtime_files
+          files = SiteRuntime.files
+          return files unless files.empty?
+
+          default = SpaRuntime.default_dist_path
+          return [] unless File.directory?(default)
+
+          read_runtime_directory(default)
         end
 
         def add_fallback_assets(files)
@@ -449,40 +478,26 @@ module Metanorma
           end
         end
 
-        def frontend_dist_files
-          @frontend_dist_files ||= if frontend_dist_missing?
-                                     []
-                                   else
-                                     read_frontend_dist_files
-                                   end
-        end
-
-        def frontend_dist_directory
-          return @frontend_dist.to_s unless @frontend_dist.nil?
-
-          default = SpaRuntime.default_dist_path
-          File.directory?(default) ? default : ""
-        end
-
         def frontend_dist_missing?
-          root = frontend_dist_directory
-          root.empty? || !File.directory?(root)
+          return false if @frontend_dist.nil?
+
+          path = @frontend_dist.to_s
+          path.empty? || !File.directory?(path)
         end
 
-        def read_frontend_dist_files
-          root = frontend_dist_directory
+        def read_runtime_directory(root)
           base = Pathname.new(root)
-          Dir.glob(File.join(root, "**", "*")).filter_map do |path|
+          Dir.glob(File.join(root.to_s, "**", "*")).filter_map do |path|
             next unless File.file?(path)
 
-            emitted = frontend_dist_emitted_path(path, base)
+            emitted = runtime_emitted_path(path, base)
             next if emitted.nil?
 
             RenderHelpers.file(emitted, File.binread(path))
           end
         end
 
-        def frontend_dist_emitted_path(path, base)
+        def runtime_emitted_path(path, base)
           relative = Pathname.new(path).relative_path_from(base).to_s
           return nil if relative == "index.html"
 

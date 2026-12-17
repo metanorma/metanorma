@@ -1,0 +1,449 @@
+<template>
+  <div class="site-shell" :class="{ 'sidebar-open': ui.sidebarOpen }">
+    <div v-if="showProgress" class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" :style="{ width: `${progress}%` }"></div>
+    </div>
+
+    <SiteHeader />
+
+    <div
+      class="site-body"
+      :class="{ 'no-sidebar': !hasSidebar, 'has-toc': ui.headings.length > 0 }"
+    >
+      <SiteSidebar v-if="hasSidebar" />
+      <div
+        v-if="ui.sidebarOpen && hasSidebar"
+        class="sidebar-backdrop"
+        aria-hidden="true"
+        @click="ui.closeSidebar()"
+      ></div>
+
+      <div class="site-main-column">
+        <main
+          id="main-content"
+          ref="mainRef"
+          class="site-main"
+          tabindex="-1"
+          :aria-busy="busy ? 'true' : undefined"
+        >
+          <template v-if="site.status === 'error'">
+            <ErrorState
+              title="Unable to load site"
+              :message="site.loadError || 'The site bundle could not be loaded.'"
+              :diagnostics="site.diagnostics"
+              retry-label="Reload site"
+              @retry="retryBundle"
+            />
+          </template>
+
+          <LoadingState v-else-if="site.status === 'loading'" label="Loading site…" />
+
+          <NotFoundState
+            v-else-if="site.notFound"
+            :path="site.currentPath"
+          />
+
+          <LoadingState
+            v-else-if="site.chunkStatus === 'loading' || site.chunkStatus === 'idle'"
+          />
+
+          <ErrorState
+            v-else-if="site.chunkStatus === 'error'"
+            title="Unable to load this page"
+            :message="site.chunkError || 'The route data chunk could not be loaded.'"
+            @retry="retryRoute"
+          />
+
+          <EmptyState v-else-if="site.entries.length === 0" :route="site.currentRoute" />
+
+          <template v-else>
+            <Breadcrumbs
+              :items="site.primaryEntry?.breadcrumb ?? []"
+              :current-path="site.currentRoute?.path ?? ''"
+            />
+            <div class="entry-list">
+              <EntryArticle
+                v-for="(entry, index) in site.entries"
+                :key="entry.id"
+                :entry="entry"
+                :heading-tag="index === 0 ? 'h1' : 'h2'"
+              />
+            </div>
+            <PrevNext :previous="site.previousRoute" :next="site.nextRoute" />
+          </template>
+        </main>
+        <SiteFooter />
+      </div>
+
+      <OnThisPage />
+    </div>
+
+    <SearchOverlay v-if="ui.searchOpen" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { HeadingItem, NavigationMeta } from './types'
+import {
+  isExternalHref,
+  isFileAssetHref,
+  resolveRoute,
+} from './utils/routing'
+import { useSiteStore } from './stores/siteStore'
+import { useSiteUiStore } from './stores/uiStore'
+import { useThemeStore } from './stores/themeStore'
+import SiteHeader from './components/SiteHeader.vue'
+import SiteSidebar from './components/SiteSidebar.vue'
+import Breadcrumbs from './components/Breadcrumbs.vue'
+import EntryArticle from './components/EntryArticle.vue'
+import PrevNext from './components/PrevNext.vue'
+import OnThisPage from './components/OnThisPage.vue'
+import SiteFooter from './components/SiteFooter.vue'
+import SearchOverlay from './components/SearchOverlay.vue'
+import LoadingState from './components/LoadingState.vue'
+import ErrorState from './components/ErrorState.vue'
+import NotFoundState from './components/NotFoundState.vue'
+import EmptyState from './components/EmptyState.vue'
+
+const props = withDefaults(
+  defineProps<{
+    initialize?: boolean
+  }>(),
+  { initialize: true },
+)
+
+const site = useSiteStore()
+const ui = useSiteUiStore()
+const theme = useThemeStore()
+
+const mainRef = ref<HTMLElement | null>(null)
+const progress = ref(0)
+const showProgress = ref(false)
+let scrollRaf = 0
+let handledSequence = -1
+
+const busy = computed(
+  () => site.status === 'loading' || site.chunkStatus === 'loading',
+)
+const hasSidebar = computed(
+  () => (site.navigationTree?.entries?.length ?? 0) > 0,
+)
+
+watch(
+  () => site.bundle?.theme,
+  (themeRef) => {
+    theme.setProfile(themeRef ?? null)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => site.currentRoute?.path ?? site.currentPath,
+  () => {
+    ui.closeSidebar()
+  },
+)
+
+watch(
+  () => [
+    site.status,
+    site.notFound,
+    site.chunkStatus,
+    site.chunkError,
+    site.navigationMeta.sequence,
+    site.currentPath,
+  ],
+  () => {
+    void handleNavigationComplete()
+  },
+  { immediate: true },
+)
+
+async function handleNavigationComplete(): Promise<void> {
+  const meta = site.navigationMeta
+  if (!meta) return
+  const ready = site.status === 'error' ||
+    (site.status === 'ready' &&
+      (site.notFound || site.chunkStatus === 'ready' || site.chunkStatus === 'error'))
+  if (!ready) return
+  if (meta.sequence === handledSequence) return
+  handledSequence = meta.sequence
+  await nextTick()
+  collectHeadings()
+  applyNavigationScroll(meta)
+  announceNavigation(meta)
+}
+
+function collectHeadings(): void {
+  if (
+    site.status !== 'ready' ||
+    site.notFound ||
+    site.chunkStatus !== 'ready' ||
+    !mainRef.value
+  ) {
+    ui.setHeadings([])
+    return
+  }
+  const nodes = Array.from(
+    mainRef.value.querySelectorAll<HTMLElement>('.entry-content h2[id], .entry-content h3[id]'),
+  )
+  const seen = new Set<string>()
+  const items: HeadingItem[] = []
+  for (const node of nodes) {
+    const id = node.id
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+    if (!text) continue
+    items.push({
+      id,
+      text,
+      level: node.tagName.toLowerCase() === 'h3' ? 3 : 2,
+    })
+  }
+  ui.setHeadings(items)
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}
+
+function withoutSmoothScroll(action: () => void): void {
+  if (typeof document === 'undefined') {
+    action()
+    return
+  }
+  const root = document.documentElement
+  const previous = root.style.scrollBehavior
+  root.style.scrollBehavior = 'auto'
+  action()
+  root.style.scrollBehavior = previous
+}
+
+function scrollToHash(hash: string, smooth = false): boolean {
+  if (!hash) return false
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash
+  let id = raw
+  try {
+    id = decodeURIComponent(raw)
+  } catch {
+    id = raw
+  }
+  if (!id) return false
+  const element = document.getElementById(id)
+  if (!element) return false
+  if (typeof element.scrollIntoView === 'function') {
+    const behavior = smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
+    if (behavior === 'smooth') {
+      element.scrollIntoView({ behavior, block: 'start' })
+    } else {
+      withoutSmoothScroll(() => {
+        element.scrollIntoView({ behavior: 'auto', block: 'start' })
+      })
+    }
+  }
+  return true
+}
+
+function applyNavigationScroll(meta: NavigationMeta): void {
+  if (!meta.hash || !scrollToHash(meta.hash)) {
+    const target = meta.restoreScroll !== null ? meta.restoreScroll : 0
+    withoutSmoothScroll(() => {
+      window.scrollTo(0, target)
+    })
+  }
+  if (meta.focus && mainRef.value) {
+    mainRef.value.focus({ preventScroll: true })
+  }
+  updateScrollState()
+}
+
+function getAnnouncer(): HTMLElement | null {
+  let element = document.getElementById('route-announcer')
+  if (!element) {
+    element = document.createElement('div')
+    element.id = 'route-announcer'
+    element.className = 'sr-only'
+    element.setAttribute('aria-live', 'polite')
+    element.setAttribute('role', 'status')
+    document.body.appendChild(element)
+  }
+  return element
+}
+
+function announceNavigation(meta: NavigationMeta): void {
+  const announcer = getAnnouncer()
+  if (!announcer) return
+  if (meta.sameRoute && meta.hash) return
+  let message: string
+  if (site.status === 'error') {
+    message = 'Unable to load site'
+  } else if (site.notFound) {
+    message = `Page not found: ${site.currentPath || ''}`
+  } else if (site.chunkStatus === 'error') {
+    message = 'Unable to load page'
+  } else {
+    const title = site.primaryEntry?.title || site.currentRoute?.title || 'Page'
+    const name = site.siteName || site.metadata.title || ''
+    message = name && title !== name ? `${title} — ${name} loaded` : `${title} loaded`
+  }
+  announcer.textContent = message
+}
+
+function updateScrollState(): void {
+  if (typeof document === 'undefined') return
+  const doc = document.documentElement
+  const max = doc.scrollHeight - window.innerHeight
+  const y = window.scrollY || doc.scrollTop || 0
+  progress.value = max > 0 ? Math.min(100, Math.max(0, (y / max) * 100)) : 0
+  showProgress.value = y > 48
+  site.rememberScroll(y)
+  updateActiveHeading(y)
+}
+
+function updateActiveHeading(y: number): void {
+  if (ui.headings.length === 0) {
+    if (ui.activeHeadingId !== null) ui.setActiveHeading(null)
+    return
+  }
+  const topbar = document.querySelector('.site-topbar')
+  const topbarHeight = topbar instanceof HTMLElement
+    ? topbar.getBoundingClientRect().height
+    : 64
+  const offset = topbarHeight + 28
+  let active: string | null = null
+  for (const heading of ui.headings) {
+    const element = document.getElementById(heading.id)
+    if (!element) continue
+    const top = element.getBoundingClientRect().top
+    if (top <= offset) active = heading.id
+    else break
+  }
+  if (active === null && y <= 4) active = ui.headings[0]?.id ?? null
+  if (active !== ui.activeHeadingId) ui.setActiveHeading(active)
+}
+
+function onScroll(): void {
+  if (scrollRaf) return
+  scrollRaf = window.requestAnimationFrame(() => {
+    scrollRaf = 0
+    updateScrollState()
+  })
+}
+
+function onDocumentClick(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const target = event.target as Element | null
+  const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
+  if (!anchor) return
+  if (anchor.target && anchor.target !== '_self') return
+  if (anchor.hasAttribute('download')) return
+  const href = anchor.getAttribute('href') ?? ''
+  if (!href || href.startsWith('#')) return
+  if (isExternalHref(href)) return
+  let url: URL
+  try {
+    url = new URL(href, window.location.href)
+  } catch {
+    return
+  }
+  if (url.origin !== window.location.origin) return
+  const resolution = resolveRoute({
+    pathname: url.pathname,
+    routes: site.routes,
+    redirects: site.bundle?.redirects ?? [],
+    startRoute: site.startRoute,
+    basePath: site.boot.basePath,
+  })
+  const htmlLike = !isFileAssetHref(url.pathname)
+  if (!resolution.route && !htmlLike) return
+  event.preventDefault()
+  ui.closeOverlays()
+  void site.navigate(`${url.pathname}${url.search}${url.hash}`, { kind: 'push' })
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const key = event.key.toLowerCase()
+  const modified = event.metaKey || event.ctrlKey
+  if (modified && key === 'k') {
+    event.preventDefault()
+    ui.toggleSearch()
+    return
+  }
+  if (key === 'escape') {
+    if (ui.searchOpen) {
+      ui.closeSearch()
+    } else if (ui.sidebarOpen) {
+      ui.closeSidebar()
+    }
+    return
+  }
+  if (key === '/' && !modified && !event.altKey && !ui.searchOpen) {
+    const target = event.target as HTMLElement | null
+    const tag = target?.tagName?.toLowerCase()
+    if (
+      tag === 'input' || tag === 'textarea' || tag === 'select' ||
+      target?.isContentEditable
+    ) {
+      return
+    }
+    event.preventDefault()
+    ui.openSearch()
+  }
+}
+
+function onPopState(): void {
+  void site.handlePopState()
+}
+
+function onHashChange(): void {
+  if (window.location.hash) scrollToHash(window.location.hash)
+  updateScrollState()
+}
+
+async function retryBundle(): Promise<void> {
+  await site.reload()
+}
+
+async function retryRoute(): Promise<void> {
+  await site.retryRoute()
+}
+
+onMounted(() => {
+  theme.startListening()
+  if (props.initialize) void site.init()
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onKeydown)
+  window.addEventListener('popstate', onPopState)
+  window.addEventListener('hashchange', onHashChange)
+  window.addEventListener('scroll', onScroll, { passive: true })
+  if (site.bundle) {
+    theme.setProfile(site.bundle.theme ?? null)
+  }
+})
+
+onBeforeUnmount(() => {
+  theme.stopListening()
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('popstate', onPopState)
+  window.removeEventListener('hashchange', onHashChange)
+  window.removeEventListener('scroll', onScroll)
+  if (scrollRaf) {
+    window.cancelAnimationFrame(scrollRaf)
+    scrollRaf = 0
+  }
+  document.body.classList.remove('search-open')
+})
+
+defineExpose({ mainRef })
+</script>

@@ -1,0 +1,294 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import SiteApp from '@/site/SiteApp.vue'
+import { useSiteStore } from '@/site/stores/siteStore'
+import { buildSiteBundle, makeFetchMock } from './fixtures'
+
+let wrapper: VueWrapper | null = null
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    await flushPromises()
+    await nextTick()
+  }
+}
+
+function resetDom(): void {
+  window.history.replaceState({}, '', '/docs/overview.html')
+  localStorage.clear()
+  document.head.innerHTML = ''
+  document.body.innerHTML = ''
+  document.body.className = ''
+  document.title = ''
+  document.documentElement.removeAttribute('data-theme')
+  document.documentElement.removeAttribute('data-theme-mode')
+  document.documentElement.removeAttribute('data-theme-profile')
+  document.documentElement.removeAttribute('lang')
+  document.documentElement.removeAttribute('dir')
+  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+}
+
+async function mountApp(options: {
+  bundle?: ReturnType<typeof buildSiteBundle>
+  path?: string
+  overrides?: Record<string, () => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>>
+} = {}) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  if (options.path) window.history.replaceState({}, '', options.path)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(makeFetchMock(options.bundle ?? buildSiteBundle(), undefined, options.overrides)),
+  )
+  const site = useSiteStore(pinia)
+  site.configure({
+    bundleUrl: '/docs/site-bundle.json',
+    basePath: '/docs',
+    startRoute: '/docs/overview.html',
+    contractVersion: '1.0',
+    schemaVersion: '1.0',
+  })
+  wrapper = mount(SiteApp, {
+    global: { plugins: [pinia] },
+    attachTo: document.body,
+  })
+  await settle()
+  return { wrapper, site, pinia }
+}
+
+function clickElement(element: Element): void {
+  element.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+  )
+}
+
+describe('SiteApp runtime', () => {
+  beforeEach(() => {
+    resetDom()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+    document.body.className = ''
+    document.head.innerHTML = ''
+    localStorage.clear()
+    document.documentElement.removeAttribute('data-theme')
+    document.documentElement.removeAttribute('data-theme-mode')
+    document.documentElement.removeAttribute('data-theme-profile')
+  })
+
+  it('renders the persistent shell, navigation and rendered entry content', async () => {
+    const { wrapper: app } = await mountApp()
+
+    expect(app.find('.site-topbar').exists()).toBe(true)
+    expect(app.find('.site-brand').text()).toContain('Atlas Docs')
+    expect(app.find('.site-brand').attributes('href')).toBe('/docs/overview.html')
+
+    const nav = app.find('#site-sidebar')
+    expect(nav.exists()).toBe(true)
+    expect(nav.attributes('aria-label')).toBe('Site navigation')
+    expect(nav.text()).toContain('Atlas Guide')
+    const current = nav.find('a[aria-current="page"]')
+    expect(current.exists()).toBe(true)
+    expect(current.text()).toContain('Overview')
+
+    expect(app.find('.breadcrumbs').text()).toContain('Atlas Guide')
+    expect(app.find('.entry-content').text()).toContain('Welcome to the atlas.')
+    expect(app.find('.entry-content strong').text()).toBe('atlas')
+    expect(app.find('.entry-content h2#scope').exists()).toBe(true)
+    expect(app.find('.entry-links a').attributes('href')).toBe('/docs/details.html')
+    expect(app.find('.prev-next a[rel="next"]').attributes('href')).toBe('/docs/details.html')
+    expect(app.find('.on-this-page').text()).toContain('1.1 Scope')
+    expect(app.find('select[data-variant-axis="locale"]').exists()).toBe(true)
+    expect(app.find('select[data-variant-axis="edition"]').exists()).toBe(false)
+
+    expect(document.title).toBe('Overview — Atlas Docs')
+    const announcer = document.getElementById('route-announcer')
+    expect(announcer?.textContent).toBe('Overview — Atlas Docs loaded')
+    expect(document.documentElement.getAttribute('data-theme-profile')).toBe('default-docs')
+
+    const canonical = document.head.querySelector('link[rel="canonical"]')
+    expect(canonical?.getAttribute('href')).toBe('https://example.org/docs/overview.html')
+  })
+
+  it('navigates client-side on link click with focus management and announcements', async () => {
+    const { wrapper: app } = await mountApp()
+    const main = app.find('#main-content').element as HTMLElement
+    const link = app.find('a[data-nav-route="/docs/details.html"]')
+    expect(link.exists()).toBe(true)
+
+    clickElement(link.element)
+    await settle()
+
+    expect(window.location.pathname).toBe('/docs/details.html')
+    expect(app.find('.entry-content').text()).toContain('Details body.')
+    expect(app.find('.breadcrumbs').text()).toContain('Details')
+    expect(document.title).toBe('Details — Atlas Docs')
+    expect(document.activeElement).toBe(main)
+    expect(document.getElementById('route-announcer')?.textContent)
+      .toBe('Details — Atlas Docs loaded')
+    expect(app.find('.prev-next a[rel="prev"]').attributes('href')).toBe('/docs/overview.html')
+    expect(app.find('a[data-nav-route="/docs/details.html"]').attributes('aria-current')).toBe('page')
+  })
+
+  it('intercepts internal links inside rendered entry content', async () => {
+    const { wrapper: app } = await mountApp()
+    const contentLink = app.find('.entry-content a[href="/docs/details.html#assembly"]')
+    expect(contentLink.exists()).toBe(true)
+
+    clickElement(contentLink.element)
+    await settle()
+
+    expect(window.location.pathname).toBe('/docs/details.html')
+    expect(window.location.hash).toBe('#assembly')
+    expect(app.find('.entry-content h2#assembly').exists()).toBe(true)
+  })
+
+  it('renders not-found state for unknown routes', async () => {
+    const { site } = await mountApp({ path: '/docs/missing.html' })
+    await settle()
+
+    expect(site.notFound).toBe(true)
+    expect(document.body.textContent).toContain('Page not found')
+    expect(document.body.textContent).toContain('/docs/missing.html')
+    expect(document.title).toBe('Page not found — Atlas Docs')
+    expect(document.getElementById('route-announcer')?.textContent)
+      .toBe('Page not found: /docs/missing.html')
+  })
+
+  it('opens search with keyboard shortcut, searches and navigates to a result', async () => {
+    const { wrapper: app } = await mountApp()
+    const trigger = app.find('[data-search-trigger]').element as HTMLElement
+    trigger.focus()
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
+    )
+    await settle()
+
+    expect(app.find('[role="dialog"]').exists()).toBe(true)
+    const input = app.find('[data-search-input]')
+    expect(document.activeElement).toBe(input.element)
+    expect(app.text()).toContain('Browse 3 pages')
+
+    await input.setValue('details')
+    await settle()
+    expect(app.find('[role="option"]').text()).toContain('Details')
+
+    await input.trigger('keydown', { key: 'Enter' })
+    await settle()
+
+    expect(app.find('[role="dialog"]').exists()).toBe(false)
+    expect(window.location.pathname).toBe('/docs/details.html')
+    expect(app.find('.entry-content').text()).toContain('Details body.')
+  })
+
+  it('closes search on Escape and restores focus to the trigger', async () => {
+    const { wrapper: app } = await mountApp()
+    const trigger = app.find('[data-search-trigger]').element as HTMLElement
+    trigger.focus()
+    await app.find('[data-search-trigger]').trigger('click')
+    await settle()
+    expect(app.find('[role="dialog"]').exists()).toBe(true)
+
+    const input = app.find('[data-search-input]')
+    await input.trigger('keydown', { key: 'Escape' })
+    await settle()
+    expect(app.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('switches light, dark and system themes and persists the choice', async () => {
+    const { wrapper: app } = await mountApp()
+    await app.find('[data-theme-trigger]').trigger('click')
+    await settle()
+    expect(app.find('[role="menu"]').exists()).toBe(true)
+
+    await app.find('[data-theme-option="dark"]').trigger('click')
+    await settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(document.documentElement.dataset.themeMode).toBe('dark')
+    expect(localStorage.getItem('metanorma-site-theme')).toBe('dark')
+    expect(app.find('[role="menu"]').exists()).toBe(false)
+
+    await app.find('[data-theme-trigger]').trigger('click')
+    await settle()
+    await app.find('[data-theme-option="system"]').trigger('click')
+    await settle()
+    expect(document.documentElement.dataset.themeMode).toBe('system')
+    expect(localStorage.getItem('metanorma-site-theme')).toBe('system')
+    expect(['light', 'dark']).toContain(document.documentElement.dataset.theme)
+  })
+
+  it('switches variant routes from the header selector', async () => {
+    const { wrapper: app } = await mountApp()
+    const select = app.find('select[data-variant-axis="locale"]')
+    await select.setValue('fr')
+    await settle()
+
+    expect(window.location.pathname).toBe('/docs/fr/overview.html')
+    expect(app.find('.entry-content').text()).toContain('Contenu français.')
+    expect(document.title).toBe('Aperçu — Atlas Docs')
+    expect(app.find('#site-sidebar').text()).toContain('Aperçu')
+    expect(app.find('#site-sidebar').text()).not.toContain('Overview')
+  })
+
+  it('shows structured diagnostics for incompatible bundles', async () => {
+    const { site } = await mountApp({
+      bundle: buildSiteBundle({ contract_version: '2.0' }),
+    })
+    await settle()
+
+    expect(site.status).toBe('error')
+    expect(document.body.textContent).toContain('The site bundle is not compatible with this runtime.')
+    expect(document.body.textContent).toContain('contract_version_incompatible')
+    expect(document.body.textContent).toContain('Expected 1.0, received 2.0')
+  })
+
+  it('retries loading a route chunk from the error state', async () => {
+    let attempts = 0
+    const overrides = {
+      'data/details.json': async () => {
+        attempts += 1
+        if (attempts === 1) {
+          return { ok: false, status: 500, json: async () => ({}) }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            route: {
+              path: '/docs/details.html',
+              title: 'Details',
+              canonical_url: 'https://example.org/docs/details.html',
+            },
+            entries: [
+              {
+                id: 'details',
+                title: 'Details',
+                content: { html: '<h1>Details</h1><p>Recovered content.</p>' },
+              },
+            ],
+          }),
+        }
+      },
+    }
+    const { wrapper: app } = await mountApp({ overrides })
+    const link = app.find('a[data-nav-route="/docs/details.html"]')
+    clickElement(link.element)
+    await settle()
+
+    expect(document.body.textContent).toContain('Unable to load this page')
+    const retry = app.findAll('button').find((button) => button.text().includes('Try again'))
+    expect(retry).toBeDefined()
+    await retry?.trigger('click')
+    await settle()
+
+    expect(app.find('.entry-content').text()).toContain('Recovered content.')
+    expect(document.title).toBe('Details — Atlas Docs')
+  })
+})

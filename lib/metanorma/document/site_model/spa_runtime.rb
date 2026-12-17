@@ -11,6 +11,9 @@ module Metanorma
         module_function
 
         def default_dist_path
+          site = File.expand_path("../../../../frontend/dist-site", __dir__)
+          return site if File.directory?(site)
+
           File.expand_path("../../../../frontend/dist", __dir__)
         end
 
@@ -101,10 +104,11 @@ module Metanorma
 
             function renderChunk(bundle, route, chunk) {
               var entries = (chunk && chunk.entries) || [];
-              app.innerHTML = entries.map(entryHtml).join('') ||
+              var body = entries.map(entryHtml).join('') ||
                 '<p class="empty-state">No content for this route.</p>';
-              app.setAttribute('tabindex', '-1');
-              if (typeof app.focus === 'function') { app.focus(); }
+              app.innerHTML = '<main id="main-content" tabindex="-1">' + body + '</main>';
+              var main = document.getElementById('main-content') || app;
+              if (typeof main.focus === 'function') { main.focus(); }
               var siteName = (bundle.metadata && (bundle.metadata.site_name || bundle.metadata.title)) || '';
               document.title = route.title ? route.title + (siteName ? ' — ' + siteName : '') : siteName;
               var canonical = (chunk && chunk.route && chunk.route.canonical_url) || route.path;
