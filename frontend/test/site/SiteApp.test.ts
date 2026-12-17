@@ -237,6 +237,42 @@ describe('SiteApp runtime', () => {
     expect(app.find('#site-sidebar').text()).not.toContain('Overview')
   })
 
+  it('derives on-this-page entries for content headings without ids', async () => {
+    const overrides = {
+      'data/details.json': async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          route: {
+            path: '/docs/details.html',
+            title: 'Details',
+            canonical_url: 'https://example.org/docs/details.html',
+          },
+          entries: [
+            {
+              id: 'details',
+              title: 'Details',
+              content: {
+                html: '<h1>2 Details</h1><h2>Installation Steps</h2><p>Body.</p><h3>Installation Steps</h3>',
+              },
+            },
+          ],
+        }),
+      }),
+    }
+    const { wrapper: app } = await mountApp({ overrides })
+    clickElement(app.find('a[data-nav-route="/docs/details.html"]').element)
+    await settle()
+
+    const heading = app.find('.entry-content h2')
+    expect(heading.attributes('id')).toBe('installation-steps')
+    const second = app.find('.entry-content h3')
+    expect(second.attributes('id')).toBe('installation-steps-2')
+    const links = app.findAll('.on-this-page .otp-link')
+    expect(links.map((link) => link.text())).toEqual(['Installation Steps', 'Installation Steps'])
+    expect(links[0]?.attributes('href')).toBe('#installation-steps')
+  })
+
   it('shows structured diagnostics for incompatible bundles', async () => {
     const { site } = await mountApp({
       bundle: buildSiteBundle({ contract_version: '2.0' }),

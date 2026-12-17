@@ -186,16 +186,20 @@ function collectHeadings(): void {
     return
   }
   const nodes = Array.from(
-    mainRef.value.querySelectorAll<HTMLElement>('.entry-content h2[id], .entry-content h3[id]'),
+    mainRef.value.querySelectorAll<HTMLElement>('.entry-content h2, .entry-content h3'),
   )
   const seen = new Set<string>()
   const items: HeadingItem[] = []
   for (const node of nodes) {
-    const id = node.id
-    if (!id || seen.has(id)) continue
-    seen.add(id)
     const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
     if (!text) continue
+    let id = node.id
+    if (!id) {
+      id = uniqueHeadingId(text, seen)
+      node.id = id
+    }
+    if (seen.has(id)) continue
+    seen.add(id)
     items.push({
       id,
       text,
@@ -203,6 +207,27 @@ function collectHeadings(): void {
     })
   }
   ui.setHeadings(items)
+}
+
+function headingSlug(text: string): string {
+  const slug = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug || 'section'
+}
+
+function uniqueHeadingId(text: string, seen: Set<string>): string {
+  const base = headingSlug(text)
+  let candidate = base
+  let suffix = 2
+  while (seen.has(candidate) || document.getElementById(candidate)) {
+    candidate = `${base}-${suffix}`
+    suffix += 1
+  }
+  return candidate
 }
 
 function prefersReducedMotion(): boolean {
