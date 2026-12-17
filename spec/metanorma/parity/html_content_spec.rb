@@ -87,44 +87,57 @@ RSpec.describe Metanorma::Parity::HtmlContent do
     expect(compare_sample.keys).to eq([:tables])
   end
 
-  let(:presentation_xml) do
-    <<~XML
-      <metanorma xmlns="https://www.metanorma.org/ns/standoc"
-                 type="presentation" flavor="standoc">
-        <bibdata type="standard">
-          <title language="en" type="main">Parity sample</title>
-          <language>en</language><script>Latn</script>
-        </bibdata>
-        <sections>
-          <clause id="scope" displayorder="1">
-            <fmt-title depth="1">Scope</fmt-title>
-            <p id="sample">An authored paragraph for parity.</p>
-          </clause>
-        </sections>
-      </metanorma>
-    XML
-  end
+  context "with both real engines" do
+    let(:paragraph) { "An authored paragraph for parity." }
+    let(:paragraph_xml) { %(<p id="sample">#{paragraph}</p>) }
 
-  def expect_authored_paragraph(xml)
-    Dir.mktmpdir do |dir|
-      path = File.join(dir, "sample.presentation.xml")
-      File.write(path, xml)
-      %i[isodoc document].each do |engine|
-        html = comparer.send(:render, engine, path, xml, dir)
-        paragraphs = Nokogiri::HTML5(html).css("p").map(&:text)
-        expect(paragraphs).to include("An authored paragraph for parity."),
-                              "#{engine} omitted the authored paragraph"
+    def clause
+      <<~XML
+        <clause id="scope" displayorder="1">
+          <fmt-title depth="1">Scope</fmt-title>
+          #{paragraph_xml}
+        </clause>
+      XML
+    end
+
+    def render_both(sections)
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc"
+                   type="presentation" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="main">Parity sample</title>
+            <language>en</language><script>Latn</script>
+          </bibdata>
+          <sections>#{sections}</sections>
+        </metanorma>
+      XML
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "sample.presentation.xml")
+        File.write(path, xml)
+        %i[isodoc document].map do |engine|
+          comparer.send(:render, engine, path, xml, dir)
+        end
       end
     end
-  end
 
-  it "preserves authored content when rendering with both real engines" do
-    expect_authored_paragraph(presentation_xml)
-  end
+    def paragraphs(html)
+      Nokogiri::HTML5(html).css("p").map(&:text)
+    end
 
-  it "preserves paragraphs directly under sections with both real engines" do
-    xml = presentation_xml.sub('<clause id="scope" displayorder="1">', "")
-      .sub('<fmt-title depth="1">Scope</fmt-title>', "").sub("</clause>", "")
-    expect_authored_paragraph(xml)
+    it "preserves a paragraph inside a clause" do
+      render_both(clause).each do |html|
+        expect(paragraphs(html)).to include(paragraph)
+      end
+    end
+
+    it "reports the known legacy gap for paragraphs directly under sections",
+       :aggregate_failures do
+      legacy, document = render_both(paragraph_xml)
+      expect(paragraphs(document)).to include(paragraph)
+
+      old, new = comparer.differences(legacy, document).fetch(:paragraphs)
+      expect(old).not_to include(paragraph)
+      expect(new).to include(paragraph)
+    end
   end
 end
