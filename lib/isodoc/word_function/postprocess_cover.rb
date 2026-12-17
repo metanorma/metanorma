@@ -54,8 +54,8 @@ module IsoDoc
         @wordstylesheet.nil? and return
         f = File.open(@wordstylesheet.path, "a")
         @landscapestyle.empty? or f.write(@landscapestyle)
-        s = @meta.get[:code_css] and
-          f.write(s.gsub(/sourcecode/, "p.#{sourcecode_style}"))
+        s = sourcecode_css_for_backend("p.#{sourcecode_style}") and
+          f.write(s)
         if @wordstylesheet_override && @wordstylesheet
           f.write(@wordstylesheet_override.read)
           @wordstylesheet_override.close

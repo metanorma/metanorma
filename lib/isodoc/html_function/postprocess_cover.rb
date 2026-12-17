@@ -29,13 +29,13 @@ module IsoDoc
       end
 
       def htmlstyle(docxml)
-        @htmlstylesheet or return docxml
         head = docxml.at("//*[local-name() = 'head']")
-        head << Nokogiri::HTML.fragment("<style>#{htmlstylesheet(@htmlstylesheet)}</style>")
-        s = htmlstylesheet(@htmlstylesheet_override) and head << Nokogiri::HTML.fragment("<style>#{s}</style>")
-        s = @meta.get[:code_css] and
-          head << Nokogiri::HTML.fragment("<style>#{s.gsub('sourcecode',
-                                                           'pre.sourcecode')}</style>")
+        if @htmlstylesheet
+          head << Nokogiri::HTML.fragment("<style>#{htmlstylesheet(@htmlstylesheet)}</style>")
+          s = htmlstylesheet(@htmlstylesheet_override) and head << Nokogiri::HTML.fragment("<style>#{s}</style>")
+        end
+        s = sourcecode_css_for_backend("pre.sourcecode") and
+          head << Nokogiri::HTML.fragment("<style>#{s}</style>")
         @bare and
           head << "<style>body {margin-left: 2em; margin-right: 2em;}</style>"
         docxml

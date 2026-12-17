@@ -87,6 +87,7 @@ module IsoDoc
       def sourcecode_parse(node, out)
         name = node.at(ns("./fmt-name"))
         n = node.at(ns("./fmt-sourcecode"))
+        sourcecode_highlight_block(node, n, renderer: :word)
         s = n || node
         out.p(**sourcecode_attrs(node)) do |div|
           sourcecode_parse1(s, div)
@@ -97,8 +98,8 @@ module IsoDoc
 
       def sourcecode_parse1(node, div)
         @sourcecode = "pre"
-        node.at(ns(".//table[@class = 'rouge-line-table']")) ||
-          node.at("./ancestor::xmlns:table[@class = 'rouge-line-table']") and
+        node.at(ns(".//table[@class = 'sourcecode-line-table']")) ||
+          node.at("./ancestor::xmlns:table[@class = 'sourcecode-line-table']") and
           @sourcecode = "table"
         node.children.each do |n|
           %w(fmt-name dl).include?(n.name) and next
