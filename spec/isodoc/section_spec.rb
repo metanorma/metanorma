@@ -10,7 +10,7 @@ RSpec.describe IsoDoc do
             <doc-toc-heading-levels>5</doc-toc-heading-levels>
           </presentation-metadata></metanorma-extension>
           <sections>
-            <clause id="level1"><p>Text for level 1.</p>
+            <clause id="level1" untitled="true"><p>Text for level 1.</p>
               <clause id="level2"><p>Text for level 2.</p>
                 <clause id="level3"><p>Text for level 3.</p>
                   <clause id="level4"><p>Text for level 4.</p>
@@ -53,7 +53,7 @@ RSpec.describe IsoDoc do
     end
 
     it "keeps number-only formatted titles at levels 1 to 5" do
-      expected = [["1", "1.", nil], ["2", "1.1.", "true"],
+      expected = [["1", "1.", "true"], ["2", "1.1.", "true"],
                   ["3", "1.1.1.", "true"], ["4", "1.1.1.1.", "true"],
                   ["5", "1.1.1.1.1.", "true"]]
       expect(formatted_titles).to eq(expected)
@@ -133,7 +133,7 @@ RSpec.describe IsoDoc do
       doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
         let(:input) do
-          super().gsub(/<clause id="(level[1-5])"/,
+          super().gsub(/<clause id="(level[1-5])"(?! untitled)/,
                        '<clause untitled="true" id="\1"')
         end
 
@@ -175,6 +175,34 @@ RSpec.describe IsoDoc do
         it "omits all untitled clauses from the table of contents" do
           expect(toc_entries).to eq(["1.1.1.1.2. Titled clause"])
         end
+      end
+    end
+
+    it "retains the untitled marker in presentation XML" do
+      source = input.sub('<clause id="level1">',
+                         '<clause id="level1" untitled="true">')
+      xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+        .convert("test", source, true))
+      expect(xml.at("//xmlns:clause[@id = 'level1']")["untitled"])
+        .to eq("true")
+    end
+
+    it "renders bare numbers for untitled clauses in HTML" do
+      Dir.mktmpdir do |dir|
+        filename = File.join(dir, "untitled")
+        IsoDoc::HtmlConvert.new(
+          htmlintropage: "spec/isodoc/assets/htmlintro.html",
+        ).convert(filename, presentation, false)
+        html = Nokogiri::HTML5(File.read("#{filename}.html"))
+        heading = html.at_css("div#level1 > h1")
+        expect(heading.text.tr(" ", " ").strip).to eq("1.")
+        toc = html.css("#toc a").map { |a| a.text.strip }
+        expect(toc).to include(match(/Titled clause/))
+        expect(toc).not_to include("1.")
+        inline = html.css("span.inline-header b").map do |b|
+          b.text.tr(" ", " ").strip
+        end
+        expect(inline).to eq(%w(1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.))
       end
     end
   end

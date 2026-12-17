@@ -87,7 +87,8 @@ script/full_flow_check \
   iec=~/metanorma/mn-samples-iec \
   oiml=~/metanorma/mn-samples-oiml \
   iala=~/metanorma/mn-samples-iala \
-  wmo=~/metanorma/mn-samples-wmo
+  wmo=~/metanorma/mn-samples-wmo \
+  cie=~/metanorma/mn-samples-cie
 ----
 
 Both report failures and exit non-zero; neither fixes anything.

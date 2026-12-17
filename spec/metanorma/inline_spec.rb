@@ -52,6 +52,16 @@ RSpec.describe Metanorma::Standoc do
         expect(grammar.validate_errors(Leptris::XML.parse(xml))).to be_empty
       end
     end
+
+    it "carries the marker into presentation XML" do
+      semantic = modified_document("modified:editorial[Changed text]")
+      pres = IsoDoc::PresentationXMLConvert.new({})
+        .convert("test", semantic, true)
+      span = Nokogiri::XML(pres).at_xpath(
+        "//xmlns:span[@class='modified modified-editorial']",
+      )
+      expect(span&.text).to eq("Changed text")
+    end
   end
 
   it "handles spacing around markup" do

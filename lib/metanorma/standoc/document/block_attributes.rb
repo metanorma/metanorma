@@ -226,6 +226,7 @@ module Metanorma
         mapping.map_attribute "obligation",    to: :obligation,
                                                render_empty: true
         mapping.map_attribute "unnumbered",    to: :unnumbered
+        mapping.map_attribute "untitled",      to: :untitled
         mapping.map_attribute "toc",           to: :toc
         mapping.map_attribute "anchor",        to: :anchor
         mapping.map_attribute "semx-id",       to: :semx_id
