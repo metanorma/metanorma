@@ -1,14 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
+import type { MarkType } from '@/types/rendering-contract'
 
 // ============================================================
 // MetanormaMirror (ProseMirror-style) Types
 // ============================================================
 
 export interface MirrorMark {
-  type: 'emphasis' | 'strong' | 'subscript' | 'superscript' | 'code'
-    | 'underline' | 'strike' | 'smallcap' | 'link' | 'xref'
-    | 'eref' | 'footnote' | 'stem' | 'concept' | 'bcp14' | 'span'
+  type: MarkType
   attrs?: Record<string, any>
 }
 
