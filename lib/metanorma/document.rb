@@ -27,11 +27,14 @@ module Metanorma
     autoload :DataTypes, "metanorma/document/data_types"
     autoload :Elements, "metanorma/document/elements"
     autoload :GrammarVocabulary, "metanorma/document/grammar_vocabulary"
+    autoload :JsonSchema, "metanorma/document/json_schema"
     autoload :ModelAccess, "metanorma/document/model_access"
     autoload :NativeModels, "metanorma/document/native_models"
     autoload :PlainText, "metanorma/document/plain_text"
     autoload :Relaton, "metanorma/document/relaton"
+    autoload :RenderingContract, "metanorma/document/rendering_contract"
     autoload :Root, "metanorma/document/root"
+    autoload :SiteBundle, "metanorma/document/site_bundle"
     # Shared NISO STS transformer engine (metanorma-document#165):
     # trunk + publisher profiles; the ISO/OIML flavors register
     # profiles and delegate here.

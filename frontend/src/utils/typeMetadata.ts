@@ -1,121 +1,33 @@
 /**
- * Canonical metadata for Metanorma section/block types.
+ * Canonical metadata for Metanorma section types.
+ *
+ * The section types and metadata are generated from the rendering contract
+ * model (frontend/src/types/rendering-contract.ts); this module re-exports
+ * them in the shapes used by the SPA components.
  */
 
-export const SECTION_TYPES = new Set([
-  'clause', 'annex', 'content_section', 'abstract', 'foreword',
-  'introduction', 'acknowledgements', 'terms', 'definitions',
-  'references', 'bibliography', 'preface', 'sections',
-])
+import {
+  SECTION_BADGE_CLASSES,
+  SECTION_LABELS,
+  SECTION_META as GENERATED_SECTION_META,
+  SECTION_TYPES as CONTRACT_SECTION_TYPES,
+} from '@/types/rendering-contract'
+import type { SectionMeta as ContractSectionMeta } from '@/types/rendering-contract'
+
+export const SECTION_TYPES = new Set<string>(CONTRACT_SECTION_TYPES)
 
 export function isSectionType(type: string): boolean {
   return SECTION_TYPES.has(type)
 }
 
-export interface SectionMeta {
-  tag: 'section' | 'article'
-  headingTag: string
-  headingClass: string
-  noAnchor?: boolean
-  noNumbering?: boolean
-}
+export type SectionMeta = ContractSectionMeta
 
-export const SECTION_META: Record<string, SectionMeta> = {
-  clause: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  annex: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  content_section: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  abstract: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-lg font-semibold mb-3 italic',
-  },
-  foreword: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  introduction: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  acknowledgements: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  terms: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  definitions: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  references: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  bibliography: {
-    tag: 'section',
-    headingTag: 'h2',
-    headingClass: 'text-xl font-semibold mb-3',
-  },
-  preface: {
-    tag: 'section',
-    headingTag: 'h1',
-    headingClass: 'text-2xl font-bold mb-4',
-  },
-  sections: {
-    tag: 'section',
-    headingTag: 'h1',
-    headingClass: 'text-2xl font-bold mb-4',
-  },
-}
+export const SECTION_META: Record<string, SectionMeta> = GENERATED_SECTION_META
 
 export function getTypeBadgeClass(type: string): string {
-  switch (type) {
-    case 'clause': return 'badge-accent'
-    case 'annex': return 'badge-warning'
-    case 'terms': return 'badge-info'
-    case 'definitions': return 'badge-info'
-    case 'references': return 'badge-reference'
-    case 'bibliography': return 'badge-reference'
-    case 'abstract': return 'badge-neutral'
-    case 'foreword': return 'badge-neutral'
-    case 'introduction': return 'badge-neutral'
-    case 'acknowledgements': return 'badge-neutral'
-    default: return 'badge-neutral'
-  }
+  return SECTION_BADGE_CLASSES[type] ?? 'badge-neutral'
 }
 
 export function getTypeLabel(type: string): string {
-  switch (type) {
-    case 'clause': return '§'
-    case 'annex': return 'Annex'
-    case 'terms': return 'Terms'
-    case 'definitions': return 'Def'
-    case 'references': return 'Ref'
-    case 'bibliography': return 'Bib'
-    case 'abstract': return 'Abs'
-    case 'foreword': return 'Fwd'
-    case 'introduction': return 'Intro'
-    case 'acknowledgements': return 'Ack'
-    default: return ''
-  }
+  return SECTION_LABELS[type] ?? ''
 }
