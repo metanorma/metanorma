@@ -400,7 +400,7 @@ module Metanorma
         end
 
         def render_navigation(route)
-          trees = @model.navigation || []
+          trees = navigation_trees_for(route)
           return "" if trees.empty?
 
           trees.map do |tree|
@@ -413,6 +413,21 @@ module Metanorma
             ]
             lines.join("\n")
           end.join("\n")
+        end
+
+        def navigation_trees_for(route)
+          trees = @model.navigation || []
+          return [] if trees.empty?
+
+          route_variant = route.respond_to?(:variant) ? route.variant.to_s : ""
+          unless route_variant.empty?
+            matching = trees.select do |tree|
+              tree.variant.to_s == route_variant
+            end
+            return matching unless matching.empty?
+          end
+          ungrouped = trees.select { |tree| tree.variant.to_s.empty? }
+          ungrouped.empty? ? [trees.first] : ungrouped
         end
 
         def navigation_list(entries, current_route)
