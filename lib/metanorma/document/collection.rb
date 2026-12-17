@@ -91,6 +91,8 @@ module Metanorma
                "metanorma/document/collection/transform_executor"
       autoload :TransformExecutor,
                "metanorma/document/collection/transform_executor"
+      autoload :TransformRunner,
+               "metanorma/document/collection/transform_runner"
       autoload :Pipeline, "metanorma/document/collection/pipeline"
       autoload :SitePipeline, "metanorma/document/collection/pipeline"
     end

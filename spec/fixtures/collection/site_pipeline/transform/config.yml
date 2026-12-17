@@ -1,0 +1,61 @@
+# Transform pipeline fixture: a configuration that derives concept nodes from
+# schema nodes through a declarative transform declaration.
+schema_version: "1"
+sources:
+  - name: transform-sources
+    adapter: directory-tree
+    root: "."
+collection: transform-demo
+edition: "1"
+transforms:
+  - name: derive-schema-concepts
+    version: "1"
+    file: data/transforms/derive-schema-concepts.yaml
+    parameters:
+      suffix: concept
+views:
+  - name: derived-concepts
+    query:
+      kind: concept
+  - name: site-entries
+    query:
+      predicates:
+        - field: kind
+          operator: in
+          values: [document, schema, concept]
+layouts:
+  - name: site-routes
+    strategy: one-entry-per-route
+    path_template: "{kind}/{slug}/index.html"
+  - name: site-files
+    strategy: one-entry-per-file
+    path_template: "{kind}/{slug}.html"
+profiles:
+  - name: site-web
+    kind: site
+    version: "1"
+outputs:
+  - name: site_spa
+    kind: site-spa
+    view: site-entries
+    layout: site-routes
+    profile: site-web
+    destination: _site
+  - name: site_static
+    kind: site-static
+    view: site-entries
+    layout: site-files
+    profile: site-web
+    destination: _site-static
+  - name: concepts_static
+    kind: site-static
+    view: derived-concepts
+    layout: site-files
+    profile: site-web
+    destination: build/concepts
+site:
+  base_url: https://example.org
+  routing_policy:
+    html_extension_style: default
+    trailing_slash: false
+strict: false
