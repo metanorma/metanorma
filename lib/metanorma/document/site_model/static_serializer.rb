@@ -76,7 +76,50 @@ module Metanorma
           compatibility.diagnostics.each do |finding|
             diagnostics << convert_diagnostic(finding)
           end
+          diagnostics.concat(asset_diagnostics)
           dedupe_diagnostics(diagnostics)
+        end
+
+        def asset_diagnostics
+          diagnostics = []
+          emitted = emitted_asset_paths
+          (@model.assets || []).each do |asset|
+            next if emitted.include?(asset.path)
+
+            diagnostics << asset_diagnostic(
+              "missing_asset_file",
+              "Asset '#{asset.path}' is not emitted by site-static; " \
+              "supply it as an asset file",
+              asset.path,
+            )
+          end
+          @supplied_asset_inputs.each_key do |path|
+            relative = path.to_s.sub(%r{\A/+}, "")
+            next if FileWriter.safe?(relative)
+
+            diagnostics << asset_diagnostic(
+              "invalid_asset_path",
+              "Asset path '#{path}' is not a safe relative path",
+              path.to_s,
+            )
+          end
+          diagnostics
+        end
+
+        def emitted_asset_paths
+          paths = supplied_asset_files.map(&:path)
+          paths << SHARED_STYLESHEET
+          paths
+        end
+
+        def asset_diagnostic(code, message, subject)
+          Collection::Diagnostic.new(
+            code: code,
+            severity: "warning",
+            message: message,
+            subject: subject.to_s,
+            details: { "path" => subject.to_s },
+          )
         end
 
         def route_path_diagnostics
@@ -152,13 +195,28 @@ module Metanorma
 
         def asset_files
           @asset_files ||= begin
-            files = [RenderHelpers.file(SHARED_STYLESHEET, STYLESHEET,
-                                        "text/css")]
+            files = [RenderHelpers.file(SHARED_STYLESHEET,
+                                        stylesheet_content, "text/css")]
             supplied_asset_files.each do |file|
               files << file
             end
             files
           end
+        end
+
+        def stylesheet_content
+          @stylesheet_content ||= [STYLESHEET, engine_stylesheet]
+            .compact.join("\n")
+        end
+
+        def engine_stylesheet
+          return nil unless @model.view_entries.any? do |entry|
+            entry.content && !entry.content.empty?
+          end
+
+          Metanorma::Html::AssetPipeline.new.compile_css
+        rescue LoadError, StandardError
+          nil
         end
 
         def supplied_asset_files
@@ -187,8 +245,8 @@ module Metanorma
             path: SHARED_STYLESHEET,
             kind: "stylesheet",
             media_type: "text/css",
-            checksum: RenderHelpers.checksum(STYLESHEET),
-            size: STYLESHEET.bytesize,
+            checksum: RenderHelpers.checksum(stylesheet_content),
+            size: stylesheet_content.bytesize,
           )
           assets << shared_css_ref unless seen[SHARED_STYLESHEET]
           seen[SHARED_STYLESHEET] = true
@@ -215,40 +273,12 @@ module Metanorma
           primary = entries.first
           meta = @model.metadata || Metadata.new
           title = primary&.title || route.title || route.path
-          document_title = page_title(title, meta)
+          language = route.locale.to_s.empty? ? meta.language : route.locale
           lines = [
             "<!DOCTYPE html>",
-            "<html lang=\"#{esc(meta.language || 'en')}\" " \
+            "<html lang=\"#{esc(language || 'en')}\" " \
             "dir=\"#{esc(meta.direction || 'ltr')}\">",
-            "<head>",
-            "  <meta charset=\"utf-8\">",
-            "  <meta name=\"viewport\" " \
-            "content=\"width=device-width, initial-scale=1\">",
-            "  <title>#{esc(document_title)}</title>",
-          ]
-          description = primary&.description || meta.description
-          if description.to_s != ""
-            lines << "  <meta name=\"description\" " \
-                     "content=\"#{esc(description)}\">"
-          end
-          if route.canonical_url.to_s != ""
-            lines << "  <link rel=\"canonical\" " \
-                     "href=\"#{esc(route.canonical_url)}\">"
-          end
-          Array(route.alternates).each do |alternate|
-            lines << "  <link rel=\"alternate\" " \
-                     "hreflang=\"#{esc(alternate.hreflang)}\" " \
-                     "href=\"#{esc(alternate.href || alternate.path)}\">"
-          end
-          lines << "  <link rel=\"stylesheet\" " \
-                   "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">"
-          json_ld = structured_data_json
-          if json_ld
-            lines << "  <script type=\"application/ld+json\">" \
-                     "#{json_ld}</script>"
-          end
-          lines.push(
-            "</head>",
+            render_head(route, primary, meta, title),
             "<body>",
             "  <a class=\"skip-link\" href=\"#main-content\">" \
             "Skip to main content</a>",
@@ -257,7 +287,7 @@ module Metanorma
             render_navigation(route),
             "  <main id=\"main-content\" tabindex=\"-1\">",
             render_breadcrumb(primary, route),
-          )
+          ]
           lines << render_entries(entries)
           lines << prev_next(route)
           lines.push(
@@ -268,6 +298,61 @@ module Metanorma
             "</html>",
           )
           "#{lines.join("\n")}\n"
+        end
+
+        def render_head(route, primary, meta, title)
+          document_title = page_title(title, meta)
+          lines = [
+            "<head>",
+            "  <meta charset=\"utf-8\">",
+            "  <meta name=\"viewport\" " \
+            "content=\"width=device-width, initial-scale=1\">",
+            "  <title>#{esc(document_title)}</title>",
+          ]
+          lines.concat(meta_lines(route, primary, meta))
+          lines << "  <link rel=\"stylesheet\" " \
+                   "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">"
+          lines.concat(structured_data_lines(route, primary, meta, title))
+          lines << "</head>"
+          lines.join("\n")
+        end
+
+        def meta_lines(route, primary, meta)
+          lines = []
+          description = primary&.description || meta.description
+          if description.to_s != ""
+            lines << "  <meta name=\"description\" " \
+                     "content=\"#{esc(description)}\">"
+          end
+          if Array(meta.keywords).any?
+            lines << "  <meta name=\"keywords\" " \
+                     "content=\"#{esc(meta.keywords.join(', '))}\">"
+          end
+          if route.canonical_url.to_s != ""
+            lines << "  <link rel=\"canonical\" " \
+                     "href=\"#{esc(route.canonical_url)}\">"
+          end
+          Array(route.alternates).each do |alternate|
+            lines << "  <link rel=\"alternate\" " \
+                     "hreflang=\"#{esc(alternate.hreflang)}\" " \
+                     "href=\"#{esc(alternate.href || alternate.path)}\">"
+          end
+          lines
+        end
+
+        def structured_data_lines(route, primary, meta, title)
+          lines = []
+          json_ld = structured_data_json
+          if json_ld
+            lines << "  <script type=\"application/ld+json\">" \
+                     "#{json_ld}</script>"
+          end
+          page_ld = page_structured_data_json(route, primary, meta, title)
+          if page_ld && page_ld != json_ld
+            lines << "  <script type=\"application/ld+json\">" \
+                     "#{page_ld}</script>"
+          end
+          lines
         end
 
         def page_title(title, meta)
@@ -283,6 +368,19 @@ module Metanorma
           data = @model.structured_data
           return nil if data.nil?
 
+          data.to_json.gsub("</", "<\\/")
+        end
+
+        def page_structured_data_json(route, primary, meta, title)
+          data = StructuredData.new(
+            context: @model.structured_data&.context || "https://schema.org",
+            schema_type: "WebPage",
+            name: title.to_s,
+            url: route.canonical_url.to_s.empty? ? route.path : route.canonical_url,
+            description: primary&.description || meta.description,
+            in_language: route.locale.to_s.empty? ? meta.language : route.locale,
+            keywords: meta.keywords || [],
+          )
           data.to_json.gsub("</", "<\\/")
         end
 
@@ -380,6 +478,7 @@ module Metanorma
                           "<p class=\"entry-description\">" \
                             "#{esc(entry.description)}</p>"
                         end
+          content = render_entry_content(entry)
           links = render_links(entry)
           [
             "<article class=\"site-entry\" id=\"#{esc(anchor)}\" " \
@@ -389,9 +488,17 @@ module Metanorma
             "  <#{heading} class=\"entry-title\">#{numbering}" \
             "#{esc(entry.title)}</#{heading}>",
             description,
+            content,
             links,
             "</article>",
           ].reject(&:empty?).join("\n")
+        end
+
+        def render_entry_content(entry)
+          return "" if entry.content.nil? || entry.content.html.to_s.empty?
+
+          "  <div class=\"entry-content\" data-entry-content=\"html\">" \
+            "#{entry.content.html}</div>"
         end
 
         def render_links(entry)

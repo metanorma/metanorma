@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented fixture used by the model-driven site content tests. -->
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+  <bibdata><title>Lantern atlas handbook</title><docidentifier>GUIDE 301</docidentifier></bibdata>
+  <sections>
+    <clause id="overview">
+      <title>Overview</title>
+      <fmt-title>1 Overview</fmt-title>
+      <p>Atlas instructions are <strong>bold</strong> and <em>emphasized</em>; see <link target="https://example.test/atlas">the atlas page</link>.</p>
+      <note id="atlas-note"><name>NOTE</name><p>Remember the atlas rule.</p></note>
+      <figure id="atlas-figure">
+        <name>Atlas figure</name>
+        <fmt-name>Figure 1 — Atlas figure</fmt-name>
+        <image src="images/frame-sketch.svg" mimetype="image/svg+xml" alt="Square ring with a handle"/>
+        <p>A square with a handle above its top edge.</p>
+      </figure>
+      <table id="atlas-table">
+        <name>Atlas table</name>
+        <fmt-name>Table 1 — Atlas table</fmt-name>
+        <thead><tr><th>Part</th><th>Count</th></tr></thead>
+        <tbody><tr><td>Rail</td><td>4</td></tr></tbody>
+      </table>
+    </clause>
+    <clause id="details">
+      <title>Details</title>
+      <fmt-title>2 Details</fmt-title>
+      <p>Compare <xref target="overview">the overview</xref> with <xref target="atlas-table">the atlas table</xref>.</p>
+      <sourcecode id="atlas-code" lang="ruby"><body>puts "atlas"</body></sourcecode>
+      <formula id="atlas-formula">
+        <fmt-name>(1)</fmt-name>
+        <stem block="true" type="MathML"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>a</mi><mo>+</mo><mi>b</mi></math></stem>
+      </formula>
+      <p>Footnote reference<fn id="atlas-fn" reference="1"><p>Atlas footnote text.</p></fn>.</p>
+    </clause>
+  </sections>
+</metanorma>

@@ -56,6 +56,8 @@ module Metanorma
         attribute :description, :string
         attribute :links, Link, collection: true, default: -> { [] }
         attribute :canonical_identity, :string
+        attribute :payload, Collection::PayloadReference
+        attribute :content, Content
 
         key_value do
           map "id", to: :id
@@ -75,6 +77,8 @@ module Metanorma
           map "description", to: :description, render_nil: false
           map "links", to: :links, render_empty: true
           map "canonical_identity", to: :canonical_identity, render_nil: false
+          map "payload", to: :payload, render_nil: false
+          map "content", to: :content, render_nil: false
         end
       end
     end

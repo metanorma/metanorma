@@ -22,6 +22,12 @@ module Metanorma
           @option_assets = options[:assets] || []
           @option_theme = options[:theme]
           @option_profiles = options[:profiles] || []
+          @payloads = options[:payloads] || {}
+          @payload_documents = options[:payload_documents] ||
+            options[:documents] || {}
+          @payload_roots = options[:payload_roots] || {}
+          @content_renderer_class = options[:content_renderer_class]
+          @content_theme = options[:content_theme]
         end
 
         def build
@@ -41,6 +47,7 @@ module Metanorma
           build_view_entries
           meta = build_metadata(base_path, policy, entries)
           assign_route_urls(meta)
+          attach_contents(meta)
           redirects = build_redirects(base_path, policy)
           apply_route_aliases(redirects)
           report_orphans(entries)
@@ -84,6 +91,8 @@ module Metanorma
           @placed_node_ids = {}
           @placed_collection_entries = []
           @used_chunk_paths = {}
+          @content_assets = []
+          @content_asset_keys = {}
         end
 
         # -- diagnostics -------------------------------------------------
@@ -348,6 +357,7 @@ module Metanorma
             ancestors: collection_entry.ancestors.map(&:id),
             description: entry_description(node),
             canonical_identity: node&.canonical_id,
+            payload: node&.payload,
           )
         end
 
@@ -430,6 +440,243 @@ module Metanorma
               "target" => outgoing.target.to_s,
               "type" => outgoing.type.to_s,
             },
+          )
+        end
+
+        # -- payload content rendering -----------------------------------
+
+        def attach_contents(meta)
+          has_payload = @view_entries.any? do |entry|
+            entry.payload && entry.payload.ref.to_s != ""
+          end
+          if @payloads.empty? && @payload_documents.empty? && !has_payload
+            return
+          end
+
+          catalog = PayloadCatalog.new(
+            payloads: @payloads,
+            documents: @payload_documents,
+          )
+          resolutions = resolve_payloads(catalog)
+          return if resolutions.empty?
+
+          index = ContentIndex.new(@view_entries, resolutions)
+          resolutions.each do |entry_id, resolution|
+            entry = @entry_by_node_id[entry_id]
+            render_entry_content(entry, resolution, meta, index.targets)
+          end
+        end
+
+        def resolve_payloads(catalog)
+          resolutions = {}
+          @view_entries.each do |entry|
+            collection_entry = @collection_entry_by_node_id[entry.id]
+            node = collection_entry&.node
+            resolution = catalog.resolve(node)
+            if resolution
+              resolutions[entry.id] = resolution
+            elsif node&.payload&.ref.to_s != ""
+              report_unresolved_payload(entry, node)
+            end
+          end
+          resolutions
+        end
+
+        def report_unresolved_payload(entry, node)
+          ref = node.payload.ref.to_s
+          add_diagnostic(
+            "unresolved_payload",
+            "View entry '#{entry.id}' payload '#{ref}' has no model " \
+            "or content in this site build",
+            ref,
+            {
+              "entry_id" => entry.id,
+              "ref" => ref,
+              "family" => node.payload.family.to_s,
+            },
+          )
+        end
+
+        def render_entry_content(entry, resolution, meta, targets)
+          if resolution.content
+            entry.content = resolution.content
+            return
+          end
+
+          resolver = ContentLinkResolver.new(
+            targets, current_route: entry.route
+          )
+          originals = rewrite_payload_assets(resolution, entry, meta)
+          renderer = ContentRenderer.new(
+            link_resolver: resolver,
+            renderer_class: @content_renderer_class,
+            theme: @content_theme,
+          )
+          entry.content = renderer.render(
+            resolution.model,
+            document: resolution.document,
+            source_ref: resolution.source_ref,
+          )
+          report_missing_content_links(entry, resolver)
+        rescue StandardError => e
+          add_diagnostic(
+            "payload_render_error",
+            "Cannot render payload for entry '#{entry.id}': " \
+            "#{e.class}: #{e.message}",
+            entry.id,
+            {
+              "entry_id" => entry.id,
+              "source_ref" => resolution.source_ref.to_s,
+              "error_class" => e.class.name,
+              "message" => e.message,
+            },
+          )
+        ensure
+          restore_payload_assets(originals) if originals
+        end
+
+        def report_missing_content_links(entry, resolver)
+          resolver.missing.each_key do |target|
+            add_diagnostic(
+              "unresolved_internal_link",
+              "Link from '#{entry.id}' to '#{target}' has no route " \
+              "in this site model",
+              target,
+              {
+                "from" => entry.id,
+                "target" => target,
+                "type" => "xref",
+              },
+            )
+          end
+        end
+
+        def rewrite_payload_assets(resolution, entry, meta)
+          root = payload_root_for(resolution)
+          return nil if root.nil?
+
+          originals = []
+          ModelWalker.each_node(resolution.model) do |node|
+            next unless image_node?(node)
+
+            source = ModelWalker.attribute(node, :source).to_s
+            next if skip_asset_source?(source, node)
+
+            rewritten = rewrite_payload_asset(
+              node, source, root, resolution, entry, meta
+            )
+            originals << [node, source, rewritten] if rewritten
+          end
+          originals
+        end
+
+        def restore_payload_assets(originals)
+          originals.each do |node, source, rewritten|
+            next if rewritten.nil?
+
+            node.source = source
+          end
+        end
+
+        def payload_root_for(resolution)
+          key = resolution.doc_key.to_s
+          return nil if key.empty?
+
+          root = @payload_roots[key] || @payload_roots[key.to_sym]
+          root.to_s.empty? ? nil : root.to_s
+        end
+
+        def image_node?(node)
+          return false unless node.is_a?(Lutaml::Model::Serializable)
+
+          attributes = node.class.attributes
+          attributes.key?(:source) && attributes.key?(:alt) &&
+            attributes.key?(:inline_svg)
+        end
+
+        def skip_asset_source?(source, node)
+          return true if source.empty?
+          return true if source.start_with?("data:", "http://", "https://")
+          return true if source.start_with?("/")
+
+          inline = ModelWalker.attribute(node, :inline_svg).to_s
+          !inline.empty?
+        end
+
+        def rewrite_payload_asset(node, source, root, resolution, entry, meta)
+          normalized = source.delete_prefix("./")
+          unless FileWriter.safe?(normalized)
+            report_invalid_payload_asset(source, resolution, entry)
+            return nil
+          end
+
+          full = File.expand_path(normalized, root)
+          root_prefix = File.expand_path(root)
+          unless full.start_with?("#{root_prefix}#{File::SEPARATOR}")
+            report_invalid_payload_asset(source, resolution, entry)
+            return nil
+          end
+
+          unless File.file?(full)
+            report_missing_payload_asset(source, resolution, entry)
+            return nil
+          end
+
+          site_path = payload_asset_path(resolution, normalized)
+          register_content_asset(node, site_path, full)
+          node.source = meta.href_for(site_path)
+          true
+        end
+
+        def report_invalid_payload_asset(source, resolution, entry)
+          add_diagnostic(
+            "invalid_payload_asset",
+            "Payload asset '#{source}' for entry '#{entry.id}' is not a " \
+            "safe relative path",
+            source,
+            {
+              "entry_id" => entry.id,
+              "source" => source,
+              "document" => resolution.doc_key.to_s,
+            },
+          )
+        end
+
+        def report_missing_payload_asset(source, resolution, entry)
+          add_diagnostic(
+            "missing_payload_asset",
+            "Payload asset '#{source}' for entry '#{entry.id}' was not found",
+            source,
+            {
+              "entry_id" => entry.id,
+              "source" => source,
+              "document" => resolution.doc_key.to_s,
+              "root" => payload_root_for(resolution).to_s,
+            },
+          )
+        end
+
+        def payload_asset_path(resolution, normalized)
+          doc_key = Collection::Graph.slug(resolution.doc_key.to_s)
+          doc_key = "document" if doc_key.empty?
+          "assets/content/#{doc_key}/#{normalized}"
+        end
+
+        def register_content_asset(node, site_path, full)
+          return if @content_asset_keys[site_path]
+
+          @content_asset_keys[site_path] = true
+          media_type = ModelWalker.attribute(node, :type).to_s
+          if media_type.empty?
+            media_type = RenderHelpers.media_type_for(site_path)
+          end
+          content = File.binread(full)
+          @content_assets << SiteBundle::AssetRef.new(
+            path: site_path,
+            kind: RenderHelpers.asset_kind(site_path, media_type),
+            media_type: media_type,
+            checksum: RenderHelpers.checksum(content),
+            size: content.bytesize,
           )
         end
 
@@ -933,7 +1180,7 @@ module Metanorma
         def normalize_assets
           refs = []
           seen = {}
-          Array(@option_assets).each do |asset|
+          (Array(@option_assets) + Array(@content_assets)).each do |asset|
             unless asset.is_a?(SiteBundle::AssetRef)
               add_diagnostic(
                 "invalid_asset",

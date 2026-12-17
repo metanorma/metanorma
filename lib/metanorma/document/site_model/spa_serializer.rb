@@ -17,6 +17,8 @@ module Metanorma
         MANIFEST_PATH = "asset-manifest.json"
         SITEMAP_PATH = "sitemap.xml"
         ROBOTS_PATH = "robots.txt"
+        HOST_FALLBACK_PATH = "host-fallback.json"
+        REDIRECTS_PATH = "_redirects"
         APP_SCRIPT_PATH = "assets/app.iife.js"
         APP_STYLESHEET_PATH = "assets/app.css"
 
@@ -161,7 +163,65 @@ module Metanorma
           compatibility.diagnostics.each do |finding|
             diagnostics << convert_diagnostic(finding)
           end
+          diagnostics.concat(frontend_dist_diagnostics)
+          diagnostics.concat(asset_diagnostics)
           dedupe_diagnostics(diagnostics)
+        end
+
+        def frontend_dist_diagnostics
+          return [] if @frontend_dist.nil?
+
+          path = @frontend_dist.to_s
+          return [] if path.empty? || File.directory?(path)
+
+          [Collection::Diagnostic.new(
+            code: "frontend_dist_missing",
+            severity: "warning",
+            message: "Frontend dist directory '#{path}' was not found; " \
+                     "using the deterministic static shell",
+            subject: path,
+            details: { "path" => path },
+          )]
+        end
+
+        def asset_diagnostics
+          diagnostics = []
+          emitted = emitted_asset_paths
+          (@model.assets || []).each do |asset|
+            next if emitted.include?(asset.path)
+
+            diagnostics << asset_diagnostic(
+              "missing_asset_file",
+              "Asset '#{asset.path}' is not emitted by site-spa; " \
+              "supply it as an asset file",
+              asset.path,
+            )
+          end
+          @asset_files.each_key do |path|
+            relative = path.to_s.sub(%r{\A/+}, "")
+            next if FileWriter.safe?(relative)
+
+            diagnostics << asset_diagnostic(
+              "invalid_asset_path",
+              "Asset path '#{path}' is not a safe relative path",
+              path.to_s,
+            )
+          end
+          diagnostics
+        end
+
+        def emitted_asset_paths
+          (asset_content_files + chunk_files).map(&:path)
+        end
+
+        def asset_diagnostic(code, message, subject)
+          Collection::Diagnostic.new(
+            code: code,
+            severity: "warning",
+            message: message,
+            subject: subject.to_s,
+            details: { "path" => subject.to_s },
+          )
         end
 
         def convert_diagnostic(finding)
@@ -204,10 +264,41 @@ module Metanorma
                                "text/plain"),
             RenderHelpers.file(MANIFEST_PATH, manifest_json,
                                "application/json"),
+            RenderHelpers.file(HOST_FALLBACK_PATH, host_fallback.to_json,
+                               "application/json"),
+            RenderHelpers.file(REDIRECTS_PATH, redirects_text, "text/plain"),
           ]
           files.concat(chunk_files)
           files.concat(asset_content_files)
           files
+        end
+
+        def host_fallback
+          @host_fallback ||= begin
+            meta = @model.metadata || Metadata.new
+            base = meta.base_path.to_s.sub(%r{/+\z}, "")
+            from = base.empty? ? "/*" : "#{base}/*"
+            HostFallback.new(
+              fallback_file: SHELL_PATH,
+              not_found_file: FALLBACK_PATH,
+              start_route: meta.start_route,
+              base_path: meta.base_path,
+              rewrites: [
+                HostFallbackRewrite.new(
+                  from: from,
+                  to: meta.href_for(SHELL_PATH),
+                  status: 200,
+                ),
+              ],
+            )
+          end
+        end
+
+        def redirects_text
+          lines = host_fallback.rewrites.map do |rewrite|
+            "#{rewrite.from} #{rewrite.to} #{rewrite.status}"
+          end
+          "#{lines.join("\n")}\n"
         end
 
         def manifest_json
@@ -227,6 +318,7 @@ module Metanorma
         def render_shell
           meta = @model.metadata || Metadata.new
           start = meta.start_route || "/"
+          bundle_href = meta.href_for(BUNDLE_PATH)
           lines = [
             "<!DOCTYPE html>",
             "<html lang=\"#{esc(meta.language || 'en')}\" " \
@@ -235,20 +327,33 @@ module Metanorma
             "  <meta charset=\"utf-8\">",
             "  <meta name=\"viewport\" " \
             "content=\"width=device-width, initial-scale=1\">",
+            "  <meta name=\"generator\" content=\"Metanorma\">",
             "  <title>#{esc(meta.title)}</title>",
           ]
           if meta.description.to_s != ""
             lines << "  <meta name=\"description\" " \
                      "content=\"#{esc(meta.description)}\">"
           end
+          lines << "  <meta name=\"metanorma-host-fallback\" " \
+                   "content=\"#{esc(meta.href_for(SHELL_PATH))}\">"
+          lines << "  <link rel=\"preload\" as=\"fetch\" " \
+                   "href=\"#{esc(bundle_href)}\" crossorigin>"
           lines << "  <link rel=\"stylesheet\" " \
                    "href=\"#{esc(meta.href_for(app_stylesheet_path))}\">"
           lines.push(
             "</head>",
             "<body>",
-            "  <div id=\"metanorma-app\" " \
-            "data-bundle=\"#{esc(meta.href_for(BUNDLE_PATH))}\" " \
-            "data-start-route=\"#{esc(start)}\"></div>",
+            "  <a class=\"skip-link\" href=\"#metanorma-app\">" \
+            "Skip to main content</a>",
+            "  <div id=\"metanorma-app\" role=\"main\" " \
+            "data-bundle=\"#{esc(bundle_href)}\" " \
+            "data-start-route=\"#{esc(start)}\" " \
+            "data-base-path=\"#{esc(meta.base_path)}\" " \
+            "data-fallback=\"#{esc(meta.href_for(SHELL_PATH))}\" " \
+            "data-contract-version=\"#{esc(CONTRACT_VERSION)}\" " \
+            "data-schema-version=\"#{esc(SCHEMA_VERSION)}\"></div>",
+            "  <div id=\"route-announcer\" " \
+            "aria-live=\"polite\" role=\"status\"></div>",
             "  <noscript><p><a href=\"#{esc(start)}\">" \
             "#{esc(meta.title)}</a></p></noscript>",
             "  <script src=\"#{esc(meta.href_for(app_script_path))}\" " \
@@ -293,14 +398,46 @@ module Metanorma
         def asset_content_files
           @asset_content_files ||= begin
             seen = {}
-            (frontend_dist_files + supplied_asset_files)
-              .each_with_object([]) do |file, result|
-                next if seen[file.path]
+            files = add_fallback_assets(
+              frontend_dist_files + supplied_asset_files,
+            )
+            files.each_with_object([]) do |file, result|
+              next if seen[file.path]
 
-                seen[file.path] = true
-                result << file
-              end
+              seen[file.path] = true
+              result << file
+            end
           end
+        end
+
+        def add_fallback_assets(files)
+          result = files.dup
+          unless result.any? { |file| script_asset?(file) }
+            result << RenderHelpers.file(
+              APP_SCRIPT_PATH,
+              SpaRuntime.script(
+                schema_version: SiteBundle::SCHEMA_VERSION,
+                contract_version: SiteBundle::CONTRACT_VERSION,
+              ),
+              "text/javascript",
+            )
+          end
+          unless result.any? { |file| stylesheet_asset?(file) }
+            result << RenderHelpers.file(
+              APP_STYLESHEET_PATH,
+              SpaRuntime.stylesheet,
+              "text/css",
+            )
+          end
+          result
+        end
+
+        def script_asset?(file)
+          file.path.to_s.end_with?(".js", ".mjs")
+        end
+
+        def stylesheet_asset?(file)
+          file.path.to_s.end_with?(".css")
         end
 
         def supplied_asset_files
@@ -320,13 +457,20 @@ module Metanorma
                                    end
         end
 
+        def frontend_dist_directory
+          return @frontend_dist.to_s unless @frontend_dist.nil?
+
+          default = SpaRuntime.default_dist_path
+          File.directory?(default) ? default : ""
+        end
+
         def frontend_dist_missing?
-          root = @frontend_dist.to_s
+          root = frontend_dist_directory
           root.empty? || !File.directory?(root)
         end
 
         def read_frontend_dist_files
-          root = @frontend_dist.to_s
+          root = frontend_dist_directory
           base = Pathname.new(root)
           Dir.glob(File.join(root, "**", "*")).filter_map do |path|
             next unless File.file?(path)
