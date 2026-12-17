@@ -259,7 +259,13 @@ module Metanorma
             return nil
           end
 
-          path = contained_file_path(file, directory, reference, diagnostics,
+          relative_file = file.to_s
+          taste_prefix = "data/#{taste}/"
+          if relative_file.start_with?(taste_prefix)
+            relative_file = relative_file.delete_prefix(taste_prefix)
+          end
+          path = contained_file_path(relative_file, directory, reference,
+                                     diagnostics,
                                      subject_prefix: "taste '#{taste}'")
           return nil if path.nil?
           return path if File.file?(path)
