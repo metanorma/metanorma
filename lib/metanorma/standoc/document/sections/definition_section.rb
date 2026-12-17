@@ -40,6 +40,9 @@ module Metanorma
         attribute :definition_lists,
                   Metanorma::Document::Components::Lists::DefinitionList,
                   collection: true
+        # A symbols list may be written as a key (heading plus list).
+        attribute :key, "Metanorma::Document::Components::AncillaryBlocks::KeyElement",
+                  collection: true
         attribute :examples,
                   Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
                   collection: true
@@ -59,6 +62,7 @@ module Metanorma
           map_element "ul",             to: :unordered_lists
           map_element "table",          to: :tables
           map_element "dl",             to: :definition_lists
+          map_element "key",            to: :key
           map_element "example",        to: :examples
           map_element "definitions",    to: :definitions
           map_element "fmt-title",      to: :fmt_title
