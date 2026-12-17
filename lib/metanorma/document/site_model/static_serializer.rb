@@ -108,6 +108,7 @@ module Metanorma
 
         def emitted_asset_paths
           paths = supplied_asset_files.map(&:path)
+          paths.concat(profile_asset_files.map(&:path))
           paths << SHARED_STYLESHEET
           paths
         end
@@ -200,13 +201,29 @@ module Metanorma
             supplied_asset_files.each do |file|
               files << file
             end
+            files.concat(profile_asset_files)
             files
           end
         end
 
+        def profile_asset_files
+          @profile_asset_files ||= (@model.profile_assets || []).map do |asset|
+            RenderHelpers.file(asset.path, asset.content, asset.media_type)
+          end
+        end
+
         def stylesheet_content
-          @stylesheet_content ||= [STYLESHEET, engine_stylesheet]
-            .compact.join("\n")
+          @stylesheet_content ||= [STYLESHEET, theme_stylesheet,
+                                   engine_stylesheet].compact.join("\n")
+        end
+
+        def theme_stylesheet
+          return nil if @model.theme_tokens.nil?
+
+          RenderHelpers.theme_stylesheet(
+            @model.theme_tokens,
+            accessibility: @model.site_profile&.accessibility,
+          )
         end
 
         def engine_stylesheet
@@ -281,7 +298,8 @@ module Metanorma
             render_head(route, primary, meta, title),
             "<body>",
             "  <a class=\"skip-link\" href=\"#main-content\">" \
-            "Skip to main content</a>",
+            "#{esc(profile_label(:skip_to_content, 'Skip to main content'))}" \
+            "</a>",
             render_header(meta),
             "<div class=\"site-layout\">",
             render_navigation(route),
@@ -312,6 +330,7 @@ module Metanorma
           lines.concat(meta_lines(route, primary, meta))
           lines << "  <link rel=\"stylesheet\" " \
                    "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">"
+          lines.concat(theme_link_lines(meta))
           lines.concat(structured_data_lines(route, primary, meta, title))
           lines << "</head>"
           lines.join("\n")
@@ -337,7 +356,78 @@ module Metanorma
                      "hreflang=\"#{esc(alternate.hreflang)}\" " \
                      "href=\"#{esc(alternate.href || alternate.path)}\">"
           end
+          lines.concat(social_meta_lines(meta))
           lines
+        end
+
+        def theme_link_lines(meta)
+          tokens = @model.theme_tokens
+          return [] if tokens.nil?
+
+          lines = []
+          font_url = tokens.font_url.to_s.strip
+          if font_url.match?(%r{\Ahttps?://}i)
+            lines << "  <link rel=\"stylesheet\" " \
+                     "href=\"#{esc(font_url)}\">"
+          end
+          unless tokens.stylesheet.to_s.empty?
+            href = meta.href_for(tokens.stylesheet)
+            lines << "  <link rel=\"stylesheet\" href=\"#{esc(href)}\">"
+          end
+          lines
+        end
+
+        def social_meta_lines(meta)
+          profile = @model.site_profile
+          return [] if profile.nil?
+
+          social = profile.metadata&.social
+          return [] if social.nil?
+
+          lines = []
+          unless social.open_graph_type.to_s.empty?
+            lines << meta_property("og:type", social.open_graph_type)
+          end
+          unless meta.title.to_s.empty?
+            lines << meta_property("og:title", meta.title)
+          end
+          unless meta.site_name.to_s.empty?
+            lines << meta_property("og:site_name", meta.site_name)
+          end
+          image = profile_asset_href(meta, social.image)
+          if image
+            lines << meta_property("og:image", image)
+            unless social.image_alt.to_s.empty?
+              lines << meta_property("og:image:alt", social.image_alt)
+            end
+          end
+          unless social.twitter_card.to_s.empty?
+            lines << "  <meta name=\"twitter:card\" " \
+                     "content=\"#{esc(social.twitter_card)}\">"
+          end
+          lines
+        end
+
+        def meta_property(property, content)
+          "  <meta property=\"#{esc(property)}\" " \
+            "content=\"#{esc(content)}\">"
+        end
+
+        def profile_asset_href(meta, reference)
+          text = reference.to_s.strip
+          return nil if text.empty?
+          return text if text.match?(%r{\Ahttps?://}i)
+
+          asset = (@model.profile_assets || []).find do |item|
+            item.source_ref == text
+          end
+          asset ? meta.href_for(asset.path) : nil
+        end
+
+        def profile_label(name, fallback)
+          labels = @model.site_profile&.labels
+          value = labels ? labels.public_send(name).to_s : ""
+          value.empty? ? fallback : value
         end
 
         def structured_data_lines(route, primary, meta, title)
@@ -386,12 +476,31 @@ module Metanorma
 
         def render_header(meta)
           start = meta.start_route || "/"
+          logo = header_logo(meta)
+          name = header_name(meta)
           [
             "  <header class=\"site-header\">",
             "    <a class=\"site-name\" href=\"#{esc(start)}\">" \
-            "#{esc(meta.site_name || meta.title)}</a>",
+            "#{logo}#{esc(name)}</a>",
             "  </header>",
           ].join("\n")
+        end
+
+        def header_name(meta)
+          brand = @model.site_profile&.brand
+          label = brand&.home_label.to_s
+          label = meta.site_name.to_s if label.empty?
+          label = meta.title.to_s if label.empty?
+          label
+        end
+
+        def header_logo(meta)
+          tokens = @model.theme_tokens
+          return "" if tokens.nil? || tokens.logo.to_s.empty?
+
+          path = meta.href_for(tokens.logo)
+          "<img class=\"site-logo\" src=\"#{esc(path)}\" " \
+            "alt=\"#{esc(tokens.logo_alt)}\">"
         end
 
         def render_footer(meta)
@@ -558,6 +667,7 @@ module Metanorma
             route: "/404.html", file_path: "404.html", title: "Not found",
           )
           meta = @model.metadata || Metadata.new
+          title = profile_label(:not_found, not_found.title)
           lines = [
             "<!DOCTYPE html>",
             "<html lang=\"#{esc(meta.language || 'en')}\" " \
@@ -566,14 +676,17 @@ module Metanorma
             "  <meta charset=\"utf-8\">",
             "  <meta name=\"viewport\" " \
             "content=\"width=device-width, initial-scale=1\">",
-            "  <title>#{esc(not_found.title)}</title>",
+            "  <title>#{esc(title)}</title>",
             "  <link rel=\"stylesheet\" " \
             "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">",
+          ]
+          lines.concat(theme_link_lines(meta))
+          lines.push(
             "</head>",
             "<body>",
             "  <main id=\"main-content\" class=\"not-found\" tabindex=\"-1\">",
-            "    <h1>#{esc(not_found.title)}</h1>",
-          ]
+            "    <h1>#{esc(title)}</h1>",
+          )
           if not_found.description.to_s != ""
             lines << "    <p>#{esc(not_found.description)}</p>"
           end

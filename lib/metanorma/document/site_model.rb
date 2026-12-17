@@ -28,6 +28,7 @@ module Metanorma
       autoload :AssetManifest, "metanorma/document/site_model/emitted_file"
       autoload :EmittedFile, "metanorma/document/site_model/emitted_file"
       autoload :EmitResult, "metanorma/document/site_model/emitted_file"
+      autoload :ProfileAsset, "metanorma/document/site_model/profile_asset"
       autoload :ModelWalker, "metanorma/document/site_model/model_walker"
       autoload :ContentLinkResolver,
                "metanorma/document/site_model/content_link_resolver"
@@ -65,6 +66,11 @@ module Metanorma
       attribute :assets, SiteBundle::AssetRef, collection: true,
                                                default: -> { [] }
       attribute :theme, SiteBundle::ThemeProfileRef
+      attribute :theme_tokens, SiteBundle::ThemeTokens
+      attribute :site_profile, Collection::SiteProfile
+      attribute :theme_profile, Collection::ThemeProfile
+      attribute :profile_assets, ProfileAsset, collection: true,
+                                               default: -> { [] }
       attribute :profiles, SiteBundle::ThemeProfileRef, collection: true,
                                                         default: -> { [] }
       attribute :sitemap, Sitemap
@@ -88,6 +94,10 @@ module Metanorma
         map "search", to: :search, render_nil: false
         map "assets", to: :assets, render_empty: true
         map "theme", to: :theme, render_nil: false
+        map "theme_tokens", to: :theme_tokens, render_nil: false
+        map "site_profile", to: :site_profile, render_nil: false
+        map "theme_profile", to: :theme_profile, render_nil: false
+        map "profile_assets", to: :profile_assets, render_empty: true
         map "profiles", to: :profiles, render_empty: true
         map "sitemap", to: :sitemap, render_nil: false
         map "robots", to: :robots, render_nil: false
