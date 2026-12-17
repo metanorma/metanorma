@@ -133,16 +133,16 @@ module Metanorma
 
       # The same few XPaths are rewritten millions of times in one build, so
       # keep each result. Bounded, because some XPaths embed ids.
-      NS_CACHE = {}
       NS_CACHE_LIMIT = 10_000
 
       def ns(xpath)
-        cached = NS_CACHE[xpath] and return cached.dup
+        cache = (@ns_cache ||= {})
+        cached = cache[xpath] and return cached.dup
 
-        NS_CACHE.clear if NS_CACHE.size >= NS_CACHE_LIMIT
+        cache.clear if cache.size >= NS_CACHE_LIMIT
         # return the local: another render thread may clear the cache
         result = rewrite_ns(xpath).freeze
-        NS_CACHE[xpath] = result
+        cache[xpath] = result
         result.dup
       end
 

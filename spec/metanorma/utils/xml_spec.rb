@@ -9,11 +9,10 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "namespaces an XPath the same way after its result is changed" do
-    Metanorma::Utils.ns("//sections/clause[title]")
-    cached = Metanorma::Utils.ns("//sections/clause[title]")
-    expect(cached).to eq "//xmlns:sections/xmlns:clause[xmlns:title]"
-    cached << "/changed"
-    expect(Metanorma::Utils.ns("//sections/clause[title]"))
+    described_class.ns("//sections/clause[title]") << "/changed"
+    described_class.ns("//sections/clause[title]") << "/changed"
+
+    expect(described_class.ns("//sections/clause[title]"))
       .to eq "//xmlns:sections/xmlns:clause[xmlns:title]"
   end
 
