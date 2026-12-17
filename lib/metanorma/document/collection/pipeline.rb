@@ -1,0 +1,801 @@
+# frozen_string_literal: true
+
+module Metanorma
+  module Document
+    module Collection
+      # End-to-end site pipeline: loads a static RenderingConfiguration and a
+      # collection Graph, resolves one or more site outputs by name or kind,
+      # validates the selected view/layout/profile/destination, builds the
+      # canonical SiteModel through SiteModel::Builder, and runs the matching
+      # serializer (site-spa or site-static). Every stage reports typed
+      # diagnostics; errors stop the run before any file is written.
+      class Pipeline
+        SUPPORTED_KINDS = %w[site-spa site-static].freeze
+        SCHEMA_VERSION = "1"
+
+        # One output's plan or build result in the machine-readable summary.
+        class OutputSummary < Lutaml::Model::Serializable
+          attribute :name, :string
+          attribute :kind, :string
+          attribute :view, :string
+          attribute :layout, :string
+          attribute :profile, :string
+          attribute :destination, :string
+          attribute :status, :string, default: "planned"
+          attribute :entry_count, :integer
+          attribute :route_count, :integer
+          attribute :file_count, :integer
+          attribute :routes, :string, collection: true, default: -> { [] }
+          attribute :files, :string, collection: true, default: -> { [] }
+          attribute :diagnostics, Diagnostic, collection: true,
+                                              default: -> { [] }
+
+          yaml do
+            map "name", to: :name
+            map "kind", to: :kind, render_nil: false
+            map "view", to: :view, render_nil: false
+            map "layout", to: :layout, render_nil: false
+            map "profile", to: :profile, render_nil: false
+            map "destination", to: :destination, render_nil: false
+            map "status", to: :status
+            map "entry_count", to: :entry_count, render_nil: false
+            map "route_count", to: :route_count, render_nil: false
+            map "file_count", to: :file_count, render_nil: false
+            map "routes", to: :routes, render_empty: true
+            map "files", to: :files, render_empty: true
+            map "diagnostics", to: :diagnostics, render_empty: true
+          end
+
+          json do
+            map "name", to: :name
+            map "kind", to: :kind, render_nil: false
+            map "view", to: :view, render_nil: false
+            map "layout", to: :layout, render_nil: false
+            map "profile", to: :profile, render_nil: false
+            map "destination", to: :destination, render_nil: false
+            map "status", to: :status
+            map "entry_count", to: :entry_count, render_nil: false
+            map "route_count", to: :route_count, render_nil: false
+            map "file_count", to: :file_count, render_nil: false
+            map "routes", to: :routes, render_empty: true
+            map "files", to: :files, render_empty: true
+            map "diagnostics", to: :diagnostics, render_empty: true
+          end
+
+          def errors
+            diagnostics.select(&:error?)
+          end
+
+          def error_codes
+            errors.map(&:code)
+          end
+
+          def valid?
+            diagnostics.none?(&:error?) && status.to_s != "failed"
+          end
+        end
+
+        # Machine-readable result summary of a plan or build run.
+        class Summary < Lutaml::Model::Serializable
+          attribute :schema_version, :string, default: SCHEMA_VERSION
+          attribute :valid, :boolean, default: false
+          attribute :collection, :string
+          attribute :edition, :string
+          attribute :outputs, OutputSummary, collection: true,
+                                             default: -> { [] }
+          attribute :diagnostics, Diagnostic, collection: true,
+                                              default: -> { [] }
+
+          yaml do
+            map "schema_version", to: :schema_version
+            map "valid", to: :valid
+            map "collection", to: :collection, render_nil: false
+            map "edition", to: :edition, render_nil: false
+            map "outputs", to: :outputs, render_empty: true
+            map "diagnostics", to: :diagnostics, render_empty: true
+          end
+
+          json do
+            map "schema_version", to: :schema_version
+            map "valid", to: :valid
+            map "collection", to: :collection, render_nil: false
+            map "edition", to: :edition, render_nil: false
+            map "outputs", to: :outputs, render_empty: true
+            map "diagnostics", to: :diagnostics, render_empty: true
+          end
+
+          def valid?
+            valid == true && diagnostics.none?(&:error?)
+          end
+
+          def errors
+            diagnostics.select(&:error?)
+          end
+
+          def warnings
+            diagnostics.select(&:warning?)
+          end
+
+          def error_codes
+            errors.map(&:code)
+          end
+
+          def output(name)
+            outputs.find { |item| item.name.to_s == name.to_s }
+          end
+        end
+
+        # Result of a build run: the summary plus the in-memory emit results
+        # and SiteModel per output.
+        class BuildResult
+          attr_reader :summary, :emit_results, :models
+
+          def initialize(summary:, emit_results: {}, models: {})
+            @summary = summary
+            @emit_results = emit_results
+            @models = models
+          end
+
+          def valid?
+            summary.valid?
+          end
+
+          def diagnostics
+            summary.diagnostics
+          end
+
+          def errors
+            summary.errors
+          end
+
+          def error_codes
+            summary.error_codes
+          end
+
+          def outputs
+            summary.outputs
+          end
+
+          def output(name)
+            summary.output(name)
+          end
+
+          def emit_result(name)
+            emit_results[name.to_s]
+          end
+
+          def model(name)
+            models[name.to_s]
+          end
+
+          def files
+            emit_results.values.flat_map(&:files)
+          end
+        end
+
+        attr_reader :configuration, :graph, :root
+
+        class << self
+          def load(config_path: nil, graph_path: nil, configuration: nil,
+                   graph: nil, root: nil, builder_options: {},
+                   serializer_options: {})
+            diagnostics = []
+            base_root = root
+            if base_root.nil? && config_path
+              base_root = File.dirname(File.expand_path(config_path))
+            end
+
+            config = configuration
+            if config.nil? && config_path
+              result = ConfigurationLoader.load_file(config_path)
+              diagnostics.concat(result.diagnostics)
+              config = result.configuration if result.valid?
+            end
+
+            graph_object = graph
+            if graph_object.nil? && graph_path
+              result = GraphLoader.load_file(graph_path)
+              diagnostics.concat(result.diagnostics)
+              graph_object = result.graph
+            end
+
+            if graph_object.nil? && config && graph_path.nil?
+              graph_object, mat_diags = materialize_graph(config, base_root)
+              diagnostics.concat(mat_diags)
+            end
+
+            new(
+              configuration: config,
+              graph: graph_object,
+              root: base_root,
+              diagnostics: diagnostics,
+              builder_options: builder_options,
+              serializer_options: serializer_options,
+            )
+          end
+
+          alias from_files load
+
+          def materialize_graph(config, root)
+            diagnostics = []
+            graphs = []
+            Array(config.sources).each do |source|
+              adapter_class = SourceAdapter.for(source.adapter)
+              if adapter_class.nil?
+                diagnostics << Diagnostic.new(
+                  code: "unknown_source_adapter",
+                  severity: "error",
+                  message: "Source '#{source.name}' uses unknown adapter " \
+                           "'#{source.adapter}'",
+                  subject: source.name.to_s,
+                  details: { "adapter" => source.adapter.to_s },
+                )
+                next
+              end
+              result = adapter_class.new(
+                root: source_root_path(source, root),
+                options: (source.options || {}).transform_keys(&:to_s),
+              ).materialize
+              diagnostics.concat(result.diagnostics)
+              graphs << result.graph if result.graph
+            end
+            [merge_graphs(graphs, diagnostics),
+             dedupe_diagnostics(diagnostics)]
+          end
+
+          def dedupe_diagnostics(diagnostics)
+            seen = {}
+            diagnostics.each_with_object([]) do |diagnostic, result|
+              key = [diagnostic.code.to_s, diagnostic.subject.to_s,
+                     diagnostic.message.to_s]
+              next if seen[key]
+
+              seen[key] = true
+              result << diagnostic
+            end
+          end
+
+          private
+
+          def source_root_path(source, root)
+            raw = source.root.to_s
+            raw = "." if raw.empty?
+            base = root.to_s.empty? ? "." : root.to_s
+            File.expand_path(raw, base)
+          end
+
+          def merge_graphs(graphs, diagnostics)
+            return nil if graphs.empty?
+
+            merged = graphs.first
+            graphs[1..].each do |other|
+              result = merged.merge(other)
+              diagnostics.concat(result.diagnostics)
+              merged = result.graph
+            end
+            merged
+          end
+        end
+
+        def initialize(configuration: nil, graph: nil, root: nil,
+                       diagnostics: [], builder_options: {},
+                       serializer_options: {})
+          @configuration = configuration
+          @graph = graph
+          @root = root
+          @load_diagnostics = diagnostics || []
+          @builder_options = (builder_options || {}).transform_keys(&:to_sym)
+          @serializer_options = (serializer_options || {}).transform_keys(&:to_sym)
+          @models_cache = {}
+        end
+
+        def validate
+          ValidationResult.new(diagnostics: global_diagnostics)
+        end
+
+        # Resolve outputs by name or kind. Without a selector, all declared
+        # outputs are returned.
+        def resolve_outputs(output: nil, name: nil, kind: nil)
+          targets, diagnostics, = resolve_targets(
+            output: output, name: name, kind: kind,
+          )
+          { outputs: targets, diagnostics: diagnostics }
+        end
+
+        # Resolve views, layouts, profiles, destinations and routes without
+        # writing artifacts. Returns a machine-readable Summary.
+        def plan(output: nil, name: nil, kind: nil)
+          evaluate(
+            mode: :plan, output: output, name: name, kind: kind,
+          ).summary
+        end
+
+        alias plan_all plan
+
+        # Build and emit one or more outputs. On any validation, model or
+        # emit error nothing is written. Returns a BuildResult whose summary
+        # is serializable as JSON/YAML.
+        def build(output: nil, name: nil, kind: nil, destination_root: nil,
+                  write: true)
+          evaluate(
+            mode: :build,
+            output: output,
+            name: name,
+            kind: kind,
+            destination_root: destination_root,
+            write: write,
+          )
+        end
+
+        alias build_all build
+
+        private
+
+        def evaluate(mode:, output: nil, name: nil, kind: nil,
+                     destination_root: nil, write: true)
+          diagnostics = global_diagnostics
+          targets, target_diagnostics, explicit = resolve_targets(
+            output: output, name: name, kind: kind,
+          )
+          diagnostics.concat(target_diagnostics)
+          diagnostics = self.class.dedupe_diagnostics(diagnostics)
+
+          emits = {}
+          models = {}
+
+          if diagnostics.any?(&:error?) || targets.empty?
+            summaries = targets.map do |output_config|
+              base_summary(output_config, status: "failed")
+            end
+            return finish_result(diagnostics, summaries, emits, models)
+          end
+
+          summaries = []
+          failed = false
+          targets.each do |output_config|
+            summary, model, emit = evaluate_target(
+              output_config, mode, explicit: explicit
+            )
+            summaries << summary
+            diagnostics.concat(summary.diagnostics)
+            if model
+              models[summary.name.to_s] = model
+            end
+            emits[summary.name.to_s] = emit if emit
+            failed ||= summary.error_codes.any? ||
+              summary.status.to_s == "failed"
+          end
+
+          diagnostics = self.class.dedupe_diagnostics(diagnostics)
+          valid = !failed && diagnostics.none?(&:error?)
+
+          if mode == :build && valid && write
+            write_failure = write_outputs(targets, emits, destination_root)
+            if write_failure
+              diagnostics << write_failure
+              diagnostics = self.class.dedupe_diagnostics(diagnostics)
+              valid = false
+            end
+          end
+
+          finalize_statuses(summaries, mode, valid, write)
+          finish_result(diagnostics, summaries, emits, models)
+        end
+
+        def finish_result(diagnostics, summaries, emits, models)
+          valid = diagnostics.none?(&:error?) &&
+            summaries.none? { |summary| summary.status.to_s == "failed" }
+          summary = Summary.new(
+            schema_version: SCHEMA_VERSION,
+            valid: valid,
+            collection: @configuration&.collection,
+            edition: @configuration&.edition,
+            outputs: summaries,
+            diagnostics: diagnostics,
+          )
+          BuildResult.new(
+            summary: summary,
+            emit_results: emits,
+            models: models,
+          )
+        end
+
+        def finalize_statuses(summaries, mode, valid, write)
+          summaries.each do |summary|
+            next if summary.status.to_s == "skipped"
+
+            summary.status = if !valid
+                               "failed"
+                             elsif mode == :build && write
+                               "emitted"
+                             else
+                               "planned"
+                             end
+          end
+        end
+
+        def global_diagnostics
+          list = @load_diagnostics.dup
+          if @configuration.nil?
+            unless list.any? { |item| config_load_codes.include?(item.code.to_s) }
+              list << diagnostic(
+                "missing_configuration",
+                "Pipeline has no rendering configuration",
+                "configuration",
+              )
+            end
+          else
+            list.concat(@configuration.validate.diagnostics)
+          end
+
+          if @graph.nil?
+            unless list.any? { |item| graph_load_codes.include?(item.code.to_s) }
+              list << diagnostic(
+                "missing_graph",
+                "Pipeline has no collection graph",
+                "graph",
+              )
+            end
+          else
+            list.concat(@graph.validate.diagnostics)
+          end
+          self.class.dedupe_diagnostics(list)
+        end
+
+        def config_load_codes
+          %w[configuration_not_found invalid_configuration
+             unsupported_config_format]
+        end
+
+        def graph_load_codes
+          %w[graph_not_found invalid_graph missing_graph_document]
+        end
+
+        def resolve_targets(output: nil, name: nil, kind: nil)
+          return [[], [], false] if @configuration.nil?
+
+          list = @configuration.outputs || []
+          reference = output.nil? ? name : output
+          if reference.nil? && kind.to_s.empty?
+            return [list, [], false]
+          end
+
+          diagnostics = []
+          selected = if reference.is_a?(OutputConfig)
+                       resolve_output_object(reference, kind, diagnostics)
+                     else
+                       resolve_reference(reference, kind, list, diagnostics)
+                     end
+          [[selected].compact, diagnostics, true]
+        end
+
+        def resolve_output_object(output_config, kind, diagnostics)
+          if !kind.to_s.empty? && output_config.kind.to_s != kind.to_s
+            diagnostics << output_kind_mismatch(
+              output_config.name, output_config.kind, kind
+            )
+            return nil
+          end
+          output_config
+        end
+
+        def resolve_reference(reference, kind, list, diagnostics)
+          reference = reference.to_s
+          if !reference.empty?
+            match = match_by_name(reference, kind, list, diagnostics)
+            return match unless match == :not_found
+
+            return match_by_kind(reference, kind, list, diagnostics)
+          end
+          return nil if kind.to_s.empty?
+
+          match_by_kind(kind.to_s, kind, list, diagnostics)
+        end
+
+        def match_by_name(reference, kind, list, diagnostics)
+          matches = list.select { |item| item.name.to_s == reference }
+          return :not_found if matches.empty?
+          return resolve_output_object(matches.first, kind, diagnostics) if
+            matches.length == 1
+
+          diagnostics << ambiguous_output_diagnostic(reference, matches)
+          nil
+        end
+
+        def match_by_kind(kind_value, expected_kind, list, diagnostics)
+          matches = list.select { |item| item.kind.to_s == kind_value }
+          if matches.empty?
+            diagnostics << diagnostic(
+              "unresolved_output",
+              "Output reference '#{kind_value}' is not declared in the " \
+              "configuration",
+              kind_value,
+              { "output" => kind_value },
+            )
+            return nil
+          end
+          if matches.length > 1
+            diagnostics << ambiguous_output_diagnostic(kind_value, matches)
+            return nil
+          end
+          if !expected_kind.to_s.empty? &&
+              matches.first.kind.to_s != expected_kind.to_s
+            diagnostics << output_kind_mismatch(
+              matches.first.name, matches.first.kind, expected_kind
+            )
+            return nil
+          end
+          matches.first
+        end
+
+        def ambiguous_output_diagnostic(reference, matches)
+          diagnostic(
+            "ambiguous_output",
+            "Output reference '#{reference}' matches multiple outputs: " \
+            "#{matches.map(&:name).join(', ')}",
+            reference.to_s,
+            {
+              "output" => reference.to_s,
+              "candidates" => matches.map { |item| item.name.to_s },
+            },
+          )
+        end
+
+        def output_kind_mismatch(name, actual, expected)
+          diagnostic(
+            "output_kind_mismatch",
+            "Output '#{name}' has kind '#{actual}', not '#{expected}'",
+            name.to_s,
+            {
+              "output" => name.to_s,
+              "kind" => actual.to_s,
+              "expected" => expected.to_s,
+            },
+          )
+        end
+
+        def evaluate_target(output_config, mode, explicit:)
+          kind = output_config.kind.to_s
+          unless SUPPORTED_KINDS.include?(kind)
+            return evaluate_unsupported_kind(output_config, kind, explicit)
+          end
+
+          view, layout, profile, diagnostics = target_context(output_config)
+          if diagnostics.any?(&:error?)
+            failed = base_summary(
+              output_config,
+              status: "failed",
+              diagnostics: diagnostics,
+            )
+            return [failed, nil, nil]
+          end
+
+          model = site_model_for(output_config, view, layout, profile)
+          summary = target_summary(output_config, model)
+          unless model.valid?
+            summary.status = "failed"
+            return [summary, model, nil]
+          end
+
+          return [plan_target(summary, model), model, nil] if mode == :plan
+
+          build_target(summary, model, emit_output(model, kind))
+        end
+
+        def target_context(output_config)
+          view = @configuration.view(output_config.view)
+          layout = @configuration.layout(output_config.layout)
+          profile = resolve_profile(output_config)
+          diagnostics = reference_diagnostics(
+            output_config, view, layout, profile
+          )
+          if output_config.destination.to_s.strip.empty?
+            diagnostics << diagnostic(
+              "missing_destination",
+              "Output '#{output_config.name}' has no destination",
+              output_config.name.to_s,
+              { "output" => output_config.name.to_s },
+            )
+          end
+          [view, layout, profile, diagnostics]
+        end
+
+        def target_summary(output_config, model)
+          summary = base_summary(
+            output_config,
+            status: "planned",
+            diagnostics: self.class.dedupe_diagnostics(
+              model.diagnostics || [],
+            ),
+          )
+          summary.entry_count = model.view_entries.length
+          summary.route_count = model.routes.length
+          summary.routes = model.routes.map(&:path)
+          summary
+        end
+
+        def plan_target(summary, model)
+          summary.files = model.routes.map(&:file_path).uniq
+          summary.file_count = summary.files.length
+          summary
+        end
+
+        def build_target(summary, model, emit)
+          summary.diagnostics = self.class.dedupe_diagnostics(
+            summary.diagnostics + (emit.diagnostics || []),
+          )
+          if emit.valid?
+            summary.files = emit.paths
+            summary.file_count = emit.files.length
+          else
+            summary.status = "failed"
+          end
+          [summary, model, emit]
+        end
+
+        def evaluate_unsupported_kind(output_config, kind, explicit)
+          severity = explicit ? "error" : "warning"
+          item = diagnostic(
+            "unsupported_output_kind",
+            "Output '#{output_config.name}' has kind '#{kind}' with no " \
+            "site serializer",
+            output_config.name.to_s,
+            {
+              "output" => output_config.name.to_s,
+              "kind" => kind,
+              "supported" => SUPPORTED_KINDS,
+            },
+            severity: severity,
+          )
+          summary = base_summary(
+            output_config,
+            status: explicit ? "failed" : "skipped",
+            diagnostics: [item],
+          )
+          [summary, nil, nil]
+        end
+
+        def resolve_profile(output_config)
+          return nil if output_config.profile.to_s.empty?
+
+          @configuration.profile(output_config.profile)
+        end
+
+        def reference_diagnostics(output_config, view, layout, profile)
+          diagnostics = []
+          if view.nil?
+            diagnostics << diagnostic(
+              "unresolved_view",
+              "Output '#{output_config.name}' references unknown view " \
+              "'#{output_config.view}'",
+              output_config.name.to_s,
+              { "view" => output_config.view.to_s },
+            )
+          end
+          if layout.nil?
+            diagnostics << diagnostic(
+              "unresolved_layout",
+              "Output '#{output_config.name}' references unknown layout " \
+              "'#{output_config.layout}'",
+              output_config.name.to_s,
+              { "layout" => output_config.layout.to_s },
+            )
+          end
+          if !output_config.profile.to_s.empty? && profile.nil?
+            diagnostics << diagnostic(
+              "unresolved_profile",
+              "Output '#{output_config.name}' references unknown profile " \
+              "'#{output_config.profile}'",
+              output_config.name.to_s,
+              { "profile" => output_config.profile.to_s },
+            )
+          end
+          diagnostics
+        end
+
+        def site_model_for(_output_config, view, layout, profile)
+          key = [view.name.to_s, layout.name.to_s, profile&.name.to_s]
+          @models_cache[key] ||= SiteModel.build(
+            graph: @graph,
+            view: view,
+            layout: layout,
+            site: @configuration.site,
+            profile: profile,
+            **@builder_options,
+          )
+        end
+
+        def emit_output(model, kind)
+          serializer_class_for(kind).new(
+            model, **serializer_kwargs(kind)
+          ).emit
+        end
+
+        def serializer_class_for(kind)
+          case kind
+          when "site-spa" then SiteModel::SpaSerializer
+          when "site-static" then SiteModel::StaticSerializer
+          end
+        end
+
+        def serializer_kwargs(kind)
+          allowed = if kind == "site-spa"
+                      %i[runtime_schema_version runtime_contract_version
+                         frontend_dist asset_files]
+                    else
+                      %i[runtime_schema_version runtime_contract_version
+                         asset_files]
+                    end
+          @serializer_options.select do |key, _|
+            allowed.include?(key.to_sym)
+          end
+        end
+
+        def write_outputs(targets, emits, destination_root)
+          targets.each do |output_config|
+            emit = emits[output_config.name.to_s]
+            next if emit.nil? || emit.files.empty?
+
+            SiteModel::FileWriter.write(
+              emit.files, destination_for(output_config, destination_root)
+            )
+          end
+          nil
+        rescue StandardError => e
+          diagnostic(
+            "write_error",
+            "Cannot write output files: #{e.class}: #{e.message}",
+            "outputs",
+            {
+              "error_class" => e.class.name,
+              "message" => e.message,
+            },
+          )
+        end
+
+        def destination_for(output_config, destination_root)
+          destination = output_config.destination.to_s
+          base = destination_root.nil? ? @root : destination_root
+          return destination if base.to_s.empty?
+          return destination if absolute_path?(destination)
+
+          File.expand_path(destination, base.to_s)
+        end
+
+        def absolute_path?(path)
+          path.start_with?("/") || path.match?(/\A[A-Za-z]:[\\\/]/)
+        end
+
+        def base_summary(output_config, status:, diagnostics: [])
+          OutputSummary.new(
+            name: output_config.name,
+            kind: output_config.kind,
+            view: output_config.view,
+            layout: output_config.layout,
+            profile: output_config.profile,
+            destination: output_config.destination,
+            status: status,
+            routes: [],
+            files: [],
+            diagnostics: diagnostics,
+          )
+        end
+
+        def diagnostic(code, message, subject, details = {},
+                       severity: "error")
+          Diagnostic.new(
+            code: code,
+            severity: severity,
+            message: message,
+            subject: subject.to_s,
+            details: details,
+          )
+        end
+      end
+
+      SitePipeline = Pipeline
+    end
+
+    SitePipeline = Collection::Pipeline
+  end
+end

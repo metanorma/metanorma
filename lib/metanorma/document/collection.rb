@@ -53,6 +53,17 @@ module Metanorma
                "metanorma/document/collection/extension_reference"
       autoload :ProfileReference,
                "metanorma/document/collection/profile_reference"
+      autoload :ConfigurationLoader,
+               "metanorma/document/collection/configuration_loader"
+      autoload :GraphLoader, "metanorma/document/collection/graph_loader"
+      autoload :GraphDocumentAdapter,
+               "metanorma/document/collection/graph_document_adapter"
+      autoload :DirectoryTreeAdapter,
+               "metanorma/document/collection/graph_document_adapter"
+      autoload :CollectionManifestAdapter,
+               "metanorma/document/collection/graph_document_adapter"
+      autoload :Pipeline, "metanorma/document/collection/pipeline"
+      autoload :SitePipeline, "metanorma/document/collection/pipeline"
     end
   end
 end
