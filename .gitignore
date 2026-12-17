@@ -24,6 +24,7 @@ output-*/
 # Frontend build artifacts (bundled into gem, not committed)
 frontend/node_modules/
 frontend/dist/
+frontend/dist-site/
 
 # Generated test artifacts
 spec/tmp/
