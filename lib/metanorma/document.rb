@@ -36,6 +36,7 @@ module Metanorma
     autoload :RenderingContract, "metanorma/document/rendering_contract"
     autoload :Root, "metanorma/document/root"
     autoload :SiteBundle, "metanorma/document/site_bundle"
+    autoload :SiteModel, "metanorma/document/site_model"
     # Shared NISO STS transformer engine (metanorma-document#165):
     # trunk + publisher profiles; the ISO/OIML flavors register
     # profiles and delegate here.
