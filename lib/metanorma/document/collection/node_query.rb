@@ -161,11 +161,12 @@ module Metanorma
           end
         end
 
-        def select(graph)
-          graph.nodes.filter_map do |node|
-            next unless matches?(node, graph)
+        def select(graph, scope: nil)
+          target = scope || graph
+          target.nodes.filter_map do |node|
+            next unless matches?(node, target)
 
-            Entry.for_node(graph, node)
+            Entry.for_node(target, node)
           end
         end
 

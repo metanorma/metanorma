@@ -23,6 +23,7 @@ module Metanorma
       autoload :ValidationResult,
                "metanorma/document/collection/validation_result"
       autoload :Graph, "metanorma/document/collection/graph"
+      autoload :GraphScope, "metanorma/document/collection/graph_scope"
       autoload :MergeResult, "metanorma/document/collection/merge_result"
       autoload :Entry, "metanorma/document/collection/entry"
       autoload :ContextNode, "metanorma/document/collection/entry"

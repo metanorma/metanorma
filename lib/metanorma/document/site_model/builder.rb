@@ -10,10 +10,18 @@ module Metanorma
         REFERENCE_LINK_TYPES = Collection::Relation::REFERENCE_TYPES
         LANGUAGE_FIELDS = %i[locale language].freeze
         DEFAULT_VARIANT_VALUES = %w[latest current].freeze
+        FALLBACK_SKIP_KEYS = %w[collections collection description summary
+                                abstract].freeze
 
         def initialize(graph:, view:, layout:, site: nil, profile: nil,
                        **options)
           @graph = graph
+          @scope = options[:graph_scope] ||
+            Collection::GraphScope.new(
+              graph,
+              collection: options[:collection],
+              edition: options[:edition],
+            )
           @view = view
           @layout = layout
           @site = site
@@ -28,6 +36,40 @@ module Metanorma
           @payload_roots = options[:payload_roots] || {}
           @content_renderer_class = options[:content_renderer_class]
           @content_theme = options[:content_theme]
+          @content_fallback = options[:content_fallback] == true
+          @link_routes = normalize_link_routes(options[:link_routes])
+        end
+
+        # Computes the route path for every entry of a view/layout pair
+        # without building a full SiteModel. The pipeline uses this to resolve
+        # links to nodes routed by sibling outputs in the same site.
+        def self.route_index(graph:, view:, layout:, site: nil, profile: nil,
+                             **)
+          new(
+            graph: graph, view: view, layout: layout, site: site,
+            profile: profile, **
+          ).route_index
+        end
+
+        def route_index
+          reset
+          policy = routing_policy
+          style = effective_style(policy)
+          base_path = normalize_base_path(@site&.base_path)
+          entries = @view.entries(@scope)
+          layout_result = @layout.envelopes(entries)
+          layout_result.envelopes.each_with_object({}) do |envelope, routes|
+            route_rel, = route_paths(envelope.path.to_s, style)
+            route_path = join_route(
+              base_path, route_rel, trailing_slash: policy.trailing_slash
+            )
+            envelope.entries.each do |entry|
+              id = entry.node&.id.to_s
+              next if id.empty?
+
+              routes[id] ||= route_path
+            end
+          end
         end
 
         def build
@@ -37,7 +79,7 @@ module Metanorma
           style = effective_style(policy)
           base_path = normalize_base_path(@site&.base_path)
 
-          entries = @view.entries(@graph)
+          entries = @view.entries(@scope)
           layout_result = @layout.envelopes(entries)
           append_diagnostics(layout_result.diagnostics)
           append_view_diagnostics
@@ -155,7 +197,7 @@ module Metanorma
           append_diagnostics(@view.validate_structure.diagnostics)
           return if @view.query.nil?
 
-          append_diagnostics(@view.query.validate(@graph).diagnostics)
+          append_diagnostics(@view.query.validate(@scope).diagnostics)
         end
 
         def append_graph_diagnostics
@@ -402,7 +444,9 @@ module Metanorma
             target_node = resolve_link_target(outgoing.target)
             target_id = target_node&.id || outgoing.target
             target_route = @route_by_node_id[target_id] ||
-              @route_by_node_id[outgoing.target.to_s]
+              @route_by_node_id[outgoing.target.to_s] ||
+              link_route_for(target_id) ||
+              link_route_for(outgoing.target)
             report_unresolved_link(entry, collection_entry, outgoing,
                                    target_node, target_route)
             Link.new(
@@ -416,10 +460,10 @@ module Metanorma
         end
 
         def resolve_link_target(reference)
-          target = @graph.resolve(reference)
+          target = @scope.resolve(reference)
           return target if target
 
-          candidates = @graph.resolve_all(reference)
+          candidates = @scope.resolve_all(reference)
           candidates.find { |node| @route_by_node_id.key?(node.id.to_s) } ||
             candidates.first
         end
@@ -476,10 +520,126 @@ module Metanorma
             if resolution
               resolutions[entry.id] = resolution
             elsif node&.payload&.ref.to_s != ""
-              report_unresolved_payload(entry, node)
+              if @content_fallback
+                resolutions[entry.id] = fallback_resolution(node)
+              else
+                report_unresolved_payload(entry, node)
+              end
             end
           end
           resolutions
+        end
+
+        def normalize_link_routes(link_routes)
+          return {} unless link_routes.is_a?(Hash)
+
+          link_routes.each_with_object({}) do |(key, route), map|
+            id = key.to_s
+            value = route.to_s
+            next if id.empty? || value.empty?
+
+            map[id] ||= value
+          end
+        end
+
+        def link_route_for(reference)
+          id = reference.to_s
+          id.empty? ? nil : @link_routes[id]
+        end
+
+        def fallback_resolution(node)
+          ref = node.payload&.ref.to_s
+          PayloadCatalog::Resolution.new(
+            content: fallback_content(node),
+            source_ref: ref,
+            family: node.payload&.family.to_s,
+          )
+        end
+
+        def fallback_content(node)
+          Content.new(
+            media_type: "text/html",
+            html: fallback_content_html(node),
+            text: fallback_content_text(node),
+            source_ref: node.payload&.ref.to_s,
+          )
+        end
+
+        def fallback_content_text(node)
+          description = metadata_description(node)
+          return node.title.to_s if description.nil? || description.empty?
+
+          "#{node.title}: #{description}"
+        end
+
+        def fallback_content_html(node)
+          escape = RenderHelpers.method(:escape)
+          lines = []
+          kind = node.kind.to_s
+          lines << %(<section class="entry-summary" data-entry-kind="#{escape.call(kind)}">)
+          title = node.title.to_s
+          lines << "<h1>#{escape.call(title)}</h1>" unless title.empty?
+          description = metadata_description(node)
+          if description
+            lines << "<p>#{escape.call(description)}</p>"
+          end
+          rows = fallback_metadata_rows(node)
+          unless rows.empty?
+            lines << '<dl class="entry-metadata">'
+            rows.each do |key, value|
+              lines << "  <dt>#{escape.call(key)}</dt>"
+              lines << "  <dd>#{escape.call(value)}</dd>"
+            end
+            lines << "</dl>"
+          end
+          lines << "</section>"
+          lines.join("\n")
+        end
+
+        def metadata_description(node)
+          %w[description summary abstract].each do |key|
+            value = node.metadata_value(key)
+            next if value.nil? || value.to_s.empty?
+
+            return value.to_s
+          end
+          nil
+        end
+
+        def fallback_metadata_rows(node)
+          metadata = node.metadata
+          return [] unless metadata.is_a?(Hash)
+
+          metadata.keys.map(&:to_s).uniq.sort.filter_map do |key|
+            next if FALLBACK_SKIP_KEYS.include?(key)
+
+            value = metadata.key?(key) ? metadata[key] : metadata[key.to_sym]
+            text = metadata_display_value(value)
+            next if text.empty?
+
+            [key, text]
+          end
+        end
+
+        def metadata_display_value(value)
+          case value
+          when nil then ""
+          when Hash
+            value.keys.map(&:to_s).sort.filter_map do |key|
+              entry = value.key?(key) ? value[key] : value[key.to_sym]
+              text = metadata_display_value(entry)
+              next if text.empty?
+
+              "#{key}: #{text}"
+            end.join("; ")
+          when Array
+            value.filter_map do |item|
+              text = metadata_display_value(item)
+              text.empty? ? nil : text
+            end.join(", ")
+          else
+            value.to_s
+          end
         end
 
         def report_unresolved_payload(entry, node)
