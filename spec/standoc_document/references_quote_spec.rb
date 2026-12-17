@@ -5,7 +5,7 @@ require "metanorma/standoc/document"
 
 # An IEEE amendment quotes the reference entries it changes inside the
 # references section; unmapped, they never reached the renderers.
-RSpec.describe "StandardReferencesSection quote (legacy location)" do
+RSpec.describe "StandardReferencesSection quote (legacy location)" do # rubocop:disable RSpec/DescribeClass
   let(:xml) do
     <<~XML
       <references normative="true"><p>Change the following reference:</p>

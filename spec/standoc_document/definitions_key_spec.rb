@@ -4,7 +4,7 @@ require "spec_helper"
 require "metanorma/standoc/document"
 
 # A definitions clause written with a key lost its whole list of symbols.
-RSpec.describe "DefinitionSection key (legacy location)" do
+RSpec.describe "DefinitionSection key (legacy location)" do # rubocop:disable RSpec/DescribeClass
   let(:section) do
     Metanorma::Standoc::Document::Sections::DefinitionSection.from_xml(<<~XML)
       <definitions><title>Abbreviations</title>
