@@ -37,6 +37,7 @@ RSpec.describe Metanorma::Parity::HtmlContent do
   let(:removed_content) do
     {
       headings: [["1 Scope"], []],
+      toc: [["1 Scope"], []],
       paragraphs: [["See Figure 1."], []],
       tables: [[[["Data"]]], []],
       figures: [[["", ["Flow"]]], []],
@@ -73,7 +74,6 @@ RSpec.describe Metanorma::Parity::HtmlContent do
     let(:replacement) do
       <<~HTML
         <h2 class="toc-heading">Contents</h2>
-        <nav class="toc-nav"><a href="#clause">1 Scope</a></nav>
         <div id="contents"><h1>Contents</h1></div>
         <p class="doc-title">Title</p><div><p>Title</p></div>
       HTML
@@ -211,6 +211,69 @@ RSpec.describe Metanorma::Parity::HtmlContent do
     it "detects a dangling footnote reference" do
       changed = new_notes.sub('href="#footnote-1"', 'href="#missing"')
       expect(comparer.differences(old_notes, changed).keys).to eq([:footnotes])
+    end
+  end
+
+  context "with a browser-populated legacy TOC" do
+    let(:reference) do
+      <<~HTML
+        <script>function toclevel() { return "h1:not(.noTOC),h2"; }</script>
+        <main>
+          <div class="TOC" id="contents"><h1>Contents</h1></div>
+          <h1 id="scope">1 Scope</h1><p>Minimal</p>
+          <h2 id="details">1.1 Details</h2>
+          <h3>Deep heading</h3><h1 class="noTOC">Excluded</h1>
+        </main>
+      HTML
+    end
+
+    let(:candidate) do
+      <<~HTML
+        <div class="title-section"><p>Published XXX</p></div>
+        <nav class="toc-nav">
+          <a href="#contents">Contents</a>
+          <a href="#scope">1 Scope</a><a href="#details">1.1 Details</a>
+        </nav>
+        <main>
+          <div id="contents"><h1>Contents</h1></div>
+          <p class="doc-title">Minimal</p>
+          <h2 id="scope">1 Scope</h2><p>Minimal</p>
+          <h3 id="details">1.1 Details</h3>
+          <h4>Deep heading</h4><h2>Excluded</h2>
+        </main>
+      HTML
+    end
+
+    it "normalizes layout and uses the legacy TOC depth and exclusions" do
+      expect(comparer.differences(reference, candidate)).to be_empty
+    end
+
+    it "still reports a dropped static TOC entry" do
+      missing = candidate.sub('<a href="#details">1.1 Details</a>', "")
+      expect(comparer.differences(reference, missing)).to eq(
+        toc: [["1 Scope", "1.1 Details"], ["1 Scope"]],
+      )
+    end
+
+    it "leaves the document engine's list of tables to captions" do
+      tables = '<ul><li class="toc-list-item toc-tables">' \
+               '<a href="#t" class="toc-link">Table 1</a></li></ul>'
+      listed = candidate.sub("</nav>", "#{tables}</nav>")
+      expect(comparer.differences(reference, listed)).to be_empty
+    end
+
+    it "does not reconstruct an empty server-rendered TOC" do
+      empty_toc = reference.sub("<main>", '<nav id="toc"><ul></ul></nav><main>')
+      expect(comparer.differences(empty_toc, candidate)).to eq(
+        toc: [[], ["1 Scope", "1.1 Details"]],
+      )
+    end
+
+    it "still reports a dropped body paragraph matching the document title" do
+      missing = candidate.sub("<p>Minimal</p>", "")
+      expect(comparer.differences(reference, missing)).to eq(
+        paragraphs: [["Minimal"], []],
+      )
     end
   end
 

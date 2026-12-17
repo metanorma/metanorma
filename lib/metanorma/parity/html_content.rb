@@ -18,6 +18,11 @@ module Metanorma
       FOOTNOTES = ".footnote, .TableFootnote, [role='doc-footnote']"
       FOOTNOTE_REFS = "a.FootnoteRef, a.TableFootnoteRef, a.footnote-ref, " \
                       "a.fn-link, a[role='doc-noteref']"
+      # Generated layout. The footnote popup repeats the note text inside
+      # its paragraph.
+      FURNITURE = "style, script, .skip-nav, .doc-header, .doc-footer, " \
+                  ".title-section, .doc-title, .zzSTDTitle1, .toc-heading, " \
+                  ".footnotes-title, .footnote-backref, .fn-popup"
       # Link destinations identified by kind and document-order number.
       NUMBERED = { "figure" => "figure, div.figure", "table" => "table" }.freeze
 
@@ -35,9 +40,7 @@ module Metanorma
       end
 
       def differences(reference, candidate)
-        old, new = clean_bodies(reference, candidate).map do |body|
-          content(body)
-        end
+        old, new = contents(reference, candidate)
         old.each_with_object({}) do |(category, entries), diff|
           next if entries == new[category]
 
@@ -47,13 +50,13 @@ module Metanorma
 
       private
 
-      def clean_bodies(*html)
-        bodies = html.map { |source| Nokogiri::HTML5(source).at_css("body") }
-        # The presentation TOC clause keeps its ID in both engines, but the
-        # document engine does not mark its in-body heading as a TOC.
-        toc_ids = bodies.flat_map { |body| body.css(TOC) }
-          .filter_map { |node| node["id"] }
-        bodies.map { |body| clean_body(body, toc_ids) }
+      def contents(reference, candidate)
+        reference = Nokogiri::HTML5(reference)
+        candidate = Nokogiri::HTML5(candidate)
+        # The document engine does not mark the authored TOC clause as .TOC.
+        # Its stable presentation-XML id identifies the same layout heading.
+        toc_ids = reference.css(".TOC[id]").map { |node| node["id"] }
+        [content(reference, toc_ids), content(candidate, toc_ids)]
       end
 
       def render(engine, path, xml, dir)
@@ -65,28 +68,43 @@ module Metanorma
         File.read(output, encoding: "UTF-8")
       end
 
-      def clean_body(body, toc_ids)
-        remove_toc(body, toc_ids)
+      def clean_body(html, toc_ids)
+        body = html.at_css("body")
+        remove_toc_heading(body, toc_ids)
         # The sections wrapper repeats the generated document title in an
         # unlabelled paragraph. Authored paragraphs carry their own IDs.
         body.css(".doc-title + div > p:first-child:not([id])").remove
-        body.css("style, script, .skip-nav, .doc-header, .doc-footer, " \
-                 ".toc-heading, .title-section, .doc-title, .zzSTDTitle1, " \
-                 ".footnotes-title, .footnote-backref, .fn-popup").remove
+        body.css(FURNITURE).remove
         body.css("br").each { |br| br.replace(" ") }
         body
       end
 
-      def remove_toc(body, toc_ids)
+      def remove_toc_heading(body, toc_ids)
         body.css("[id]").each do |node|
           node.remove if toc_ids.include?(node["id"])
         end
-        body.css(TOC).remove
+        body.css(TOC).css("a[href]").each do |link|
+          link.remove if toc_ids.include?(link["href"].delete_prefix("#"))
+        end
+      end
+
+      # Read the legacy browser TOC's selector without executing JavaScript.
+      def browser_toc_selector(html)
+        return if html.css(TOC).any? { |toc| toc.at_css("ul, ol") }
+
+        html.css("script").map(&:text).join("\n")
+          .match(/function toclevel\(\)\s*\{\s*return "([^"]+)"/)&.[](1)
+      end
+
+      def content(html, toc_ids)
+        selector = browser_toc_selector(html)
+        body = clean_body(html, toc_ids)
+        { toc: toc_entries(body, selector) }.merge(body_content(body))
       end
 
       # Extract captions before their containers so a lost caption is
       # reported once, even when the legacy engine used a paragraph.
-      def content(body)
+      def body_content(body)
         targets = index_targets(body)
         clean_footnotes(body, targets)
         captions = extract(body, CAPTIONS)
@@ -97,6 +115,22 @@ module Metanorma
           tables: tables(body),
           figures: figures(body),
           paragraphs: extract(body, "p") }
+      end
+
+      def toc_entries(body, selector)
+        entries = static_toc_entries(body)
+        return entries unless entries.empty? && selector
+
+        body.css("main").flat_map { |main| main.css(selector) }
+          .uniq.map { |heading| text(heading) }.reject(&:empty?)
+      end
+
+      # The document engine's TOC also lists tables and figures; their
+      # captions are compared under captions, so keep only heading entries.
+      def static_toc_entries(body)
+        body.css(TOC).remove.css("a").reject do |link|
+          link.matches?(".anchor, .header, .toc-list-item a")
+        end.map { |link| text(link) }.reject(&:empty?)
       end
 
       def index_targets(body)
