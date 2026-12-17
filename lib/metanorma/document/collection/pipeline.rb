@@ -215,6 +215,7 @@ module Metanorma
               configuration: config,
               graph: graph_object,
               root: base_root,
+              config_root: config_root,
               diagnostics: diagnostics,
               builder_options: builder_options,
               serializer_options: serializer_options,
@@ -398,11 +399,12 @@ module Metanorma
         end
 
         def initialize(configuration: nil, graph: nil, root: nil,
-                       diagnostics: [], builder_options: {},
-                       serializer_options: {})
+                       config_root: nil, diagnostics: [],
+                       builder_options: {}, serializer_options: {})
           @configuration = configuration
           @graph = graph
           @root = root
+          @config_root = config_root
           @load_diagnostics = diagnostics || []
           @builder_options = (builder_options || {}).transform_keys(&:to_sym)
           @serializer_options = (serializer_options || {}).transform_keys(&:to_sym)
@@ -410,7 +412,11 @@ module Metanorma
         end
 
         def validate
-          ValidationResult.new(diagnostics: global_diagnostics)
+          diagnostics = global_diagnostics
+          diagnostics.concat(profile_validation_diagnostics)
+          ValidationResult.new(
+            diagnostics: self.class.dedupe_diagnostics(diagnostics),
+          )
         end
 
         # Resolve outputs by name or kind. Without a selector, all declared
@@ -680,7 +686,8 @@ module Metanorma
             return evaluate_unsupported_kind(output_config, kind, explicit)
           end
 
-          view, layout, profile, diagnostics = target_context(output_config)
+          view, layout, profile, resolution, diagnostics =
+            target_context(output_config)
           if diagnostics.any?(&:error?)
             failed = base_summary(
               output_config,
@@ -690,8 +697,16 @@ module Metanorma
             return [failed, nil, nil]
           end
 
-          model = site_model_for(output_config, view, layout, profile)
+          model = site_model_for(
+            output_config, view, layout, profile, resolution
+          )
           summary = target_summary(output_config, model)
+          warnings = diagnostics.reject(&:error?)
+          unless warnings.empty?
+            summary.diagnostics = self.class.dedupe_diagnostics(
+              summary.diagnostics + warnings,
+            )
+          end
           unless model.valid?
             summary.status = "failed"
             return [summary, model, nil]
@@ -706,9 +721,11 @@ module Metanorma
           view = @configuration.view(output_config.view)
           layout = @configuration.layout(output_config.layout)
           profile = resolve_profile(output_config)
+          resolution = resolve_profile_data(profile)
           diagnostics = reference_diagnostics(
             output_config, view, layout, profile
           )
+          diagnostics.concat(resolution.diagnostics) if resolution
           if output_config.destination.to_s.strip.empty?
             diagnostics << diagnostic(
               "missing_destination",
@@ -717,7 +734,7 @@ module Metanorma
               { "output" => output_config.name.to_s },
             )
           end
-          [view, layout, profile, diagnostics]
+          [view, layout, profile, resolution, diagnostics]
         end
 
         def target_summary(output_config, model)
@@ -781,6 +798,30 @@ module Metanorma
           @configuration.profile(output_config.profile)
         end
 
+        def resolve_profile_data(profile)
+          return nil if profile.nil?
+
+          @profile_resolutions ||= {}
+          key = [profile.name.to_s, profile.kind.to_s, profile.source.to_s]
+          @profile_resolutions[key] ||= profile_resolver.resolve(profile)
+        end
+
+        def profile_resolver
+          @profile_resolver ||= ProfileResolver.new(
+            configuration: @configuration,
+            root: @root,
+            config_root: @config_root,
+          )
+        end
+
+        def profile_validation_diagnostics
+          return [] if @configuration.nil?
+
+          @configuration.profiles.flat_map do |profile|
+            profile_resolver.resolve(profile).diagnostics
+          end
+        end
+
         def reference_diagnostics(output_config, view, layout, profile)
           diagnostics = []
           if view.nil?
@@ -813,16 +854,19 @@ module Metanorma
           diagnostics
         end
 
-        def site_model_for(output_config, view, layout, profile)
+        def site_model_for(output_config, view, layout, profile, resolution)
           kind = output_config.kind.to_s
-          link_routes = link_routes_for(kind, layout)
+          link_routes = link_routes_for(kind, layout, resolution)
           key = [view.name.to_s, layout.name.to_s, profile&.name.to_s,
-                 link_routes]
+                 resolution&.checksum.to_s, link_routes]
           options = {
             collection: @configuration.collection,
             edition: @configuration.edition,
             content_fallback: true,
             link_routes: link_routes,
+            site_profile: resolution&.site_profile,
+            theme_profile: resolution&.theme_profile,
+            profile_assets: resolution&.assets || [],
           }.merge(@builder_options)
           @models_cache[key] ||= SiteModel.build(
             graph: @graph,
@@ -837,9 +881,9 @@ module Metanorma
         # Routes from sibling outputs of the same serialization kind and
         # layout let a view link to nodes routed by another output in the
         # same site (for example document entries linking to schema pages).
-        def link_routes_for(kind, layout)
+        def link_routes_for(kind, layout, resolution = nil)
           @link_routes_cache ||= {}
-          key = [kind, layout.name.to_s]
+          key = [kind, layout.name.to_s, resolution&.checksum.to_s]
           @link_routes_cache[key] ||= build_link_routes(kind, layout)
         end
 
@@ -852,16 +896,18 @@ module Metanorma
             view = @configuration.view(config.view)
             next if view.nil?
 
-            route_index_for(view, layout).each do |id, route|
+            resolution = resolve_profile_data(resolve_profile(config))
+            route_index_for(view, layout, resolution).each do |id, route|
               routes[id] ||= route
             end
           end
           routes
         end
 
-        def route_index_for(view, layout)
+        def route_index_for(view, layout, resolution = nil)
           @route_index_cache ||= {}
-          key = [view.name.to_s, layout.name.to_s]
+          key = [view.name.to_s, layout.name.to_s,
+                 resolution&.checksum.to_s]
           @route_index_cache[key] ||= SiteModel::Builder.route_index(
             graph: @graph,
             view: view,
@@ -869,6 +915,8 @@ module Metanorma
             site: @configuration.site,
             collection: @configuration.collection,
             edition: @configuration.edition,
+            site_profile: resolution&.site_profile,
+            theme_profile: resolution&.theme_profile,
           )
         end
 

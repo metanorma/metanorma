@@ -30,6 +30,9 @@ module Metanorma
           @option_assets = options[:assets] || []
           @option_theme = options[:theme]
           @option_profiles = options[:profiles] || []
+          @site_profile = options[:site_profile]
+          @theme_profile = options[:theme_profile]
+          @option_profile_assets = options[:profile_assets] || []
           @payloads = options[:payloads] || {}
           @payload_documents = options[:payload_documents] ||
             options[:documents] || {}
@@ -95,6 +98,8 @@ module Metanorma
           report_orphans(entries)
 
           theme_ref, profile_refs = build_profiles
+          profile_assets = build_profile_assets
+          theme_tokens = build_theme_tokens(profile_assets)
 
           SiteModel.new(
             schema_version: SCHEMA_VERSION,
@@ -108,8 +113,12 @@ module Metanorma
             variants: build_variants,
             redirects: redirects,
             search: build_search,
-            assets: normalize_assets,
+            assets: normalize_assets(profile_asset_refs(profile_assets)),
             theme: theme_ref,
+            theme_tokens: theme_tokens,
+            site_profile: @site_profile,
+            theme_profile: @theme_profile,
+            profile_assets: profile_assets,
             profiles: profile_refs,
             sitemap: build_sitemap(meta),
             robots: build_robots(meta, base_path),
@@ -166,7 +175,29 @@ module Metanorma
         # -- input validation --------------------------------------------
 
         def routing_policy
-          @site&.routing_policy || Collection::RoutingPolicy.new
+          @site&.routing_policy || profile_routing_policy ||
+            Collection::RoutingPolicy.new
+        end
+
+        def profile_routing_policy
+          defaults = @site_profile&.route_defaults
+          return nil if defaults.nil?
+
+          style = profile_html_extension_style(defaults.html_extension)
+          trailing = defaults.trailing_slash
+          return nil if style.nil? && trailing.nil?
+
+          Collection::RoutingPolicy.new(
+            html_extension_style: style || "default",
+            trailing_slash: trailing.nil? ? false : trailing,
+          )
+        end
+
+        def profile_html_extension_style(value)
+          text = value.to_s.strip
+          return nil if text.empty?
+
+          text == "html" ? "default" : text
         end
 
         def validate_policy(policy)
@@ -843,34 +874,65 @@ module Metanorma
         # -- metadata ------------------------------------------------------
 
         def build_metadata(base_path, policy, entries)
+          title = metadata_title
           site_meta = @site&.metadata || {}
-          title = option_metadata(:title) ||
-            metadata_value(site_meta, :title) || @view.name.to_s
-          title = "Site" if title.empty?
-          description = option_metadata(:description) ||
-            metadata_value(site_meta, :description)
-          site_name = option_metadata(:site_name) ||
-            metadata_value(site_meta, :site_name) || title
-          language = option_metadata(:language) ||
-            metadata_value(site_meta, :language) ||
-            default_language(entries)
-          direction = option_metadata(:direction) ||
-            metadata_value(site_meta, :direction) || "ltr"
-          base_url = option_metadata(:base_url) || @site&.base_url
-          keywords = Array(option_metadata(:keywords) ||
-            metadata_value(site_meta, :keywords)).map(&:to_s)
           Metadata.new(
             title: title,
-            description: description,
-            site_name: site_name,
-            language: language,
-            direction: direction,
-            base_url: base_url,
+            description: metadata_description_for(site_meta),
+            site_name: metadata_site_name(site_meta, title),
+            language: metadata_language(site_meta, entries),
+            direction: metadata_direction(site_meta),
+            base_url: option_metadata(:base_url) || @site&.base_url,
             base_path: base_path.empty? ? nil : base_path,
             start_route: resolve_start_route(base_path, policy),
-            keywords: keywords,
+            keywords: metadata_keywords(site_meta),
             edit_url: @site&.edit_url,
           )
+        end
+
+        def metadata_title
+          title = option_metadata(:title) ||
+            metadata_value(site_meta_hash, :title) ||
+            @site_profile&.title || @view.name.to_s
+          title.to_s.empty? ? "Site" : title
+        end
+
+        def site_meta_hash
+          @site&.metadata || {}
+        end
+
+        def metadata_description_for(site_meta)
+          option_metadata(:description) ||
+            metadata_value(site_meta, :description) ||
+            @site_profile&.description
+        end
+
+        def metadata_site_name(site_meta, title)
+          option_metadata(:site_name) ||
+            metadata_value(site_meta, :site_name) ||
+            profile_metadata_value(:site_name) || title
+        end
+
+        def metadata_language(site_meta, entries)
+          option_metadata(:language) ||
+            metadata_value(site_meta, :language) ||
+            @site_profile&.language ||
+            profile_metadata_value(:locale) ||
+            default_language(entries)
+        end
+
+        def metadata_direction(site_meta)
+          option_metadata(:direction) ||
+            metadata_value(site_meta, :direction) ||
+            @site_profile&.direction || "ltr"
+        end
+
+        def metadata_keywords(site_meta)
+          Array(
+            option_metadata(:keywords) ||
+            metadata_value(site_meta, :keywords) ||
+            profile_metadata_value(:keywords),
+          ).map(&:to_s)
         end
 
         def option_metadata(key)
@@ -881,6 +943,13 @@ module Metanorma
           return nil unless hash.respond_to?(:[])
 
           hash[key.to_s] || hash[key.to_sym]
+        end
+
+        def profile_metadata_value(key)
+          metadata = @site_profile&.metadata
+          return nil if metadata.nil? || !metadata.respond_to?(key)
+
+          metadata.public_send(key)
         end
 
         def default_language(entries)
@@ -895,9 +964,12 @@ module Metanorma
         end
 
         def resolve_start_route(base_path, policy)
-          raw = @site&.start_route.to_s
+          configured = @site&.start_route.to_s.strip
+          profile_default = @site_profile&.route_defaults&.start_route
+            .to_s.strip
+          raw = configured.empty? ? profile_default : configured
           root = join_route(base_path, "")
-          return default_start_route(base_path, root) if raw.strip.empty?
+          return default_start_route(base_path, root) if raw.empty?
 
           candidates = start_route_candidates(raw, base_path, policy)
           found = candidates.find do |candidate|
@@ -905,13 +977,28 @@ module Metanorma
           end
           return found if found
 
-          add_diagnostic(
-            "unresolved_start_route",
-            "Start route '#{raw}' is not among the site routes",
-            raw,
-            { "start_route" => raw, "candidates" => candidates },
-          )
+          start_route_diagnostic(raw, configured, candidates)
           default_start_route(base_path, root)
+        end
+
+        def start_route_diagnostic(raw, configured, candidates)
+          if configured.empty?
+            add_diagnostic(
+              "unresolved_profile_start_route",
+              "Profile start route '#{raw}' is not among the site routes; " \
+              "using the derived start route",
+              raw,
+              { "start_route" => raw, "candidates" => candidates },
+              severity: "warning",
+            )
+          else
+            add_diagnostic(
+              "unresolved_start_route",
+              "Start route '#{raw}' is not among the site routes",
+              raw,
+              { "start_route" => raw, "candidates" => candidates },
+            )
+          end
         end
 
         def default_start_route(base_path, root)
@@ -1308,8 +1395,38 @@ module Metanorma
                           ref.kind.to_s == "theme"
                         end
                       end
+          theme_ref ||= resolved_theme_ref
+          if @site_profile && refs.none? { |ref| ref.kind.to_s == "site" }
+            refs << site_profile_ref
+          end
           profiles = refs.reject { |ref| ref.equal?(theme_ref) }
           [theme_ref, profiles]
+        end
+
+        def resolved_theme_ref
+          settings = @site_profile&.theme
+          return nil if settings.nil? && @theme_profile.nil?
+
+          name = settings&.name.to_s
+          name = @site_profile&.id.to_s if name.empty?
+          name = @theme_profile&.extends.to_s if name.empty?
+          SiteBundle::ThemeProfileRef.new(
+            kind: "theme",
+            name: name,
+            version: @site_profile&.schema_version&.to_s,
+            checksum: @theme_profile&.checksum || @site_profile&.checksum,
+          )
+        end
+
+        def site_profile_ref
+          name = @site_profile.id.to_s
+          name = @profile&.name.to_s if name.empty?
+          SiteBundle::ThemeProfileRef.new(
+            kind: "site",
+            name: name,
+            version: @site_profile.schema_version&.to_s,
+            checksum: @site_profile.checksum,
+          )
         end
 
         def convert_profile(profile)
@@ -1337,10 +1454,191 @@ module Metanorma
           )
         end
 
-        def normalize_assets
+        def build_profile_assets
+          seen = {}
+          Array(@option_profile_assets).filter_map do |asset|
+            build_profile_asset(asset, seen)
+          end
+        end
+
+        def build_profile_asset(asset, seen)
+          unless asset.respond_to?(:reference)
+            add_diagnostic(
+              "invalid_profile_asset",
+              "Profile asset must be a Collection::ProfileAsset",
+              asset.to_s,
+            )
+            return nil
+          end
+          reference = asset.reference.to_s.delete_prefix("./")
+          output_path = "assets/profile/#{reference}"
+          unless FileWriter.safe?(output_path)
+            add_diagnostic(
+              "invalid_profile_asset_path",
+              "Profile asset path '#{reference}' is not a safe relative path",
+              reference,
+              { "path" => reference },
+            )
+            return nil
+          end
+          return nil if seen[output_path]
+
+          seen[output_path] = true
+          content = asset.content.to_s
+          media_type = asset.media_type.to_s
+          if media_type.empty?
+            media_type = RenderHelpers.media_type_for(output_path)
+          end
+          ProfileAsset.new(
+            path: output_path,
+            source_ref: reference,
+            role: asset.role,
+            media_type: media_type,
+            checksum: profile_asset_checksum(asset, content),
+            size: asset.size || content.bytesize,
+            content: content,
+          )
+        end
+
+        def profile_asset_checksum(asset, content)
+          checksum = asset.checksum.to_s
+          checksum.empty? ? RenderHelpers.checksum(content) : checksum
+        end
+
+        def profile_asset_refs(profile_assets)
+          profile_assets.map do |asset|
+            SiteBundle::AssetRef.new(
+              path: asset.path,
+              kind: RenderHelpers.asset_kind(asset.path, asset.media_type),
+              media_type: asset.media_type,
+              checksum: asset.checksum,
+              size: asset.size,
+            )
+          end
+        end
+
+        def build_theme_tokens(profile_assets)
+          return nil if @site_profile.nil? && @theme_profile.nil?
+
+          palette = @site_profile&.palette || palette_from_theme
+          typography = @site_profile&.typography || typography_from_theme
+          settings = @site_profile&.theme
+          stylesheet_ref = theme_stylesheet_ref(settings)
+          logo = profile_logo
+          SiteBundle::ThemeTokens.new(
+            theme_name: theme_name(settings),
+            profile_name: @site_profile&.id,
+            default_mode: settings&.default_mode,
+            modes: settings&.modes || [],
+            font_url: typography&.font_url,
+            stylesheet: theme_asset_path(profile_assets, stylesheet_ref),
+            stylesheet_source: settings&.stylesheet_source,
+            logo: theme_asset_path(profile_assets, logo&.file.to_s),
+            logo_alt: logo&.alt,
+            palette: palette,
+            typography: typography,
+            css_variables: theme_css_variables(palette, typography),
+          )
+        end
+
+        def profile_logo
+          brand = @site_profile&.brand
+          brand&.logo
+        end
+
+        def theme_name(settings)
+          name = settings&.name.to_s
+          name = @site_profile&.id.to_s if name.empty?
+          name = @theme_profile&.extends.to_s if name.empty?
+          name.empty? ? nil : name
+        end
+
+        def theme_stylesheet_ref(settings)
+          reference = settings&.stylesheet.to_s.strip
+          if reference.empty?
+            reference = @site_profile&.profiles&.stylesheet.to_s.strip
+          end
+          reference
+        end
+
+        def theme_asset_path(profile_assets, reference)
+          text = reference.to_s.strip
+          return nil if text.empty?
+
+          asset = profile_assets.find { |item| item.source_ref == text }
+          asset&.path
+        end
+
+        def palette_from_theme
+          return nil if @theme_profile.nil?
+
+          Collection::SiteProfile::Palette.new(
+            primary: @theme_profile.primary,
+            accent: @theme_profile.accent,
+            accent_deep: @theme_profile.accent_deep,
+            primary_light: @theme_profile.primary_light,
+            accent_light: @theme_profile.accent_light,
+            warm: @theme_profile.warm,
+            warm_light: @theme_profile.warm_light,
+            gradient: @theme_profile.gradient,
+          )
+        end
+
+        def typography_from_theme
+          return nil if @theme_profile.nil?
+
+          Collection::SiteProfile::Typography.new(
+            font_body: @theme_profile.font_body,
+            font_sans: @theme_profile.font_sans,
+            font_mono: @theme_profile.font_mono,
+            font_url: @theme_profile.font_url,
+          )
+        end
+
+        def theme_css_variables(palette, typography)
+          variables = {}
+          add_palette_variables(variables, palette)
+          add_typography_variables(variables, typography)
+          variables
+        end
+
+        def add_palette_variables(variables, palette)
+          return if palette.nil?
+
+          Collection::SiteProfile::Palette::NAMES.each do |name|
+            value = palette.public_send(name).to_s.strip
+            next if value.empty?
+
+            key = name.to_s.tr("_", "-")
+            variables["--site-color-#{key}"] = value
+          end
+        end
+
+        def add_typography_variables(variables, typography)
+          return if typography.nil?
+
+          {
+            "body" => [typography.font_body, "system-ui, sans-serif"],
+            "sans" => [typography.font_sans, "system-ui, sans-serif"],
+            "mono" => [typography.font_mono, "ui-monospace, monospace"],
+          }.each do |name, (family, fallback)|
+            text = family.to_s.strip
+            next if text.empty?
+
+            variables["--site-font-#{name}"] = css_font_family(text, fallback)
+          end
+        end
+
+        def css_font_family(family, fallback)
+          clean = family.gsub(/["\\]/, "")
+          "\"#{clean}\", #{fallback}"
+        end
+
+        def normalize_assets(extra_assets = [])
           refs = []
           seen = {}
-          (Array(@option_assets) + Array(@content_assets)).each do |asset|
+          (Array(@option_assets) + Array(@content_assets) +
+            Array(extra_assets)).each do |asset|
             unless asset.is_a?(SiteBundle::AssetRef)
               add_diagnostic(
                 "invalid_asset",
@@ -1394,11 +1692,12 @@ module Metanorma
 
         def build_not_found(base_path, policy)
           route_rel, file_rel = route_paths("404.html", effective_style(policy))
+          label = @site_profile&.labels&.not_found.to_s.strip
           NotFound.new(
             route: join_route(base_path, route_rel,
                               trailing_slash: policy.trailing_slash),
             file_path: file_rel,
-            title: "Not found",
+            title: label.empty? ? "Not found" : label,
             description: "The requested page was not found.",
           )
         end

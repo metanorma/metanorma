@@ -21,6 +21,7 @@ module Metanorma
         REDIRECTS_PATH = "_redirects"
         APP_SCRIPT_PATH = "assets/app.iife.js"
         APP_STYLESHEET_PATH = "assets/app.css"
+        THEME_STYLESHEET_PATH = "assets/theme.css"
 
         def initialize(model,
                        runtime_schema_version: SiteBundle::SCHEMA_VERSION,
@@ -74,6 +75,8 @@ module Metanorma
             variants: @model.variants || [],
             search: @model.search,
             theme: @model.theme,
+            theme_tokens: @model.theme_tokens,
+            site_profile: @model.site_profile,
             profiles: @model.profiles || [],
             assets: bundle_assets,
             redirects: @model.redirects || [],
@@ -340,6 +343,7 @@ module Metanorma
                    "href=\"#{esc(bundle_href)}\" crossorigin>"
           lines << "  <link rel=\"stylesheet\" " \
                    "href=\"#{esc(meta.href_for(app_stylesheet_path))}\">"
+          lines.concat(theme_link_lines(meta))
           lines.push(
             "</head>",
             "<body>",
@@ -400,7 +404,7 @@ module Metanorma
             seen = {}
             files = add_fallback_assets(
               frontend_dist_files + supplied_asset_files,
-            )
+            ) + profile_asset_files + generated_theme_files
             files.each_with_object([]) do |file, result|
               next if seen[file.path]
 
@@ -447,6 +451,47 @@ module Metanorma
 
             RenderHelpers.file(relative, content.to_s)
           end
+        end
+
+        def profile_asset_files
+          @profile_asset_files ||= (@model.profile_assets || []).map do |asset|
+            RenderHelpers.file(asset.path, asset.content, asset.media_type)
+          end
+        end
+
+        def generated_theme_files
+          return [] if theme_stylesheet.nil?
+
+          [RenderHelpers.file(THEME_STYLESHEET_PATH, theme_stylesheet,
+                              "text/css")]
+        end
+
+        def theme_stylesheet
+          @theme_stylesheet ||= RenderHelpers.theme_stylesheet(
+            @model.theme_tokens,
+            accessibility: @model.site_profile&.accessibility,
+          )
+        end
+
+        def theme_link_lines(meta)
+          tokens = @model.theme_tokens
+          return [] if tokens.nil?
+
+          lines = []
+          font_url = tokens.font_url.to_s.strip
+          if font_url.match?(%r{\Ahttps?://}i)
+            lines << "  <link rel=\"stylesheet\" " \
+                     "href=\"#{esc(font_url)}\">"
+          end
+          unless theme_stylesheet.nil?
+            lines << "  <link rel=\"stylesheet\" " \
+                     "href=\"#{esc(meta.href_for(THEME_STYLESHEET_PATH))}\">"
+          end
+          unless tokens.stylesheet.to_s.empty?
+            href = meta.href_for(tokens.stylesheet)
+            lines << "  <link rel=\"stylesheet\" href=\"#{esc(href)}\">"
+          end
+          lines
         end
 
         def frontend_dist_files
