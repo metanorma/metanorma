@@ -9,8 +9,10 @@ module Metanorma
           attribute :id, :string
           attribute :anchor, :string
           attribute :semx_id, :string
-          attribute :stem, "Metanorma::Document::Components::TextElements::StemElement"
-          attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement"
+          attribute :stem, "Metanorma::Document::Components::TextElements::StemElement",
+                    collection: true
+          attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement",
+                    collection: true
           attribute :p, "Metanorma::Document::Components::Paragraphs::ParagraphBlock",
                     collection: true
           attribute :span, "Metanorma::Document::Components::Inline::SpanElement",

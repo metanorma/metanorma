@@ -589,13 +589,18 @@ module Metanorma
       end
 
       def render_floating_title(title_node, **_opts)
-        level = safe_attr(title_node, :level) || 1
+        level = safe_attr(title_node, :depth) || 1
         h = "h#{[[level, 6].min, 1].max}"
         attrs = element_attrs(id: safe_attr(title_node, :id))
+        content = if title_node.class.attributes.key?(:text)
+                    render_mixed_inline(title_node)
+                  else
+                    ""
+                  end
         render_liquid("_heading.html.liquid", {
                         "tag" => h,
                         "class_attr" => attrs,
-                        "content" => escape_html(title_node.text.to_s),
+                        "content" => content,
                       })
       end
 
@@ -1212,24 +1217,30 @@ module Metanorma
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
         label = fmt_name_text(example) ||
           extract_block_label(example, "EXAMPLE")
+        lead, rest = term_example_children(example)
         parts = []
-        ex_content_parts = []
-        example.p&.each do |para|
-          ex_content_parts << (render_mixed_inline(para) || "")
-        end
-        ex_content = ex_content_parts.join
         parts << render_liquid("_term_example.html.liquid", {
                                  "label" => escape_html(label),
-                                 "content" => ex_content,
+                                 "content" => lead.map { |para| render_mixed_inline(para) || "" }.join,
                                })
-        example.ul&.each { |ul| parts << (render_unordered_list(ul) || "") }
-        example.ol&.each { |ol| parts << (render_ordered_list(ol) || "") }
-        example.dl&.then { |dl| parts << (render_definition_list(dl) || "") }
+        rest.each { |node| parts << (render(node) || "") }
         render_liquid("_element.html.liquid", {
                         "tag" => "div",
                         "extra_attrs" => attrs,
                         "content" => parts.join,
                       })
+      end
+
+      # The paragraphs that open a term example share the line of its label;
+      # formulas, lists and other blocks follow in document order.
+      def term_example_children(example)
+        blocks = collect_ordered_children(example).reject do |node|
+          node.is_a?(String) || node.class.name.match?(/(Name|FmtXrefLabel)\w*Element\z/)
+        end
+        lead = blocks.take_while do |node|
+          node.is_a?(Metanorma::Document::Components::Paragraphs::ParagraphBlock)
+        end
+        [lead, blocks.drop(lead.size)]
       end
 
       def render_term_source(source, **_opts)
@@ -1345,13 +1356,31 @@ module Metanorma
                       })
       end
 
+      # The paragraphs of a references section, with the entries an amendment
+      # quotes kept after the sentence that introduces each of them.
+      def references_prose(section)
+        paragraphs = Array(section.p).dup
+        quotes = Array(safe_attr(section, :quote)).dup
+        if quotes.empty? || !section.element_order
+          return paragraphs.map { |para| render_paragraph(para) || "" } +
+              quotes.map { |quote| render_quote(quote) || "" }
+        end
+
+        section.element_order.filter_map do |element|
+          case element.name
+          when "p" then render_paragraph(paragraphs.shift) || ""
+          when "quote" then render_quote(quotes.shift) || ""
+          end
+        end
+      end
+
       def render_references_section(section, level: 1, **_opts)
         is_normative = safe_attr(section, :normative) == "true"
         attrs = element_attrs(id: safe_attr(section, :id))
         parts = []
         parts << (render_standard_title(section, level,
                                         default_class: is_normative ? "" : "section-sub") || "")
-        section.p&.each { |para| parts << (render_paragraph(para) || "") }
+        parts.concat(references_prose(section))
         section.note&.each { |note| parts << (render_paragraph(note) || "") }
         Array(safe_attr(section, :ol)).each do |list|
           parts << (render_ordered_list(list) || "")

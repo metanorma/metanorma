@@ -468,13 +468,25 @@ module Metanorma
           render_semx_parts(element)
         end
 
+        def render_semx_element(obj)
+          if obj.is_a?(Metanorma::Document::Components::Paragraphs::ParagraphBlock)
+            coordinator.render_paragraph(obj) || ""
+          elsif obj.is_a?(Metanorma::Document::Components::Inline::FmtSourceElement)
+            source_span(obj)
+          elsif coordinator.block_element?(obj)
+            coordinator.render(obj) || ""
+          else
+            render_inline_element(obj) || ""
+          end
+        end
+
         def render_semx_parts(element)
           parts = []
           display_attrs = %i[text bookmark fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup
                              strike underline add del smallcap string_child p semx
                              asciimath math sub_child tt_child br_child tab_child
-                             stem_child figure_child formula_child sourcecode_child
-                             fn_child refterm fmt_preferred ol ul table example_child note_child]
+                             stem_child fmt_stem figure_child formula_child sourcecode_child
+                             fn_child refterm fmt_preferred fmt_source ol ul table example_child note_child]
           label_stripped = false
 
           walked = walk_ordered(element,
@@ -488,13 +500,7 @@ module Metanorma
               end
               parts << escape_html(text)
             when :element
-              parts << if obj.is_a?(Metanorma::Document::Components::Paragraphs::ParagraphBlock)
-                         coordinator.render_paragraph(obj) || ""
-                       elsif coordinator.block_element?(obj)
-                         coordinator.render(obj) || ""
-                       else
-                         render_inline_element(obj) || ""
-                       end
+              parts << render_semx_element(obj) unless shadowed_stem?(element, obj)
             end
           end
 
@@ -689,17 +695,14 @@ module Metanorma
           [number, repeat.zero? ? "" : "-#{repeat + 1}"]
         end
 
-        # The rendered body of a footnote: its paragraphs plus any block
-        # children (bibliography notes carry lists).
+        # The rendered body of a footnote: every block, in the order it was
+        # written (bibliography notes carry lists, others carry formulas).
         def fn_content_html(fn)
-          popup_parts = Array(fn.p).map do |para|
-            render_mixed_inline(para) || ""
-          end
-          %i[ul ol table].each do |attr|
-            next unless fn.respond_to?(attr)
-
-            Array(fn.send(attr)).each do |block|
-              popup_parts << (coordinator.render(block) || "")
+          popup_parts = fn.blocks.map do |name, block|
+            if name == "p"
+              render_mixed_inline(block) || ""
+            else
+              coordinator.render(block) || ""
             end
           end
           popup_parts.concat(fn_source_parts(fn))
@@ -709,9 +712,11 @@ module Metanorma
         # A footnote's source attribution. A span, since the same body is
         # shown in the inline popup.
         def fn_source_parts(fn)
-          Array(safe_attr(fn, :fmt_source)).map do |source|
-            %( <span class="source">#{render_mixed_inline(source)}</span>)
-          end
+          Array(safe_attr(fn, :fmt_source)).map { |source| source_span(source) }
+        end
+
+        def source_span(source)
+          %( <span class="source">#{render_mixed_inline(source)}</span>)
         end
 
         # The presentation autonum label of a footnote ("19" for

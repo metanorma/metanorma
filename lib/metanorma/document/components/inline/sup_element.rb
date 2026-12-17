@@ -17,6 +17,11 @@ module Metanorma
           attribute :strong,
                     "Metanorma::Document::Components::Inline::StrongRawElement",
                     collection: true
+          # Math, as in SubElement.
+          attribute :stem, "Metanorma::Document::Components::Inline::StemInlineElement",
+                    collection: true
+          attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement",
+                    collection: true
 
           xml do
             element "sup"
@@ -27,6 +32,8 @@ module Metanorma
             map_element "fmt-xref", to: :fmt_xref
             map_element "em", to: :em
             map_element "strong", to: :strong
+            map_element "stem", to: :stem
+            map_element "fmt-stem", to: :fmt_stem
           end
         end
       end
