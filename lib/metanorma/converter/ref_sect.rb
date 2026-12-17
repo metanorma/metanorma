@@ -57,6 +57,29 @@ module Metanorma
         emend_biblio_title(xml, code, opts[:title])
         emend_biblio_usrlbl(xml, opts[:usrlbl])
         emend_biblio_fn(xml, opts[:fn])
+        emend_biblio_display_tag(xml, opts)
+      end
+
+      # `:biblio-tag-display: true` makes the author-supplied reference
+      # label (the reftext in `* [[[ID,Display text]]]`) the biblio-tag of
+      # a resolved reference too: resolved and manual entries then share
+      # one labelling scheme instead of resolved entries taking Relaton's
+      # authoritative identifier. A label that merely repeats the anchor
+      # (no display text was given) is ignored, as is a user label
+      # already carried as `(label)code`.
+      def emend_biblio_display_tag(xml, opts)
+        @biblio_tag_display or return
+        opts[:usrlbl] and return
+        match = opts[:match]
+        return unless match && match.names.include?("display")
+
+        display = match[:display].to_s.strip
+        display.empty? and return
+        display = mn_code(display).to_s.strip
+        anchor = match[:anchor].to_s
+        display.empty? || display == anchor and return
+        xml.root << "<docidentifier scope='biblio-tag'>" \
+          "#{display}</docidentifier>"
       end
 
       def emend_biblio_id(xml, code)

@@ -1441,6 +1441,41 @@ RSpec.describe Metanorma::Standoc do
       OUTPUT
   end
 
+  it "uses the author display text as biblio-tag when biblio-tag-display is set" do
+    mock_isobib_get_123_no_docid(1)
+    hdr = ISOBIB_BLANK_HDR.sub(":no-isobib-cache:\n",
+                               ":no-isobib-cache:\n:biblio-tag-display: true\n")
+    input = <<~"INPUT"
+      #{hdr}
+      [bibliography]
+      == Normative References
+
+      * [[[iso123,ISO 123]]] _Standard_
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    tag = xml.at(
+      "//*[local-name()='bibitem'][@anchor='iso123']" \
+      "/*[local-name()='docidentifier'][@scope='biblio-tag']",
+    )
+    expect(tag&.text).to eq "ISO 123"
+  end
+
+  it "leaves the resolved biblio-tag alone without biblio-tag-display" do
+    mock_isobib_get_123_no_docid(1)
+    input = <<~"INPUT"
+      #{ISOBIB_BLANK_HDR}
+      [bibliography]
+      == Normative References
+
+      * [[[iso123,ISO 123]]] _Standard_
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    expect(xml.at(
+      "//*[local-name()='bibitem'][@anchor='iso123']" \
+      "/*[local-name()='docidentifier'][@scope='biblio-tag']",
+    )).to be_nil
+  end
+
   private
 
   # relaton #205 part 2 dispatches the parsed pubid object to the
