@@ -75,9 +75,9 @@ module Metanorma
                   "Metanorma::Standoc::Document::Sections::ClauseSection",
                   collection: true
 
+        # Ordered: quoted entries sit between the sentences that introduce them.
         xml do
           element "references"
-          # Quoted entries sit between the sentences that introduce them.
           ordered
           map_attribute "normative", to: :normative
           map_attribute "obligation", to: :obligation
