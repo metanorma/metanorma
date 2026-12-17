@@ -199,6 +199,9 @@ module Metanorma
 
         BlockXmlMapping.apply_block_mappings(mapping)
 
+        # Here rather than in ClauseSection's own block, so flavor
+        # subclasses that rebuild their mappings with this helper keep it.
+        mapping.map_element "key",                  to: :key
         mapping.map_element "amend",                to: :amend
         mapping.map_element "clause",               to: :clause
         mapping.map_element "terms",                to: :terms

@@ -33,6 +33,12 @@ module Metanorma
         attribute :update_unit,
                   Metanorma::Document::Components::UpdateUnits::UpdateUnit
 
+        # A key (heading plus explanatory list) written directly in the
+        # clause, e.g. the symbols of a formula set out at clause level
+        attribute :key,
+                  "Metanorma::Document::Components::AncillaryBlocks::KeyElement",
+                  collection: true
+
         # Sub-clauses (recursive)
         attribute :clause, ClauseSection, collection: true
 
