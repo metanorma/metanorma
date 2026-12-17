@@ -770,8 +770,6 @@ module Metanorma
       # Grouped here so adding a new transparent wrapper is one entry,
       # not another register_inline_render line. Classes with a more
       # specific handler register themselves above.
-      FN_BLOCK_ATTRS = %i[ul ol table].freeze
-
       TRANSPARENT_INLINE_WRAPPERS = [
         Metanorma::Document::Components::Inline::FmtNameElement,
         Metanorma::Document::Components::Inline::FmtTitleElement,
@@ -1204,23 +1202,18 @@ level = 1)
         @rendering_coverpage = previous
       end
 
+      # Every block of a footnote, in the order it was written, as the
+      # inline popup shows it (OIML R 7's bibliography is a list inside
+      # footnote 3; formulas keep their "where" sentences around them).
+      def footnote_blocks_html(entry)
+        entry.source_fn.blocks.map { |_name, block| render(block) || "" }.join
+      end
+
       def render_footnotes_section
         return nil if @footnote_collector.empty?
 
         drops = @footnote_collector.to_a.map do |entry|
-          content_html = Array(entry.content).filter_map do |p|
-            render_paragraph(p)
-          end.join
-          # Footnotes may carry list/table block children (OIML R 7's
-          # bibliography lives inside footnote 3) — the native aside
-          # renders them, so the end-of-document entry must too.
-          FN_BLOCK_ATTRS.each do |attr|
-            next unless entry.source_fn.respond_to?(attr)
-
-            Array(entry.source_fn.public_send(attr)).each do |block|
-              content_html << (render(block) || "")
-            end
-          end
+          content_html = footnote_blocks_html(entry)
           content_html << @inline_renderer.fn_source_parts(entry.source_fn).join
           Drops::FootnoteDrop.new(entry, content_html)
         end

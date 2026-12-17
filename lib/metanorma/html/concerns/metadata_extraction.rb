@@ -30,9 +30,13 @@ module Metanorma
         def extract_display_title(bibdata)
           return nil unless bibdata
 
-          title = bibdata.title_for("en") if bibdata.respond_to?(:title_for)
+          own_language = @document ? language : "en"
+          title = bibdata.title_for(own_language) if bibdata.respond_to?(:title_for)
           text = if title.is_a?(Metanorma::Document::Relaton::TypedTitleString)
                    extract_plain_text(title)
+                 elsif title.respond_to?(:join)
+                   joined = title.join { |part| extract_plain_text(part) }
+                   joined.empty? ? title.to_s : joined
                  elsif title
                    title.to_s
                  end
@@ -42,8 +46,8 @@ module Metanorma
           titles = safe_attr(titles, :items) || titles
           return nil unless titles && !titles.is_a?(String) && !titles.empty?
 
-          en = titles.find { |t| safe_attr(t, :language) == "en" }
-          found = en || titles.first
+          own = titles.find { |t| safe_attr(t, :language) == own_language }
+          found = own || titles.first
           extract_text_value(found).to_s
         end
 

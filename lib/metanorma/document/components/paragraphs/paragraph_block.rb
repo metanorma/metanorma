@@ -110,6 +110,8 @@ module Metanorma
                     collection: true
           attribute :fmt_identifier,
                     Metanorma::Document::Components::Inline::FmtIdentifierElement, collection: true
+          # A requirement table's header cell holds its caption in a paragraph.
+          attribute :fmt_name, "Metanorma::Document::Components::Inline::FmtNameElement"
           attribute :erefstack, Metanorma::Document::Components::Inline::ErefStack,
                     collection: true
 
@@ -187,6 +189,7 @@ module Metanorma
             map_element "identifier", to: :identifier
             map_element "fmt-identifier", to: :fmt_identifier
             map_element "erefstack", to: :erefstack
+            map_element "fmt-name", to: :fmt_name
           end
 
           def json_content
