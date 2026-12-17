@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://metanorma.org/schemas/site-bundle.schema.json",
+  "title": "SiteBundle",
+  "description": "Static SPA site bundle contract.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "contract_version": {
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/SiteMetadata"
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Route"
+      }
+    },
+    "view_entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ViewEntry"
+      }
+    },
+    "navigation": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NavigationTree"
+      }
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/VariantIndex"
+      }
+    },
+    "search": {
+      "$ref": "#/$defs/SearchIndex"
+    },
+    "theme": {
+      "$ref": "#/$defs/ThemeProfileRef"
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ThemeProfileRef"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AssetRef"
+      }
+    },
+    "redirects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Redirect"
+      }
+    }
+  },
+  "$defs": {
+    "AssetRef": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "checksum": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "immutable": {
+          "type": "boolean"
+        },
+        "preload": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "NavigationEntry": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavigationEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "NavigationTree": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavigationEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Redirect": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Route": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "entry_id": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "data_chunk": {
+          "type": "string"
+        },
+        "canonical": {
+          "type": "boolean"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SearchDocument": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "headings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "facets": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SearchIndex": {
+      "type": "object",
+      "properties": {
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchDocument"
+          }
+        },
+        "facets": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteMetadata": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "site_name": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "start_route": {
+          "type": "string"
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThemeProfileRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "checksum": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "VariantIndex": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VariantValue"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "VariantValue": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "default": {
+          "type": "boolean"
+        },
+        "prerelease": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ViewEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "node_type": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "parent_id": {
+          "type": "string"
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
