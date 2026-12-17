@@ -21,9 +21,10 @@ module Metanorma
         # whole-block re-renderings (rendered to the exclusion of the
         # semantic children by the overlay's own contract).
         RENDERED_TWIN_SIBLING = {
-          "fmt-stem" => :stem,
-          "fmt-eref" => :eref,
-          "fmt-origin" => :origin,
+          # a semx (the name slice of a caption) maps its stem as stem_child
+          "fmt-stem" => %i[stem stem_child],
+          "fmt-eref" => %i[eref],
+          "fmt-origin" => %i[origin],
         }.freeze
         RENDERED_TWIN_ALWAYS_SKIP = %w[
           fmt-figure fmt-ul fmt-ol fmt-source fmt-date-inline
@@ -65,6 +66,7 @@ module Metanorma
 
           number = kaleidl_autonum(node)
           return number if number
+          return caption_plain_text(node, strip) if caption_name?(node)
 
           # nil = not a populated stem (e.g. a semx autonum slice also
           # declares these attributes): fall through to the walk.
@@ -80,6 +82,21 @@ module Metanorma
           joined = parts.join
           joined = joined.strip if strip
           joined.gsub(" ", " ")
+        end
+
+        # A caption is read as it is displayed: its math prints as the
+        # rendered MathML, never as the AsciiMath source words, so a ToC
+        # link reads "Tab θ" like the caption, not "Tab theta".
+        def caption_name?(node)
+          !@caption_math &&
+            node.is_a?(Metanorma::Document::Components::Inline::FmtNameElement)
+        end
+
+        def caption_plain_text(node, strip)
+          @caption_math = true
+          extract_plain_text(node, strip: strip)
+        ensure
+          @caption_math = false
         end
 
         def ordered_content_parts(node, strip: true)
@@ -147,7 +164,8 @@ module Metanorma
           return nil unless math_carrier?(stem)
 
           populated = false
-          %i[asciimath math latexmath].each do |form|
+          forms = @caption_math ? %i[math asciimath latexmath] : %i[asciimath math latexmath]
+          forms.each do |form|
             value = safe_attr(stem, form)
             next if value.nil? || (value.respond_to?(:empty?) && value.empty?)
 
@@ -180,10 +198,9 @@ module Metanorma
         def rendered_twin?(name, node)
           return true if RENDERED_TWIN_ALWAYS_SKIP.include?(name)
 
-          sibling = RENDERED_TWIN_SIBLING[name] or return false
+          sibling_attrs = RENDERED_TWIN_SIBLING[name] or return false
 
-          values = safe_attr(node, sibling)
-          siblings = Array(values).compact
+          siblings = sibling_attrs.flat_map { |attr| Array(safe_attr(node, attr)) }.compact
           return false if siblings.empty?
 
           # The semantic form is authoritative when it carries text; an

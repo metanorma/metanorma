@@ -7,6 +7,10 @@ module Metanorma
         # List item inside an ordered or unordered list.
         # Contains text content.
         class ListItem < Lutaml::Model::Serializable
+          # An item may hold its inline content directly, with no paragraph.
+          # The attributes declared below override the shared ones.
+          include Metanorma::Document::Components::Inline::Vocabulary
+
           attribute :id, :string
           attribute :anchor, :string
           attribute :semx_id, :string
@@ -102,6 +106,11 @@ module Metanorma
             map_element "recommendation", to: :recommendation
             map_element "permission", to: :permission
             map_element "semx", to: :semx
+            Metanorma::Document::Components::Inline::Vocabulary::
+              VocabularyXmlMapping::INLINE_MAPPINGS
+              .slice("em", "strong", "sub", "sup", "tt", "underline", "strike",
+                     "smallcap", "span", "br", "tab", "stem", "fmt-stem")
+              .each { |name, attribute| map_element name, to: attribute }
           end
 
           json do

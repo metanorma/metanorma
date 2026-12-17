@@ -12,6 +12,7 @@ module Metanorma
       class Pipeline
         SUPPORTED_KINDS = %w[site-spa site-static].freeze
         SCHEMA_VERSION = "1"
+        PACKAGE_ROOT = File.expand_path("../../../..", __dir__).freeze
 
         # One output's plan or build result in the machine-readable summary.
         class OutputSummary < Lutaml::Model::Serializable
@@ -27,6 +28,10 @@ module Metanorma
           attribute :file_count, :integer
           attribute :routes, :string, collection: true, default: -> { [] }
           attribute :files, :string, collection: true, default: -> { [] }
+          attribute :transforms, :string, collection: true,
+                                          default: -> { [] }
+          attribute :transform_diagnostics, Diagnostic, collection: true,
+                                                        default: -> { [] }
           attribute :diagnostics, Diagnostic, collection: true,
                                               default: -> { [] }
 
@@ -43,6 +48,9 @@ module Metanorma
             map "file_count", to: :file_count, render_nil: false
             map "routes", to: :routes, render_empty: true
             map "files", to: :files, render_empty: true
+            map "transforms", to: :transforms, render_empty: true
+            map "transform_diagnostics", to: :transform_diagnostics,
+                                         render_empty: true
             map "diagnostics", to: :diagnostics, render_empty: true
           end
 
@@ -59,6 +67,9 @@ module Metanorma
             map "file_count", to: :file_count, render_nil: false
             map "routes", to: :routes, render_empty: true
             map "files", to: :files, render_empty: true
+            map "transforms", to: :transforms, render_empty: true
+            map "transform_diagnostics", to: :transform_diagnostics,
+                                         render_empty: true
             map "diagnostics", to: :diagnostics, render_empty: true
           end
 
@@ -83,6 +94,10 @@ module Metanorma
           attribute :edition, :string
           attribute :outputs, OutputSummary, collection: true,
                                              default: -> { [] }
+          attribute :transforms, :string, collection: true,
+                                          default: -> { [] }
+          attribute :transform_diagnostics, Diagnostic, collection: true,
+                                                        default: -> { [] }
           attribute :diagnostics, Diagnostic, collection: true,
                                               default: -> { [] }
 
@@ -92,6 +107,9 @@ module Metanorma
             map "collection", to: :collection, render_nil: false
             map "edition", to: :edition, render_nil: false
             map "outputs", to: :outputs, render_empty: true
+            map "transforms", to: :transforms, render_empty: true
+            map "transform_diagnostics", to: :transform_diagnostics,
+                                         render_empty: true
             map "diagnostics", to: :diagnostics, render_empty: true
           end
 
@@ -101,6 +119,9 @@ module Metanorma
             map "collection", to: :collection, render_nil: false
             map "edition", to: :edition, render_nil: false
             map "outputs", to: :outputs, render_empty: true
+            map "transforms", to: :transforms, render_empty: true
+            map "transform_diagnostics", to: :transform_diagnostics,
+                                         render_empty: true
             map "diagnostics", to: :diagnostics, render_empty: true
           end
 
@@ -173,7 +194,7 @@ module Metanorma
           end
         end
 
-        attr_reader :configuration, :graph, :root
+        attr_reader :configuration, :root, :config_root
 
         class << self
           def load(config_path: nil, graph_path: nil, configuration: nil,
@@ -404,11 +425,17 @@ module Metanorma
           @configuration = configuration
           @graph = graph
           @root = root
-          @config_root = config_root
+          @config_root = if config_root.to_s.empty?
+                           nil
+                         else
+                           File.expand_path(config_root.to_s)
+                         end
           @load_diagnostics = diagnostics || []
           @builder_options = (builder_options || {}).transform_keys(&:to_sym)
           @serializer_options = (serializer_options || {}).transform_keys(&:to_sym)
           @models_cache = {}
+          @link_routes_cache = {}
+          @route_index_cache = {}
         end
 
         def validate
@@ -417,6 +444,21 @@ module Metanorma
           ValidationResult.new(
             diagnostics: self.class.dedupe_diagnostics(diagnostics),
           )
+        end
+
+        # The collection graph after all declared transforms have run. The
+        # caller-provided graph is never mutated.
+        def graph
+          effective_graph
+        end
+
+        # The graph supplied to the pipeline before transforms were applied.
+        def source_graph
+          @graph
+        end
+
+        def effective_graph
+          prepare_transforms.graph || @graph
         end
 
         # Resolve outputs by name or kind. Without a selector, all declared
@@ -517,6 +559,8 @@ module Metanorma
             collection: @configuration&.collection,
             edition: @configuration&.edition,
             outputs: summaries,
+            transforms: executed_transform_names,
+            transform_diagnostics: transform_report_diagnostics,
             diagnostics: diagnostics,
           )
           BuildResult.new(
@@ -554,7 +598,11 @@ module Metanorma
             list.concat(@configuration.validate.diagnostics)
           end
 
-          if @graph.nil?
+          prepared = prepare_transforms
+          list.concat(prepared.diagnostics)
+
+          graph_for_validation = prepared.graph || @graph
+          if graph_for_validation.nil?
             unless list.any? { |item| graph_load_codes.include?(item.code.to_s) }
               list << diagnostic(
                 "missing_graph",
@@ -563,9 +611,59 @@ module Metanorma
               )
             end
           else
-            list.concat(@graph.validate.diagnostics)
+            list.concat(graph_for_validation.validate.diagnostics)
           end
           self.class.dedupe_diagnostics(list)
+        end
+
+        def prepare_transforms
+          signature = transform_signature
+          if @prepared_transforms &&
+              @prepared_transform_signature == signature
+            return @prepared_transforms
+          end
+
+          @prepared_transform_signature = signature
+          @prepared_transforms = if @configuration.nil? || @graph.nil?
+                                   TransformRunner::Result.new(
+                                     graph: @graph, diagnostics: [],
+                                     transforms: []
+                                   )
+                                 else
+                                   TransformRunner.new(
+                                     references: @configuration.transforms,
+                                     graph: @graph,
+                                     bases: transform_bases,
+                                   ).call
+                                 end
+        end
+
+        def transform_signature
+          [
+            @graph&.object_id,
+            Array(@configuration&.transforms).map do |reference|
+              [
+                reference.name.to_s,
+                reference.version.to_s,
+                reference.file.to_s,
+                (reference.parameters || {}).to_a
+                  .map { |key, value| [key.to_s, value] },
+              ]
+            end,
+          ]
+        end
+
+        def transform_bases
+          [@config_root, @root, PACKAGE_ROOT, Dir.pwd]
+            .compact.map(&:to_s).reject(&:empty?).uniq
+        end
+
+        def executed_transform_names
+          Array(prepare_transforms.transforms)
+        end
+
+        def transform_report_diagnostics
+          self.class.dedupe_diagnostics(prepare_transforms.diagnostics || [])
         end
 
         def config_load_codes
@@ -857,8 +955,9 @@ module Metanorma
         def site_model_for(output_config, view, layout, profile, resolution)
           kind = output_config.kind.to_s
           link_routes = link_routes_for(kind, layout, resolution)
-          key = [view.name.to_s, layout.name.to_s, profile&.name.to_s,
-                 resolution&.checksum.to_s, link_routes]
+          graph = effective_graph
+          key = [graph.object_id, view.name.to_s, layout.name.to_s,
+                 profile&.name.to_s, resolution&.checksum.to_s, link_routes]
           options = {
             collection: @configuration.collection,
             edition: @configuration.edition,
@@ -869,7 +968,7 @@ module Metanorma
             profile_assets: resolution&.assets || [],
           }.merge(@builder_options)
           @models_cache[key] ||= SiteModel.build(
-            graph: @graph,
+            graph: graph,
             view: view,
             layout: layout,
             site: @configuration.site,
@@ -883,7 +982,8 @@ module Metanorma
         # same site (for example document entries linking to schema pages).
         def link_routes_for(kind, layout, resolution = nil)
           @link_routes_cache ||= {}
-          key = [kind, layout.name.to_s, resolution&.checksum.to_s]
+          key = [effective_graph.object_id, kind, layout.name.to_s,
+                 resolution&.checksum.to_s]
           @link_routes_cache[key] ||= build_link_routes(kind, layout)
         end
 
@@ -906,10 +1006,10 @@ module Metanorma
 
         def route_index_for(view, layout, resolution = nil)
           @route_index_cache ||= {}
-          key = [view.name.to_s, layout.name.to_s,
+          key = [effective_graph.object_id, view.name.to_s, layout.name.to_s,
                  resolution&.checksum.to_s]
           @route_index_cache[key] ||= SiteModel::Builder.route_index(
-            graph: @graph,
+            graph: effective_graph,
             view: view,
             layout: layout,
             site: @configuration.site,
@@ -982,6 +1082,7 @@ module Metanorma
         end
 
         def base_summary(output_config, status:, diagnostics: [])
+          transform_diagnostics = transform_report_diagnostics
           OutputSummary.new(
             name: output_config.name,
             kind: output_config.kind,
@@ -992,7 +1093,11 @@ module Metanorma
             status: status,
             routes: [],
             files: [],
-            diagnostics: diagnostics,
+            transforms: executed_transform_names,
+            transform_diagnostics: transform_diagnostics,
+            diagnostics: self.class.dedupe_diagnostics(
+              Array(diagnostics) + transform_diagnostics,
+            ),
           )
         end
 

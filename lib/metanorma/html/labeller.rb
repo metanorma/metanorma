@@ -169,6 +169,7 @@ module Metanorma
         @sourcecode_figures = sourcecode_figures
         @anchor_ids = {}
         @zero_id = nil
+        @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
         profile = Kaleidl.load_profile(profile_path)
         scope_jis_lists(profile["instances"])
@@ -286,6 +287,8 @@ module Metanorma
       # Projects one model element and its numbered descendants onto the
       # LADL content tree.
       def project(element, depth:, annex:)
+        # Before the children, which read it.
+        remember_appendices(element) if kind_of_any?(element, ANNEX_NAMES)
         kind, type = classify(element, depth, annex)
         children = within_preface(kind) do
           within_example(type) do
@@ -304,6 +307,10 @@ module Metanorma
         node["number"] = "0" if @zero_id && node["id"] == @zero_id
         # An author's hand-set number ("3bis", "0") is used verbatim.
         number = attribute_value(element, :number)
+        # An annex's letter can be set by the document (Directives: "SH").
+        # The same holds for the appendices of an annex.
+        number ||= attribute_value(element, :autonum) if !annex && kind_of_any?(element, ANNEX_NAMES)
+        number ||= attribute_value(element, :autonum) if @appendices.key?(element)
         node["number"] = number if number && !UNLABELED_TYPES.include?(type)
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
@@ -313,6 +320,12 @@ module Metanorma
         node["context"] = context if context && labeled_descendants?(node)
         record_isodoc_autonum(element, node["id"])
         node
+      end
+
+      def remember_appendices(annex)
+        return unless annex.class.attributes.key?(:appendix)
+
+        Array(annex.appendix).each { |appendix| @appendices[appendix] = true }
       end
 
       # isodoc writes a numbered element's own number inside the
@@ -770,8 +783,13 @@ module Metanorma
       end
 
       def declared_children(element)
-        element.class.attributes.each_key.flat_map do |name|
-          Array(element.public_send(name)).grep(Lutaml::Model::Serializable)
+        element.class.attributes.each_key.with_object([]) do |name, children|
+          value = element.public_send(name)
+          next if value.nil?
+
+          Array(value).each do |child|
+            children << child if child.is_a?(Lutaml::Model::Serializable)
+          end
         end
       end
 
