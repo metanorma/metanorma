@@ -7,7 +7,9 @@ module Metanorma
       # one source shape (manifest, directory tree, git, bundle, legacy
       # collection manifest). Adapters own transport and source lowering.
       class SourceAdapter
-        BUILTIN_NAMES = %w[manifest].freeze
+        BUILTIN_NAMES = %w[manifest directory-tree collection-manifest
+                           metanorma-collection-manifest
+                           collection-graph].freeze
 
         class << self
           def registry
@@ -28,6 +30,10 @@ module Metanorma
 
             case key
             when "manifest" then ManifestAdapter
+            when "directory-tree" then DirectoryTreeAdapter
+            when "collection-manifest", "metanorma-collection-manifest"
+              CollectionManifestAdapter
+            when "collection-graph" then GraphDocumentAdapter
             end
           end
 

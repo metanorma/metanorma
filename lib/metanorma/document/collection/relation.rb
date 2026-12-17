@@ -11,7 +11,8 @@ module Metanorma
 
         STRUCTURAL_TYPES = %w[contains spine].freeze
         REFERENCE_TYPES = %w[xref cite normative-reference
-                             references-schema-entity uses-concept].freeze
+                             references-schema-entity uses-concept
+                             schema-use schema-reference].freeze
         DERIVATION_TYPES = %w[derived-from derivation].freeze
         ATTACHMENT_TYPES = %w[attachment-of attachment attaches].freeze
         LIFECYCLE_TYPES = %w[amends supersedes reaffirms alias-of].freeze
