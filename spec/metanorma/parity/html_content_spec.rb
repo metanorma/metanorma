@@ -86,4 +86,45 @@ RSpec.describe Metanorma::Parity::HtmlContent do
   it "compares both engines on the same presentation XML" do
     expect(compare_sample.keys).to eq([:tables])
   end
+
+  let(:presentation_xml) do
+    <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc"
+                 type="presentation" flavor="standoc">
+        <bibdata type="standard">
+          <title language="en" type="main">Parity sample</title>
+          <language>en</language><script>Latn</script>
+        </bibdata>
+        <sections>
+          <clause id="scope" displayorder="1">
+            <fmt-title depth="1">Scope</fmt-title>
+            <p id="sample">An authored paragraph for parity.</p>
+          </clause>
+        </sections>
+      </metanorma>
+    XML
+  end
+
+  def expect_authored_paragraph(xml)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "sample.presentation.xml")
+      File.write(path, xml)
+      %i[isodoc document].each do |engine|
+        html = comparer.send(:render, engine, path, xml, dir)
+        paragraphs = Nokogiri::HTML5(html).css("p").map(&:text)
+        expect(paragraphs).to include("An authored paragraph for parity."),
+                              "#{engine} omitted the authored paragraph"
+      end
+    end
+  end
+
+  it "preserves authored content when rendering with both real engines" do
+    expect_authored_paragraph(presentation_xml)
+  end
+
+  it "preserves paragraphs directly under sections with both real engines" do
+    xml = presentation_xml.sub('<clause id="scope" displayorder="1">', "")
+      .sub('<fmt-title depth="1">Scope</fmt-title>', "").sub("</clause>", "")
+    expect_authored_paragraph(xml)
+  end
 end
