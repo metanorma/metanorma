@@ -75,6 +75,9 @@ module Metanorma
 
         display = match[:display].to_s.strip
         display.empty? and return
+        return if display.match?(/\A[\w-]+=/) ||
+          display.match?(/\A(?:local-file\(|(?:repo|path|attachment):)/)
+
         display = mn_code(display).to_s.strip
         anchor = match[:anchor].to_s
         display.empty? || display == anchor and return
