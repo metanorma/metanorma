@@ -687,6 +687,24 @@ module Metanorma
                         })
         end
 
+        def render_literal_block(pre)
+          return nil if coordinator.skip_coverpage_node?(pre)
+
+          attrs = element_attrs(id: pre.id, title: pre.alt)
+          render_liquid("_element.html.liquid", {
+                          "tag" => "pre",
+                          "extra_attrs" => attrs,
+                          "content" => literal_block_content(pre),
+                        })
+        end
+
+        # Flavour models read a <pre> as mixed content, the base model as text.
+        def literal_block_content(pre)
+          return coordinator.render_mixed_inline(pre) if pre.class.attributes.key?(:text)
+
+          escape_html(pre.content.to_s)
+        end
+
         def render_sourcecode(sc, **_opts)
           return nil if coordinator.skip_coverpage_node?(sc)
 
