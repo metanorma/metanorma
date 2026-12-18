@@ -854,17 +854,29 @@ module Metanorma
           end
         else
           fmt_list.each do |element|
-            paragraphs = Array(element.p)
-            paragraphs.each { |para| parts << (render_paragraph(para) || "") }
-            next unless paragraphs.empty?
-
-            inline = Array(safe_attr(element, :semx)).map do |semx|
-              render_inline_element(semx) || ""
-            end.join
-            parts << "<p>#{inline}</p>" unless inline.empty?
+            parts.concat(render_fmt_designation(element))
           end
         end
         parts.join
+      end
+
+      # One fmt-* designation: its paragraphs, or its bare semx run, with
+      # any source citation the flavor placed beside it.
+      def render_fmt_designation(element)
+        sources = Array(safe_attr(element, :fmt_termsource)).map do |source|
+          render_mixed_inline(source).to_s
+        end.reject(&:empty?)
+        paragraphs = Array(element.p)
+        if paragraphs.empty?
+          inline = Array(safe_attr(element, :semx)).map do |semx|
+            render_inline_element(semx) || ""
+          end.join
+          line = [inline, *sources].reject(&:empty?).join(" ")
+          return line.empty? ? [] : ["<p>#{line}</p>"]
+        end
+
+        paragraphs.map { |para| render_paragraph(para) || "" } +
+          sources.map { |source| %(<p class="term-source">#{source}</p>) }
       end
 
       def render_term_domain(term, fmt_definition)
