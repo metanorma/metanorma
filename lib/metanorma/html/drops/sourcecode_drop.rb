@@ -60,16 +60,6 @@ css_class: nil, annotations_html: nil, key_title: nil)
         # literal tag here is always a document element.
         EMBEDDED_INLINE_TAG = %r{<(semx|bookmark|xref|fmt-xref)\b}
 
-        # The localised heading of the callout list, which the presentation
-        # XML puts in <fmt-sourcecode><dl><name>.
-        def self.annotations_key_title(sc, renderer)
-          dl = renderer.safe_attr(renderer.safe_attr(sc, :fmt_sourcecode), :dl)
-          name = renderer.safe_attr(dl, :fmt_name) ||
-            renderer.safe_attr(dl, :name)
-          title = name && renderer.extract_plain_text(name)
-          renderer.escape_html(title.to_s.empty? ? "Key" : title)
-        end
-
         # Callout annotations render as a Key definition list under the
         # code, like the native isodoc figdl block. Callouts are numbered
         # in document order.
@@ -82,6 +72,16 @@ css_class: nil, annotations_html: nil, key_title: nil)
             %(<dt><span class="sl-comment">#{i + 1}</span></dt><dd>#{dd}</dd>)
           end
           rows.join
+        end
+
+        # The localised heading of the callout list, which the presentation
+        # XML puts in <fmt-sourcecode><dl><name>.
+        def self.annotations_key_title(sc, renderer)
+          dl = renderer.safe_attr(renderer.safe_attr(sc, :fmt_sourcecode), :dl)
+          name = renderer.safe_attr(dl, :fmt_name) ||
+            renderer.safe_attr(dl, :name)
+          title = name && renderer.extract_plain_text(name)
+          renderer.escape_html(title.to_s.empty? ? "Key" : title)
         end
       end
     end
