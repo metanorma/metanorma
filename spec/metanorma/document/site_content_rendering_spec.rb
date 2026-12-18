@@ -505,10 +505,11 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       expect(static).to be_valid
       expect(spa).to be_valid
       expect(spa.bundle.routes.map(&:path)).to eq(model.routes.map(&:path))
+      # The static host also gets a root index.html redirect, not a route.
       expect(static.files.select do |file|
         file.media_type.start_with?("text/html") &&
           !file.path.end_with?("404.html")
-      end.map(&:path)).to eq(model.routes.map(&:file_path))
+      end.map(&:path)).to eq(model.routes.map(&:file_path) + ["index.html"])
 
       nav_routes = model.navigation.flat_map do |tree|
         tree.entries.flat_map { |entry| flatten_nav(entry) }
