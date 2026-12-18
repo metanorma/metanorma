@@ -42,6 +42,9 @@ module Metanorma
                     collection: true
           attribute :fn, "Metanorma::Document::Components::Inline::FnElement",
                     collection: true
+          attribute :bookmark,
+                    "Metanorma::Document::Components::IdElements::Bookmark",
+                    collection: true
           attribute :semx, "Metanorma::Document::Components::Inline::SemxElement",
                     collection: true
           attribute :content, :string, collection: true
@@ -69,6 +72,7 @@ module Metanorma
             map_element "underline", to: :underline
             map_element "br", to: :br
             map_element "fn", to: :fn
+            map_element "bookmark", to: :bookmark
             map_element "semx", to: :semx
             map_content to: :content
           end

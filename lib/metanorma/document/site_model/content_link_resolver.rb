@@ -9,11 +9,15 @@ module Metanorma
       class ContentLinkResolver
         EXTERNAL_PATTERN = %r{\A(?:https?://|mailto:)}i
 
+        # A relative file link resolved to a site asset path.
+        MemberLink = Struct.new(:href)
+
         attr_reader :missing
 
-        def initialize(targets, current_route: nil)
+        def initialize(targets, current_route: nil, file_resolver: nil)
           @targets = targets
           @current_route = current_route
+          @file_resolver = file_resolver
           @missing = {}
         end
 
@@ -36,8 +40,10 @@ module Metanorma
           nil
         end
 
-        def member_link(_target)
-          nil
+        def member_link(target)
+          return nil if @file_resolver.nil?
+
+          @file_resolver.call(target.to_s)
         end
 
         def unmapped_hotspot(_target)

@@ -170,6 +170,29 @@ bundle exec ruby -e '
   puts Metanorma::Html::Generator.generate(doc)
 ' < document.presentation.xml > output.html
 
+The config-driven collection site pipeline is also available from the
+command line:
+
+[source,bash]
+# Validate, plan or build a collection site from its static configuration
+metanorma-document collection validate --config rendering.yml \
+  --source-root pdfa-documents=/path/to/mn-samples-pdfa \
+  --source-root spec-pdf-core=/path/to/spec-pdf-core
+metanorma-document collection plan --config rendering.yml \
+  --source-root pdfa-documents=/path/to/mn-samples-pdfa \
+  --source-root spec-pdf-core=/path/to/spec-pdf-core
+metanorma-document collection build --config rendering.yml \
+  --source-root pdfa-documents=/path/to/mn-samples-pdfa \
+  --source-root spec-pdf-core=/path/to/spec-pdf-core \
+  --compile --compile-dir build/compiled --destination-root .
+
+`--source-root NAME=DIR` overrides the local checkout of a configured source
+(repeatable); `--compile` compiles each document node's AsciiDoc source to
+presentation XML (flavor from its `:mn-document-class:` attribute) and feeds
+the parsed model to the `SiteModel` pipeline. Outputs are selected by
+`--output NAME` or `--kind KIND`; `--report FILE` writes the machine-readable
+summary JSON.
+
 ==== API Reference
 
 [horizontal]

@@ -45,6 +45,23 @@ module Metanorma
         keyword_init: true,
       )
 
+      CollectionOptions = Struct.new(
+        :action,
+        :config,
+        :root,
+        :source_roots,
+        :compile,
+        :compile_dir,
+        :flavor,
+        :force_compile,
+        :compile_cache,
+        :output,
+        :kind,
+        :destination_root,
+        :report,
+        keyword_init: true,
+      )
+
       def self.run(argv)
         command = argv.shift
         case command
@@ -56,6 +73,8 @@ module Metanorma
           validate(argv)
         when "to-site"
           to_site(argv)
+        when "collection"
+          collection(argv)
         when nil, "-h", "--help"
           puts usage
         else
@@ -365,6 +384,171 @@ module Metanorma
         options
       end
 
+      def self.collection(argv)
+        action = argv.shift
+        case action
+        when "validate", "plan", "build"
+          collection_action(action, argv)
+        when nil, "-h", "--help"
+          puts collection_usage
+          0
+        else
+          raise Error, "Unknown collection command: #{action}"
+        end
+      end
+
+      def self.collection_action(action, argv)
+        options = parse_collection_options(argv, action)
+        pipeline = collection_pipeline(options)
+        case action
+        when "validate"
+          result = pipeline.validate
+          report = JSON.parse(result.to_json)
+          report["valid"] = result.valid?
+          write_collection_report(JSON.pretty_generate(report),
+                                  options.report)
+          result.valid? ? 0 : 1
+        when "plan"
+          summary = pipeline.plan(output: options.output,
+                                  kind: options.kind)
+          write_collection_report(collection_json(summary), options.report)
+          summary.valid? ? 0 : 1
+        when "build"
+          result = pipeline.build(
+            output: options.output,
+            kind: options.kind,
+            destination_root: options.destination_root,
+          )
+          write_collection_report(collection_json(result.summary),
+                                  options.report)
+          result.valid? ? 0 : 1
+        end
+      end
+
+      def self.collection_pipeline(options)
+        Collection::Pipeline.load(
+          config_path: options.config,
+          root: options.root,
+          source_roots: options.source_roots,
+          compile: options.compile,
+          compile_dir: options.compile_dir,
+          compile_flavor: options.flavor,
+          compile_force: options.force_compile,
+          compile_cache: options.compile_cache,
+        )
+      end
+
+      def self.collection_json(summary)
+        JSON.pretty_generate(JSON.parse(summary.to_json))
+      end
+
+      def self.write_collection_report(json, path)
+        if path
+          FileUtils.mkdir_p(File.dirname(path))
+          File.write(path, json)
+        end
+        puts json
+      end
+
+      def self.parse_collection_options(argv, action)
+        options = CollectionOptions.new(
+          action: action, source_roots: {}, compile: false,
+          compile_cache: true
+        )
+        OptionParser.new do |opts|
+          opts.banner = "Usage: metanorma-document collection #{action} " \
+                        "--config FILE [options]"
+          opts.on("--config FILE",
+                  "Static rendering configuration (rendering.yml)") do |file|
+            options.config = file
+          end
+          opts.on("--root DIR",
+                  "Pipeline root (default: the configuration directory)") do |dir|
+            options.root = dir
+          end
+          opts.on("--source-root NAME=DIR",
+                  "Local checkout for a configured source (repeatable)") do |value|
+            name, dir = value.split("=", 2)
+            if name.to_s.empty? || dir.to_s.empty?
+              raise Error, "--source-root expects NAME=DIR"
+            end
+
+            options.source_roots[name] = dir
+          end
+          opts.on("--compile",
+                  "Compile source documents to presentation XML models " \
+                  "before planning or building") do
+            options.compile = true
+          end
+          opts.on("--compile-dir DIR",
+                  "Directory for compiled presentation XML models") do |dir|
+            options.compile_dir = dir
+          end
+          opts.on("--flavor NAME",
+                  "Compilation flavor override (default: the source's " \
+                  ":mn-document-class: attribute)") do |name|
+            options.flavor = name
+          end
+          opts.on("--force-compile",
+                  "Recompile even when the presentation XML is current") do
+            options.force_compile = true
+          end
+          opts.on("--no-compile-cache",
+                  "Do not reuse previously compiled presentation XML") do
+            options.compile_cache = false
+          end
+          if %w[plan build].include?(action)
+            opts.on("--output NAME", "Build a single named output") do |name|
+              options.output = name
+            end
+            opts.on("--kind KIND",
+                    "Select outputs by kind (site-spa, site-static)") do |kind|
+              options.kind = kind
+            end
+          end
+          if action == "build"
+            opts.on("--destination-root DIR",
+                    "Directory output destinations resolve against") do |dir|
+              options.destination_root = dir
+            end
+          end
+          opts.on("--report FILE", "Write the JSON report to FILE") do |file|
+            options.report = file
+          end
+        end.parse!(argv)
+        raise Error, "--config is required" if options.config.to_s.empty?
+
+        options
+      end
+
+      def self.collection_usage
+        <<~USAGE
+          Usage: metanorma-document collection <action> --config FILE [options]
+
+          Actions:
+            validate   Validate the static rendering configuration, sources,
+                       graph and profiles
+            plan       Resolve views, layouts, profiles, destinations and
+                       routes without writing files
+            build      Build outputs (site-spa, site-static) from the
+                       collection graph and SiteModel
+
+          Common options:
+            --config FILE          Static rendering configuration
+            --root DIR             Pipeline root (default: config directory)
+            --source-root NAME=DIR Local checkout for a configured source
+            --compile              Compile source documents to presentation XML
+            --compile-dir DIR      Compiled presentation XML directory
+            --flavor NAME          Compilation flavor override
+            --force-compile        Recompile current presentation XML
+            --no-compile-cache     Do not reuse compiled presentation XML
+            --output NAME          One output (plan, build)
+            --kind KIND            Outputs of one kind (plan, build)
+            --destination-root DIR Output destination root (build)
+            --report FILE          Write the JSON report to FILE
+        USAGE
+      end
+
       def self.canonical_flavor(flavor)
         return flavor unless flavor
 
@@ -390,6 +574,8 @@ module Metanorma
             to-html      Render presentation XML to standalone HTML
             to-site      Build a multi-page site (one page per section) from a
                          collection XML or a single presentation XML
+            collection   Validate, plan or build a collection site from the
+                         static rendering configuration
             validate     Standalone diagnostics: encoding, well-formedness,
                          document kind, optional model parse (JSON report)
 

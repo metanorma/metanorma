@@ -535,10 +535,22 @@ module Metanorma
           resolutions = resolve_payloads(catalog)
           return if resolutions.empty?
 
-          index = ContentIndex.new(@view_entries, resolutions)
+          index = ContentIndex.new(@view_entries, resolutions,
+                                   aliases: entry_aliases)
           resolutions.each do |entry_id, resolution|
             entry = @entry_by_node_id[entry_id]
             render_entry_content(entry, resolution, meta, index.targets)
+          end
+        end
+
+        def entry_aliases
+          @view_entries.each_with_object({}) do |entry, map|
+            collection_entry = @collection_entry_by_node_id[entry.id]
+            node = collection_entry&.node
+            next if node.nil?
+
+            aliases = node.aliases.to_a.map(&:to_s).reject(&:empty?)
+            map[entry.id] = aliases unless aliases.empty?
           end
         end
 
@@ -695,7 +707,10 @@ module Metanorma
           end
 
           resolver = ContentLinkResolver.new(
-            targets, current_route: entry.route
+            targets, current_route: entry.route,
+                     file_resolver: lambda do |target|
+                       resolve_payload_file(resolution, entry, meta, target)
+                     end
           )
           originals = rewrite_payload_assets(resolution, entry, meta)
           renderer = ContentRenderer.new(
@@ -857,7 +872,7 @@ module Metanorma
           return if @content_asset_keys[site_path]
 
           @content_asset_keys[site_path] = true
-          media_type = ModelWalker.attribute(node, :type).to_s
+          media_type = node.nil? ? "" : ModelWalker.attribute(node, :type).to_s
           if media_type.empty?
             media_type = RenderHelpers.media_type_for(site_path)
           end
@@ -869,6 +884,68 @@ module Metanorma
             checksum: RenderHelpers.checksum(content),
             size: content.bytesize,
           )
+        end
+
+        # Resolves a relative file link in rendered document content to an
+        # emitted content asset beside the document's payload root (images,
+        # attachments, generated diagrams).
+        def resolve_payload_file(resolution, entry, meta, target)
+          root = payload_root_for(resolution)
+          return nil if root.nil?
+
+          text = target.to_s
+          return nil if text.empty? || text.start_with?("#")
+          return nil if text.start_with?("/", "//") ||
+            text.match?(/\A[a-z][a-z0-9+.-]*:/i)
+
+          file_path, fragment = text.split("#", 2)
+          return nil if file_path.to_s.empty?
+
+          normalized = file_path.delete_prefix("./")
+          unless FileWriter.safe?(normalized)
+            add_diagnostic(
+              "invalid_payload_asset",
+              "Payload link '#{text}' for entry '#{entry.id}' is not a " \
+              "safe relative path",
+              text,
+              { "entry_id" => entry.id, "target" => text },
+            )
+            return nil
+          end
+
+          root_expanded = File.expand_path(root)
+          full = File.expand_path(normalized, root_expanded)
+          unless full.start_with?("#{root_expanded}#{File::SEPARATOR}")
+            add_diagnostic(
+              "invalid_payload_asset",
+              "Payload link '#{text}' for entry '#{entry.id}' escapes " \
+              "the payload root",
+              text,
+              { "entry_id" => entry.id, "target" => text },
+            )
+            return nil
+          end
+
+          unless File.file?(full)
+            add_diagnostic(
+              "missing_payload_asset",
+              "Payload link '#{text}' for entry '#{entry.id}' was not found",
+              normalized,
+              {
+                "entry_id" => entry.id,
+                "target" => text,
+                "document" => resolution.doc_key.to_s,
+                "root" => root.to_s,
+              },
+            )
+            return nil
+          end
+
+          site_path = payload_asset_path(resolution, normalized)
+          register_content_asset(nil, site_path, full)
+          href = meta.href_for(site_path)
+          href = "#{href}##{fragment}" if fragment && !fragment.empty?
+          ContentLinkResolver::MemberLink.new(href)
         end
 
         # -- metadata ------------------------------------------------------

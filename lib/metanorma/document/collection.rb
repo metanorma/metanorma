@@ -42,6 +42,18 @@ module Metanorma
                "metanorma/document/collection/manifest_adapter"
       autoload :ManifestEntry,
                "metanorma/document/collection/manifest_adapter"
+      autoload :MetanormaManifestSource,
+               "metanorma/document/collection/metanorma_manifest"
+      autoload :MetanormaManifestCollection,
+               "metanorma/document/collection/metanorma_manifest"
+      autoload :MetanormaSiteManifest,
+               "metanorma/document/collection/metanorma_manifest"
+      autoload :MetanormaManifestDocument,
+               "metanorma/document/collection/metanorma_manifest"
+      autoload :MetanormaManifestBuilder,
+               "metanorma/document/collection/metanorma_manifest"
+      autoload :SourceCompiler,
+               "metanorma/document/collection/source_compiler"
       autoload :RenderingConfiguration,
                "metanorma/document/collection/rendering_configuration"
       autoload :SourceConfig, "metanorma/document/collection/source_config"

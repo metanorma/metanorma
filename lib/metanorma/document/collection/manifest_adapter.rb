@@ -84,6 +84,13 @@ module Metanorma
 
         def materialize
           manifest_path = File.join(root.to_s, manifest_file)
+          if metanorma_manifest?(manifest_path)
+            return MetanormaManifestBuilder.new(
+              root: root, options: options, manifest_path: manifest_path,
+              adapter_name: adapter_name
+            ).build
+          end
+
           manifest = SourceManifest.from_yaml(File.read(manifest_path))
           graph = build_graph(manifest)
           SourceResult.new(
@@ -102,6 +109,14 @@ module Metanorma
         end
 
         private
+
+        # A Metanorma site manifest (`metanorma.yml`) carries its source
+        # list under the top-level `metanorma` key; the collection manifest
+        # shape has documents at the top level.
+        def metanorma_manifest?(manifest_path)
+          data = YAML.safe_load_file(manifest_path, aliases: true)
+          data.is_a?(Hash) && data.key?("metanorma")
+        end
 
         def manifest_file
           options["manifest"] || options[:manifest] || "manifest.yml"

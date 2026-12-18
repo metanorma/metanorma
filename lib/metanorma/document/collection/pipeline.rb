@@ -197,9 +197,13 @@ module Metanorma
         attr_reader :configuration, :root, :config_root
 
         class << self
+          # rubocop:disable Metrics/ParameterLists
           def load(config_path: nil, graph_path: nil, configuration: nil,
                    graph: nil, root: nil, builder_options: {},
-                   serializer_options: {})
+                   serializer_options: {}, source_roots: {},
+                   compile: false, compile_dir: nil, compile_flavor: nil,
+                   compile_force: false, compile_cache: true,
+                   compile_options: {})
             diagnostics = []
             config_file = resolve_config_path(config_path, root)
             config_root = config_file ? File.dirname(config_file) : nil
@@ -212,7 +216,8 @@ module Metanorma
             end
 
             base_root = if root.nil?
-                          infer_root(config, config_root)
+                          infer_root(config, config_root,
+                                     source_roots: source_roots)
                         else
                           File.expand_path(root.to_s)
                         end
@@ -227,9 +232,21 @@ module Metanorma
 
             if graph_object.nil? && config && graph_path.nil?
               graph_object, mat_diags = materialize_graph(
-                config, base_root, config_root: config_root
+                config, base_root, config_root: config_root,
+                                   source_roots: source_roots
               )
               diagnostics.concat(mat_diags)
+            end
+
+            if compile && graph_object
+              builder_options, compile_diags = compile_sources(
+                graph_object, base_root,
+                builder_options: builder_options,
+                compile_dir: compile_dir, flavor: compile_flavor,
+                force: compile_force, cache: compile_cache,
+                options: compile_options
+              )
+              diagnostics.concat(compile_diags)
             end
 
             new(
@@ -244,8 +261,38 @@ module Metanorma
           end
 
           alias from_files load
+          # rubocop:enable Metrics/ParameterLists
 
-          def materialize_graph(config, root, config_root: nil)
+          # rubocop:disable Metrics/ParameterLists
+          def compile_sources(graph, base_root, builder_options: {},
+                              compile_dir: nil, flavor: nil, force: false,
+                              cache: true, options: {})
+            compiler = SourceCompiler.new(
+              graph: graph,
+              compile_dir: compile_dir || default_compile_dir(base_root),
+              flavor: flavor,
+              force: force,
+              cache: cache,
+              compile_options: options,
+            )
+            result = compiler.compile
+            merged = (builder_options || {}).dup
+            merged[:payloads] = result.payloads.merge(merged[:payloads] || {})
+            merged[:payload_roots] =
+              result.payload_roots.merge(merged[:payload_roots] || {})
+            [merged, result.diagnostics]
+          end
+
+          # rubocop:enable Metrics/ParameterLists
+
+          def default_compile_dir(base_root)
+            File.join(base_root.to_s.empty? ? Dir.pwd : base_root.to_s,
+                      "build", "compiled")
+          end
+
+          def materialize_graph(config, root, config_root: nil,
+                                source_roots: {})
+            overrides = normalize_source_roots(source_roots)
             diagnostics = []
             graphs = []
             Array(config.sources).each do |source|
@@ -261,16 +308,86 @@ module Metanorma
                 )
                 next
               end
+              effective_root = source_root_path(
+                source, root, config_root: config_root,
+                              override: overrides[source.name.to_s]
+              )
+              if effective_root.nil?
+                diagnostics << source_root_missing(source)
+                next
+              end
+              unless valid_source_root?(effective_root)
+                diagnostics << source_root_not_found(source, effective_root)
+                next
+              end
               result = adapter_class.new(
-                root: source_root_path(source, root,
-                                       config_root: config_root),
+                root: effective_root,
                 options: (source.options || {}).transform_keys(&:to_s),
               ).materialize
               diagnostics.concat(result.diagnostics)
               graphs << result.graph if result.graph
             end
-            [merge_graphs(graphs, diagnostics),
-             dedupe_diagnostics(diagnostics)]
+            graph = merge_graphs(graphs, diagnostics)
+            graph = apply_graph_metadata(graph, config) if graph
+            [graph, dedupe_diagnostics(diagnostics)]
+          end
+
+          def normalize_source_roots(source_roots)
+            hash = source_roots.is_a?(Hash) ? source_roots : {}
+            hash.each_with_object({}) do |(key, value), result|
+              next if key.to_s.strip.empty? || value.to_s.strip.empty?
+
+              result[key.to_s] = value.to_s
+            end
+          end
+
+          def source_root_missing(source)
+            Diagnostic.new(
+              code: "source_root_missing",
+              severity: "error",
+              message: "Source '#{source.name}' has no local root; supply " \
+                       "a source root override for #{source.url}" \
+                       "#{"@#{source.ref}" unless source.ref.to_s.empty?}",
+              subject: source.name.to_s,
+              details: {
+                "source" => source.name.to_s,
+                "url" => source.url.to_s,
+                "ref" => source.ref.to_s,
+                "credentials_ref" => source.credentials_ref.to_s,
+              },
+            )
+          end
+
+          def source_root_not_found(source, root)
+            Diagnostic.new(
+              code: "source_root_not_found",
+              severity: "error",
+              message: "Source '#{source.name}' root '#{root}' is not a " \
+                       "directory",
+              subject: source.name.to_s,
+              details: {
+                "source" => source.name.to_s,
+                "root" => root.to_s,
+              },
+            )
+          end
+
+          def valid_source_root?(root)
+            File.directory?(root.to_s)
+          end
+
+          def apply_graph_metadata(graph, config)
+            metadata = (graph.metadata || {}).dup
+            collection = config.collection.to_s
+            if !collection.empty? && metadata["collection"].to_s.empty?
+              metadata["collection"] = collection
+            end
+            edition = config.edition.to_s
+            if !edition.empty? && metadata["edition"].to_s.empty?
+              metadata["edition"] = edition
+            end
+            graph.metadata = metadata
+            graph
           end
 
           def dedupe_diagnostics(diagnostics)
@@ -326,11 +443,16 @@ module Metanorma
           # "." meaning the repository root above the configuration
           # directory. Resolve the effective pipeline root from the source
           # artifacts so destinations and relative paths share that root.
-          def infer_root(config, config_root)
+          def infer_root(config, config_root, source_roots: {})
             return config_root if config.nil? || config_root.nil?
 
+            overrides = normalize_source_roots(source_roots)
             expanded_config_root = File.expand_path(config_root)
             Array(config.sources).each do |source|
+              # A source whose local root is supplied as an override must
+              # not drag the pipeline root into the source checkout.
+              next unless overrides[source.name.to_s].nil?
+
               candidate = source_root_path(
                 source, config_root, config_root: config_root
               )
@@ -342,7 +464,16 @@ module Metanorma
             config_root
           end
 
-          def source_root_path(source, root, config_root: nil)
+          def source_root_path(source, root, config_root: nil, override: nil)
+            unless override.to_s.strip.empty?
+              base = config_root.to_s.empty? ? root.to_s : config_root.to_s
+              base = Dir.pwd if base.empty?
+              return File.expand_path(override.to_s, base)
+            end
+            if source.root.to_s.strip.empty? && !source.url.to_s.strip.empty?
+              return nil
+            end
+
             raw = source.root.to_s
             raw = "." if raw.empty?
             return File.expand_path(raw) if absolute_path?(raw)
@@ -1021,9 +1152,50 @@ module Metanorma
         end
 
         def emit_output(model, kind)
-          serializer_class_for(kind).new(
-            model, **serializer_kwargs(kind)
-          ).emit
+          kwargs = serializer_kwargs(kind)
+          asset_files = content_asset_files(model)
+          unless asset_files.empty?
+            kwargs[:asset_files] =
+              asset_files.merge(kwargs[:asset_files] || {})
+          end
+          serializer_class_for(kind).new(model, **kwargs).emit
+        end
+
+        # Reads the content assets the builder registered from the payload
+        # roots so both serializers can emit them with the site.
+        def content_asset_files(model)
+          roots = payload_root_map
+          files = {}
+          Array(model.assets).each do |asset|
+            path = asset.path.to_s
+            next unless path.start_with?("assets/content/")
+
+            slug, relative = path.delete_prefix("assets/content/")
+              .split("/", 2)
+            next if slug.to_s.empty? || relative.to_s.empty?
+
+            root = roots[slug]
+            next if root.nil?
+
+            full = File.expand_path(relative, root)
+            root_expanded = File.expand_path(root)
+            next unless full.start_with?("#{root_expanded}#{File::SEPARATOR}")
+            next unless File.file?(full)
+
+            files[path] = File.binread(full)
+          end
+          files
+        end
+
+        def payload_root_map
+          @payload_root_map ||= begin
+            roots = @builder_options[:payload_roots]
+            roots = {} unless roots.is_a?(Hash)
+            roots.each_with_object({}) do |(key, value), map|
+              slug = Graph.slug(key.to_s)
+              map[slug] ||= value.to_s unless slug.empty?
+            end
+          end
         end
 
         def serializer_class_for(kind)
