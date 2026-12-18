@@ -1,6 +1,12 @@
 module Metanorma
   class Compile
-    NO_FONTIST_FORMATS = %i[xml presentation rxl mko json].freeze
+    # Formats whose output does not consult the fontist manifest.
+    # HTML is font-free: the font manifest is only passed to mn2pdf
+    # (compile_options.rb#font_manifest_mn2pdf), and HTML styling uses
+    # the stylesheet's font names. Installing fonts for an HTML-only
+    # compile is wasted work (and, where fontist cannot fetch the
+    # formulas, a network stall of tens of seconds per document).
+    NO_FONTIST_FORMATS = %i[xml presentation rxl mko json html].freeze
 
     # Generate presentation XML from semantic XML
     def generate_presentation_xml(source_file, xml, bibdata, output_paths, opt)
