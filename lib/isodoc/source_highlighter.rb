@@ -396,7 +396,11 @@ module IsoDoc
       lines = html.split(/[\n\r]/)
       lines.each_with_index do |line, index|
         while !callouts.empty? && callouts[0][:line] == index
-          line.sub!(/\s+$/, " #{reinsert_callout(callouts[0][:xml])} ")
+          # The rendered line ends in a closing tag (a token span), so
+          # there is no trailing whitespace in the string to substitute:
+          # append the marker after the line's markup. The callout
+          # renderer supplies its own leading space.
+          line << "#{reinsert_callout(callouts[0][:xml])} "
           callouts.shift
         end
       end
@@ -414,7 +418,10 @@ module IsoDoc
     end
 
     def reinsert_callout(node)
-      "<span class='c'>#{to_xml(node)}</span>"
+      # The marker is styled like a comment, in the theme's class vocabulary:
+      # Rouge rendered the callout as a comment token (.c -> #FF0000).
+      prefix = IsoDoc::SourceHighlighter.theme_prefix(@source_theme)
+      "<span class='#{prefix}comment'>#{to_xml(node)}</span>"
     end
 
     def unwrap_highlighted_code(children)

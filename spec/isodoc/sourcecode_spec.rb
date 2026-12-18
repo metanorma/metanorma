@@ -225,8 +225,8 @@ RSpec.describe IsoDoc do
     expect(fmt.at("./span")).to be_nil
     doc = IsoDoc::WordConvert.new({ sourcehighlighter: true })
       .convert("test", pres, true)
-    expect(doc).to include(%(<span class="c"> &lt;1&gt;</span>))
-    expect(doc).to include(%(<span class="c"> &lt;3&gt;</span>))
+    expect(doc).to include(%(<span class="sl-comment"> &lt;1&gt;</span>))
+    expect(doc).to include(%(<span class="sl-comment"> &lt;3&gt;</span>))
     expect(doc).to include("This is")
     expect(doc).not_to include("rouge-")
   end
@@ -253,7 +253,7 @@ RSpec.describe IsoDoc do
     expect(doc).to include("sourcecode-line-table")
     expect(doc).to include("sourcecode-gutter")
     expect(doc).to include("sourcecode-code")
-    expect(doc).to include(%(<span class="c"> &lt;1&gt;</span>))
+    expect(doc).to include(%(<span class="sl-comment"> &lt;1&gt;</span>))
     expect(doc).not_to include("rouge-")
   end
 
@@ -401,6 +401,26 @@ RSpec.describe IsoDoc do
     expect(css).to include("pre.sourcecode .sl-string-quoted-double{color:#009C00}")
     expect(css).to include("pre.sourcecode .sl-comment-line{color:#FF0000}")
     expect(css).to include("pre.sourcecode .sl-whitespace{color:#444444}")
+  end
+
+  it "keeps a callout marker in the highlighted HTML" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata/>
+      <preface><foreword id="F">
+      <sourcecode id="A" lang="ruby"><body>puts "hi" <callout target="c1">1</callout></body>
+      <callout-annotation id="c1"><p>note</p></callout-annotation>
+      </sourcecode>
+      </foreword></preface>
+      </iso-standard>
+    INPUT
+    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
+      .convert("test", pres, true)
+    callout = Moxml.new.parse_html(html)
+      .xpath("//pre//span[@class='sl-comment']")
+    expect(callout.map(&:text)).to eq([" <1>"])
   end
 
 end
