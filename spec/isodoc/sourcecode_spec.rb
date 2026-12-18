@@ -148,6 +148,7 @@ RSpec.describe IsoDoc do
       .convert("test", pres, true)
     expect(html).to include(%(<span class="sl-entity-name-builtin">puts</span>))
     expect(html).to include("sourcecode-line-table")
+    expect(html).not_to include("<pre><table")
     expect(html).not_to include("rouge-")
   end
 
