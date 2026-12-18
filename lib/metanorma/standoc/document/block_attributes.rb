@@ -67,6 +67,9 @@ module Metanorma
           attribute :literal_blocks,
                     Metanorma::Document::Components::AncillaryBlocks::LiteralBlock,
                     collection: true
+          attribute :fmt_footnote_containers,
+                    Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
+                    collection: true
         end
       end
     end
@@ -159,6 +162,7 @@ module Metanorma
         "dl" => :definition_lists,
         "termsource" => :term_sources,
         "pre" => :literal_blocks,
+        "fmt-footnote-container" => :fmt_footnote_containers,
       }.freeze
 
       def self.apply_block_mappings(mapping)
