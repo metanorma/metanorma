@@ -19,8 +19,8 @@ module Metanorma
           map "media_type", to: :media_type, render_nil: false
           map "checksum", to: :checksum, render_nil: false
           map "size", to: :size, render_nil: false
-          map "immutable", to: :immutable
-          map "preload", to: :preload
+          map "immutable", to: :immutable, render_default: true
+          map "preload", to: :preload, render_default: true
         end
       end
     end
