@@ -14,6 +14,7 @@ module Metanorma
       #   }
       class TermsSection < Lutaml::Model::Serializable
         include Metanorma::Standoc::Document::PresentationAttributes
+        include Metanorma::Standoc::Document::PrefatoryBlocks
 
         attribute :id, :string
         attribute :type, :string
@@ -26,28 +27,8 @@ module Metanorma
         attribute :title,
                   Metanorma::Document::Components::Inline::TitleWithAnnotationElement
 
-        # Prefatory paragraphs before term entries
-        attribute :paragraphs,
-                  Metanorma::Document::Components::Paragraphs::ParagraphBlock,
-                  collection: true
-        attribute :unordered_lists,
-                  Metanorma::Document::Components::Lists::UnorderedList,
-                  collection: true
-
         # Clause sections nested inside terms (e.g. level definitions
         # under a "Learning outcomes" terms clause in IHO S5 guidelines).
-        attribute :definition_lists,
-                  Metanorma::Document::Components::Lists::DefinitionList,
-                  collection: true
-
-        attribute :notes,
-                  Metanorma::Document::Components::Blocks::NoteBlock,
-                  collection: true
-
-        attribute :admonitions,
-                  Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
-                  collection: true
-
         attribute :clause, ClauseSection, collection: true
 
         attribute :definitions,
@@ -72,12 +53,8 @@ module Metanorma
           map_element "variant-title",    to: :variant_title
           map_element "fmt-title",        to: :fmt_title
           map_element "fmt-xref-label",   to: :fmt_xref_label
-          map_element "p",                to: :paragraphs
-          map_element "ul",               to: :unordered_lists
+          Metanorma::Standoc::Document::PrefatoryBlocks.apply_mappings(self)
           map_element "definitions",      to: :definitions
-          map_element "dl",               to: :definition_lists
-          map_element "note",             to: :notes
-          map_element "admonition",       to: :admonitions
           map_element "term",             to: :terms
           map_element "terms",            to: :term_sections
           map_element "clause",           to: :clause

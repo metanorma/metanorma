@@ -6,6 +6,23 @@ require_relative "../spec_helper"
 # unreachable at parse - TermsSection mapped paragraphs, lists and
 # term entries but no note
 RSpec.describe "note mapping on terms sections" do
+  # The grammar allows any basic block as prefatory material of both
+  # sections; an unmapped one is dropped at parse
+  let(:blocks) do
+    { "ol" => :ordered_lists, "table" => :tables,
+      "figure" => :figures, "svgmap" => :svgmaps,
+      "imagemap" => :imagemaps, "columnbreak" => :columnbreaks,
+      "formula" => :formulas, "example" => :examples,
+      "note" => :notes, "sourcecode" => :sourcecode_blocks,
+      "quote" => :quote_blocks, "pre" => :literal_blocks,
+      "floating-title" => :floating_title, "key" => :key,
+      "requirement" => :requirement,
+      "recommendation" => :recommendation,
+      "permission" => :permission, "form" => :form,
+      "toc" => :toc_blocks, "pagebreak" => :pagebreak,
+      "bookmark" => :bookmark }
+  end
+
   it "parses a terms-section note into notes" do
     xml = <<~XML
       <terms id="_terms1" obligation="normative">
@@ -30,6 +47,19 @@ RSpec.describe "note mapping on terms sections" do
       section = model.from_xml("<#{tag} id=\"_s1\">#{xml}</#{tag}>")
 
       expect(section.admonitions.map(&:id)).to eq(["_caution1"])
+    end
+  end
+
+  %w[TermsSection DefinitionSection].each do |name|
+    it "parses every basic block written directly in a #{name}" do
+      model = Metanorma::Standoc::Document::Sections.const_get(name)
+      tag = model.mappings_for(:xml).root_element
+      xml = blocks.keys.map { |b| "<#{b} id=\"_#{b}\"/>" }.join
+
+      section = model.from_xml("<#{tag} id=\"_s1\">#{xml}</#{tag}>")
+
+      expect(blocks.values.reject { |a| Array(section.public_send(a)).one? })
+        .to be_empty
     end
   end
 end
