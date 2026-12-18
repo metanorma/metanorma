@@ -1370,7 +1370,9 @@ module Metanorma
         }
         references_order(section, blocks).filter_map do |name|
           nodes, renderer = blocks[name]
-          send(renderer, nodes.shift) || "" if nodes
+          # A name the installed model does not map has no node to print.
+          node = nodes&.shift
+          send(renderer, node) || "" if node
         end
       end
 
