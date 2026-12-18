@@ -139,6 +139,7 @@ module Metanorma
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
         def fmt_name_text(...) = @renderer.fmt_name_text(...)
+        def block_label_html(...) = @renderer.block_label_html(...)
         def footnote_label_text(...) = @renderer.footnote_label_text(...)
         def fn_content_html(...) = @renderer.fn_content_html(...)
         def walk_ordered(...) = @renderer.walk_ordered(...)
@@ -1187,6 +1188,40 @@ level = 1)
 
         default
       end
+
+      # What plain text cannot carry: math prints as its AsciiMath words
+      # and a link loses its target.
+      INLINE_ONLY_CONTENT = %i[
+        stem fmt_stem stem_child math fmt_xref fmt_eref fmt_origin fmt_link
+        link
+      ].freeze
+      private_constant :INLINE_ONLY_CONTENT
+
+      # A block's label as HTML. A fmt-name holding math or a link renders
+      # as inline markup; any other label is plain text, escaped here.
+      def block_label_html(block, default)
+        fmt_name = Array(safe_attr(block, :fmt_name)).first
+        if fmt_name && inline_only_content?(fmt_name)
+          return render_inline_element(fmt_name).to_s
+        end
+
+        escape_html(fmt_name_text(block) || extract_block_label(block, default))
+      end
+
+      # isodoc wraps a name's children in semx, possibly nested in spans,
+      # so the whole model subtree is searched.
+      def inline_only_content?(node)
+        return false unless node.is_a?(Lutaml::Model::Serializable)
+
+        node.class.attributes.each_key.any? do |name|
+          values = Array(safe_attr(node, name))
+          next false if values.empty?
+
+          INLINE_ONLY_CONTENT.include?(name) ||
+            values.any? { |value| inline_only_content?(value) }
+        end
+      end
+      private :inline_only_content?
 
       def alignment_style(alignment)
         return nil if alignment.nil? || alignment.to_s.empty?
