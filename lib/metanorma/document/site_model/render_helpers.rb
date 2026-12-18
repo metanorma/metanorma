@@ -166,9 +166,29 @@ module Metanorma
           if variables["--site-color-primary"]
             rules << "a { color: var(--site-color-primary, currentColor); }"
           end
+          rules.concat(runtime_variable_rules(variables))
           rules.concat(focus_rules(variables, accessibility))
           rules.concat(motion_rules(accessibility))
           rules
+        end
+
+        # Map the profile palette tokens onto the runtime site variables
+        # used by the SPA shell and static stylesheet.
+        def runtime_variable_rules(variables)
+          primary = css_value(variables["--site-color-primary"]).strip
+          return [] if primary.empty?
+
+          primary_light = css_value(variables["--site-color-primary-light"]).strip
+          soft = if primary_light.empty?
+                   "color-mix(in srgb, #{primary} 12%, transparent)"
+                 else
+                   primary_light
+                 end
+          [":root {",
+           "  --site-accent: #{primary};",
+           "  --site-accent-soft: #{soft};",
+           "  --site-on-accent: #ffffff;",
+           "}"]
         end
 
         def focus_rules(variables, accessibility)

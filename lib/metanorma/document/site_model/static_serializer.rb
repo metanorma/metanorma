@@ -16,20 +16,266 @@ module Metanorma
         INDEX_PATH = "index.html"
 
         STYLESHEET = <<~CSS
-          :root { color-scheme: light dark; }
-          * { box-sizing: border-box; }
-          body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; }
-          .skip-link { position: absolute; left: -9999px; top: 0; }
-          .skip-link:focus { left: 0; background: Canvas; padding: 0.5rem; z-index: 100; }
-          .site-header { padding: 1rem 1.5rem; border-bottom: 1px solid CanvasText; }
-          .site-name { font-weight: 700; text-decoration: none; }
-          .site-layout { display: grid; grid-template-columns: minmax(12rem, 16rem) 1fr; gap: 1.5rem; padding: 0 1.5rem 2rem; }
-          .site-nav ul { list-style: none; padding-left: 1rem; }
-          .site-nav a[aria-current="page"] { font-weight: 700; }
-          .breadcrumb ol { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; }
-          .entry-numbering { margin-right: 0.5rem; }
-          .prev-next { display: flex; gap: 1rem; margin-top: 2rem; }
-          .site-footer { padding: 1rem 1.5rem; border-top: 1px solid CanvasText; }
+          :root {
+            color-scheme: light;
+            --site-shell-accent: var(--site-accent, #3a6e85);
+            --site-shell-accent-soft: var(--site-accent-soft, #eef5f8);
+            --site-shell-bg: #f6f8fa;
+            --site-shell-surface: #ffffff;
+            --site-shell-surface-alt: #f1f5f8;
+            --site-shell-border: #dbe3ea;
+            --site-shell-border-strong: #c2ceda;
+            --site-shell-text: #24313f;
+            --site-shell-heading: #101c2a;
+            --site-shell-muted: #5c6b7b;
+            --site-shell-radius: 12px;
+            --site-shell-shadow: 0 1px 2px rgba(16, 24, 40, 0.05),
+              0 10px 28px rgba(16, 24, 40, 0.06);
+            --site-shell-max: 72rem;
+          }
+          *,
+          *::before,
+          *::after { box-sizing: border-box; }
+          body {
+            margin: 0;
+            background: var(--site-shell-bg);
+            color: var(--site-shell-text);
+            font-family: var(--site-font-body, "Source Sans 3", system-ui, sans-serif);
+            font-size: 16px;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+          }
+          img, svg { max-width: 100%; }
+          .skip-link {
+            position: fixed;
+            top: -100px;
+            left: 0.75rem;
+            z-index: 120;
+            padding: 0.55rem 0.9rem;
+            border-radius: 0 0 10px 10px;
+            background: var(--site-shell-accent);
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 650;
+            text-decoration: none;
+            box-shadow: var(--site-shell-shadow);
+          }
+          .skip-link:focus { top: 0; }
+          .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            min-height: 4rem;
+            padding: 0 1.25rem;
+            background: rgba(255, 255, 255, 0.9);
+            border-bottom: 1px solid var(--site-shell-border);
+            backdrop-filter: saturate(180%) blur(12px);
+          }
+          .site-name {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            color: var(--site-shell-heading);
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            text-decoration: none;
+          }
+          .site-name:hover { color: var(--site-shell-accent); }
+          .site-logo {
+            width: auto;
+            height: 2rem;
+            max-width: 11rem;
+            object-fit: contain;
+            display: block;
+          }
+          .site-layout {
+            max-width: var(--site-shell-max);
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+            gap: 2rem;
+            align-items: start;
+            padding: 2rem 1.25rem 3.5rem;
+          }
+          .site-nav {
+            position: sticky;
+            top: 5.25rem;
+            max-height: calc(100vh - 6.5rem);
+            overflow: auto;
+            padding: 0.75rem;
+            background: var(--site-shell-surface);
+            border: 1px solid var(--site-shell-border);
+            border-radius: var(--site-shell-radius);
+            box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+            font-size: 0.875rem;
+          }
+          .site-nav > ul { margin: 0; padding: 0; }
+          .site-nav ul {
+            list-style: none;
+            margin: 0;
+            padding-left: 0.85rem;
+          }
+          .site-nav li { margin: 0.1rem 0; }
+          .site-nav > ul > li > ul { border-left: 1px solid var(--site-shell-border); }
+          .site-nav a {
+            display: block;
+            padding: 0.32rem 0.55rem;
+            border-radius: 7px;
+            color: var(--site-shell-text);
+            line-height: 1.35;
+            text-decoration: none;
+            transition: background-color 0.12s ease, color 0.12s ease;
+          }
+          .site-nav a:hover {
+            background: var(--site-shell-surface-alt);
+            color: var(--site-shell-accent);
+          }
+          .site-nav a[aria-current="page"] {
+            background: var(--site-shell-accent-soft);
+            color: var(--site-shell-accent);
+            font-weight: 650;
+          }
+          main { min-width: 0; }
+          .breadcrumb ol {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+            margin: 0 0 1rem;
+            padding: 0;
+            list-style: none;
+            color: var(--site-shell-muted);
+            font-size: 0.82rem;
+          }
+          .breadcrumb li + li::before {
+            content: "/";
+            margin-right: 0.4rem;
+            color: var(--site-shell-border-strong);
+          }
+          .site-entry {
+            background: var(--site-shell-surface);
+            border: 1px solid var(--site-shell-border);
+            border-top: 3px solid var(--site-shell-accent);
+            border-radius: 16px;
+            box-shadow: var(--site-shell-shadow);
+            padding: 2rem 2.25rem;
+          }
+          .entry-title {
+            margin: 0 0 0.9rem;
+            color: var(--site-shell-heading);
+            font-size: clamp(1.55rem, 2.6vw, 2.1rem);
+            font-weight: 750;
+            line-height: 1.16;
+            letter-spacing: -0.02em;
+          }
+          .entry-numbering {
+            display: inline-flex;
+            align-items: center;
+            margin-right: 0.5rem;
+            padding: 0.16rem 0.5rem;
+            border-radius: 6px;
+            background: var(--site-shell-accent-soft);
+            color: var(--site-shell-accent);
+            font-family: var(--site-font-mono, ui-monospace, monospace);
+            font-size: 0.78rem;
+            font-weight: 650;
+            letter-spacing: 0.02em;
+            vertical-align: 0.1em;
+          }
+          .entry-description {
+            margin: -0.25rem 0 1.25rem;
+            color: var(--site-shell-muted);
+            font-size: 1.05rem;
+          }
+          .entry-content { margin-top: 1.5rem; }
+          .entry-links {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+            gap: 0.65rem;
+            margin: 1.5rem 0 0;
+            padding: 0;
+            list-style: none;
+          }
+          .entry-links li { margin: 0; }
+          .entry-links a {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.8rem 0.95rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: 10px;
+            background: var(--site-shell-surface);
+            color: var(--site-shell-heading);
+            font-size: 0.93rem;
+            font-weight: 600;
+            line-height: 1.35;
+            text-decoration: none;
+            transition: border-color 0.12s ease, background-color 0.12s ease,
+              transform 0.12s ease;
+          }
+          .entry-links a::after {
+            content: "\\2192";
+            flex: none;
+            color: var(--site-shell-accent);
+            font-size: 0.95rem;
+          }
+          .entry-links a:hover {
+            border-color: var(--site-shell-accent);
+            background: var(--site-shell-surface-alt);
+            transform: translateY(-1px);
+          }
+          .prev-next {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 0.8rem;
+            margin-top: 1.4rem;
+          }
+          .prev-next a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            max-width: 48%;
+            padding: 0.75rem 0.95rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: var(--site-shell-radius);
+            background: var(--site-shell-surface);
+            color: var(--site-shell-heading);
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+          }
+          .prev-next a:hover { border-color: var(--site-shell-accent); }
+          .prev-next a[rel="prev"]::before { content: "\\2190"; color: var(--site-shell-accent); }
+          .prev-next a[rel="next"] { margin-left: auto; }
+          .prev-next a[rel="next"]::after { content: "\\2192"; color: var(--site-shell-accent); }
+          .site-footer {
+            max-width: var(--site-shell-max);
+            margin: 0 auto;
+            padding: 1.25rem;
+            border-top: 1px solid var(--site-shell-border);
+            color: var(--site-shell-muted);
+            font-size: 0.82rem;
+          }
+          @media (max-width: 900px) {
+            .site-layout {
+              grid-template-columns: minmax(0, 1fr);
+              gap: 1rem;
+              padding: 1rem 0.9rem 2.5rem;
+            }
+            .site-nav {
+              position: static;
+              max-height: none;
+            }
+            .site-entry { padding: 1.35rem 1.15rem; }
+            .prev-next a { max-width: 100%; }
+            .entry-links { grid-template-columns: minmax(0, 1fr); }
+          }
         CSS
 
         def initialize(model,
