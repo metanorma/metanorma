@@ -107,6 +107,7 @@ module Metanorma
                 when :monospace then c.monospace value
                 when :bold then c.bold value
                 when :italic then c.italic value
+                when :image then c.inline_graphic inline_graphic(value)
                 when :paragraph
                   paragraph = paragraph_transformer.transform(value)
                   c.paragraph paragraph if paragraph
@@ -288,6 +289,11 @@ module Metanorma
               when :monospace
                 flush.call
                 entries << [:monospace, ::Sts::NisoSts::Monospace.new(content: [text])]
+              when :image
+                next unless FigureTransformer.image_href(node)
+
+                flush.call
+                entries << [:image, node]
               when :bold
                 flush.call
                 entries << [:bold, ::Sts::TbxIsoTml::Bold.new(value: [text])]
@@ -357,58 +363,93 @@ module Metanorma
             @cell_stem_mirrors = build_cell_stem_mirrors(cell)
 
             cell.each_mixed_content do |node|
-              if node.is_a?(String)
-                yield(:text, node, node)
-                next
-              end
+              walk_cell_node(cell, node) { |*entry| yield(*entry) }
+            end
+          end
 
-              case node.class.name&.split("::")&.last
-              when "StemInlineElement", "StemBlockElement"
-                yield(:stem, node, nil)
-              when "FmtStemElement", "AsciimathElement"
-                next
-              when "TtElement", "MonospaceElement"
-                yield(:monospace, node, RenderedTextExtractor.text_of(node))
-              when "StrongRawElement", "StrongElement"
-                yield(:bold, node, RenderedTextExtractor.text_of(node))
-              when "EmRawElement", "EmElement"
-                yield(:italic, node, RenderedTextExtractor.text_of(node))
+          def walk_cell_node(cell, node, &block)
+            if node.is_a?(String)
+              yield(:text, node, node)
+              return
+            end
+
+            return if restated_in_cell?(cell, node)
+
+            case node.class.name&.split("::")&.last
+            # Deleted words are not content, and neither are index terms
+            # or the source forms of rendered math.
+            when "Del", "FmtStemElement", "AsciimathElement", "IndexElement"
+              nil
+            # Inserted words are content: their own text, spaces
+            # included, walks like the cell's.
+            when "Add"
+              node.each_mixed_content do |child|
+                walk_cell_node(cell, child, &block)
+              end
+            when "Image"
+              yield(:image, node, nil)
+            when "StemInlineElement", "StemBlockElement"
+              yield(:stem, node, nil)
+            when "TtElement", "MonospaceElement"
+              yield(:monospace, node, RenderedTextExtractor.text_of(node))
+            when "StrongRawElement", "StrongElement"
+              yield(:bold, node, RenderedTextExtractor.text_of(node))
+            when "EmRawElement", "EmElement"
+              yield(:italic, node, RenderedTextExtractor.text_of(node))
               # Block children (provision-table cells carry paragraphs,
               # lists, definition lists): dispatched to typed slots, not
               # flattened to text. Notes/examples stay with cell_notes.
-              when "ParagraphBlock", "ParagraphWithFootnote"
-                yield(:paragraph, node, nil)
-              when "UnorderedList", "OrderedList"
-                yield(:list, node, nil)
-              when "DefinitionList"
-                yield(:dl, node, nil)
+            when "ParagraphBlock", "ParagraphWithFootnote"
+              yield(:paragraph, node, nil)
+            when "UnorderedList", "OrderedList"
+              yield(:list, node, nil)
+            when "DefinitionList"
+              yield(:dl, node, nil)
               # Provision-table cells wrap their whole content in one
               # <semx>; its block children dispatch through the same slots.
-              when "SemxElement"
-                blocks = semx_block_entries(node)
-                if blocks.any?
-                  blocks.each { |kind, child| yield(kind, child, nil) }
-                else
-                  text = RenderedTextExtractor.text_of(node)
-                  yield(:text, node, text) if text && !text.empty?
-                end
-              # Rendered cells may carry a nested requirement tree; its
-              # components' notes/examples become cell-level notes/examples
-              # (the STS cell model has no nested-table slot).
-              when "RequirementModel", "RecommendationModel", "PermissionModel"
-                nested_requirement_extras(node).each do |kind, child|
-                  yield(kind, child, nil)
-                end
-              # A figure in a table cell stays a figure (Td carries the
-              # fig slot): flattened to text, its fmt-name and
-              # fmt-xref-label captions would both repeat the label.
-              when "FigureBlock"
-                yield(:figure, node, nil)
+            when "SemxElement"
+              blocks = semx_block_entries(node)
+              if blocks.any?
+                blocks.each { |kind, child| yield(kind, child, nil) }
               else
                 text = RenderedTextExtractor.text_of(node)
                 yield(:text, node, text) if text && !text.empty?
               end
+              # Rendered cells may carry a nested requirement tree; its
+              # components' notes/examples become cell-level notes/examples
+              # (the STS cell model has no nested-table slot).
+            when "RequirementModel", "RecommendationModel", "PermissionModel"
+              nested_requirement_extras(node).each do |kind, child|
+                yield(kind, child, nil)
+              end
+              # A figure in a table cell stays a figure (Td carries the
+              # fig slot): flattened to text, its fmt-name and
+              # fmt-xref-label captions would both repeat the label.
+            when "FigureBlock"
+              yield(:figure, node, nil)
+            else
+              text = RenderedTextExtractor.text_of(node)
+              yield(:text, node, text) if text && !text.empty?
             end
+          end
+
+          # A concept or date whose rendered form sits beside it in the
+          # cell: printing both would repeat the words.
+          def restated_in_cell?(cell, node)
+            case node
+            when Metanorma::Document::Components::Inline::ConceptElement
+              Array(cell.fmt_concept).any?
+            when Metanorma::Document::Components::Inline::DateElement
+              Array(cell.fmt_date).any?
+            else
+              false
+            end
+          end
+
+          def inline_graphic(image)
+            ::Sts::NisoSts::InlineGraphic.new(
+              xlink_href: FigureTransformer.image_href(image),
+            )
           end
 
           def build_inline_formula(stem_node)
