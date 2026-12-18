@@ -50,4 +50,25 @@ RSpec.describe "document font attributes" do
 
     expect(font_variables(html)["body"]).not_to eq(font_variables(themed)["body"])
   end
+
+  describe "font_url stylesheet link" do
+    it "emits the font stylesheet and preconnect hints when the theme has a URL" do
+      html = Metanorma::Iso::Html::Renderer.new.generate_full_document(doc)
+
+      expect(html).to include("https://fonts.googleapis.com")
+      expect(html).to include("https://fonts.gstatic.com")
+      expect(html).to match(%r{<link href="[^"]+" rel="stylesheet" />})
+    end
+
+    it "omits the empty stylesheet link when the theme font_url is blank" do
+      theme = Metanorma::Html::Theme.new(font_url: "")
+      html = Metanorma::Iso::Html::Renderer.new.generate_full_document(
+        doc, theme: theme
+      )
+
+      expect(html).not_to include('href=""')
+      expect(html).not_to include("fonts.googleapis.com")
+      expect(html).not_to include("fonts.gstatic.com")
+    end
+  end
 end
