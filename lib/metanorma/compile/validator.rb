@@ -13,7 +13,11 @@ module Metanorma
           Util.log("[metanorma] Error: Please specify a standard type: "\
                    "#{@registry.supported_backends}.", :fatal)
         stdtype = options[:type].to_sym
-        load_flavor(stdtype)
+        resolved = load_flavor(stdtype)
+        # A flavor gem that registered its own taste while loading (e.g.
+        # metanorma-pdfa for :pdfa) resolves to its base flavor, whose
+        # processor the rest of the compile uses.
+        options[:type] = resolved if resolved
       end
 
       def validate_format!(options)

@@ -65,6 +65,21 @@ module Metanorma
         return flavor_unknown(gem_name, stdtype) unless gem_installed?(gem_name)
 
         require_flavor_gem(gem_name, stdtype)
+
+        # A flavor gem that owns a taste configuration (e.g.
+        # metanorma-pdfa) registers the taste at load; the taste then
+        # resolves to its base flavor, whose gem supplies the processor.
+        resolved = taste2flavor(stdtype)
+        if resolved != canonical
+          canonical = resolved
+          base_gem = stdtype2flavor_gem(canonical)
+          unless registry.supported_backends.include?(canonical)
+            return flavor_unknown(base_gem, stdtype) unless gem_installed?(base_gem)
+
+            require_flavor_gem(base_gem, stdtype) unless base_gem == gem_name
+          end
+        end
+
         registry.supported_backends.include?(canonical) or
           flavor_unsupported(gem_name, stdtype)
         canonical
