@@ -226,8 +226,8 @@ RSpec.describe IsoDoc do
     expect(fmt.at("./span")).to be_nil
     doc = IsoDoc::WordConvert.new({ sourcehighlighter: true })
       .convert("test", pres, true)
-    expect(doc).to include(%(<span class="sl-comment"> &lt;1&gt;</span>))
-    expect(doc).to include(%(<span class="sl-comment"> &lt;3&gt;</span>))
+    expect(doc).to include(%(<span style="color:#FF0000" class="sl-comment"> &lt;1&gt;</span>))
+    expect(doc).to include(%(<span style="color:#FF0000" class="sl-comment"> &lt;3&gt;</span>))
     expect(doc).to include("This is")
     expect(doc).not_to include("rouge-")
   end
@@ -254,7 +254,7 @@ RSpec.describe IsoDoc do
     expect(doc).to include("sourcecode-line-table")
     expect(doc).to include("sourcecode-gutter")
     expect(doc).to include("sourcecode-code")
-    expect(doc).to include(%(<span class="sl-comment"> &lt;1&gt;</span>))
+    expect(doc).to include(%(<span style="color:#FF0000" class="sl-comment"> &lt;1&gt;</span>))
     expect(doc).not_to include("rouge-")
   end
 
