@@ -1580,4 +1580,21 @@ RSpec.describe Metanorma::Standoc do
       OUTPUT
     end.exactly(times).times
   end
+
+  it "numeric-escapes HTML named entities in Relaton XML before parsing" do
+    item = Struct.new(:body) do
+      def to_xml(lang: nil)
+        body
+      end
+    end.new(<<~XML)
+      <bibitem type="proceedings">
+        <docidentifier>TEST</docidentifier>
+        <title language="fr">Sur la r&eacute;vision &lt;tab/&gt;</title>
+      </bibitem>
+    XML
+    conv = Metanorma::Standoc::Converter.new(nil, nil)
+    out = conv.smart_render_xml(item, "TEST", { title: "x" })
+    title = Nokogiri::XML(out).at("//title")
+    expect(title.text).to eq("Sur la révision <tab/>")
+  end
 end

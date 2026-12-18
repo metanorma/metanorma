@@ -266,7 +266,15 @@ module Metanorma
 
       def smart_render_xml(xml, code, opts)
         xml.respond_to? :to_xml or return nil
-        xml = Nokogiri::XML(xml.to_xml(lang: opts[:lang]))
+        # Relaton records may carry HTML named entities (e.g. &eacute;)
+        # that are not XML entities. Left in place, libxml reports a
+        # parse error and its error recovery stops resolving XML entity
+        # references in the rest of the document, corrupting subsequent
+        # escaped markup (&lt;tab/&gt; -> tab/).
+        rendered = Metanorma::Utils.numeric_escapes(
+          xml.to_xml(lang: opts[:lang]),
+        )
+        xml = Nokogiri::XML(rendered)
         emend_biblio(xml, code, opts)
         xml.xpath("//date").each { |d| Metanorma::Utils::endash_date(d) }
         xml.traverse do |n|
