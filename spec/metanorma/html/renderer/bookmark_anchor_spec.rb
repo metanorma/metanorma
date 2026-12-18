@@ -27,6 +27,25 @@ RSpec.describe "bookmark anchors and hyperlinked listings" do
     expect(renderer.render_bookmark(model)).to include('id="plain-id"')
   end
 
+  it "falls back to a bookmark's original-id when id is absent" do
+    model = Metanorma::Document::Components::IdElements::Bookmark.from_xml(
+      '<bookmark original-id="original-id"/>',
+    )
+    expect(renderer.render_bookmark(model)).to include('id="original-id"')
+  end
+
+  it "renders the target anchors of a footnote container's bodies" do
+    model = Metanorma::Document::Components::Inline::FmtFootnoteContainerElement
+      .from_xml(<<~XML)
+        <fmt-footnote-container>
+          <fmt-fn-body id="_fn" target="f1" reference="1">
+            <semx element="fn" source="f1"><p id="p2">Body<bookmark id="_bm1"/> end.</p></semx>
+          </fmt-fn-body>
+        </fmt-footnote-container>
+      XML
+    expect(renderer.render(model)).to include('<a id="_bm1"></a>')
+  end
+
   it "renders the anchors a section title carries" do
     model = Metanorma::StandardDocument::Sections::ClauseSection.from_xml(<<~XML)
       <clause id="widget_schema">

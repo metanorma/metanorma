@@ -665,6 +665,8 @@ module Metanorma
                       :render_noop
       register_render Metanorma::Document::Components::IdElements::Bookmark,
                       :render_bookmark
+      register_render Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
+                      :render_footnote_container
       register_render Metanorma::Document::Components::Inline::SemxElement,
                       :render_semx_content
       register_render Metanorma::Document::Components::Inline::ColumnbreakElement,
@@ -1019,6 +1021,11 @@ module Metanorma
       def render_bookmark(bookmark,
 **)
         @block_renderer.render_bookmark(bookmark, **)
+      end
+
+      def render_footnote_container(container,
+**)
+        @block_renderer.render_footnote_container(container, **)
       end
 
       def render_section_source(source,

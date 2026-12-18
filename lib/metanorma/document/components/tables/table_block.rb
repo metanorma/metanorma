@@ -37,6 +37,8 @@ module Metanorma
                     Metanorma::Document::Components::Inline::FmtXrefLabelElement, collection: true
           attribute :fmt_footnote_container, Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
                     collection: true
+          attribute :bookmark, Metanorma::Document::Components::IdElements::Bookmark,
+                    collection: true
 
           attribute :width, :string
           attribute :align, :string
@@ -81,6 +83,7 @@ module Metanorma
             map_element "fmt-name", to: :fmt_name
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-footnote-container", to: :fmt_footnote_container
+            map_element "bookmark", to: :bookmark
           end
         end
       end

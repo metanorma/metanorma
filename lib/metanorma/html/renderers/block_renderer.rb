@@ -147,7 +147,44 @@ module Metanorma
                           "thead_html" => thead_html,
                           "tbody_html" => tbody_html,
                           "tfoot_html" => tfoot_html,
-                        })
+                        }) + footnote_container_anchors(safe_attr(table,
+                                                                   :fmt_footnote_container)) +
+            Array(safe_attr(table, :bookmark)).map do |b|
+              footnote_bookmark_anchors(b)
+            end.join
+        end
+
+        # The presentation footnote container holds the formatted copy of
+        # each footnote body (fmt-fn-body). Its bookmark ids are the xref
+        # targets (the in-text <fn> copy keeps only original-id), so emit
+        # those anchors without re-rendering the footnote text.
+        def render_footnote_container(container, **_opts)
+          anchors = footnote_container_anchors(container)
+          anchors.empty? ? nil : anchors
+        end
+
+        def footnote_container_anchors(container)
+          Array(container).map do |c|
+            Array(safe_attr(c, :fmt_fn_body)).map do |body|
+              footnote_bookmark_anchors(safe_attr(body, :semx))
+            end
+          end.flatten.join
+        end
+
+        def footnote_bookmark_anchors(node, out = [])
+          return "" if node.nil?
+
+          if node.is_a?(Metanorma::Document::Components::IdElements::Bookmark)
+            id = safe_attr(node, :anchor) || safe_attr(node, :id) ||
+              safe_attr(node, :original_id)
+            out << %(<a id="#{escape_html(id)}"></a>) unless id.to_s.empty?
+          end
+          if node.respond_to?(:each_mixed_content)
+            node.each_mixed_content do |child|
+              footnote_bookmark_anchors(child, out) unless child.is_a?(String)
+            end
+          end
+          out.join
         end
 
         # The summary an author gives a table (its accessible description),
@@ -646,7 +683,9 @@ module Metanorma
 
           drop = Drops::FormulaDrop.from_model(formula,
                                                renderer: coordinator.renderer_context)
-          render_liquid("_formula.html.liquid", { "block" => drop })
+          render_liquid("_formula.html.liquid", { "block" => drop }) +
+            footnote_container_anchors(safe_attr(formula,
+                                                 :fmt_footnote_container))
         end
 
         QUOTE_CHILDREN = {
@@ -721,7 +760,8 @@ module Metanorma
           # Presentation XML moves the bookmark's id into @anchor (with
           # @id kept only as the internal uuid on the base class); xrefs
           # target the anchor value, so that is the rendered id.
-          id = safe_attr(bookmark, :anchor) || safe_attr(bookmark, :id)
+          id = safe_attr(bookmark, :anchor) || safe_attr(bookmark, :id) ||
+            safe_attr(bookmark, :original_id)
           render_liquid("_bookmark.html.liquid", {
                           "id" => escape_html(id.to_s),
                         })

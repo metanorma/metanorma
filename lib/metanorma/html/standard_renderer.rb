@@ -1665,7 +1665,8 @@ module Metanorma
         return nil unless title_element
 
         section_id = safe_attr(section, :id)
-        title_content = render_mixed_inline(title_element)
+        title_content = render_mixed_inline(title_element) \
+          + missing_title_bookmark_anchors(section, title_element)
         title_text = extract_plain_text(title_element)
         @current_section_id = section_id
         @current_section_number = title_text
@@ -1710,6 +1711,32 @@ module Metanorma
 
         labels.remove
         title.text.tr("\u00a0", " ").strip.empty?
+      end
+
+      # <title> and <fmt-title> hold separate presented copies; the xref
+      # targets live on the <title> bookmarks, so emit any that the
+      # rendered fmt-title copy does not already carry.
+      def missing_title_bookmark_anchors(section, title_element)
+        rendered = bookmark_ids_in(title_element)
+        nodes = [safe_attr(section, :title)] +
+          Array(safe_attr(section, :variant_title))
+        ids = nodes.compact.flat_map { |node| bookmark_ids_in(node) }
+        (ids.uniq - rendered).map do |id|
+          %(<a id="#{escape_html(id)}"></a>)
+        end.join
+      end
+
+      def bookmark_ids_in(node, out = [])
+        return out if node.nil? || node.is_a?(String)
+
+        if node.is_a?(Metanorma::Document::Components::IdElements::Bookmark)
+          id = safe_attr(node, :anchor) || safe_attr(node, :id)
+          out << id unless id.to_s.empty?
+        end
+        if node.respond_to?(:each_mixed_content)
+          node.each_mixed_content { |child| bookmark_ids_in(child, out) }
+        end
+        out
       end
 
       def render_standard_section_blocks(section, level)
