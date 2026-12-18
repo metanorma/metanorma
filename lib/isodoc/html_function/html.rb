@@ -71,9 +71,12 @@ module IsoDoc
       end
 
       def sourcecode_parse(node, out)
-        tag, child_tag = sourcecode_tag(node)
         n = node.at(ns("./fmt-sourcecode"))
         sourcecode_highlight_block(node, n, renderer: :html)
+        # Resolve the wrapper after highlighting: the line-numbered
+        # block's table is added by the highlighter, and a <table>
+        # child means the wrapper is a figure, not a <pre>.
+        tag, child_tag = sourcecode_tag(node)
         s = n || node
         attr = sourcecode_attrs(node)
           .merge(class: merge_html_class("sourcecode", node))
