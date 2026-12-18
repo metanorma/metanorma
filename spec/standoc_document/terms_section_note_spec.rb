@@ -18,4 +18,18 @@ RSpec.describe "note mapping on terms sections" do
 
     expect(terms.notes.length).to eq(1)
   end
+
+  # OGC 17-069 writes a CAUTION straight into its terms section
+  it "parses an admonition of a terms or definitions section" do
+    xml = '<admonition id="_caution1" type="caution"><p>Add link.</p>' \
+          "</admonition>"
+
+    { terms: "TermsSection",
+      definitions: "DefinitionSection" }.each do |tag, name|
+      model = Metanorma::Standoc::Document::Sections.const_get(name)
+      section = model.from_xml("<#{tag} id=\"_s1\">#{xml}</#{tag}>")
+
+      expect(section.admonitions.map(&:id)).to eq(["_caution1"])
+    end
+  end
 end

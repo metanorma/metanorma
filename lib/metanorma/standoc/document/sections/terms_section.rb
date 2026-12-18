@@ -44,6 +44,10 @@ module Metanorma
                   Metanorma::Document::Components::Blocks::NoteBlock,
                   collection: true
 
+        attribute :admonitions,
+                  Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
+                  collection: true
+
         attribute :clause, ClauseSection, collection: true
 
         attribute :definitions,
@@ -73,6 +77,7 @@ module Metanorma
           map_element "definitions",      to: :definitions
           map_element "dl",               to: :definition_lists
           map_element "note",             to: :notes
+          map_element "admonition",       to: :admonitions
           map_element "term",             to: :terms
           map_element "terms",            to: :term_sections
           map_element "clause",           to: :clause

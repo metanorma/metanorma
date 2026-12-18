@@ -47,6 +47,10 @@ module Metanorma
                   Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
                   collection: true
 
+        attribute :admonitions,
+                  Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
+                  collection: true
+
         # Recursive definitions
         attribute :definitions, DefinitionSection, collection: true
 
@@ -64,6 +68,7 @@ module Metanorma
           map_element "dl",             to: :definition_lists
           map_element "key",            to: :key
           map_element "example",        to: :examples
+          map_element "admonition",     to: :admonitions
           map_element "definitions",    to: :definitions
           map_element "fmt-title",      to: :fmt_title
           map_element "fmt-xref-label", to: :fmt_xref_label
