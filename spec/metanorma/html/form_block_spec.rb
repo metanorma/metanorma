@@ -2,6 +2,7 @@
 
 require "spec_helper"
 require "metanorma/html"
+require "nokogiri"
 
 RSpec.describe Metanorma::Html::StandardRenderer do
   def render(section, block)
@@ -56,5 +57,40 @@ RSpec.describe Metanorma::Html::StandardRenderer do
     html = described_class.new.generate_full_document(root)
 
     expect(html[%r{<pre id="p1">.*?</pre>}m]).to include("zq &lt;a&gt; ", "<em>zqem</em>")
+  end
+
+  context "with a title, inline markup and notes" do
+    let(:pre) do
+      '<pre id="p1"><name>zqname</name>ab <em>zqem</em>' \
+        '<note id="n1"><p>zqnote</p></note></pre>'
+    end
+
+    def rendered(body, root_class = Metanorma::Standoc::Document::Root)
+      root = root_class.from_xml(<<~XML)
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+          <bibdata><title language="en" type="main">T</title><language>en</language></bibdata>
+          <sections><clause id="s"><title>S</title>#{body}</clause></sections>
+        </metanorma>
+      XML
+      Nokogiri::HTML(described_class.new.generate_full_document(root))
+    end
+
+    [Metanorma::Standoc::Document::Root,
+     Metanorma::Iso::Document::Root].each do |root_class|
+      it "keeps all of them from a #{root_class} document" do
+        shown = rendered(pre, root_class)
+
+        expect(shown.at_css("pre#p1").inner_html).to eq("ab <em>zqem</em>")
+        expect(shown.at_css("p.LiteralTitle").text).to eq("zqname")
+        expect(shown.text.scan("zqnote").size).to eq(1)
+      end
+    end
+
+    it "keeps them for a pre in a figure" do
+      shown = rendered(%(<figure id="f1">#{pre}</figure>))
+
+      expect(shown.at_css("figure pre#p1").inner_html).to eq("ab <em>zqem</em>")
+      expect(shown.text).to include("zqname", "zqnote")
+    end
   end
 end

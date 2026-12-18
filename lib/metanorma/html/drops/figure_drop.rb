@@ -78,14 +78,7 @@ module Metanorma
           # output) in place of an image.
           def literal_html(figure, renderer)
             pre = renderer.safe_attr(figure, :pre)
-            return unless pre
-
-            # The ISO model keeps the text in `text`, the base model in
-            # `content`.
-            text = renderer.safe_attr(pre, :text) ||
-              renderer.safe_attr(pre, :content)
-            id = %( id="#{renderer.escape_html(pre.id)}") if pre.id
-            "<pre#{id}>#{renderer.escape_html(Array(text).join)}</pre>"
+            renderer.render(pre) if pre
           end
 
           # A pseudocode figure holds paragraphs, source code and lists in
