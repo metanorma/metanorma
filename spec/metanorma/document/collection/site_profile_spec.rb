@@ -316,6 +316,99 @@ RSpec.describe "static site/theme profiles" do
       end
     end
 
+    it "resolves a local pdf profile stylesheet and validates it" do
+      Dir.mktmpdir("pdf-profile") do |dir|
+        xsl_path = File.join(dir, "print.xsl")
+        File.write(xsl_path, <<~XSL)
+          <?xml version="1.0"?>
+          <xsl:stylesheet version="1.0"
+            xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+            <xsl:template match="/"/>
+          </xsl:stylesheet>
+        XSL
+        reference = collection::ProfileReference.new(
+          name: "print-pdf", kind: "pdf", version: "1",
+          source: "local", options: { "file" => "print.xsl" }
+        )
+        resolver = described_class.new(profiles: [reference], root: dir)
+        resolution = resolver.resolve(reference)
+
+        expect(resolution).to be_valid
+        expect(resolution.error_codes).to be_empty
+        expect(resolution.kind).to eq("pdf")
+        expect(resolution.site_profile).to be_nil
+        expect(resolution.theme_profile).to be_nil
+        expect(resolution.pdf_profile).not_to be_nil
+        expect(resolution.profile).to equal(resolution.pdf_profile)
+        profile = resolution.pdf_profile
+        expect(profile.name).to eq("print-pdf")
+        expect(profile.kind).to eq("pdf")
+        expect(profile.source).to eq("local")
+        expect(profile.path).to eq(xsl_path)
+        expect(profile.media_type).to eq("application/xslt+xml")
+        expect(profile.size).to eq(File.size(xsl_path))
+        expect(profile.checksum).to match(/\A[0-9a-f]{64}\z/)
+        expect(resolution.checksum).to eq(profile.checksum)
+
+        invalid_path = File.join(dir, "not-stylesheet.xsl")
+        File.write(invalid_path, "<html><body>not xslt</body></html>")
+        invalid = resolver.resolve(collection::ProfileReference.new(
+          name: "bad-pdf", kind: "pdf", source: "local",
+          options: { "file" => "not-stylesheet.xsl" }
+        ))
+        expect(invalid).not_to be_valid
+        expect(invalid.error_codes).to include("invalid_profile")
+        expect(invalid.pdf_profile).to be_nil
+
+        missing = resolver.resolve(collection::ProfileReference.new(
+          name: "missing-pdf", kind: "pdf", source: "local",
+          options: { "file" => "nope.xsl" }
+        ))
+        expect(missing).not_to be_valid
+        expect(missing.error_codes).to include("profile_not_found")
+
+        reference_only = resolver.resolve(collection::ProfileReference.new(
+          name: "reference-only-pdf", kind: "pdf", version: "1"
+        ))
+        expect(reference_only).to be_valid
+        expect(reference_only.kind).to eq("pdf")
+        expect(reference_only.profile).to be_nil
+        expect(reference_only.diagnostics).to be_empty
+      end
+    end
+
+    it "resolves a pdf profile from a metanorma-taste default file" do
+      Dir.mktmpdir("pdf-taste") do |dir|
+        File.write(File.join(dir, "pdf.xsl"), <<~XSL)
+          <xsl:transform version="1.0"
+            xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>
+        XSL
+        reference = collection::ProfileReference.new(
+          name: "taste-pdf", kind: "pdf", source: "metanorma-taste",
+          options: { "taste" => "example" }
+        )
+        resolver = described_class.new(
+          profiles: [reference],
+          taste_directories: { "example" => dir },
+        )
+        resolution = resolver.resolve(reference)
+
+        expect(resolution).to be_valid
+        expect(resolution.kind).to eq("pdf")
+        expect(resolution.pdf_profile.path).to eq(File.join(dir, "pdf.xsl"))
+
+        prefixed = resolver.resolve(collection::ProfileReference.new(
+          name: "taste-pdf-prefixed", kind: "pdf",
+          source: "metanorma-taste",
+          options: { "taste" => "example",
+                     "file" => "data/example/pdf.xsl" }
+        ))
+        expect(prefixed).to be_valid
+        expect(prefixed.pdf_profile.path)
+          .to eq(File.join(dir, "pdf.xsl"))
+      end
+    end
+
     it "validates the PDFA site profile data when present" do
       dir = pdfa_profile_dir
       skip "PDFA profile data is not available" if dir.nil?

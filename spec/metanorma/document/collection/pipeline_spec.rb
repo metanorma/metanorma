@@ -339,7 +339,7 @@ RSpec.describe Metanorma::Document::Collection::Pipeline do
       expect(by_kind.outputs.map(&:name)).to eq(["site_spa"])
     end
 
-    it "skips unsupported output kinds but reports explicit requests" do
+    it "plans pdf outputs and skips unsupported output kinds" do
       summary = pipeline.plan
       expect(summary).to be_valid
       expect(summary.outputs.map(&:name)).to contain_exactly(
@@ -348,15 +348,60 @@ RSpec.describe Metanorma::Document::Collection::Pipeline do
       )
       skipped = summary.outputs.select { |output| output.status == "skipped" }
       expect(skipped.map(&:name))
-        .to contain_exactly("leaf_pages", "part_documents", "clause_pages")
+        .to contain_exactly("leaf_pages", "clause_pages")
       expect(skipped.flat_map(&:error_codes)).to be_empty
       expect(skipped.flat_map { |output| output.diagnostics.map(&:severity) })
         .to all(eq("warning"))
+      pdf_output = summary.output("part_documents")
+      expect(pdf_output.kind).to eq("pdf")
+      expect(pdf_output.status).to eq("planned")
+      expect(pdf_output.diagnostics.map(&:code))
+        .not_to include("unsupported_output_kind")
       expect(summary.error_codes).to be_empty
+
+      explicit_pdf = pipeline.plan(output: "part_documents")
+      expect(explicit_pdf).to be_valid
+      expect(explicit_pdf.output("part_documents").status).to eq("planned")
+      expect(explicit_pdf.error_codes).not_to include("unsupported_output_kind")
 
       explicit = pipeline.plan(output: "leaf_pages")
       expect(explicit).not_to be_valid
       expect(explicit.error_codes).to include("unsupported_output_kind")
+    end
+
+    it "builds a declared pdf output with resolved stylesheet and sources" do
+      Dir.mktmpdir("s4-pdf") do |dir|
+        xsl = File.join(dir, "print.xsl")
+        File.write(xsl, <<~XSL)
+          <xsl:stylesheet version="1.0"
+            xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>
+        XSL
+        xml = File.join(dir, "edition.presentation.xml")
+        File.write(xml, "<metanorma/>")
+        pipe = s4_pipeline(
+          serializer_options: {
+            stylesheet: xsl,
+            presentation_xmls: { "edition-4.10.0-en" => xml },
+          },
+        )
+        result = pipe.build(output: "part_documents", destination_root: dir)
+        expect(result).to be_valid
+        expect(result.error_codes).to be_empty
+        output = result.output("part_documents")
+        expect(output.status).to eq("emitted")
+        expect(output.diagnostics.map(&:code))
+          .not_to include("missing_pdf_stylesheet")
+        emit = result.emit_result("part_documents")
+        expect(emit.files).not_to be_empty
+        expect(emit.files.map(&:media_type)).to all(eq("application/pdf"))
+        emit.files.each do |file|
+          expect(file.content.byteslice(0, 5)).to eq("%PDF-")
+        end
+        written = File.join(dir, "build", "part-documents",
+                            output.files.first)
+        expect(File).to exist(written)
+        expect(File.binread(written, 5)).to eq("%PDF-")
+      end
     end
 
     it "builds SPA and static outputs from the shared SiteModel" do
@@ -367,7 +412,13 @@ RSpec.describe Metanorma::Document::Collection::Pipeline do
         expect(result.output("site_spa").status).to eq("emitted")
         expect(result.output("site_static").status).to eq("emitted")
         expect(result.output("records_of_updates").status).to eq("emitted")
+        expect(result.output("part_documents").status).to eq("emitted")
         expect(result.output("leaf_pages").status).to eq("skipped")
+        pdf_diagnostics = result.output("part_documents")
+          .diagnostics.map(&:code)
+        expect(pdf_diagnostics).to include(
+          "missing_pdf_stylesheet", "missing_pdf_source"
+        )
 
         expect(result.models["site_spa"])
           .to equal(result.models["site_static"])
@@ -387,7 +438,10 @@ RSpec.describe Metanorma::Document::Collection::Pipeline do
                     "part-a-section-record-of-updates-en.html"),
         )
         expect(File).not_to exist(File.join(dir, "build", "leaf-pages"))
-        expect(File).not_to exist(File.join(dir, "build", "part-documents"))
+        pdf_file = File.join(dir, "build", "part-documents",
+                             result.output("part_documents").files.first)
+        expect(File).to exist(pdf_file)
+        expect(File.binread(pdf_file, 5)).to eq("%PDF-")
       end
     end
 

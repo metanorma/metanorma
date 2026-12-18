@@ -10,7 +10,7 @@ module Metanorma
       # serializer (site-spa or site-static). Every stage reports typed
       # diagnostics; errors stop the run before any file is written.
       class Pipeline
-        SUPPORTED_KINDS = %w[site-spa site-static].freeze
+        SUPPORTED_KINDS = %w[site-spa site-static pdf].freeze
         SCHEMA_VERSION = "1"
         PACKAGE_ROOT = File.expand_path("../../../..", __dir__).freeze
 
@@ -280,10 +280,25 @@ module Metanorma
             merged[:payloads] = result.payloads.merge(merged[:payloads] || {})
             merged[:payload_roots] =
               result.payload_roots.merge(merged[:payload_roots] || {})
+            merged[:presentation_xmls] =
+              compile_presentation_xmls(result.compiled)
+                .merge(merged[:presentation_xmls] || {})
             [merged, result.diagnostics]
           end
 
           # rubocop:enable Metrics/ParameterLists
+
+          def compile_presentation_xmls(compiled)
+            Array(compiled).each_with_object({}) do |entry, map|
+              xml = entry["presentation_xml"] || entry[:presentation_xml]
+              next if xml.to_s.empty?
+
+              %w[ref node].each do |field|
+                key = entry[field] || entry[field.to_sym]
+                map[key.to_s] = xml.to_s unless key.to_s.empty?
+              end
+            end
+          end
 
           def default_compile_dir(base_root)
             File.join(base_root.to_s.empty? ? Dir.pwd : base_root.to_s,
@@ -943,7 +958,7 @@ module Metanorma
 
           return [plan_target(summary, model), model, nil] if mode == :plan
 
-          build_target(summary, model, emit_output(model, kind))
+          build_target(summary, model, emit_output(model, kind, resolution))
         end
 
         def target_context(output_config)
@@ -1085,7 +1100,11 @@ module Metanorma
 
         def site_model_for(output_config, view, layout, profile, resolution)
           kind = output_config.kind.to_s
-          link_routes = link_routes_for(kind, layout, resolution)
+          link_routes = if kind == "pdf"
+                          link_routes_for_pdf(layout, resolution)
+                        else
+                          link_routes_for(kind, layout, resolution)
+                        end
           graph = effective_graph
           key = [graph.object_id, view.name.to_s, layout.name.to_s,
                  profile&.name.to_s, resolution&.checksum.to_s, link_routes]
@@ -1116,6 +1135,35 @@ module Metanorma
           key = [effective_graph.object_id, kind, layout.name.to_s,
                  resolution&.checksum.to_s]
           @link_routes_cache[key] ||= build_link_routes(kind, layout)
+        end
+
+        # PDF outputs generally render a subset of the collection's entries
+        # (for example only documents) while their entries link to nodes
+        # routed by sibling site outputs, so their link routes aggregate
+        # every declared output's route index.
+        def link_routes_for_pdf(layout, resolution = nil)
+          @pdf_link_routes_cache ||= {}
+          key = [effective_graph.object_id, layout.name.to_s,
+                 resolution&.checksum.to_s]
+          @pdf_link_routes_cache[key] ||= begin
+            routes = {}
+            Array(@configuration.outputs).each do |config|
+              view = @configuration.view(config.view)
+              next if view.nil?
+
+              output_layout = @configuration.layout(config.layout)
+              next if output_layout.nil?
+
+              routes_for_output = route_index_for(
+                view, output_layout,
+                resolve_profile_data(resolve_profile(config))
+              )
+              routes_for_output.each do |id, route|
+                routes[id] ||= route
+              end
+            end
+            routes
+          end
         end
 
         def build_link_routes(kind, layout)
@@ -1151,14 +1199,30 @@ module Metanorma
           )
         end
 
-        def emit_output(model, kind)
+        def emit_output(model, kind, resolution = nil)
           kwargs = serializer_kwargs(kind)
+          if kind == "pdf"
+            kwargs = pdf_serializer_kwargs(kwargs, resolution)
+          end
           asset_files = content_asset_files(model)
           unless asset_files.empty?
             kwargs[:asset_files] =
               asset_files.merge(kwargs[:asset_files] || {})
           end
           serializer_class_for(kind).new(model, **kwargs).emit
+        end
+
+        def pdf_serializer_kwargs(kwargs, resolution)
+          pdf_profile = resolution&.pdf_profile
+          merged = kwargs.dup
+          merged[:stylesheet] ||= pdf_profile&.path || resolution&.path
+          merged[:pdf_profile] ||= pdf_profile
+          merged[:presentation_xmls] =
+            (@builder_options[:presentation_xmls] || {})
+              .merge(merged[:presentation_xmls] || {})
+          merged[:payload_roots] ||= @builder_options[:payload_roots]
+          merged[:payloads] ||= @builder_options[:payloads]
+          merged
         end
 
         # Reads the content assets the builder registered from the payload
@@ -1202,13 +1266,20 @@ module Metanorma
           case kind
           when "site-spa" then SiteModel::SpaSerializer
           when "site-static" then SiteModel::StaticSerializer
+          when "pdf" then SiteModel::PdfSerializer
           end
         end
 
         def serializer_kwargs(kind)
-          allowed = if kind == "site-spa"
+          allowed = case kind
+                    when "site-spa"
                       %i[runtime_schema_version runtime_contract_version
                          frontend_dist asset_files]
+                    when "pdf"
+                      %i[runtime_schema_version runtime_contract_version
+                         asset_files stylesheet pdf_profile presentation_xmls
+                         presentation_sources presentation_xml_sources sources
+                         source_roots payload_roots payloads renderer]
                     else
                       %i[runtime_schema_version runtime_contract_version
                          asset_files]

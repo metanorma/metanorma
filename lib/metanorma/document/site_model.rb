@@ -44,6 +44,8 @@ module Metanorma
       autoload :SpaSerializer, "metanorma/document/site_model/spa_serializer"
       autoload :StaticSerializer,
                "metanorma/document/site_model/static_serializer"
+      autoload :PdfSerializer,
+               "metanorma/document/site_model/pdf_serializer"
 
       SCHEMA_VERSION = "1.0"
       CONTRACT_VERSION = SiteBundle::CONTRACT_VERSION

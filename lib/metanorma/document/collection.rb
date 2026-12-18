@@ -70,6 +70,7 @@ module Metanorma
                "metanorma/document/collection/profile_value_check"
       autoload :SiteProfile, "metanorma/document/collection/site_profile"
       autoload :ThemeProfile, "metanorma/document/collection/theme_profile"
+      autoload :PdfProfile, "metanorma/document/collection/pdf_profile"
       autoload :ProfileAsset, "metanorma/document/collection/profile_asset"
       autoload :ProfileLoader, "metanorma/document/collection/profile_loader"
       autoload :ProfileResolver,

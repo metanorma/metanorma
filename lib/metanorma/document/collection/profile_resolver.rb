@@ -12,9 +12,10 @@ module Metanorma
       # files and collects referenced profile assets. Profiles without a
       # source remain reference-only metadata.
       class ProfileResolver
-        RESOLVABLE_KINDS = %w[site theme].freeze
+        RESOLVABLE_KINDS = %w[site theme pdf].freeze
         TASTE_SOURCE = "metanorma-taste"
-        LOCAL_SOURCES = %w[local file path].freeze
+        LOCAL_SOURCES = %w[local file path pdf].freeze
+        XSLT_STYLESHEET = /<(?:\w+:)?(?:stylesheet|transform)\b/
         EXTERNAL_SCHEME = %r{\A[a-z][a-z0-9+.-]*://}i
         TASTE_NAME = /\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
         MEDIA_TYPES = {
@@ -34,7 +35,7 @@ module Metanorma
         # Result of resolving one profile reference.
         class Resolution
           attr_reader :name, :kind, :reference, :site_profile, :theme_profile,
-                      :assets, :path, :checksum, :diagnostics
+                      :pdf_profile, :assets, :path, :checksum, :diagnostics
 
           def initialize(attributes = {})
             @name = attributes[:name]
@@ -42,6 +43,7 @@ module Metanorma
             @reference = attributes[:reference]
             @site_profile = attributes[:site_profile]
             @theme_profile = attributes[:theme_profile]
+            @pdf_profile = attributes[:pdf_profile]
             @assets = attributes[:assets] || []
             @path = attributes[:path]
             @checksum = attributes[:checksum]
@@ -49,7 +51,7 @@ module Metanorma
           end
 
           def profile
-            site_profile || theme_profile
+            site_profile || theme_profile || pdf_profile
           end
 
           def valid?
@@ -107,9 +109,13 @@ module Metanorma
                               { diagnostics: diagnostics })
           end
 
-          load_resolved_profile(
-            reference, kind, path, diagnostics
-          )
+          if kind == "pdf"
+            load_pdf_profile(reference, path, source, diagnostics)
+          else
+            load_resolved_profile(
+              reference, kind, path, diagnostics
+            )
+          end
         end
 
         private
@@ -137,6 +143,52 @@ module Metanorma
 
           raw = local_raw_path("local", options)
           raw.to_s.strip.empty? ? "" : "local"
+        end
+
+        def load_pdf_profile(reference, path, source, diagnostics)
+          content = File.binread(path)
+          unless content.match?(XSLT_STYLESHEET)
+            diagnostics << error(
+              "invalid_profile",
+              "Profile file '#{path}' is not an XSLT stylesheet",
+              reference.name.to_s,
+              { "path" => path, "source" => source.to_s },
+            )
+            return resolution(
+              reference, "pdf",
+              { path: path, diagnostics: dedupe(diagnostics) }
+            )
+          end
+
+          profile = PdfProfile.new(
+            name: reference.name.to_s,
+            kind: "pdf",
+            source: source.to_s,
+            path: path,
+            checksum: Digest::SHA256.hexdigest(content),
+            media_type: PdfProfile::PDF_MEDIA_TYPE,
+            size: content.bytesize,
+          )
+          resolution(
+            reference, "pdf",
+            {
+              pdf_profile: profile,
+              path: path,
+              checksum: profile.checksum,
+              diagnostics: dedupe(diagnostics),
+            }
+          )
+        rescue SystemCallError => e
+          diagnostics << error(
+            "profile_not_found",
+            "Cannot read profile '#{path}': #{e.message}",
+            reference.name.to_s,
+            { "path" => path },
+          )
+          resolution(
+            reference, "pdf",
+            { path: path, diagnostics: dedupe(diagnostics) }
+          )
         end
 
         def load_resolved_profile(reference, kind, path, diagnostics)
@@ -458,7 +510,11 @@ module Metanorma
         end
 
         def default_profile_file(kind)
-          kind == "theme" ? "theme.yaml" : "site.yaml"
+          case kind
+          when "theme" then "theme.yaml"
+          when "pdf" then "pdf.xsl"
+          else "site.yaml"
+          end
         end
 
         # -- referenced theme profile and asset collection ---------------
