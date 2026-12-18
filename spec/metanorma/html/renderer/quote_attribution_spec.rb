@@ -37,4 +37,15 @@ RSpec.describe "HTML renderer quote attribution" do
 
     expect(html).to include("A system design problem.", "— The Ware Report")
   end
+
+  it "renders quote children in document order, not grouped by kind" do
+    quote = Metanorma::Document::Components::MultiParagraph::QuoteBlock
+      .from_xml("<quote><p>First</p><ul><li><p>Second</p></li></ul>" \
+                "<p>Third</p><ol><li><p>Fourth</p></li></ol></quote>")
+    html = renderer.render_quote(quote)
+
+    positions = %w[First Second Third Fourth].map { |text| html.index(text) }
+    expect(positions).to all(be_a(Integer))
+    expect(positions).to eq(positions.sort)
+  end
 end

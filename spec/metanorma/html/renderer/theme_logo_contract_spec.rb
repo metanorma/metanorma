@@ -216,4 +216,24 @@ RSpec.describe "theme logo contract" do
       end.to raise_error(ArgumentError, /logo slot record missing style/)
     end
   end
+
+  describe "bipm theme" do
+    let(:theme) { Metanorma::Html::Theme.load(:bipm) }
+
+    it "declares the header slot so the header brand draws the BIPM mark" do
+      host = ContractLogoHost.new(theme, publishers: ["BIPM"], lang: "en")
+      spans = host.publisher_logo_spans(slot: "header", height: 26,
+                                        span_class: "brand-logo")
+      expect(spans.join).to include("brand-logo-color-light")
+      expect(spans.join).to include("<svg")
+      expect(host.warnings).to be_empty
+    end
+
+    it "drops the root SVG id so repeated slots have unique document ids" do
+      host = ContractLogoHost.new(theme, publishers: ["BIPM"], lang: "en")
+      svg = host.load_logo_svg("bipm-logo.svg", height: 26)
+      expect(svg).to include("<svg")
+      expect(svg).not_to match(/<svg[^>]*\sid="/)
+    end
+  end
 end

@@ -31,6 +31,8 @@ dark_note_bg: "#0d1520"
 dark_example_bg: "#14100e"
 dark_admonition_bg: "#141210"
 extra_css: |
+  .quote { background: #f2f2f2; border-left-color: #0f3c80; }
+  [data-theme="dark"] .quote { background: var(--color-bg-light); }
   .sourcecode pre { background: #0a1628; border-color: #1a2d4a; }
   .reading-progress { box-shadow: 0 0 10px rgba(61,126,199,0.4); }
   mark.search-match { background: #edf1f7; box-shadow: 0 0 0 1px rgba(15,60,128,0.25); }
@@ -53,6 +55,9 @@ logos:
   file: bipm-logo.svg
 logo_slots:
 - slot: cover
+  use: cover
+  style: color-light
+- slot: header
   use: cover
   style: color-light
 

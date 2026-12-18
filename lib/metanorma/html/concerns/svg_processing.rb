@@ -24,7 +24,11 @@ module Metanorma
                 end
           # Scoped to the opening tag so the quantifier cannot nest and
           # blow up polynomially on hostile input (CodeQL poly-regex).
-          svg.sub(/<svg\b[^>]*/) { |tag| tag.sub(/\swidth="[^"]*"/, "") }
+          # The root id is dropped: the same mark rendered in more than
+          # one slot (header and cover) must not repeat an HTML id.
+          svg.sub(/<svg\b[^>]*/) do |tag|
+            tag.sub(/\swidth="[^"]*"/, "").sub(/\sid="[^"]*"/, "")
+          end
         rescue StandardError
           nil
         end

@@ -725,13 +725,42 @@ module Metanorma
         end
 
         def quote_children_html(quote)
-          QUOTE_CHILDREN.flat_map do |attr, (receiver, method)|
-            values = safe_attr(quote, attr)
-            next [] unless values
+          order = quote.respond_to?(:element_order) ? quote.element_order : nil
+          unless order.is_a?(Array) && !order.empty?
+            return quote_children_declared_html(quote)
+          end
 
-            target = receiver == :coordinator ? coordinator : self
-            Array(values).map { |child| target.public_send(method, child) || "" }
+          xml_mapping = quote.class.mappings_for(:xml, quote.lutaml_register)
+          return quote_children_declared_html(quote) unless xml_mapping
+
+          element_to_attr = ElementOrderTraversal.element_to_attr_map(xml_mapping)
+          indices = Hash.new(0)
+          order.filter_map do |entry|
+            next unless entry.element?
+
+            attr = element_to_attr[entry.name]
+            spec = attr && QUOTE_CHILDREN[attr]
+            next unless spec
+
+            values = Array(safe_attr(quote, attr))
+            value = values[indices[attr]]
+            indices[attr] += 1
+            render_quote_child(value, spec) unless value.nil?
           end.join
+        end
+
+        def quote_children_declared_html(quote)
+          QUOTE_CHILDREN.flat_map do |attr, spec|
+            Array(safe_attr(quote, attr)).filter_map do |child|
+              render_quote_child(child, spec)
+            end
+          end.join
+        end
+
+        def render_quote_child(child, spec)
+          receiver, method = spec
+          target = receiver == :coordinator ? coordinator : self
+          target.public_send(method, child) || ""
         end
 
         # Quotes carry the attribution as author + source children
