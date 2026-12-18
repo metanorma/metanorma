@@ -505,6 +505,16 @@ RSpec.describe Metanorma::Document::SiteModel do
         .to eq("/docs/clause/clause-1.html")
     end
 
+    it "accepts index.html as the start route via the site index" do
+      indexed = built(site: site_settings(start_route: "index.html"))
+      expect(indexed).to be_valid
+      expect(indexed.error_codes).not_to include(
+        "unresolved_start_route", "unresolved_profile_start_route",
+      )
+      expect(indexed.metadata.start_route)
+        .to eq("/docs/clause/clause-1.html")
+    end
+
     it "reports redirect loops, duplicate sources and unresolved targets" do
       looped = built(site: site_settings(redirects: [
                                            redirect("a.html", "b.html"),

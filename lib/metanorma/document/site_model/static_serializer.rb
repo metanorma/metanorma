@@ -13,6 +13,7 @@ module Metanorma
         MANIFEST_PATH = "asset-manifest.json"
         SITEMAP_PATH = "sitemap.xml"
         ROBOTS_PATH = "robots.txt"
+        INDEX_PATH = "index.html"
 
         STYLESHEET = <<~CSS
           :root { color-scheme: light dark; }
@@ -181,7 +182,58 @@ module Metanorma
           files << RenderHelpers.file(MANIFEST_PATH, manifest_json,
                                       "application/json")
           files << not_found_file
+          files << index_redirect_file if index_redirect_file?
           files
+        end
+
+        def index_redirect_file?
+          meta = @model.metadata
+          return false if meta.nil? || meta.start_route.to_s.empty?
+          return false if (@model.routes || []).any? do |route|
+            route.file_path.to_s == INDEX_PATH
+          end
+
+          true
+        end
+
+        def index_redirect_file
+          meta = @model.metadata
+          target = start_route_file(meta.start_route.to_s)
+          title = meta.title.to_s.empty? ? "Home" : meta.title
+          html = [
+            "<!DOCTYPE html>",
+            "<html lang=\"#{esc(meta.language || 'en')}\" " \
+            "dir=\"#{esc(meta.direction || 'ltr')}\">",
+            "<head>",
+            "  <meta charset=\"utf-8\">",
+            "  <meta http-equiv=\"refresh\" " \
+            "content=\"0; url=#{esc(target)}\">",
+            "  <link rel=\"canonical\" " \
+            "href=\"#{esc(meta.start_route.to_s)}\">",
+            "  <title>#{esc(title)}</title>",
+            "</head>",
+            "<body>",
+            "  <p><a href=\"#{esc(target)}\">#{esc(title)}</a></p>",
+            "</body>",
+            "</html>",
+          ].join("\n")
+          RenderHelpers.file(INDEX_PATH, "#{html}\n", "text/html")
+        end
+
+        def start_route_file(start_route)
+          route = (@model.routes || []).find do |item|
+            item.path.to_s == start_route
+          end
+          return route.file_path.to_s if route && !route.file_path.to_s.empty?
+
+          base_path = @model.metadata&.base_path.to_s
+          relative = if !base_path.empty? &&
+                        start_route.start_with?("#{base_path}/")
+                       start_route.delete_prefix("#{base_path}/")
+                     else
+                       start_route
+                     end
+          relative.sub(%r{\A/+}, "")
         end
 
         def assemble_files(files)

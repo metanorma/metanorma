@@ -976,9 +976,14 @@ module Metanorma
             @routes.any? { |route| route.path == candidate }
           end
           return found if found
+          return default_start_route(base_path, root) if root_index_start?(raw)
 
           start_route_diagnostic(raw, configured, candidates)
           default_start_route(base_path, root)
+        end
+
+        def root_index_start?(raw)
+          raw.to_s.sub(%r{\A/+}, "") == "index.html"
         end
 
         def start_route_diagnostic(raw, configured, candidates)

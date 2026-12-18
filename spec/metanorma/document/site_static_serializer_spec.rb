@@ -29,12 +29,21 @@ RSpec.describe Metanorma::Document::SiteModel::StaticSerializer do
       expect(result.paths).to eq(
         %w[clause/clause-1.html clause/clause-2.html clause/clause-3.html
            assets/site.css sitemap.xml robots.txt asset-manifest.json
-           404.html],
+           404.html index.html],
       )
       expect(result.html_files.map(&:path)).to eq(
         %w[clause/clause-1.html clause/clause-2.html clause/clause-3.html
-           404.html],
+           404.html index.html],
       )
+    end
+
+    it "emits a root index redirect to the start route" do
+      index = result.file("index.html").content
+      aggregate_failures do
+        expect(index).to include('http-equiv="refresh"')
+        expect(index).to include("url=clause/clause-1.html")
+        expect(index).to include('href="clause/clause-1.html"')
+      end
     end
 
     # rubocop:disable-next RSpec/ExampleLength, RSpec/MultipleExpectations
@@ -261,7 +270,7 @@ RSpec.describe Metanorma::Document::SiteModel::StaticSerializer do
         .to eq(model.routes.map(&:path))
       expect(static_result.files.select do |file|
         file.media_type.start_with?("text/html") &&
-          !file.path.end_with?("404.html")
+          !file.path.end_with?("404.html", "index.html")
       end.map(&:path)).to eq(model.routes.map(&:file_path))
 
       model.routes.each do |route|
