@@ -419,9 +419,24 @@ module IsoDoc
 
     def reinsert_callout(node)
       # The marker is styled like a comment, in the theme's class vocabulary:
-      # Rouge rendered the callout as a comment token (.c -> #FF0000).
+      # Rouge rendered the callout as a comment token (.c -> #FF0000). The
+      # inline style carries the colour into Word, where the theme CSS is
+      # not present.
       prefix = IsoDoc::SourceHighlighter.theme_prefix(@source_theme)
-      "<span class='#{prefix}comment'>#{to_xml(node)}</span>"
+      styling = callout_marker_style
+      style_attr = styling.empty? ? "" : %( style="#{styling}")
+      "<span class='#{prefix}comment'#{style_attr}>#{to_xml(node)}</span>"
+    end
+
+    def callout_marker_style
+      theme = JSON.parse(IsoDoc::SourceHighlighter.theme_json(@source_theme))
+      selector = Array(theme["selectors"]).find { |s| s["role"] == "comment" }
+      style = selector && selector["style"] || {}
+      IsoDoc::SourceHighlighter.word_style(
+        IsoDoc::SourceHighlighter::RenderedToken.new(text: "", style: style),
+      )
+    rescue StandardError
+      ""
     end
 
     def unwrap_highlighted_code(children)
