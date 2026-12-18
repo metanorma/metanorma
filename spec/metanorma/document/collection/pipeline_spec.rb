@@ -463,7 +463,13 @@ RSpec.describe Metanorma::Document::Collection::Pipeline do
           'href="/s4-en/edition-4.10.0-en/part-a-en.html"',
         )
         expect(static_page).to include('hreflang="fr"')
-        expect(static_page).to include("Champ d application")
+        expect(static_page).not_to include("Champ d application")
+
+        french_scope_route = model.routes.find do |route|
+          route.path.end_with?("part-a-section-scope-fr.html")
+        end
+        french_page = static.file(french_scope_route.file_path).content
+        expect(french_page).to include("Champ d application")
 
         chunk = JSON.parse(spa.file(scope_route.data_chunk).content)
         expect(chunk["route"]["path"]).to eq(scope_route.path)
