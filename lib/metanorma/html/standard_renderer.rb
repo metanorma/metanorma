@@ -1479,12 +1479,25 @@ module Metanorma
         return nil if links.empty?
 
         preferred = links.find { |l| PREFERRED_LINK_TYPES.include?(l.type) }
-        return preferred.content.to_s if preferred && !preferred.content.to_s.empty?
+        if preferred && !preferred.content.to_s.empty?
+          return resolve_bibitem_url(preferred.content.to_s)
+        end
 
         non_rss = links.find do |l|
           !l.content.to_s.include?(".rss") && !l.content.to_s.empty?
         end
-        non_rss&.content&.to_s
+        content = non_rss&.content&.to_s
+        content.nil? ? nil : resolve_bibitem_url(content)
+      end
+
+      # A bibliography entry may link a local file (an attachment or example)
+      # beside the document; the site link resolver maps it to the emitted
+      # asset path so the link resolves from the page route.
+      def resolve_bibitem_url(url)
+        return url if link_resolver.nil?
+
+        link = link_resolver.member_link(url)
+        link && !link.href.to_s.empty? ? link.href : url
       end
 
       def render_bibitem_content(item)
