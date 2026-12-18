@@ -216,11 +216,6 @@ module IsoDoc
     def images(_isoxml, _out)
     end
 
-    def code_css(isoxml, _out)
-      c = isoxml.at(ns("//metanorma-extension/source-highlighter-css")) or return
-      set(:code_css, c.text)
-    end
-
     def presentation(xml, _out)
       xml.xpath(ns("//metanorma-extension/presentation-metadata/*")).each do |p|
         lbl = "presentation_metadata_#{p.name}".to_sym
