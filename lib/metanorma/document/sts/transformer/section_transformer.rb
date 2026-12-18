@@ -125,7 +125,8 @@ module Metanorma
           def section_type(clause)
             return "terms" if terms_section?(clause)
 
-            t = clause.type
+            # annex subclauses (AnnexSection) carry no @type
+            t = clause.type if clause.class.attributes.key?(:type)
             marked = case t
                      when "scope" then "scope"
                      when "norm-ref", "norm-refs" then "norm-refs"
@@ -198,6 +199,8 @@ module Metanorma
             node.each_mixed_content do |child|
               if child.is_a?(String)
                 parts << child
+              elsif mirrored_stem?(child, node)
+                next
               elsif stem_node?(child)
                 parts << stem_visible_text(child)
               elsif xref_node?(child)
@@ -207,6 +210,18 @@ module Metanorma
               end
             end
             parts
+          end
+
+          # A <fmt-stem> presents the <stem> beside it: the formula is
+          # written once, from the semantic stem.
+          def mirrored_stem?(child, parent)
+            return false unless child.is_a?(Metanorma::Document::Components::Inline::FmtStemElement)
+
+            sources = Array(child.semx).filter_map(&:source)
+            parent.each_mixed_content.any? do |sibling|
+              sibling.is_a?(Metanorma::Document::Components::Inline::StemInlineElement) &&
+                sources.include?(sibling.id)
+            end
           end
 
           def stem_node?(node)
@@ -229,10 +244,13 @@ module Metanorma
           end
 
           def asciimath_of(stem)
-            if stem.is_a?(Metanorma::Document::Components::TextElements::StemElement) ||
-                stem.is_a?(Metanorma::Document::Components::Inline::StemInlineElement) ||
-                stem.is_a?(Metanorma::Document::Components::Inline::FmtStemElement)
+            case stem
+            when Metanorma::Document::Components::TextElements::StemElement,
+                 Metanorma::Document::Components::Inline::StemInlineElement
               stem.asciimath
+            when Metanorma::Document::Components::Inline::FmtStemElement
+              # the mirror carries its AsciiMath on the inner <semx>
+              Array(stem.semx).flat_map { |semx| Array(semx.asciimath) }
             end
           end
 
