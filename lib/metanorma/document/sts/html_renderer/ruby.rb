@@ -639,16 +639,22 @@ module Metanorma
 
           # <std> inside a bibliography ref: keep everything inline —
           # titles become <em>, never headings. std-ref and title join
-          # with the NISO STS citation idiom ", ". NisoSts stores
-          # title as a bare String on ReferenceStandard (not as a
-          # separate Title model), so we read it via #title and escape.
+          # with the NISO STS citation idiom ", ". Since sts 0.6.21
+          # ReferenceStandard#title is a NisoSts::Title model; earlier
+          # sts carried a bare String.
           def std(node)
             @in_std = true
             parts = []
             ref_node = find_model(node, "StandardRef")
             parts << render_element("span", render_inline(ref_node), css: "std-ref") if ref_node
-            title_str = node.title if node.class.attributes.key?(:title)
-            parts << render_element("em", escape(title_str.to_s)) if title_str && !title_str.to_s.empty?
+            title = node.title if node.class.attributes.key?(:title)
+            if title.is_a?(::Sts::NisoSts::Title)
+              html = render_inline(title)
+              html = escape(Array(title.content).join) if html.empty?
+              parts << render_element("em", html) unless html.empty?
+            elsif title && !title.to_s.empty?
+              parts << render_element("em", escape(title.to_s))
+            end
             render_element("span", parts.join(", "), css: "std")
           ensure
             @in_std = false

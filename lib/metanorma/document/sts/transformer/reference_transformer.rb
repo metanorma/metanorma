@@ -126,7 +126,7 @@ module Metanorma
             type = std_type_for(identifier)
             attrs = { type: type }
             attrs[:std_ref] = ::Sts::NisoSts::StandardRef.new(type: type, value: identifier) if identifier
-            attrs[:title] = formattedref.to_s if formattedref
+            attrs[:title] = ::Sts::NisoSts::Title.new(content: [formattedref.to_s]) if formattedref
             if urn
               sid = ::Sts::NisoSts::StdId.new(std_id_link_type: "urn", std_id_type: type, content: urn)
               attrs[:std_id_element] = [sid]

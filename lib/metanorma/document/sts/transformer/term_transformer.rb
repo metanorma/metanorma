@@ -22,7 +22,7 @@ module Metanorma
               entry = ::Sts::TbxIsoTml::TermEntry.new
               entry.id = entry_id if entry_id
               entry.lang_set = build_lang_set(source_term)
-              ts.term_entry = entry
+              ts.tbx_term_entry = entry
               attach_definition_blocks(ts, source_term)
             end
           end
