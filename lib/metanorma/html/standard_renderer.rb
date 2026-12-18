@@ -1360,22 +1360,26 @@ module Metanorma
                       })
       end
 
-      # The paragraphs of a references section, with the entries an amendment
-      # quotes kept after the sentence that introduces each of them.
+      # Paragraphs, quoted entries and source code blocks, in written order.
       def references_prose(section)
-        paragraphs = Array(section.p).dup
-        quotes = Array(safe_attr(section, :quote)).dup
-        if quotes.empty? || !section.element_order
-          return paragraphs.map { |para| render_paragraph(para) || "" } +
-              quotes.map { |quote| render_quote(quote) || "" }
+        blocks = {
+          "p" => [Array(section.p).dup, :render_paragraph],
+          "quote" => [Array(safe_attr(section, :quote)).dup, :render_quote],
+          "sourcecode" => [Array(safe_attr(section, :sourcecode_blocks)).dup,
+                           :render_sourcecode],
+        }
+        references_order(section, blocks).filter_map do |name|
+          nodes, renderer = blocks[name]
+          send(renderer, nodes.shift) || "" if nodes
+        end
+      end
+
+      def references_order(section, blocks)
+        if section.element_order && blocks.except("p").any? { |_, (n, _)| n.any? }
+          return section.element_order.map(&:name)
         end
 
-        section.element_order.filter_map do |element|
-          case element.name
-          when "p" then render_paragraph(paragraphs.shift) || ""
-          when "quote" then render_quote(quotes.shift) || ""
-          end
-        end
+        blocks.flat_map { |name, (nodes, _)| [name] * nodes.size }
       end
 
       def render_references_section(section, level: 1, **_opts)
