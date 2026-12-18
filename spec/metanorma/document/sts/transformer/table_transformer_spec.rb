@@ -53,4 +53,27 @@ RSpec.describe Metanorma::Document::Sts::Transformer::TableTransformer do
 
     expect(rendered_html).to include('<div class="TableFootnote"><p>First table note.</p></div>')
   end
+
+  it "keeps a figure in a table cell as a fig, not flattened caption text" do
+    fig_xml = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="iso">
+        <bibdata type="standard">
+          <title language="en" type="main">Cell figure</title>
+          <language>en</language>
+        </bibdata>
+        <sections>
+          <clause id="scope"><title>Scope</title>
+            <table id="table2"><tbody><tr>
+              <td><figure id="fig1" autonum="1"><fmt-name id="fn1"><span class="fmt-caption-label"><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig1">1</semx></span></fmt-name><fmt-xref-label><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig1">1</semx></fmt-xref-label><image id="img1" src="images/figure-u1.svg" mimetype="image/svg+xml"/></figure></td>
+            </tr></tbody></table>
+          </clause>
+        </sections>
+      </metanorma>
+    XML
+    fig_sts_xml = Metanorma::Document::Sts.convert(fig_xml, profile: profile)
+
+    expect(fig_sts_xml).to match(%r{<td>\s*<fig[^>]*>.*?</fig>\s*</td>}m)
+    expect(fig_sts_xml).to include("<label>Figure 1</label>")
+    expect(fig_sts_xml.scan("Figure 1").size).to eq(1)
+  end
 end

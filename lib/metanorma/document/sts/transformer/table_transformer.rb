@@ -133,8 +133,9 @@ module Metanorma
                   model = note_transformer.transform(value)
                   c.non_normative_example model if model
                 when :note
-                  model = note_transformer.transform(value)
-                  c.non_normative_note model if model
+                  cell_note(c, value)
+                when :figure
+                  Array(figure_transformer.transform(value)).each { |fig| c.fig fig }
                 end
               end
               c.bold ::Sts::TbxIsoTml::Bold.new(value: [bold_text]) if bold && !bold_text.empty?
@@ -146,6 +147,11 @@ module Metanorma
                 end
               end
             end
+          end
+
+          def cell_note(cell, value)
+            model = note_transformer.transform(value)
+            cell.non_normative_note model if model
           end
 
           # Cell-level notes and examples (MN <td>/<th> children) carry
@@ -288,7 +294,7 @@ module Metanorma
               when :italic
                 flush.call
                 entries << [:italic, ::Sts::TbxIsoTml::Italic.new(value: [text])]
-              when :paragraph, :list, :dl, :example, :note
+              when :paragraph, :list, :dl, :example, :note, :figure
                 flush.call
                 entries << [kind, node]
               end
@@ -393,6 +399,11 @@ module Metanorma
                 nested_requirement_extras(node).each do |kind, child|
                   yield(kind, child, nil)
                 end
+              # A figure in a table cell stays a figure (Td carries the
+              # fig slot): flattened to text, its fmt-name and
+              # fmt-xref-label captions would both repeat the label.
+              when "FigureBlock"
+                yield(:figure, node, nil)
               else
                 text = RenderedTextExtractor.text_of(node)
                 yield(:text, node, text) if text && !text.empty?
