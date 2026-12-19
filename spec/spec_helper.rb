@@ -20,6 +20,7 @@ require "metanorma/itu/html"
 require "metanorma/ieee/document"
 require "metanorma/ieee/html"
 require "metanorma/ogc/document"
+require "metanorma-pdfa"
 Dir[File.join(__dir__, "support/**/*.rb")].each { |f| require f }
 
 # Spec-side flavor registration (mirrors what flavour gems ship via

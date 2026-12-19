@@ -143,10 +143,10 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       expect(html).to include("<figcaption>Figure 1 — Atlas figure</figcaption>")
       expect(html).to include(
         '<img src="/docs/assets/content/lantern-atlas/images/' \
-        'frame-sketch.svg" alt="Square ring with a handle" />',
+        'frame-sketch.svg" alt="Square ring with a handle" loading="lazy" />',
       )
       expect(html).to include('id="atlas-table" class="table-block"')
-      expect(html).to include("<td>Rail</td>")
+      expect(html).to include("<td><p>Rail</p></td>")
       expect(entry.content.text).to include("Atlas instructions")
     end
 

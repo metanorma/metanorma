@@ -18,8 +18,8 @@ module Metanorma
         STYLESHEET = <<~CSS
           :root {
             color-scheme: light;
-            --site-shell-accent: var(--site-accent, #3a6e85);
-            --site-shell-accent-soft: var(--site-accent-soft, #eef5f8);
+            --site-shell-accent: var(--site-accent, var(--site-shell-heading));
+            --site-shell-accent-soft: var(--site-accent-soft, var(--site-shell-surface-alt));
             --site-shell-bg: #f6f8fa;
             --site-shell-surface: #ffffff;
             --site-shell-surface-alt: #f1f5f8;
@@ -40,7 +40,7 @@ module Metanorma
             margin: 0;
             background: var(--site-shell-bg);
             color: var(--site-shell-text);
-            font-family: var(--site-font-body, "Source Sans 3", system-ui, sans-serif);
+            font-family: var(--site-font-body, system-ui, sans-serif);
             font-size: 16px;
             line-height: 1.6;
             -webkit-font-smoothing: antialiased;

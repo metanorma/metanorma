@@ -212,7 +212,7 @@ RSpec.describe "profile wiring into SiteModel and serializers" do
           'src="/docs/assets/profile/assets/example-logo.svg" ' \
           'alt="Example logo">',
         )
-        expect(html).to include("Example Home")
+        expect(html).to include("Example Site Name")
         expect(html).to include(
           '<link rel="stylesheet" ' \
           'href="https://fonts.example.test/css2?family=Example+Sans&amp;' \
