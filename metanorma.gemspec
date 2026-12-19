@@ -43,7 +43,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "leptris", "~> 1.10.1"
   spec.add_dependency "liquid"
   spec.add_dependency "logger"
-  spec.add_dependency "lutaml", "~> 0.12.0"
+  spec.add_dependency "lutaml", "~> 0.12.20"
   spec.add_dependency "marcel"
   spec.add_dependency "metanorma-document", "~> 0.5.34"
   spec.add_dependency "metanorma-mirror", "~> 1.0"
