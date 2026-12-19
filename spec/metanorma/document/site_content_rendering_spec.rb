@@ -163,7 +163,8 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       expect(html).to include(
         'id="atlas-code" class="sourcecode"',
       )
-      expect(html).to include('puts "atlas"')
+      listing = Nokogiri::HTML(html).at_css("#atlas-code code")
+      expect(listing.text).to eq('puts "atlas"')
       expect(html).to include('id="atlas-formula" class="formula"')
       expect(html).to include("<math")
       expect(html).to include("<mo>+</mo>")
@@ -262,8 +263,9 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       expect(route.entry_ids).to eq(%w[overview details])
 
       page = static_result_for(grouped).file(route.file_path).content
-      expect(page.scan("Atlas instructions").size).to eq(1)
-      expect(page.scan('puts "atlas"').size).to eq(1)
+      page_doc = Nokogiri::HTML(page)
+      expect(page_doc.text.scan("Atlas instructions").size).to eq(1)
+      expect(page_doc.at_css("#atlas-code code").text).to eq('puts "atlas"')
       expect(grouped.view_entries.map { |entry| entry.content.html }.none?)
         .to be(false)
     end

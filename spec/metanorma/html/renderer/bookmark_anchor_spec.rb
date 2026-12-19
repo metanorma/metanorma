@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "moxml"
 require "spec_helper"
 require "metanorma/html/generator"
 
@@ -68,10 +69,13 @@ RSpec.describe "bookmark anchors and hyperlinked listings" do
         (* -> <semx element="xref" source="_x"><fmt-xref target="widget_schema.widget">widget</fmt-xref></semx>);</body></sourcecode>
       XML
     html = renderer.render(model)
+    page = Moxml.new.parse_html("<body>#{html}</body>")
+    link = page.root.xpath("//a").find { |a| a["class"] == "xref" }
+    code = page.root.xpath("//code").first
     aggregate_failures do
-      expect(html).to include('href="#widget_schema.widget"')
-      expect(html).to include(">widget</a>")
-      expect(html).to include("ENTITY widget;")
+      expect(link["href"]).to eq("#widget_schema.widget")
+      expect(link.text).to eq("widget")
+      expect(code.text).to include("ENTITY widget;")
     end
   end
 
@@ -81,8 +85,10 @@ RSpec.describe "bookmark anchors and hyperlinked listings" do
         <sourcecode id="s2" lang="express"><body>a &lt; b</body></sourcecode>
       XML
     html = renderer.render(model)
+    code = Moxml.new.parse_html("<body>#{html}</body>").root
+      .xpath("//code").first
     aggregate_failures do
-      expect(html).to include("a &lt; b")
+      expect(code.text).to eq("a < b")
       expect(html).not_to include("<semx")
     end
   end
