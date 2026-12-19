@@ -1132,6 +1132,7 @@ module Metanorma
             link_routes: link_routes,
             site_profile: resolution&.site_profile,
             theme_profile: resolution&.theme_profile,
+            content_theme: resolution&.theme_profile&.source_dir,
             profile_assets: resolution&.assets || [],
           }.merge(@builder_options).merge(builder_options)
           @models_cache[key] ||= SiteModel.build(

@@ -327,6 +327,7 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
 
       content = page.at_css("div[data-entry-content='html']")
       expect(content.at_css("h1").text).to eq("1 Overview")
+      expect(page.at_css("article.site-entry > .entry-title")).to be_nil
       expect(content.at_css("strong").text).to eq("bold")
       expect(content.at_css("table#atlas-table")).not_to be_nil
       expect(content.at_css("figure#atlas-figure")).not_to be_nil

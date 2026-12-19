@@ -540,7 +540,7 @@ module Metanorma
                                    aliases: entry_aliases)
           resolutions.each do |entry_id, resolution|
             entry = @entry_by_node_id[entry_id]
-            render_entry_content(entry, resolution, meta, index.targets)
+            render_entry_content(entry, resolution, meta, index)
           end
         end
 
@@ -713,23 +713,29 @@ module Metanorma
           )
         end
 
-        def render_entry_content(entry, resolution, meta, targets)
+        def render_entry_content(entry, resolution, meta, index)
           if resolution.content
             entry.content = resolution.content
             return
           end
 
           resolver = ContentLinkResolver.new(
-            targets, current_route: entry.route,
-                     file_resolver: lambda do |target|
-                       resolve_payload_file(resolution, entry, meta, target)
-                     end
+            index.targets, current_route: entry.route,
+                           file_resolver: lambda do |target|
+                             resolve_payload_file(resolution, entry, meta, target)
+                           end,
+                           locality_resolver: lambda do |target, locality|
+                             index.citation_locality_href(target, locality)
+                           end
           )
           originals = rewrite_payload_assets(resolution, entry, meta)
           renderer = ContentRenderer.new(
             link_resolver: resolver,
             renderer_class: @content_renderer_class,
             theme: @content_theme,
+            citation_localities: citation_localities_for(
+              resolution.document || resolution.model,
+            ),
           )
           entry.content = renderer.render(
             resolution.model,
@@ -752,6 +758,49 @@ module Metanorma
           )
         ensure
           restore_payload_assets(originals) if originals
+        end
+
+        def citation_localities_for(document)
+          return nil if document.nil?
+
+          @citation_localities_cache ||= {}.compare_by_identity
+          @citation_localities_cache[document] ||=
+            build_citation_localities(document)
+        end
+
+        def build_citation_localities(document)
+          maps = {}
+          ModelWalker.each_node(document) do |node|
+            next unless node.is_a?(Lutaml::Model::Serializable)
+
+            attrs = node.class.attributes
+            next unless attrs.key?(:locality_stack) || attrs.key?(:locality)
+
+            id = attrs.key?(:id) ? node.id.to_s : ""
+            next if id.empty?
+
+            texts = citation_locality_texts(node, attrs)
+            maps[id] = texts.join(" ") unless texts.empty?
+          end
+          maps
+        end
+
+        def citation_locality_texts(node, attrs)
+          stacks = if attrs.key?(:locality_stack)
+                     Array(node.locality_stack)
+                   else
+                     []
+                   end
+          localities = stacks.flat_map do |stack|
+            stack.respond_to?(:locality) ? Array(stack.locality) : []
+          end
+          localities.concat(Array(node.locality)) if attrs.key?(:locality)
+          localities.filter_map do |locality|
+            next nil unless locality.respond_to?(:reference_from)
+
+            text = locality.reference_from.to_s.strip
+            text.empty? ? nil : text
+          end
         end
 
         def report_missing_content_links(entry, resolver)
@@ -1323,8 +1372,9 @@ module Metanorma
         def build_navigation(meta)
           base_id = @view.name.to_s.empty? ? "main" : @view.name.to_s
           title = meta.title.to_s.empty? ? "Navigation" : meta.title
-          trees = [navigation_tree(base_id, title, nil, @view_entries)]
-          groups = @view_entries.group_by { |entry| entry.variant.to_s }
+          entries = @view_entries.reject { |entry| navigation_hidden?(entry) }
+          trees = [navigation_tree(base_id, title, nil, entries)]
+          groups = entries.group_by { |entry| entry.variant.to_s }
             .reject { |variant, _| variant.empty? }
           if groups.length > 1 && variant_groups_share_identity?(groups)
             groups.each do |variant, group_entries|
@@ -1337,6 +1387,14 @@ module Metanorma
             end
           end
           trees
+        end
+
+        def navigation_hidden?(entry)
+          return false unless %w[section annex].include?(entry.node_type.to_s)
+          return false unless entry.content&.html.to_s.strip.empty?
+
+          title = entry.title.to_s
+          title.match?(/\A[\w.-]+\z/) && title.match?(/[-_\d]/)
         end
 
         # Variant navigation trees are only meaningful when the groups are
@@ -1399,7 +1457,8 @@ module Metanorma
         def enrich_navigation_node(node, entry)
           return if entry.nil?
 
-          copy_navigation_value(node, :numbering, entry.numbering)
+          numbering = navigation_numbering(entry)
+          node[:numbering] ||= numbering unless numbering.empty?
           copy_navigation_value(node, :description, entry.description)
           metadata = @collection_entry_by_node_id[entry.id.to_s]&.node&.metadata
           return unless metadata.is_a?(Hash)
@@ -1410,6 +1469,29 @@ module Metanorma
           copy_navigation_metadata(node, :status, %w[status])
           copy_navigation_metadata(node, :edition, %w[edition])
           copy_navigation_metadata(node, :date, %w[revdate])
+        end
+
+        # Sections display the number printed in their rendered heading,
+        # not the structural placeholder (1.6) computed from every ancestor.
+        # Unnumbered sections (Introduction, Bibliography) show no number.
+        def navigation_numbering(entry)
+          kind = entry.node_type.to_s
+          return entry.numbering.to_s unless %w[section annex].include?(kind)
+
+          html = entry.content&.html.to_s
+          return entry.numbering.to_s if html.empty?
+
+          heading = html[/<h[12][^>]*>.*?<\/h[12]>/m]
+          return entry.numbering.to_s if heading.nil?
+
+          match = heading.match(
+            /<span class="caption-label">(?:<span[^>]*>(.*?)<\/span>)?(.*?)<\/span>/m,
+          )
+          return "" if match.nil?
+
+          label = "#{match[1]}#{match[2]}"
+          label = label.gsub(/<[^>]+>/, " ").gsub(/\s+/, " ").strip
+          label.sub(/\A(?:Appendix|Annex)\s*/i, "")
         end
 
         def copy_navigation_value(node, key, value)

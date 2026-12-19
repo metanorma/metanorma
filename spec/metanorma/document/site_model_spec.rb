@@ -228,6 +228,43 @@ RSpec.describe Metanorma::Document::SiteModel do
       expect(children.map(&:title)).to eq(["Doc A", "Doc B"])
     end
 
+    it "collapses repeated breadcrumb titles in static output" do
+      nodes = [
+        collection_node("part-ref", "part", "PDF Reference"),
+        collection_node("doc-ref", "document", "PDF Reference",
+                        variant: collection_variant(edition: "1",
+                                                    locale: "en")),
+        collection_node("sec-scope", "section", "Scope",
+                        variant: collection_variant(edition: "1",
+                                                    locale: "en")),
+      ]
+      relations = [
+        collection_relation("contains", "part-ref", "doc-ref", order: 1),
+        collection_relation("contains", "doc-ref", "sec-scope", order: 1),
+      ]
+      view = collection::View.new(
+        name: "pages",
+        query: collection::NodeQuery.new(ids: %w[part-ref doc-ref sec-scope]),
+      )
+      built = build_site_model(
+        graph: collection::Graph.new(nodes: nodes, relations: relations),
+        view: view,
+        layout: site_layout,
+        site: site_settings(start_route: nil, redirects: []),
+      )
+      section = built.entry("sec-scope")
+      expect(section.breadcrumb.map(&:title))
+        .to eq(["PDF Reference", "PDF Reference", "Scope"])
+      page = Metanorma::Document::SiteModel::StaticSerializer
+        .new(built).emit.file("section/sec-scope.html").content
+      expect(page).to include(
+        '<li><a href="/docs/document/doc-ref.html">PDF Reference</a></li>',
+      )
+      expect(page).not_to include(
+        '<li><a href="/docs/part/part-ref.html">PDF Reference</a></li>',
+      )
+    end
+
     it "derives variant indexes from entry variant scopes" do
       expect(model.variants.map(&:name)).to eq(%w[edition locale])
       edition = model.variants.find { |index| index.name == "edition" }

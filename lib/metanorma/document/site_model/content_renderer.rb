@@ -8,10 +8,12 @@ module Metanorma
       # HTML engine's flavor registry; standalone section models fall back to
       # the harness renderer registered for their model class.
       class ContentRenderer
-        def initialize(link_resolver: nil, renderer_class: nil, theme: nil)
+        def initialize(link_resolver: nil, renderer_class: nil, theme: nil,
+                       citation_localities: nil)
           @link_resolver = link_resolver
           @renderer_class = renderer_class
           @theme = theme
+          @citation_localities = citation_localities
         end
 
         def render(model, document: nil, source_ref: nil, level: 1)
@@ -40,7 +42,17 @@ module Metanorma
           renderer = klass.new
           renderer.document = document || model
           renderer.link_resolver = @link_resolver if @link_resolver
-          renderer.theme = @theme if @theme
+          if @theme
+            renderer.theme = if @theme.is_a?(String)
+                               Metanorma::Html::Theme.from_theme_dir(@theme)
+                             else
+                               @theme
+                             end
+          end
+          if @citation_localities &&
+              renderer.respond_to?(:citation_localities=)
+            renderer.citation_localities = @citation_localities
+          end
           renderer
         end
 

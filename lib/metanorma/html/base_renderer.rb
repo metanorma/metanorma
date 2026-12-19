@@ -162,7 +162,7 @@ module Metanorma
 
       # The LADL labeling result for this document, when a labeling
       # profile is configured (Metanorma::Html::Labeller or nil).
-      attr_accessor :labeller, :link_resolver
+      attr_accessor :labeller, :link_resolver, :citation_localities
 
       # The labeller whose numbers replace isodoc's: the configured one,
       # or the flavor's own profile when the flavor prints kaleidl's
@@ -172,8 +172,16 @@ module Metanorma
       # The one answer to "where does a link to this id go?", for every
       # renderer path that writes an internal link: the raw URL (the caller
       # escapes it once), or nil when a site has no page with that id.
-      def internal_href(target)
-        link_resolver ? link_resolver.href_for(target.to_s) : "##{target}"
+      def internal_href(target, locality: nil)
+        if link_resolver
+          if locality
+            link_resolver.href_for(target.to_s, locality: locality)
+          else
+            link_resolver.href_for(target.to_s)
+          end
+        else
+          "##{target}"
+        end
       end
 
       # The document i18n table rides in the options (i18nyaml, script),

@@ -190,13 +190,11 @@ module Metanorma
                   else
                     stage.capitalize
                   end
-          pub = Array(safe_attr(bibdata, :date)).find do |d|
-            safe_attr(d, :type) == "published"
-          end
-          # The native maturity band reads <on> only; when absent it
-          # prints the literal placeholder XXX.
+          dates = Array(safe_attr(bibdata, :date))
+          pub = dates.find { |d| safe_attr(d, :type) == "published" } ||
+            dates.find { |d| safe_attr(d, :type) == "updated" }
           on = cover_date_text(pub && safe_attr(pub, :on))
-          text = on ? "#{label} #{on}" : "#{label} XXX"
+          text = on ? "#{label} #{on}" : label
           bands << %(<p><span class="coverpage-maturity" id="#{escape_html(stage)}">#{escape_html(text)}</span></p>)
         end
         return nil if bands.empty?
@@ -226,17 +224,24 @@ module Metanorma
             map[raw.tr("-_", "_").downcase]
           return value if value.is_a?(String) && !value.empty?
         end
-        raw.split("-").map(&:capitalize).join(" ")
+        raw.split(/[-\s]+/).map(&:capitalize).join(" ")
       end
 
       def cover_doctype_id(bibdata)
-        cover_date_text(cover_doctype_value(bibdata))&.downcase
+        cover_date_text(cover_doctype_value(bibdata))&.downcase&.gsub(/\s+/, "-")
       end
 
       # doctype lives either on the bibdata or its flavor extension.
+      # Prefer the localized display doctype ("Best Practice Guide") over
+      # the base-flavor technical doctype ("report").
       def cover_doctype_value(bibdata)
-        Array(safe_attr(bibdata, :doctype)).first ||
-          Array(safe_attr(safe_attr(bibdata, :ext), :doctype)).first
+        candidates = (Array(safe_attr(bibdata, :doctype)) +
+          Array(safe_attr(safe_attr(bibdata, :ext), :doctype))).flatten
+        texts = candidates.filter_map do |item|
+          text = cover_date_text(item).to_s.strip
+          text.empty? ? nil : text
+        end
+        texts.last || candidates.first
       end
 
       # bibdata dates are Relaton value objects; pull the text out.
@@ -1418,6 +1423,7 @@ module Metanorma
 
         # An identifier in the presentation tag can stand alone without
         # formattedref. An ordinal alone still needs the metadata fallback.
+        pubid_html = dedupe_biblio_pubid(pubid_html)
         content_html = if !pubid_html.to_s.strip.empty? && !item.formatted_ref
                          ""
                        else
@@ -1433,6 +1439,19 @@ module Metanorma
           content_html: content_html,
         )
         render_liquid("_biblio_entry.html.liquid", { "entry" => drop })
+      end
+
+      def dedupe_biblio_pubid(html)
+        return html if html.nil? || html.include?("<")
+
+        text = html.to_s
+        parts = text.split(/(?:[[:space:]]|\u00a0)+\/(?:[[:space:]]|\u00a0)+/)
+        return text if parts.length < 2
+
+        keys = parts.map do |part|
+          part.gsub("\u00a0", " ").strip.sub(/[,\s]+\z/, "").downcase
+        end
+        keys.uniq.length == 1 ? parts.last : text
       end
 
       def split_biblio_tag(tag)

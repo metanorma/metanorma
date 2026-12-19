@@ -341,7 +341,13 @@ module Metanorma
         def render_fmt_xref(el)
           target = safe_attr(el, :target) || safe_attr(el, :to_attr)
           if target
-            href = xref_href(target)
+            locality = nil
+            if @semx_eref_source &&
+                coordinator.respond_to?(:citation_localities) &&
+                coordinator.citation_localities
+              locality = coordinator.citation_localities[@semx_eref_source]
+            end
+            href = xref_href(target, locality: locality)
             content = render_mixed_inline(el)
             return content unless href
 
@@ -481,6 +487,17 @@ module Metanorma
         end
 
         def render_semx_parts(element)
+          previous = @semx_eref_source
+          @semx_eref_source =
+            if safe_attr(element, :element_attr).to_s == "eref"
+              safe_attr(element, :source).to_s
+            end
+          render_semx_parts_content(element)
+        ensure
+          @semx_eref_source = previous
+        end
+
+        def render_semx_parts_content(element)
           parts = []
           display_attrs = %i[text bookmark fmt_xref fmt_eref fmt_origin fmt_link fmt_concept span strong em sup
                              strike underline add del smallcap string_child p semx
@@ -609,8 +626,8 @@ module Metanorma
         # being built, the site's link resolver gives the URL of the page
         # that holds the target, or nil when there is none (the caller then
         # writes the text without a link).
-        def xref_href(target)
-          coordinator.internal_href(target)
+        def xref_href(target, locality: nil)
+          coordinator.internal_href(target, locality: locality)
         end
 
         def render_eref(eref)

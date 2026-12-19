@@ -14,16 +14,23 @@ module Metanorma
 
         attr_reader :missing
 
-        def initialize(targets, current_route: nil, file_resolver: nil)
+        def initialize(targets, current_route: nil, file_resolver: nil,
+                       locality_resolver: nil)
           @targets = targets
           @current_route = current_route
           @file_resolver = file_resolver
+          @locality_resolver = locality_resolver
           @missing = {}
         end
 
-        def href_for(target, citation: false)
+        def href_for(target, citation: false, locality: nil)
           value = target.to_s
           return value if external?(value)
+
+          if locality && @locality_resolver
+            resolved = @locality_resolver.call(value, locality.to_s)
+            return resolved if resolved
+          end
 
           href = lookup(value)
           return href if href

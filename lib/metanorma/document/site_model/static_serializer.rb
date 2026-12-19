@@ -1520,7 +1520,7 @@ module Metanorma
         end
 
         def render_breadcrumb(primary, route)
-          crumbs = primary&.breadcrumb || []
+          crumbs = collapse_breadcrumb_titles(primary&.breadcrumb || [])
           return "" if crumbs.empty?
 
           items = crumbs.map do |crumb|
@@ -1535,6 +1535,23 @@ module Metanorma
           end
           "<nav class=\"breadcrumb\" aria-label=\"Breadcrumb\">" \
             "<ol>#{items.join}</ol></nav>"
+        end
+
+        def collapse_breadcrumb_titles(crumbs)
+          crumbs.each_with_object([]) do |crumb, result|
+            previous = result.last
+            key = breadcrumb_title_key(crumb)
+            if previous && !key.empty? &&
+                breadcrumb_title_key(previous) == key
+              result[-1] = crumb unless crumb.route.to_s.empty?
+            else
+              result << crumb
+            end
+          end
+        end
+
+        def breadcrumb_title_key(crumb)
+          crumb.title.to_s.strip.downcase.gsub(/\s+/, " ")
         end
 
         def render_entries(entries)
@@ -1560,18 +1577,27 @@ module Metanorma
                         end
           content = render_entry_content(entry)
           links = render_links(entry)
+          title = if content_has_heading?(entry)
+                    ""
+                  else
+                    "<#{heading} class=\"entry-title\">#{numbering}" \
+                      "#{esc(entry.title)}</#{heading}>"
+                  end
           [
             "<article class=\"site-entry\" id=\"#{esc(anchor)}\" " \
             "data-entry-id=\"#{esc(entry.id)}\" " \
             "data-entry-kind=\"#{esc(entry.node_type)}\" " \
             "data-entry-route=\"#{esc(entry.route)}\">",
-            "  <#{heading} class=\"entry-title\">#{numbering}" \
-            "#{esc(entry.title)}</#{heading}>",
+            title,
             description,
             content,
             links,
             "</article>",
           ].reject(&:empty?).join("\n")
+        end
+
+        def content_has_heading?(entry)
+          entry.content&.html.to_s.match?(/<h1(?:\s|>)/i)
         end
 
         def render_entry_content(entry)

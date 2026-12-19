@@ -15,6 +15,8 @@ module Metanorma
           @resolutions = resolutions
           @aliases = aliases || {}
           @targets = {}
+          @document_heading_targets = {}.compare_by_identity
+          @citation_documents = {}
           @entry_models = {}.compare_by_identity
           resolutions.each_value do |resolution|
             @entry_models[resolution.model] = true if resolution.model
@@ -33,6 +35,8 @@ module Metanorma
 
             fragment = root_fragment(resolution)
             href = fragment ? "#{entry.route}##{fragment}" : entry.route
+            register_heading(resolution.document || resolution.model,
+                             entry.title, href)
             entry_keys(entry, resolution, fragment).each do |key|
               @targets[key] ||= href
             end
@@ -100,6 +104,8 @@ module Metanorma
           return if fragment.empty?
 
           href = "#{entry.route}##{fragment}"
+          register_heading(resolution.document || resolution.model,
+                           node_title_text(node), href)
           keys = [id, anchor].reject(&:empty?)
           doc_key = resolution.doc_key.to_s
           unless doc_key.empty?
@@ -122,12 +128,56 @@ module Metanorma
 
           documents.each do |document|
             citations_for(document).each do |node|
-              href = cross_document_href(node, signatures, document)
-              next if href.nil?
+              reference = cross_document_reference(node, signatures, document)
+              next if reference.nil?
 
-              citation_keys(node).each { |key| @targets[key] = href }
+              entry, target_document = reference
+              citation_keys(node).each do |key|
+                @targets[key] = entry.route
+                @citation_documents[key] = target_document
+              end
             end
           end
+        end
+
+        public
+
+        def citation_locality_href(target, locality)
+          document = @citation_documents[target.to_s]
+          return nil if document.nil? || locality.to_s.strip.empty?
+
+          signature = normalize_signature(locality)
+          return nil if signature.empty?
+
+          candidates = @document_heading_targets[document] || []
+          best = candidates.select do |title_signature, _|
+            title_signature.length >= 4 && signature.include?(title_signature)
+          end.max_by { |title_signature, _| title_signature.length }
+          best && best[1]
+        end
+
+        private
+
+        def register_heading(document, title, href)
+          return if document.nil?
+
+          signature = normalize_signature(title)
+          return if signature.empty?
+
+          (@document_heading_targets[document] ||= []) <<
+            [signature, href]
+        end
+
+        def node_title_text(node)
+          return nil unless node.is_a?(Lutaml::Model::Serializable)
+          return nil unless node.class.attributes.key?(:title)
+
+          value = node.title
+          texts = Array(value).map { |item| title_text(item) }
+          texts = texts.reject(&:empty?)
+          texts.empty? ? nil : texts.join(" ")
+        rescue StandardError
+          nil
         end
 
         def documents
@@ -161,10 +211,9 @@ module Metanorma
 
           map = {}
           @entries.each do |entry|
-            resolution = @resolutions[entry.id]
-            next if resolution.nil?
+            document = document_for_entry(entry)
+            next if document.nil?
 
-            document = resolution.document || resolution.model
             bibdata = root_bibdata(document)
             keys = bibdata.nil? ? [] : signature_keys(bibdata)
             keys.concat(Array(@aliases[entry.id]).map do |value|
@@ -177,6 +226,26 @@ module Metanorma
           @document_signatures = map
         end
 
+        def document_for_entry(entry)
+          resolution = @resolutions[entry.id]
+          if resolution
+            document = resolution.document || resolution.model
+            return document unless document.nil?
+          end
+
+          @entries.each do |candidate|
+            next if candidate.id == entry.id
+            next unless Array(candidate.ancestors).include?(entry.id.to_s)
+
+            related = @resolutions[candidate.id]
+            next if related.nil?
+
+            document = related.document || related.model
+            return document unless document.nil?
+          end
+          nil
+        end
+
         def root_bibdata(model)
           return nil unless model.is_a?(Lutaml::Model::Serializable)
           return nil unless model.class.attributes.key?(:bibdata)
@@ -185,7 +254,7 @@ module Metanorma
           value.is_a?(Lutaml::Model::Serializable) ? value : nil
         end
 
-        def cross_document_href(node, signatures, document)
+        def cross_document_reference(node, signatures, document)
           candidates = signature_keys(node).flat_map do |key|
             signatures[key] || []
           end.uniq { |entry, _doc| entry.id }
@@ -194,12 +263,11 @@ module Metanorma
           end
           return nil if candidates.empty?
 
-          entry, = candidates.find do |candidate, _doc|
+          candidates.find do |candidate, _doc|
             root_entry?(candidate)
           end || candidates.find do |candidate, _doc|
             candidate.node_type.to_s == "document"
           end || candidates.first
-          entry.route
         end
 
         def root_entry?(entry)

@@ -478,7 +478,9 @@ module Metanorma
           return nil unless fmt_name
 
           label = coordinator.extract_plain_text(fmt_name).strip
-          label.empty? ? nil : label
+          return nil if label.empty?
+
+          label == "o" ? "•" : label
         end
 
         # Key (legend) block: title, definition list and paragraphs, as

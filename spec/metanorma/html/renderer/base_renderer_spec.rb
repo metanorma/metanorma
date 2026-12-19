@@ -291,6 +291,15 @@ RSpec.describe Metanorma::Html::BaseRenderer do
       expect(output).to include("first")
     end
 
+    it "renders the o bullet label as a typographic bullet", :aggregate_failures do
+      model = Metanorma::Document::Components::Lists::UnorderedList.from_xml(<<~XML)
+        <ul id="x2"><li><fmt-name><semx element="autonum">o</semx></fmt-name><p>item text</p></li></ul>
+      XML
+      output = renderer.render_unordered_list(model)
+      expect(output).to include('<span class="li-label">•</span>')
+      expect(output).not_to include('<span class="li-label">o</span>')
+    end
+
     it "leaves lists without fmt-name to default browser markers", :aggregate_failures do
       model = Metanorma::Document::Components::Lists::UnorderedList.from_xml(<<~XML)
         <ul><li><p>plain</p></li></ul>

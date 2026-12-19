@@ -31,7 +31,23 @@ const props = defineProps<{
   currentPath?: string
 }>()
 
-const crumbs = computed(() => props.items ?? [])
+function breadcrumbKey(crumb: BreadcrumbItem): string {
+  return (crumb.title ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+const crumbs = computed<BreadcrumbItem[]>(() => {
+  const out: BreadcrumbItem[] = []
+  for (const crumb of props.items ?? []) {
+    const previous = out[out.length - 1]
+    const key = breadcrumbKey(crumb)
+    if (previous && key && breadcrumbKey(previous) === key) {
+      if (crumb.route) out[out.length - 1] = crumb
+      continue
+    }
+    out.push(crumb)
+  }
+  return out
+})
 const currentNormalized = computed(() => normalizeHrefPath(props.currentPath ?? ''))
 
 function isLast(index: number): boolean {
