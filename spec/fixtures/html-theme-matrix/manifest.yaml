@@ -622,7 +622,7 @@ limits:
   parity claim.
 - UN plenary and GB alternative cover selection remain pending owner contracts.
 baseline_sha256:
-  bipm: b8ecfb481908516aee9de1bcf93be23c111a154b3f14c2a814b1400ec46500f6
+  bipm: d9f192472fdd2c3a7b043d16f9bffc8119add88180b617945ee5ebef94def6a2
   iec: 6e3c956e2ded7cd408c881b1c5b283a87f622c8a64f7aa397949092cc802b96a
   ietf: a61232b069ab039f390cc0f4d3c084b32b68cbb6bdf2d252db6eef40359659ae
   iho: 3b6244f37c17d47902c2ada2bac0a42e472c0a0a068aaf9444f2364fc569e1e3
