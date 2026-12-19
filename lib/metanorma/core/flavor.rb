@@ -84,14 +84,14 @@ module Metanorma
       # bibdata is the discriminator. Same reading as metanorma-taste's
       # renderer gate: first author contributor carrying a non-empty
       # organization abbreviation. A document without bibdata (probe
-      # fixtures, internal probes) matches on the class check alone;
-      # a bibdata that names no author abbreviation cannot claim the
-      # taste either — the base flavor serves such documents.
+      # fixtures, internal probes) cannot be attributed to a taste — the
+      # base flavor serves it; a bibdata that names no author
+      # abbreviation cannot claim the taste either.
       def publisher_matches?(document)
-        return true unless document.respond_to?(:bibdata)
+        return false unless document.respond_to?(:bibdata)
 
         contributors = document.bibdata&.contributor
-        return true unless contributors
+        return false unless contributors
 
         contributors.each do |c|
           roles = c.respond_to?(:role) ? Array(c.role) : []
