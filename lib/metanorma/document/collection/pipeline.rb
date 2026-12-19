@@ -1103,11 +1103,12 @@ module Metanorma
           return {} unless raw.is_a?(Hash)
 
           options = {}
-          if raw.key?("skip_aggregate_content") ||
-              raw.key?(:skip_aggregate_content)
-            value = raw.key?("skip_aggregate_content") ?
-              raw["skip_aggregate_content"] : raw[:skip_aggregate_content]
-            options[:skip_aggregate_content] = value == true
+          if raw.key?("skip_aggregate_content")
+            options[:skip_aggregate_content] =
+              raw["skip_aggregate_content"] == true
+          elsif raw.key?(:skip_aggregate_content)
+            options[:skip_aggregate_content] =
+              raw[:skip_aggregate_content] == true
           end
           options
         end

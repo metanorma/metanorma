@@ -92,7 +92,7 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
                         layout: atlas_layout, site: atlas_site,
                         payloads: { "lantern-atlas" => document_root },
                         payload_roots: { "lantern-atlas" => fixture_dir },
-                        payload_documents: nil, **options)
+                        payload_documents: nil)
     site_model_class.build(
       graph: graph,
       view: view,
@@ -101,7 +101,6 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       payloads: payloads,
       payload_roots: payload_roots,
       payload_documents: payload_documents || {},
-      **options,
     )
   end
 
@@ -270,11 +269,13 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
     end
 
     it "skips aggregate entry content when skip_aggregate_content is set" do
-      aggregate_graph = atlas_graph(nodes: [
-        payload_node("pub", "Atlas guide", "lantern-atlas"),
-        payload_node("overview", "Overview", "lantern-atlas#overview"),
-        payload_node("details", "Details", "lantern-atlas#details"),
-      ])
+      aggregate_graph = atlas_graph(
+        nodes: [
+          payload_node("pub", "Atlas guide", "lantern-atlas"),
+          payload_node("overview", "Overview", "lantern-atlas#overview"),
+          payload_node("details", "Details", "lantern-atlas#details"),
+        ],
+      )
       view = atlas_view(ids: %w[pub overview details])
 
       full = build_atlas_model(
@@ -283,9 +284,12 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       )
       expect(full.entry("pub").content.html).to include("Atlas instructions")
 
-      hub = build_atlas_model(
+      hub = site_model_class.build(
         graph: aggregate_graph, view: view,
+        layout: atlas_layout,
         site: atlas_site(start_route: nil),
+        payloads: { "lantern-atlas" => document_root },
+        payload_roots: { "lantern-atlas" => fixture_dir },
         skip_aggregate_content: true
       )
       expect(hub).to be_valid
