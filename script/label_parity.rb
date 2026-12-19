@@ -144,20 +144,27 @@ module LabelParity
   def classify(entry, label)
     return "unlabeled" if label.nil?
 
-    numbers = [label.sequence_value, label.value, label.reference]
+    numbers = [label.sequence_value, label.value, label_reference(label)]
       .map { |v| squash(v.to_s) }
     numbers.include?(entry[:number]) ? "match" : "differ"
   end
 
   def text_match?(entry, label)
-    [label.reference, label.value].map { |v| squash(v) }
+    [label_reference(label), label.value].map { |v| squash(v) }
       .include?(entry[:text])
   end
 
   def sample(outcome, entry, label)
-    got = label ? "#{label.sequence_value.inspect} (#{label.reference.inspect})" : "-"
+    got = label ? "#{label.sequence_value.inspect} (#{label_reference(label).inspect})" : "-"
     "#{outcome} #{entry[:id]} #{entry[:element].class.name.split('::').last}: " \
       "isodoc=#{entry[:number].inspect} (#{entry[:text].inspect}) kaleidl=#{got}"
+  end
+
+  # kaleidl 0.1.22 replaced the native hash-profile Label's +reference+
+  # with the Runtime API Label's +global_value+. Both satisfy the
+  # gemspec's ~> 0.1.
+  def label_reference(label)
+    Kaleidl.const_defined?(:Runtime, false) ? label.global_value : label.reference
   end
 
   def run(flavor, profile, xml_path, samples: 12)
