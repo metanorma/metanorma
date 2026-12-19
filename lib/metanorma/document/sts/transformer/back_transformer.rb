@@ -73,9 +73,7 @@ module Metanorma
 
           # SectionTransformer#content_of yields the annex body in
           # document order; each item appends onto the app via its own
-          # setter, preserving the order. The App model carries no
-          # def-list or disp-formula mapping — an annex carrying one
-          # raises here instead of silently losing the block.
+          # setter, preserving the order.
           def dispatch_annex_content(annex, app)
             section_transformer.content_of(annex).each do |item|
               case item
@@ -89,18 +87,10 @@ module Metanorma
               when ::Sts::NisoSts::DispQuote then app.disp_quote item
               when ::Sts::NisoSts::Section, ::Sts::NisoSts::TermSection then app.sec item
               when ::Sts::NisoSts::ReferenceList then app.ref_list item
-              when ::Sts::NisoSts::DefList
-                raise_unsupported("def-list", item)
-              when ::Sts::NisoSts::DisplayFormula
-                raise_unsupported("disp-formula", item)
+              when ::Sts::NisoSts::DefList then app.def_list item
+              when ::Sts::NisoSts::DisplayFormula then app.disp_formula item
               end
             end
-          end
-
-          def raise_unsupported(element, _item)
-            raise ArgumentError,
-                  "Sts::NisoSts::App has no #{element} mapping: cannot " \
-                  "place annex content in the <app> element"
           end
 
           def build_bibliography(source)
