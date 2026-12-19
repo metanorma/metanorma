@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "moxml"
 require "spec_helper"
 
 RSpec.describe Metanorma::Html::SourceHighlighter do
@@ -61,7 +62,11 @@ RSpec.describe Metanorma::Html::SourceHighlighter do
     source = %(<a title="x > y" href="#">t</a>)
     html = described_class.highlight(source, lang: "xml")
     expect(decoded(html)).to eq(source)
-    expect(html.scan("sl-entity-name-tag").length).to eq(2)
+    doc = Moxml.new.parse_html("<pre>#{html}</pre>")
+    tag_texts = doc.root.xpath(".//span").select do |span|
+      span["class"].to_s.split.include?("sl-entity-name-tag")
+    end.map(&:text)
+    expect(tag_texts).to eq(["<a", ">", "</a>"])
   end
 
   it "escapes ampersands in text and values" do
