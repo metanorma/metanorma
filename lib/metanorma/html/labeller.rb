@@ -34,6 +34,12 @@ module Metanorma
         Object.const_get(name, false)
       end
 
+      # kaleidl 0.1.22 replaced the native-backed hash-profile API
+      # (Kaleidl.load_profile → instance Hash, Kaleidl::Engine) with the
+      # pure-Ruby LADL runtime (Kaleidl.load_profile → Kaleidl::Profile,
+      # Kaleidl::Runtime::Engine). Both satisfy the gemspec's `~> 0.1`.
+      RUNTIME_ENGINE = Kaleidl.const_defined?(:Runtime, false)
+
       SECTIONS_CONTAINER_NAMES = [
         "Metanorma::Standoc::Document::Sections::Sections",
       ].freeze
@@ -172,17 +178,11 @@ module Metanorma
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
         profile = Kaleidl.load_profile(profile_path)
-        scope_jis_lists(profile["instances"])
-        contexts = Array(profile["instances"]).select do |instance|
-          instance["type"] == "LabelContext"
-        end
-        @context_names = contexts.map { |instance| instance["name"] }
-        @preface_contexts = preface_contexts(contexts)
+        profile, @context_names, @preface_contexts = prepare_profile(profile)
         @preface_element = {}.compare_by_identity
         @unnamed = 0
         content = project(root, depth: 0, annex: false)
-        @labels_by_id = Kaleidl::Engine.new(profile, labels).label(content)
-          .labels_by_element_id
+        @labels_by_id = label_document(profile, content, labels)
         # Clause 0 itself prints its title alone.
         @labels_by_id.delete(@zero_id)
       end
@@ -238,7 +238,8 @@ module Metanorma
 
       # The global cross-reference label for a model element, or nil.
       def global_for(element)
-        label_for(element)&.reference
+        label = label_for(element) or return nil
+        RUNTIME_ENGINE ? label.global_value : label.reference
       end
 
       private
@@ -282,6 +283,114 @@ module Metanorma
           instances << labeller.merge("name" => "Term#{labeller['name']}", "properties" => properties)
           style["properties"]["labellers"] << "id:#{properties['id']}"
         end
+      end
+
+      # The Runtime API (kaleidl 0.1.22+) branches of the profile
+      # preparation and the engine call.
+      def prepare_profile(profile)
+        return prepare_runtime_profile(profile) if RUNTIME_ENGINE
+
+        scope_jis_lists(profile["instances"])
+        contexts = Array(profile["instances"]).select do |instance|
+          instance["type"] == "LabelContext"
+        end
+        [profile, contexts.map { |instance| instance["name"] },
+         preface_contexts(contexts)]
+      end
+
+      def prepare_runtime_profile(profile)
+        profile = scope_jis_runtime(profile)
+        [profile, profile.context_names, runtime_preface_contexts(profile)]
+      end
+
+      def label_document(profile, content, labels)
+        if RUNTIME_ENGINE
+          Kaleidl::Runtime::Engine.new(profile, labels: labels)
+            .label(content_elements(content)).labels_by_element_id
+        else
+          Kaleidl::Engine.new(profile, labels).label(content)
+            .labels_by_element_id
+        end
+      end
+
+      # The Runtime engine walks typed Kaleidl::ContentElement nodes; the
+      # projection builds the hash tree the native engine's API took.
+      def content_elements(node)
+        Kaleidl::ContentElement.new(
+          id: node["id"], type: node["type"],
+          label_context: node["context"], number: node["number"],
+          children: node["children"].map { |child| content_elements(child) }
+        )
+      end
+
+      # Profile contexts that scope one kind of preface section, from the
+      # Runtime API's typed profile: a LabelContext whose `name` attribute
+      # is that section's element name ("executivesummary").
+      def runtime_preface_contexts(profile)
+        reserved = CONTEXT_FOR.keys + %w[annex_clause]
+        profile.context_names.each_with_object({}) do |instance, out|
+          name = profile.context(instance).name.to_s
+          out[name] = instance unless name.empty? || reserved.include?(name)
+        end
+      end
+
+      # scope_jis_lists over the Runtime API's typed profile: the same
+      # transforms, rebuilt as a new Kaleidl::Profile since the loaded
+      # Profile's instance tables are read-only.
+      def scope_jis_runtime(profile)
+        style = profile.style
+        return profile unless style.name.to_s.match?(/\AJis\b/i)
+
+        labellers = named_models(profile.labeller_names) { |n| profile.labeller(n) }
+        contexts = named_models(profile.context_names) { |n| profile.context(n) }
+        scope_jis_runtime_terms(style, contexts, labellers)
+        unless labellers.key?("SubclauseListLabeller")
+          list = labellers["ListLabeller"]
+          if list
+            labellers["SubclauseListLabeller"] = clone_labeller(
+              list, id: "subclause_list_labeller", context: "SubclauseContext"
+            )
+            style.labellers << "id:subclause_list_labeller"
+          end
+        end
+        Kaleidl::Profile.new(
+          style: style, labellers: labellers, contexts: contexts,
+          templates: named_models(profile.template_names) { |n| profile.template(n) },
+          sequences: named_models(profile.sequence_names) { |n| profile.sequence(n) }
+        )
+      end
+
+      def scope_jis_runtime_terms(style, contexts, labellers)
+        subclause = contexts["SubclauseContext"] or return
+        @term_context = "JisTermContext"
+        contexts[@term_context] = Kaleidl::LabelContext.new(
+          name: "term", parent: subclause.parent, element: subclause.element,
+          labellers: subclause.labellers, definition: subclause.definition
+        )
+        style.contexts << @term_context
+        labellers.select do |_name, labeller|
+          labeller.context == "SubclauseContext" && labeller.type != "list"
+        end.each do |name, labeller|
+          clone = clone_labeller(labeller, id: "term_#{labeller.id}",
+                                           context: @term_context)
+          labellers["Term#{name}"] = clone
+          style.labellers << "id:#{clone.id}"
+        end
+      end
+
+      def clone_labeller(labeller, id:, context:)
+        Kaleidl::Labeller.new(
+          id: id, sequence: labeller.sequence, context: context,
+          type: labeller.type, parent: labeller.parent,
+          hierarchical_separator: labeller.hierarchical_separator,
+          parent_separator: labeller.parent_separator,
+          template: labeller.template, global_template: labeller.global_template,
+          definition: labeller.definition
+        )
+      end
+
+      def named_models(names)
+        names.to_h { |name| [name, yield(name)] }
       end
 
       # Projects one model element and its numbered descendants onto the
