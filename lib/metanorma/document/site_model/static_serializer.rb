@@ -262,7 +262,51 @@ module Metanorma
             color: var(--site-shell-muted);
             font-size: 0.82rem;
           }
+          .site-nav-panel {
+            align-self: start;
+            position: sticky;
+            top: 5.25rem;
+          }
+          .site-nav-panel > summary {
+            display: none;
+          }
+          .site-nav-panel > .site-nav {
+            position: static;
+            display: block;
+            max-height: calc(100vh - 6.5rem);
+            overflow: auto;
+          }
           @media (max-width: 900px) {
+            .site-nav-panel {
+              position: static;
+              top: auto;
+            }
+            .site-nav-panel > summary {
+              display: flex;
+              align-items: center;
+              gap: 0.5rem;
+              padding: 0.75rem 0.9rem;
+              background: var(--site-shell-surface);
+              border: 1px solid var(--site-shell-border);
+              border-radius: var(--site-shell-radius);
+              color: var(--site-shell-heading);
+              cursor: pointer;
+              font-weight: 650;
+              list-style: none;
+            }
+            .site-nav-panel > summary::-webkit-details-marker { display: none; }
+            .site-nav-panel > summary::before {
+              content: "\\25B8";
+              color: var(--site-shell-accent);
+            }
+            .site-nav-panel[open] > summary::before { content: "\\25BE"; }
+            .site-nav-panel:not([open]) > .site-nav {
+              display: none;
+            }
+            .site-nav-panel[open] > .site-nav {
+              margin-top: 0.65rem;
+            }
+
             .site-layout {
               grid-template-columns: minmax(0, 1fr);
               gap: 1rem;
@@ -610,6 +654,11 @@ module Metanorma
             "  </main>",
             "</div>",
             render_footer(meta),
+            "    <script>(function(){try{if(window.matchMedia&&" \
+            "window.matchMedia('(max-width: 900px)').matches){" \
+            "document.querySelectorAll('details.site-nav-panel').forEach(" \
+            "function(el){el.removeAttribute('open');});}}catch(e){}})();" \
+            "</script>",
             "</body>",
             "</html>",
           )
@@ -786,8 +835,8 @@ module Metanorma
 
         def header_name(meta)
           brand = @model.site_profile&.brand
-          label = brand&.home_label.to_s
-          label = meta.site_name.to_s if label.empty?
+          label = meta.site_name.to_s
+          label = brand&.home_label.to_s if label.empty?
           label = meta.title.to_s if label.empty?
           label
         end
@@ -812,11 +861,15 @@ module Metanorma
 
           trees.map do |tree|
             label = tree.title.to_s.empty? ? "Primary" : tree.title
+            summary = profile_label(:contents, "Contents")
             lines = [
-              "<nav class=\"site-nav\" data-nav-id=\"#{esc(tree.id)}\" " \
+              "<details class=\"site-nav-panel\" open>",
+              "  <summary class=\"site-nav-summary\">#{esc(summary)}</summary>",
+              "  <nav class=\"site-nav\" data-nav-id=\"#{esc(tree.id)}\" " \
               "aria-label=\"#{esc(label)}\">",
               navigation_list(tree.entries, route.path),
-              "</nav>",
+              "  </nav>",
+              "</details>",
             ]
             lines.join("\n")
           end.join("\n")
