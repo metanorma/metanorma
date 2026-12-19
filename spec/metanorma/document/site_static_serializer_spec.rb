@@ -131,11 +131,15 @@ RSpec.describe Metanorma::Document::SiteModel::StaticSerializer do
                            ))
       current = result.file("clause/clause-2.html").content
       expect(current).to include(
-        '<a href="/docs/clause/clause-2.html" aria-current="page">Terms</a>',
+        '<a class="nav-link" href="/docs/clause/clause-2.html" ' \
+        'aria-current="page">',
+      )
+      expect(current).to include(
+        '<span class="nav-link-text">Terms</span>',
       )
       expect(current).not_to include(
-        '<a href="/docs/clause/clause-1.html" ' \
-        'aria-current="page">Purpose</a>',
+        '<a class="nav-link" href="/docs/clause/clause-1.html" ' \
+        'aria-current="page">',
       )
     end
 
@@ -357,6 +361,148 @@ RSpec.describe Metanorma::Document::SiteModel::StaticSerializer do
           .to eq(written.file("sitemap.xml").content)
         expect(File.file?(File.join(dir, "assets/site.css"))).to be(true)
       end
+    end
+  end
+
+  describe "rich table of contents" do
+    let(:nav_model) do
+      nodes = [
+        collection_node("part-docs", "part", "PDF Association Documents"),
+        collection_node(
+          "doc-an-1", "document", "Application Note 001",
+          variant: collection_variant(edition: "1", locale: "en"),
+          metadata: {
+            "docidentifier" => "PDFa AN 001:2018 (1.0.0)",
+            "doctype" => "application-note",
+            "status" => "published",
+            "edition" => "1",
+            "revdate" => "2018-09-17",
+          }
+        ),
+        collection_node(
+          "doc-bpg-1", "document", "Best Practice Guide 001",
+          variant: collection_variant(edition: "1.1", locale: "en"),
+          metadata: {
+            "docidentifier" => "PDFa BPG 001:2023 (1.1.0)",
+            "doctype" => "best-practice-guide",
+            "status" => "published",
+            "edition" => "1.1",
+            "revdate" => "2023-07-06",
+          }
+        ),
+        collection_node(
+          "doc-spec-1", "document", "PDF Reference",
+          variant: collection_variant(edition: "1.0", locale: "en"),
+          metadata: {
+            "docidentifier" => "PDF-REF",
+            "doctype" => "specification",
+            "status" => "draft",
+            "edition" => "1.0",
+          }
+        ),
+        collection_node(
+          "sec-1", "section", "Scope",
+          variant: collection_variant(edition: "1.0", locale: "en")
+        ),
+      ]
+      relations = [
+        collection_relation("contains", "part-docs", "doc-an-1", order: 1),
+        collection_relation("contains", "part-docs", "doc-bpg-1", order: 2),
+        collection_relation("contains", "part-docs", "doc-spec-1", order: 3),
+        collection_relation("contains", "doc-spec-1", "sec-1", order: 1),
+      ]
+      view = collection::View.new(
+        name: "pages",
+        query: collection::NodeQuery.new(
+          ids: %w[part-docs doc-an-1 doc-bpg-1 doc-spec-1 sec-1],
+        ),
+      )
+      build_site_model(
+        graph: collection::Graph.new(nodes: nodes, relations: relations),
+        view: view,
+        layout: site_layout,
+        site: site_settings(start_route: "part/part-docs.html",
+                            redirects: []),
+      )
+    end
+
+    let(:nav_result) { described_class.new(nav_model).emit }
+
+    def page_for(entry_id)
+      route = nav_model.routes.find do |item|
+        item.entry_ids.include?(entry_id)
+      end
+      nav_result.file(route.file_path).content
+    end
+
+    # rubocop:disable-next RSpec/ExampleLength
+    it "renders counts, filter, group headings and document metadata" do
+      page = page_for("part-docs")
+      aggregate_failures do
+        expect(page).to include('class="site-toc"')
+        expect(page).to include("data-toc-filter")
+        expect(page).to include('aria-label="Filter contents"')
+        expect(page).to include("data-toc-count")
+        expect(page).to include("5 pages")
+        expect(page).to include('data-toc-search="')
+        expect(page).to include(
+          '<li class="nav-group-label" data-doctype="application-note">',
+        )
+        expect(page).to include("Application Notes")
+        expect(page).to include("Best Practice Guides")
+        expect(page).to include("Specifications")
+        expect(page).to include(
+          'data-kind="document" data-doctype="application-note"',
+        )
+        expect(page).to include(
+          '<span class="nav-badge" aria-hidden="true">AN</span>',
+        )
+        expect(page).to include(
+          '<span class="nav-meta-code">AN 001:2018</span>',
+        )
+        expect(page).to include(
+          '<span class="nav-meta-version">v1.0.0</span>',
+        )
+        expect(page).to include(
+          '<span class="nav-status" data-status="published">Published</span>',
+        )
+        expect(page).to include(
+          '<span class="nav-status" data-status="draft">Draft</span>',
+        )
+        expect(page).to include(
+          '<span class="nav-meta-code">PDF-REF</span>',
+        )
+        expect(page).to include("data-toc-filter")
+        expect(page).to include("[data-toc-filter]")
+      end
+    end
+
+    it "collapses nested branches unless they are on the active trail" do
+      part_page = page_for("part-docs")
+      expect(part_page.scan('<details class="nav-branch" open>').length)
+        .to eq(1)
+      expect(part_page).to include('<details class="nav-branch">')
+
+      section_page = page_for("sec-1")
+      expect(section_page.scan('<details class="nav-branch" open>').length)
+        .to eq(2)
+      expect(section_page).to include(
+        '<a class="nav-link" href="/docs/section/sec-1.html" ' \
+        'aria-current="page">',
+      )
+      expect(section_page).to include('class="nav-item is-active-trail')
+    end
+
+    it "keeps the rich navigation in the SPA bundle" do
+      bundle = Metanorma::Document::SiteModel::SpaSerializer
+        .new(nav_model).emit.bundle
+      entry = bundle.navigation.first.entries.first
+      expect(entry.title).to eq("PDF Association Documents")
+      document = entry.children.first
+      expect(document.doctype).to eq("application-note")
+      expect(document.identifier).to eq("PDFa AN 001:2018 (1.0.0)")
+      expect(document.status).to eq("published")
+      expect(document.date).to eq("2018-09-17")
     end
   end
 

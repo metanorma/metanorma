@@ -147,6 +147,87 @@ RSpec.describe Metanorma::Document::SiteModel do
       )
     end
 
+    # rubocop:disable-next RSpec/ExampleLength
+    it "enriches navigation entries with document metadata" do
+      nodes = [
+        collection_node("pub", "publication", "Demo Publication"),
+        collection_node(
+          "doc-1", "document", "Application Note 001",
+          variant: collection_variant(edition: "1", locale: "en"),
+          metadata: {
+            "docidentifier" => "PDFa AN 001:2018 (1.0.0)",
+            "doctype" => "application-note",
+            "status" => "published",
+            "edition" => "1",
+            "revdate" => "2018-09-17",
+            "description" => "Usage of Black Point Compensation",
+          }
+        ),
+        collection_node(
+          "sec-1", "section", "Scope",
+          variant: collection_variant(edition: "1", locale: "en")
+        ),
+      ]
+      relations = [
+        collection_relation("contains", "pub", "doc-1", order: 1,
+                                                        role: "body"),
+        collection_relation("contains", "doc-1", "sec-1", order: 1,
+                                                          role: "body"),
+      ]
+      view = collection::View.new(
+        name: "pages",
+        query: collection::NodeQuery.new(ids: %w[pub doc-1 sec-1]),
+      )
+      built = build_site_model(
+        graph: collection::Graph.new(nodes: nodes, relations: relations),
+        view: view,
+        layout: site_layout,
+        site: site_settings(start_route: "document/doc-1.html"),
+      )
+      doc = built.navigation.first.entries.first.children.first
+      expect(doc.title).to eq("Application Note 001")
+      expect(doc.doctype).to eq("application-note")
+      expect(doc.identifier).to eq("PDFa AN 001:2018 (1.0.0)")
+      expect(doc.status).to eq("published")
+      expect(doc.edition).to eq("1")
+      expect(doc.date).to eq("2018-09-17")
+      expect(doc.description).to eq("Usage of Black Point Compensation")
+      section = doc.children.first
+      expect(section.title).to eq("Scope")
+      expect(section.numbering.to_s).not_to be_empty
+    end
+
+    it "keeps unrelated documents in one navigation tree" do
+      nodes = [
+        collection_node("part-docs", "part", "Documents"),
+        collection_node(
+          "doc-a", "document", "Doc A",
+          variant: collection_variant(edition: "1", locale: "en"),
+        ),
+        collection_node(
+          "doc-b", "document", "Doc B",
+          variant: collection_variant(edition: "2", locale: "en"),
+        ),
+      ]
+      relations = [
+        collection_relation("contains", "part-docs", "doc-a", order: 1),
+        collection_relation("contains", "part-docs", "doc-b", order: 2),
+      ]
+      view = collection::View.new(
+        name: "pages",
+        query: collection::NodeQuery.new(ids: %w[part-docs doc-a doc-b]),
+      )
+      built = build_site_model(
+        graph: collection::Graph.new(nodes: nodes, relations: relations),
+        view: view,
+        layout: site_layout,
+        site: site_settings(start_route: nil, redirects: []),
+      )
+      expect(built.navigation.length).to eq(1)
+      children = built.navigation.first.entries.first.children
+      expect(children.map(&:title)).to eq(["Doc A", "Doc B"])
+    end
+
     it "derives variant indexes from entry variant scopes" do
       expect(model.variants.map(&:name)).to eq(%w[edition locale])
       edition = model.variants.find { |index| index.name == "edition" }
@@ -509,7 +590,7 @@ RSpec.describe Metanorma::Document::SiteModel do
       indexed = built(site: site_settings(start_route: "index.html"))
       expect(indexed).to be_valid
       expect(indexed.error_codes).not_to include(
-        "unresolved_start_route", "unresolved_profile_start_route",
+        "unresolved_start_route", "unresolved_profile_start_route"
       )
       expect(indexed.metadata.start_route)
         .to eq("/docs/clause/clause-1.html")

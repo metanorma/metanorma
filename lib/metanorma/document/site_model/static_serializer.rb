@@ -14,6 +14,127 @@ module Metanorma
         SITEMAP_PATH = "sitemap.xml"
         ROBOTS_PATH = "robots.txt"
         INDEX_PATH = "index.html"
+        DOCUMENT_TYPES = {
+          "application-note" => {
+            short: "AN", label: "Application Note",
+            plural: "Application Notes"
+          },
+          "best-practice-guide" => {
+            short: "BPG", label: "Best Practice Guide",
+            plural: "Best Practice Guides"
+          },
+          "technical-note" => {
+            short: "TN", label: "Technical Note",
+            plural: "Technical Notes"
+          },
+          "specification" => {
+            short: "SPEC", label: "Specification",
+            plural: "Specifications"
+          },
+          "international-standard" => {
+            short: "IS", label: "International Standard",
+            plural: "International Standards"
+          },
+          "technical-report" => {
+            short: "TR", label: "Technical Report",
+            plural: "Technical Reports"
+          },
+        }.freeze
+
+        NAV_SCRIPT = <<~'JS'
+          (function(){
+            function normalize(value){
+              return String(value||'').toLowerCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+            }
+            function ownRow(item){
+              var row=item.querySelector(':scope > .nav-row');
+              if(row) return row;
+              return item.querySelector(':scope > details.nav-branch > .nav-summary');
+            }
+            function setupFilter(input){
+              var root=input.closest('.site-toc');
+              if(!root) return;
+              var tree=root.querySelector('.site-nav');
+              if(!tree) return;
+              var items=Array.prototype.slice.call(tree.querySelectorAll('.nav-item'));
+              var labels=Array.prototype.slice.call(tree.querySelectorAll('.nav-group-label'));
+              var counter=root.querySelector('[data-toc-count]');
+              var empty=root.querySelector('[data-toc-empty]');
+              var total=counter?counter.textContent:'';
+              var originalOpen=new Map();
+              tree.querySelectorAll('details.nav-branch').forEach(function(details){
+                originalOpen.set(details,details.hasAttribute('open'));
+              });
+              function apply(){
+                var q=normalize(input.value).trim();
+                var visible=new Set();
+                items.forEach(function(item){
+                  if(!q) return;
+                  var row=ownRow(item);
+                  var text=normalize(item.getAttribute('data-toc-search')||
+                    (row?row.textContent:''));
+                  if(text.indexOf(q)===-1) return;
+                  var node=item;
+                  while(node){
+                    visible.add(node);
+                    var parent=node.parentElement;
+                    node=parent?parent.closest('.nav-item'):null;
+                  }
+                  item.querySelectorAll('.nav-item').forEach(function(child){
+                    visible.add(child);
+                  });
+                });
+                items.forEach(function(item){
+                  var show=!q||visible.has(item);
+                  item.hidden=!show;
+                  var details=item.querySelector(':scope > details.nav-branch');
+                  if(details){
+                    if(q) details.open=show;
+                    else details.open=originalOpen.get(details)!==false;
+                  }
+                });
+                labels.forEach(function(label){
+                  if(!q){label.hidden=false;return;}
+                  var show=false;
+                  var sibling=label.nextElementSibling;
+                  while(sibling&&!sibling.classList.contains('nav-group-label')){
+                    if(sibling.classList.contains('nav-item')&&!sibling.hidden){
+                      show=true;break;
+                    }
+                    sibling=sibling.nextElementSibling;
+                  }
+                  label.hidden=!show;
+                });
+                if(counter){
+                  if(q){
+                    var matches=0;
+                    items.forEach(function(item){
+                      if(item.hidden) return;
+                      var row=ownRow(item);
+                      if(row&&row.querySelector('a.nav-link')) matches+=1;
+                    });
+                    counter.textContent=matches+(matches===1?' match':' matches');
+                  }else{
+                    counter.textContent=total;
+                  }
+                }
+                if(empty){
+                  empty.hidden=!(q&&items.every(function(item){
+                    return item.hidden;
+                  }));
+                }
+              }
+              input.addEventListener('input',apply);
+              input.addEventListener('search',apply);
+            }
+            document.querySelectorAll('[data-toc-filter]').forEach(setupFilter);
+            var current=document.querySelector('.site-nav a[aria-current="page"]');
+            if(current&&typeof current.scrollIntoView==='function'){
+              try{current.scrollIntoView({block:'nearest'});}catch(e){}
+            }
+          })();
+        JS
 
         STYLESHEET = <<~CSS
           :root {
@@ -100,44 +221,275 @@ module Metanorma
             align-items: start;
             padding: 2rem 1.25rem 3.5rem;
           }
-          .site-nav {
-            position: sticky;
-            top: 5.25rem;
-            max-height: calc(100vh - 6.5rem);
-            overflow: auto;
-            padding: 0.75rem;
+          .site-toc {
             background: var(--site-shell-surface);
             border: 1px solid var(--site-shell-border);
             border-radius: var(--site-shell-radius);
             box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-            font-size: 0.875rem;
+            overflow: hidden;
           }
-          .site-nav > ul { margin: 0; padding: 0; }
-          .site-nav ul {
+          .site-toc-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.85rem 0.9rem 0.55rem;
+          }
+          .site-toc-eyebrow {
+            margin: 0;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--site-shell-muted);
+          }
+          .site-toc-count {
+            padding: 0.1rem 0.45rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: 999px;
+            background: var(--site-shell-surface-alt);
+            color: var(--site-shell-muted);
+            font-size: 0.66rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+          }
+          .site-toc-filter { position: relative; padding: 0 0.75rem 0.65rem; }
+          .site-toc-filter-icon {
+            position: absolute;
+            top: 1rem;
+            left: 1.15rem;
+            width: 14px;
+            height: 14px;
+            margin-top: -7px;
+            fill: none;
+            stroke: var(--site-shell-muted);
+            stroke-width: 2;
+            stroke-linecap: round;
+            pointer-events: none;
+          }
+          .site-toc-input {
+            width: 100%;
+            height: 2rem;
+            padding: 0 0.65rem 0 2rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: 8px;
+            background: var(--site-shell-surface);
+            color: var(--site-shell-text);
+            font: inherit;
+            font-size: 0.78rem;
+          }
+          .site-toc-input::placeholder { color: var(--site-shell-muted); }
+          .site-toc-input:focus-visible {
+            outline: 2px solid var(--site-shell-accent);
+            outline-offset: 1px;
+          }
+          .site-toc-empty {
+            margin: 0;
+            padding: 0.5rem 0.85rem 1rem;
+            color: var(--site-shell-muted);
+            font-size: 0.8rem;
+          }
+          .site-nav {
+            max-height: calc(100vh - 14rem);
+            overflow: auto;
+            padding: 0.1rem 0.55rem 0.85rem 0.6rem;
+            font-size: 0.84rem;
+          }
+          .site-nav .nav-tree,
+          .site-nav .nav-children {
             list-style: none;
             margin: 0;
-            padding-left: 0.85rem;
+            padding: 0;
           }
-          .site-nav li { margin: 0.1rem 0; }
-          .site-nav > ul > li > ul { border-left: 1px solid var(--site-shell-border); }
-          .site-nav a {
-            display: block;
-            padding: 0.32rem 0.55rem;
-            border-radius: 7px;
+          .site-nav .nav-children {
+            margin: 0.05rem 0 0.15rem;
+            padding-left: 0.55rem;
+            border-left: 1px solid var(--site-shell-border);
+          }
+          .site-nav .nav-item { margin: 0; }
+          .site-nav .nav-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.15rem;
+            border-radius: 8px;
+            transition: background-color 0.12s ease;
+          }
+          .site-nav .nav-row:hover { background: var(--site-shell-surface-alt); }
+          .site-nav .nav-summary { cursor: pointer; list-style: none; }
+          .site-nav .nav-summary::-webkit-details-marker { display: none; }
+          .site-nav .nav-chevron {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 22px;
+            height: 24px;
+            margin-top: 0.1rem;
+            color: var(--site-shell-muted);
+          }
+          .site-nav .nav-chevron svg {
+            width: 13px;
+            height: 13px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: transform 0.16s ease;
+          }
+          .site-nav .nav-branch[open] > .nav-summary .nav-chevron svg {
+            transform: rotate(90deg);
+          }
+          .site-nav .nav-spacer {
+            display: inline-block;
+            flex: none;
+            width: 22px;
+          }
+          .site-nav .nav-link {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.4rem;
+            padding: 0.36rem 0.45rem;
+            border-radius: 8px;
             color: var(--site-shell-text);
-            line-height: 1.35;
+            line-height: 1.32;
             text-decoration: none;
             transition: background-color 0.12s ease, color 0.12s ease;
           }
-          .site-nav a:hover {
-            background: var(--site-shell-surface-alt);
-            color: var(--site-shell-accent);
+          .site-nav .nav-link-static { cursor: default; }
+          .site-nav .nav-link:hover { color: var(--site-shell-accent); }
+          .site-nav .nav-link:focus-visible {
+            outline: 2px solid var(--site-shell-accent);
+            outline-offset: 1px;
           }
-          .site-nav a[aria-current="page"] {
+          .site-nav .nav-badge {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2rem;
+            margin-top: 0.05rem;
+            padding: 0.1rem 0.28rem;
+            border-radius: 5px;
+            background: var(--site-shell-surface-alt);
+            color: var(--site-shell-muted);
+            font-family: var(--site-font-mono, "Source Code Pro", ui-monospace, monospace);
+            font-size: 0.58rem;
+            font-weight: 750;
+            letter-spacing: 0.04em;
+            line-height: 1.35;
+            white-space: nowrap;
+          }
+          .site-nav .nav-badge-num {
+            min-width: 2.05rem;
+            border: 1px solid var(--site-shell-border);
+            background: transparent;
+          }
+          .site-nav .nav-link-body {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.14rem;
+          }
+          .site-nav .nav-link-text {
+            font-size: 0.8rem;
+            line-height: 1.32;
+            overflow-wrap: anywhere;
+          }
+          .site-nav .nav-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.26rem;
+            color: var(--site-shell-muted);
+            font-size: 0.62rem;
+            line-height: 1.3;
+            font-variant-numeric: tabular-nums;
+          }
+          .site-nav .nav-meta-sep { opacity: 0.45; }
+          .site-nav .nav-status::before {
+            content: "";
+            display: inline-block;
+            width: 0.42rem;
+            height: 0.42rem;
+            margin-right: 0.22rem;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: 0.75;
+            vertical-align: 0.02em;
+          }
+          .site-nav .nav-count {
+            flex: none;
+            align-self: flex-start;
+            margin-top: 0.16rem;
+            padding: 0.05rem 0.35rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: 999px;
+            background: var(--site-shell-surface-alt);
+            color: var(--site-shell-muted);
+            font-size: 0.6rem;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+          }
+          .site-nav .nav-kind {
+            flex: none;
+            align-self: flex-start;
+            margin-top: 0.18rem;
+            color: var(--site-shell-muted);
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            opacity: 0.75;
+          }
+          .site-nav .nav-group-label {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin: 0.55rem 0.45rem 0.18rem;
+            padding-top: 0.45rem;
+            border-top: 1px dashed var(--site-shell-border);
+            color: var(--site-shell-muted);
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+          }
+          .site-nav .nav-children > .nav-group-label:first-child {
+            margin-top: 0.15rem;
+            padding-top: 0;
+            border-top: 0;
+          }
+          .site-nav .nav-group-count {
+            margin-left: auto;
+            font-size: 0.58rem;
+            font-weight: 650;
+            letter-spacing: 0;
+            opacity: 0.7;
+          }
+          .site-nav .nav-link[aria-current="page"] {
             background: var(--site-shell-accent-soft);
             color: var(--site-shell-accent);
             font-weight: 650;
           }
+          .site-nav .nav-link[aria-current="page"] .nav-link-text {
+            font-weight: 650;
+          }
+          .site-nav .is-active-trail > .nav-row > .nav-link .nav-link-text,
+          .site-nav .is-active-trail > .nav-branch > .nav-summary > .nav-row > .nav-link .nav-link-text {
+            color: var(--site-shell-accent);
+            font-weight: 600;
+          }
+          @media (prefers-color-scheme: dark) {
+            .site-nav .nav-badge {
+              background: rgba(255, 255, 255, 0.08);
+            }
+          }
+          .site-nav [hidden] { display: none !important; }
           main { min-width: 0; }
           .breadcrumb ol {
             display: flex;
@@ -266,15 +618,13 @@ module Metanorma
             align-self: start;
             position: sticky;
             top: 5.25rem;
+            min-width: 0;
           }
           .site-nav-panel > summary {
             display: none;
           }
-          .site-nav-panel > .site-nav {
-            position: static;
+          .site-nav-panel > .site-toc {
             display: block;
-            max-height: calc(100vh - 6.5rem);
-            overflow: auto;
           }
           @media (max-width: 900px) {
             .site-nav-panel {
@@ -300,10 +650,10 @@ module Metanorma
               color: var(--site-shell-accent);
             }
             .site-nav-panel[open] > summary::before { content: "\\25BE"; }
-            .site-nav-panel:not([open]) > .site-nav {
+            .site-nav-panel:not([open]) > .site-toc {
               display: none;
             }
-            .site-nav-panel[open] > .site-nav {
+            .site-nav-panel[open] > .site-toc {
               margin-top: 0.65rem;
             }
 
@@ -313,7 +663,6 @@ module Metanorma
               padding: 1rem 0.9rem 2.5rem;
             }
             .site-nav {
-              position: static;
               max-height: none;
             }
             .site-entry { padding: 1.35rem 1.15rem; }
@@ -659,6 +1008,7 @@ module Metanorma
             "document.querySelectorAll('details.site-nav-panel').forEach(" \
             "function(el){el.removeAttribute('open');});}}catch(e){}})();" \
             "</script>",
+            "    <script>#{NAV_SCRIPT}</script>",
             "</body>",
             "</html>",
           )
@@ -862,13 +1212,30 @@ module Metanorma
           trees.map do |tree|
             label = tree.title.to_s.empty? ? "Primary" : tree.title
             summary = profile_label(:contents, "Contents")
+            count = navigation_route_count(tree.entries)
+            count_label = "#{count} #{count == 1 ? 'page' : 'pages'}"
             lines = [
               "<details class=\"site-nav-panel\" open>",
               "  <summary class=\"site-nav-summary\">#{esc(summary)}</summary>",
-              "  <nav class=\"site-nav\" data-nav-id=\"#{esc(tree.id)}\" " \
+              "  <div class=\"site-toc\">",
+              "    <div class=\"site-toc-head\">",
+              "      <p class=\"site-toc-eyebrow\">#{esc(summary)}</p>",
+              "      <span class=\"site-toc-count\" data-toc-count>" \
+              "#{esc(count_label)}</span>",
+              "    </div>",
+              "    <div class=\"site-toc-filter\">",
+              "      #{navigation_filter_icon}",
+              "      <input class=\"site-toc-input\" type=\"search\" " \
+              "placeholder=\"Filter contents…\" " \
+              "aria-label=\"Filter contents\" data-toc-filter>",
+              "    </div>",
+              "    <nav class=\"site-nav\" data-nav-id=\"#{esc(tree.id)}\" " \
               "aria-label=\"#{esc(label)}\">",
-              navigation_list(tree.entries, route.path),
-              "  </nav>",
+              navigation_list(tree.entries, route.path, depth: 0),
+              "    </nav>",
+              "    <p class=\"site-toc-empty\" data-toc-empty hidden>" \
+              "No matching contents</p>",
+              "  </div>",
               "</details>",
             ]
             lines.join("\n")
@@ -890,28 +1257,266 @@ module Metanorma
           ungrouped.empty? ? [trees.first] : ungrouped
         end
 
-        def navigation_list(entries, current_route)
-          items = Array(entries).map do |entry|
-            link = navigation_link(entry, current_route)
-            children = Array(entry.children)
-            children_html = if children.empty?
-                              ""
-                            else
-                              "\n#{navigation_list(children, current_route)}"
-                            end
-            "<li>#{link}#{children_html}</li>"
-          end
-          "<ul>#{items.join}</ul>"
+        def navigation_filter_icon
+          "<svg class=\"site-toc-filter-icon\" viewBox=\"0 0 24 24\" " \
+            "aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/>" \
+            "<path d=\"M20 20l-3.2-3.2\"/></svg>"
         end
 
-        def navigation_link(entry, current_route)
-          label = esc(entry.label || entry.title)
-          route = entry.route.to_s
-          return "<span>#{label}</span>" if route.empty?
+        def navigation_list(entries, current_route, depth: 0)
+          items = navigation_child_groups(entries).flat_map do |group|
+            header = navigation_group_header(group)
+            rendered = group[:entries].map do |entry|
+              navigation_item(entry, current_route, depth)
+            end
+            header.empty? ? rendered : [header] + rendered
+          end
+          klass = depth.zero? ? "nav-tree" : "nav-children"
+          "<ul class=\"#{klass}\">#{items.join("\n")}</ul>"
+        end
 
-          current = route == current_route.to_s
+        def navigation_child_groups(entries)
+          children = Array(entries)
+          groupable = children.length > 1 && children.all? do |entry|
+            entry.kind.to_s == "document" &&
+              !entry.doctype.to_s.empty?
+          end
+          return [{ key: nil, label: nil, entries: children }] unless groupable
+
+          children.each_with_object([]) do |entry, groups|
+            key = entry.doctype.to_s.downcase
+            label = navigation_group_label(entry.doctype)
+            last = groups.last
+            if last && last[:key] == key
+              last[:entries] << entry
+            else
+              groups << { key: key, label: label, entries: [entry] }
+            end
+          end
+        end
+
+        def navigation_group_label(doctype)
+          info = DOCUMENT_TYPES[doctype.to_s.downcase]
+          return info[:plural] if info
+
+          words = doctype.to_s.tr("_-", " ").split
+          words.empty? ? "" : words.map(&:capitalize).join(" ")
+        end
+
+        def navigation_group_header(group)
+          return "" if group[:label].to_s.empty?
+
+          "<li class=\"nav-group-label\" " \
+            "data-doctype=\"#{esc(group[:key])}\">" \
+            "<span class=\"nav-group-name\">#{esc(group[:label])}</span>" \
+            "<span class=\"nav-group-count\">" \
+            "#{group[:entries].length}</span></li>"
+        end
+
+        def navigation_item(entry, current_route, depth)
+          children = Array(entry.children)
+          route = entry.route.to_s
+          current = !route.empty? && route == current_route.to_s
+          trail = !current && navigation_contains_route?(entry, current_route)
+          classes = ["nav-item"]
+          classes << "is-current" if current
+          classes << "is-active-trail" if trail
+          classes << "has-children" unless children.empty?
+          classes << "nav-item-part" if entry.kind.to_s == "part"
+          attrs = [
+            "class=\"#{classes.join(' ')}\"",
+            "data-depth=\"#{depth}\"",
+            "data-kind=\"#{esc(entry.kind)}\"",
+          ]
+          unless entry.doctype.to_s.empty?
+            attrs << "data-doctype=\"#{esc(entry.doctype)}\""
+          end
+          search = navigation_search_text(entry)
+          attrs << "data-toc-search=\"#{esc(search)}\"" unless search.empty?
+          link = navigation_link(entry, current)
+          body = if children.empty?
+                   "<div class=\"nav-row\">" \
+                     "<span class=\"nav-spacer\" aria-hidden=\"true\">" \
+                     "</span>#{link}</div>"
+                 else
+                   open = depth.zero? || trail || current
+                   open_attr = open ? " open" : ""
+                   "<details class=\"nav-branch\"#{open_attr}>" \
+                     "<summary class=\"nav-row nav-summary\">" \
+                     "#{navigation_chevron}#{link}</summary>" \
+                     "#{navigation_list(children, current_route, depth: depth + 1)}" \
+                     "</details>"
+                 end
+          "<li #{attrs.join(' ')}>#{body}</li>"
+        end
+
+        def navigation_chevron
+          "<span class=\"nav-chevron\" aria-hidden=\"true\">" \
+            "<svg viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/>" \
+            "</svg></span>"
+        end
+
+        def navigation_link(entry, current)
+          inner = navigation_link_inner(entry)
+          route = entry.route.to_s
+          if route.empty?
+            return "<span class=\"nav-link nav-link-static\">#{inner}</span>"
+          end
+
           attribute = current ? ' aria-current="page"' : ""
-          "<a href=\"#{esc(route)}\"#{attribute}>#{label}</a>"
+          "<a class=\"nav-link\" href=\"#{esc(route)}\"#{attribute}>" \
+            "#{inner}</a>"
+        end
+
+        def navigation_link_inner(entry)
+          label = esc(entry.label || entry.title)
+          badge = navigation_badge(entry)
+          badge_html = if badge.empty?
+                         ""
+                       else
+                         klass = if navigation_numeric_badge?(entry)
+                                   "nav-badge nav-badge-num"
+                                 else
+                                   "nav-badge"
+                                 end
+                         "<span class=\"#{klass}\" aria-hidden=\"true\">" \
+                           "#{esc(badge)}</span>"
+                       end
+          body = "<span class=\"nav-link-body\">" \
+                 "<span class=\"nav-link-text\">#{label}</span>" \
+                 "#{navigation_meta_html(entry)}</span>"
+          "#{badge_html}#{body}#{navigation_kind_html(entry)}" \
+            "#{navigation_count_html(entry)}"
+        end
+
+        def navigation_badge(entry)
+          doctype = entry.doctype.to_s.downcase
+          unless doctype.empty?
+            info = DOCUMENT_TYPES[doctype]
+            return info[:short] if info
+
+            words = doctype.tr("_-", " ").split
+            return words.map { |word| word[0] }.join.upcase[0, 4]
+          end
+          kind = entry.kind.to_s
+          if %w[section annex].include?(kind) &&
+              !entry.numbering.to_s.empty?
+            return entry.numbering.to_s
+          end
+          return "DOC" if kind == "document"
+
+          ""
+        end
+
+        def navigation_numeric_badge?(entry)
+          entry.doctype.to_s.empty? &&
+            %w[section annex].include?(entry.kind.to_s) &&
+            !entry.numbering.to_s.empty?
+        end
+
+        def navigation_kind_html(entry)
+          return "" unless entry.kind.to_s == "part"
+
+          "<span class=\"nav-kind\">" \
+            "#{esc(entry.kind.to_s.capitalize)}</span>"
+        end
+
+        def navigation_count_html(entry)
+          count = Array(entry.children).length
+          return "" if count.zero?
+
+          noun = entry.kind.to_s == "document" ? "sections" : "entries"
+          "<span class=\"nav-count\" title=\"#{count} #{noun}\" " \
+            "aria-hidden=\"true\">#{count}</span>"
+        end
+
+        def navigation_meta_html(entry)
+          parts = navigation_meta_parts(entry)
+          return "" if parts.empty?
+
+          rendered = parts.map do |part|
+            if part[:kind] == "status"
+              "<span class=\"nav-status\" " \
+                "data-status=\"#{esc(part[:value])}\">#{esc(part[:text])}" \
+                "</span>"
+            else
+              "<span class=\"nav-meta-#{part[:kind]}\">" \
+                "#{esc(part[:text])}</span>"
+            end
+          end
+          separator = '<span class="nav-meta-sep">·</span>'
+          "<span class=\"nav-meta\">#{rendered.join(separator)}</span>"
+        end
+
+        def navigation_meta_parts(entry)
+          code, version = navigation_identifier_parts(entry.identifier)
+          parts = []
+          if !code.empty?
+            parts << { kind: "code", value: code, text: code }
+          elsif !entry.date.to_s.empty?
+            year = entry.date.to_s[0, 4]
+            if !year.empty?
+              parts << { kind: "code", value: year, text: year }
+            end
+          end
+          if version.empty? && !entry.edition.to_s.empty?
+            version = entry.edition.to_s
+          end
+          unless version.empty?
+            version = "v#{version}" unless version.match?(/\Av/i)
+            parts << { kind: "version", value: version, text: version }
+          end
+          status = entry.status.to_s
+          unless status.empty?
+            label = status.tr("_-", " ").split.map(&:capitalize).join(" ")
+            parts << { kind: "status", value: status, text: label }
+          end
+          parts
+        end
+
+        def navigation_identifier_parts(identifier)
+          text = identifier.to_s.strip
+          return ["", ""] if text.empty?
+
+          version = ""
+          if (match = text.match(/\(([^()]+)\)\s*\z/))
+            version = match[1].to_s.strip
+            text = text[0...match.begin(0)].strip
+          end
+          text = text.sub(/\APDFa\s+/i, "").strip
+          [text, version]
+        end
+
+        def navigation_search_text(entry)
+          values = [
+            entry.label, entry.title, entry.identifier, entry.doctype,
+            entry.numbering, entry.date, entry.status, entry.edition,
+            entry.description
+          ]
+          values = values.map { |value| value.to_s.strip }.reject(&:empty?)
+          info = DOCUMENT_TYPES[entry.doctype.to_s.downcase]
+          if info
+            values << info[:label]
+            values << info[:plural]
+          end
+          values.uniq.join(" ")
+        end
+
+        def navigation_route_count(entries)
+          Array(entries).sum do |entry|
+            own = entry.route.to_s.empty? ? 0 : 1
+            own + navigation_route_count(entry.children)
+          end
+        end
+
+        def navigation_contains_route?(entry, route)
+          target = route.to_s
+          return false if target.empty?
+          return true if entry.route.to_s == target
+
+          Array(entry.children).any? do |child|
+            navigation_contains_route?(child, target)
+          end
         end
 
         def render_breadcrumb(primary, route)

@@ -327,4 +327,77 @@ describe('SiteApp runtime', () => {
     expect(app.find('.entry-content').text()).toContain('Recovered content.')
     expect(document.title).toBe('Details — Atlas Docs')
   })
+
+  it('renders rich contents metadata, groups and filtering', async () => {
+    const bundle = buildSiteBundle({
+      navigation: [
+        {
+          id: 'main',
+          title: 'Atlas Site',
+          entries: [
+            {
+              label: 'Atlas Guide',
+              title: 'Atlas Guide',
+              kind: 'part',
+              children: [
+                {
+                  label: 'Overview',
+                  title: 'Overview',
+                  route: '/docs/overview.html',
+                  kind: 'document',
+                  doctype: 'application-note',
+                  identifier: 'PDFa AN 001:2018 (1.0.0)',
+                  status: 'published',
+                  edition: '1',
+                  date: '2018-09-17',
+                  children: [],
+                },
+                {
+                  label: 'Details',
+                  title: 'Details',
+                  route: '/docs/details.html',
+                  kind: 'document',
+                  doctype: 'best-practice-guide',
+                  identifier: 'PDFa BPG 001:2023 (1.1.0)',
+                  status: 'published',
+                  edition: '1.1',
+                  date: '2023-07-06',
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const { wrapper: app } = await mountApp({ bundle })
+    const nav = app.find('#site-sidebar')
+
+    expect(nav.text()).toContain('Contents')
+    expect(nav.find('.sidebar-count').text()).toBe('2 pages')
+    expect(nav.find('.nav-group-label').exists()).toBe(true)
+    expect(nav.text()).toContain('Application Notes')
+    expect(nav.text()).toContain('Best Practice Guides')
+    expect(nav.text()).toContain('AN')
+    expect(nav.text()).toContain('AN 001:2018')
+    expect(nav.text()).toContain('v1.0.0')
+    expect(nav.text()).toContain('Published')
+    expect(nav.find('.nav-badge-num').exists()).toBe(false)
+
+    const filter = nav.find('input[data-nav-filter]')
+    await filter.setValue('bpg')
+    await settle()
+    expect(nav.text()).toContain('Details')
+    expect(nav.text()).toContain('1/2')
+    expect(nav.find('a[data-nav-route="/docs/overview.html"]').exists()).toBe(false)
+
+    await filter.setValue('no-such-document')
+    await settle()
+    expect(nav.text()).toContain('No contents match')
+
+    await filter.setValue('')
+    await settle()
+    expect(nav.find('a[data-nav-route="/docs/overview.html"]').exists()).toBe(true)
+    expect(nav.find('a[data-nav-route="/docs/details.html"]').exists()).toBe(true)
+  })
 })

@@ -46,6 +46,13 @@ export interface NavigationEntry {
   title?: string
   route?: string
   kind?: string
+  numbering?: string
+  description?: string
+  identifier?: string
+  doctype?: string
+  status?: string
+  edition?: string
+  date?: string
   children?: NavigationEntry[]
 }
 

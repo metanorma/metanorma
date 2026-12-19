@@ -1326,7 +1326,7 @@ module Metanorma
           trees = [navigation_tree(base_id, title, nil, @view_entries)]
           groups = @view_entries.group_by { |entry| entry.variant.to_s }
             .reject { |variant, _| variant.empty? }
-          if groups.length > 1
+          if groups.length > 1 && variant_groups_share_identity?(groups)
             groups.each do |variant, group_entries|
               trees << navigation_tree(
                 "#{base_id}-#{Collection::Graph.slug(variant)}",
@@ -1339,8 +1339,27 @@ module Metanorma
           trees
         end
 
+        # Variant navigation trees are only meaningful when the groups are
+        # alternative versions of the same nodes (for example translations).
+        # Columns of unrelated documents with per-document editions must stay
+        # in the single full navigation tree.
+        def variant_groups_share_identity?(groups)
+          seen = {}
+          groups.any? do |_variant, group_entries|
+            group_entries.any? do |entry|
+              identity = entry.canonical_identity.to_s
+              next false if identity.empty?
+              next true if seen[identity]
+
+              seen[identity] = true
+              false
+            end
+          end
+        end
+
         def navigation_tree(id, title, variant, entries)
           roots = {}
+          entries_by_id = entries.to_h { |entry| [entry.id.to_s, entry] }
           entries.each do |entry|
             crumbs = entry.breadcrumb
             if crumbs.empty?
@@ -1349,7 +1368,7 @@ module Metanorma
                 route: entry.route
               )]
             end
-            insert_navigation_crumbs(roots, crumbs)
+            insert_navigation_crumbs(roots, crumbs, entries_by_id)
           end
           SiteBundle::NavigationTree.new(
             id: id,
@@ -1359,7 +1378,7 @@ module Metanorma
           )
         end
 
-        def insert_navigation_crumbs(roots, crumbs)
+        def insert_navigation_crumbs(roots, crumbs, entries_by_id)
           children = roots
           crumbs.each do |crumb|
             node = (children[crumb.id] ||= {
@@ -1372,7 +1391,45 @@ module Metanorma
             node[:route] ||= crumb.route
             node[:title] ||= crumb.title
             node[:kind] ||= crumb.kind
+            enrich_navigation_node(node, entries_by_id[crumb.id.to_s])
             children = node[:children]
+          end
+        end
+
+        def enrich_navigation_node(node, entry)
+          return if entry.nil?
+
+          copy_navigation_value(node, :numbering, entry.numbering)
+          copy_navigation_value(node, :description, entry.description)
+          metadata = @collection_entry_by_node_id[entry.id.to_s]&.node&.metadata
+          return unless metadata.is_a?(Hash)
+
+          copy_navigation_metadata(node, :identifier,
+                                   %w[docidentifier docidentifierx])
+          copy_navigation_metadata(node, :doctype, %w[doctype])
+          copy_navigation_metadata(node, :status, %w[status])
+          copy_navigation_metadata(node, :edition, %w[edition])
+          copy_navigation_metadata(node, :date, %w[revdate])
+        end
+
+        def copy_navigation_value(node, key, value)
+          text = value.to_s
+          return if text.empty?
+
+          node[key] ||= text
+        end
+
+        def copy_navigation_metadata(node, key, metadata_keys)
+          return unless node[key].to_s.empty?
+
+          entry = @collection_entry_by_node_id[node[:id].to_s]
+          metadata_keys.each do |metadata_key|
+            value = entry&.node&.metadata_value(metadata_key)
+            text = value.to_s
+            next if text.empty?
+
+            node[key] = text
+            break
           end
         end
 
@@ -1382,6 +1439,13 @@ module Metanorma
             title: node[:title],
             route: node[:route],
             kind: node[:kind],
+            numbering: node[:numbering],
+            description: node[:description],
+            identifier: node[:identifier],
+            doctype: node[:doctype],
+            status: node[:status],
+            edition: node[:edition],
+            date: node[:date],
             children: node[:children].values.map do |child|
               navigation_entry(child)
             end,

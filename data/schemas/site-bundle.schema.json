@@ -253,6 +253,27 @@
         "kind": {
           "type": "string"
         },
+        "numbering": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "doctype": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
         "children": {
           "type": "array",
           "items": {
