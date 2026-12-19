@@ -92,7 +92,7 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
                         layout: atlas_layout, site: atlas_site,
                         payloads: { "lantern-atlas" => document_root },
                         payload_roots: { "lantern-atlas" => fixture_dir },
-                        payload_documents: nil)
+                        payload_documents: nil, **options)
     site_model_class.build(
       graph: graph,
       view: view,
@@ -101,6 +101,7 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       payloads: payloads,
       payload_roots: payload_roots,
       payload_documents: payload_documents || {},
+      **options,
     )
   end
 
@@ -266,6 +267,31 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       expect(page.scan('puts "atlas"').size).to eq(1)
       expect(grouped.view_entries.map { |entry| entry.content.html }.none?)
         .to be(false)
+    end
+
+    it "skips aggregate entry content when skip_aggregate_content is set" do
+      aggregate_graph = atlas_graph(nodes: [
+        payload_node("pub", "Atlas guide", "lantern-atlas"),
+        payload_node("overview", "Overview", "lantern-atlas#overview"),
+        payload_node("details", "Details", "lantern-atlas#details"),
+      ])
+      view = atlas_view(ids: %w[pub overview details])
+
+      full = build_atlas_model(
+        graph: aggregate_graph, view: view,
+        site: atlas_site(start_route: nil)
+      )
+      expect(full.entry("pub").content.html).to include("Atlas instructions")
+
+      hub = build_atlas_model(
+        graph: aggregate_graph, view: view,
+        site: atlas_site(start_route: nil),
+        skip_aggregate_content: true
+      )
+      expect(hub).to be_valid
+      expect(hub.entry("pub").content).to be_nil
+      expect(hub.entry("overview").content.html).to include("1 Overview")
+      expect(hub.entry("details").content.html).to include("2 Details")
     end
   end
 

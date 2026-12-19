@@ -1098,6 +1098,20 @@ module Metanorma
           diagnostics
         end
 
+        def output_builder_options(output_config)
+          raw = output_config.options
+          return {} unless raw.is_a?(Hash)
+
+          options = {}
+          if raw.key?("skip_aggregate_content") ||
+              raw.key?(:skip_aggregate_content)
+            value = raw.key?("skip_aggregate_content") ?
+              raw["skip_aggregate_content"] : raw[:skip_aggregate_content]
+            options[:skip_aggregate_content] = value == true
+          end
+          options
+        end
+
         def site_model_for(output_config, view, layout, profile, resolution)
           kind = output_config.kind.to_s
           link_routes = if kind == "pdf"
@@ -1106,8 +1120,10 @@ module Metanorma
                           link_routes_for(kind, layout, resolution)
                         end
           graph = effective_graph
+          builder_options = output_builder_options(output_config)
           key = [graph.object_id, view.name.to_s, layout.name.to_s,
-                 profile&.name.to_s, resolution&.checksum.to_s, link_routes]
+                 profile&.name.to_s, resolution&.checksum.to_s, link_routes,
+                 builder_options]
           options = {
             collection: @configuration.collection,
             edition: @configuration.edition,
@@ -1116,7 +1132,7 @@ module Metanorma
             site_profile: resolution&.site_profile,
             theme_profile: resolution&.theme_profile,
             profile_assets: resolution&.assets || [],
-          }.merge(@builder_options)
+          }.merge(@builder_options).merge(builder_options)
           @models_cache[key] ||= SiteModel.build(
             graph: graph,
             view: view,

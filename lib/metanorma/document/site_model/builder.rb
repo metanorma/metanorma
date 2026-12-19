@@ -40,6 +40,7 @@ module Metanorma
           @content_renderer_class = options[:content_renderer_class]
           @content_theme = options[:content_theme]
           @content_fallback = options[:content_fallback] == true
+          @skip_aggregate_content = options[:skip_aggregate_content] == true
           @link_routes = normalize_link_routes(options[:link_routes])
         end
 
@@ -556,7 +557,10 @@ module Metanorma
 
         def resolve_payloads(catalog)
           resolutions = {}
+          aggregates = aggregate_entry_ids
           @view_entries.each do |entry|
+            next if @skip_aggregate_content && aggregates[entry.id.to_s]
+
             collection_entry = @collection_entry_by_node_id[entry.id]
             node = collection_entry&.node
             resolution = catalog.resolve(node)
@@ -571,6 +575,15 @@ module Metanorma
             end
           end
           resolutions
+        end
+
+        # Entry ids that are ancestors of other entries in this view. When
+        # skip_aggregate_content is enabled, these aggregate pages act as
+        # navigation hubs and do not embed the full child content again.
+        def aggregate_entry_ids
+          @view_entries.each_with_object({}) do |entry, set|
+            Array(entry.ancestors).each { |ancestor| set[ancestor.to_s] = true }
+          end
         end
 
         def normalize_link_routes(link_routes)
