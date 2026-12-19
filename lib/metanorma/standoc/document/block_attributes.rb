@@ -172,6 +172,61 @@ module Metanorma
       end
     end
 
+    # Every block the grammar allows as prefatory material of a terms or
+    # definitions section: BlockAttributes plus the blocks ClauseSection
+    # declares itself.
+    module PrefatoryBlocks
+      BLOCK_MAPPINGS = {
+        "key" => :key,
+        "floating-title" => :floating_title,
+        "requirement" => :requirement,
+        "recommendation" => :recommendation,
+        "permission" => :permission,
+        "form" => :form,
+        "toc" => :toc_blocks,
+        "pagebreak" => :pagebreak,
+        "bookmark" => :bookmark,
+      }.freeze
+
+      def self.included(base)
+        base.class_eval do
+          include Metanorma::Standoc::Document::BlockAttributes
+
+          attribute :key,
+                    "Metanorma::Document::Components::AncillaryBlocks::KeyElement",
+                    collection: true
+          attribute :floating_title,
+                    "Metanorma::Standoc::Document::Sections::FloatingTitle",
+                    collection: true
+          attribute :requirement,
+                    Metanorma::Standoc::Document::Blocks::RequirementModel,
+                    collection: true
+          attribute :recommendation,
+                    Metanorma::Standoc::Document::Blocks::RecommendationModel,
+                    collection: true
+          attribute :permission,
+                    Metanorma::Standoc::Document::Blocks::PermissionModel,
+                    collection: true
+          attribute :form,
+                    Metanorma::Standoc::Document::Blocks::Form,
+                    collection: true
+          attribute :pagebreak,
+                    Metanorma::Document::Components::EmptyElements::PageBreakElement,
+                    collection: true
+          attribute :bookmark,
+                    Metanorma::Document::Components::IdElements::Bookmark,
+                    collection: true
+        end
+      end
+
+      def self.apply_mappings(mapping)
+        BlockXmlMapping.apply_block_mappings(mapping)
+        BLOCK_MAPPINGS.each do |element_name, attr_name|
+          mapping.map_element(element_name, to: attr_name)
+        end
+      end
+    end
+
     # Shared XML mapping helpers for section-level elements.
     # Extracts the common attribute/element mappings duplicated across
     # ClauseSection, AnnexSection, and their flavor-specific subclasses.
