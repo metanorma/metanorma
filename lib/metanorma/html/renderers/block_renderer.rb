@@ -710,7 +710,7 @@ module Metanorma
         def render_code_node(node, lang: nil)
           node.children.map do |child|
             if child.text?
-              XmlHighlighter.highlight(child.text, lang: lang)
+              SourceHighlighter.highlight(child.text, lang: lang)
             else
               render_code_element(child, lang: lang)
             end

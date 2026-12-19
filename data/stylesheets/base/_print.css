@@ -19,7 +19,7 @@
   .note-block, .example { border-left-color: #999; }
   .formula { background: none; border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; }
   .formula-number { color: #000; }
-  .sourcecode pre { background: #f5f5f5; color: #000; border-color: #ddd; max-width: none; }
+  figure.sourcecode pre { background: #f5f5f5; color: #000; border-color: #ddd; max-width: none; }
   table { max-width: none; }
   th { background: #f0f0f0; color: #000; }
   .prefatory-section { border-top-color: #ccc; }

@@ -581,25 +581,15 @@ module Metanorma
       def build_styles
         pipeline = AssetPipeline.new
         css = pipeline.compile_css(flavor_css: flavor_css_module)
-        parts = [theme.to_css_root, css]
-        sh_css = source_highlighter_css
-        parts << sh_css if sh_css
-        parts << theme.to_css_extras
+        parts = [theme.to_css_root, sourcecode_highlight_styles, css,
+                 theme.to_css_extras]
         custom_css_path = theme.theme_css_path
         parts << File.read(custom_css_path) if custom_css_path
         parts.join("\n")
       end
 
-      # The standoc presentation pipeline stores Rouge's generated CSS in
-      # <metanorma-extension><source-highlighter-css>. Its selectors use
-      # the legacy `sourcecode` element name; the new HTML renderer wraps
-      # listings in `.sourcecode pre`, so retarget the selectors there.
-      def source_highlighter_css
-        ext = safe_attr(@document, :metanorma_extension)
-        css = safe_attr(ext, :source_highlighter_css)
-        return if css.nil? || css.to_s.strip.empty?
-
-        css.to_s.gsub(/(?<![.\w-])sourcecode(?![-\w])/, ".sourcecode pre")
+      def sourcecode_highlight_styles
+        SourceHighlighter.css(scope: "figure.sourcecode pre")
       end
 
       # --- Dispatch ---
