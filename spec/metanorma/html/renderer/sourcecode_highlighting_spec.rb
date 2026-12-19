@@ -29,7 +29,7 @@ RSpec.describe "HTML renderer sourcecode Semalume highlighting" do
     classes = pre.xpath(".//span").map { |s| s["class"].to_s }
     expect(classes).to include("sl-entity-name-builtin")
     expect(classes.any? { |c| c.start_with?("sl-string") }).to be true
-    expect(classes.select { |c| c.match?(/\A(nb|s2|k)\z/) }).to be_empty
+    expect(classes.grep(/\A(nb|s2|k)\z/)).to be_empty
   end
 
   it "preserves source line breaks" do

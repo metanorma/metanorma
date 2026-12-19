@@ -27,7 +27,7 @@ module Metanorma
       end
 
       def theme_name(theme = nil)
-        name = theme || ENV["SEMALUME_THEME"]
+        name = theme || ENV.fetch("SEMALUME_THEME", nil)
         name.nil? || name.to_s.empty? ? THEME_FILE : name
       end
 
@@ -64,8 +64,9 @@ module Metanorma
 
       def semantic_spans(language_id, text, theme)
         payload = catalog.runtime(language_id).present_json(
-          text, theme_json: theme_json(theme),
-          vocabulary_json: catalog.vocabulary_json
+          text,
+          theme_json: theme_json(theme),
+          vocabulary_json: catalog.vocabulary_json,
         )
         JSON.parse(payload).fetch("spans", [])
       end
