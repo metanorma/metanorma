@@ -350,6 +350,47 @@ describe('SiteApp runtime', () => {
     expect(links[0]?.attributes('href')).toBe('#installation-steps')
   })
 
+  it('offers a collapsible in-document TOC for narrow layouts', async () => {
+    const { wrapper: app } = await mountApp()
+
+    const inline = app.find('.on-this-page-inline')
+    expect(inline.exists()).toBe(true)
+    expect(inline.element.tagName).toBe('DETAILS')
+    expect(inline.find('.otp-inline-summary').text()).toContain('On this page')
+    expect(inline.find('.otp-inline-count').text()).toBe('2')
+    expect(inline.findAll('.otp-link').map((link) => link.text()))
+      .toEqual(['1.1 Scope', '1.1.1 More'])
+
+    const details = inline.element as HTMLDetailsElement
+    details.open = true
+    await inline.find('.otp-link').trigger('click')
+    await settle()
+
+    expect(details.open).toBe(false)
+    expect(window.location.hash).toBe('#scope')
+    expect(app.find('.on-this-page .otp-link').attributes('href')).toBe('#scope')
+  })
+
+  it('uses profile labels to separate collection and document navigation', async () => {
+    const bundle = buildSiteBundle({
+      site_profile: {
+        labels: {
+          documents: 'Documents',
+          on_this_page: 'Contents of this page',
+        },
+      },
+    })
+    const { wrapper: app } = await mountApp({ bundle })
+
+    expect(app.find('#site-sidebar .sidebar-eyebrow').text()).toBe('Documents')
+    expect(app.find('#site-sidebar .sidebar-filter-input').attributes('placeholder'))
+      .toBe('Filter documents…')
+    expect(app.find('.on-this-page').attributes('aria-label'))
+      .toBe('Contents of this page')
+    expect(app.find('.on-this-page-inline .otp-inline-summary').text())
+      .toContain('Contents of this page')
+  })
+
   it('shows structured diagnostics for incompatible bundles', async () => {
     const { site } = await mountApp({
       bundle: buildSiteBundle({ contract_version: '2.0' }),

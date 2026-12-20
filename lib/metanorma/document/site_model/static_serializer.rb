@@ -135,6 +135,93 @@ module Metanorma
             if(current&&typeof current.scrollIntoView==='function'){
               try{current.scrollIntoView({block:'nearest'});}catch(e){}
             }
+            function setupOnThisPage(){
+              var links=Array.prototype.slice.call(document.querySelectorAll(
+                '.on-this-page .otp-link, .on-this-page-inline .otp-link'));
+              if(!links.length) return;
+              var header=document.querySelector('.site-header');
+              var entries=[];
+              links.forEach(function(link){
+                var href=link.getAttribute('href')||'';
+                if(href.charAt(0)!=='#') return;
+                var id=href.slice(1);
+                try{id=decodeURIComponent(id);}catch(e){}
+                var target=document.getElementById(id);
+                if(!target) return;
+                entries.push({
+                  link:link,
+                  item:link.closest('.otp-item'),
+                  target:target,
+                  id:id
+                });
+              });
+              if(!entries.length) return;
+              var rootStyle=getComputedStyle(document.documentElement);
+              var scrollPadding=parseFloat(rootStyle.scrollPaddingTop);
+              var scrollMargin=parseFloat(
+                getComputedStyle(entries[0].target).scrollMarginTop);
+              function update(){
+                var fallback=(header?header.getBoundingClientRect().height:64)+28;
+                var offset=fallback;
+                if(isFinite(scrollPadding)&&isFinite(scrollMargin)){
+                  offset=Math.max(fallback,scrollPadding+scrollMargin+12);
+                }
+                var activeId=null;
+                entries.forEach(function(entry){
+                  if(entry.target.getBoundingClientRect().top<=offset){
+                    activeId=entry.id;
+                  }
+                });
+                if(activeId===null&&window.scrollY<=4){
+                  activeId=entries[0].id;
+                }
+                entries.forEach(function(entry){
+                  var on=entry.id===activeId;
+                  if(entry.item){
+                    entry.item.classList.toggle('is-active',on);
+                  }
+                  if(on){
+                    entry.link.setAttribute('aria-current','location');
+                  }else{
+                    entry.link.removeAttribute('aria-current');
+                  }
+                });
+              }
+              links.forEach(function(link){
+                link.addEventListener('click',function(event){
+                  var href=link.getAttribute('href')||'';
+                  if(href.charAt(0)!=='#') return;
+                  var id=href.slice(1);
+                  try{id=decodeURIComponent(id);}catch(e){}
+                  var target=document.getElementById(id);
+                  if(!target) return;
+                  event.preventDefault();
+                  var details=link.closest('details');
+                  if(details) details.open=false;
+                  var reduce=window.matchMedia&&
+                    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                  target.scrollIntoView({
+                    behavior:reduce?'auto':'smooth',
+                    block:'start'
+                  });
+                  if(window.history&&window.history.pushState){
+                    window.history.pushState(null,'','#'+encodeURIComponent(id));
+                  }
+                  update();
+                });
+              });
+              var raf=0;
+              window.addEventListener('scroll',function(){
+                if(raf) return;
+                raf=window.requestAnimationFrame(function(){
+                  raf=0;
+                  update();
+                });
+              },{passive:true});
+              window.addEventListener('hashchange',update);
+              update();
+            }
+            setupOnThisPage();
           })();
         JS
 
@@ -327,6 +414,123 @@ module Metanorma
             gap: 2rem;
             align-items: start;
             padding: 2rem 1.25rem 3.5rem;
+          }
+          .site-layout.has-toc {
+            max-width: 84rem;
+            grid-template-columns:
+              minmax(13rem, 18rem) minmax(0, 1fr) minmax(11rem, 14rem);
+            gap: 1.75rem;
+          }
+          .on-this-page {
+            display: none;
+            position: sticky;
+            top: 5.25rem;
+            align-self: start;
+            max-height: calc(100vh - 6.5rem);
+            overflow-y: auto;
+            min-width: 0;
+          }
+          .on-this-page-inner {
+            border-left: 1px solid var(--site-shell-border);
+            padding-left: 1rem;
+          }
+          .otp-title {
+            margin: 0 0 0.65rem;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            color: var(--site-shell-muted);
+          }
+          .otp-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+          }
+          .otp-link {
+            display: block;
+            padding: 0.25rem 0.35rem 0.25rem 0.55rem;
+            border-left: 2px solid transparent;
+            margin-left: -1.1rem;
+            font-size: 0.78rem;
+            line-height: 1.4;
+            color: var(--site-shell-muted);
+            text-decoration: none;
+            border-radius: 0 5px 5px 0;
+          }
+          .otp-link:hover { color: var(--site-shell-text); }
+          .otp-link:focus-visible {
+            outline: 2px solid var(--site-shell-accent);
+            outline-offset: 1px;
+          }
+          .otp-level-3 .otp-link {
+            padding-left: 1.25rem;
+            font-size: 0.75rem;
+          }
+          .otp-item.is-active .otp-link {
+            color: var(--site-shell-accent);
+            border-left-color: var(--site-shell-accent);
+            font-weight: 600;
+          }
+          .on-this-page-inline {
+            margin: 0 0 1.25rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: var(--site-shell-radius);
+            background: var(--site-shell-surface);
+          }
+          .otp-inline-summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.65rem 0.85rem;
+            cursor: pointer;
+            list-style: none;
+            color: var(--site-shell-heading);
+          }
+          .otp-inline-summary::-webkit-details-marker { display: none; }
+          .otp-inline-summary::after {
+            content: "\\25B8";
+            flex: none;
+            color: var(--site-shell-accent);
+            font-size: 0.85rem;
+            transition: transform 0.15s ease;
+          }
+          .on-this-page-inline[open] .otp-inline-summary::after {
+            transform: rotate(90deg);
+          }
+          .otp-inline-summary .otp-title { margin: 0; }
+          .otp-inline-count {
+            margin-left: auto;
+            padding: 0.05rem 0.4rem;
+            border-radius: 999px;
+            background: var(--site-shell-surface-alt);
+            color: var(--site-shell-muted);
+            font-size: 0.65rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+          }
+          .on-this-page-inline .otp-list {
+            padding: 0.5rem 0.85rem 0.75rem;
+            border-top: 1px solid var(--site-shell-border);
+          }
+          .on-this-page-inline .otp-link {
+            margin-left: 0;
+            padding-left: 0.6rem;
+          }
+          @media (min-width: 1200px) {
+            .on-this-page { display: block; }
+            .on-this-page-inline { display: none; }
+          }
+          @media (max-width: 1199px) {
+            .site-layout.has-toc {
+              max-width: var(--site-shell-max);
+              grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+              gap: 2rem;
+            }
           }
           .site-toc {
             background: var(--site-shell-surface);
@@ -764,7 +968,8 @@ module Metanorma
               margin-top: 0.65rem;
             }
 
-            .site-layout {
+            .site-layout,
+            .site-layout.has-toc {
               grid-template-columns: minmax(0, 1fr);
               gap: 1rem;
               padding: 1rem 0.9rem 2.5rem;
@@ -1131,15 +1336,21 @@ module Metanorma
             "#{esc(profile_label(:skip_to_content, 'Skip to main content'))}" \
             "</a>",
             render_header(meta),
-            "<div class=\"site-layout\">",
+          ]
+          headings = route_headings(entries)
+          layout_class = headings.empty? ? "site-layout" : "site-layout has-toc"
+          lines.push(
+            "<div class=\"#{layout_class}\">",
             render_navigation(route),
             "  <main id=\"main-content\" tabindex=\"-1\">",
+            render_inline_on_this_page(headings),
             render_breadcrumb(primary, route),
-          ]
+          )
           lines << render_entries(entries)
           lines << prev_next(route)
           lines.push(
             "  </main>",
+            render_on_this_page(headings),
             "</div>",
             render_footer(meta),
             render_search_overlay(meta),
@@ -1433,7 +1644,8 @@ module Metanorma
 
           trees.map do |tree|
             label = tree.title.to_s.empty? ? "Primary" : tree.title
-            summary = profile_label(:contents, "Contents")
+            summary = collection_label
+            filter_label = "Filter #{summary.downcase}"
             count = navigation_route_count(tree.entries)
             count_label = "#{count} #{count == 1 ? 'page' : 'pages'}"
             lines = [
@@ -1448,20 +1660,26 @@ module Metanorma
               "    <div class=\"site-toc-filter\">",
               "      #{navigation_filter_icon}",
               "      <input class=\"site-toc-input\" type=\"search\" " \
-              "placeholder=\"Filter contents…\" " \
-              "aria-label=\"Filter contents\" data-toc-filter>",
+              "placeholder=\"#{esc(filter_label)}…\" " \
+              "aria-label=\"#{esc(filter_label)}\" data-toc-filter>",
               "    </div>",
               "    <nav class=\"site-nav\" data-nav-id=\"#{esc(tree.id)}\" " \
               "aria-label=\"#{esc(label)}\">",
               navigation_list(tree.entries, route.path, depth: 0),
               "    </nav>",
               "    <p class=\"site-toc-empty\" data-toc-empty hidden>" \
-              "No matching contents</p>",
+              "No matching #{esc(summary.downcase)}</p>",
               "  </div>",
               "</details>",
             ]
             lines.join("\n")
           end.join("\n")
+        end
+
+        def collection_label
+          value = profile_label(:documents, "")
+          value = profile_label(:contents, "") if value.empty?
+          value.empty? ? "Contents" : value
         end
 
         def navigation_trees_for(route)
@@ -1780,6 +1998,56 @@ module Metanorma
           entries.each_with_index.map do |entry, index|
             render_entry(entry, index)
           end.join("\n")
+        end
+
+        def route_headings(entries)
+          entries.flat_map do |entry|
+            Array(entry.content&.headings)
+          end
+        end
+
+        def render_on_this_page(headings)
+          return "" if headings.empty?
+
+          title = profile_label(:on_this_page, "On this page")
+          [
+            "<aside class=\"on-this-page\" aria-label=\"#{esc(title)}\">",
+            "  <div class=\"on-this-page-inner\">",
+            "    <p class=\"otp-title\">#{esc(title)}</p>",
+            on_this_page_list(headings, 4),
+            "  </div>",
+            "</aside>",
+          ].join("\n")
+        end
+
+        def render_inline_on_this_page(headings)
+          return "" if headings.empty?
+
+          title = profile_label(:on_this_page, "On this page")
+          [
+            "    <details class=\"on-this-page-inline\">",
+            "      <summary class=\"otp-inline-summary\">",
+            "        <span class=\"otp-title\">#{esc(title)}</span>",
+            "        <span class=\"otp-inline-count\">#{headings.length}</span>",
+            "      </summary>",
+            on_this_page_list(headings, 6),
+            "    </details>",
+          ].join("\n")
+        end
+
+        def on_this_page_list(headings, indent)
+          pad = " " * indent
+          items = headings.map do |heading|
+            level = heading.level.to_i == 3 ? 3 : 2
+            "#{pad}  <li class=\"otp-item otp-level-#{level}\">" \
+              "<a class=\"otp-link\" href=\"##{esc(heading.id)}\">" \
+              "#{esc(heading.text)}</a></li>"
+          end
+          [
+            "#{pad}<ul class=\"otp-list\" role=\"list\">",
+            *items,
+            "#{pad}</ul>",
+          ].join("\n")
         end
 
         def render_entry(entry, index)
