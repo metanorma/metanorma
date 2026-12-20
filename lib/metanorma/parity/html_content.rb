@@ -3,9 +3,9 @@
 require "tmpdir"
 require "uri"
 require "nokogiri"
-require "metanorma"
-require "metanorma-standoc"
-require "metanorma/core/isodoc"
+require_relative "../../metanorma"
+require_relative "../../metanorma-standoc"
+require_relative "../core/isodoc"
 
 module Metanorma
   module Parity

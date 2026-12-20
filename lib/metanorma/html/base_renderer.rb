@@ -2,7 +2,8 @@
 
 require "liquid"
 require "cgi"
-require "metanorma/html/template_resolver"
+require_relative "../../isodoc-i18n"
+require_relative "template_resolver"
 
 module Metanorma
   module Html
@@ -212,7 +213,6 @@ module Metanorma
       # bands) and the LADL labeller's {key} tokens. Absent an i18nyaml,
       # the shared English/German vocabulary applies.
       def build_i18n(i18nyaml, script)
-        require "isodoc-i18n"
         IsoDoc::I18n.new(language, script || "Latn",
                          i18nyaml: i18nyaml)
       rescue LoadError, StandardError => e

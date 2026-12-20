@@ -175,7 +175,7 @@ module IsoDoc
 
     def load_scss_paths(filename)
       require "sassc-embedded"
-      require "isodoc/sassc_importer"
+      require_relative "sassc_importer"
       [__dir__, File.dirname(filename)]
     end
 

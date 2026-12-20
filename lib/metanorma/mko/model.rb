@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "metanorma/mko"
-require "metanorma/document"
-require "metanorma-core"
+require_relative "../mko"
+require_relative "../document"
+require_relative "../../metanorma-core"
 require "nokogiri"
 
 module Metanorma

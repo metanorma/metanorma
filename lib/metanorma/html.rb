@@ -8,7 +8,7 @@ module Metanorma
     # mid-load re-require would otherwise hand the taste gem a
     # Metanorma::Html that does not exist yet.
     require "liquid"
-    require "metanorma-core"
+    require_relative "../metanorma-core"
 
     unless defined?(TEMPLATES_ROOT)
       TEMPLATES_ROOT = File.join(__dir__, "html", "templates")

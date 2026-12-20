@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "cgi"
-require "metanorma/document/site/url_safety"
+require_relative "../document/site/url_safety"
 
 module Metanorma
   module Html

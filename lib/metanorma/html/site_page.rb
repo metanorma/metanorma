@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "metanorma/document/plain_text"
+require_relative "../document/plain_text"
 
 module Metanorma
   module Html

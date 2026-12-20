@@ -76,7 +76,7 @@ id_strategy: nil)
               end
 
               begin
-                require "metanorma/standoc"
+                require_relative "../../standoc"
               rescue LoadError
                 nil
               end

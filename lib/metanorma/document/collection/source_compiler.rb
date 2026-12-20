@@ -191,7 +191,7 @@ module Metanorma
 
         def compile_source(node, source_root, relative, document_flavor,
                            out_dir, _xml_path)
-          require "metanorma" # soft-require: LoadError-guarded optional integration
+          require_relative "../../../metanorma" # soft-require: LoadError-guarded optional integration
           begin
             require "metanorma/taste" # soft-require: LoadError-guarded optional integration
           rescue LoadError

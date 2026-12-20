@@ -2,8 +2,8 @@
 
 require "digest"
 require "json"
-require "metanorma/document"
-require "metanorma/document/sts/transformer/source_order"
+require_relative "../../document"
+require_relative "../sts/transformer/source_order"
 
 module Metanorma
   module Document

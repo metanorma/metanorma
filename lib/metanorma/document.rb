@@ -66,5 +66,5 @@ module Metanorma
   autoload :Html, "metanorma/html"
 end
 
-require "metanorma/mirror"
+require_relative "mirror"
 Metanorma::Document::MirrorSeed.register

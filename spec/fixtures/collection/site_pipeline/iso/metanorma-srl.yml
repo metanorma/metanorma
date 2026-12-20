@@ -1,8 +1,0 @@
----
-metanorma:
-  source:
-    files:
-      - collection-resources.yml
-  collection:
-    organization: "ISO/TC 184/SC 4/WG 12"
-    name: "ISO 10303 STEP Resources Library"

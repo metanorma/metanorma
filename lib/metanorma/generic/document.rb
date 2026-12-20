@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "metanorma/document"
-require "metanorma/standoc/document"
+require_relative "../document"
+require_relative "../standoc/document"
 module Metanorma
   module Generic
   end
@@ -22,7 +22,7 @@ module Metanorma
 end
 
 # OCP adoption: ONE registration in the metanorma-core flavor table
-require "metanorma-core"
+require_relative "../../metanorma-core"
 
 Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
   name: :generic,

@@ -1,1 +1,1 @@
-require "metanorma/mko"
+require_relative "metanorma/mko"

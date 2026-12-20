@@ -3,7 +3,7 @@
 require "optparse"
 require "json"
 require "fileutils"
-require "metanorma-core"
+require_relative "../../metanorma-core"
 
 module Metanorma
   module Document
@@ -264,7 +264,7 @@ module Metanorma
       def self.check_model_parse(options)
         result = { "check" => "model_parse", "status" => "pass" }
         begin
-          require "metanorma/html"
+          require_relative "../html"
           flavor = options.flavor&.to_sym
           renderer = Metanorma::Html::StandardRenderer.new(flavor: flavor)
           renderer.parse(File.read(options.xml_path))
@@ -552,7 +552,7 @@ module Metanorma
       def self.canonical_flavor(flavor)
         return flavor unless flavor
 
-        require "metanorma-core"
+        require_relative "../../metanorma-core"
         begin
           # Taste entries live in metanorma-taste; without it the table
           # has no taste rows and taste2flavor cannot resolve.

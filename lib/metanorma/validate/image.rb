@@ -1,7 +1,7 @@
 require "svg_conform"
 require "png_conform"
 require "yaml"
-require "metanorma/standoc/conform_profiles"
+require_relative "../standoc/conform_profiles"
 
 module Metanorma
   module Standoc

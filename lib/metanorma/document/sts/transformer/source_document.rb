@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "metanorma/document"
+require_relative "../../../document"
 
 module Metanorma
   module Document

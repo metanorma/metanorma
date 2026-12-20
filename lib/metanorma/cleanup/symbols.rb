@@ -1,4 +1,4 @@
-require "metanorma/converter/utils"
+require_relative "../converter/utils"
 
 module Metanorma
   module Standoc

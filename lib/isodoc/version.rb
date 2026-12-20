@@ -1,4 +1,4 @@
-require "metanorma/version"
+require_relative "../metanorma/version"
 
 module IsoDoc
   # isodoc ships inside the consolidated metanorma gem: one gem, one
