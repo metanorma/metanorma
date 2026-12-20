@@ -1,4 +1,4 @@
-require "isodoc"
+require_relative "../../isodoc"
 
 module IsoDoc
   module Standoc

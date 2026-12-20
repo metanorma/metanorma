@@ -1,4 +1,4 @@
-require "metanorma-utils"
+require_relative "../../metanorma-utils"
 
 module IsoDoc
   module Function

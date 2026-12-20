@@ -1,0 +1,240 @@
+// Static site contract consumed by the reference SPA runtime.
+//
+// These interfaces mirror the serialized `Metanorma::Document::SiteBundle`
+// models (key_value JSON) and the route data chunks emitted by `site-spa`.
+// The wire contract is language-neutral; keep this file as the TypeScript
+// view of that contract.
+
+export interface SiteMetadata {
+  title?: string
+  description?: string
+  site_name?: string
+  language?: string
+  direction?: string
+  base_url?: string
+  start_route?: string
+  keywords?: string[]
+}
+
+export interface BundleRoute {
+  path: string
+  title?: string
+  kind?: string
+  entry_id?: string
+  variant?: string
+  locale?: string
+  edition?: string
+  data_chunk?: string
+  canonical?: boolean
+  aliases?: string[]
+}
+
+export interface BundleViewEntry {
+  id: string
+  route?: string
+  title?: string
+  node_type?: string
+  variant?: string
+  locale?: string
+  edition?: string
+  parent_id?: string
+  ancestors?: string[]
+}
+
+export interface NavigationEntry {
+  label?: string
+  title?: string
+  route?: string
+  kind?: string
+  numbering?: string
+  description?: string
+  identifier?: string
+  doctype?: string
+  status?: string
+  edition?: string
+  date?: string
+  children?: NavigationEntry[]
+}
+
+export interface NavigationTree {
+  id?: string
+  title?: string
+  variant?: string
+  entries?: NavigationEntry[]
+}
+
+export interface VariantValue {
+  value: string
+  label?: string
+  route?: string
+  default?: boolean
+  prerelease?: boolean
+}
+
+export interface VariantIndex {
+  name: string
+  label?: string
+  values?: VariantValue[]
+}
+
+export interface SearchDocument {
+  id: string
+  route?: string
+  title?: string
+  kind?: string
+  variant?: string
+  headings?: string[]
+  excerpt?: string
+  facets?: Record<string, string[]>
+}
+
+export interface SearchIndex {
+  documents?: SearchDocument[]
+  facets?: Record<string, string[]>
+}
+
+export interface ThemeProfileRef {
+  kind?: string
+  name?: string
+  version?: string
+  checksum?: string
+}
+
+export interface AssetRef {
+  path: string
+  kind?: string
+  media_type?: string
+  checksum?: string
+  size?: number
+  immutable?: boolean
+  preload?: boolean
+}
+
+export interface BundleRedirect {
+  from: string
+  to: string
+  status?: number
+  reason?: string
+}
+
+export interface SiteBundle {
+  schema_version?: string
+  contract_version?: string
+  metadata?: SiteMetadata
+  routes?: BundleRoute[]
+  view_entries?: BundleViewEntry[]
+  navigation?: NavigationTree[]
+  variants?: VariantIndex[]
+  search?: SearchIndex
+  theme?: ThemeProfileRef
+  profiles?: ThemeProfileRef[]
+  assets?: AssetRef[]
+  redirects?: BundleRedirect[]
+}
+
+export interface BreadcrumbItem {
+  id?: string
+  kind?: string
+  title?: string
+  route?: string
+}
+
+export interface EntryLink {
+  type?: string
+  target?: string
+  title?: string
+  route?: string
+}
+
+export interface EntryContent {
+  media_type?: string
+  html?: string
+  text?: string
+  source_ref?: string
+}
+
+export interface ChunkAlternate {
+  hreflang?: string
+  path?: string
+  href?: string
+}
+
+export interface ChunkRoute {
+  path?: string
+  file_path?: string
+  layout_path?: string
+  key?: string
+  title?: string
+  kind?: string
+  entry_ids?: string[]
+  primary_entry_id?: string
+  variant?: string
+  locale?: string
+  edition?: string
+  canonical?: boolean
+  canonical_url?: string
+  aliases?: string[]
+  alternates?: ChunkAlternate[]
+  data_chunk?: string
+}
+
+export interface ChunkEntry {
+  id: string
+  route?: string
+  title?: string
+  node_type?: string
+  variant?: string
+  locale?: string
+  edition?: string
+  address?: string
+  anchor?: string
+  numbering?: string
+  level?: number
+  parent_id?: string
+  ancestors?: string[]
+  breadcrumb?: BreadcrumbItem[]
+  description?: string
+  links?: EntryLink[]
+  canonical_identity?: string
+  content?: EntryContent
+}
+
+export interface RouteChunk {
+  route?: ChunkRoute
+  entries?: ChunkEntry[]
+}
+
+export interface CompatibilityDiagnostic {
+  severity: 'error' | 'warning'
+  code: string
+  field: string
+  message: string
+  expected?: string
+  actual?: string
+}
+
+export interface BootConfig {
+  bundleUrl: string
+  startRoute?: string
+  basePath?: string
+  fallback?: string
+  contractVersion?: string
+  schemaVersion?: string
+}
+
+export type NavigationKind = 'initial' | 'push' | 'replace' | 'pop'
+
+export interface NavigationMeta {
+  sequence: number
+  kind: NavigationKind
+  hash: string
+  restoreScroll: number | null
+  focus: boolean
+  sameRoute: boolean
+}
+
+export interface HeadingItem {
+  id: string
+  text: string
+  level: number
+}

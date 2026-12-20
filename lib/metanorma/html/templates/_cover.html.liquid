@@ -1,0 +1,14 @@
+<div class="title-section">
+{% if doc_id %}
+  <p class="cover-doc-id">{{ doc_id | escape }}</p>
+{% endif %}
+{% if title %}
+  <div class="cover-title"><div>
+    <span class="subtitle">{{ title | escape }}</span>
+  </div></div>
+{% endif %}
+{% if tc_html %}{{ tc_html }}{% endif %}
+{% if stage_html %}{{ stage_html }}{% endif %}
+</div>
+{% if dates_html %}{{ dates_html }}{% endif %}
+<hr class="cover-separator" />

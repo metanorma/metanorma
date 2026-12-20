@@ -1,4 +1,4 @@
-require "metanorma/version"
+require_relative "../version"
 
 module Metanorma
   class << self

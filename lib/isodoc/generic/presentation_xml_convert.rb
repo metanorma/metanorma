@@ -1,6 +1,6 @@
 require_relative "init"
 require_relative "metadata"
-require "isodoc"
+require_relative "../../isodoc"
 
 module IsoDoc
   module Generic
