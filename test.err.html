@@ -8,9 +8,9 @@ thead th { font-weight: bold; background-color: aqua; }
 .severity3 { font-style: italic; color: grey; }
 </style>
 </head><body><h1>./test.err.html errors</h1>
-<ul><li><p><b><a href="#Style">Style</a></b>: Severity 2: <b>2</b> errors</p></li>
+<ul><li><p><b><a href="#Style">Style</a></b>: Severity 2: <b>1</b> error</p></li>
 
-<li><p><b><a href="#Metanorma_XML_Syntax">Metanorma XML Syntax</a></b>: Severity 2: <b>2</b> errors</p></li>
+<li><p><b><a href="#Metanorma_XML_Syntax">Metanorma XML Syntax</a></b>: Severity 2: <b>4</b> errors</p></li>
 </ul>
 <h2 id="Style">Style</h2>
 <table border="1">
@@ -18,13 +18,10 @@ thead th { font-weight: bold; background-color: aqua; }
 <th width="20%">Message</th><th width="40%">Context</th><th width="5%">Severity</th></thead>
 <tbody>
 <tr class="severity2">
-<td>000008</td><th><code><a href='./test.html#_a45bc3b4-39d1-46c1-bce2-a8df9f13a7e1'>_a45bc3b4-39d1-46c1-bce2-a8df9f13a7e1</a></code></th><td>STANDOC_14</td>
-<td>Style override set for ordered list</td><td><pre>&lt;ol id=&quot;_a45bc3b4-39d1-46c1-bce2-a8df9f13a7e1&quot; type=&quot;alphabet&quot;&gt; &lt;li&gt; &lt;p id=&quot;_dc15aae1-f9ae-5305-a8ad-41e908363b95&quot;&gt;first&lt;/p&gt;
+<td>000006</td><th><code><a href='./test.html#_57393aa2-1881-4162-8a7e-29adf1567461'>_57393aa2-1881-4162-8a7e-29adf1567461</a></code></th><td>STANDOC_14</td>
+<td>Style override set for ordered list</td><td><pre>&lt;ol id=&quot;_57393aa2-1881-4162-8a7e-29adf1567461&quot; type=&quot;boxed&quot;&gt; &lt;li&gt; &lt;p id=&quot;_4eb365b2-d214-5793-9345-7ea90ff16039&quot;&gt;List 1&lt;/p&gt;
 &lt;/li&gt;
-&lt;/ol&gt;</pre></td><td>2</td></tr>
-<tr class="severity2">
-<td>000012</td><th><code><a href='./test.html#_37cdca55-dfac-4278-bcce-47f88e92233a'>_37cdca55-dfac-4278-bcce-47f88e92233a</a></code></th><td>STANDOC_14</td>
-<td>Style override set for ordered list</td><td><pre>&lt;ol id=&quot;_37cdca55-dfac-4278-bcce-47f88e92233a&quot; type=&quot;roman&quot;&gt; &lt;li&gt; &lt;p id=&quot;_33268909-1849-5870-ba3e-9cfdc2e6539e&quot;&gt;second&lt;/p&gt;
+&lt;li&gt; &lt;p id=&quot;_de026f7b-7119-58b5-b578-0b9a47505e3c&quot;&gt;List 2&lt;/p&gt;
 &lt;/li&gt;
 &lt;/ol&gt;</pre></td><td>2</td></tr>
 </tbody></table>
@@ -39,5 +36,11 @@ thead th { font-weight: bold; background-color: aqua; }
 <tr class="severity2">
 <td></td><th><code>XML Line 000005:126</code></th><td>STANDOC_7</td>
 <td>element "copyright" incomplete; missing required element "owner"</td><td><pre></pre></td><td>2</td></tr>
+<tr class="severity2">
+<td></td><th><code>XML Line 000007:12</code></th><td>STANDOC_7</td>
+<td>element "sections" incomplete; expected element "clause",​ "terms", "definitions" or "floating-title"</td><td><pre></pre></td><td>2</td></tr>
+<tr class="severity2">
+<td></td><th><code>XML Line 000007:71</code></th><td>STANDOC_7</td>
+<td>element "ol" not allowed anywhere;​ expected element "clause",​ "terms", "definitions" or "floating-title"</td><td><pre></pre></td><td>2</td></tr>
 </tbody></table>
 </body></html>
