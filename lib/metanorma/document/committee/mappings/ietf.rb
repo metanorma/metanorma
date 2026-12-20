@@ -14,7 +14,9 @@ module Metanorma
         # group kind suffix stripped.
         class Ietf < Base
           SCHEME = "acronym"
-          GROUP_SUFFIX = /\s+(?:Working Group|Research Group|WG|RG)\z/i
+          # The group kind suffixes a working group's name ends with, as the
+          # name lower-cases; a linear tail match, never a backtracking regex.
+          SUFFIXES = ["working group", "research group", "wg", "rg"].freeze
 
           class << self
             def map(contributor, date:, register:, unresolved:)
@@ -63,8 +65,10 @@ module Metanorma
             end
 
             def acronym_of(name)
-              name.to_s.sub(GROUP_SUFFIX, "").strip.downcase
-                .gsub(/[[:space:]]+/, "-")
+              text = name.to_s.strip.downcase
+              suffix = SUFFIXES.find { |s| text.end_with?(" #{s}") }
+              text = text[0, text.length - suffix.length - 1] if suffix
+              text.split.join("-")
             end
 
             def first_resolution(candidates, register)
