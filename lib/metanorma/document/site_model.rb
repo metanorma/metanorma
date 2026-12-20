@@ -15,6 +15,9 @@ module Metanorma
       autoload :Link, "metanorma/document/site_model/view_entry"
       autoload :ViewEntry, "metanorma/document/site_model/view_entry"
       autoload :Content, "metanorma/document/site_model/content"
+      autoload :Heading, "metanorma/document/site_model/content"
+      autoload :HeadingExtractor,
+               "metanorma/document/site_model/heading_extractor"
       autoload :Metadata, "metanorma/document/site_model/auxiliary"
       autoload :StructuredData, "metanorma/document/site_model/auxiliary"
       autoload :SitemapEntry, "metanorma/document/site_model/auxiliary"

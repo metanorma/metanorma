@@ -96,6 +96,7 @@ module Metanorma
           meta = build_metadata(base_path, policy, entries)
           assign_route_urls(meta)
           attach_contents(meta)
+          attach_headings
           redirects = build_redirects(base_path, policy)
           apply_route_aliases(redirects)
           report_orphans(entries)
@@ -525,6 +526,12 @@ module Metanorma
         end
 
         # -- payload content rendering -----------------------------------
+
+        def attach_headings
+          @view_entries.group_by(&:route).each_value do |entries|
+            HeadingExtractor.new(entries).apply
+          end
+        end
 
         def attach_contents(meta)
           has_payload = @view_entries.any? do |entry|

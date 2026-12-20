@@ -7,7 +7,7 @@
   >
     <div class="sidebar-header">
       <div class="sidebar-heading">
-        <p class="sidebar-eyebrow">Contents</p>
+        <p class="sidebar-eyebrow">{{ collectionLabel }}</p>
         <span class="sidebar-count" aria-live="polite">{{ countLabel }}</span>
       </div>
       <button
@@ -30,15 +30,15 @@
         v-model="filterQuery"
         class="sidebar-filter-input"
         type="search"
-        placeholder="Filter contents…"
-        aria-label="Filter contents"
+        :placeholder="filterPlaceholder"
+        :aria-label="filterPlaceholder"
         data-nav-filter
       />
       <button
         v-if="filterQuery"
         type="button"
         class="sidebar-filter-clear"
-        aria-label="Clear contents filter"
+        :aria-label="`Clear ${collectionLabel.toLowerCase()} filter`"
         @click="filterQuery = ''"
       >
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -58,7 +58,7 @@
         />
       </ul>
       <p v-else class="sidebar-empty">
-        No contents match “{{ filterQuery.trim() }}”.
+        No {{ collectionLabel.toLowerCase() }} match “{{ filterQuery.trim() }}”.
       </p>
     </div>
   </nav>
@@ -81,6 +81,14 @@ const ui = useSiteUiStore()
 
 const filterQuery = ref('')
 const scrollRef = ref<HTMLElement | null>(null)
+
+const collectionLabel = computed(() => {
+  const labels = site.bundle?.site_profile?.labels
+  return labels?.documents || labels?.contents || 'Contents'
+})
+const filterPlaceholder = computed(
+  () => `Filter ${collectionLabel.value.toLowerCase()}…`,
+)
 
 const rootEntries = computed<NavigationEntry[]>(
   () => site.navigationTree?.entries ?? [],

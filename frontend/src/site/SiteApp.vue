@@ -61,6 +61,7 @@
               :items="site.primaryEntry?.breadcrumb ?? []"
               :current-path="site.currentRoute?.path ?? ''"
             />
+            <OnThisPage variant="inline" />
             <EntryActions />
             <div class="entry-list">
               <EntryArticle
@@ -359,7 +360,16 @@ function updateActiveHeading(y: number): void {
   const topbarHeight = topbar instanceof HTMLElement
     ? topbar.getBoundingClientRect().height
     : 64
-  const offset = topbarHeight + 28
+  const rootStyles = getComputedStyle(document.documentElement)
+  const scrollPadding = Number.parseFloat(rootStyles.scrollPaddingTop)
+  const firstHeading = document.getElementById(ui.headings[0].id)
+  const scrollMargin = firstHeading
+    ? Number.parseFloat(getComputedStyle(firstHeading).scrollMarginTop)
+    : Number.NaN
+  const offset = Number.isFinite(scrollPadding) &&
+    Number.isFinite(scrollMargin)
+    ? Math.max(topbarHeight + 28, scrollPadding + scrollMargin + 12)
+    : topbarHeight + 28
   let active: string | null = null
   for (const heading of ui.headings) {
     const element = document.getElementById(heading.id)

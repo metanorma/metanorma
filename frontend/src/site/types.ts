@@ -207,6 +207,7 @@ export interface EntryContent {
   html?: string
   text?: string
   source_ref?: string
+  headings?: HeadingItem[]
 }
 
 export interface ChunkAlternate {
