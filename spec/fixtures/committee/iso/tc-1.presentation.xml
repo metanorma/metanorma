@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The ISO committee contributor shape of the ISO rice sample
+     (spec/fixtures/iso/is/document-en.presentation.xml), stated for ISO/TC 1,
+     the unit the register holds as https://relaton.org/units/iso/45432. -->
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" version="1.4.11" schema-version="v2.3.0" flavor="iso">
+<bibdata type="standard">
+<title language="en" type="main">Screw threads — Vocabulary</title>
+<docidentifier type="ISO" primary="true">ISO 1:2020</docidentifier>
+<date type="published"><on>2020-05-01</on></date>
+<contributor><role type="author"><description>committee</description></role><organization>
+<name>International Organization for Standardization</name>
+<subdivision type="Technical committee" subtype="TC">
+<name>Screw threads</name>
+<identifier>TC 1</identifier>
+<identifier type="full">TC 1</identifier>
+</subdivision><abbreviation>ISO</abbreviation></organization></contributor>
+</bibdata>
+</metanorma>

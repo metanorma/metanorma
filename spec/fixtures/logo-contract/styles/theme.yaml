@@ -1,0 +1,18 @@
+# Style-variety fixture: one publisher, three cover styles (the reader
+# picks client-side) plus a black-and-white mark for the inner-cover
+# slot. Proves per-slot (use x style) resolution.
+publishers:
+- WMO
+publisher_name: World Meteorological Organization
+logos:
+- { publisher: WMO, use: cover, style: color-light, file: wmo-logo-color-light.svg }
+- { publisher: WMO, use: cover, style: color-dark, file: wmo-logo-color-dark.svg }
+- { publisher: WMO, use: cover, style: sepia, file: wmo-logo-sepia.svg }
+- { publisher: WMO, use: inner-cover, style: bw, file: wmo-logo-bw.svg }
+logo_slots:
+- { slot: cover, use: cover, style: color-light }
+- { slot: cover, use: cover, style: color-dark }
+- { slot: cover, use: cover, style: sepia }
+- { slot: inner-cover, use: inner-cover, style: bw }
+primary: '#0b6ca8'
+accent: '#0b6ca8'

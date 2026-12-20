@@ -1,0 +1,831 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://metanorma.org/schemas/site-bundle.schema.json",
+  "title": "SiteBundle",
+  "description": "Static SPA site bundle contract.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "contract_version": {
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/SiteMetadata"
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Route"
+      }
+    },
+    "view_entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ViewEntry"
+      }
+    },
+    "navigation": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NavigationTree"
+      }
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/VariantIndex"
+      }
+    },
+    "search": {
+      "$ref": "#/$defs/SearchIndex"
+    },
+    "theme": {
+      "$ref": "#/$defs/ThemeProfileRef"
+    },
+    "theme_tokens": {
+      "$ref": "#/$defs/ThemeTokens"
+    },
+    "site_profile": {
+      "$ref": "#/$defs/SiteProfile"
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ThemeProfileRef"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AssetRef"
+      }
+    },
+    "redirects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Redirect"
+      }
+    }
+  },
+  "$defs": {
+    "Accessibility": {
+      "type": "object",
+      "properties": {
+        "standard": {
+          "type": "string"
+        },
+        "skip_link": {
+          "type": "boolean"
+        },
+        "landmarks": {
+          "type": "boolean"
+        },
+        "focus_visible": {
+          "type": "boolean"
+        },
+        "reduced_motion": {
+          "type": "boolean"
+        },
+        "minimum_contrast_ratio": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "AssetRef": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "checksum": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "immutable": {
+          "type": "boolean"
+        },
+        "preload": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Brand": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "home_label": {
+          "type": "string"
+        },
+        "logo": {
+          "$ref": "#/$defs/Logo"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ComponentProfiles": {
+      "type": "object",
+      "properties": {
+        "cover": {
+          "type": "string"
+        },
+        "intro": {
+          "type": "string"
+        },
+        "header": {
+          "type": "string"
+        },
+        "footer": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Labels": {
+      "type": "object",
+      "properties": {
+        "home": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "string"
+        },
+        "all_documents": {
+          "type": "string"
+        },
+        "contents": {
+          "type": "string"
+        },
+        "on_this_page": {
+          "type": "string"
+        },
+        "previous": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        },
+        "search": {
+          "type": "string"
+        },
+        "no_results": {
+          "type": "string"
+        },
+        "skip_to_content": {
+          "type": "string"
+        },
+        "not_found": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Logo": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Metadata": {
+      "type": "object",
+      "properties": {
+        "site_name": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "color_scheme": {
+          "type": "string"
+        },
+        "social": {
+          "$ref": "#/$defs/Social"
+        }
+      },
+      "additionalProperties": false
+    },
+    "NavigationEntry": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "numbering": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "doctype": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavigationEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "NavigationTree": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavigationEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PageProfiles": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "string"
+        },
+        "home": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Palette": {
+      "type": "object",
+      "properties": {
+        "primary": {
+          "type": "string"
+        },
+        "accent": {
+          "type": "string"
+        },
+        "accent_deep": {
+          "type": "string"
+        },
+        "primary_light": {
+          "type": "string"
+        },
+        "accent_light": {
+          "type": "string"
+        },
+        "warm": {
+          "type": "string"
+        },
+        "warm_light": {
+          "type": "string"
+        },
+        "gradient": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ProfileRefs": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "type": "string"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "labels": {
+          "type": "string"
+        },
+        "label_style": {
+          "type": "string"
+        },
+        "pdf_stylesheet": {
+          "type": "string"
+        },
+        "relaton_render": {
+          "type": "string"
+        },
+        "stylesheet": {
+          "type": "string"
+        },
+        "stylesheet_source": {
+          "type": "string"
+        },
+        "copyright": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Redirect": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Route": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "entry_id": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "data_chunk": {
+          "type": "string"
+        },
+        "canonical": {
+          "type": "boolean"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RouteDefaults": {
+      "type": "object",
+      "properties": {
+        "start_route": {
+          "type": "string"
+        },
+        "index_file": {
+          "type": "string"
+        },
+        "html_extension": {
+          "type": "string"
+        },
+        "trailing_slash": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Search": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "shortcut": {
+          "type": "string"
+        },
+        "minimum_query_length": {
+          "type": "integer"
+        },
+        "no_results": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SearchDocument": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "headings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "facets": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SearchIndex": {
+      "type": "object",
+      "properties": {
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchDocument"
+          }
+        },
+        "facets": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteMetadata": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "site_name": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "start_route": {
+          "type": "string"
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteProfile": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "tagline": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "brand": {
+          "$ref": "#/$defs/Brand"
+        },
+        "palette": {
+          "$ref": "#/$defs/Palette"
+        },
+        "typography": {
+          "$ref": "#/$defs/Typography"
+        },
+        "labels": {
+          "$ref": "#/$defs/Labels"
+        },
+        "route_defaults": {
+          "$ref": "#/$defs/RouteDefaults"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "search": {
+          "$ref": "#/$defs/Search"
+        },
+        "theme": {
+          "$ref": "#/$defs/ThemeSettings"
+        },
+        "accessibility": {
+          "$ref": "#/$defs/Accessibility"
+        },
+        "profiles": {
+          "$ref": "#/$defs/ProfileRefs"
+        },
+        "page_profiles": {
+          "$ref": "#/$defs/PageProfiles"
+        },
+        "component_profiles": {
+          "$ref": "#/$defs/ComponentProfiles"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Social": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "image_alt": {
+          "type": "string"
+        },
+        "open_graph_type": {
+          "type": "string"
+        },
+        "twitter_card": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThemeProfileRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "checksum": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThemeSettings": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "stylesheet": {
+          "type": "string"
+        },
+        "stylesheet_source": {
+          "type": "string"
+        },
+        "default_mode": {
+          "type": "string"
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThemeTokens": {
+      "type": "object",
+      "properties": {
+        "theme_name": {
+          "type": "string"
+        },
+        "profile_name": {
+          "type": "string"
+        },
+        "default_mode": {
+          "type": "string"
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "font_url": {
+          "type": "string"
+        },
+        "stylesheet": {
+          "type": "string"
+        },
+        "stylesheet_source": {
+          "type": "string"
+        },
+        "logo": {
+          "type": "string"
+        },
+        "logo_alt": {
+          "type": "string"
+        },
+        "palette": {
+          "$ref": "#/$defs/Palette"
+        },
+        "typography": {
+          "$ref": "#/$defs/Typography"
+        },
+        "css_variables": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Typography": {
+      "type": "object",
+      "properties": {
+        "font_body": {
+          "type": "string"
+        },
+        "font_sans": {
+          "type": "string"
+        },
+        "font_mono": {
+          "type": "string"
+        },
+        "font_url": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "VariantIndex": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VariantValue"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "VariantValue": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "default": {
+          "type": "boolean"
+        },
+        "prerelease": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ViewEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "node_type": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "parent_id": {
+          "type": "string"
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

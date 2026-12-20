@@ -1,0 +1,39 @@
+primary: '#112233'
+accent: '#445566'
+accent_deep: '#667788'
+gradient: 'linear-gradient(135deg, #112233 0%, #445566 100%)'
+primary_light: '#eef1f4'
+accent_light: '#f5f0e8'
+warm: '#aa3344'
+warm_light: '#fbeef0'
+font_body: Example Sans
+font_sans: Example Sans
+font_mono: Example Mono
+font_url: https://fonts.example.test/css2?family=Example+Sans&display=swap
+header_background: 'linear-gradient(135deg, #112233 0%, #445566 100%)'
+cover_background: 'linear-gradient(175deg, #112233 0%, #445566 100%)'
+cover_before_bg: 'background: none'
+cover_after_bg: 'height: 3px; background: #445566'
+note_border: '#445566'
+note_bg: '#eef1f4'
+note_color: '#445566'
+publishers:
+  - Example Publisher
+publisher_name: Example Publisher
+logos:
+  - publisher: Example Publisher
+    use: cover
+    style: color-light
+    file: assets/example-logo.svg
+logo_slots:
+  - slot: cover
+    use: cover
+    style: color-light
+preface_order:
+  - foreword
+  - clause
+toc_filter_types: []
+extends: example-base
+cover_template: templates/cover.html.liquid
+intro_template: templates/intro.html.liquid
+boilerplate_placement: intro

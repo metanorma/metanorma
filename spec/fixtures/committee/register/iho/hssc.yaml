@@ -1,0 +1,55 @@
+---
+id: https://relaton.org/units/iho/hssc
+sdo:
+  ref: https://iho.int
+  name: International Hydrographic Organization
+  abbreviation: IHO
+kind:
+  scheme: iho
+  concept: Hydrographic Services and Standards Committee
+  shared: standards-committee
+  duration: standing
+identifiers:
+- scheme: iho-abbreviation
+  notation: HSSC
+names:
+- language: en
+  text: Hydrographic Services and Standards Committee
+abbreviations:
+- language: en
+  text: HSSC
+status:
+- status: active
+  source:
+    feed: iho-web
+    page: https://iho.int/en/hssc
+    at: '2026-12-06T07:32:38Z'
+    sha256: ecd1a7f344e1bb413194e6133d416fd006c263bc70695eabd4c0871c82d57042
+  certainty: inferred
+parents:
+- organization:
+    ref: https://relaton.org/orgs/iho
+    name: International Hydrographic Organization
+    abbreviation: IHO
+scope:
+- language: en
+  text: The HSSC is in charge of promoting and coordinating the development of standards,
+    specifications and guidelines for official products and services to meet the requirements
+    of mariners and other users of hydrographic information. Its range of activities,
+    i.e. IHO WP Programme 2, focuses on the implementation of the strategic direction
+    of developing, improving, promulgating and promoting clear, uniform, global hydrographic
+    standards.
+events:
+- type: renaming
+  predecessors:
+  - scheme: iho-abbreviation
+    notation: CHRIS
+  certainty: stated
+sources:
+- feed: iho-web
+  page: https://iho.int/en/hssc
+  at: '2026-12-06T07:32:38Z'
+  sha256: ecd1a7f344e1bb413194e6133d416fd006c263bc70695eabd4c0871c82d57042
+- feed: org-units-research iho.md
+  page: "https://github.com/relaton/relaton-iho/blob/main/lib/relaton_iho/eg.yml"
+  at: '2026-12-05'
