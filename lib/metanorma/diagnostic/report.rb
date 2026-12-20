@@ -2,6 +2,8 @@
 
 require "lutaml/model"
 require_relative "../diagnostic"
+require_relative "sarif"
+require_relative "lsp"
 
 module Metanorma
   class Diagnostic < Lutaml::Model::Serializable
@@ -29,10 +31,28 @@ module Metanorma
         new(document: document, diagnostics: diagnostics)
       end
 
-      # Writes <basename>.diagnostics.json and returns its path.
-      def write(basename)
-        path = "#{basename}#{SUFFIX}"
-        File.write(path, to_json)
+      # Output file suffix per diagnostics format.
+      SUFFIXES = { json: SUFFIX, sarif: ".diagnostics.sarif",
+                   lsp: ".diagnostics.lsp.json" }.freeze
+
+      # The report in the given format: :json (default), :sarif or :lsp.
+      def render(format = :json)
+        case format.to_sym
+        when :json then to_json
+        when :sarif then Sarif::Log.from_diagnostics(diagnostics).to_json
+        when :lsp then Lsp.to_json(diagnostics)
+        else
+          raise ArgumentError, "diagnostics format is `#{format}`, " \
+                               "must be one of #{SUFFIXES.keys.join(', ')}"
+        end
+      end
+
+      # Writes <basename>.diagnostics.json (or the sarif / lsp file for
+      # that format) and returns its path.
+      def write(basename, format: :json)
+        content = render(format)
+        path = "#{basename}#{SUFFIXES.fetch(format.to_sym)}"
+        File.write(path, content)
         path
       end
     end
