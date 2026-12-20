@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "lutaml/model"
+require_relative "diagnostic/source_span"
+
+module Metanorma
+  # A typed diagnostic: one finding raised while processing a document,
+  # with the policy it falls under, where it points, and the diagnostics
+  # that caused it (a cause chain of the same type).
+  #
+  # The attribute set mirrors the planned standoc-models LML SSOT
+  # diagnostic types (metanorma/metanorma#1822); keep the two in step
+  # until this model is generated from that source.
+  #
+  # The json mapping below is the JSON serializer: use #to_json and
+  # .from_json, not hand-rolled hashes.
+  class Diagnostic < Lutaml::Model::Serializable
+    STAGES = %w(parse lift composition validation presentation).freeze
+    POLICIES = %w(error warning info suppressed).freeze
+
+    # Log severity scale (utils Log): 0 abort; 1 serious; 2 not serious;
+    # 3 info only.
+    SEVERITY_POLICY = { 0 => "error", 1 => "error", 2 => "warning",
+                        3 => "info" }.freeze
+
+    attribute :rule_id, :string
+    attribute :stage, :string, values: STAGES
+    attribute :node_anchor, :string
+    attribute :node_id, :string
+    attribute :source_span, SourceSpan
+    attribute :severity, :integer
+    attribute :policy, :string, values: POLICIES
+    attribute :message_ref, :string
+    attribute :message, :string
+    attribute :remediation, :string
+    attribute :context, :string
+    attribute :causes, Diagnostic, collection: true
+
+    json do
+      map "rule_id", to: :rule_id
+      map "stage", to: :stage
+      map "node_anchor", to: :node_anchor
+      map "node_id", to: :node_id
+      map "source_span", to: :source_span
+      map "severity", to: :severity
+      map "policy", to: :policy
+      map "message_ref", to: :message_ref
+      map "message", to: :message
+      map "remediation", to: :remediation
+      map "context", to: :context
+      map "causes", to: :causes
+    end
+
+    # Builds a diagnostic from a Metanorma::Utils::Log entry hash
+    # (Log#create_entry: error_id, severity, error, context, line,
+    # anchor, id). The log's zero-padded line ("000000" when unknown)
+    # becomes the span's line, nil when unknown.
+    def self.from_log_entry(entry, stage:)
+      severity = entry[:severity]
+      new(rule_id: entry[:error_id], stage: stage.to_s,
+          node_anchor: entry[:anchor], node_id: entry[:id],
+          source_span: source_span_for(entry),
+          severity: severity, policy: SEVERITY_POLICY[severity],
+          message_ref: entry[:message_ref], message: entry[:error],
+          remediation: entry[:remediation], context: entry[:context])
+    end
+
+    def self.source_span_for(entry)
+      line = Integer(entry[:line].to_s, 10, exception: false)
+      line = nil if line&.zero?
+      file = entry[:file]
+      file.nil? && line.nil? and return nil
+      SourceSpan.new(file: file, line: line)
+    end
+    private_class_method :source_span_for
+  end
+end
