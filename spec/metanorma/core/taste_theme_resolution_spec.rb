@@ -129,8 +129,9 @@ RSpec.describe "taste and flavor HTML theme resolution" do # rubocop:disable RSp
 
   describe "the evs taste" do
     it "is registered" do
-      pending "metanorma-taste has not yet released its evs taste config " \
-              "(data/evs, base iso, publisher_abbr EVS)"
+      pending "evs is not registered in metanorma-taste 1.1.45; remove this " \
+              "pending once a metanorma-taste release that includes " \
+              "data/evs is in the bundle"
       expect(flavors.available_tastes).to include(:evs)
     end
   end
