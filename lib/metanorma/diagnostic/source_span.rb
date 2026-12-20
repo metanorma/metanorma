@@ -12,7 +12,7 @@ module Metanorma
       attribute :column, :integer
 
       json do
-        map "file", to: :file
+        map "file", to: :file, render_empty: true
         map "line", to: :line
         map "column", to: :column
       end

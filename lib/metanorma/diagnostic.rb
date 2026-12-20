@@ -13,7 +13,10 @@ module Metanorma
   # until this model is generated from that source.
   #
   # The json mapping below is the JSON serializer: use #to_json and
-  # .from_json, not hand-rolled hashes.
+  # .from_json, not hand-rolled hashes. String and collection mappings
+  # set render_empty: true so "" and [] survive the round trip (log
+  # entries carry context "" when they have no location); nil is still
+  # left out.
   class Diagnostic < Lutaml::Model::Serializable
     STAGES = %w(parse lift composition validation presentation).freeze
     POLICIES = %w(error warning info suppressed).freeze
@@ -37,18 +40,18 @@ module Metanorma
     attribute :causes, Diagnostic, collection: true
 
     json do
-      map "rule_id", to: :rule_id
-      map "stage", to: :stage
-      map "node_anchor", to: :node_anchor
-      map "node_id", to: :node_id
+      map "rule_id", to: :rule_id, render_empty: true
+      map "stage", to: :stage, render_empty: true
+      map "node_anchor", to: :node_anchor, render_empty: true
+      map "node_id", to: :node_id, render_empty: true
       map "source_span", to: :source_span
       map "severity", to: :severity
-      map "policy", to: :policy
-      map "message_ref", to: :message_ref
-      map "message", to: :message
-      map "remediation", to: :remediation
-      map "context", to: :context
-      map "causes", to: :causes
+      map "policy", to: :policy, render_empty: true
+      map "message_ref", to: :message_ref, render_empty: true
+      map "message", to: :message, render_empty: true
+      map "remediation", to: :remediation, render_empty: true
+      map "context", to: :context, render_empty: true
+      map "causes", to: :causes, render_empty: true
     end
 
     # Builds a diagnostic from a Metanorma::Utils::Log entry hash

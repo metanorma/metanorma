@@ -90,6 +90,58 @@ RSpec.describe Metanorma::Diagnostic do
       expect(json["source_span"])
         .to eq("file" => "doc.adoc", "line" => 42, "column" => 7)
     end
+
+    def round_trip(diagnostic)
+      described_class.from_json(diagnostic.to_json)
+    end
+
+    it "keeps empty-string attributes as empty strings" do
+      d = described_class.new(rule_id: "R", context: "", message: "",
+                              remediation: "", message_ref: "")
+      expect(round_trip(d)).to have_attributes(
+        context: "", message: "", remediation: "", message_ref: "",
+      )
+    end
+
+    it "keeps an empty span file as an empty string" do
+      d = described_class.new(
+        rule_id: "R",
+        source_span: Metanorma::Diagnostic::SourceSpan.new(file: "", line: 1),
+      )
+      expect(round_trip(d).source_span.file).to eq("")
+    end
+
+    it "keeps an empty cause collection" do
+      leaf = described_class.new(rule_id: "leaf", causes: [])
+      top = described_class.new(rule_id: "top", causes: [leaf])
+      expect(round_trip(top)).to eq(top)
+    end
+
+    it "still leaves unset attributes out" do
+      expect(JSON.parse(described_class.new(rule_id: "R").to_json))
+        .to eq("rule_id" => "R")
+    end
+
+    context "with a log entry that has no location" do
+      def from_log
+        log = Metanorma::Utils::Log.new(
+          { DIAG_TEST: { category: "C", error: "abort %s", severity: 0 } },
+        )
+        allow(log).to receive(:warn)
+        log.add("DIAG_TEST", nil, params: ["x"])
+        described_class.from_log_entry(log.messages.first,
+                                       stage: :validation)
+      end
+
+      it "carries the log's empty context" do
+        expect(from_log.context).to eq("")
+      end
+
+      it "round-trips" do
+        d = from_log
+        expect(round_trip(d)).to eq(d)
+      end
+    end
   end
 
   describe ".from_log_entry" do
