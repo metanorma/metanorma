@@ -1,5 +1,5 @@
 require_relative "base_convert"
-require "isodoc"
+require_relative "../../isodoc"
 
 module IsoDoc
   module Generic

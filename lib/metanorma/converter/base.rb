@@ -3,14 +3,14 @@ require "nokogiri"
 require "moxml"
 require "htmlentities"
 require "pathname"
-require "isodoc"
+require_relative "../../isodoc"
 require "relaton"
 require "fileutils"
-require "metanorma-utils"
+require_relative "../../metanorma-utils"
 require_relative "render"
 require_relative "localbib"
 require_relative "init"
-require "mn-requirements"
+require_relative "../../mn-requirements"
 
 module Asciidoctor
   module Compliance

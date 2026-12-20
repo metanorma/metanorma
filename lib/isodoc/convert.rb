@@ -1,5 +1,5 @@
-require "isodoc/common"
-require "isodoc/asset_store"
+require_relative "common"
+require_relative "asset_store"
 require "digest"
 require "fileutils"
 require "tempfile"
@@ -7,7 +7,7 @@ require "tmpdir"
 require_relative "i18n"
 require_relative "css"
 require_relative "init"
-require "mn-requirements"
+require_relative "../mn-requirements"
 
 module IsoDoc
   class Convert < ::IsoDoc::Common

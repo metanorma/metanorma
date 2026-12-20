@@ -1,4 +1,4 @@
-require "metanorma/processor"
+require_relative "../processor"
 
 module Metanorma
   module Generic

@@ -8,18 +8,19 @@ Gem::Specification.new do |spec|
   spec.authors       = ["Ribose Inc."]
   spec.email         = ["open.source@ribose.com"]
 
-  spec.summary       = "metanorma-standoc realises standards following " \
-                       "the Metanorma standoc model"
+  spec.summary       = "The consolidated Metanorma toolchain: document model, " \
+                       "standoc processors and renderers"
   spec.description   = <<~DESCRIPTION
-    metanorma-standoc realises standards following the Metanorma standoc model
-
-    This gem is in active development.
+    The consolidated Metanorma gem: the document model (metanorma-document,
+    metanorma-mirror, metanorma-mko), the Standoc and IsoDoc processors,
+    the HTML renderer and the collection layer.
   DESCRIPTION
 
-  spec.homepage      = "https://github.com/metanorma/metanorma-standoc"
+  spec.homepage      = "https://github.com/metanorma/metanorma"
   spec.license       = "BSD-2-Clause"
 
-  spec.bindir        = "bin"
+  spec.bindir        = "exe"
+  spec.executables   = ["metanorma-document"]
   spec.require_paths = ["lib"]
   spec.files         = `git ls-files -z`.split("\x0").reject do |f|
     f.match(%r{^(test|spec|features|bin|.github)/}) \
@@ -35,21 +36,21 @@ Gem::Specification.new do |spec|
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"
   spec.add_dependency "fontist", "~> 3.0", ">= 3.0.48"
+  spec.add_dependency "glossarist", "~> 2.14"
   spec.add_dependency "html2doc", "~> 1.12.6"
   spec.add_dependency "htmlentities", "~> 4.3.4"
   spec.add_dependency "image_size"
   spec.add_dependency "isoics"
   spec.add_dependency "japanese_calendar"
+  spec.add_dependency "kaleidl", "~> 0.1.12"
   spec.add_dependency "leptris", "~> 1.10.1"
-  spec.add_dependency "liquid"
+  spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "logger"
   spec.add_dependency "lutaml", "~> 0.12.20"
   spec.add_dependency "marcel"
-  spec.add_dependency "metanorma-document", "~> 0.5.34"
-  spec.add_dependency "metanorma-mirror", "~> 1.0"
   spec.add_dependency "metanorma-taste", "~> 1.1.0"
   spec.add_dependency "mime-types"
-  spec.add_dependency "mml"
+  spec.add_dependency "mml", "~> 2.4"
   spec.add_dependency "mn2pdf", ">= 2.13"
   spec.add_dependency "moxml", "~> 0.6.55"
   spec.add_dependency "nokogiri", "~> 1.19"
@@ -61,9 +62,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency "rhoella", "~> 0.3.4"
   spec.add_dependency "rhoella-cldr", "~> 0.2.5"
   spec.add_dependency "roman-numerals"
+  spec.add_dependency "rubyzip", "~> 3.7"
   spec.add_dependency "semalume", "~> 0.1"
   spec.add_dependency "singleton"
   spec.add_dependency "sterile", "~> 1.0.14"
+  spec.add_dependency "sts", "~> 0.6.15"
   spec.add_dependency "svg_conform", "~> 0.2.7"
   spec.add_dependency "tsort"
   spec.add_dependency "uri"
