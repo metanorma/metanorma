@@ -131,11 +131,12 @@ module Metanorma
         def self.physical_of(span)
           span or return nil
           span.file || span.line or return nil
-          PhysicalLocation.new(
-            artifact_location: (ArtifactLocation.new(uri: span.file) if span.file),
-            region: (Region.new(start_line: span.line,
-                                start_column: span.column) if span.line),
-          )
+          artifact = (ArtifactLocation.new(uri: span.file) if span.file)
+          region = if span.line
+                     Region.new(start_line: span.line,
+                                start_column: span.column)
+                   end
+          PhysicalLocation.new(artifact_location: artifact, region: region)
         end
 
         # Each cause is a related location carrying the cause's message;
@@ -143,8 +144,9 @@ module Metanorma
         # location.
         def self.related_of(diag)
           diag.causes.each_with_index.map do |cause, i|
-            location_of(cause, id: i, message: Message.new(text: cause.message.to_s)) ||
-              Location.new(id: i, message: Message.new(text: cause.message.to_s))
+            message = Message.new(text: cause.message.to_s)
+            location_of(cause, id: i, message: message) ||
+              Location.new(id: i, message: message)
           end
         end
 
