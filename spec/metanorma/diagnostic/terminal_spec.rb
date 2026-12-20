@@ -44,4 +44,59 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
   it "reports zero counts for an empty list" do
     expect(described_class.new([]).to_s).to eq("0 errors, 0 warnings\n")
   end
+
+  describe "location column" do
+    def line_for(**attrs)
+      described_class.new([diag(rule_id: "R", stage: "validation",
+                                policy: "error", message: "M", **attrs)])
+        .to_s.lines[1].strip
+    end
+
+    def span(**attrs)
+      Metanorma::Diagnostic::SourceSpan.new(**attrs)
+    end
+
+    it "names the node anchor as err.html does" do
+      expect(line_for(node_anchor: "sec-intro", node_id: "_c1"))
+        .to eq("[error] R ID sec-intro M")
+    end
+
+    it "falls back to the node id when there is no anchor" do
+      expect(line_for(node_id: "_c1")).to eq("[error] R ID _c1 M")
+    end
+
+    it "qualifies a file-less line with the node" do
+      expect(line_for(node_anchor: "sec-intro", source_span: span(line: 1)))
+        .to eq("[error] R ID sec-intro:1 M")
+    end
+
+    it "labels a bare line without file or node" do
+      expect(line_for(source_span: span(line: 7))).to eq("[error] R line 7 M")
+    end
+
+    it "keeps file and line and adds the node" do
+      expect(line_for(node_anchor: "a", source_span: span(file: "d.adoc",
+                                                          line: 3)))
+        .to eq("[error] R d.adoc:3 (ID a) M")
+    end
+  end
+
+  context "with a real Log entry raised on an XML node" do
+    let(:diagnostics) do
+      log = Metanorma::Utils::Log.new(
+        { E: { category: "C", error: "Unresolved xref", severity: 1 } },
+      )
+      allow(log).to receive(:warn)
+      xml = Nokogiri::XML(<<~XML)
+        <root><clause id="_c1" anchor="sec-intro"><p>x</p></clause></root>
+      XML
+      log.add("E", xml.at("//p"))
+      log.messages.map { |e| Metanorma::Diagnostic.from_log_entry(e, stage: :validation) }
+    end
+
+    it "shows the anchor the log recorded, not a bare XML line" do
+      expect(described_class.new(diagnostics).to_s.lines[1].strip)
+        .to eq("[error] E ID sec-intro:1 Unresolved xref")
+    end
+  end
 end

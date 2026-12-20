@@ -41,11 +41,29 @@ module Metanorma
         out
       end
 
+      # The source file position when the span names a file, plus the
+      # node ("ID <anchor or id>", as err.html shows it). Without a file,
+      # a span line is an XML line: it is qualified by the node, or
+      # labelled "line N", never printed bare.
       def location(diag)
         span = diag.source_span
-        span or return NO_LOCATION
-        [span.file, span.line, span.column].compact.join(":")
-          .then { |s| s.empty? ? NO_LOCATION : s }
+        pos = [span&.line, span&.column].compact.join(":")
+        node = node_ref(diag)
+        if span&.file then file_location(span.file, pos, node)
+        elsif node then [node, pos].reject(&:empty?).join(":")
+        elsif !pos.empty? then "line #{pos}"
+        else NO_LOCATION
+        end
+      end
+
+      def file_location(file, pos, node)
+        out = [file, pos].reject(&:empty?).join(":")
+        node ? "#{out} (#{node})" : out
+      end
+
+      def node_ref(diag)
+        ref = [diag.node_anchor, diag.node_id].find { |v| !v.to_s.empty? }
+        ref && "ID #{ref}"
       end
 
       def summary
