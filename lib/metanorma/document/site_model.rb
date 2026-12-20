@@ -30,6 +30,8 @@ module Metanorma
       autoload :EmitResult, "metanorma/document/site_model/emitted_file"
       autoload :ProfileAsset, "metanorma/document/site_model/profile_asset"
       autoload :ModelWalker, "metanorma/document/site_model/model_walker"
+      autoload :ContentEnhancements,
+               "metanorma/document/site_model/content_enhancements"
       autoload :ContentLinkResolver,
                "metanorma/document/site_model/content_link_resolver"
       autoload :ContentIndex, "metanorma/document/site_model/content_index"

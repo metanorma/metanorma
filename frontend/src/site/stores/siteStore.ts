@@ -4,11 +4,13 @@ import type {
   BootConfig,
   BundleRoute,
   ChunkAlternate,
+  ChunkEntry,
   CompatibilityDiagnostic,
   NavigationMeta,
   RouteChunk,
   SearchDocument,
   SiteBundle,
+  SiteMetadata,
   VariantIndex,
   VariantValue,
 } from '../types'
@@ -418,6 +420,100 @@ export const useSiteStore = defineStore('site', () => {
     }
   }
 
+  function setMetaTag(attribute: 'name' | 'property', key: string, value: string | undefined): void {
+    if (typeof document === 'undefined' || !document.head) return
+    const selector = `meta[${attribute}="${key}"]`
+    let meta = document.head.querySelector(selector) as HTMLMetaElement | null
+    if (!value) {
+      meta?.remove()
+      return
+    }
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.setAttribute(attribute, key)
+      meta.setAttribute('data-metanorma-meta', 'true')
+      document.head.appendChild(meta)
+    }
+    meta.setAttribute('content', value)
+  }
+
+  function setJsonLd(id: string, data: Record<string, unknown> | null): void {
+    if (typeof document === 'undefined' || !document.head) return
+    const selector = `script[data-metanorma-jsonld="${id}"]`
+    const existing = document.head.querySelector(selector)
+    if (!data) {
+      existing?.remove()
+      return
+    }
+    const script = (existing as HTMLScriptElement | null) ?? document.createElement('script')
+    script.setAttribute('type', 'application/ld+json')
+    script.setAttribute('data-metanorma-jsonld', id)
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c')
+    if (!existing) document.head.appendChild(script)
+  }
+
+  function profileImageHref(meta: SiteMetadata, image: string | undefined): string | undefined {
+    const text = String(image ?? '').trim()
+    if (!text) return undefined
+    if (/^https?:\/\//i.test(text)) return text
+    const tokens = bundle.value?.theme_tokens
+    const logo = tokens?.logo ? String(tokens.logo) : ''
+    const base = text.split('/').pop() ?? ''
+    const resolved = logo && base && logo.split('/').pop() === base ? logo : text
+    return joinSiteUrl(meta.base_url, resolved.startsWith('/') ? resolved : `/${resolved}`)
+  }
+
+  function applySocialMeta(
+    route: BundleRoute,
+    primary: ChunkEntry | null,
+    meta: SiteMetadata,
+    title: string,
+    canonical: string | undefined,
+    language: string | undefined,
+  ): void {
+    if (typeof document === 'undefined' || !document.head) return
+    const profile = bundle.value?.site_profile
+    const social = profile?.metadata?.social
+    const description = primary?.description || meta.description
+    const siteName = meta.site_name || meta.title || ''
+    setMetaTag('property', 'og:type', social?.open_graph_type || 'website')
+    setMetaTag('property', 'og:title', title || siteName)
+    setMetaTag('property', 'og:site_name', siteName || undefined)
+    setMetaTag('property', 'og:description', description)
+    setMetaTag('property', 'og:url', canonical)
+    const image = profileImageHref(meta, social?.image)
+    setMetaTag('property', 'og:image', image)
+    setMetaTag('property', 'og:image:alt', image ? social?.image_alt : undefined)
+    setMetaTag('name', 'twitter:card', social?.twitter_card || 'summary')
+    setMetaTag('name', 'twitter:title', title || siteName)
+    setMetaTag('name', 'twitter:description', description)
+    setMetaTag('name', 'twitter:image', image)
+    const keywords = Array.isArray(meta.keywords) && meta.keywords.length > 0
+      ? meta.keywords.join(', ')
+      : undefined
+    setMetaTag('name', 'keywords', keywords)
+
+    const context = 'https://schema.org'
+    setJsonLd('website', {
+      '@context': context,
+      '@type': 'WebSite',
+      name: siteName || title,
+      url: meta.base_url || canonical || route.path,
+      description: meta.description,
+      inLanguage: meta.language || language,
+      keywords: meta.keywords ?? [],
+    })
+    setJsonLd('webpage', {
+      '@context': context,
+      '@type': 'WebPage',
+      name: title,
+      url: canonical || route.path,
+      description: description,
+      inLanguage: language || meta.language,
+      keywords: meta.keywords ?? [],
+    })
+  }
+
   function applyRouteHead(route: BundleRoute, chunk: RouteChunk | null): void {
     if (typeof document === 'undefined') return
     const meta = metadata.value
@@ -429,11 +525,11 @@ export const useSiteStore = defineStore('site', () => {
     if (language) document.documentElement.setAttribute('lang', language)
     if (meta.direction) document.documentElement.setAttribute('dir', meta.direction)
     setMetaDescription(primary?.description || meta.description)
-    setCanonical(
-      chunk?.route?.canonical_url ||
-        joinSiteUrl(meta.base_url, route.path, boot.value.basePath || undefined),
-    )
+    const canonical = chunk?.route?.canonical_url ||
+      joinSiteUrl(meta.base_url, route.path, boot.value.basePath || undefined)
+    setCanonical(canonical)
     setAlternates(chunk?.route?.alternates)
+    applySocialMeta(route, primary, meta, title, canonical, language)
   }
 
   function applyNotFoundHead(): void {
@@ -443,6 +539,16 @@ export const useSiteStore = defineStore('site', () => {
     setMetaDescription(metadata.value.description)
     setCanonical(undefined)
     setAlternates([])
+    const meta = metadata.value
+    const title = document.title
+    applySocialMeta(
+      { path: currentPath.value || '/404.html', title },
+      null,
+      meta,
+      title,
+      undefined,
+      meta.language,
+    )
   }
 
   return {

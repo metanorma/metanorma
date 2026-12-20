@@ -2,6 +2,7 @@
 
 require "cgi"
 require "digest"
+require "json"
 
 module Metanorma
   module Document
@@ -36,6 +37,56 @@ module Metanorma
 
         def checksum(content)
           Digest::SHA256.hexdigest(content.to_s)
+        end
+
+        DEFAULT_THEME_MODES = %w[light dark system].freeze
+
+        def theme_profile_name(model)
+          tokens = model.theme_tokens
+          name = tokens&.profile_name.to_s
+          name = tokens&.theme_name.to_s if name.empty?
+          name = model.theme&.name.to_s if name.empty?
+          name
+        end
+
+        # Inline bootstrap that sets the initial theme mode/profile before
+        # first paint, honouring a stored preference and the profile's
+        # declared modes. Returns a script body without <script> tags.
+        def theme_bootstrap(model)
+          tokens = model.theme_tokens
+          profile = model.site_profile
+          modes = Array(tokens&.modes)
+          modes = Array(profile&.theme&.modes) if modes.empty?
+          modes = modes.map { |mode| mode.to_s.strip }.reject(&:empty?).uniq
+          modes = DEFAULT_THEME_MODES.dup if modes.empty?
+          modes << "system" unless modes.include?("system")
+          default_mode = tokens&.default_mode.to_s
+          default_mode = profile&.theme&.default_mode.to_s if default_mode.empty?
+          default_mode = "system" unless modes.include?(default_mode)
+          profile_name = tokens&.profile_name.to_s
+          profile_name = tokens&.theme_name.to_s if profile_name.empty?
+          profile_name = model.theme&.name.to_s if profile_name.empty?
+          profile_line = if profile_name.empty?
+                           ""
+                         else
+                           "root.setAttribute('data-theme-profile'," \
+                             "#{JSON.generate(profile_name)});"
+                         end
+          <<~JS.strip
+            (function(){try{
+            var modes=#{JSON.generate(modes)};
+            var mode=localStorage.getItem('metanorma-site-theme');
+            if(!mode||modes.indexOf(mode)<0){mode=#{JSON.generate(default_mode)};}
+            var resolved=mode;
+            if(mode==='system'){resolved=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+            var root=document.documentElement;
+            root.setAttribute('data-theme',resolved);
+            root.setAttribute('data-theme-mode',mode);
+            root.setAttribute('data-theme-modes',modes.join(','));
+            #{profile_line}
+            root.style.colorScheme=(resolved==='dark'||resolved==='oled'||resolved==='night')?'dark':'light';
+            }catch(e){}})();
+          JS
         end
 
         def media_type_for(path)
