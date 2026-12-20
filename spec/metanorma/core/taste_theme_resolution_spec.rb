@@ -30,29 +30,40 @@ RSpec.describe "taste and flavor HTML theme resolution" do # rubocop:disable RSp
     XML
   end
 
-  # A theme may extend a parent shipped by a flavor gem outside this
-  # bundle (oiml-cs extends oiml, registered by metanorma-oiml): that is
-  # a missing gem here, not a resolution fault. Its own name missing is.
+  # Flavor gems are consumer-declared, not this gem's dependencies
+  # (spec/support/legacy_spec_sandbox.rb): an example that needs one skips
+  # when it is missing. Flavors this gem ships (standoc, generic) never skip.
+  def require_flavour(gem)
+    return if LegacySpecSandbox.flavour_in_bundle?(gem)
+
+    skip "#{gem} is not in this bundle: the flavour is consumer-declared"
+  end
+
+  # The flavor gem that owns the model root of a taste or base flavor.
+  def root_gem(name)
+    base = Metanorma::Core::Flavors.find(name)&.base_flavor || name
+    gem = "metanorma-#{base}"
+    gem if LegacySpecSandbox::CONSUMER_FLAVOURS.include?(gem)
+  end
+
+  # A theme may extend a parent shipped by a flavor gem (oiml-cs extends
+  # oiml, registered by metanorma-oiml): skip only when that gem is missing.
   def load_theme(name)
     Metanorma::Html::Theme.load(name)
   rescue ArgumentError => e
     parent = e.message[/\AUnknown HTML theme: (\S+)/, 1]
-    raise if parent.nil? || parent == name.to_s
+    gem = "metanorma-#{parent}"
+    raise if parent.nil? || parent == name.to_s ||
+      !LegacySpecSandbox::CONSUMER_FLAVOURS.include?(gem)
 
-    skip "#{name}: parent theme #{parent} is not loaded in this bundle"
+    require_flavour(gem)
+    Metanorma::Html::Theme.load(name)
   end
 
   def render(flavor_name, xml)
     Metanorma::Core::DocumentHtmlConverter.new(flavor_name)
       .configure(lang: "en", script: "Latn")
       .convert("unused.presentation.xml", xml, true)
-  end
-
-  # The model root the entry (or its base) declares, for the skip reason.
-  def declared_root(name)
-    entry = flavors.find(name)
-    base = entry&.base_flavor && flavors.find(entry.base_flavor)
-    entry&.model_root || base&.model_root
   end
 
   shared_examples "renders its own theme" do |name, publisher_abbr|
@@ -62,10 +73,12 @@ RSpec.describe "taste and flavor HTML theme resolution" do # rubocop:disable RSp
     let(:html) { render(name, xml) }
 
     before do
-      unless root_class
-        root = declared_root(name) || "(flavor not registered)"
-        skip "#{name}: model root #{root} is not loaded in this bundle"
-      end
+      gem = root_gem(name)
+      require_flavour(gem) if gem
+    end
+
+    it "has a loaded model root" do
+      expect(root_class).not_to be_nil
     end
 
     it "is the flavor the table resolves for the document" do
