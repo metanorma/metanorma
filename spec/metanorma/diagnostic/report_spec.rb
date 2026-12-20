@@ -3,6 +3,7 @@
 require "spec_helper"
 require "json"
 require "tmpdir"
+require "fileutils"
 require "metanorma/diagnostic/report"
 
 RSpec.describe Metanorma::Diagnostic::Report do
@@ -19,7 +20,7 @@ RSpec.describe Metanorma::Diagnostic::Report do
         line: "000000", anchor: nil, id: nil },
     ]
   end
-  let(:log) { double("log", messages: entries) }
+  let(:log) { instance_double(Metanorma::Utils::Log, messages: entries) }
   let(:report) { described_class.from_log(log, document: "doc") }
 
   it "has one diagnostic per log entry with mapped policies" do
@@ -27,11 +28,20 @@ RSpec.describe Metanorma::Diagnostic::Report do
       .to eq(%w(error error warning info))
   end
 
-  it "round-trips through JSON into equal diagnostics" do
-    restored = described_class.from_json(report.to_json)
-    expect(restored.document).to eq("doc")
-    expect(restored.diagnostics).to eq(report.diagnostics)
-    expect(restored).to eq(report)
+  describe "JSON round trip" do
+    let(:restored) { described_class.from_json(report.to_json) }
+
+    it "restores the document name" do
+      expect(restored.document).to eq("doc")
+    end
+
+    it "restores equal diagnostics" do
+      expect(restored.diagnostics).to eq(report.diagnostics)
+    end
+
+    it "restores an equal report" do
+      expect(restored).to eq(report)
+    end
   end
 
   context "with a real Metanorma::Utils::Log" do
@@ -48,21 +58,33 @@ RSpec.describe Metanorma::Diagnostic::Report do
       end
     end
 
-    it "round-trips its mixed severities into equal diagnostics" do
+    let(:restored) { described_class.from_json(report.to_json) }
+
+    it "maps its mixed severities to policies" do
       expect(report.diagnostics.map(&:policy))
         .to eq(%w(error warning info))
-      restored = described_class.from_json(report.to_json)
+    end
+
+    it "round-trips them into equal diagnostics" do
       expect(restored.diagnostics).to eq(report.diagnostics)
     end
   end
 
-  it "writes valid JSON to <basename>.diagnostics.json" do
-    Dir.mktmpdir do |dir|
-      path = report.write(File.join(dir, "doc"))
+  describe "#write" do
+    let(:dir) { Dir.mktmpdir }
+    let(:path) { report.write(File.join(dir, "doc")) }
+
+    after { FileUtils.remove_entry(dir) }
+
+    it "writes to <basename>.diagnostics.json" do
       expect(path).to eq(File.join(dir, "doc.diagnostics.json"))
-      parsed = JSON.parse(File.read(path))
-      expect(parsed["document"]).to eq("doc")
-      expect(parsed["diagnostics"].size).to eq(4)
+    end
+
+    it "writes valid JSON holding every diagnostic" do
+      expect(JSON.parse(File.read(path))["diagnostics"].size).to eq(4)
+    end
+
+    it "writes JSON that parses back into an equal report" do
       expect(described_class.from_json(File.read(path))).to eq(report)
     end
   end

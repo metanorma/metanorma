@@ -25,8 +25,8 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
     ]
   end
 
-  it "matches the golden output" do
-    expect(described_class.new(diagnostics).to_s).to eq(<<~OUT)
+  let(:golden) do
+    <<~OUT
       parse:
         [warning] STANDOC_2 - Odd markup
       validation:
@@ -35,6 +35,10 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
         [info] STANDOC_10 - FYI
       1 error, 2 warnings
     OUT
+  end
+
+  it "matches the golden output" do
+    expect(described_class.new(diagnostics).to_s).to eq(golden)
   end
 
   it "reports zero counts for an empty list" do
