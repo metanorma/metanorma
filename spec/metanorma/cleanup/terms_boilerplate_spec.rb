@@ -8,6 +8,7 @@ require "tmpdir"
 RSpec.describe Metanorma::Standoc::Boilerplate do # rubocop:disable RSpec/SpecFilePathFormat
   let(:dir) { Dir.mktmpdir }
   let(:boilerplate) { "Term definition boilerplate." }
+  let(:intro) { "" }
 
   after { FileUtils.rm_rf(dir) }
 
@@ -32,6 +33,8 @@ RSpec.describe Metanorma::Standoc::Boilerplate do # rubocop:disable RSpec/SpecFi
       == Scope
 
       == Terms and definitions
+
+      #{intro}
 
       === Term1
 
@@ -86,6 +89,22 @@ RSpec.describe Metanorma::Standoc::Boilerplate do # rubocop:disable RSpec/SpecFi
       pres = presentation(semantic(true))
       expect(label(pres.at("//sections/terms/terms"))).to eq "Clause 2.1"
       expect(term_labels(pres)).to eq ["Clause 2.2", "Clause 2.3"]
+    end
+  end
+
+  context "when the taste asks for it and the terms clause has an intro" do
+    let(:intro) { "User preface paragraph." }
+    let(:terms) { parse(semantic(true)).at("//sections/terms") }
+
+    # standoc.rng: <terms> allows title?, BasicBlock*, then term/terms only
+    it "puts no loose block after the subclause" do
+      expect(terms.xpath("./terms[1]/following-sibling::*[not(self::term)]"))
+        .to be_empty
+    end
+
+    it "keeps the author's intro before the subclause" do
+      expect(terms.xpath("./terms/preceding-sibling::p").map(&:text))
+        .to include(intro)
     end
   end
 
