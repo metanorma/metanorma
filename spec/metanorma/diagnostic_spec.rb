@@ -178,6 +178,33 @@ RSpec.describe Metanorma::Diagnostic do
       expect(d.source_span).to be_nil
     end
 
+    def located(location)
+      described_class.from_log_entry(
+        entry(1).merge(location: location, line: "000000", anchor: nil,
+                       id: nil),
+        stage: :validation,
+      )
+    end
+
+    it "takes the span line from an Asciidoctor location" do
+      expect(located("Asciidoctor Line 000042").source_span)
+        .to eq(Metanorma::Diagnostic::SourceSpan.new(line: 42))
+    end
+
+    it "takes the span line from an XML location" do
+      expect(located("XML Line 000007").source_span)
+        .to eq(Metanorma::Diagnostic::SourceSpan.new(line: 7))
+    end
+
+    it "takes the node anchor from an ID location without anchor or id" do
+      expect(located("ID sec-intro").node_anchor).to eq("sec-intro")
+    end
+
+    it "prefers the entry's anchor over its ID location" do
+      d = described_class.from_log_entry(entry(1), stage: :validation)
+      expect(d.node_anchor).to eq("_sec1")
+    end
+
     it "rejects a stage outside STAGES" do
       expect { described_class.from_log_entry(entry(1), stage: :render) }
         .to raise_error(ArgumentError, /render/)

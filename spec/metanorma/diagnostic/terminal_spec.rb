@@ -153,4 +153,34 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
         .to eq("[error] E ID sec-intro:1 Unresolved xref")
     end
   end
+
+  context "with real Log entries whose position is only in their location" do
+    let(:log) do
+      Metanorma::Utils::Log.new(
+        { E: { category: "C", error: "Bad thing", severity: 1 } },
+      ).tap { |l| allow(l).to receive(:warn) }
+    end
+
+    def line_for_loc(loc)
+      log.add("E", loc)
+      d = Metanorma::Diagnostic.from_log_entry(log.messages.last,
+                                               stage: :validation)
+      described_class.new([d]).to_s.lines[1].strip
+    end
+
+    it "shows the line of a string Asciidoctor location" do
+      expect(line_for_loc("Asciidoctor Line 000042"))
+        .to eq("[error] E line 42 Bad thing")
+    end
+
+    it "shows the line of an Asciidoctor node" do
+      node = Struct.new(:lineno, :parent).new("17", nil)
+      expect(line_for_loc(node)).to eq("[error] E line 17 Bad thing")
+    end
+
+    it "shows the id of an Asciidoctor node" do
+      node = Struct.new(:id, :parent).new("sec-intro", nil)
+      expect(line_for_loc(node)).to eq("[error] E ID sec-intro Bad thing")
+    end
+  end
 end
