@@ -1,6 +1,6 @@
 /* === Figures === */
 figure { margin: 1.4em 0; max-width: 100%; text-align: center; }
-figure img { display: block; margin: 0 auto; }
+figure img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 figcaption {
   font-style: italic; font-size: 0.9em;
   margin-top: 0.5em; color: var(--color-text-light);

@@ -11,8 +11,9 @@
   display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
   background: var(--color-bg); border: 1px solid var(--color-border);
   border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
-  padding: 0.4em 0; z-index: 100; min-width: 180px;
-  font-size: 0.82em; white-space: nowrap;
+  padding: 0.4em 0; z-index: 100;
+  min-width: min(180px, 90vw); max-width: min(90vw, 26em);
+  font-size: 0.82em; white-space: normal; overflow-wrap: anywhere;
 }
 .math-container:hover .stem-dropdown { display: block; }
 .stem-dropdown-label {

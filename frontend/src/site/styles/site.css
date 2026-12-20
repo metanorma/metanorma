@@ -666,6 +666,89 @@ svg {
 }
 
 /* ============================================================
+   Mobile-first touch targets, input sizing and safe-area insets
+   ============================================================ */
+
+html .site-shell .site-topbar {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-top: env(safe-area-inset-top);
+  min-height: calc(var(--site-topbar-height) + env(safe-area-inset-top));
+}
+
+html .site-shell .site-sidebar {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+}
+
+html .site-shell .search-overlay {
+  padding-top: max(clamp(1rem, 6vh, 4rem), env(safe-area-inset-top));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+html .site-shell .site-footer {
+  padding-bottom: max(3rem, calc(2rem + env(safe-area-inset-bottom)));
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  html[data-theme] .site-shell .site-topbar .icon-button,
+  html[data-theme] .site-shell .site-topbar .search-trigger,
+  html[data-theme] .site-shell .search-overlay .search-close,
+  html[data-theme] .site-shell .site-sidebar .sidebar-close,
+  html[data-theme] .site-shell .site-sidebar .nav-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html[data-theme] .site-shell .site-topbar .icon-button,
+  html[data-theme] .site-shell .site-topbar .search-trigger {
+    width: 44px;
+    height: 44px;
+  }
+  html[data-theme] .site-shell .site-topbar .variant-select,
+  html[data-theme] .site-shell .site-sidebar .sidebar-filter-input,
+  html[data-theme] .site-shell .search-overlay .search-input {
+    min-height: 44px;
+  }
+  html[data-theme] .site-shell .search-overlay .search-result {
+    padding: 0.75rem;
+  }
+  html[data-theme] .site-shell .site-sidebar .nav-link,
+  html[data-theme] .site-shell .site-sidebar .nav-label {
+    min-height: 44px;
+    align-items: center;
+  }
+  html[data-theme] .site-shell .site-topbar .site-brand,
+  html[data-theme] .site-shell .breadcrumb-link,
+  html[data-theme] .skip-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  html .site-shell .site-topbar {
+    padding-left: max(0.65rem, env(safe-area-inset-left));
+    padding-right: max(0.65rem, env(safe-area-inset-right));
+  }
+  html[data-theme] .site-shell .site-topbar .variant-select,
+  html[data-theme] .site-shell .site-sidebar .sidebar-filter-input,
+  html[data-theme] .site-shell .search-overlay .search-input {
+    font-size: 16px;
+  }
+  html .site-shell .search-overlay {
+    padding:
+      max(0.5rem, env(safe-area-inset-top))
+      max(0.5rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom))
+      max(0.5rem, env(safe-area-inset-left));
+  }
+}
+
+/* ============================================================
    Print and motion preferences
    ============================================================ */
 

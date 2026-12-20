@@ -22,6 +22,7 @@ module Metanorma
         APP_SCRIPT_PATH = "assets/app.iife.js"
         APP_STYLESHEET_PATH = "assets/app.css"
         THEME_STYLESHEET_PATH = "assets/theme.css"
+        ENGINE_STYLESHEET_PATH = "assets/engine.css"
         THEME_BOOTSTRAP = <<~JS.strip
           (function(){try{var m=localStorage.getItem('metanorma-site-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-theme-mode',m);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();
         JS
@@ -332,7 +333,8 @@ module Metanorma
             "<head>",
             "  <meta charset=\"utf-8\">",
             "  <meta name=\"viewport\" " \
-            "content=\"width=device-width, initial-scale=1\">",
+            "content=\"width=device-width, initial-scale=1, " \
+            "viewport-fit=cover\">",
             "  <meta name=\"generator\" content=\"Metanorma\">",
             "  <title>#{esc(meta.title)}</title>",
           ]
@@ -409,7 +411,8 @@ module Metanorma
             seen = {}
             files = add_fallback_assets(
               runtime_files + supplied_asset_files,
-            ) + profile_asset_files + generated_theme_files
+            ) + profile_asset_files + generated_theme_files +
+              generated_engine_files
             files.each_with_object([]) do |file, result|
               next if seen[file.path]
 
@@ -495,6 +498,20 @@ module Metanorma
                               "text/css")]
         end
 
+        def generated_engine_files
+          css = engine_stylesheet
+          return [] if css.nil? || css.empty?
+
+          [RenderHelpers.file(ENGINE_STYLESHEET_PATH, css, "text/css")]
+        end
+
+        def engine_stylesheet
+          @engine_stylesheet ||= Metanorma::Html::AssetPipeline.new
+            .compile_css(components_only: true)
+        rescue LoadError, StandardError
+          nil
+        end
+
         def theme_stylesheet
           @theme_stylesheet ||= RenderHelpers.theme_stylesheet(
             @model.theme_tokens,
@@ -504,19 +521,23 @@ module Metanorma
 
         def theme_link_lines(meta)
           tokens = @model.theme_tokens
-          return [] if tokens.nil?
-
           lines = []
-          font_url = tokens.font_url.to_s.strip
-          if font_url.match?(%r{\Ahttps?://}i)
-            lines << "  <link rel=\"stylesheet\" " \
-                     "href=\"#{esc(font_url)}\">"
+          if tokens
+            font_url = tokens.font_url.to_s.strip
+            if font_url.match?(%r{\Ahttps?://}i)
+              lines << "  <link rel=\"stylesheet\" " \
+                       "href=\"#{esc(font_url)}\">"
+            end
+            unless theme_stylesheet.nil?
+              lines << "  <link rel=\"stylesheet\" " \
+                       "href=\"#{esc(meta.href_for(THEME_STYLESHEET_PATH))}\">"
+            end
           end
-          unless theme_stylesheet.nil?
+          unless engine_stylesheet.nil? || engine_stylesheet.empty?
             lines << "  <link rel=\"stylesheet\" " \
-                     "href=\"#{esc(meta.href_for(THEME_STYLESHEET_PATH))}\">"
+                     "href=\"#{esc(meta.href_for(ENGINE_STYLESHEET_PATH))}\">"
           end
-          unless tokens.stylesheet.to_s.empty?
+          if tokens && !tokens.stylesheet.to_s.empty?
             href = meta.href_for(tokens.stylesheet)
             lines << "  <link rel=\"stylesheet\" href=\"#{esc(href)}\">"
           end

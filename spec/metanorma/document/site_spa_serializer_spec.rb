@@ -124,6 +124,17 @@ RSpec.describe Metanorma::Document::SiteModel::SpaSerializer do
       expect(result.file("404.html").content).to eq(shell)
     end
 
+    it "emits and links the shared engine component stylesheet" do
+      css = result.file("assets/engine.css")
+      expect(css).not_to be_nil
+      expect(css.media_type).to eq("text/css")
+      expect(css.content).to include(".table-scroll-wrapper")
+      expect(css.content).to include("--mn-primary:")
+      shell = result.file("index.html").content
+      expect(shell).to include('href="/docs/assets/engine.css"')
+      expect(shell).to include("viewport-fit=cover")
+    end
+
     it "emits the asset manifest, sitemap and robots files" do
       manifest = JSON.parse(result.file("asset-manifest.json").content)
       paths = manifest["assets"].map { |asset| asset["path"] }

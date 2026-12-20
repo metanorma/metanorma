@@ -27,6 +27,7 @@ module Metanorma
       ].freeze
 
       BASE_CSS = %w[
+        base/_defaults
         base/_reset
         base/_typography
         base/_layout
@@ -74,8 +75,12 @@ module Metanorma
         js_parts.join("\n")
       end
 
-      def compile_css(flavor_css: nil)
-        modules = BASE_CSS + COMPONENT_CSS
+      def compile_css(flavor_css: nil, components_only: false)
+        modules = if components_only
+                    %w[base/_defaults] + COMPONENT_CSS
+                  else
+                    BASE_CSS + COMPONENT_CSS
+                  end
         modules << "flavors/#{flavor_css}" if flavor_css
 
         css_parts = modules.filter_map do |mod|

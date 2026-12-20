@@ -1021,7 +1021,8 @@ module Metanorma
             "<head>",
             "  <meta charset=\"utf-8\">",
             "  <meta name=\"viewport\" " \
-            "content=\"width=device-width, initial-scale=1\">",
+            "content=\"width=device-width, initial-scale=1, " \
+            "viewport-fit=cover\">",
             "  <title>#{esc(document_title)}</title>",
           ]
           lines.concat(meta_lines(route, primary, meta))
@@ -1657,7 +1658,8 @@ module Metanorma
             "<head>",
             "  <meta charset=\"utf-8\">",
             "  <meta name=\"viewport\" " \
-            "content=\"width=device-width, initial-scale=1\">",
+            "content=\"width=device-width, initial-scale=1, " \
+            "viewport-fit=cover\">",
             "  <title>#{esc(title)}</title>",
             "  <link rel=\"stylesheet\" " \
             "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">",

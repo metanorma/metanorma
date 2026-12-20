@@ -36,6 +36,7 @@ tr:hover td { background: var(--mn-primary-light); }
 
 .table-scroll-wrapper {
   margin: 1.4em 0;
+  max-width: 100%;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: var(--radius-sm);

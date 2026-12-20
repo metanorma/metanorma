@@ -5,7 +5,10 @@
 .mn-labeled-list {
   list-style: none;
   padding-left: 2.25em;
+  overflow-wrap: anywhere;
 }
+
+.mn-labeled-list > li { min-width: 0; }
 
 .mn-labeled-list .li-label {
   display: inline-block;

@@ -4,15 +4,20 @@
   text-indent: -2.5em;
   font-size: 0.93em; line-height: 1.7;
   border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
 }
 .biblio-entry:last-child { border-bottom-color: transparent; }
 .norm-ref-entry {
   padding: 0.5em 0;
   font-size: 0.93em; line-height: 1.7;
   border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
 }
 .norm-ref-entry:last-child { border-bottom-color: transparent; }
 .biblio-ordinal { font-weight: 600; font-family: var(--font-sans); }
-.ref-pubid { font-weight: 500; color: var(--mn-primary); font-family: var(--font-sans); }
-.biblio-link { color: inherit; text-decoration: none; }
+.ref-pubid {
+  font-weight: 500; color: var(--mn-primary); font-family: var(--font-sans);
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.biblio-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .biblio-link:hover .ref-pubid { text-decoration: underline; }
