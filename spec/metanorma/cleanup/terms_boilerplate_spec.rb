@@ -89,6 +89,19 @@ RSpec.describe Metanorma::Standoc::Boilerplate do # rubocop:disable RSpec/SpecFi
     end
   end
 
+  context "when the taste asks for it but the boilerplate is empty" do
+    let(:boilerplate) { "" }
+
+    it "inserts no subclause" do
+      expect(parse(semantic(true)).at("//sections/terms/terms")).to be_nil
+    end
+
+    it "numbers the terms from one" do
+      expect(term_labels(presentation(semantic(true))))
+        .to eq ["Clause 2.1", "Clause 2.2"]
+    end
+  end
+
   context "when the taste does not ask for it" do
     let(:terms) { parse(semantic(false)).at("//sections/terms") }
 

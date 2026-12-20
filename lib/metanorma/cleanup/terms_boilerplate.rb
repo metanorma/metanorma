@@ -26,8 +26,10 @@ module Metanorma
       # A taste whose i18n sets term_def_boilerplate_numbered (IALA) gets the
       # term_def_boilerplate as its own untitled terms subclause, numbered
       # with the terms that follow it; everyone else gets loose content.
+      # An empty boilerplate gets no subclause, so it takes no number.
       def term_def_boilerplate_wrap(content)
         @i18n.get["term_def_boilerplate_numbered"] or return content
+        content.strip.empty? and return content
         "<terms #{add_id_text}>#{content}</terms>"
       end
 
