@@ -10,6 +10,7 @@ module Metanorma
     #   [error] STANDOC_7 doc.adoc:42 Unresolved xref -- Fix the target
     class Terminal
       NO_LOCATION = "-"
+      UNKNOWN_STAGE = "unknown"
 
       def initialize(diagnostics)
         @diagnostics = Array(diagnostics)
@@ -27,10 +28,17 @@ module Metanorma
 
       private
 
+      # Diagnostics without a stage (stage is optional on the model) go
+      # under UNKNOWN_STAGE, after the known stages.
       def group_by_stage
-        stages = Diagnostic::STAGES
-        @diagnostics.group_by { |d| d.stage.to_s }
-          .sort_by { |stage, _| [stages.index(stage) || stages.size, stage] }
+        stages = Diagnostic::STAGES + [UNKNOWN_STAGE]
+        @diagnostics.group_by { |d| stage_label(d) }
+          .sort_by { |stage, _| stages.index(stage) }
+      end
+
+      def stage_label(diag)
+        s = diag.stage.to_s
+        s.empty? ? UNKNOWN_STAGE : s
       end
 
       def line(diag)
@@ -44,16 +52,22 @@ module Metanorma
       # The source file position when the span names a file, plus the
       # node ("ID <anchor or id>", as err.html shows it). Without a file,
       # a span line is an XML line: it is qualified by the node, or
-      # labelled "line N", never printed bare.
+      # labelled "line N", never printed bare. A column means nothing
+      # without its line, so a column-only span adds no position.
       def location(diag)
         span = diag.source_span
-        pos = [span&.line, span&.column].compact.join(":")
+        pos = position(span)
         node = node_ref(diag)
         if span&.file then file_location(span.file, pos, node)
         elsif node then [node, pos].reject(&:empty?).join(":")
         elsif !pos.empty? then "line #{pos}"
         else NO_LOCATION
         end
+      end
+
+      def position(span)
+        span&.line or return ""
+        [span.line, span.column].compact.join(":")
       end
 
       def file_location(file, pos, node)

@@ -45,6 +45,27 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
     expect(described_class.new([]).to_s).to eq("0 errors, 0 warnings\n")
   end
 
+  context "with diagnostics that have no stage" do
+    let(:diagnostics) do
+      [diag(rule_id: "X", policy: "error", message: "nostage"),
+       diag(rule_id: "Y", stage: "parse", policy: "warning", message: "p")]
+    end
+
+    let(:golden) do
+      <<~OUT
+        parse:
+          [warning] Y - p
+        unknown:
+          [error] X - nostage
+        1 error, 1 warning
+      OUT
+    end
+
+    it "groups them under a named stage after the known stages" do
+      expect(described_class.new(diagnostics).to_s).to eq(golden)
+    end
+  end
+
   describe "location column" do
     def line_for(**attrs)
       described_class.new([diag(rule_id: "R", stage: "validation",
@@ -72,6 +93,15 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
 
     it "labels a bare line without file or node" do
       expect(line_for(source_span: span(line: 7))).to eq("[error] R line 7 M")
+    end
+
+    it "does not print a column-only span as a line" do
+      expect(line_for(source_span: span(column: 3))).to eq("[error] R - M")
+    end
+
+    it "drops a column-only span next to a file" do
+      expect(line_for(source_span: span(file: "d.adoc", column: 3)))
+        .to eq("[error] R d.adoc M")
     end
 
     it "keeps file and line and adds the node" do
