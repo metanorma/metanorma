@@ -8,15 +8,15 @@ Gem::Specification.new do |spec|
   spec.authors       = ["Ribose Inc."]
   spec.email         = ["open.source@ribose.com"]
 
-  spec.summary       = "metanorma-standoc realises standards following " \
-                       "the Metanorma standoc model"
+  spec.summary       = "The consolidated Metanorma toolchain: document model, " \
+                       "standoc processors and renderers"
   spec.description   = <<~DESCRIPTION
-    metanorma-standoc realises standards following the Metanorma standoc model
-
-    This gem is in active development.
+    The consolidated Metanorma gem: the document model (metanorma-document,
+    metanorma-mirror, metanorma-mko), the Standoc and IsoDoc processors,
+    the HTML renderer and the collection layer.
   DESCRIPTION
 
-  spec.homepage      = "https://github.com/metanorma/metanorma-standoc"
+  spec.homepage      = "https://github.com/metanorma/metanorma"
   spec.license       = "BSD-2-Clause"
 
   spec.bindir        = "exe"
