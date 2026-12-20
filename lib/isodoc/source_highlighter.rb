@@ -321,12 +321,7 @@ module IsoDoc
         table = IsoDoc::SourceHighlighter.pdf_line_table_html(tokens)
         restored = sourcecode_restore_callouts_pdf_table(table, callouts)
         s.children = restored
-        source_id = source_element["original-id"] || source_element["id"]
-        if source_id
-          s.xpath(".//tr[@id]", s).each do |tr|
-            tr["id"] = "#{source_id}_#{tr['id']}"
-          end
-        end
+        sourcecode_disambiguate_line_ids(s, source_element, s)
       else
         rendered = IsoDoc::SourceHighlighter.render_pdf_projection(tokens)
         restored = sourcecode_restore_callouts_text(rendered, callouts)
@@ -339,6 +334,16 @@ module IsoDoc
       return table_html if callouts.empty?
 
       table_html
+    end
+
+    def sourcecode_disambiguate_line_ids(container, source_element, fmt_sourcecode)
+      source_id = source_element["original-id"] || source_element["id"] ||
+        fmt_sourcecode["id"]
+      return unless source_id
+
+      container.xpath(".//*[local-name() = 'tr'][@id]").each do |tr|
+        tr["id"] = "#{source_id}_#{tr['id']}"
+      end
     end
 
     def sourcecode_highlight_block(source_element, fmt_sourcecode, renderer:)
@@ -374,10 +379,7 @@ module IsoDoc
           pre.children = to_xml(unwrap_highlighted_code(pre.children)).sub(/\s+$/, "")
         end
         sourcecode_restore_callouts_table(element, callouts)
-        source_id = source_element["original-id"] || source_element["id"]
-        element.xpath(".//tr[@id]").each do |tr|
-          tr["id"] = "#{source_id}_#{tr['id']}" if source_id
-        end
+        sourcecode_disambiguate_line_ids(element, source_element, s)
         s.add_child(element)
       else
         html = if renderer == :word
