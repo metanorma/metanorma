@@ -7,6 +7,14 @@
 /* Math container — hover dropdown for source formats */
 .math-container { position: relative; display: inline; }
 .math-container math { font-style: normal; }
+/* Inline MathML wider than its line scrolls inside its own box rather than widening the page. */
+.math-scroll {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+}
 .stem-dropdown {
   display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
   background: var(--color-bg); border: 1px solid var(--color-border);

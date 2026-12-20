@@ -26,6 +26,11 @@ RSpec.describe "HTML renderer stem and fmt-stem pairs" do
     html.scan("<mi>#{name}</mi>").size
   end
 
+  it "wraps rendered math in an overflow-scroll wrapper" do
+    html = render("#{stem('a', 'AA')}#{fmt_stem('a', 'AA')}")
+    expect(html).to include('<span class="math-container"><span class="math-scroll">')
+  end
+
   it "keeps a stem that has no formatted counterpart" do
     html = render("#{stem('a', 'AA')}#{stem('b', 'BB')}#{fmt_stem('a', 'AA')}")
     expect([count(html, "AA"), count(html, "BB")]).to eq([1, 1])

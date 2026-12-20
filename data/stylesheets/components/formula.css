@@ -24,6 +24,12 @@
   overflow-x: auto;
   padding: 0.2em 0;
 }
+.formula-main > .math-container > .math-scroll {
+  display: inline;
+  max-width: none;
+  overflow: visible;
+  vertical-align: baseline;
+}
 .formula .stem { font-style: italic; font-size: 1.05em; }
 .formula-number {
   font-family: var(--font-sans);

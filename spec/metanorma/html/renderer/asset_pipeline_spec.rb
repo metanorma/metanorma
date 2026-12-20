@@ -27,6 +27,11 @@ RSpec.describe Metanorma::Html::AssetPipeline do
       expect(css).to include(".note-block")
       expect(css).to include(".example")
     end
+
+    it "bounds inline MathML overflow without altering display formulas" do
+      expect(css).to include(".math-scroll")
+      expect(css).to include(".formula-main > .math-container > .math-scroll")
+    end
   end
 
   describe "#compile_js" do
