@@ -14,11 +14,21 @@ module Metanorma
       def term_defs_boilerplate(div, source, term, _preface, isodoc)
         verify_term_defs_source(source)
         a = @i18n.term_def_boilerplate and
-          div.next = boilerplate_snippet_convert(a, isodoc)
+          div.next = term_def_boilerplate_wrap(
+            boilerplate_snippet_convert(a, isodoc),
+          )
         a = if source.empty? && term.nil? then @i18n.no_terms_boilerplate
             else term_defs_boilerplate_cont(source, term, isodoc)
             end
         a and div.next = boilerplate_snippet_convert(a, isodoc)
+      end
+
+      # A taste whose i18n sets term_def_boilerplate_numbered (IALA) gets the
+      # term_def_boilerplate as its own untitled terms subclause, numbered
+      # with the terms that follow it; everyone else gets loose content.
+      def term_def_boilerplate_wrap(content)
+        @i18n.get["term_def_boilerplate_numbered"] or return content
+        "<terms #{add_id_text}>#{content}</terms>"
       end
 
       def verify_term_defs_source(source)
