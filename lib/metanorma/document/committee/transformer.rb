@@ -30,7 +30,7 @@ module Metanorma
         def call(document)
           unresolved = []
           contributors = vals(val(document, :bibdata), :contributor).map do |contributor|
-            mapping = Mappings.resolve(val(contributor, :organization))
+            mapping = Mappings.resolve(contributor)
             if mapping&.committee?(contributor)
               mapping.map(contributor, date: document_date(document),
                                        register: @register, unresolved: unresolved)

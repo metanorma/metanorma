@@ -1,0 +1,32 @@
+---
+id: https://relaton.org/units/ieee/lmsc
+sdo:
+  ref: https://www.ieee.org
+  name: IEEE
+kind:
+  scheme: ieee
+  concept: LAN/MAN Standards Committee
+  shared: standards-committee
+  duration: standing
+identifiers:
+- scheme: ieee-acronym
+  notation: LMSC
+names:
+- language: en
+  text: IEEE 802 LAN/MAN Standards Committee
+status:
+- status: active
+  source:
+    feed: ieee-802
+    page: https://www.ieee802.org/
+    at: '2026-12-09T11:47:08Z'
+    sha256: c594fdef9a01b934286914dcff2510d9f33f3c71602a1053430a4d8dd0668a4d
+  certainty: stated
+parents:
+- organization:
+    ref: https://relaton.org/orgs/ieee
+sources:
+- feed: ieee-802
+  page: https://www.ieee802.org/
+  at: '2026-12-09T11:47:08Z'
+  sha256: c594fdef9a01b934286914dcff2510d9f33f3c71602a1053430a4d8dd0668a4d
