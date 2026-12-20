@@ -55,4 +55,17 @@ RSpec.describe IsoDoc::SourceHighlighter do
     expect(fmt.to_xml).not_to include("class=")
     expect(fmt.to_xml).not_to include("sl-")
   end
+
+  it "mints unique line row ids across line-numbered sourcecode blocks" do
+    doc = Nokogiri::XML(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sourcecode lang="ruby" id="s1" linenums="true"><fmt-sourcecode lang="ruby">puts 1</fmt-sourcecode></sourcecode>
+        <sourcecode lang="ruby" linenums="true"><fmt-sourcecode id="f2" lang="ruby">puts 2</fmt-sourcecode></sourcecode>
+      </iso-standard>
+    XML
+    convert = IsoDoc::XslfoPdfConvert.new({ sourcehighlighter: true, source_theme: "metanorma" })
+    convert.project_sourcecode_for_pdf(doc)
+    ids = doc.xpath("//*[local-name() = 'tr'][@id]").map { |tr| tr["id"] }
+    expect(ids).to eq(%w[s1_line-1 f2_line-1])
+  end
 end
