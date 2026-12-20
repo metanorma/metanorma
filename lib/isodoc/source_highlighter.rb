@@ -236,12 +236,10 @@ module IsoDoc
       xml_escape_text(value.to_s).gsub('"', "&quot;")
     end
 
-    def pdf_span(token)
-      return token.text if token.raw
-
-      style = token.style || {}
-      attrs = [%(role="#{xml_escape_attr(token.role)}")]
-      attrs << %(modifiers="#{xml_escape_attr(Array(token.modifiers).join(' '))}") unless Array(token.modifiers).empty?
+    def pdf_style_attributes(role, modifiers, style)
+      style ||= {}
+      attrs = [%(role="#{xml_escape_attr(role)}")]
+      attrs << %(modifiers="#{xml_escape_attr(Array(modifiers).join(' '))}") unless Array(modifiers).empty?
       %w[foreground background highlight].each do |key|
         attrs << %(#{key}="#{xml_escape_attr(style[key])}") if style[key]
       end
@@ -252,7 +250,14 @@ module IsoDoc
         "font_weight" => "font-weight", "font_width" => "font-width" }.each do |key, attr|
         attrs << %(#{attr}="#{xml_escape_attr(style[key])}") if style[key]
       end
-      "<span #{attrs.join(' ')}>#{xml_escape_text(token.text)}</span>"
+      attrs.join(" ")
+    end
+
+    def pdf_span(token)
+      return token.text if token.raw
+
+      attrs = pdf_style_attributes(token.role, token.modifiers, token.style)
+      "<span #{attrs}>#{xml_escape_text(token.text)}</span>"
     end
 
     def render_pdf_projection(tokens)
@@ -324,7 +329,8 @@ module IsoDoc
         sourcecode_disambiguate_line_ids(s, source_element, s)
       else
         rendered = IsoDoc::SourceHighlighter.render_pdf_projection(tokens)
-        restored = sourcecode_restore_callouts_text(rendered, callouts)
+        restored = sourcecode_restore_callouts_text(rendered, callouts,
+                                                    pdf: true)
         s.children = restored
       end
       dl_nodes.each { |dl| s.add_child(dl) }
@@ -333,7 +339,9 @@ module IsoDoc
     def sourcecode_restore_callouts_pdf_table(table_html, callouts)
       return table_html if callouts.empty?
 
-      table_html
+      table = Nokogiri::XML(table_html).root
+      sourcecode_restore_callouts_table(table, callouts, pdf: true)
+      table.to_xml
     end
 
     def sourcecode_disambiguate_line_ids(container, source_element, fmt_sourcecode)
@@ -394,7 +402,7 @@ module IsoDoc
       dl_nodes.each { |dl| s.add_child(dl) }
     end
 
-    def sourcecode_restore_callouts_text(html, callouts)
+    def sourcecode_restore_callouts_text(html, callouts, pdf: false)
       lines = html.split(/[\n\r]/)
       lines.each_with_index do |line, index|
         while !callouts.empty? && callouts[0][:line] == index
@@ -402,21 +410,25 @@ module IsoDoc
           # there is no trailing whitespace in the string to substitute:
           # append the marker after the line's markup. The callout
           # renderer supplies its own leading space.
-          line << "#{reinsert_callout(callouts[0][:xml])} "
+          line << "#{callout_marker(callouts[0][:xml], pdf: pdf)} "
           callouts.shift
         end
       end
       lines.join("\n")
     end
 
-    def sourcecode_restore_callouts_table(table, callouts)
+    def sourcecode_restore_callouts_table(table, callouts, pdf: false)
       table.xpath(".//td[@class = 'sourcecode-code']/sourcecode")
         .each_with_index do |cell, index|
         while !callouts.empty? && callouts[0][:line] == index
-          cell << " #{reinsert_callout(callouts[0][:xml])} "
+          cell << " #{callout_marker(callouts[0][:xml], pdf: pdf)} "
           callouts.shift
         end
       end
+    end
+
+    def callout_marker(node, pdf: false)
+      pdf ? reinsert_pdf_callout(node) : reinsert_callout(node)
     end
 
     def reinsert_callout(node)
@@ -430,15 +442,27 @@ module IsoDoc
       "<span class='#{prefix}comment'#{style_attr}>#{to_xml(node)}</span>"
     end
 
-    def callout_marker_style
+    def reinsert_pdf_callout(node)
+      attrs = IsoDoc::SourceHighlighter.pdf_style_attributes(
+        "comment", [], callout_marker_style_hash
+      )
+      "<span #{attrs}>#{to_xml(node)}</span>"
+    end
+
+    def callout_marker_style_hash
       theme = JSON.parse(IsoDoc::SourceHighlighter.theme_json(@source_theme))
       selector = Array(theme["selectors"]).find { |s| s["role"] == "comment" }
-      style = selector && selector["style"] || {}
-      IsoDoc::SourceHighlighter.word_style(
-        IsoDoc::SourceHighlighter::RenderedToken.new(text: "", style: style),
-      )
+      (selector && selector["style"]) || {}
     rescue StandardError
-      ""
+      {}
+    end
+
+    def callout_marker_style
+      IsoDoc::SourceHighlighter.word_style(
+        IsoDoc::SourceHighlighter::RenderedToken.new(
+          text: "", style: callout_marker_style_hash,
+        ),
+      )
     end
 
     def unwrap_highlighted_code(children)
