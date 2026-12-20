@@ -212,8 +212,8 @@ onBeforeUnmount(() => {
 .action-icon-text { display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; letter-spacing: -0.02em; }
 .reader-control { position: relative; }
 .reader-menu {
-  position: absolute; left: 0; top: calc(100% + 6px); z-index: 60;
-  width: 15rem; padding: 0.75rem;
+  position: absolute; right: 0; left: auto; top: calc(100% + 6px); z-index: 60;
+  width: min(15rem, calc(100vw - 1.5rem)); padding: 0.75rem;
   background: var(--site-surface); color: var(--site-text);
   border: 1px solid var(--site-border); border-radius: 12px;
   box-shadow: var(--site-shadow-lg);
