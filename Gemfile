@@ -14,7 +14,7 @@ gem "debug"
 gem "guard", "~> 2.14"
 gem "guard-rspec", "~> 4.7"
 # Label-style profile spec (spec/metanorma/generic/label_style_spec.rb).
-gem "kaleidl", "0.1.23"
+gem "kaleidl", "~> 0.1.23"
 gem "moxml", github: "lutaml/moxml", branch: "main"
 gem "openssl"
 gem "rake"

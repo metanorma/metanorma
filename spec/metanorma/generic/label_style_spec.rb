@@ -15,8 +15,8 @@ RSpec.describe "the metanorma-generic LADL label-style profile" do
     expect(Bundler.definition.dependencies.map(&:name)).to include("kaleidl")
   end
 
-  it "does not load the retired ladl gem" do
-    expect(Gem.loaded_specs).not_to have_key("ladl")
+  it "does not resolve the retired ladl gem anywhere in the bundle" do
+    expect(Bundler.load.specs.map(&:name)).not_to include("ladl")
   end
 
   it "loads through Kaleidl.load_profile" do
