@@ -14,11 +14,42 @@ module Metanorma
       def term_defs_boilerplate(div, source, term, _preface, isodoc)
         verify_term_defs_source(source)
         a = @i18n.term_def_boilerplate and
-          div.next = boilerplate_snippet_convert(a, isodoc)
+          term_def_boilerplate_insert(div,
+                                      boilerplate_snippet_convert(a, isodoc))
         a = if source.empty? && term.nil? then @i18n.no_terms_boilerplate
             else term_defs_boilerplate_cont(source, term, isodoc)
             end
         a and div.next = boilerplate_snippet_convert(a, isodoc)
+      end
+
+      # A taste whose i18n sets term_def_boilerplate_numbered (IALA) gets the
+      # term_def_boilerplate as its own untitled terms subclause, numbered
+      # with the terms that follow it; everyone else gets loose content.
+      # An empty boilerplate gets no subclause, so it takes no number.
+      # The subclause goes after all the section's loose blocks, just before
+      # its first term, terms or definitions: standoc.rng allows no block
+      # after a subclause, and the author's intro stays above it.
+      def term_def_boilerplate_insert(div, content)
+        if !@i18n.get["term_def_boilerplate_numbered"] ||
+            content.strip.empty?
+          return div.next = content
+        end
+
+        sub = "<terms #{add_id_text}>#{content}</terms>"
+        sect = term_def_boilerplate_section(div)
+        if (first = sect.at("./term | ./terms | ./definitions"))
+          first.previous = sub
+        else sect.add_child(sub)
+        end
+      end
+
+      # div is the section title, or the placeholder text inside a
+      # "(default)" boilerplate clause or note of that section.
+      def term_def_boilerplate_section(div)
+        sect = div.parent
+        sect["type"] == "boilerplate" &&
+          %w(clause note).include?(sect.name) and sect = sect.parent
+        sect
       end
 
       def verify_term_defs_source(source)
