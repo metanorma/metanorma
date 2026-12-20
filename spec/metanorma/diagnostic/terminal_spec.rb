@@ -2,6 +2,7 @@
 
 require "spec_helper"
 require "metanorma/diagnostic/terminal"
+require "metanorma/diagnostic/report"
 
 RSpec.describe Metanorma::Diagnostic::Terminal do
   def diag(**attrs)
@@ -87,6 +88,45 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
 
     it "groups it after the known stages, before the unknown stage" do
       expect(described_class.new(diagnostics).to_s).to eq(golden)
+    end
+  end
+
+  context "with a multi-line message or remediation" do
+    let(:diagnostics) do
+      [diag(rule_id: "R", stage: "validation", policy: "error",
+            message: "Missing anchor:\nISO 1234",
+            remediation: "Add the anchor\r\n  or drop the ref\n")]
+    end
+
+    let(:golden) do
+      <<~OUT
+        validation:
+          [error] R - Missing anchor: ISO 1234 -- Add the anchor or drop the ref
+        1 error, 0 warnings
+      OUT
+    end
+
+    it "keeps each diagnostic on one line" do
+      expect(described_class.new(diagnostics).to_s).to eq(golden)
+    end
+  end
+
+  context "with the real STANDOC_10 message template" do
+    let(:diagnostics) do
+      log = Metanorma::Utils::Log.new(
+        Metanorma::Standoc::Converter::STANDOC_LOG_MESSAGES,
+      )
+      allow(log).to receive(:warn)
+      log.add("STANDOC_10", "ID ref1", params: ["ISO 1234"])
+      Metanorma::Diagnostic::Report.from_log(log, document: "d").diagnostics
+    end
+
+    it "prints the diagnostic on one indented line" do
+      expect(described_class.new(diagnostics).to_s.lines.map(&:chomp))
+        .to eq(["validation:",
+                "  [error] STANDOC_10 ID ref1 The following reference " \
+                "is missing an anchor: ISO 1234",
+                "1 error, 0 warnings"])
     end
   end
 

@@ -50,10 +50,17 @@ module Metanorma
 
       def line(diag)
         out = "[#{diag.policy}] #{diag.rule_id} #{location(diag)} " \
-              "#{diag.message}"
-        r = diag.remediation.to_s
+              "#{one_line(diag.message)}"
+        r = one_line(diag.remediation)
         r.empty? or out += " -- #{r}"
         out
+      end
+
+      # Message templates (STANDOC_10, the MathML ones) embed newlines;
+      # each line break, with the whitespace around it, becomes one space
+      # so the diagnostic stays on its own line.
+      def one_line(text)
+        text.to_s.gsub(/\s*\R\s*/, " ").strip
       end
 
       # The source file position when the span names a file, plus the
