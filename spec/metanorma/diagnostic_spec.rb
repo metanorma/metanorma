@@ -177,5 +177,10 @@ RSpec.describe Metanorma::Diagnostic do
                                          stage: :parse)
       expect(d.source_span).to be_nil
     end
+
+    it "rejects a stage outside STAGES" do
+      expect { described_class.from_log_entry(entry(1), stage: :render) }
+        .to raise_error(ArgumentError, /render/)
+    end
   end
 end

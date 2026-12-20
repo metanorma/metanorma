@@ -28,12 +28,19 @@ module Metanorma
 
       private
 
-      # Diagnostics without a stage (stage is optional on the model) go
-      # under UNKNOWN_STAGE, after the known stages.
+      # Known stages come first, in pipeline order. A stage outside
+      # Diagnostic::STAGES (the model checks values only on validate!)
+      # follows them, by name; diagnostics without a stage (stage is
+      # optional on the model) go under UNKNOWN_STAGE, last.
       def group_by_stage
-        stages = Diagnostic::STAGES + [UNKNOWN_STAGE]
         @diagnostics.group_by { |d| stage_label(d) }
-          .sort_by { |stage, _| stages.index(stage) }
+          .sort_by { |stage, _| stage_rank(stage) }
+      end
+
+      def stage_rank(stage)
+        stage == UNKNOWN_STAGE and return [2, 0, ""]
+        i = Diagnostic::STAGES.index(stage)
+        i ? [0, i, ""] : [1, 0, stage]
       end
 
       def stage_label(diag)

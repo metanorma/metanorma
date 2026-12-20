@@ -57,16 +57,26 @@ module Metanorma
     # Builds a diagnostic from a Metanorma::Utils::Log entry hash
     # (Log#create_entry: error_id, severity, error, context, line,
     # anchor, id). The log's zero-padded line ("000000" when unknown)
-    # becomes the span's line, nil when unknown.
+    # becomes the span's line, nil when unknown. The stage must be one of
+    # STAGES: the model checks values only on validate!, so a stage
+    # outside them is rejected here rather than written to the report.
     def self.from_log_entry(entry, stage:)
       severity = entry[:severity]
-      new(rule_id: entry[:error_id], stage: stage.to_s,
+      new(rule_id: entry[:error_id], stage: known_stage(stage),
           node_anchor: entry[:anchor], node_id: entry[:id],
           source_span: source_span_for(entry),
           severity: severity, policy: SEVERITY_POLICY[severity],
           message_ref: entry[:message_ref], message: entry[:error],
           remediation: entry[:remediation], context: entry[:context])
     end
+
+    def self.known_stage(stage)
+      s = stage.to_s
+      STAGES.include?(s) and return s
+      raise ArgumentError,
+            "stage is `#{s}`, must be one of #{STAGES.join(', ')}"
+    end
+    private_class_method :known_stage
 
     def self.source_span_for(entry)
       line = Integer(entry[:line].to_s, 10, exception: false)

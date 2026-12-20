@@ -28,6 +28,11 @@ RSpec.describe Metanorma::Diagnostic::Report do
       .to eq(%w(error error warning info))
   end
 
+  it "rejects a stage outside Diagnostic::STAGES" do
+    expect { described_class.from_log(log, document: "doc", stage: :render) }
+      .to raise_error(ArgumentError, /render/)
+  end
+
   describe "JSON round trip" do
     let(:restored) { described_class.from_json(report.to_json) }
 

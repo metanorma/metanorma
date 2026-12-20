@@ -66,6 +66,30 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
     end
   end
 
+  context "with a stage outside Diagnostic::STAGES" do
+    let(:diagnostics) do
+      [diag(rule_id: "X", policy: "error", message: "nostage"),
+       diag(rule_id: "S", stage: "bogus", policy: "error", message: "b"),
+       diag(rule_id: "T", stage: "parse", policy: "warning", message: "p")]
+    end
+
+    let(:golden) do
+      <<~OUT
+        parse:
+          [warning] T - p
+        bogus:
+          [error] S - b
+        unknown:
+          [error] X - nostage
+        2 errors, 1 warning
+      OUT
+    end
+
+    it "groups it after the known stages, before the unknown stage" do
+      expect(described_class.new(diagnostics).to_s).to eq(golden)
+    end
+  end
+
   describe "location column" do
     def line_for(**attrs)
       described_class.new([diag(rule_id: "R", stage: "validation",
