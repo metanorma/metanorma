@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "tmpdir"
+require "fileutils"
+require "metanorma/parity/diagnostic_diff"
+
+RSpec.describe Metanorma::Parity::DiagnosticDiff do
+  def diagnostic(rule_id, policy, anchor: nil, line: nil)
+    span = line && Metanorma::Diagnostic::SourceSpan
+      .new(file: "doc.adoc", line: line)
+    Metanorma::Diagnostic.new(rule_id: rule_id, policy: policy,
+                              stage: "validation", node_anchor: anchor,
+                              source_span: span, message: rule_id)
+  end
+
+  def report(*diagnostics)
+    Metanorma::Diagnostic::Report.new(document: "doc",
+                                      diagnostics: diagnostics)
+  end
+
+  def keys(diagnostics)
+    diagnostics.map { |d| described_class.key(d) }
+  end
+
+  let(:baseline) do
+    report(diagnostic("STANDOC_1", "error", anchor: "_a"),
+           diagnostic("STANDOC_2", "warning", anchor: "_b"),
+           diagnostic("STANDOC_3", "warning", line: 12),
+           diagnostic("STANDOC_4", "info", line: 30),
+           diagnostic("STANDOC_5", "warning"))
+  end
+
+  let(:build) do
+    report(diagnostic("STANDOC_1", "error", anchor: "_a"),
+           diagnostic("STANDOC_2", "error", anchor: "_b"),
+           diagnostic("STANDOC_3", "warning", line: 12),
+           diagnostic("STANDOC_4", "info", line: 31),
+           diagnostic("STANDOC_5", "warning"),
+           diagnostic("STANDOC_5", "warning"),
+           diagnostic("STANDOC_6", "warning", anchor: "_c"))
+  end
+
+  let(:dir) { Dir.mktmpdir }
+  let(:baseline_path) { baseline.write(File.join(dir, "baseline")) }
+  let(:build_path) { build.write(File.join(dir, "build")) }
+
+  after { FileUtils.remove_entry(dir) }
+
+  describe ".files" do
+    subject(:result) { described_class.files(baseline_path, build_path) }
+
+    it "reports the diagnostics only the build has as added" do
+      expect(keys(result.added)).to contain_exactly(
+        ["STANDOC_4", [:span, "doc.adoc", 31, nil]],
+        ["STANDOC_5", nil],
+        ["STANDOC_6", [:anchor, "_c"]],
+      )
+    end
+
+    it "reports the diagnostics only the baseline has as removed" do
+      expect(keys(result.removed))
+        .to eq([["STANDOC_4", [:span, "doc.adoc", 30, nil]]])
+    end
+
+    it "reports matched diagnostics whose policy differs as changed" do
+      changes = result.changed.map do |c|
+        [c.key, c.baseline.policy, c.build.policy]
+      end
+      expect(changes)
+        .to eq([[["STANDOC_2", [:anchor, "_b"]], "warning", "error"]])
+    end
+
+    it { is_expected.not_to be_empty }
+  end
+
+  describe "identical reports" do
+    subject(:result) { described_class.files(baseline_path, baseline_path) }
+
+    it "produce an empty diff" do
+      expect([result.added, result.removed, result.changed])
+        .to eq([[], [], []])
+    end
+
+    it { is_expected.to be_empty }
+  end
+
+  describe ".key" do
+    it "uses the node anchor before the source span" do
+      d = diagnostic("STANDOC_1", "error", anchor: "_a", line: 4)
+      expect(described_class.key(d)).to eq(["STANDOC_1", [:anchor, "_a"]])
+    end
+  end
+
+  it "reports every build diagnostic as added against an empty baseline" do
+    result = described_class.new(report, baseline).diff
+    expect(keys(result.added)).to eq(keys(baseline.diagnostics))
+  end
+end
