@@ -127,11 +127,74 @@ RSpec.describe "taste and flavor HTML theme resolution" do # rubocop:disable RSp
     end
   end
 
+  describe "the evs taste" do
+    it "is registered" do
+      pending "metanorma-taste has not yet released its evs taste config " \
+              "(data/evs, base iso, publisher_abbr EVS)"
+      expect(flavors.available_tastes).to include(:evs)
+    end
+  end
+
   describe "base flavors" do
     %i[iso iho ribose generic standoc].each do |name|
       context name.to_s do
         it_behaves_like "renders its own theme", name, nil
       end
+    end
+  end
+
+  # A taste has no renderer of its own: its base flavor's renderer serves
+  # it. metanorma-iso's renderer pins its own theme directory and never
+  # asks which taste the document is, so every ISO taste rendered as ISO.
+  # This base renderer does the same, over the standoc model this gem ships.
+  describe "a taste served by a base renderer that pins its own theme" do
+    let(:pinned_renderer) do
+      Class.new(Metanorma::Html::StandardRenderer) do
+        def resolve_theme
+          return load_theme_override(@theme_override) if @theme_override
+
+          Metanorma::Html::Theme.load(:standoc)
+        end
+      end
+    end
+    let(:registry) do
+      Metanorma::Core::FlavorRegistry.new.tap do |reg|
+        reg.register(Metanorma::Core::Flavor.new(
+                       name: :standoc,
+                       model_root: Metanorma::Standoc::Document::Root,
+                       renderers: { html: pinned_renderer },
+                     ))
+        reg.register(Metanorma::Core::Flavor.new(
+                       name: :csa, base_flavor: :standoc,
+                       model_root: Metanorma::Standoc::Document::Root,
+                       publisher_abbr: "CSA"
+                     ))
+      end
+    end
+    let(:xml) do
+      presentation_xml(Metanorma::Standoc::Document::Root,
+                       publisher_abbr: "CSA")
+    end
+
+    before { allow(flavors).to receive(:table).and_return(registry) }
+
+    it "renders the taste's theme rather than the renderer's own" do
+      expect(render(:csa, xml))
+        .to include(Metanorma::Html::Theme.load(:csa).to_css_root)
+    end
+
+    it "keeps a theme the caller passes" do
+      chosen = Metanorma::Html::Theme.load(:generic)
+      html = Metanorma::Core::DocumentHtmlConverter.new(:csa)
+        .configure(lang: "en", script: "Latn", theme: chosen)
+        .convert("unused.presentation.xml", xml, true)
+      expect(html).to include(chosen.to_css_root)
+    end
+
+    it "leaves a base flavor document to its renderer's own theme" do
+      plain = presentation_xml(Metanorma::Standoc::Document::Root)
+      expect(render(:standoc, plain))
+        .to include(Metanorma::Html::Theme.load(:standoc).to_css_root)
     end
   end
 end

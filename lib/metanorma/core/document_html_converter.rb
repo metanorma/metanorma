@@ -44,7 +44,9 @@ module Metanorma
                 "No document HTML renderer registered for #{flavor}"
         end
 
-        html = renderer.new.generate_full_document(document, **options)
+        html = renderer.new.generate_full_document(
+          document, **render_options(document)
+        )
         return html if debug
 
         output_filename ||= Pathname.new(input_filename).sub_ext("")
@@ -70,6 +72,27 @@ module Metanorma
       end
 
       private
+
+      # A taste has no renderer of its own: its base flavor's renderer
+      # serves it, and a base renderer may pin its own theme without asking
+      # which taste the document is (metanorma-iso's does). The flavor table
+      # is what tells tastes apart, so it hands the taste's theme to the
+      # renderer. A theme the caller chose always wins.
+      def render_options(document)
+        return options if options.key?(:theme)
+
+        theme = taste_theme(document)
+        theme ? options.merge(theme: theme) : options
+      end
+
+      def taste_theme(document)
+        resolved = Flavors.flavor_for(document)
+        return nil unless resolved&.taste? && defined?(Metanorma::Html::Theme)
+
+        name = resolved.name.to_s
+        themes = Metanorma::Html::Theme
+        themes.load(name) if themes.available_theme_names.include?(name)
+      end
 
       def parse_document(xml)
         model = Flavors.model_root_class_for(flavor)
