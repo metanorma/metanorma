@@ -37,5 +37,5 @@ const site = useSiteStore()
 .footer-site { margin: 0; font-weight: 700; color: var(--site-text); font-size: 0.85rem; }
 .footer-description { margin: 0; max-width: 60ch; line-height: 1.55; }
 .footer-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.25rem 0 0; }
-.footer-item { white-space: nowrap; }
+.footer-item { white-space: normal; overflow-wrap: anywhere; }
 </style>

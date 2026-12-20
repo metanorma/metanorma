@@ -184,6 +184,32 @@ RSpec.describe "SiteModel HTML content rendering and SPA runtime" do
       )
     end
 
+    it "externalizes embedded data URI images into deterministic assets" do
+      png = "\x89PNG\r\n\x1A\n".b + ("x".b * 16)
+      xml = File.read(fixture_path).sub(
+        'src="images/frame-sketch.svg"',
+        %(src="data:image/png;base64,#{Base64.strict_encode64(png)}"),
+      )
+      root = Metanorma::Standoc::Document::Root.from_xml(xml)
+      embedded = build_atlas_model(payloads: { "lantern-atlas" => root })
+      expect(embedded).to be_valid
+
+      html = embedded.entry("overview").content.html
+      expect(html).not_to include("data:image/png;base64,")
+      expect(html).to match(
+        %r{src="/docs/assets/content/lantern-atlas/images/embedded-[0-9a-f]{16}\.png"},
+      )
+      embedded_pattern =
+        %r{assets/content/lantern-atlas/images/embedded-[0-9a-f]{16}\.png}
+      embedded_path = html[embedded_pattern]
+      expect(embedded.embedded_files[embedded_path]).to eq(png)
+      expect(embedded.assets.map(&:path)).to include(embedded_path)
+
+      files = asset_files.merge(embedded.embedded_files)
+      static = static_result_for(embedded, files: files)
+      expect(static.file(embedded_path).content).to eq(png)
+    end
+
     it "reports unresolved content links as diagnostics" do
       only_details = build_atlas_model(
         view: atlas_view(ids: ["details"]),

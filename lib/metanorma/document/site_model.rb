@@ -50,6 +50,10 @@ module Metanorma
       SCHEMA_VERSION = "1.0"
       CONTRACT_VERSION = SiteBundle::CONTRACT_VERSION
 
+      # Binary files extracted from embedded data URIs during content
+      # rendering; emitted by the serializers alongside other assets.
+      attr_accessor :embedded_files
+
       attribute :schema_version, :string, default: SCHEMA_VERSION
       attribute :contract_version, :string, default: CONTRACT_VERSION
       attribute :view_name, :string

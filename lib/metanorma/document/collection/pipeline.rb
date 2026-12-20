@@ -1266,6 +1266,7 @@ module Metanorma
 
             files[path] = File.binread(full)
           end
+          files.merge!(model.embedded_files) if model.embedded_files
           files
         end
 

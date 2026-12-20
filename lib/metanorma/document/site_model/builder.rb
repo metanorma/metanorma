@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "base64"
+
 module Metanorma
   module Document
     class SiteModel < Lutaml::Model::Serializable
@@ -102,7 +104,7 @@ module Metanorma
           profile_assets = build_profile_assets
           theme_tokens = build_theme_tokens(profile_assets)
 
-          SiteModel.new(
+          model = SiteModel.new(
             schema_version: SCHEMA_VERSION,
             contract_version: CONTRACT_VERSION,
             view_name: @view.name,
@@ -127,6 +129,8 @@ module Metanorma
             structured_data: build_structured_data(meta),
             diagnostics: @diagnostics,
           )
+          model.embedded_files = @embedded_files
+          model
         end
 
         private
@@ -145,6 +149,7 @@ module Metanorma
           @used_chunk_paths = {}
           @content_assets = []
           @content_asset_keys = {}
+          @embedded_files = {}
         end
 
         # -- diagnostics -------------------------------------------------
@@ -737,10 +742,13 @@ module Metanorma
               resolution.document || resolution.model,
             ),
           )
-          entry.content = renderer.render(
+          content = renderer.render(
             resolution.model,
             document: resolution.document,
             source_ref: resolution.source_ref,
+          )
+          entry.content = externalize_data_uri_images(
+            content, resolution, meta
           )
           report_missing_content_links(entry, resolver)
         rescue StandardError => e
@@ -758,6 +766,71 @@ module Metanorma
           )
         ensure
           restore_payload_assets(originals) if originals
+        end
+
+        DATA_URI_IMAGE = /src="data:(image\/[a-zA-Z0-9.+-]+);base64,([^"]+)"/
+        EMBEDDED_IMAGE_EXTENSIONS = {
+          "image/png" => "png",
+          "image/jpeg" => "jpg",
+          "image/jpg" => "jpg",
+          "image/gif" => "gif",
+          "image/svg+xml" => "svg",
+          "image/webp" => "webp",
+          "image/tiff" => "tiff",
+          "image/bmp" => "bmp",
+        }.freeze
+        private_constant :DATA_URI_IMAGE, :EMBEDDED_IMAGE_EXTENSIONS
+
+        def externalize_data_uri_images(content, resolution, meta)
+          html = content.html.to_s
+          return content unless html.match?(DATA_URI_IMAGE)
+
+          updated = html.gsub(DATA_URI_IMAGE) do
+            media_type = Regexp.last_match(1)
+            encoded = Regexp.last_match(2).to_s
+            bytes = begin
+              Base64.decode64(encoded)
+            rescue StandardError
+              nil
+            end
+            if bytes.nil? || bytes.empty?
+              Regexp.last_match(0)
+            else
+              site_path = embedded_image_path(media_type, bytes, resolution)
+              register_embedded_asset(site_path, media_type, bytes)
+              %(src="#{meta.href_for(site_path)}")
+            end
+          end
+          Content.new(
+            media_type: content.media_type,
+            html: updated,
+            text: content.text,
+            source_ref: content.source_ref,
+          )
+        end
+
+        def embedded_image_path(media_type, bytes, resolution)
+          doc_key = Collection::Graph.slug(resolution.doc_key.to_s)
+          doc_key = "document" if doc_key.empty?
+          extension = EMBEDDED_IMAGE_EXTENSIONS[media_type.to_s.downcase] ||
+            "bin"
+          digest = RenderHelpers.checksum(bytes)[0, 16]
+          "assets/content/#{doc_key}/images/embedded-#{digest}.#{extension}"
+        end
+
+        def register_embedded_asset(site_path, media_type, bytes)
+          @embedded_files ||= {}
+          @embedded_files[site_path] ||= bytes
+          return if @content_asset_keys[site_path]
+
+          @content_asset_keys[site_path] = true
+          @content_assets << SiteBundle::AssetRef.new(
+            path: site_path,
+            kind: RenderHelpers.asset_kind(site_path, media_type),
+            media_type: media_type,
+            checksum: RenderHelpers.checksum(bytes),
+            size: bytes.bytesize,
+          )
         end
 
         def citation_localities_for(document)

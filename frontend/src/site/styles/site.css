@@ -443,6 +443,23 @@ svg {
   color: var(--site-text-muted);
 }
 
+.entry-content .table-scroll-wrapper {
+  margin: 1.6rem 0;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--site-border);
+  border-radius: 10px;
+  background: var(--site-surface);
+}
+
+.entry-content .table-scroll-wrapper > .table-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .entry-content .table-block {
   margin: 1.6rem 0;
   overflow-x: auto;
@@ -539,6 +556,16 @@ svg {
 
 .entry-content math {
   font-size: 1.05em;
+}
+
+.entry-content .formula-main {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.entry-content .formula-main > math,
+.entry-content .formula-main > .math-container {
+  max-width: 100%;
 }
 
 .entry-content .entry-summary {
