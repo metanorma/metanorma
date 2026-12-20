@@ -1,5 +1,6 @@
 require "htmlentities"
 require_relative "log_html"
+require_relative "../metanorma/diagnostic"
 
 module Metanorma
   module Utils
@@ -57,7 +58,7 @@ module Metanorma
         @msg[id]
       end
 
-      def add(id, loc, display: true, params: [])
+      def add(id, loc, display: true, params: [], stage: :validation)
         m = add_prep(id) or return
         msg = create_entry(loc, m[:error], m[:severity], id, params)
         return if suppressed_message?(msg[:error])
@@ -78,9 +79,29 @@ module Metanorma
         end
 
         @log[m[:category]] << msg
+        emit(Metanorma::Diagnostic.from_log_entry(msg, stage: stage))
         loc = loc.nil? ? "" : "(#{current_location(loc)[0]}): "
         suppress_display?(m[:category], loc, msg, display) or
           warn "#{m[:category]}: #{loc}#{msg[:error]}"
+      end
+
+      # Single entry point for stages that already hold a Diagnostic.
+      # Suppression is applied by #add before it emits; location
+      # filtering is applied on read, in #diagnostics.
+      def emit(diagnostic)
+        (@diagnostics ||= []) << diagnostic
+        diagnostic
+      end
+
+      # Diagnostics after suppression (entries dropped by #add never
+      # get here) and location filtering (same rule as filter_locations).
+      def diagnostics
+        list = @diagnostics || []
+        filter_locations? or return list.dup
+        list.reject do |d|
+          entry_in_suppress_range?({ error_id: d.rule_id },
+                                   d.node_anchor || d.node_id)
+        end
       end
 
       # Entries suppressed by the suppression hook: normal message shape,
