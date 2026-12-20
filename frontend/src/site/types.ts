@@ -14,6 +14,7 @@ export interface SiteMetadata {
   base_url?: string
   start_route?: string
   keywords?: string[]
+  edit_url?: string
 }
 
 export interface BundleRoute {
@@ -117,6 +118,59 @@ export interface BundleRedirect {
   reason?: string
 }
 
+export interface SiteSocial {
+  image?: string
+  image_alt?: string
+  open_graph_type?: string
+  twitter_card?: string
+}
+
+export interface SiteProfileTheme {
+  name?: string
+  default_mode?: string
+  modes?: string[]
+  stylesheet?: string
+}
+
+export interface SiteProfileMetadata {
+  site_name?: string
+  locale?: string
+  publisher?: string
+  keywords?: string[]
+  color_scheme?: string
+  social?: SiteSocial
+}
+
+export interface SiteProfile {
+  schema_version?: number
+  id?: string
+  title?: string
+  tagline?: string
+  description?: string
+  language?: string
+  direction?: string
+  labels?: Record<string, string>
+  metadata?: SiteProfileMetadata
+  theme?: SiteProfileTheme
+  accessibility?: Record<string, unknown>
+  brand?: Record<string, unknown>
+}
+
+export interface ThemeTokens {
+  theme_name?: string
+  profile_name?: string
+  default_mode?: string
+  modes?: string[]
+  font_url?: string
+  stylesheet?: string
+  stylesheet_source?: string
+  logo?: string
+  logo_alt?: string
+  palette?: Record<string, string>
+  typography?: Record<string, string>
+  css_variables?: Record<string, string>
+}
+
 export interface SiteBundle {
   schema_version?: string
   contract_version?: string
@@ -127,6 +181,8 @@ export interface SiteBundle {
   variants?: VariantIndex[]
   search?: SearchIndex
   theme?: ThemeProfileRef
+  theme_tokens?: ThemeTokens
+  site_profile?: SiteProfile
   profiles?: ThemeProfileRef[]
   assets?: AssetRef[]
   redirects?: BundleRedirect[]

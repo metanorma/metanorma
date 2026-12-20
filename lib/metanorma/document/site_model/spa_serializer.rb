@@ -23,10 +23,7 @@ module Metanorma
         APP_STYLESHEET_PATH = "assets/app.css"
         THEME_STYLESHEET_PATH = "assets/theme.css"
         ENGINE_STYLESHEET_PATH = "assets/engine.css"
-        THEME_BOOTSTRAP = <<~JS.strip
-          (function(){try{var m=localStorage.getItem('metanorma-site-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-theme-mode',m);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();
-        JS
-
+        CONTENT_SCRIPT_PATH = "assets/site-content.js"
         def initialize(model,
                        runtime_schema_version: SiteBundle::SCHEMA_VERSION,
                        runtime_contract_version: SiteBundle::CONTRACT_VERSION,
@@ -342,10 +339,11 @@ module Metanorma
             lines << "  <meta name=\"description\" " \
                      "content=\"#{esc(meta.description)}\">"
           end
+          lines.concat(shell_meta_lines(meta))
           lines << "  <meta name=\"metanorma-host-fallback\" " \
                    "content=\"#{esc(meta.href_for(SHELL_PATH))}\">"
           lines << "  <meta name=\"color-scheme\" content=\"light dark\">"
-          lines << "  <script>#{THEME_BOOTSTRAP}</script>"
+          lines << "  <script>#{RenderHelpers.theme_bootstrap(@model)}</script>"
           lines << "  <link rel=\"preload\" as=\"fetch\" " \
                    "href=\"#{esc(bundle_href)}\" crossorigin>"
           lines << "  <link rel=\"stylesheet\" " \
@@ -367,12 +365,82 @@ module Metanorma
             "aria-live=\"polite\" role=\"status\"></div>",
             "  <noscript><p><a href=\"#{esc(start)}\">" \
             "#{esc(meta.title)}</a></p></noscript>",
+            "  <script src=\"#{esc(meta.href_for(CONTENT_SCRIPT_PATH))}\" " \
+            "defer></script>",
             "  <script src=\"#{esc(meta.href_for(app_script_path))}\" " \
             "defer></script>",
             "</body>",
             "</html>",
           )
           "#{lines.join("\n")}\n"
+        end
+
+        def shell_meta_lines(meta)
+          lines = []
+          if Array(meta.keywords).any?
+            lines << "  <meta name=\"keywords\" " \
+                     "content=\"#{esc(meta.keywords.join(', '))}\">"
+          end
+          lines.concat(shell_social_lines(meta))
+          json_ld = @model.structured_data
+          if json_ld
+            json = json_ld.to_json.gsub("</", "<\\/")
+            lines << "  <script type=\"application/ld+json\">#{json}</script>"
+          end
+          lines
+        end
+
+        def shell_social_lines(meta)
+          social = @model.site_profile&.metadata&.social
+          lines = []
+          unless meta.base_url.to_s.empty?
+            lines << "  <meta property=\"og:url\" " \
+                     "content=\"#{esc(meta.base_url)}\">"
+          end
+          lines << "  <meta property=\"og:type\" " \
+                   "content=\"#{esc(social&.open_graph_type || 'website')}\">"
+          if meta.title.to_s != ""
+            lines << "  <meta property=\"og:title\" " \
+                     "content=\"#{esc(meta.title)}\">"
+          end
+          if meta.site_name.to_s != ""
+            lines << "  <meta property=\"og:site_name\" " \
+                     "content=\"#{esc(meta.site_name)}\">"
+          end
+          if meta.description.to_s != ""
+            lines << "  <meta property=\"og:description\" " \
+                     "content=\"#{esc(meta.description)}\">"
+          end
+          lines.concat(shell_image_lines(meta, social))
+          if social&.twitter_card.to_s != ""
+            lines << "  <meta name=\"twitter:card\" " \
+                     "content=\"#{esc(social.twitter_card)}\">"
+          end
+          lines
+        end
+
+        def shell_image_lines(meta, social)
+          image = profile_asset_href(meta, social&.image)
+          return [] unless image
+
+          lines = ["  <meta property=\"og:image\" " \
+                   "content=\"#{esc(image)}\">"]
+          if social&.image_alt.to_s != ""
+            lines << "  <meta property=\"og:image:alt\" " \
+                     "content=\"#{esc(social.image_alt)}\">"
+          end
+          lines
+        end
+
+        def profile_asset_href(meta, reference)
+          text = reference.to_s.strip
+          return nil if text.empty?
+          return text if text.match?(%r{\Ahttps?://}i)
+
+          asset = (@model.profile_assets || []).find do |item|
+            item.source_ref == text
+          end
+          asset ? meta.href_for(asset.path) : nil
         end
 
         def esc(text)
@@ -412,7 +480,7 @@ module Metanorma
             files = add_fallback_assets(
               runtime_files + supplied_asset_files,
             ) + profile_asset_files + generated_theme_files +
-              generated_engine_files
+              generated_engine_files + generated_content_script_files
             files.each_with_object([]) do |file, result|
               next if seen[file.path]
 
@@ -510,6 +578,13 @@ module Metanorma
             .compile_css(components_only: true)
         rescue LoadError, StandardError
           nil
+        end
+
+        def generated_content_script_files
+          script = ContentEnhancements.script
+          return [] if script.empty?
+
+          [RenderHelpers.file(CONTENT_SCRIPT_PATH, script, "text/javascript")]
         end
 
         def theme_stylesheet

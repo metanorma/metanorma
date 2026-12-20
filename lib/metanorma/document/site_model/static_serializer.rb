@@ -10,6 +10,8 @@ module Metanorma
       class StaticSerializer
         KIND = "site-static"
         SHARED_STYLESHEET = "assets/site.css"
+        CONTENT_SCRIPT_PATH = "assets/site-content.js"
+        SEARCH_INDEX_PATH = "assets/search-index.json"
         MANIFEST_PATH = "asset-manifest.json"
         SITEMAP_PATH = "sitemap.xml"
         ROBOTS_PATH = "robots.txt"
@@ -205,6 +207,111 @@ module Metanorma
             text-decoration: none;
           }
           .site-name:hover { color: var(--site-shell-accent); }
+          .site-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-left: auto;
+          }
+          .site-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 34px;
+            padding: 0.3rem 0.65rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: 8px;
+            background: var(--site-shell-surface);
+            color: var(--site-shell-muted);
+            font: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+          }
+          .site-action:hover {
+            color: var(--site-shell-text);
+            border-color: var(--site-shell-border-strong);
+            background: var(--site-shell-surface-alt);
+          }
+          .site-action:focus-visible {
+            outline: 2px solid var(--site-shell-accent);
+            outline-offset: 2px;
+          }
+          @media (max-width: 640px) {
+            .site-action { min-height: 44px; padding: 0.4rem 0.6rem; }
+            .site-action-label { display: none; }
+          }
+          .site-search-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: clamp(1rem, 6vh, 4rem) 1rem;
+            background: rgba(15, 23, 42, 0.45);
+          }
+          .site-search-overlay[hidden] { display: none; }
+          .site-search-dialog {
+            width: min(44rem, 100%);
+            max-height: min(80vh, 46rem);
+            overflow: auto;
+            padding: 0.9rem;
+            border: 1px solid var(--site-shell-border);
+            border-radius: var(--site-shell-radius);
+            background: var(--site-shell-surface);
+            color: var(--site-shell-text);
+            box-shadow: var(--site-shell-shadow);
+          }
+          .site-search-row { display: flex; align-items: center; gap: 0.5rem; }
+          .site-search-input {
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 44px;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid var(--site-shell-border-strong);
+            border-radius: 9px;
+            background: var(--site-shell-surface);
+            color: var(--site-shell-text);
+            font: inherit;
+            font-size: 16px;
+          }
+          .site-search-input:focus-visible {
+            outline: 2px solid var(--site-shell-accent);
+            outline-offset: 2px;
+          }
+          .site-search-status {
+            margin: 0.65rem 0.25rem 0.35rem;
+            color: var(--site-shell-muted);
+            font-size: 0.78rem;
+          }
+          .site-search-results {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+          }
+          .site-search-result {
+            display: block;
+            padding: 0.6rem 0.7rem;
+            border-radius: 9px;
+            text-decoration: none;
+            color: var(--site-shell-text);
+          }
+          .site-search-result:hover,
+          .site-search-result:focus-visible {
+            background: var(--site-shell-surface-alt);
+            outline: none;
+          }
+          .site-search-result-title { display: block; font-weight: 650; }
+          .site-search-result-meta {
+            display: block;
+            margin-top: 0.15rem;
+            color: var(--site-shell-muted);
+            font-size: 0.76rem;
+          }
           .site-logo {
             width: auto;
             height: 2rem;
@@ -893,8 +1000,21 @@ module Metanorma
               files << file
             end
             files.concat(profile_asset_files)
+            files.concat(content_script_files)
+            if search_enabled?
+              files << RenderHelpers.file(SEARCH_INDEX_PATH,
+                                          search_index_json,
+                                          "application/json")
+            end
             files
           end
+        end
+
+        def content_script_files
+          script = ContentEnhancements.script
+          return [] if script.empty?
+
+          [RenderHelpers.file(CONTENT_SCRIPT_PATH, script, "text/javascript")]
         end
 
         def profile_asset_files
@@ -942,12 +1062,11 @@ module Metanorma
 
         def manifest_assets
           seen = {}
-          assets = []
-          (@model.assets || []).each do |asset|
+          assets = (@model.assets || []).each_with_object([]) do |asset, list|
             next if seen[asset.path]
 
             seen[asset.path] = true
-            assets << asset
+            list << asset
           end
           shared_css_ref = SiteBundle::AssetRef.new(
             path: SHARED_STYLESHEET,
@@ -958,20 +1077,35 @@ module Metanorma
           )
           assets << shared_css_ref unless seen[SHARED_STYLESHEET]
           seen[SHARED_STYLESHEET] = true
-          supplied_asset_files.each do |file|
+          assets.concat(manifest_file_assets(supplied_asset_files, seen))
+          assets.concat(manifest_file_assets(content_script_files, seen,
+                                             kind: "script"))
+          if search_enabled? && !seen[SEARCH_INDEX_PATH]
+            assets << SiteBundle::AssetRef.new(
+              path: SEARCH_INDEX_PATH,
+              kind: "data",
+              media_type: "application/json",
+              checksum: RenderHelpers.checksum(search_index_json),
+              size: search_index_json.bytesize,
+            )
+          end
+          assets
+        end
+
+        def manifest_file_assets(files, seen, kind: nil)
+          files.filter_map do |file|
             next if seen[file.path]
 
             seen[file.path] = true
             media_type = file.media_type
-            assets << SiteBundle::AssetRef.new(
+            SiteBundle::AssetRef.new(
               path: file.path,
-              kind: RenderHelpers.asset_kind(file.path, media_type),
+              kind: kind || RenderHelpers.asset_kind(file.path, media_type),
               media_type: media_type,
               checksum: file.checksum,
               size: file.content.bytesize,
             )
           end
-          assets
         end
 
         # -- page rendering ----------------------------------------------
@@ -982,10 +1116,15 @@ module Metanorma
           meta = @model.metadata || Metadata.new
           title = primary&.title || route.title || route.path
           language = route.locale.to_s.empty? ? meta.language : route.locale
+          profile = RenderHelpers.theme_profile_name(@model)
+          profile_attr = ""
+          unless profile.empty?
+            profile_attr = " data-theme-profile=\"#{esc(profile)}\""
+          end
           lines = [
             "<!DOCTYPE html>",
             "<html lang=\"#{esc(language || 'en')}\" " \
-            "dir=\"#{esc(meta.direction || 'ltr')}\">",
+            "dir=\"#{esc(meta.direction || 'ltr')}\"#{profile_attr}>",
             render_head(route, primary, meta, title),
             "<body>",
             "  <a class=\"skip-link\" href=\"#main-content\">" \
@@ -1003,12 +1142,15 @@ module Metanorma
             "  </main>",
             "</div>",
             render_footer(meta),
+            render_search_overlay(meta),
             "    <script>(function(){try{if(window.matchMedia&&" \
             "window.matchMedia('(max-width: 900px)').matches){" \
             "document.querySelectorAll('details.site-nav-panel').forEach(" \
             "function(el){el.removeAttribute('open');});}}catch(e){}})();" \
             "</script>",
             "    <script>#{NAV_SCRIPT}</script>",
+            "    <script src=\"#{esc(meta.href_for(CONTENT_SCRIPT_PATH))}\" " \
+            "defer></script>",
             "</body>",
             "</html>",
           )
@@ -1024,6 +1166,7 @@ module Metanorma
             "content=\"width=device-width, initial-scale=1, " \
             "viewport-fit=cover\">",
             "  <title>#{esc(document_title)}</title>",
+            "  <script>#{RenderHelpers.theme_bootstrap(@model)}</script>",
           ]
           lines.concat(meta_lines(route, primary, meta))
           lines << "  <link rel=\"stylesheet\" " \
@@ -1054,7 +1197,7 @@ module Metanorma
                      "hreflang=\"#{esc(alternate.hreflang)}\" " \
                      "href=\"#{esc(alternate.href || alternate.path)}\">"
           end
-          lines.concat(social_meta_lines(meta))
+          lines.concat(social_meta_lines(route, primary, meta))
           lines
         end
 
@@ -1075,13 +1218,16 @@ module Metanorma
           lines
         end
 
-        def social_meta_lines(meta)
-          profile = @model.site_profile
-          return [] if profile.nil?
-
-          social = profile.metadata&.social
+        def social_meta_lines(route, primary, meta)
+          social = @model.site_profile&.metadata&.social
           return [] if social.nil?
 
+          lines = social_og_lines(route, primary, meta, social)
+          lines.concat(social_twitter_lines(primary, meta, social))
+          lines
+        end
+
+        def social_og_lines(route, primary, meta, social)
           lines = []
           unless social.open_graph_type.to_s.empty?
             lines << meta_property("og:type", social.open_graph_type)
@@ -1092,6 +1238,12 @@ module Metanorma
           unless meta.site_name.to_s.empty?
             lines << meta_property("og:site_name", meta.site_name)
           end
+          description = primary&.description || meta.description
+          unless description.to_s.empty?
+            lines << meta_property("og:description", description)
+          end
+          url = route.canonical_url.to_s
+          lines << meta_property("og:url", url) unless url.empty?
           image = profile_asset_href(meta, social.image)
           if image
             lines << meta_property("og:image", image)
@@ -1099,9 +1251,24 @@ module Metanorma
               lines << meta_property("og:image:alt", social.image_alt)
             end
           end
+          lines
+        end
+
+        def social_twitter_lines(primary, meta, social)
+          lines = []
           unless social.twitter_card.to_s.empty?
             lines << "  <meta name=\"twitter:card\" " \
                      "content=\"#{esc(social.twitter_card)}\">"
+          end
+          title = primary&.title || meta.title
+          unless title.to_s.empty?
+            lines << "  <meta name=\"twitter:title\" " \
+                     "content=\"#{esc(title)}\">"
+          end
+          description = primary&.description || meta.description
+          unless description.to_s.empty?
+            lines << "  <meta name=\"twitter:description\" " \
+                     "content=\"#{esc(description)}\">"
           end
           lines
         end
@@ -1180,8 +1347,62 @@ module Metanorma
             "  <header class=\"site-header\">",
             "    <a class=\"site-name\" href=\"#{esc(start)}\">" \
             "#{logo}#{esc(name)}</a>",
+            "    <div class=\"site-header-actions\">",
+            "      <button type=\"button\" class=\"site-action\" " \
+            "data-search-open aria-label=\"Search this site\">Search</button>",
+            "      <button type=\"button\" class=\"site-action\" " \
+            "data-copy-link aria-label=\"Copy link to this page\">" \
+            "<span class=\"entry-action-label\">Copy link</span></button>",
+            "      <button type=\"button\" class=\"site-action\" " \
+            "data-print-page aria-label=\"Print this page\">Print</button>",
+            "      <button type=\"button\" class=\"site-action\" " \
+            "data-theme-toggle aria-label=\"Color theme\">Theme</button>",
+            "    </div>",
             "  </header>",
           ].join("\n")
+        end
+
+        def search_enabled?
+          search = @model.search
+          return false if search.nil?
+
+          documents = Array(search.documents)
+          !documents.empty?
+        end
+
+        def render_search_overlay(meta)
+          return "" unless search_enabled?
+
+          profile = @model.site_profile
+          placeholder = profile&.search&.placeholder.to_s
+          placeholder = "Search documents" if placeholder.empty?
+          no_results = profile&.search&.no_results.to_s
+          no_results = profile_label(:no_results, "No results found") if no_results.empty?
+          [
+            "<div class=\"site-search-overlay\" data-search-overlay hidden " \
+            "data-search-index=\"#{esc(meta.href_for(SEARCH_INDEX_PATH))}\" " \
+            "data-search-no-results=\"#{esc(no_results)}\">",
+            "  <div class=\"site-search-dialog\" role=\"dialog\" " \
+            "aria-modal=\"true\" aria-label=\"Search this site\">",
+            "    <div class=\"site-search-row\">",
+            "      <input class=\"site-search-input\" type=\"search\" " \
+            "data-search-input aria-label=\"Search this site\" " \
+            "placeholder=\"#{esc(placeholder)}\" autocomplete=\"off\" " \
+            "spellcheck=\"false\">",
+            "      <button type=\"button\" class=\"site-action\" " \
+            "data-search-close aria-label=\"Close search\">Esc</button>",
+            "    </div>",
+            "    <p class=\"site-search-status\" data-search-status " \
+            "role=\"status\" aria-live=\"polite\"></p>",
+            "    <ul class=\"site-search-results\" data-search-results></ul>",
+            "  </div>",
+            "</div>",
+          ].join("\n")
+        end
+
+        def search_index_json
+          search = @model.search || SiteBundle::SearchIndex.new
+          search.to_json
         end
 
         def header_name(meta)
@@ -1651,16 +1872,22 @@ module Metanorma
           )
           meta = @model.metadata || Metadata.new
           title = profile_label(:not_found, not_found.title)
+          profile = RenderHelpers.theme_profile_name(@model)
+          profile_attr = ""
+          unless profile.empty?
+            profile_attr = " data-theme-profile=\"#{esc(profile)}\""
+          end
           lines = [
             "<!DOCTYPE html>",
             "<html lang=\"#{esc(meta.language || 'en')}\" " \
-            "dir=\"#{esc(meta.direction || 'ltr')}\">",
+            "dir=\"#{esc(meta.direction || 'ltr')}\"#{profile_attr}>",
             "<head>",
             "  <meta charset=\"utf-8\">",
             "  <meta name=\"viewport\" " \
             "content=\"width=device-width, initial-scale=1, " \
             "viewport-fit=cover\">",
             "  <title>#{esc(title)}</title>",
+            "  <script>#{RenderHelpers.theme_bootstrap(@model)}</script>",
             "  <link rel=\"stylesheet\" " \
             "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">",
           ]

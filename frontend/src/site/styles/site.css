@@ -41,7 +41,7 @@
   --site-shadow-xl: 0 24px 60px rgba(16, 24, 40, 0.24);
 }
 
-:root[data-theme="dark"] {
+:root:is([data-theme="dark"], [data-theme="oled"]) {
   color-scheme: dark;
   --site-bg: #0c1016;
   --site-surface: #131a23;
@@ -67,6 +67,57 @@
   --site-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
   --site-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
   --site-shadow-xl: 0 26px 70px rgba(0, 0, 0, 0.65);
+}
+
+/* Warm paper reading mode (profile theme modes). */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --site-bg: #f2ead6;
+  --site-surface: #fbf6e8;
+  --site-surface-2: #ede2c7;
+  --site-surface-3: #e2d5b5;
+  --site-sidebar-bg: #f6efdf;
+  --site-topbar-bg: rgba(251, 246, 232, 0.92);
+  --site-border: #d9cba9;
+  --site-border-strong: #c2b085;
+  --site-text: #3e2c1a;
+  --site-text-heading: #2c1e10;
+  --site-text-muted: #756049;
+  --site-text-subtle: #8e785f;
+  --site-accent: #23607a;
+  --site-accent-soft: rgba(35, 96, 122, 0.12);
+  --site-on-accent: #ffffff;
+  --site-code-bg: #ede2c7;
+  --site-overlay-bg: rgba(46, 33, 21, 0.5);
+  --site-shadow-sm: 0 1px 2px rgba(62, 44, 26, 0.08);
+  --site-shadow-md: 0 4px 12px rgba(62, 44, 26, 0.12);
+  --site-shadow-lg: 0 12px 32px rgba(62, 44, 26, 0.18);
+  --site-shadow-xl: 0 24px 60px rgba(62, 44, 26, 0.26);
+}
+
+/* Pure-black OLED mode: black canvas, low-chroma surfaces. */
+:root[data-theme="oled"] {
+  --site-bg: #000000;
+  --site-surface: #060606;
+  --site-surface-2: #0f0f0f;
+  --site-surface-3: #1a1a1a;
+  --site-sidebar-bg: #030303;
+  --site-topbar-bg: rgba(0, 0, 0, 0.9);
+  --site-border: #1c1c1c;
+  --site-border-strong: #333333;
+  --site-text: #d8d8d8;
+  --site-text-heading: #f5f5f5;
+  --site-text-muted: #9a9a9a;
+  --site-text-subtle: #707070;
+  --site-accent: #8ecae6;
+  --site-accent-soft: rgba(142, 202, 230, 0.14);
+  --site-on-accent: #000000;
+  --site-code-bg: #0f0f0f;
+  --site-overlay-bg: rgba(0, 0, 0, 0.8);
+  --site-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.55);
+  --site-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.65);
+  --site-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.75);
+  --site-shadow-xl: 0 26px 70px rgba(0, 0, 0, 0.85);
 }
 
 *,
@@ -198,7 +249,7 @@ svg {
 .site-main {
   flex: 1;
   width: 100%;
-  max-width: var(--site-content-max);
+  max-width: var(--reader-content-max, var(--site-content-max));
   margin: 0 auto;
   padding: clamp(1.5rem, 2.2vw + 0.9rem, 2.9rem) clamp(1.1rem, 3vw, 2.5rem) 2rem;
   outline: none;
@@ -247,7 +298,7 @@ svg {
 }
 
 .entry-content {
-  font-size: 1rem;
+  font-size: calc(1rem * var(--reader-font-scale, 1));
   line-height: 1.75;
   color: var(--site-text);
 }
@@ -656,7 +707,7 @@ svg {
 
 @media (max-width: 640px) {
   .entry-content {
-    font-size: 0.97rem;
+    font-size: calc(0.97rem * var(--reader-font-scale, 1));
     line-height: 1.7;
   }
   .entry-content pre {
@@ -746,6 +797,30 @@ html .site-shell .site-footer {
       max(0.5rem, env(safe-area-inset-bottom))
       max(0.5rem, env(safe-area-inset-left));
   }
+}
+
+/* ============================================================
+   Reader settings (font scale, measure width, focus mode)
+   ============================================================ */
+
+html[data-reader-width="wide"] { --reader-content-max: 1120px; }
+html[data-reader-focus="true"] { --reader-content-max: 780px; }
+
+html[data-reader-focus="true"] .site-body,
+html[data-reader-focus="true"] .site-body.has-toc,
+html[data-reader-focus="true"] .site-body.no-sidebar.has-toc {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+html[data-reader-focus="true"] .site-sidebar,
+html[data-reader-focus="true"] .on-this-page,
+html[data-reader-focus="true"] .site-footer,
+html[data-reader-focus="true"] .sidebar-backdrop {
+  display: none !important;
+}
+
+html[data-reader-focus="true"] .site-main {
+  max-width: var(--reader-content-max);
 }
 
 /* ============================================================

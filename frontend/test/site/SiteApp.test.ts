@@ -25,6 +25,10 @@ function resetDom(): void {
   document.documentElement.removeAttribute('data-theme')
   document.documentElement.removeAttribute('data-theme-mode')
   document.documentElement.removeAttribute('data-theme-profile')
+  document.documentElement.removeAttribute('data-theme-modes')
+  document.documentElement.removeAttribute('data-reader-width')
+  document.documentElement.removeAttribute('data-reader-focus')
+  document.documentElement.style.removeProperty('--reader-font-scale')
   document.documentElement.removeAttribute('lang')
   document.documentElement.removeAttribute('dir')
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
@@ -222,6 +226,79 @@ describe('SiteApp runtime', () => {
     expect(document.documentElement.dataset.themeMode).toBe('system')
     expect(localStorage.getItem('metanorma-site-theme')).toBe('system')
     expect(['light', 'dark']).toContain(document.documentElement.dataset.theme)
+  })
+
+  it('offers the profile theme modes and persists sepia/OLED choices', async () => {
+    const { wrapper: app } = await mountApp({
+      bundle: buildSiteBundle({
+        theme: { kind: 'theme', name: 'pdfa', version: '1' },
+        theme_tokens: {
+          theme_name: 'pdfa',
+          profile_name: 'pdfa',
+          default_mode: 'light',
+          modes: ['light', 'sepia', 'dark', 'oled'],
+        },
+        site_profile: {
+          id: 'pdfa',
+          theme: { modes: ['light', 'sepia', 'dark', 'oled'], default_mode: 'light' },
+        },
+      }),
+    })
+    expect(document.documentElement.dataset.themeProfile).toBe('pdfa')
+    expect(document.documentElement.dataset.themeMode).toBe('light')
+
+    await app.find('[data-theme-trigger]').trigger('click')
+    await settle()
+    expect(app.find('[data-theme-option="sepia"]').exists()).toBe(true)
+    expect(app.find('[data-theme-option="oled"]').exists()).toBe(true)
+
+    await app.find('[data-theme-option="sepia"]').trigger('click')
+    await settle()
+    expect(document.documentElement.dataset.theme).toBe('sepia')
+    expect(document.documentElement.dataset.themeMode).toBe('sepia')
+    expect(localStorage.getItem('metanorma-site-theme')).toBe('sepia')
+
+    await app.find('[data-theme-trigger]').trigger('click')
+    await settle()
+    await app.find('[data-theme-option="oled"]').trigger('click')
+    await settle()
+    expect(document.documentElement.dataset.theme).toBe('oled')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+  })
+
+  it('offers copy-link, print and reader settings actions', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    const printSpy = vi.fn()
+    vi.stubGlobal('print', printSpy)
+    const { wrapper: app } = await mountApp()
+
+    await app.find('[data-copy-link]').trigger('click')
+    await settle()
+    expect(writeText).toHaveBeenCalledWith(window.location.href)
+    expect(app.find('[data-copy-link]').text()).toContain('Link copied')
+
+    await app.find('[data-print-page]').trigger('click')
+    expect(printSpy).toHaveBeenCalled()
+
+    await app.find('[data-reader-trigger]').trigger('click')
+    await settle()
+    await app.find('[data-reader-font-increase]').trigger('click')
+    await app.find('[data-reader-width-wide]').trigger('click')
+    await app.find('[data-reader-focus-toggle]').setValue(true)
+    expect(document.documentElement.style.getPropertyValue('--reader-font-scale')).toBe('1.1')
+    expect(document.documentElement.dataset.readerWidth).toBe('wide')
+    expect(document.documentElement.dataset.readerFocus).toBe('true')
+    expect(JSON.parse(localStorage.getItem('metanorma-reader-settings') || '{}'))
+      .toMatchObject({ fontScale: 1.1, width: 'wide', focus: true })
+
+    await app.find('[data-reader-reset]').trigger('click')
+    expect(document.documentElement.style.getPropertyValue('--reader-font-scale')).toBe('1')
+    expect(document.documentElement.dataset.readerWidth).toBe('standard')
+    expect(document.documentElement.dataset.readerFocus).toBe('false')
   })
 
   it('switches variant routes from the header selector', async () => {
