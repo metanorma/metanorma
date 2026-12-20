@@ -151,7 +151,7 @@ module Metanorma
                           "tbody_html" => tbody_html,
                           "tfoot_html" => tfoot_html,
                         }) + footnote_container_anchors(safe_attr(table,
-                                                                   :fmt_footnote_container)) +
+                                                                  :fmt_footnote_container)) +
             Array(safe_attr(table, :bookmark)).map do |b|
               footnote_bookmark_anchors(b)
             end.join
@@ -171,7 +171,7 @@ module Metanorma
             Array(safe_attr(c, :fmt_fn_body)).map do |body|
               footnote_bookmark_anchors(safe_attr(body, :semx))
             end
-          end.flatten.join
+          end.join
         end
 
         def footnote_bookmark_anchors(node, out = [])

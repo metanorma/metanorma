@@ -202,11 +202,11 @@ RSpec.describe Metanorma::Document::SiteModel do
         collection_node("part-docs", "part", "Documents"),
         collection_node(
           "doc-a", "document", "Doc A",
-          variant: collection_variant(edition: "1", locale: "en"),
+          variant: collection_variant(edition: "1", locale: "en")
         ),
         collection_node(
           "doc-b", "document", "Doc B",
-          variant: collection_variant(edition: "2", locale: "en"),
+          variant: collection_variant(edition: "2", locale: "en")
         ),
       ]
       relations = [

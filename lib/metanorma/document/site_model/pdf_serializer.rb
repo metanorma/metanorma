@@ -22,6 +22,7 @@ module Metanorma
         TOP = 720
         BOTTOM = 72
 
+        # rubocop:disable-next Metrics/ParameterLists
         def initialize(model,
                        stylesheet: nil,
                        pdf_profile: nil,
@@ -38,20 +39,20 @@ module Metanorma
           @model = model
           @pdf_profile = pdf_profile
           @stylesheet = normalize_path(
-            stylesheet || stylesheet_path || pdf_profile&.path
+            stylesheet || stylesheet_path || pdf_profile&.path,
           )
           @presentation_xmls = normalize_sources_map(
             presentation_xmls || presentation_sources ||
               presentation_xml_sources || sources ||
               options[:compiled_presentation_xmls] ||
-              options[:compiled] || {}
+              options[:compiled] || {},
           )
           @source_roots = normalize_sources_map(
             source_roots || options[:presentation_xml_roots] ||
-              options[:presentation_roots] || {}
+              options[:presentation_roots] || {},
           )
           @payload_roots = normalize_sources_map(
-            payload_roots || options[:root] || options[:roots] || {}
+            payload_roots || options[:root] || options[:roots] || {},
           )
           @payloads = payloads || {}
           @renderer = renderer
@@ -138,14 +139,14 @@ module Metanorma
         end
 
         def emit_routes(diagnostics)
-          Array(@model.routes).map do |route|
+          Array(@model.routes).filter_map do |route|
             sources = sources_for(route)
             if sources.empty?
               diagnostics << missing_source_warning(route)
             end
             content = render_route(route, sources)
             RenderHelpers.file(route.file_path, content, MEDIA_TYPE) if content
-          end.compact
+          end
         rescue LoadError => e
           diagnostics << error(
             "pdf_renderer_unavailable",
@@ -216,8 +217,8 @@ module Metanorma
           title = route.path.to_s.strip if title.empty?
           lines << sanitize(title) unless title.empty?
           @model.entries_for_route(route).each do |entry|
-            heading = [entry.numbering, entry.title].map(&:to_s)
-              .map(&:strip).reject(&:empty?).join(" ")
+            heading = [entry.numbering, entry.title].map { |x| x.to_s.strip }
+              .reject(&:empty?).join(" ")
             lines << sanitize(heading) unless heading.empty?
             text = entry_content_text(entry)
             next if text.empty?
@@ -235,8 +236,7 @@ module Metanorma
           return if sources.empty?
           return if lines.length > 1
 
-          lines << sanitize("Sources: " +
-            sources.map { |path| File.basename(path.to_s) }.join(", "))
+          lines << sanitize("Sources: #{sources.map { |path| File.basename(path.to_s) }.join(', ')}")
         end
 
         def entry_content_text(entry)
@@ -285,9 +285,10 @@ module Metanorma
           path = normalize_path(value)
           return [] if path.empty?
           return [path] if File.file?(path)
+
           if File.directory?(path)
-            found = Dir.glob(File.join(path, "*.presentation.xml")).sort
-            found = Dir.glob(File.join(path, "*.xml")).sort if found.empty?
+            found = Dir.glob(File.join(path, "*.presentation.xml"))
+            found = Dir.glob(File.join(path, "*.xml")) if found.empty?
             return found
           end
 
@@ -306,8 +307,8 @@ module Metanorma
               source_map_keys(item).each { |key| map[key] ||= item }
             end
           else
-            source_map_keys(value).each_with_object({}) do |key, map|
-              map[key] = value
+            source_map_keys(value).to_h do |key|
+              [key, value]
             end
           end
         end

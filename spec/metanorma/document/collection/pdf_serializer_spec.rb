@@ -21,13 +21,13 @@ RSpec.describe Metanorma::Document::SiteModel::PdfSerializer do
       title: "Document One",
       numbering: "1",
       payload: collection::PayloadReference.new(
-        family: "metanorma-document", ref: "documents/doc#section-1"
+        family: "metanorma-document", ref: "documents/doc#section-1",
       ),
       content: site_model::Content.new(
         media_type: "text/html",
         html: "<p>Hello PDF</p>",
-        text: "Hello PDF"
-      )
+        text: "Hello PDF",
+      ),
     )
   end
   let(:model) do

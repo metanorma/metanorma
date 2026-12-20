@@ -261,7 +261,7 @@ module Metanorma
           # A leading token such as {ancestor_path} can be empty for a root
           # entry; collapse the resulting empty segments without turning a
           # deliberately absolute template into a relative path.
-          path = path.gsub(%r{/+}, "/")
+          path = path.squeeze("/")
           path = path.sub(%r{\A/+}, "") unless template.start_with?("/")
           path
         end

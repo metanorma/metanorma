@@ -867,7 +867,7 @@ module Metanorma
 
           base_path = @model.metadata&.base_path.to_s
           relative = if !base_path.empty? &&
-                        start_route.start_with?("#{base_path}/")
+              start_route.start_with?("#{base_path}/")
                        start_route.delete_prefix("#{base_path}/")
                      else
                        start_route

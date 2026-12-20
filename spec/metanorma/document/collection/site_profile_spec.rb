@@ -353,23 +353,23 @@ RSpec.describe "static site/theme profiles" do
         invalid_path = File.join(dir, "not-stylesheet.xsl")
         File.write(invalid_path, "<html><body>not xslt</body></html>")
         invalid = resolver.resolve(collection::ProfileReference.new(
-          name: "bad-pdf", kind: "pdf", source: "local",
-          options: { "file" => "not-stylesheet.xsl" }
-        ))
+                                     name: "bad-pdf", kind: "pdf", source: "local",
+                                     options: { "file" => "not-stylesheet.xsl" }
+                                   ))
         expect(invalid).not_to be_valid
         expect(invalid.error_codes).to include("invalid_profile")
         expect(invalid.pdf_profile).to be_nil
 
         missing = resolver.resolve(collection::ProfileReference.new(
-          name: "missing-pdf", kind: "pdf", source: "local",
-          options: { "file" => "nope.xsl" }
-        ))
+                                     name: "missing-pdf", kind: "pdf", source: "local",
+                                     options: { "file" => "nope.xsl" }
+                                   ))
         expect(missing).not_to be_valid
         expect(missing.error_codes).to include("profile_not_found")
 
         reference_only = resolver.resolve(collection::ProfileReference.new(
-          name: "reference-only-pdf", kind: "pdf", version: "1"
-        ))
+                                            name: "reference-only-pdf", kind: "pdf", version: "1",
+                                          ))
         expect(reference_only).to be_valid
         expect(reference_only.kind).to eq("pdf")
         expect(reference_only.profile).to be_nil
@@ -398,11 +398,11 @@ RSpec.describe "static site/theme profiles" do
         expect(resolution.pdf_profile.path).to eq(File.join(dir, "pdf.xsl"))
 
         prefixed = resolver.resolve(collection::ProfileReference.new(
-          name: "taste-pdf-prefixed", kind: "pdf",
-          source: "metanorma-taste",
-          options: { "taste" => "example",
-                     "file" => "data/example/pdf.xsl" }
-        ))
+                                      name: "taste-pdf-prefixed", kind: "pdf",
+                                      source: "metanorma-taste",
+                                      options: { "taste" => "example",
+                                                 "file" => "data/example/pdf.xsl" }
+                                    ))
         expect(prefixed).to be_valid
         expect(prefixed.pdf_profile.path)
           .to eq(File.join(dir, "pdf.xsl"))

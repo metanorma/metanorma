@@ -289,11 +289,12 @@ module Metanorma
           # rubocop:enable Metrics/ParameterLists
 
           def compile_presentation_xmls(compiled)
+            fields = %w[ref node]
             Array(compiled).each_with_object({}) do |entry, map|
               xml = entry["presentation_xml"] || entry[:presentation_xml]
               next if xml.to_s.empty?
 
-              %w[ref node].each do |field|
+              fields.each do |field|
                 key = entry[field] || entry[field.to_sym]
                 map[key.to_s] = xml.to_s unless key.to_s.empty?
               end

@@ -18,7 +18,7 @@ module Metanorma
         attribute :parameters, Parameter, collection: true,
                                           default: -> { [] }
         attribute :transforms, TransformReference, collection: true,
-                                                    default: -> { [] }
+                                                   default: -> { [] }
         attribute :views, View, collection: true, default: -> { [] }
         attribute :layouts, OutputLayout, collection: true,
                                           default: -> { [] }

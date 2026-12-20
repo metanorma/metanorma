@@ -96,12 +96,13 @@ RSpec.describe "HTML renderer postMN parity" do
         if cell.xpath("./p").size == 1
           expect(cell.xpath("./p//p")).to be_empty
         else
+          block_level = %w[div ul ol dl table figure pre section]
           block = cell.element_children.any? do |child|
-            %w[div ul ol dl table figure pre section].include?(child.name)
+            block_level.include?(child.name)
           end
           expect(block).to be(true),
-                              "cell content is neither a paragraph nor a block: " \
-                              "#{cell.inner_html[0, 120]}"
+                           "cell content is neither a paragraph nor a block: " \
+                           "#{cell.inner_html[0, 120]}"
         end
       end
     end
