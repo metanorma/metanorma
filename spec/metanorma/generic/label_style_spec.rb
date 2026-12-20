@@ -9,6 +9,16 @@ RSpec.describe "the metanorma-generic LADL label-style profile" do
     File.expand_path("../../../lib/metanorma/generic/label_style.lml", __dir__)
   end
 
+  # The bundle must declare kaleidl itself, not reach it only through
+  # metanorma-document, and the retired ladl gem must not resolve.
+  it "runs on a kaleidl the bundle declares directly" do
+    expect(Bundler.definition.dependencies.map(&:name)).to include("kaleidl")
+  end
+
+  it "does not load the retired ladl gem" do
+    expect(Gem.loaded_specs).not_to have_key("ladl")
+  end
+
   it "loads through Kaleidl.load_profile" do
     profile = Kaleidl.load_profile(profile_path)
     style = profile["instances"].find { |i| i["type"] == "LabelStyle" }
