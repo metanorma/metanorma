@@ -1,4 +1,4 @@
-require "isodoc"
+require_relative "../../isodoc"
 require "nokogiri"
 require_relative "utils"
 

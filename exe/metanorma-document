@@ -1,0 +1,17 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "metanorma/document"
+
+begin
+  command = ARGV.first
+  status = Metanorma::Document::CLI.run(ARGV)
+  # Only to-site and collection report their outcome as an exit status
+  # (1: invalid configuration/build or missing links); other commands keep
+  # exiting 0 when they return.
+  exit(status) if %w[to-site collection].include?(command) &&
+    status.is_a?(Integer)
+rescue Metanorma::Document::CLI::Error => e
+  warn "Error: #{e.message}"
+  exit 1
+end

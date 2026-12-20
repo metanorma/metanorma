@@ -1,4 +1,4 @@
-require "metanorma/document"
+require_relative "document"
 
 module Metanorma
   module Standoc
@@ -7,7 +7,7 @@ module Metanorma
   end
 end
 
-require "metanorma/standoc/document"
+require_relative "standoc/document"
 require_relative "./converter/processor"
 
 # Backwards-compat alias so external consumers that reference
@@ -25,5 +25,5 @@ module Metanorma
   deprecate_constant :StandardDocument
 end
 
-require "metanorma/mirror"
+require_relative "mirror"
 Metanorma::Standoc::MirrorSeed.register

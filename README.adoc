@@ -5,7 +5,7 @@ image:https://github.com/metanorma/metanorma/workflows/rake/badge.svg["Build Sta
 image:https://img.shields.io/github/issues-pr-raw/metanorma/metanorma.svg["Pull Requests", link="https://github.com/metanorma/metanorma/pulls"]
 image:https://img.shields.io/github/commits-since/metanorma/metanorma/latest.svg["Commits since latest",link="https://github.com/metanorma/metanorma/releases"]
 
-Consolidated core gem for Metanorma (absorbing Standoc, IsoDoc, Core, Utils, Generic, IsoDoc I18n, Requirements, Compile, and Collection).
+Consolidated core gem for Metanorma (absorbing Standoc, IsoDoc, Core, Utils, Generic, IsoDoc I18n, Requirements, Compile, Collection, Document, Mirror, and MKO).
 
 == Functionality
 
@@ -19,8 +19,9 @@ The following outputs are generated:
 * Metanorma semantic XML
 * Metanorma presentation XML
 
-These Metanorma XML representations are processed downstream by the `isodoc` gem
-to generate other end deliverables, depending on each standards class.
+These Metanorma XML representations are processed downstream to generate
+the other end deliverables (HTML, PDF, DOCX, STS, Mirror, MKO, site), depending
+on each standards class.
 
 The following input formats are supported:
 
@@ -42,7 +43,7 @@ In the terminal:
 
 [source,console]
 ----
-$ gem install metanorma-standoc
+$ gem install metanorma
 $ gem install metanorma-cli 
 ----
 

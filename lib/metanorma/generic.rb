@@ -1,6 +1,6 @@
-require "metanorma/generic/committee"
-require "metanorma/generic/processor"
-require "metanorma/generic/version"
+require_relative "generic/committee"
+require_relative "generic/processor"
+require_relative "generic/version"
 require "forwardable"
 require "yaml"
 
@@ -248,6 +248,6 @@ module Metanorma
     configure {}
     # Eager: the flavor-table registration in generic/document.rb must run
     # at load time so the document HTML engine resolves :generic.
-    require "metanorma/generic/document"
+    require_relative "generic/document"
   end
 end

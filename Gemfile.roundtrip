@@ -1,0 +1,10 @@
+source "https://rubygems.org"
+
+gem "metanorma-cli", "~> 1.18"
+gem "metanorma-document", path: "."
+gem "metanorma-iso", "~> 3.5.30"
+gem "metanorma-iec", "~> 2.9.2"
+
+gem "rspec"
+gem "rubocop"
+gem "canon"

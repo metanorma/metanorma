@@ -34,7 +34,7 @@ module Metanorma
     autoload :Terms, "metanorma/standoc/document/terms"
   end
 end
-require "metanorma-core"
+require_relative "../../metanorma-core"
 
 # The standoc flavor itself: bare standoc documents (mn-document-class:
 # standoc) parse via the concrete Root above and render via the standard
@@ -46,7 +46,7 @@ if defined?(Metanorma::Core::Flavors)
                                       model_root: Metanorma::Standoc::Document::Root,
                                       pubid_module: nil,
                                       renderers: { html: lambda do |_document, **_options|
-                                        require "metanorma/html"
+                                        require_relative "../html"
                                         Metanorma::Html::StandardRenderer
                                       end },
                                     ))

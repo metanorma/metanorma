@@ -1,10 +1,10 @@
-require "metanorma/generic"
+require_relative "metanorma/generic"
 require "asciidoctor"
-require "metanorma/generic/converter"
-require "metanorma/generic/validate"
-require "metanorma/generic/cleanup"
-require "isodoc/generic"
-require "metanorma-core"
+require_relative "metanorma/generic/converter"
+require_relative "metanorma/generic/validate"
+require_relative "metanorma/generic/cleanup"
+require_relative "isodoc/generic"
+require_relative "metanorma-core"
 
 if defined? Metanorma::Registry
   Metanorma::Registry.instance.register(Metanorma::Generic::Processor)

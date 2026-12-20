@@ -1,4 +1,4 @@
-require "isodoc"
+require_relative "../../isodoc"
 require_relative "metadata"
 require_relative "xref"
 require_relative "i18n"
