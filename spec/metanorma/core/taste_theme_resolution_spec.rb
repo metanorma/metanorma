@@ -191,6 +191,28 @@ RSpec.describe "taste and flavor HTML theme resolution" do # rubocop:disable RSp
       expect(html).to include(chosen.to_css_root)
     end
 
+    # oiml-cs's theme extends oiml, which only the consumer-declared
+    # metanorma-oiml ships: without it the taste theme cannot load, and the
+    # conversion must still render with the renderer's own theme.
+    context "when the taste theme cannot load" do
+      before do
+        allow(Metanorma::Html::Theme).to receive(:load).and_call_original
+        allow(Metanorma::Html::Theme).to receive(:load).with("csa")
+          .and_raise(ArgumentError, "Unknown HTML theme: oiml")
+      end
+
+      it "renders with the renderer's own theme" do
+        allow($stderr).to receive(:write)
+        expect(render(:csa, xml))
+          .to include(Metanorma::Html::Theme.load(:standoc).to_css_root)
+      end
+
+      it "warns which taste theme was not loaded" do
+        expect { render(:csa, xml) }
+          .to output(/csa.*Unknown HTML theme: oiml/).to_stderr
+      end
+    end
+
     it "leaves a base flavor document to its renderer's own theme" do
       plain = presentation_xml(Metanorma::Standoc::Document::Root)
       expect(render(:standoc, plain))

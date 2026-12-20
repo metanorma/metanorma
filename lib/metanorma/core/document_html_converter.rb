@@ -86,12 +86,28 @@ module Metanorma
       end
 
       def taste_theme(document)
-        resolved = Flavors.flavor_for(document)
-        return nil unless resolved&.taste? && defined?(Metanorma::Html::Theme)
+        taste = Flavors.flavor_for(document)
+        return nil unless taste_theme_available?(taste)
 
-        name = resolved.name.to_s
-        themes = Metanorma::Html::Theme
-        themes.load(name) if themes.available_theme_names.include?(name)
+        Metanorma::Html::Theme.load(taste.name.to_s)
+      rescue ArgumentError => e
+        # The taste's theme may extend a parent from a consumer-declared
+        # flavor gem that is not installed (oiml-cs extends oiml): render
+        # with the renderer's own theme rather than abort the conversion.
+        warn_theme_fallback(taste, e)
+      end
+
+      def taste_theme_available?(entry)
+        entry&.taste? && defined?(Metanorma::Html::Theme) &&
+          Metanorma::Html::Theme.available_theme_names
+            .include?(entry.name.to_s)
+      end
+
+      def warn_theme_fallback(taste, error)
+        warn "metanorma: HTML theme for taste #{taste.name} not loaded " \
+             "(#{error.message}); the #{taste.base_flavor} renderer's own " \
+             "theme is used"
+        nil
       end
 
       def parse_document(xml)
