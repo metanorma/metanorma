@@ -1,0 +1,3 @@
+# Checked-in build artifacts: never convert line endings — the runtime
+# manifest records byte sizes and checksums.
+data/site_runtime/* -text
