@@ -55,4 +55,53 @@ RSpec.describe IsoDoc::SourceHighlighter do
     expect(fmt.to_xml).not_to include("class=")
     expect(fmt.to_xml).not_to include("sl-")
   end
+
+  it "mints unique line row ids across line-numbered sourcecode blocks" do
+    doc = Nokogiri::XML(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sourcecode lang="ruby" id="s1" linenums="true"><fmt-sourcecode lang="ruby">puts 1</fmt-sourcecode></sourcecode>
+        <sourcecode lang="ruby" linenums="true"><fmt-sourcecode id="f2" lang="ruby">puts 2</fmt-sourcecode></sourcecode>
+      </iso-standard>
+    XML
+    convert = IsoDoc::XslfoPdfConvert.new({ sourcehighlighter: true, source_theme: "metanorma" })
+    convert.project_sourcecode_for_pdf(doc)
+    ids = doc.xpath("//*[local-name() = 'tr'][@id]").map { |tr| tr["id"] }
+    expect(ids).to eq(%w[s1_line-1 f2_line-1])
+  end
+
+  it "restores callout markers into PDF line-numbered sourcecode rows" do
+    doc = Nokogiri::XML(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sourcecode lang="ruby" id="s" linenums="true"><fmt-sourcecode lang="ruby">puts 1 <callout target="c1">1</callout>
+puts 2</fmt-sourcecode></sourcecode>
+      </iso-standard>
+    XML
+    convert = IsoDoc::XslfoPdfConvert.new(
+      { sourcehighlighter: true, source_theme: "metanorma" },
+    )
+    convert.project_sourcecode_for_pdf(doc)
+    rows = doc.xpath("//*[local-name() = 'tr'][@id]")
+    expect(rows.map { |tr| tr["id"] }).to eq(%w[s_line-1 s_line-2])
+    callout = rows.first.at(".//*[local-name() = 'callout']")
+    expect(callout["target"]).to eq("c1")
+    expect(callout.parent["role"]).to eq("comment")
+    expect(callout.parent["foreground"]).to eq("#FF0000")
+    expect(rows[1].at(".//*[local-name() = 'callout']")).to be_nil
+  end
+
+  it "restores callout markers into non-line-numbered PDF sourcecode" do
+    doc = Nokogiri::XML(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sourcecode lang="ruby" id="s"><fmt-sourcecode lang="ruby">puts 1 <callout target="c1">1</callout></fmt-sourcecode></sourcecode>
+      </iso-standard>
+    XML
+    convert = IsoDoc::XslfoPdfConvert.new(
+      { sourcehighlighter: true, source_theme: "metanorma" },
+    )
+    convert.project_sourcecode_for_pdf(doc)
+    callout = doc.at("//*[local-name() = 'callout']")
+    expect(callout["target"]).to eq("c1")
+    expect(callout.parent["role"]).to eq("comment")
+    expect(callout.parent["foreground"]).to eq("#FF0000")
+  end
 end

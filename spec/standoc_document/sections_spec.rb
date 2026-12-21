@@ -25,6 +25,29 @@ RSpec.describe "StandardDocument section models" do
       expect(clause.to_xml).not_to include("untitled=")
     end
 
+    it "parses and round-trips a clause's LADL label data" do
+      clause = described_class.from_xml(<<~XML)
+        <clause id="_c1"><fmt-ladl-label-data local="1.2" global="Clause 1.2" value="1.2" direction="ltr" global-direction="ltr" labeller="iso-clause"/><p>Text</p></clause>
+      XML
+
+      data = clause.fmt_ladl_label_data
+      expect(data).to be_a(Metanorma::Document::Components::Inline::FmtLadlLabelData)
+      expect([data.local, data.global, data.value, data.direction,
+              data.global_direction, data.labeller])
+        .to eq(["1.2", "Clause 1.2", "1.2", "ltr", "ltr", "iso-clause"])
+
+      reparsed = described_class.from_xml(clause.to_xml).fmt_ladl_label_data
+      expect(reparsed.global).to eq("Clause 1.2")
+      expect(reparsed.labeller).to eq("iso-clause")
+    end
+
+    it "leaves an absent LADL label data unset" do
+      clause = described_class.from_xml("<clause><title>Title</title></clause>")
+
+      expect(clause.fmt_ladl_label_data).to be_nil
+      expect(clause.to_xml).not_to include("fmt-ladl-label-data")
+    end
+
     it "preserves untitled when a subclass reapplies the shared XML mappings" do
       model = Class.new(described_class) do
         xml do
@@ -203,6 +226,19 @@ RSpec.describe "StandardDocument section models" do
       annex = described_class.from_xml(xml)
 
       expect(annex.clause.first.clause.length).to eq(1)
+    end
+
+    it "parses and round-trips an annex's LADL label data" do
+      annex = described_class.from_xml(<<~XML)
+        <annex id="_a1" obligation="informative"><fmt-ladl-label-data local="A" global="Annex A" value="A" labeller="iso-annex"/><title>Annex A</title></annex>
+      XML
+
+      data = annex.fmt_ladl_label_data
+      expect([data.local, data.global, data.value, data.labeller])
+        .to eq(["A", "Annex A", "A", "iso-annex"])
+
+      reparsed = described_class.from_xml(annex.to_xml).fmt_ladl_label_data
+      expect(reparsed.global).to eq("Annex A")
     end
   end
 

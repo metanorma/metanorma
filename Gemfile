@@ -7,6 +7,9 @@ git_source(:github) { |repo| "https://github.com/#{repo}" }
 gemspec
 
 gem "canon", "~> 0.3"
+# Optional QR-code inline macro dependency (lazy require in
+# lib/metanorma/converter/macros_inline.rb); not a runtime dependency.
+gem "claricle-qr", "~> 0.1"
 gem "debug"
 gem "guard", "~> 2.14"
 gem "guard-rspec", "~> 4.7"

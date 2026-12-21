@@ -111,4 +111,20 @@ RSpec.describe Metanorma::Core::Flavors do
     ))
     expect(described_class.flavor_for(document).name).to eq(:rspec_flavor)
   end
+
+  it "does not claim a document that has no bibdata" do
+    document = Class.new(String).new("")
+    document.define_singleton_method(:bibdata) { nil }
+
+    described_class.register(Metanorma::Core::Flavor.new(
+      name: :rspec_taste, base_flavor: :rspec_flavor, model_root: "String",
+      publisher_abbr: "IALA",
+      renderers: { html: ->(_doc, **_o) { :taste_renderer } },
+    ))
+    described_class.register(Metanorma::Core::Flavor.new(
+      name: :rspec_flavor, model_root: "String", renderers: { html: Object },
+    ))
+    expect(described_class.flavor_for(document).name).to eq(:rspec_flavor)
+    expect(described_class.renderer_for(document, format: :html)).to eq(Object)
+  end
 end

@@ -88,7 +88,6 @@ module IsoDoc
         @meta.localdir = @localdir
         @meta.presentation meta_xml, out
         @meta.bibdata meta_xml, out
-        @meta.code_css meta_xml, out
         @meta.title meta_xml, out
         @meta.subtitle meta_xml, out
         @meta.docstatus meta_xml, out

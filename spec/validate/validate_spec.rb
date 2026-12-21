@@ -1278,6 +1278,25 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).to include("Crossreference target id3 is undefined")
   end
 
+  it "Warns when an xref targets an unnumbered formula" do
+    errors = convert_and_capture_errors(<<~INPUT)
+      = Document title
+      Author
+      :docfile: test.adoc
+      :no-pdf:
+
+      <<eqn_TestUnnumbered>>
+
+      [[eqn_TestUnnumbered]]
+      [stem%unnumbered]
+      ++++
+      x = 1
+      ++++
+    INPUT
+    expect(errors).to include("STANDOC_76")
+    expect(errors).to include("unnumbered formula block")
+  end
+
   it "Warns if illegal nesting of assets within assets" do
     errors = convert_and_capture_errors(<<~INPUT)
       = Document title

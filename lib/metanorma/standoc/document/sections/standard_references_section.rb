@@ -45,6 +45,9 @@ module Metanorma
         attribute :ul,
                   Metanorma::Document::Components::Lists::UnorderedList, collection: true
 
+        attribute :sourcecode_blocks,
+                  Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
+                  collection: true
         attribute :subsections,
                   "Metanorma::Standoc::Document::Sections::StandardReferencesSection",
                   collection: true
@@ -76,7 +79,7 @@ module Metanorma
                   collection: true
 
         # Ordered: quoted entries sit between the sentences that introduce them.
-        xml do
+        xml do # rubocop:disable Metrics/BlockLength
           element "references"
           ordered
           map_attribute "normative", to: :normative
@@ -89,6 +92,7 @@ module Metanorma
           map_element "title", to: :title
           map_element "p", to: :p
           map_element "quote", to: :quote
+          map_element "sourcecode", to: :sourcecode_blocks
           map_element "note", to: :note
           map_element "admonition", to: :admonition
           map_element "bibitem", to: :references

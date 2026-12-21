@@ -1,4 +1,4 @@
-require "metanorma-utils"
+require_relative "../../metanorma-utils"
 require "digest"
 require "addressable/uri"
 

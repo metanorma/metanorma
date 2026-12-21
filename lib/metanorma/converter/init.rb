@@ -52,6 +52,7 @@ module Metanorma
         @embed_id = node.attr("embed_id")
         @source_linenums = node.attr("source-linenums-option") == "true" # feeds log
         @semantic_headless = node.attr("semantic-metadata-headless") == "true"
+        @biblio_tag_display = node.attr("biblio-tag-display") == "true"
       end
 
       def init_xref(node)
