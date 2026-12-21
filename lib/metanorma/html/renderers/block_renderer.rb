@@ -125,10 +125,10 @@ module Metanorma
           # <fn>s inside cells collect here while the sections render,
           # then lift into a visible tfoot block like the native render.
           table_fns = []
-          saved_ctx = coordinator.table_fn_context
           scope = coordinator.next_table_footnote_scope
-          coordinator.table_fn_context = { fns: table_fns, scope: scope }
-          begin
+          fn_context = { fns: table_fns, scope: scope }
+          thead_html = tbody_html = nil
+          with_table_fn_context(fn_context) do
             thead_html = if table.thead
                            render_table_section(table.thead, "thead")
                          end
@@ -136,11 +136,9 @@ module Metanorma
             tbody_html = if table.tbody
                            render_table_section(table.tbody, "tbody")
                          end
-          ensure
-            coordinator.table_fn_context = saved_ctx
           end
 
-          tfoot_html = table_tfoot_html(table, table_fns, col_count, scope)
+          tfoot_html = table_tfoot_html(table, fn_context, col_count)
 
           render_liquid("_table.html.liquid", {
                           "attrs" => attrs,
@@ -202,15 +200,22 @@ module Metanorma
           summary.empty? ? nil : escape_html(summary)
         end
 
-        def table_tfoot_html(table, table_fns, col_count, scope = nil)
-          key_html = table_key_row(table, col_count)
+        # <fn>s cited under the table (tfoot cells, notes, key) belong to
+        # it as much as those in its cells, so these render in the same
+        # footnote context before the footnote row is built.
+        def table_tfoot_html(table, fn_context, col_count)
+          table_fns = fn_context[:fns]
+          tfoot_inner = notes_html = key_html = nil
+          with_table_fn_context(fn_context) do
+            tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
+            notes_html = table_notes_row(table, col_count)
+            key_html = table_key_row(table, col_count)
+          end
           return nil unless table.tfoot || (table.note && !table.note.empty?) ||
             table_fns.any? || key_html
 
-          tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
-          notes_html = table_notes_row(table, col_count)
-          table_fn_html = table_footnotes_row(table_fns, col_count, scope,
-                                              table)
+          table_fn_html = table_footnotes_row(table_fns, col_count,
+                                              fn_context[:scope], table)
           render_liquid("_element.html.liquid", "tag" => "tfoot", "extra_attrs" => "",
                                                 "content" => "#{tfoot_inner}#{notes_html}#{key_html}#{table_fn_html}")
         end
@@ -228,6 +233,14 @@ module Metanorma
                                                      "content" => inner)
           render_liquid("_element.html.liquid", "tag" => "tr", "extra_attrs" => "",
                                                 "content" => td)
+        end
+
+        def with_table_fn_context(context)
+          saved = coordinator.table_fn_context
+          coordinator.table_fn_context = context
+          yield
+        ensure
+          coordinator.table_fn_context = saved
         end
 
         def table_notes_row(table, col_count)
