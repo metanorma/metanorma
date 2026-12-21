@@ -12,7 +12,8 @@ module Metanorma
     # exactly as in the single-page output.
     module SitePage
       # Page = what the builder knows about the page being rendered.
-      Page = Struct.new(:node, :graph, :resolver, :order, :home_href, :nav_cache, keyword_init: true)
+      Page = Struct.new(:node, :graph, :resolver, :order, :home_href, :nav_cache,
+                        :site, keyword_init: true)
 
       # What the navigation of every page of one document tree shares: the
       # pages in reading order, each one's place in it, title and depth. None
@@ -26,7 +27,7 @@ module Metanorma
         return super unless page && !node.is_a?(String)
 
         if node.equal?(@document)
-          page.node.parent.nil? ? "#{site_nav(page)}#{super}" : section_page(page)
+          page.node.parent.nil? ? "#{site_nav_prefix(page)}#{super}" : section_page(page)
         elsif (other = sections_by_model(page)[node]) && !other.equal?(page.node)
           subpage_link(page, other)
         else
@@ -35,6 +36,70 @@ module Metanorma
       end
 
       private
+
+      # A configured site renders the navigation tree in the left sidebar
+      # (see site_sidebar_html) instead of ahead of the page body.
+      def site_nav_prefix(page)
+        site_config ? "" : site_nav(page)
+      end
+
+      def site_config
+        site_page&.site
+      end
+
+      def site_layout?
+        !site_config.nil?
+      end
+
+      # In site mode the sidebar carries the site navigation tree; the
+      # unconfigured site keeps the document's own contents.
+      def site_sidebar_html
+        site_config ? site_nav(site_page) : nil
+      end
+
+      def site_topbar_html
+        config = site_config
+        return nil unless config
+
+        brand = config.brand
+        render_liquid("_site_topbar.html.liquid", {
+                        "brand_name" => brand&.name,
+                        "brand_logo" => brand&.logo,
+                        "brand_href" => site_href(brand&.href || "index.html"),
+                        "nav" => Array(config.nav).map do |link|
+                          { "label" => link.label, "href" => site_href(link.href) }
+                        end,
+                      })
+      end
+
+      # The right-hand "on this page" rail: the headings of the page just
+      # rendered, in document order.
+      def site_right_rail_html
+        return nil unless site_config
+
+        entries = @toc_entries.select { |entry| entry[:level].to_i <= 3 }
+        return nil if entries.empty?
+
+        render_liquid("_site_right_rail.html.liquid", {
+                        "heading" => chrome_string("on_this_page", "On this page"),
+                        "entries" => entries.map do |entry|
+                          { "id" => entry[:id], "level" => entry[:level], "text" => entry[:text] }
+                        end,
+                      })
+      end
+
+      # A site configuration link is written relative to the site root
+      # ("index.html", "pdf-reference/clauses/1.html#scope"); make it
+      # relative to the page being rendered so the site works from any folder.
+      def site_href(target)
+        target = target.to_s
+        return target if target.empty? || target.match?(%r{\A(?:https?:|mailto:|#)})
+
+        file, fragment = target.split("#", 2)
+        base = site_page.resolver.addresses.file(site_page.node)
+        href = site_page.resolver.addresses.url_between(base, file.delete_prefix("/"))
+        fragment ? "#{href}##{fragment}" : href
+      end
 
       # A section's page: its own content, then what the ordinary document
       # assembly ends with (the index of the terms met on this page, and the
@@ -45,7 +110,7 @@ module Metanorma
         activate_front_matter_routing
         body = render_section_page(page.node)
         index = @index_term_collector.empty? ? "" : Component::IndexSection.new(self).render(@index_term_collector)
-        "#{site_nav(page)}#{body}#{index}#{render_footnotes_section || ''}"
+        "#{site_nav_prefix(page)}#{body}#{index}#{render_footnotes_section || ''}"
       end
 
       def render_section_page(node)

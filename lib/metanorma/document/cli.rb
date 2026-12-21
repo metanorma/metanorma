@@ -34,6 +34,8 @@ module Metanorma
         :jobs,
         :flavor,
         :manifest,
+        :site,
+        :theme,
         keyword_init: true,
       )
 
@@ -374,11 +376,18 @@ module Metanorma
           opts.on("-m", "--manifest FILE", "Build manifest (collection-output.yaml): member order and title") do |file|
             options.manifest = file
           end
+          opts.on("--site FILE", "Site configuration YAML: theme, chrome, hero and sponsors") do |file|
+            options.site = file
+          end
+          opts.on("--theme THEME", "HTML theme for the pages (default: the site config's theme)") do |theme|
+            options.theme = theme
+          end
         end.parse!(argv)
         options.input = argv.shift
         raise Error, "Input path required" unless options.input
         raise Error, "File not found: #{options.input}" unless File.exist?(options.input)
         raise Error, "File not found: #{options.manifest}" if options.manifest && !File.file?(options.manifest)
+        raise Error, "File not found: #{options.site}" if options.site && !File.file?(options.site)
         raise Error, "Output directory required (-o OUTDIR)" unless options.output || options.check
 
         options
