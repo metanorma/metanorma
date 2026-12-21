@@ -316,7 +316,7 @@ RSpec.describe Metanorma::Standoc do
   # the developer's own cache, or on what an earlier example left behind,
   # and the real cache is never moved or deleted.
   around do |example|
-    home = ENV.fetch("HOME", nil)
+    home = Dir.home
     index_dir = Relaton::Index.config.storage_dir
     Dir.mktmpdir("isobib-cache-home") do |tmp_home|
       FileUtils.mkdir_p(File.join(tmp_home, ".relaton"))
