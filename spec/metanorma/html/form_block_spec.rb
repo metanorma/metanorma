@@ -48,6 +48,8 @@ RSpec.describe Metanorma::Html::StandardRenderer do
   end
 
   it "renders a pre read as mixed content by a flavour model, escaped" do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
     root = Metanorma::Iso::Document::Root.from_xml(<<~XML)
       <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
         <bibdata><title language="en" type="main">T</title><language>en</language></bibdata>
@@ -75,8 +77,10 @@ RSpec.describe Metanorma::Html::StandardRenderer do
       Nokogiri::HTML(described_class.new.generate_full_document(root))
     end
 
-    [Metanorma::Standoc::Document::Root,
-     Metanorma::Iso::Document::Root].each do |root_class|
+    roots = [Metanorma::Standoc::Document::Root]
+    roots << Metanorma::Iso::Document::Root if
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+    roots.each do |root_class|
       it "keeps all of them from a #{root_class} document" do
         shown = rendered(pre, root_class)
 
