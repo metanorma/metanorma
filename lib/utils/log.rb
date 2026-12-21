@@ -116,8 +116,16 @@ module Metanorma
       # one the hook drops is audited in suppressed_messages, as in #add).
       # Returns nil when the diagnostic is suppressed. Location filtering
       # is applied on read, in #diagnostics, on node_anchor || node_id.
+      #
+      # A diagnostic whose message_ref names a defined message (e.g. the
+      # RNG channel's STANDOC_7) answers to that id as well as its
+      # rule_id in every filter and suppression rule, takes the message's
+      # severity when it has none, and is also recorded in the hash store
+      # under the message id, so err.html lists it as #add would.
       def emit(diagnostic)
+        message_defaults(diagnostic)
         keep_diagnostic?(diagnostic) or return nil
+        record_message_entry(diagnostic)
         store_diagnostic(diagnostic,
                          diagnostic.node_anchor || diagnostic.node_id)
       end
@@ -128,9 +136,39 @@ module Metanorma
       def diagnostics
         list = @diagnostics || []
         filter_locations? and list = list.reject do |d, range_id|
-          entry_in_suppress_range?({ error_id: d.rule_id }, range_id)
+          diagnostic_ids(d).any? do |id|
+            entry_in_suppress_range?({ error_id: id }, range_id)
+          end
         end
         list.map(&:first)
+      end
+
+      # The ids a diagnostic answers to: its rule_id, then the message id
+      # its message_ref names, when that message is defined.
+      def diagnostic_ids(diagnostic)
+        [diagnostic.rule_id.to_s, message_id(diagnostic)].compact.uniq
+      end
+
+      def message_id(diagnostic)
+        ref = diagnostic.message_ref.to_s
+        @msg.key?(ref.to_sym) ? ref : nil
+      end
+
+      def message_defaults(diagnostic)
+        id = message_id(diagnostic) or return
+        diagnostic.severity.nil? or return
+        diagnostic.severity = @msg[id.to_sym][:severity]
+        diagnostic.policy ||=
+          Metanorma::Diagnostic::SEVERITY_POLICY[diagnostic.severity]
+      end
+
+      def record_message_entry(diagnostic)
+        id = message_id(diagnostic) or return
+        category = @msg[id.to_sym][:category]
+        entry = diagnostic_entry(diagnostic)
+        (@log[category] ||= []) << entry
+        loc = entry[:location]
+        display_entry(category, loc.empty? ? nil : loc, entry, true)
       end
 
       def store_diagnostic(diagnostic, range_id)
@@ -156,7 +194,9 @@ module Metanorma
       # checked on its own id and severity.
       def diagnostic_filtered?(diagnostic)
         @novalid ||
-          rule_filtered?(diagnostic.rule_id.to_s, diagnostic.severity) ||
+          diagnostic_ids(diagnostic).any? do |id|
+            rule_filtered?(id, diagnostic.severity)
+          end ||
           suppressed_message?(diagnostic.message.to_s)
       end
 
@@ -166,26 +206,42 @@ module Metanorma
         !severity.nil? && @suppress_log[:severity] <= severity
       end
 
+      # The first action the hook gives for any of the diagnostic's ids.
       def diagnostic_suppression_action(diagnostic)
-        id = diagnostic.rule_id.to_s
-        @suppression&.action_for(
-          id: id, message: diagnostic.message,
-          category: @msg.dig(id.to_sym, :category),
-          severity: diagnostic.severity, location: diagnostic.node_anchor
-        )
+        @suppression or return nil
+        diagnostic_ids(diagnostic).each do |id|
+          action = @suppression.action_for(
+            id: id, message: diagnostic.message,
+            category: @msg.dig(id.to_sym, :category),
+            severity: diagnostic.severity, location: diagnostic.node_anchor
+          )
+          action.is_a?(::Hash) and return action
+        end
+        nil
       end
 
       # A hash-store entry (create_entry's keys) for an emitted
       # diagnostic, so the suppressed audit has one shape for #add and
-      # #emit.
+      # #emit. A diagnostic naming a defined message is entered under
+      # that message id, at "XML Line N:C" when it has no anchor, as
+      # #add enters a location string.
       def diagnostic_entry(diagnostic)
         line = diagnostic.source_span&.line
         anchor = diagnostic.node_anchor
-        { error_id: diagnostic.rule_id, location: anchor ? "ID #{anchor}" : "",
+        msg_id = message_id(diagnostic)
+        { error_id: msg_id || diagnostic.rule_id,
+          location: entry_location(diagnostic, msg_id),
           severity: diagnostic.severity, error: diagnostic.message,
           context: diagnostic.context || "",
           line: format("%06d", line.to_i), anchor: anchor,
           id: diagnostic.node_id }
+      end
+
+      def entry_location(diagnostic, msg_id)
+        anchor = diagnostic.node_anchor and return "ID #{anchor}"
+        span = diagnostic.source_span
+        (msg_id && span&.line) or return ""
+        format("XML Line %06d:%s", span.line, span.column)
       end
 
       def reclassify_diagnostic(diagnostic, severity)
