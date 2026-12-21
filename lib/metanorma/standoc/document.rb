@@ -32,6 +32,16 @@ module Metanorma
     autoload :StandardDocumentType,
              "metanorma/standoc/document/standard_document_type"
     autoload :Terms, "metanorma/standoc/document/terms"
+
+    # The flavor-table HTML renderer entry for standoc. Defined on the
+    # module (a shareable self) so the Proc can be made shareable for
+    # non-main Ractors.
+    def self.html_renderer
+      lambda do |_document, **_options|
+        require_relative "../html"
+        Metanorma::Html::StandardRenderer
+      end
+    end
   end
 end
 require_relative "../../metanorma-core"
@@ -45,9 +55,7 @@ if defined?(Metanorma::Core::Flavors)
                                       gem: "metanorma-standoc",
                                       model_root: Metanorma::Standoc::Document::Root,
                                       pubid_module: nil,
-                                      renderers: { html: lambda do |_document, **_options|
-                                        require_relative "../html"
-                                        Metanorma::Html::StandardRenderer
-                                      end },
+                                      renderers: { html: Metanorma::Standoc::Document
+                                        .html_renderer },
                                     ))
 end
