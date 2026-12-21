@@ -34,8 +34,36 @@ module Metanorma
             return checker.check(options.output)
           end
 
-          StreamBuilder.new(source, flavor: options.flavor, jobs: jobs)
+          site = load_site(options)
+          StreamBuilder.new(source, flavor: options.flavor, jobs: jobs,
+                                    site: site, theme: load_theme(options, site))
             .build(options.output)
+        end
+
+        # The site config named by --site, or a site.yaml beside a build
+        # folder. A collection built without one keeps the plain index.
+        def load_site(options)
+          if options.respond_to?(:site) && options.site
+            return SiteConfig.from_file(options.site)
+          end
+
+          input = options.input
+          return unless input && File.directory?(input)
+
+          candidate = File.join(input, "site.yaml")
+          SiteConfig.from_file(candidate) if File.file?(candidate)
+        end
+
+        # The --theme value, else the site config's theme. A named theme is
+        # loaded through the HTML theme registry; a missing or unknown theme
+        # raises rather than silently rendering the default one.
+        def load_theme(options, site)
+          name = options.respond_to?(:theme) && options.theme
+          name = site&.theme if name.nil? || name.to_s.empty?
+          return if name.nil? || name.to_s.empty?
+
+          require "metanorma/html"
+          Html::Theme.load(name)
         end
 
         # parse: false leaves the members' models (Source#documents) nil.

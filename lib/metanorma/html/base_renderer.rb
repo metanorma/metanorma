@@ -455,8 +455,34 @@ module Metanorma
         template.render(context)
       end
 
+      # Site-mode hooks. A site build mixes Html::SitePage into the renderer:
+      # that module supplies the site top bar, the right-hand "on this page"
+      # rail and puts the site navigation in the sidebar, while a
+      # single-document render keeps the document's own chrome.
+      def sidebar_toc_html
+        build_toc_html(@toc_entries)
+      end
+
+      def site_topbar_html
+        nil
+      end
+
+      # The site navigation tree placed in the sidebar (SitePage supplies it
+      # for a configured site); nil keeps the document's own contents list.
+      def site_sidebar_html
+        nil
+      end
+
+      def site_right_rail_html
+        nil
+      end
+
+      def site_layout?
+        false
+      end
+
       def assemble_document(body, headless: false)
-        toc_html = build_toc_html(@toc_entries)
+        toc_html = sidebar_toc_html
         header = build_header
         footer = build_footer
 
@@ -468,10 +494,14 @@ module Metanorma
                         "styles" => build_styles,
                         "header" => header,
                         "toc" => toc_html,
+                        "site_sidebar" => site_sidebar_html,
                         "body" => body,
                         "footer" => footer,
                         "scripts" => build_scripts,
                         "labels" => chrome_labels,
+                        "site_topbar" => site_topbar_html,
+                        "site_right_rail" => site_right_rail_html,
+                        "site_layout" => site_layout?,
                       })
       end
 

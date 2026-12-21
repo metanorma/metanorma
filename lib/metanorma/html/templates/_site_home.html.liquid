@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ title | escape }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  {% if font_url %}<link href="{{ font_url }}" rel="stylesheet" />{% endif %}
+  <style>
+{{ theme_css }}
+{{ site_css }}
+  </style>
+</head>
+<body class="site-home">
+  <a href="#site-main" class="skip-nav">Skip to content</a>
+  <header class="site-topbar">
+    <div class="site-topbar-inner">
+      <a class="site-brand" href="{{ brand_href | escape }}">
+        {% if brand_logo %}<img class="site-brand-logo" src="{{ brand_logo | escape }}" alt="{{ brand_name | escape }}" />{% endif %}
+        {% if brand_name %}<span class="site-brand-name">{{ brand_name | escape }}</span>{% endif %}
+      </a>
+      {% if nav.size > 0 %}
+      <nav class="site-topnav" aria-label="Site">
+        <ul>
+          {% for item in nav %}<li><a href="{{ item.href | escape }}">{{ item.label | escape }}</a></li>{% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+  {% if hero_eyebrow or hero_title or hero_subtitle %}
+  <section class="site-hero">
+    <div class="site-hero-inner">
+      {% if hero_eyebrow %}<p class="site-hero-eyebrow">{{ hero_eyebrow | escape }}</p>{% endif %}
+      {% if hero_title %}<h1 class="site-hero-title">{{ hero_title | escape }}</h1>{% endif %}
+      {% if hero_subtitle %}<p class="site-hero-subtitle">{{ hero_subtitle | escape }}</p>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+  {% if sponsors.size > 0 %}
+  <section class="site-sponsors" aria-label="Sponsors">
+    <div class="site-sponsors-inner">
+      <p class="site-sponsors-label">Sponsors</p>
+      <ul class="site-sponsor-list">
+        {% for sponsor in sponsors %}<li>{% if sponsor.url %}<a href="{{ sponsor.url | escape }}">{% endif %}{% if sponsor.logo %}<img src="{{ sponsor.logo | escape }}" alt="{{ sponsor.name | escape }}" />{% else %}{{ sponsor.name | escape }}{% endif %}{% if sponsor.url %}</a>{% endif %}</li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+  <main id="site-main" class="site-main">
+    <section class="site-documents-section">
+      <h2 class="site-documents-heading">{{ documents_heading | escape }}</h2>
+      <ul class="site-documents">
+        {% for document in documents %}<li><a href="{{ document.href | escape }}">{{ document.title | escape }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% for group in files %}
+    <section class="site-files">
+      <h2>{{ group.folder | escape }}</h2>
+      <ul>
+        {% for file in group.files %}<li><a href="{{ file.href | escape }}">{{ file.name | escape }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </main>
+  <footer class="site-footer">
+    {% if footer_text %}<p>{{ footer_text | escape }}</p>{% endif %}
+  </footer>
+</body>
+</html>

@@ -243,6 +243,20 @@ The `AssetPipeline` compiles CSS and JavaScript from modular source files into i
 `data/javascripts/core/` :: Reader, theme, scroll, navigation, reveal
 `data/javascripts/components/` :: ToC, search, lightbox, code copy, glossary, etc.
 
+== Multi-page sites
+
+`metanorma-document to-site` builds one page per document and per section, plus a front page, from a collection build folder. A site configuration YAML (`--site site.yaml`, or `site.yaml` beside the build folder) supplies:
+
+`theme` :: HTML theme name (for example `pdfa`), applied to every page and the front page
+`title`, `description` :: Site metadata
+`brand` :: `name`, optional `logo`, and `href`
+`nav` :: Top-bar links (`label`, `href`), relative to the site root
+`hero` :: `eyebrow`, `title`, `subtitle` on the front page
+`sponsors` :: Front-page sponsors (`name`, optional `url`, optional `logo`)
+`documents_heading`, `footer_text` :: Front-page and footer labels
+
+With a site configuration every page carries the themed top bar, the site navigation tree in the left sidebar, and an "On this page" rail built from the page's headings. `--theme` overrides the configured theme. Without a site configuration the plain document index and the document's own ToC are kept.
+
 == Extending
 
 To add a new flavor renderer:
