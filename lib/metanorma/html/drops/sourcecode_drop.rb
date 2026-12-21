@@ -4,16 +4,18 @@ module Metanorma
   module Html
     module Drops
       class SourcecodeDrop < BlockElementDrop
-        attr_reader :lang, :name_html, :code_html, :annotations_html
+        attr_reader :lang, :name_html, :code_html, :annotations_html,
+                    :key_title
 
         def initialize(id: nil, lang: nil, name_html: nil, code_html: nil,
-css_class: nil, annotations_html: nil)
+css_class: nil, annotations_html: nil, key_title: nil)
           @id = id
           @lang = lang
           @name_html = name_html
           @code_html = code_html
           @css_class = css_class
           @annotations_html = annotations_html
+          @key_title = key_title
         end
 
         def self.from_model(sc, renderer:)
@@ -48,6 +50,7 @@ css_class: nil, annotations_html: nil)
             code_html: code_html,
             css_class: "sourcecode",
             annotations_html: annotations_key_html(sc, renderer),
+            key_title: annotations_key_title(sc, renderer),
           )
         end
 
@@ -69,6 +72,16 @@ css_class: nil, annotations_html: nil)
             %(<dt><span class="sl-comment">#{i + 1}</span></dt><dd>#{dd}</dd>)
           end
           rows.join
+        end
+
+        # The localised heading of the callout list, which the presentation
+        # XML puts in <fmt-sourcecode><dl><name>.
+        def self.annotations_key_title(sc, renderer)
+          dl = renderer.safe_attr(renderer.safe_attr(sc, :fmt_sourcecode), :dl)
+          name = renderer.safe_attr(dl, :fmt_name) ||
+            renderer.safe_attr(dl, :name)
+          title = name && renderer.extract_plain_text(name)
+          renderer.escape_html(title.to_s.empty? ? "Key" : title)
         end
       end
     end
