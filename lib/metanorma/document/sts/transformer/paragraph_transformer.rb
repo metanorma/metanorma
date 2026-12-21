@@ -301,9 +301,8 @@ module Metanorma
           # Routes a child to the matching typed-collection attribute on
           # the container. NisoSts stores text on a different attribute
           # per class (Paragraph#text, TbxIsoTml::Bold/Italic#value,
-          # everything else has #content). Content-only containers (Sub/
-          # Sup/Monospace) take string children only: model children are
-          # skipped, because Lutaml::Model::Serializable#to_s falls back
+          # everything else has #content). Sub/Sup/Monospace take string
+          # and xref children: other models are skipped, because Lutaml::Model::Serializable#to_s falls back
           # to Object#to_s (#inspect) and would leak a non-deterministic
           # object address into the published XML. The pre-delegation
           # flow dropped structured children there too — footnote
@@ -316,7 +315,22 @@ module Metanorma
             when ::Sts::TbxIsoTml::Bold, ::Sts::TbxIsoTml::Italic
               attach_to_rich_inline(container, child)
             else
-              container.content child if child.is_a?(String)
+              case child
+              when String then container.content child
+              when ::Sts::TbxIsoTml::Xref then attach_xref(container, child)
+              end
+            end
+          end
+
+          # <sup> takes the TBX xref; <sub> and <monospace> declare the
+          # IsoSts one.
+          def attach_xref(container, xref)
+            if container.is_a?(::Sts::NisoSts::Sup)
+              container.xref xref
+            else
+              container.xref ::Sts::IsoSts::Xref.new(
+                rid: xref.rid, ref_type: xref.ref_type, content: xref.value,
+              )
             end
           end
 
