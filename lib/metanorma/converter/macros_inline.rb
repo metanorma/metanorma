@@ -205,8 +205,8 @@ module Metanorma
     # Inline QR Code: qr:https://example.org/webcode/1[width=22mm]
     #
     # Encodes the target URL as a QR Code (SVG, via the claricle-qr gem) and
-    # embeds it as an inline image. Optional attributes: width (mm), height,
-    # alt, error (L/M/Q/H).
+    # embeds it as an inline image. Optional attributes: width (mm, sizes the
+    # SVG), alt, error (L/M/Q/H).
     class QrInlineMacro < Asciidoctor::Extensions::InlineMacroProcessor
       use_dsl
       named :qr
@@ -215,10 +215,8 @@ module Metanorma
         require "qr"
         require "cgi"
         code = Qr.make(target, **qr_make_opts(attrs))
-        width = attrs["width"]
-        svg = code.svg(size_mm: qr_size_mm(width))
-        %{<image src="data:image/svg+xml;base64,#{[svg].pack('m0')}" } +
-          qr_image_attrs(attrs, width)
+        svg = code.svg(size_mm: qr_size_mm(attrs["width"]))
+        %{<image src="data:image/svg+xml;base64,#{[svg].pack('m0')}" #{qr_image_attrs(attrs)}/>}
       end
 
       private
@@ -233,13 +231,12 @@ module Metanorma
         m ? m[1].to_f : 32.0
       end
 
-      def qr_image_attrs(attrs, width)
-        ret = %{mimetype="image/svg+xml" }
+      # The SVG carries its own mm dimensions; ImageSize on <image> admits
+      # only numbers, percentages, or "auto", so the width stays off the
+      # image element (STANDOC_7 otherwise).
+      def qr_image_attrs(attrs)
         alt = attrs["alt"] || "QR code"
-        ret += %{alt="#{CGI.escapeHTML(alt)}" }
-        ret += %{width="#{CGI.escapeHTML(width)}" } if width
-        ret += %{height="#{CGI.escapeHTML(attrs['height'])}"} if attrs["height"]
-        ret
+        %{mimetype="image/svg+xml" alt="#{CGI.escapeHTML(alt)}"}
       end
     end
 
