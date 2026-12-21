@@ -35,9 +35,9 @@ RSpec.describe Metanorma::Standoc do
     expect(img["alt"]).to eq("QR code")
   end
 
-  it "honours the width attribute for the image" do
+  it "leaves the mm width off the image element" do
     img = qr_image("qr:https://example.org/webcode/281936[width=22mm]")
-    expect(img["width"]).to eq("22mm")
+    expect(img["width"]).to be_nil
   end
 
   it "sizes the embedded SVG from the width attribute" do
