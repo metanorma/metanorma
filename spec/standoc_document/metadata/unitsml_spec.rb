@@ -3,6 +3,12 @@
 require_relative "../../spec_helper"
 
 RSpec.describe "StandardDocument metadata classes" do
+  # An earlier document parse in the same process leaves lutaml's compiled
+  # XML plan for Mml::V3 keyed under a stale default namespace (the
+  # lutaml/lutaml#1720 cache family); clearing lutaml's caches restores
+  # the MathML attribute matching these round-trips exercise.
+  before { Lutaml::Model::GlobalContext.clear_caches }
+
   describe Metanorma::Standoc::Document::Metadata::Unitsml::UnitsmlRoot do
     let(:unitsml_xml) do
       '<UnitsML xmlns="https://schema.unitsml.org/unitsml/1.0">' \

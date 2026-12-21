@@ -1,7 +1,38 @@
 <template>
-  <aside v-if="ui.headings.length > 0" class="on-this-page" aria-label="On this page">
+  <details
+    v-if="variant === 'inline' && ui.headings.length > 0"
+    class="on-this-page-inline"
+  >
+    <summary class="otp-inline-summary">
+      <span class="otp-title">{{ label }}</span>
+      <span class="otp-inline-count">{{ ui.headings.length }}</span>
+    </summary>
+    <ul class="otp-list" role="list">
+      <li
+        v-for="heading in ui.headings"
+        :key="heading.id"
+        class="otp-item"
+        :class="[`otp-level-${heading.level}`, { 'is-active': ui.activeHeadingId === heading.id }]"
+      >
+        <a
+          class="otp-link"
+          :href="`#${heading.id}`"
+          :aria-current="ui.activeHeadingId === heading.id ? 'location' : undefined"
+          @click.prevent="go(heading.id, $event)"
+        >
+          {{ heading.text }}
+        </a>
+      </li>
+    </ul>
+  </details>
+
+  <aside
+    v-else-if="variant !== 'inline' && ui.headings.length > 0"
+    class="on-this-page"
+    :aria-label="label"
+  >
     <div class="on-this-page-inner">
-      <p class="otp-title">On this page</p>
+      <p class="otp-title">{{ label }}</p>
       <ul class="otp-list" role="list">
         <li
           v-for="heading in ui.headings"
@@ -13,7 +44,7 @@
             class="otp-link"
             :href="`#${heading.id}`"
             :aria-current="ui.activeHeadingId === heading.id ? 'location' : undefined"
-            @click.prevent="go(heading.id)"
+            @click.prevent="go(heading.id, $event)"
           >
             {{ heading.text }}
           </a>
@@ -24,13 +55,32 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useSiteStore } from '../stores/siteStore'
 import { useSiteUiStore } from '../stores/uiStore'
 
+withDefaults(
+  defineProps<{
+    variant?: 'rail' | 'inline'
+  }>(),
+  { variant: 'rail' },
+)
+
+const site = useSiteStore()
 const ui = useSiteUiStore()
 
-function go(id: string): void {
+const label = computed(() => {
+  const labels = site.bundle?.site_profile?.labels
+  return labels?.on_this_page || 'On this page'
+})
+
+function go(id: string, event?: Event): void {
   const element = document.getElementById(id)
   if (!element) return
+  const details = event?.currentTarget instanceof Element
+    ? event.currentTarget.closest('details')
+    : null
+  if (details) details.open = false
   const reduceMotion = typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   element.scrollIntoView({
@@ -68,7 +118,37 @@ function go(id: string): void {
 .otp-item.is-active .otp-link {
   color: var(--site-accent); border-left-color: var(--site-accent); font-weight: 600;
 }
-@media (min-width: 1280px) {
+.on-this-page-inline {
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--site-border);
+  border-radius: 10px;
+  background: var(--site-surface);
+}
+.otp-inline-summary {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75rem; padding: 0.65rem 0.85rem; cursor: pointer;
+  list-style: none; color: var(--site-text);
+}
+.otp-inline-summary::-webkit-details-marker { display: none; }
+.otp-inline-summary::after {
+  content: "▸"; flex: none; color: var(--site-accent); font-size: 0.85rem;
+  transition: transform 0.15s ease;
+}
+.on-this-page-inline[open] .otp-inline-summary::after { transform: rotate(90deg); }
+.otp-inline-summary .otp-title { margin: 0; }
+.otp-inline-count {
+  margin-left: auto; padding: 0.05rem 0.4rem; border-radius: 999px;
+  background: var(--site-surface-2); color: var(--site-text-muted);
+  font-size: 0.65rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.on-this-page-inline .otp-list {
+  padding: 0 0.85rem 0.75rem;
+  border-top: 1px solid var(--site-border);
+  padding-top: 0.5rem;
+}
+.on-this-page-inline .otp-link { margin-left: 0; padding-left: 0.6rem; }
+@media (min-width: 1200px) {
   .on-this-page { display: block; }
+  .on-this-page-inline { display: none; }
 }
 </style>

@@ -290,6 +290,10 @@ module Metanorma
       def prepare_profile(profile)
         return prepare_runtime_profile(profile) if RUNTIME_ENGINE
 
+        # kaleidl 0.1.24's loaders return a typed Kaleidl::Profile whose
+        # to_h is the loader Hash the native engine takes; a 0.1.23
+        # loader Hash's to_h is itself.
+        profile = profile.to_h
         scope_jis_lists(profile["instances"])
         contexts = Array(profile["instances"]).select do |instance|
           instance["type"] == "LabelContext"

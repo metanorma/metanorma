@@ -61,6 +61,8 @@
               :items="site.primaryEntry?.breadcrumb ?? []"
               :current-path="site.currentRoute?.path ?? ''"
             />
+            <OnThisPage variant="inline" />
+            <EntryActions />
             <div class="entry-list">
               <EntryArticle
                 v-for="(entry, index) in site.entries"
@@ -97,6 +99,7 @@ import SiteHeader from './components/SiteHeader.vue'
 import SiteSidebar from './components/SiteSidebar.vue'
 import Breadcrumbs from './components/Breadcrumbs.vue'
 import EntryArticle from './components/EntryArticle.vue'
+import EntryActions from './components/EntryActions.vue'
 import PrevNext from './components/PrevNext.vue'
 import OnThisPage from './components/OnThisPage.vue'
 import SiteFooter from './components/SiteFooter.vue'
@@ -131,9 +134,18 @@ const hasSidebar = computed(
 )
 
 watch(
-  () => site.bundle?.theme,
-  (themeRef) => {
-    theme.setProfile(themeRef ?? null)
+  () => site.bundle,
+  (bundle) => {
+    const themeRef = bundle?.theme ?? null
+    const tokens = bundle?.theme_tokens
+    const profile = bundle?.site_profile
+    const ref = themeRef ?? (tokens?.theme_name || tokens?.profile_name
+      ? { kind: 'theme', name: tokens.theme_name || tokens.profile_name }
+      : null)
+    theme.setProfile(ref)
+    const modes = tokens?.modes?.length ? tokens.modes : profile?.theme?.modes
+    const defaultMode = tokens?.default_mode || profile?.theme?.default_mode
+    theme.configure({ modes, defaultMode })
   },
   { immediate: true },
 )
@@ -173,6 +185,11 @@ async function handleNavigationComplete(): Promise<void> {
   collectHeadings()
   applyNavigationScroll(meta)
   announceNavigation(meta)
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    document.dispatchEvent(new CustomEvent('metanorma:content', {
+      detail: { root: mainRef.value, path: site.currentPath },
+    }))
+  }
 }
 
 function collectHeadings(): void {
@@ -343,7 +360,16 @@ function updateActiveHeading(y: number): void {
   const topbarHeight = topbar instanceof HTMLElement
     ? topbar.getBoundingClientRect().height
     : 64
-  const offset = topbarHeight + 28
+  const rootStyles = getComputedStyle(document.documentElement)
+  const scrollPadding = Number.parseFloat(rootStyles.scrollPaddingTop)
+  const firstHeading = document.getElementById(ui.headings[0].id)
+  const scrollMargin = firstHeading
+    ? Number.parseFloat(getComputedStyle(firstHeading).scrollMarginTop)
+    : Number.NaN
+  const offset = Number.isFinite(scrollPadding) &&
+    Number.isFinite(scrollMargin)
+    ? Math.max(topbarHeight + 28, scrollPadding + scrollMargin + 12)
+    : topbarHeight + 28
   let active: string | null = null
   for (const heading of ui.headings) {
     const element = document.getElementById(heading.id)

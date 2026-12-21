@@ -67,6 +67,8 @@ module Metanorma
                  "metanorma/document/components/inline/fmt_xref_element"
         autoload :FmtNameElement,
                  "metanorma/document/components/inline/fmt_name_element"
+        autoload :FmtLadlLabelData,
+                 "metanorma/document/components/inline/fmt_ladl_label_data"
         autoload :FmtTitleElement,
                  "metanorma/document/components/inline/fmt_title_element"
         autoload :FmtXrefLabelElement,
