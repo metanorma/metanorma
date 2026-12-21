@@ -750,52 +750,91 @@ module Metanorma
           render_liquid("_sourcecode.html.liquid", { "block" => drop })
         end
 
-        # A <sourcecode> body may carry embedded document elements —
+        # A <sourcecode> body may carry embedded document elements:
         # semx/xref cross-references into the listing (hyperlinked
-        # schemas), bookmarks. Text runs render highlighted as usual;
-        # elements render as their inline HTML inside the code, as the
-        # legacy IsoDoc engine did (it walked the listing's children and
-        # parsed each). The raw content is markup-encoded: real elements
-        # are literal tags, code angle brackets are entities, so the
-        # fragment parses as XML.
-        def render_code_body_html(raw, lang: nil)
-          require "moxml"
-          frag = Moxml.parse("<z>#{raw}</z>").root
-          render_code_node(frag, lang: lang)
+        # schemas), bookmarks, footnotes. Text runs render highlighted as
+        # usual; elements render as their inline HTML inside the code, as
+        # the legacy IsoDoc engine did (it walked the listing's children).
+        # The body is a typed mixed-content model, walked in order with
+        # SourcecodeBody#each_body_node, which also yields the listing's
+        # XML comments (each_mixed_content drops them); a comment stays
+        # literal code text.
+        def render_code_body_html(body, lang: nil)
+          parts = []
+          body.each_body_node do |child|
+            parts << if child.is_a?(Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody::Comment)
+                       SourceHighlighter.highlight("<!--#{child.text}-->",
+                                                   lang: lang)
+                     else
+                       render_code_child(child, lang: lang)
+                     end
+          end
+          parts.join
         end
 
+        # An element without mixed children (xref, concept, ...) keeps
+        # its plain text, as the listing's decoded text does.
         def render_code_node(node, lang: nil)
-          node.children.map do |child|
-            if child.text?
-              SourceHighlighter.highlight(child.text, lang: lang)
-            else
-              render_code_element(child, lang: lang)
-            end
-          end.join
+          parts = []
+          node.each_mixed_content do |child|
+            parts << render_code_child(child, lang: lang)
+          end
+          html = parts.join
+          return html unless html.empty?
+
+          SourceHighlighter.highlight(
+            coordinator.extract_plain_text(node, strip: false).to_s,
+            lang: lang,
+          )
+        end
+
+        def render_code_child(child, lang: nil)
+          return SourceHighlighter.highlight(child, lang: lang) if child.is_a?(String)
+
+          render_code_element(child, lang: lang)
         end
 
         def render_code_element(el, lang: nil)
-          case el.name
-          when "callout"
-            escape_html("<#{el.text}>")
-          when "bookmark"
-            id = el["anchor"] || el["id"]
+          case el
+          when Metanorma::Document::Components::ReferenceElements::Callout
+            escape_html("<#{Array(el.text).join}>")
+          when Metanorma::Document::Components::Inline::FnElement
+            # A footnote in the listing is a footnote: a marker in the
+            # code, its text in the footnote list (not inside the <pre>).
+            # The marker template ends in a newline; inside <pre> that
+            # would break the code line, so it is trimmed.
+            marker = coordinator.render_fn(el, popup: false).to_s.strip
+            # A footnote without a reference has no marker: its text stays
+            # in place rather than vanishing.
+            return marker unless marker.empty?
+
+            SourceHighlighter.highlight(
+              Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody
+                .footnote_text(el), lang: lang
+            )
+          when Metanorma::Document::Components::IdElements::Bookmark
+            id = safe_attr(el, :anchor) || safe_attr(el, :id)
             %(<a id="#{escape_html(id.to_s)}"></a>)
-          when "fmt-xref", "xref"
-            inner = render_code_node(el, lang: lang)
-            target = el["target"] || el["to"]
-            if target
-              href = coordinator.internal_href(target.to_s) || "##{target}"
-              %(<a class="xref" href="#{escape_html(href)}">#{inner}</a>)
-            else
-              inner
-            end
-          else
-            # Presentation wrappers (semx et al) and anything unknown:
-            # tags drop, content keeps, matching the listing's decoded
-            # text semantics.
+          when Metanorma::Document::Components::Inline::FmtXrefElement,
+               Metanorma::Document::Components::Inline::XrefElement
+            code_xref_html(el, lang: lang)
+          when Lutaml::Model::Serializable
+            # Presentation wrappers (semx, highlight spans) and anything
+            # else: the wrapper drops, its content keeps, matching the
+            # listing's decoded text.
             render_code_node(el, lang: lang)
+          else
+            SourceHighlighter.highlight(el.to_s, lang: lang)
           end
+        end
+
+        def code_xref_html(xref, lang: nil)
+          inner = render_code_node(xref, lang: lang)
+          target = safe_attr(xref, :target)
+          return inner unless target
+
+          href = coordinator.internal_href(target.to_s) || "##{target}"
+          %(<a class="xref" href="#{escape_html(href)}">#{inner}</a>)
         end
 
         def render_formula(formula, **_opts)

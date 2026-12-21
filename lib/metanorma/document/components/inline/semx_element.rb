@@ -50,6 +50,9 @@ module Metanorma
           attribute :span, "Metanorma::Document::Components::Inline::SpanElement",
                     collection: true
           attribute :xref, XrefElement, collection: true
+          attribute :callout,
+                    Metanorma::Document::Components::ReferenceElements::Callout,
+                    collection: true
           attribute :eref, ErefElement, collection: true
           attribute :refterm, ReftermElement, collection: true
           # A presented slice carries the point anchors of the element it
@@ -124,6 +127,7 @@ module Metanorma
             map_attribute "source", to: :source
             map_content to: :text
             map_element "fmt-xref", to: :fmt_xref
+            map_element "callout", to: :callout
             map_element "fmt-eref", to: :fmt_eref
             map_element "fmt-origin", to: :fmt_origin
             map_element "fmt-concept", to: :fmt_concept

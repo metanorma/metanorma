@@ -6,12 +6,13 @@ module Metanorma
       module Inline
         class FmtIdentifierElement < Lutaml::Model::Serializable
           include RenderedDisplay
-
-          attribute :tt, TtElement, collection: true
+          include Metanorma::Document::Components::Inline::Vocabulary
 
           xml do
             element "fmt-identifier"
-            map_element "tt", to: :tt
+            mixed_content
+            map_content to: :text
+            Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)
           end
         end
       end
