@@ -23,8 +23,7 @@ RSpec.describe Metanorma::Compile::RactorSeal do
       main_converter = Asciidoctor::Converter.for("generic").name
       main_groups = Asciidoctor::Extensions.groups.keys
 
-      port = Ractor::Port.new
-      Ractor.new(port) { |p|
+      probe = proc do
         out = {}
         begin
           out[:converter] = Asciidoctor::Converter.for("generic").name
@@ -37,9 +36,12 @@ RSpec.describe Metanorma::Compile::RactorSeal do
         rescue Exception => e
           out[:error] = [e.class.name, e.message]
         end
-        p.send(out)
-      }
-      got = Timeout.timeout(60) { port.receive }
+        out
+      end
+      ractor = Ractor.new(&probe)
+      got = Timeout.timeout(60) do
+        defined?(Ractor::Port) ? ractor.value : ractor.take
+      end
       raise got.inspect unless got[:error].nil?
       raise "converter #{got[:converter].inspect}" unless got[:converter] == main_converter
       raise "groups #{got[:groups].inspect}" unless got[:groups] == main_groups
