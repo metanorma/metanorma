@@ -112,7 +112,8 @@ module Metanorma
       # Single entry point for stages that already hold a Diagnostic.
       # The same suppression as #add applies: error id, category and
       # severity filters, message patterns, and the suppression hook (a
-      # reclassification updates the diagnostic's severity and policy).
+      # reclassification updates the diagnostic's severity and policy;
+      # one the hook drops is audited in suppressed_messages, as in #add).
       # Returns nil when the diagnostic is suppressed. Location filtering
       # is applied on read, in #diagnostics, on node_anchor || node_id.
       def emit(diagnostic)
@@ -141,7 +142,10 @@ module Metanorma
         diagnostic_filtered?(diagnostic) and return false
         action = diagnostic_suppression_action(diagnostic)
         action.is_a?(::Hash) or return true
-        %i(off exclude allow).include?(action[:action]) and return false
+        if %i(off exclude allow).include?(action[:action])
+          record_suppressed(diagnostic_entry(diagnostic), action)
+          return false
+        end
         action[:action] == :reclassify and
           reclassify_diagnostic(diagnostic, action[:severity])
         true
@@ -169,6 +173,19 @@ module Metanorma
           category: @msg.dig(id.to_sym, :category),
           severity: diagnostic.severity, location: diagnostic.node_anchor
         )
+      end
+
+      # A hash-store entry (create_entry's keys) for an emitted
+      # diagnostic, so the suppressed audit has one shape for #add and
+      # #emit.
+      def diagnostic_entry(diagnostic)
+        line = diagnostic.source_span&.line
+        anchor = diagnostic.node_anchor
+        { error_id: diagnostic.rule_id, location: anchor ? "ID #{anchor}" : "",
+          severity: diagnostic.severity, error: diagnostic.message,
+          context: diagnostic.context || "",
+          line: format("%06d", line.to_i), anchor: anchor,
+          id: diagnostic.node_id }
       end
 
       def reclassify_diagnostic(diagnostic, severity)

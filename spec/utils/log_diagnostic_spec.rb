@@ -151,6 +151,22 @@ RSpec.describe Metanorma::Utils::Log do
       expect(log.diagnostics).to be_empty
     end
 
+    it "audits a diagnostic the suppression hook turns off" do
+      log.suppression = suppression("off")
+      log.add(:ERR_ONE, "x")
+      log.emit(emitted)
+      expect(log.suppressed_messages.map { |e| e[:error_id] })
+        .to eq [:ERR_ONE, "ERR_ONE"]
+    end
+
+    it "audits it in the shape #add uses" do
+      log.suppression = suppression("off")
+      log.emit(emitted)
+      expect(log.suppressed_messages.first)
+        .to include(error: "bad thing", severity: 1, original_severity: 1,
+                    line: "000000", anchor: nil, id: nil)
+    end
+
     it "carries a reclassified severity through to policy" do
       log.suppression = suppression("info")
       log.emit(emitted)
