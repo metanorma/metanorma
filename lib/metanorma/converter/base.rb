@@ -186,6 +186,10 @@ module Metanorma
         !@isolated_conversion_stack.empty?
       end
 
+      def semantic_headless?
+        @semantic_headless
+      end
+
       def draft?
         @draft
       end

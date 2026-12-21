@@ -1671,4 +1671,19 @@ RSpec.describe Metanorma::Standoc do
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to output
   end
+
+  it "merges uri span overrides into a fetched reference" do
+    input = <<~INPUT
+      #{LOCAL_ONLY_CACHED_ISOBIB_BLANK_HDR}
+      == Section
+
+      [bibliography]
+      == Bibliography
+
+      * [[[ref2,amend(doi:10.1515/9783110889406.257)]]] span:uri.src[https://example.org/override]
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    expect(xml.xpath("//xmlns:bibitem/xmlns:uri[@type = 'src']").map(&:text))
+      .to eq(["https://example.org/override"])
+  end
 end
