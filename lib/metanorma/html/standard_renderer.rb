@@ -421,6 +421,10 @@ module Metanorma
       end
 
       def render_paragraph(paragraph, **opts)
+        if floating_title_paragraph?(paragraph)
+          return floating_title_heading(paragraph)
+        end
+
         if @inline_clause && paragraph.equal?(@inline_clause[:paragraph])
           opts = opts.merge(label: @inline_clause[:label],
                             label_class: "inline-header")
@@ -593,20 +597,36 @@ module Metanorma
       end
 
       def render_floating_title(title_node, **_opts)
-        level = safe_attr(title_node, :depth) || 1
-        h = "h#{[[level, 6].min, 1].max}"
-        attrs = element_attrs(id: safe_attr(title_node, :id))
-        content = if title_node.class.attributes.key?(:text)
-                    render_mixed_inline(title_node)
+        # Presentation XML repeats the title as the paragraph that follows,
+        # which takes over the id; that paragraph is the one shown.
+        if safe_attr(title_node, :original_id) && !safe_attr(title_node, :id)
+          return ""
+        end
+
+        floating_title_heading(title_node)
+      end
+
+      # The paragraph isodoc sets a floating title as. A retitled amend
+      # clause has the same type but no depth, and stays a paragraph.
+      def floating_title_paragraph?(paragraph)
+        safe_attr(paragraph, :type_attr) == "floating-title" &&
+          !safe_attr(paragraph, :depth).nil?
+      end
+
+      def floating_title_heading(node)
+        level = safe_attr(node, :depth) || 1
+        content = if node.class.attributes.key?(:text)
+                    render_mixed_inline(node)
                   else
                     ""
                   end
         render_liquid("_heading.html.liquid", {
-                        "tag" => h,
-                        "class_attr" => attrs,
+                        "tag" => "h#{level.clamp(1, 6)}",
+                        "class_attr" => element_attrs(id: safe_attr(node, :id)),
                         "content" => content,
                       })
       end
+      private :floating_title_paragraph?, :floating_title_heading
 
       # Amend block (machine-readable change): the description paragraphs
       # render bare, the new content blocks render inside a single
