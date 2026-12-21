@@ -2180,4 +2180,41 @@ RSpec.describe IsoDoc do
     tag = Nokogiri::XML(pres).at("//*[local-name()='biblio-tag']")
     expect(tag.text.gsub("\u00a0", " ").strip).to eq "[Adobe PDF 1.2]"
   end
+
+  it "uses authored display tags as bibliography labels without " \
+     "numeric ordinals" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata><language>en</language></bibdata>
+      <bibliography><references id="_bibliography" obligation="informative" normative="false"><title>Bibliography</title>
+      <bibitem id="aho" type="standard">
+        <formattedref>Book.</formattedref>
+        <docidentifier>ISBN 0201000237</docidentifier>
+        <docidentifier scope="biblio-tag" type="biblio-tag-display">ISBN 0201000237</docidentifier>
+      </bibitem>
+      <bibitem id="SomeSpec" type="standard">
+        <formattedref>A fake title.</formattedref>
+        <docidentifier type="metanorma">[SomeSpec]</docidentifier>
+      </bibitem>
+      <bibitem id="ISO32Ka" type="standard">
+        <formattedref>ISO 32000-1:2008.</formattedref>
+        <docidentifier>ISO 32000-1:2008</docidentifier>
+        <docidentifier type="metanorma">[ISO 32000-1:2008]</docidentifier>
+        <docidentifier scope="biblio-tag" type="biblio-tag-display">[ISO 32000-1:2008]</docidentifier>
+      </bibitem>
+      </references></bibliography>
+      </iso-standard>
+    INPUT
+    pres = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true))
+    expect(pres.xpath(
+      "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \
+      "[@type='metanorma-ordinal']",
+    )).to be_empty
+    tags = pres.xpath(
+      "//*[local-name()='bibitem']/*[local-name()='biblio-tag']",
+    ).map { |t| t.text.gsub("\u00a0", " ") }
+    expect(tags).to eq ["ISBN 0201000237", "[SomeSpec]",
+                        "[ISO 32000-1:2008]"]
+  end
 end

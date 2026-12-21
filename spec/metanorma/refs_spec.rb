@@ -1494,6 +1494,31 @@ RSpec.describe Metanorma::Standoc do
     )).to be_nil
   end
 
+  it "uses author display text as biblio-tag for manual entries too" do
+    hdr = VALIDATING_BLANK_HDR.sub(":no-isobib:\n",
+                                   ":no-isobib:\n:biblio-tag-display: true\n")
+    input = <<~"INPUT"
+      #{hdr}
+      [bibliography]
+      == Bibliography
+
+      * [[[aho,ISBN 0201000237]]]
+
+      * [[[green,doi:10.1002/9780470688106]]]
+
+      * [[[bare,Some Bare Label]]]
+      span:title[Span title]
+      span:type[standard]
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    tags = xml.xpath(
+      "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \
+      "[@scope='biblio-tag'][@type='biblio-tag-display']",
+    ).map(&:text)
+    expect(tags).to eq ["ISBN 0201000237", "doi:10.1002/9780470688106",
+                        "Some Bare Label"]
+  end
+
   private
 
   # relaton #205 part 2 dispatches the parsed pubid object to the

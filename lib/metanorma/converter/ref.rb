@@ -22,6 +22,7 @@ module Metanorma
         docid(bib, code[:usrlabel]) if code && code[:usrlabel]
         docid(bib, id_and_year(match[:code], year) + allp)
         docnumber(bib, match[:code])
+        emend_manual_biblio_display_tag(bib, match)
       end
 
       def isorefmatchescode(match, _item)
@@ -135,6 +136,7 @@ module Metanorma
           refitem_render_formattedref(t, match[:text])
           yr_match = refitem1yr(code[:id])
           refitem_render1(match, code, t)
+          emend_manual_biblio_display_tag(t, match)
           /^\d+$|^\(.+\)$/.match?(code[:id]) or
             docnumber(t, code[:id]&.sub(/[:-](19|20)[0-9][0-9]$/, ""))
           conditional_date(t, yr_match || match, false)
