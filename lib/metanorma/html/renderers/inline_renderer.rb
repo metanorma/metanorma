@@ -655,6 +655,10 @@ module Metanorma
           label = footnote_label_text(fn) || safe_attr(fn, :reference)
           return nil unless label
 
+          if (body = coordinator.key_footnote(fn))
+            return key_fn_marker(fn, body)
+          end
+
           if (ctx = coordinator.table_fn_context)
             # Table-scoped <fn>: the native render shows the reference
             # letter in the cell and lifts the definition into a visible
@@ -692,6 +696,27 @@ module Metanorma
             "popup_html" => popup_html.strip.empty? ? nil : popup_html,
           }
           render_liquid("_fn_marker.html.liquid", assigns)
+        end
+
+        # A footnote the figure key defines: link to that definition, with
+        # no endnote or popup to repeat its text.
+        def key_fn_marker(fn, body)
+          label = body.reference || safe_attr(fn, :reference)
+          render_liquid("_fn_marker.html.liquid",
+                        "attrs" => element_attrs(class: "fn-marker"),
+                        "reference_id" => "#{body.id}-ref-#{safe_attr(fn, :id)}",
+                        "target_id" => body.id,
+                        "number" => label,
+                        "label" => escape_html(label.to_s),
+                        "popup_html" => nil)
+        end
+
+        # A footnote body shown in place (a figure key's definition).
+        def render_fmt_fn_body(body)
+          return "" unless body.semx
+
+          id = element_attrs(id: body.id)
+          "<span#{id}>#{render_semx_content(body.semx)}</span>"
         end
 
         # Assign a table-scoped footnote its tfoot slot. Footnotes sharing a

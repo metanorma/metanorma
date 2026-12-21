@@ -98,6 +98,9 @@ module Metanorma
       # While a table renders: table-scoped <fn>s collect here and lift
       # into the table's visible footnotes row instead of endnote popups.
       attr_accessor :table_fn_context
+      # While a figure renders: the footnotes its key defines, as
+      # footnote id => <fmt-fn-body>.
+      attr_accessor :key_footnotes
       private :inline_renderer, :block_renderer, :section_renderer,
               :pubid_renderer
 
@@ -811,7 +814,6 @@ module Metanorma
         Metanorma::Document::Components::Inline::NameWithIdElement,
         Metanorma::Document::Components::Inline::DisplayTextElement,
         Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
-        Metanorma::Document::Components::Inline::FmtFnBodyElement,
         Metanorma::Document::Components::Inline::FmtPreferredElement,
         Metanorma::Document::Components::Inline::FmtDefinitionElement,
         Metanorma::Document::Components::Inline::FmtTermsourceElement,
@@ -819,6 +821,9 @@ module Metanorma
         Metanorma::Document::Components::Inline::FmtIdentifierElement,
         Metanorma::Document::Components::Inline::FmtSourcecodeElement,
       ].freeze
+
+      register_inline_render Metanorma::Document::Components::Inline::FmtFnBodyElement,
+                             :render_fmt_fn_body
 
       TRANSPARENT_INLINE_WRAPPERS.each do |klass|
         register_inline_render klass, :render_mixed_inline
@@ -921,6 +926,23 @@ module Metanorma
       def render_tab(*) = @inline_renderer.render_tab
       def render_span(el) = @inline_renderer.render_span(el)
       def render_fn_inline(el) = @inline_renderer.render_fn_inline(el)
+      def render_fmt_fn_body(el) = @inline_renderer.render_fmt_fn_body(el)
+
+      def with_key_footnotes(definitions)
+        saved = key_footnotes
+        self.key_footnotes = (saved || {}).merge(definitions)
+        yield
+      ensure
+        self.key_footnotes = saved
+      end
+
+      # The figure key's definition of this footnote, if it has one.
+      def key_footnote(fn)
+        return unless key_footnotes
+
+        key_footnotes[safe_attr(fn, :semx_id)] || key_footnotes[safe_attr(fn, :id)]
+      end
+
       def render_stem(el) = @inline_renderer.render_stem(el)
       def render_stem_inline(el) = @inline_renderer.render_stem_inline(el)
       def render_semx_inline(el) = @inline_renderer.render_semx_inline(el)
