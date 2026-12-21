@@ -68,20 +68,9 @@ module Metanorma
       # identifier. A label that merely repeats the anchor (no display
       # text was given) is ignored.
       def emend_biblio_display_tag(xml, opts)
-        @biblio_tag_display or return
-        match = opts[:match]
-        return unless match && match.names.include?("display")
-
-        display = match[:display].to_s.strip
-        display.empty? and return
-        return if display.match?(/\A[\w-]+=/) ||
-          display.match?(/\A(?:local-file\(|(?:repo|path|attachment):)/)
-
-        display = mn_code(display).to_s.strip
-        anchor = match[:anchor].to_s
-        display.empty? || display == anchor and return
-        xml.root << "<docidentifier scope='biblio-tag'>" \
-          "#{display}</docidentifier>"
+        display = biblio_display_tag(opts) or return
+        xml.root << "<docidentifier scope='biblio-tag' " \
+                    "type='biblio-tag-display'>#{display}</docidentifier>"
       end
 
       def emend_biblio_id(xml, code)

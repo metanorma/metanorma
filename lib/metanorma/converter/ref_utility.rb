@@ -74,6 +74,28 @@ module Metanorma
           .sub(/^amend\((.+)\)$/, "\\1")
       end
 
+      def biblio_display_tag(opts)
+        @biblio_tag_display or return
+        match = opts[:match]
+        return unless match&.names&.include?("display")
+
+        display = match[:display].to_s.strip
+        display.empty? and return
+        return if display.match?(/\A[\w-]+=/) ||
+          display.match?(/\A(?:local-file\(|(?:repo|path|attachment):)/)
+
+        display = mn_code(display).to_s.strip
+        anchor = match[:anchor].to_s
+        display.empty? || display == anchor and return
+        display
+      end
+
+      def emend_manual_biblio_display_tag(bib, match)
+        display = biblio_display_tag(match: match) or return
+        add_noko_elem(bib, "docidentifier", display,
+                      scope: "biblio-tag", type: "biblio-tag-display")
+      end
+
       def analyse_ref_repo_path(ret)
         %i(repo path attachment).each do |type|
           ret[type] or next

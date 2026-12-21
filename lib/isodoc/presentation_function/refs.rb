@@ -101,8 +101,14 @@ module IsoDoc
       "<admonition type='#{type}'>#{body}</admonition>"
     end
 
+    def authored_display_tag(bib)
+      display = @authored_display_tags&.[](bib["id"])
+      display unless display.nil? || display.empty?
+    end
+
     def bibliography_bibitem_number_skip(bibitem)
       implicit_reference(bibitem) ||
+        authored_display_tag(bibitem) ||
         bibitem.at(ns(".//docidentifier[@type = 'metanorma']")) ||
         bibitem.at(ns(".//docidentifier[@type = 'metanorma-ordinal']")) ||
         bibitem["suppress_identifier"] == "true" ||
@@ -193,7 +199,10 @@ module IsoDoc
     # The footnote (datefn) always lands between the bracketed ordinal and
     # the <tab/>, regardless of whether the docidentifier is present, so
     # placement stays consistent across bibitems.
-    def biblio_ref_entry_code(ordinal, ids, _standard, datefn, _bib)
+    def biblio_ref_entry_code(ordinal, ids, _standard, datefn, bib)
+      if (display = authored_display_tag(bib))
+        return prefix_bracketed_ref("#{esc(display)}#{datefn}")
+      end
       ret = esc(ids[:ordinal]) || esc(ids[:content]) || esc(ids[:metanorma]) ||
         "[#{esc ordinal.to_s}]"
       ret = prefix_bracketed_ref("#{ret}#{datefn}")
