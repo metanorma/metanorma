@@ -36,8 +36,6 @@ require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
 require_relative "phase_timer"
-require_relative "../diagnostic/report"
-require_relative "../diagnostic/terminal"
 
 module Metanorma
   class Compile
@@ -199,13 +197,7 @@ module Metanorma
     # basename, and writes nothing.
     def clean_exit(options)
       options[:novalid] || @diagnostics_basename.nil? and return
-      diagnostics = @log.diagnostics
-      Metanorma::Diagnostic::Report
-        .new(document: File.basename(@diagnostics_basename),
-             diagnostics: diagnostics)
-        .write(@diagnostics_basename)
-      diagnostics.empty? or
-        warn Metanorma::Diagnostic::Terminal.new(diagnostics)
+      @log.write_diagnostics(@diagnostics_basename)
     end
 
     # Step 1: Generate Semantic XML from input file

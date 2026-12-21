@@ -21,8 +21,8 @@ RSpec.describe Metanorma::Collection do
         LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
       mock_pdf
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection1.yml"
@@ -72,9 +72,10 @@ RSpec.describe Metanorma::Collection do
       # expect(conact_file_doc_xml.at("//i:svg//i:style", "i" => "http://www.w3.org/2000/svg").text)
       # .to include "url(#clippath_inject_2)"
 
-      expect(File.exist?("#{INPATH}/collection1.err.html")).to be true
-      expect(File.read("#{INPATH}/collection1.err.html", encoding: "utf-8"))
-        .to include "Missing:​express-schema:​E0"
+      expect(File.exist?("#{INPATH}/collection1.diagnostics.json")).to be true
+      expect(File.exist?("#{INPATH}/collection1.err.html")).to be false
+      expect(diagnostics_text("#{INPATH}/collection1.diagnostics.json"))
+        .to include "Missing:express-schema:E0"
       expect(File.exist?("#{OUTPATH}/collection.rxl")).to be true
       expect(File.read("#{OUTPATH}/collection.rxl", encoding: "utf-8"))
         .to include '<docidentifier type="iso" primary="true">ISO 12345</docidentifier>'
@@ -125,7 +126,7 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "extracts metadata from collection for Liquid" do
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection1.yml"
@@ -236,7 +237,7 @@ RSpec.describe Metanorma::Collection do
       skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
         LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection2.yml"
@@ -262,8 +263,8 @@ RSpec.describe Metanorma::Collection do
 
     it "invokes PDF portfolios" do
       mock_pdf_portfolio
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection1.yml"
@@ -346,8 +347,8 @@ RSpec.describe Metanorma::Collection do
     it "YAML collection with nested YAMLs, directory changes, attachments " \
     "with absolute paths, attachments with paths outside working directory, " \
     "implicit identifier for files, svg links outside current file" do
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.rm_f "#{INPATH}/document-1/document-1.xml"
       FileUtils.rm_f "#{INPATH}/document-2/document-2.xml"
       file = "#{INPATH}/collection_new.yml"
@@ -425,8 +426,8 @@ RSpec.describe Metanorma::Collection do
         LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
       mock_pdf
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection.rename.yml"
@@ -604,8 +605,8 @@ RSpec.describe Metanorma::Collection do
 
   context "bilingual document" do
     it "YAML collection" do
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       file = "#{INPATH}/bilingual.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file

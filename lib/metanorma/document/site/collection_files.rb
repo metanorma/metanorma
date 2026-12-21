@@ -86,7 +86,7 @@ module Metanorma
 
         def reason(path)
           return "replaced by the generated cover" if path == "index.html"
-          return "build diagnostics" if path.end_with?(".err.html")
+          return "build diagnostics" if path.end_with?(".diagnostics.json")
           return "semantic XML of a member, whose presentation XML is rendered instead" if path.end_with?(".xml")
           return "replaced by the generated pages" if path.match?(PAGE) && path.start_with?("documents/")
 

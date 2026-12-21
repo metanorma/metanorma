@@ -580,7 +580,7 @@ RSpec.describe "validation suppression wiring" do
     end
   end
 
-  it "the err.html omits validation-off'd entries" do
+  it "the diagnostics report omits validation-off'd entries" do
     FileUtils.rm_f("test.diagnostics.json")
     input = <<~INPUT
       #{SUPPR_HDR}:validation-off: STANDOC_48
