@@ -173,6 +173,32 @@ RSpec.describe Metanorma::Standoc do
       expect(d.message_ref).to eq "STANDOC_7"
     end
 
+    # leptris's SVRL carries no @id; two asserts sharing a @test must
+    # still each give their own id, by the rule context the failing
+    # node matches.
+    it "gives each schematron failure its own assertion id when two " \
+       "asserts share a test" do
+      schema = <<~SCH
+        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
+          <pattern id="ids">
+            <rule context="p"><assert id="p-id" test="@id">p needs id</assert></rule>
+            <rule context="q"><assert id="q-id" test="@id">q needs id</assert></rule>
+          </pattern>
+        </schema>
+      SCH
+      xml = "<doc>\n  <p id=\"a\">x</p>\n  <p>y</p>\n  <q>z</q>\n</doc>\n"
+      validator = validator_class.new(xml)
+      write_tmp(schema, ".sch") do |s|
+        write_tmp(xml, ".xml") { |x| validator.schematron_validate(s, x) }
+      end
+      found = validator.log.diagnostics.map do |d|
+        [d.rule_id, d.source_span.line, d.source_span.column, d.message]
+      end
+
+      expect(found).to contain_exactly(["sch:p-id", 3, 6, "p needs id"],
+                                       ["sch:q-id", 4, 6, "q needs id"])
+    end
+
     it "gives both channels the same type, differing only in the " \
        "rule_id namespace" do
       rng = validator_class.new(rng_xml)

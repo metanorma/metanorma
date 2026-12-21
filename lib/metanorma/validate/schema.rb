@@ -152,14 +152,15 @@ module Metanorma
         # SVRL locates a finding by an XPath of local names; the span is
         # that node's parser position. ISO Schematron makes the SVRL @id
         # optional (leptris leaves it out), so a finding without one
-        # takes the id of the schema's assert or report with its @test.
+        # takes the id of the assert or report with its @test in the
+        # rule whose context selects the finding's node.
         def schematron_diagnostics(schema_xml, doc)
           svrl = Leptris::XML::Schematron.parse(schema_xml).validate(doc)
           unless svrl.respond_to?(:xpath)
             @conv.clean_abort("Schematron validation failed: #{svrl}", doc)
             return []
           end
-          ids = schematron_assert_ids(schema_xml)
+          ids = schematron_assert_ids(schema_xml, doc)
           nodes = node_paths(doc)
           svrl.xpath(SVRL_FINDINGS).map do |f|
             schematron_diagnostic(f, ids, nodes)
@@ -167,18 +168,47 @@ module Metanorma
         end
 
         def schematron_diagnostic(finding, ids, nodes)
-          id = finding["id"] || ids[finding["test"]] || "unnamed"
-          pos = nodes[finding["location"]]&.source_position || {}
+          loc = finding["location"]
+          id = finding["id"] || ids[[loc, finding["test"]]] || "unnamed"
+          pos = nodes[loc]&.source_position || {}
           text = finding.at_xpath(SVRL_TEXT)&.text
           schema_diagnostic("#{SCH_RULE}:#{id}", text.to_s.strip,
                             pos[:line], pos[:col_start])
         end
 
-        def schematron_assert_ids(schema_xml)
-          Leptris::XML.parse(schema_xml, readonly: true)
-            .xpath("//*[local-name() = 'assert' or local-name() = 'report']" \
-                   "[@id]")
-            .to_h { |a| [a["test"], a["id"]] }
+        SCH_PATTERNS = "//*[local-name() = 'pattern']".freeze
+        SCH_RULES = "*[local-name() = 'rule'][@context]".freeze
+        SCH_CHECKS = "*[local-name() = 'assert' or local-name() = 'report']" \
+                     "[@id]".freeze
+
+        # { [node path, test] => assertion id }. Within a pattern only
+        # the first rule whose context matches a node fires on it, as in
+        # Schematron, so a later rule never claims that node.
+        def schematron_assert_ids(schema_xml, doc)
+          schema = Leptris::XML.parse(schema_xml, readonly: true)
+          schema.xpath(SCH_PATTERNS).each_with_object({}) do |pattern, ids|
+            fired = []
+            pattern.xpath(SCH_RULES).each do |rule|
+              paths = rule_context_paths(rule["context"], doc) - fired
+              fired.concat(paths)
+              rule_assert_ids(rule, paths, ids)
+            end
+          end
+        end
+
+        def rule_assert_ids(rule, paths, ids)
+          rule.xpath(SCH_CHECKS).each do |check|
+            paths.each { |p| ids[[p, check["test"]]] ||= check["id"] }
+          end
+        end
+
+        # A rule context is an XSLT pattern: a relative one matches
+        # wherever its last step does, so it is read as //context.
+        def rule_context_paths(context, doc)
+          xpath = context.start_with?("/") ? context : "//#{context}"
+          doc.xpath(xpath).map(&:path)
+        rescue StandardError
+          []
         end
 
         def node_paths(doc)
