@@ -1,5 +1,6 @@
 require "leptris"
 require "leptris/xml/relaxng"
+require "leptris/xml/schematron"
 require "tempfile"
 require "fileutils"
 require "pathname"
@@ -29,10 +30,12 @@ module Metanorma
           end
         end
 
+        # [{ kind:, line:, column:, message: }]: kind is leptris's
+        # failure class ("missing-required-attr", ...), nil when unknown.
         def schema_validate_errors(schema, file_path)
           rng = compiled_schema_rng(schema)
           doc = Leptris::XML.parse(File.read(file_path), readonly: true)
-          rng.validate_errors(doc)
+          rng.validate_report(doc)
         end
 
         # The packed toolchain serves gem files from a memfs that the
@@ -105,11 +108,81 @@ module Metanorma
           file.close
           errors = schema_validate_errors(schema, file.path)
           warn "Syntax Valid!" if errors.none?
-          errors.each do |e|
-            @log.add("STANDOC_7",
-                     "XML Line #{'%06d' % e[:line]}:#{e[:column]}",
-                     params: [e[:message]])
+          errors.each { |e| @log.emit(rng_diagnostic(e)) }
+        end
+
+        # Both schema channels emit the same Diagnostic type under the
+        # STANDOC_7 message (so err.html and every STANDOC_7 filter and
+        # suppression rule still apply); they differ only in the rule_id
+        # namespace: rng:<failure kind> and sch:<assertion id>.
+        SCHEMA_MESSAGE = "STANDOC_7".freeze
+        RNG_RULE = "rng".freeze
+        SCH_RULE = "sch".freeze
+
+        def rng_diagnostic(error)
+          schema_diagnostic("#{RNG_RULE}:#{error[:kind] || 'invalid'}",
+                            error[:message], error[:line], error[:column])
+        end
+
+        def schema_diagnostic(rule_id, message, line, column)
+          if line.to_i.positive?
+            span = Metanorma::Diagnostic::SourceSpan
+              .new(line: line.to_i, column: column)
           end
+          Metanorma::Diagnostic.new(
+            rule_id: rule_id, stage: "validation", message: message,
+            message_ref: SCHEMA_MESSAGE, source_span: span
+          )
+        end
+
+        # By local name: leptris's SVRL document does not answer
+        # prefixed XPath for its svrl: elements.
+        SVRL_FINDINGS = "//*[local-name() = 'failed-assert' or " \
+                        "local-name() = 'successful-report']".freeze
+        SVRL_TEXT = "*[local-name() = 'text']".freeze
+
+        # Runs a Schematron schema over the XML at file_path and emits a
+        # Diagnostic per failed assert or successful report.
+        def schematron_validate(schematron_path, file_path)
+          doc = Leptris::XML.parse(File.read(file_path), readonly: true)
+          schematron_diagnostics(File.read(schematron_path), doc)
+            .each { |d| @log.emit(d) }
+        end
+
+        # SVRL locates a finding by an XPath of local names; the span is
+        # that node's parser position. ISO Schematron makes the SVRL @id
+        # optional (leptris leaves it out), so a finding without one
+        # takes the id of the schema's assert or report with its @test.
+        def schematron_diagnostics(schema_xml, doc)
+          svrl = Leptris::XML::Schematron.parse(schema_xml).validate(doc)
+          unless svrl.respond_to?(:xpath)
+            @conv.clean_abort("Schematron validation failed: #{svrl}", doc)
+            return []
+          end
+          ids = schematron_assert_ids(schema_xml)
+          nodes = node_paths(doc)
+          svrl.xpath(SVRL_FINDINGS).map do |f|
+            schematron_diagnostic(f, ids, nodes)
+          end
+        end
+
+        def schematron_diagnostic(finding, ids, nodes)
+          id = finding["id"] || ids[finding["test"]] || "unnamed"
+          pos = nodes[finding["location"]]&.source_position || {}
+          text = finding.at_xpath(SVRL_TEXT)&.text
+          schema_diagnostic("#{SCH_RULE}:#{id}", text.to_s.strip,
+                            pos[:line], pos[:col_start])
+        end
+
+        def schematron_assert_ids(schema_xml)
+          Leptris::XML.parse(schema_xml, readonly: true)
+            .xpath("//*[local-name() = 'assert' or local-name() = 'report']" \
+                   "[@id]")
+            .to_h { |a| [a["test"], a["id"]] }
+        end
+
+        def node_paths(doc)
+          doc.root.xpath("descendant-or-self::*").to_h { |n| [n.path, n] }
         end
 
         def validate_document_fragment(xml_fragment)

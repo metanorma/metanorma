@@ -67,4 +67,165 @@ RSpec.describe Metanorma::Standoc do
         .with(/Schema validation failed with error/, {})
     end
   end
+
+  describe "schema channel diagnostics" do
+    let(:validator_class) do
+      Class.new do
+        include Metanorma::Standoc::Validate::Schema
+        attr_reader :log
+
+        def initialize(xml)
+          @conv = Metanorma::Standoc::Converter.new(:standoc, {})
+          @xml = xml
+          @log = Metanorma::Utils::Log.new
+          @log.add_msg(Metanorma::Standoc::Converter::STANDOC_LOG_MESSAGES)
+        end
+
+        def to_xml(_doc)
+          @xml
+        end
+      end
+    end
+
+    let(:schema) do
+      File.expand_path("../../lib/metanorma/validate/standoc-compile.rng",
+                       __dir__)
+    end
+
+    # The <p> start tag ends at column 26 of line 5: the column is the
+    # one after the tag's ">", as Jing reports it.
+    let(:rng_xml) do
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic">
+          <bibdata type="standard"><title>x</title></bibdata>
+          <sections>
+            <clause id="a">
+              <p id="b" bogus="1">x</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
+    end
+
+    let(:schematron) do
+      <<~SCH
+        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
+          <pattern id="paragraphs">
+            <rule context="*[local-name() = 'p']">
+              <assert id="para-has-id" test="@id">Paragraph needs an id</assert>
+            </rule>
+          </pattern>
+        </schema>
+      SCH
+    end
+
+    # The second <p> start tag ends at column 7 of line 4: the column is
+    # the one after its ">", as for the RNG channel.
+    let(:sch_xml) do
+      <<~XML
+        <doc xmlns="https://www.metanorma.org/ns/standoc">
+          <sec>
+            <p id="a">x</p>
+            <p>y</p>
+          </sec>
+        </doc>
+      XML
+    end
+
+    def write_tmp(content, ext)
+      Tempfile.create(["schema_spec", ext]) do |f|
+        f.write(content)
+        f.close
+        yield f.path
+      end
+    end
+
+    it "emits an RNG violation as a Diagnostic with line, column and " \
+       "rule_id" do
+      validator = validator_class.new(rng_xml)
+      validator.schema_validate(nil, schema)
+      d = validator.log.diagnostics
+        .find { |x| x.message == 'attribute "bogus" not allowed' }
+
+      expect(d).to be_a(Metanorma::Diagnostic)
+      expect(d.rule_id).to eq "rng:attr-not-allowed"
+      expect(d.stage).to eq "validation"
+      expect([d.source_span.line, d.source_span.column]).to eq [5, 27]
+      expect(d.message_ref).to eq "STANDOC_7"
+      expect([d.severity, d.policy]).to eq [2, "warning"]
+    end
+
+    it "emits a schematron failure as a Diagnostic with line, column and " \
+       "the assertion id" do
+      validator = validator_class.new(sch_xml)
+      write_tmp(schematron, ".sch") do |sch|
+        write_tmp(sch_xml, ".xml") do |xml|
+          validator.schematron_validate(sch, xml)
+        end
+      end
+      expect(validator.log.diagnostics.size).to eq 1
+      d = validator.log.diagnostics.first
+
+      expect(d.rule_id).to eq "sch:para-has-id"
+      expect(d.stage).to eq "validation"
+      expect([d.source_span.line, d.source_span.column]).to eq [4, 8]
+      expect(d.message).to eq "Paragraph needs an id"
+      expect(d.message_ref).to eq "STANDOC_7"
+    end
+
+    it "gives both channels the same type, differing only in the " \
+       "rule_id namespace" do
+      rng = validator_class.new(rng_xml)
+      rng.schema_validate(nil, schema)
+      sch = validator_class.new(sch_xml)
+      write_tmp(schematron, ".sch") do |s|
+        write_tmp(sch_xml, ".xml") { |x| sch.schematron_validate(s, x) }
+      end
+      all = rng.log.diagnostics + sch.log.diagnostics
+
+      expect(all.map(&:class).uniq).to eq [Metanorma::Diagnostic]
+      expect(all.map { |d| d.rule_id.split(":").first }.uniq)
+        .to contain_exactly("rng", "sch")
+      expect(all.map(&:message_ref).uniq).to eq ["STANDOC_7"]
+    end
+
+    it "lists each emitted finding once in the err.html store, under " \
+       "STANDOC_7 at its XML line and column" do
+      validator = validator_class.new(rng_xml)
+      validator.schema_validate(nil, schema)
+      entry = validator.log.messages
+        .find { |m| m[:error] == 'attribute "bogus" not allowed' }
+
+      expect(validator.log.messages.size)
+        .to eq validator.log.diagnostics.size
+      expect(entry).to include(error_id: "STANDOC_7",
+                               location: "XML Line 000005:27",
+                               line: "000005", severity: 2)
+    end
+
+    it "keeps STANDOC_7 error-id filtering for the schema channels" do
+      validator = validator_class.new(rng_xml)
+      validator.log.suppress_log[:error_ids] << "STANDOC_7"
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics).to be_empty
+      expect(validator.log.messages).to be_empty
+    end
+
+    it "applies a STANDOC_7 suppression rule to the schema channels" do
+      validator = validator_class.new(rng_xml)
+      hook = Object.new
+      def hook.action_for(id:, message:, **)
+        (id == "STANDOC_7" && message.include?("bogus")) or return nil
+        { action: :exclude, reason: "bogus attribute" }
+      end
+      validator.log.suppression = hook
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics.map(&:message).join)
+        .not_to include("bogus")
+      expect(validator.log.suppressed_messages.map { |m| m[:error_id] })
+        .to eq ["STANDOC_7"]
+    end
+  end
 end
