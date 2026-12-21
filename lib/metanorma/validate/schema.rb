@@ -152,8 +152,11 @@ module Metanorma
         # SVRL locates a finding by an XPath of local names; the span is
         # that node's parser position. ISO Schematron makes the SVRL @id
         # optional (leptris leaves it out), so a finding without one
-        # takes the id of the assert or report with its @test in the
-        # rule whose context selects the finding's node.
+        # takes the id of an assert or report with its kind and @test in
+        # a rule whose context selects the finding's node. Each such check
+        # yields at most one finding on that node, so each finding claims
+        # one candidate: the first whose text matches its own, else the
+        # first left in schema order.
         def schematron_diagnostics(schema_xml, doc)
           svrl = Leptris::XML::Schematron.parse(schema_xml).validate(doc)
           unless svrl.respond_to?(:xpath)
@@ -169,21 +172,33 @@ module Metanorma
 
         def schematron_diagnostic(finding, ids, nodes)
           loc = finding["location"]
-          id = finding["id"] || ids[[loc, finding["test"]]] || "unnamed"
+          text = squash(finding.at_xpath(SVRL_TEXT)&.text)
+          id = finding["id"] || claim_assert_id(ids, finding, text)
           pos = nodes[loc]&.source_position || {}
-          text = finding.at_xpath(SVRL_TEXT)&.text
-          schema_diagnostic("#{SCH_RULE}:#{id}", text.to_s.strip,
+          schema_diagnostic("#{SCH_RULE}:#{id || 'unnamed'}", text,
                             pos[:line], pos[:col_start])
+        end
+
+        def claim_assert_id(ids, finding, text)
+          kind = finding.name.end_with?("assert") ? "assert" : "report"
+          list = ids[[finding["location"], finding["test"], kind]] or return
+          i = list.index { |c| c[:text] == text } || 0
+          list.delete_at(i)&.fetch(:id)
+        end
+
+        def squash(text)
+          text.to_s.gsub(/\s+/, " ").strip
         end
 
         SCH_PATTERNS = "//*[local-name() = 'pattern']".freeze
         SCH_RULES = "*[local-name() = 'rule'][@context]".freeze
-        SCH_CHECKS = "*[local-name() = 'assert' or local-name() = 'report']" \
-                     "[@id]".freeze
+        SCH_CHECKS = "*[local-name() = 'assert' or local-name() = 'report']"
+          .freeze
 
-        # { [node path, test] => assertion id }. Within a pattern only
-        # the first rule whose context matches a node fires on it, as in
-        # Schematron, so a later rule never claims that node.
+        # { [node path, test, kind] => [{ id:, text: }] } in schema order.
+        # Within a pattern only the first rule whose context matches a
+        # node fires on it, as in Schematron, so a later rule never
+        # claims that node.
         def schematron_assert_ids(schema_xml, doc)
           schema = Leptris::XML.parse(schema_xml, readonly: true)
           schema.xpath(SCH_PATTERNS).each_with_object({}) do |pattern, ids|
@@ -198,7 +213,11 @@ module Metanorma
 
         def rule_assert_ids(rule, paths, ids)
           rule.xpath(SCH_CHECKS).each do |check|
-            paths.each { |p| ids[[p, check["test"]]] ||= check["id"] }
+            kind = check.name.end_with?("assert") ? "assert" : "report"
+            cand = { id: check["id"], text: squash(check.text) }
+            paths.each do |p|
+              (ids[[p, check["test"], kind]] ||= []) << cand
+            end
           end
         end
 

@@ -199,6 +199,50 @@ RSpec.describe Metanorma::Standoc do
                                        ["sch:q-id", 4, 6, "q needs id"])
     end
 
+    def sch_findings(schema, xml)
+      validator = validator_class.new(xml)
+      write_tmp(schema, ".sch") do |s|
+        write_tmp(xml, ".xml") { |x| validator.schematron_validate(s, x) }
+      end
+      validator.log.diagnostics.map do |d|
+        [d.rule_id, d.source_span.line, d.source_span.column, d.message]
+      end
+    end
+
+    def pq_xml
+      "<doc>\n  <p id=\"a\">x</p>\n  <p>y</p>\n  <q>z</q>\n</doc>\n"
+    end
+
+    it "gives each of two patterns' asserts with the same context and " \
+       "test its own id" do
+      schema = <<~SCH
+        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
+          <pattern id="A"><rule context="p"><assert id="a-id" test="@id">A says</assert></rule></pattern>
+          <pattern id="B"><rule context="p"><assert id="b-id" test="@id">B says</assert></rule></pattern>
+        </schema>
+      SCH
+
+      expect(sch_findings(schema, pq_xml))
+        .to contain_exactly(["sch:a-id", 3, 6, "A says"],
+                            ["sch:b-id", 3, 6, "B says"])
+    end
+
+    it "gives each of two asserts with the same test in one rule its " \
+       "own id" do
+      schema = <<~SCH
+        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
+          <pattern id="A"><rule context="p">
+            <assert id="first" test="@id">first</assert>
+            <assert id="second" test="@id">second</assert>
+          </rule></pattern>
+        </schema>
+      SCH
+
+      expect(sch_findings(schema, pq_xml))
+        .to contain_exactly(["sch:first", 3, 6, "first"],
+                            ["sch:second", 3, 6, "second"])
+    end
+
     it "gives both channels the same type, differing only in the " \
        "rule_id namespace" do
       rng = validator_class.new(rng_xml)
