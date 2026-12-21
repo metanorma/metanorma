@@ -1,12 +1,16 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "metanorma/ogc"
 
 # STS export: section titles carrying a formula with its presentation
 # mirror, annex subclauses (AnnexSection has no @type), and
 # cross-references inside superscript and monospace runs.
 RSpec.describe "STS export of titles, annex subclauses and nested xrefs" do
+  before do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+  end
+
   def profile(reader_class)
     Metanorma::Document::Sts::Profile.new(name: :export_crashes_spec,
                                           reader_class: reader_class)
@@ -76,6 +80,8 @@ RSpec.describe "STS export of titles, annex subclauses and nested xrefs" do
   end
 
   it "exports an annex subclause" do
+    skip "metanorma-ogc is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-ogc")
     out = convert(<<~XML, reader_class: Metanorma::Ogc::Document::Root)
       <annex id="_a1"><title>Annex A</title>
         <clause id="_a2"><title>Conformance</title><p>Body text.</p></clause>
