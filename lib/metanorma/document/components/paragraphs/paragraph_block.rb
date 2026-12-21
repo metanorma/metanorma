@@ -17,6 +17,7 @@ module Metanorma
           attribute :indent, :string
           attribute :class_attr, :string
           attribute :type_attr, :string
+          attribute :depth, :integer
           attribute :displayorder, :integer
           attribute :text, :string, collection: true
 
@@ -142,6 +143,7 @@ module Metanorma
             map_attribute "indent", to: :indent
             map_attribute "class", to: :class_attr
             map_attribute "type", to: :type_attr
+            map_attribute "depth", to: :depth
             map_attribute "displayorder", to: :displayorder
             map_content to: :text
             map_element "em", to: :em
