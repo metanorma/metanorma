@@ -40,6 +40,7 @@ module LegacySpecSandbox
     metanorma-iho
     metanorma-iso
     metanorma-oiml
+    metanorma-ribose
   ].freeze
 
   # An example's own exception never reaches an around hook - RSpec records it

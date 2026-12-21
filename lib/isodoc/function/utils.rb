@@ -1,4 +1,4 @@
-require "metanorma-utils"
+require_relative "../../metanorma-utils"
 require_relative "utils_img"
 
 module IsoDoc

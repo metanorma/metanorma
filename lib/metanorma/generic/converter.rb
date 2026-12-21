@@ -1,8 +1,8 @@
 require "asciidoctor"
-require "metanorma-standoc"
+require_relative "../../metanorma-standoc"
 require "fileutils"
 require_relative "front"
-require "metanorma-core"
+require_relative "../../metanorma-core"
 require "pathname"
 
 module Metanorma
@@ -109,4 +109,4 @@ module Metanorma
   end
 end
 
-require "metanorma/generic/log"
+require_relative "log"

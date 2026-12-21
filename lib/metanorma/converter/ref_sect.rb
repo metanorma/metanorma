@@ -61,15 +61,14 @@ module Metanorma
       end
 
       # `:biblio-tag-display: true` makes the author-supplied reference
-      # label (the reftext in `* [[[ID,Display text]]]`) the biblio-tag of
-      # a resolved reference too: resolved and manual entries then share
-      # one labelling scheme instead of resolved entries taking Relaton's
-      # authoritative identifier. A label that merely repeats the anchor
-      # (no display text was given) is ignored, as is a user label
-      # already carried as `(label)code`.
+      # label (the reftext in `* [[[ID,Display text]]]`, or the `(label)`
+      # of the `(label)code` form) the biblio-tag of a resolved reference
+      # too: resolved and manual entries then share one labelling scheme
+      # instead of resolved entries taking Relaton's authoritative
+      # identifier. A label that merely repeats the anchor (no display
+      # text was given) is ignored.
       def emend_biblio_display_tag(xml, opts)
         @biblio_tag_display or return
-        opts[:usrlbl] and return
         match = opts[:match]
         return unless match && match.names.include?("display")
 

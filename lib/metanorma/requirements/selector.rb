@@ -1,7 +1,7 @@
 require_relative "../default/default"
 require_relative "../modspec/modspec"
 require_relative "../../isodoc/i18n"
-require "metanorma-utils"
+require_relative "../../metanorma-utils"
 
 module Metanorma
   class Requirements

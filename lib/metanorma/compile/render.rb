@@ -164,9 +164,9 @@ module Metanorma
     # semantic and presentation XML are already on disk by the time this
     # runs; Mko resolves the flavor model via the Core::Flavors registry.
     def export_mko_bundle(output_paths)
-      require "metanorma/mko"
+      require_relative "../mko"
       # model side: the projection walk + export entry points
-      require "metanorma/mko/model"
+      require_relative "../mko/model"
       # :xml is the freshly written semantic XML; orig_filename is the
       # adoc SOURCE and is only right when an output_dir kept the
       # semantic XML at the input location.
@@ -197,8 +197,8 @@ module Metanorma
       # serialization fails below.
       FileUtils.rm_f(output_paths[:out])
       require "tempfile"
-      require "metanorma/document"
-      require "metanorma/mirror"
+      require_relative "../document"
+      require_relative "../mirror"
       Tempfile.create(%w(mn-json .xml)) do |f|
         f.write(sem_xml.to_s)
         f.close

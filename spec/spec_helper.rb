@@ -10,6 +10,12 @@
 #   }
 # end
 
+# Relaton::Db asks api.relaton.org before the flavor's own `get` (on by
+# default since relaton 3.1.5x), which bypasses the mocked
+# `Bibliography.get` and ties the specs to the network. Set before relaton
+# loads; an explicit RELATON_USE_API still wins.
+ENV["RELATON_USE_API"] ||= "0"
+
 require "simplecov"
 SimpleCov.start do
   # coverage/ holds committed files: write each run's output elsewhere so it

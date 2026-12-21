@@ -1,19 +1,19 @@
 # frozen_string_literal: true
 
-require "metanorma/core/version"
+require_relative "metanorma/core/version"
 require "asciidoctor"
-require "metanorma/config/config"
-require "metanorma/util/util"
-require "metanorma/input"
-require "metanorma/processor/processor"
-require "metanorma/registry/registry"
-require "metanorma/asciidoctor_extensions"
-require "metanorma/core/flavor"
-require "metanorma/core/flavor_registry"
-require "metanorma/core/flavors"
-require "metanorma/core/flavor_loader"
-require "metanorma/core/isodoc"
-require "metanorma/core/boilerplate"
+require_relative "metanorma/config/config"
+require_relative "metanorma/util/util"
+require_relative "metanorma/input"
+require_relative "metanorma/processor/processor"
+require_relative "metanorma/registry/registry"
+require_relative "metanorma/asciidoctor_extensions"
+require_relative "metanorma/core/flavor"
+require_relative "metanorma/core/flavor_registry"
+require_relative "metanorma/core/flavors"
+require_relative "metanorma/core/flavor_loader"
+require_relative "metanorma/core/isodoc"
+require_relative "metanorma/core/boilerplate"
 
 module Metanorma
 end

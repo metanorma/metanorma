@@ -44,7 +44,9 @@ module Metanorma
                 "No document HTML renderer registered for #{flavor}"
         end
 
-        html = renderer.new.generate_full_document(document, **options)
+        html = renderer.new.generate_full_document(
+          document, **render_options(document)
+        )
         return html if debug
 
         output_filename ||= Pathname.new(input_filename).sub_ext("")
@@ -70,6 +72,43 @@ module Metanorma
       end
 
       private
+
+      # A taste has no renderer of its own: its base flavor's renderer
+      # serves it, and a base renderer may pin its own theme without asking
+      # which taste the document is (metanorma-iso's does). The flavor table
+      # is what tells tastes apart, so it hands the taste's theme to the
+      # renderer. A theme the caller chose always wins.
+      def render_options(document)
+        return options if options.key?(:theme)
+
+        theme = taste_theme(document)
+        theme ? options.merge(theme: theme) : options
+      end
+
+      def taste_theme(document)
+        taste = Flavors.flavor_for(document)
+        return nil unless taste_theme_available?(taste)
+
+        Metanorma::Html::Theme.load(taste.name.to_s)
+      rescue ArgumentError => e
+        # The taste's theme may extend a parent from a consumer-declared
+        # flavor gem that is not installed (oiml-cs extends oiml): render
+        # with the renderer's own theme rather than abort the conversion.
+        warn_theme_fallback(taste, e)
+      end
+
+      def taste_theme_available?(entry)
+        entry&.taste? && defined?(Metanorma::Html::Theme) &&
+          Metanorma::Html::Theme.available_theme_names
+            .include?(entry.name.to_s)
+      end
+
+      def warn_theme_fallback(taste, error)
+        warn "metanorma: HTML theme for taste #{taste.name} not loaded " \
+             "(#{error.message}); the #{taste.base_flavor} renderer's own " \
+             "theme is used"
+        nil
+      end
 
       def parse_document(xml)
         model = Flavors.model_root_class_for(flavor)

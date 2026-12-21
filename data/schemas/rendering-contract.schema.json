@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://metanorma.org/schemas/rendering-contract.schema.json",
+  "title": "RenderingContract",
+  "description": "Rendering contract shared by the Ruby renderers and the SPA mirror renderer.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "contract_version": {
+      "type": "string"
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SectionSpec"
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BlockSpec"
+      }
+    },
+    "inline": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/InlineSpec"
+      }
+    },
+    "marks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MarkSpec"
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SlotSpec"
+      }
+    },
+    "attrs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AttrSpec"
+      }
+    },
+    "structural": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "AttrSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "BlockSpec": {
+      "type": "object",
+      "properties": {
+        "node_type": {
+          "type": "string"
+        },
+        "css_class": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "children": {
+          "type": "string"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ruby_handler": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "InlineSpec": {
+      "type": "object",
+      "properties": {
+        "node_type": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ruby_class": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "MarkSpec": {
+      "type": "object",
+      "properties": {
+        "node_type": {
+          "type": "string"
+        },
+        "html_tag": {
+          "type": "string"
+        },
+        "css_class": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ruby_element": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SectionSpec": {
+      "type": "object",
+      "properties": {
+        "node_type": {
+          "type": "string"
+        },
+        "html_tag": {
+          "type": "string"
+        },
+        "heading_tag": {
+          "type": "string"
+        },
+        "heading_class": {
+          "type": "string"
+        },
+        "badge_class": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ruby_handler": {
+          "type": "string"
+        },
+        "no_anchor": {
+          "type": "boolean"
+        },
+        "no_numbering": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SlotSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,7 +1,7 @@
-require "isodoc/html_function/mathvariant_to_plain"
+require_relative "mathvariant_to_plain"
 require_relative "postprocess_footnotes"
 require_relative "postprocess_cover"
-require "metanorma-utils"
+require_relative "../../metanorma-utils"
 
 module IsoDoc
   module HtmlFunction

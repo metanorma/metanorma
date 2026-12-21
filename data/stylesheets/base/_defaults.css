@@ -1,0 +1,47 @@
+/* Default engine tokens bridged to the site runtime theme variables.
+   Flavor/profile stylesheets loaded afterwards can override these. */
+:root {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: var(--site-shadow-sm, 0 1px 2px rgba(16, 24, 40, 0.06));
+  --shadow-md: var(--site-shadow-md, 0 4px 12px rgba(16, 24, 40, 0.08));
+  --shadow-lg: var(--site-shadow-lg, 0 12px 32px rgba(16, 24, 40, 0.14));
+  --font-sans: var(--site-font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --font-mono: var(--site-font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  --font-body: var(--site-font-body, var(--font-sans));
+  --header-height: var(--site-topbar-height, 58px);
+  --sidebar-width: var(--site-sidebar-width, 292px);
+  --content-max-width: var(--site-content-max, 824px);
+  --mn-primary: var(--site-color-primary, var(--site-accent, #1d5bd8));
+  --mn-primary-light: var(--site-color-primary-light, var(--site-surface-2, #eef5f8));
+  --mn-accent: var(--site-color-accent, var(--mn-primary));
+  --mn-accent-light: var(--site-color-accent-light, var(--mn-primary-light));
+  --mn-header-bg: var(--site-topbar-bg, #ffffff);
+  --mn-footer-border: var(--site-border, #e1e6ec);
+  --mn-progress-color: var(--site-accent, var(--mn-primary));
+  --mn-cover-bg: var(--site-bg, #fafbfc);
+  --mn-cover-separator: var(--site-border, #e1e6ec);
+  --mn-gradient: linear-gradient(135deg, var(--mn-primary), var(--mn-accent));
+  --color-bg: var(--site-bg, #fafbfc);
+  --color-bg-light: var(--site-surface-2, #f2f4f7);
+  --color-sidebar-bg: var(--site-sidebar-bg, #f5f6f8);
+  --color-border: var(--site-border, #e1e6ec);
+  --color-text: var(--site-text, #2b3645);
+  --color-text-light: var(--site-text-muted, #5a6678);
+  --color-text-muted: var(--site-text-muted, #5a6678);
+  --note-bg: var(--site-surface-2, #f2f4f7);
+  --note-border: var(--mn-primary);
+  --note-color: var(--mn-primary);
+  --example-bg: var(--site-surface-2, #f2f4f7);
+  --example-border: var(--mn-accent);
+  --example-color: var(--mn-accent);
+  --admonition-bg: var(--site-surface-2, #f2f4f7);
+  --admonition-border: var(--mn-accent);
+  --admonition-color: var(--mn-accent);
+  --transition-fast: 0.15s ease;
+  --transition-smooth: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --reveal-duration: 0.6s;
+  --reveal-easing: cubic-bezier(0.16, 1, 0.3, 1);
+  --reader-font-scale: 1;
+}

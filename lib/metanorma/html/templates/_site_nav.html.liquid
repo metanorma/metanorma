@@ -1,0 +1,12 @@
+<nav class="site-nav" aria-label="Site navigation">
+  <p class="site-nav-trail"><a href="{{ home_href | escape }}">All documents</a> &rsaquo; <a href="{{ document_href | escape }}">{{ document_title | escape }}</a></p>
+  <p class="site-nav-steps">
+    {% if parent %}<a rel="up" href="{{ parent.href | escape }}">Up: {{ parent.title | escape }}</a>{% endif %}
+    {% if prev %}<a rel="prev" href="{{ prev.href | escape }}">&larr; {{ prev.title | escape }}</a>{% endif %}
+    {% if next %}<a rel="next" href="{{ next.href | escape }}">{{ next.title | escape }} &rarr;</a>{% endif %}
+  </p>
+  <ul class="site-nav-tree">
+    {% for item in tree %}<li class="depth-{{ item.depth }}">{% if item.current %}<strong aria-current="page">{{ item.title | escape }}</strong>{% else %}<a href="{{ item.href | escape }}">{{ item.title | escape }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</nav>

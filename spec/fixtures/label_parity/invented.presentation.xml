@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+  <bibdata type="standard"><title language="en">Invented numbering sample</title><language>en</language></bibdata>
+  <sections>
+    <clause id="scope" anchor="scope" displayorder="1">
+      <title id="t1">Scope</title>
+      <fmt-title id="ft1"><span class="fmt-caption-label"><semx element="autonum" source="scope">1</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t1">Scope</semx></fmt-title>
+      <fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="scope">1</semx></fmt-xref-label>
+      <p id="p1">See <xref target="sub"><semx element="xref" source="x1"><fmt-xref target="sub"><semx element="autonum" source="_general">2</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="sub">7</semx></fmt-xref></semx></xref>.</p>
+    </clause>
+    <clause id="_general" anchor="general" displayorder="2">
+      <title id="t2">General</title>
+      <fmt-title id="ft2"><span class="fmt-caption-label"><semx element="autonum" source="_general">2</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t2">General</semx></fmt-title>
+      <fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="_general">2</semx></fmt-xref-label>
+      <clause id="sub" anchor="sub" displayorder="3">
+        <title id="t3">Detail</title>
+        <fmt-title id="ft3"><span class="fmt-caption-label"><semx element="autonum" source="_general">2</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="sub">7</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t3">Detail</semx></fmt-title>
+        <fmt-xref-label><semx element="autonum" source="_general">2</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="sub">7</semx></fmt-xref-label>
+        <table id="tbl" anchor="tbl" autonum="5">
+          <name id="tn">Sizes</name>
+          <fmt-name id="ftn"><span class="fmt-caption-label"><span class="fmt-element-name">Table</span> <semx element="autonum" source="tbl">5</semx></span><span class="fmt-caption-delim"> — </span><semx element="name" source="tn">Sizes</semx></fmt-name>
+          <fmt-xref-label><span class="fmt-element-name">Table</span> <semx element="autonum" source="tbl">5</semx></fmt-xref-label>
+          <tbody><tr><td>Cell</td></tr></tbody>
+        </table>
+        <figure id="fig" anchor="fig" autonum="4">
+          <name id="fn">Shapes</name>
+          <fmt-name id="ffn"><span class="fmt-caption-label"><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig">4</semx></span><span class="fmt-caption-delim"> — </span><semx element="name" source="fn">Shapes</semx></fmt-name>
+          <fmt-xref-label><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig">4</semx></fmt-xref-label>
+          <pre id="pre1">shape</pre>
+        </figure>
+      </clause>
+    </clause>
+    <clause id="extra" anchor="extra" unnumbered="true" displayorder="4">
+      <title id="t4">Extra</title>
+      <fmt-title id="ft4"><semx element="title" source="t4">Extra</semx></fmt-title>
+      <fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="extra">3</semx></fmt-xref-label>
+    </clause>
+  </sections>
+</metanorma>
