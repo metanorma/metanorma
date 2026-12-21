@@ -1,7 +1,8 @@
 // Lightbox: click images to view full-size overlay with caption
 (function() {
   document.addEventListener('click', function(e) {
-    var img = e.target.closest('figure img, .doc-content img:not(.brand-logo img):not(.footer-mn-logo img)');
+    var target = e.target;
+    var img = target && target.closest ? target.closest('figure img, .doc-content img:not(.brand-logo img):not(.footer-mn-logo img)') : null;
     if (!img || img.naturalWidth < 100 || img.naturalHeight < 100) return;
 
     var overlay = document.createElement('div');
