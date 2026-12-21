@@ -2156,4 +2156,28 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
   end
+
+  it "does not repeat a biblio-tag label that is the identifier text" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata><language>en</language></bibdata>
+      <bibliography><references id="_normative_references" obligation="informative" normative="true"><title>Normative References</title>
+      <bibitem id="pdf12" type="standard">
+        <title type="main" format="text/plain">PDF Reference: Adobe Portable Document Format, Version 1.2</title>
+        <docidentifier type="ADOBE" primary="true">Adobe Publication pdf-reference-1.2</docidentifier>
+        <docidentifier type="metanorma">[Adobe PDF 1.2]</docidentifier>
+        <docidentifier scope="biblio-tag">[Adobe PDF 1.2]</docidentifier>
+        <date type="published"><from>1996</from></date>
+        <contributor><role type="publisher"/><organization><name>Adobe Systems Incorporated</name><abbreviation>Adobe</abbreviation></organization></contributor>
+        <language>eng</language>
+        <script>Latn</script>
+      </bibitem>
+      </references></bibliography>
+      </iso-standard>
+    INPUT
+    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    tag = Nokogiri::XML(pres).at("//*[local-name()='biblio-tag']")
+    expect(tag.text.gsub("\u00a0", " ").strip).to eq "[Adobe PDF 1.2]"
+  end
 end

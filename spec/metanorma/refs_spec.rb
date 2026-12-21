@@ -1460,6 +1460,24 @@ RSpec.describe Metanorma::Standoc do
     expect(tag&.text).to eq "ISO 123"
   end
 
+  it "uses the label of a (label)code reference as biblio-tag when " \
+     "biblio-tag-display is set" do
+    mock_isobib_get_123_no_docid_lbl(1)
+    hdr = ISOBIB_BLANK_HDR.sub(":no-isobib-cache:\n",
+                               ":no-isobib-cache:\n:biblio-tag-display: true\n")
+    input = <<~"INPUT"
+      #{hdr}
+      [bibliography]
+      == Normative References
+
+      * [[[iso124,(1)ISO 123]]] _Standard_
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    bid = "//*[local-name()='bibitem'][@anchor='iso124']"
+    tag = xml.at("#{bid}/*[local-name()='docidentifier'][@scope='biblio-tag']")
+    expect(tag&.text).to eq "[1]"
+  end
+
   it "leaves the resolved biblio-tag alone without biblio-tag-display" do
     mock_isobib_get_123_no_docid(1)
     input = <<~"INPUT"
