@@ -127,7 +127,7 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     expect(html).to include("Table</span> 1</span>")
   end
 
-  %w[iec itu un cc ribose cie jcgm].each do |flavor|
+  %w[iec itu un cc ribose cie jcgm bipm iho ietf ieee].each do |flavor|
     it "prints kaleidl's numbers for #{flavor}" do
       expect(Metanorma::Html::LabelProfile.kaleidl?(flavor)).to be(true)
     end

@@ -31,8 +31,12 @@ module Metanorma
       # Measured 2026-12-18 the same way, with no differences: iec itu un
       # cc (one sample) ribose cie jcgm. A flavor without an installed
       # profile keeps isodoc's numbers.
+      # bipm, iho and ietf need the profiles that number subfigures,
+      # per-clause assets and formulas as isodoc does (metanorma-bipm,
+      # metanorma-iho and metanorma-ietf releases after 2026-12-18).
       KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc jis oiml
-                           pdfa swf bsh iec itu un cc ribose cie jcgm].freeze
+                           pdfa swf bsh iec itu un cc ribose cie jcgm
+                           bipm iho ietf ieee].freeze
 
       # Flavors whose isodoc numbers only <figure> as figures: OGC narrows
       # isodoc's FIGURE_NO_CLASS (isodoc/ogc/xref.rb), and so does CIE
