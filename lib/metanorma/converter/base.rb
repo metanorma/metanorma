@@ -11,6 +11,8 @@ require_relative "render"
 require_relative "localbib"
 require_relative "init"
 require_relative "../../mn-requirements"
+require_relative "../diagnostic/report"
+require_relative "../diagnostic/terminal"
 
 module Asciidoctor
   module Compliance
@@ -95,10 +97,22 @@ module Metanorma
         m[1]
       end
 
+      # A log passed in by the caller (Metanorma::Compile) is reported by
+      # the caller; a converter run on its own reports its own log.
       def clean_exit
-        !@novalid && @local_log and
-          @log.write("#{@output_dir}#{@filename}.err.html")
+        !@novalid && @local_log and write_diagnostics
         @files_to_delete.each { |f| FileUtils.rm f }
+      end
+
+      # Writes <output_dir><filename>.diagnostics.json and prints the
+      # diagnostics to stderr.
+      def write_diagnostics
+        diagnostics = @log.diagnostics
+        Metanorma::Diagnostic::Report
+          .new(document: @filename, diagnostics: diagnostics)
+          .write("#{@output_dir}#{@filename}")
+        diagnostics.empty? or
+          warn Metanorma::Diagnostic::Terminal.new(diagnostics)
       end
 
       def clean_abort(msg, file = nil)

@@ -13,9 +13,9 @@ RSpec.describe Metanorma::Generic do
       :docfile: test.adoc
       :doctype: pizza
     INPUT
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     Asciidoctor.convert(input, backend: :generic, header_footer: true)
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .to include("is not a legal document type: reverting to")
 
     Metanorma::Generic.configure do |config|
@@ -27,9 +27,9 @@ RSpec.describe Metanorma::Generic do
       Author
       :docfile: test.adoc
     INPUT
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     Asciidoctor.convert(input, backend: :generic, header_footer: true)
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .not_to include("is not a legal document type: reverting to")
   end
 end

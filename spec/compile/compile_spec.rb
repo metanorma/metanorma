@@ -116,25 +116,73 @@ RSpec.describe Metanorma::Compile do
     )
   end
 
-  it "generates error file" do
-      FileUtils.rm_f "xref_error.err.html"
-      File.write("xref_error.adoc", <<~CONTENT)
-        = X
-        A
+  describe "diagnostics report" do
+    let(:dir) { Dir.mktmpdir("compile-diagnostics") }
+    let(:report_path) { File.join(dir, "xref_error.diagnostics.json") }
+    let(:input) do
+      File.join(dir, "xref_error.adoc").tap do |path|
+        File.write(path, <<~CONTENT)
+          = X
+          A
+          :docnumber: 1
+          :no-isobib:
 
-        == Clause
+          == Clause
 
-        <<a,b>>
-      CONTENT
-
-      expect do
-        mock_pdf
-        Metanorma::Compile
-          .new
-          .compile("xref_error.adoc", type: "iso", install_fonts: false)
-      end.to(change { File.exist?("xref_error.err.html") }
-              .from(false).to(true))
+          <<a,b>>
+        CONTENT
+      end
     end
+
+    after { FileUtils.rm_rf(dir) }
+
+    def compile_input(**options)
+      Metanorma::Compile.new.compile(
+        input, type: :generic, extension_keys: [:xml],
+               no_install_fonts: true, **options
+      )
+    end
+
+    context "with a validation error" do
+      let(:report) { JSON.parse(File.read(report_path)) }
+
+      before { compile_input }
+
+      it "writes <doc>.diagnostics.json named after the document" do
+        expect(report["document"]).to eq "xref_error"
+      end
+
+      it "holds the validation error in the report" do
+        expect(report["diagnostics"]).to include(
+          a_hash_including("rule_id" => "STANDOC_38", "policy" => "error",
+                           "stage" => "validation",
+                           "message" => "Crossreference target a is undefined"),
+        )
+      end
+
+      it "writes no err.html" do
+        expect(Dir[File.join(dir, "*.err.html")]).to be_empty
+      end
+    end
+
+    it "writes the report to the output directory", :aggregate_failures do
+      FileUtils.mkdir_p(out = File.join(dir, "out"))
+      compile_input(output_dir: out)
+      expect(File).to exist(File.join(out, "xref_error.diagnostics.json"))
+      expect(File).not_to exist(report_path)
+    end
+
+    it "prints the diagnostics to stderr" do
+      expect { compile_input }
+        .to output(/\[error\] STANDOC_38 .*Crossreference target a is undef/)
+        .to_stderr
+    end
+
+    it "writes no report under novalid" do
+      compile_input(novalid: true)
+      expect(File).not_to exist(report_path)
+    end
+  end
 
   it "overrides asciidoc options in icc" do
     skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
@@ -1247,8 +1295,6 @@ RSpec.describe Metanorma::Compile do
 
       # Mock file operations
       allow(File).to receive(:read).and_return("= Test Document\n\nContent")
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:save_to)
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:write)
 
       compile.compile("test.adoc", type: "iso", agree_to_terms: true,
                                    novalid: true)
@@ -1289,8 +1335,6 @@ RSpec.describe Metanorma::Compile do
 
       # Mock file operations
       allow(File).to receive(:read).and_return("= Test Document\n\nContent")
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:save_to)
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:write)
 
       # Compile with specific extension override
       compile.compile("test.adoc",

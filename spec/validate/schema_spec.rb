@@ -40,9 +40,9 @@ RSpec.describe Metanorma::Standoc do
         .to receive(:schema_validate_errors)
         .and_return([{ line: 1, column: 1, message: "injected violation" }])
 
-      File.delete("test.err.html") if File.exist?("test.err.html")
+      FileUtils.rm_f("test.diagnostics.json")
       Asciidoctor.convert(input, *OPTIONS)
-      expect(File.read("test.err.html")).to include("injected violation")
+      expect(diagnostics_text).to include("injected violation")
     end
 
     it "aborts cleanly when the schema itself fails to parse" do

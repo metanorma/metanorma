@@ -36,6 +36,8 @@ require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
 require_relative "phase_timer"
+require_relative "../diagnostic/report"
+require_relative "../diagnostic/terminal"
 
 module Metanorma
   class Compile
@@ -63,6 +65,7 @@ module Metanorma
     # @param options [Hash] compilation options
     def compile(filename, options = {})
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
+      @diagnostics_basename = nil
       process_options!(filename, options)
       @timer = PhaseTimer.new(PhaseTimer.enabled?(options))
       @processor = @registry.find_processor(options[:type].to_sym)
@@ -169,7 +172,7 @@ module Metanorma
       require_libraries(options)
       options = extract_options(filename, options)
       validate_options!(options)
-      @log.save_to(filename, options[:output_dir])
+      @diagnostics_basename = diagnostics_basename(filename, options)
       options[:log] = @log
     end
 
@@ -184,9 +187,25 @@ module Metanorma
       FileUtils.rm_f(output.with_extension("json"))
     end
 
+    # <output_dir, else the source's dir>/<source basename>: the
+    # diagnostics report is named after the source document.
+    def diagnostics_basename(filename, options)
+      dir = options[:output_dir] || File.dirname(filename)
+      File.join(dir, File.basename(filename, ".*"))
+    end
+
+    # Writes <basename>.diagnostics.json and prints the diagnostics to
+    # stderr. A run that failed before its options were processed has no
+    # basename, and writes nothing.
     def clean_exit(options)
-      options[:novalid] and return
-      @log.write
+      options[:novalid] || @diagnostics_basename.nil? and return
+      diagnostics = @log.diagnostics
+      Metanorma::Diagnostic::Report
+        .new(document: File.basename(@diagnostics_basename),
+             diagnostics: diagnostics)
+        .write(@diagnostics_basename)
+      diagnostics.empty? or
+        warn Metanorma::Diagnostic::Terminal.new(diagnostics)
     end
 
     # Step 1: Generate Semantic XML from input file
