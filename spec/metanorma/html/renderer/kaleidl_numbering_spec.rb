@@ -32,6 +32,19 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       expect(html).to include("Figure</span> 1</span>")
       expect(html).not_to match(%r{(Table|Figure)</span> [45]</span>})
     end
+
+    it "does not number a figure duplicated inside a semx clone" do
+      source = File.read(xml).sub("<figure id=\"fig\"", <<~XML)
+        <p id="pclone">Copy:<semx element="definition" source="fig-copy"><figure id="fig-clone" anchor="fig-clone" autonum="4"><name id="fn-clone">Shapes copy</name><fmt-name id="ffn-clone"><span class="fmt-caption-label"><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig-clone">4</semx></span><span class="fmt-caption-delim"> — </span><semx element="name" source="fn-clone">Shapes copy</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig-clone">4</semx></fmt-xref-label><pre id="pre2">shape copy</pre></figure></semx></p>
+        <figure id="fig"
+      XML
+      clone_doc = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+        .flavor_class("standoc").from_xml(source)
+      clone_html = Metanorma::Html::Generator.generate(clone_doc,
+                                                        labeller_profile: iso_profile)
+      expect(clone_html).to include("Figure</span> 1</span>")
+      expect(clone_html).not_to include("Figure</span> 2</span>")
+    end
   end
 
   context "with a flavor that falls back to isodoc's numbers" do
