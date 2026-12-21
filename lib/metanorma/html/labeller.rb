@@ -103,6 +103,12 @@ module Metanorma
       SOURCECODE_NAME =
         "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock"
 
+      # A semx wrapper carries a rendered copy of a referenced element:
+      # its block children (for example a figure inside a term
+      # definition) restate content already present in the document, so
+      # numbering must not descend into it.
+      SEMX_NAME = "Metanorma::Document::Components::Inline::SemxElement"
+
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
 
@@ -861,8 +867,15 @@ module Metanorma
       # document order.
       def section_children(element)
         ordered_members(element).flat_map do |child|
+          next [] if semx_element?(child)
+
           relevant?(child) ? [child] : section_children(child)
         end
+      end
+
+      def semx_element?(element)
+        klass = self.class.model_class(SEMX_NAME)
+        klass && element.is_a?(klass)
       end
 
       # A node's model children in document order. Paragraphs, list
