@@ -2,6 +2,7 @@ require "spec_helper"
 require "relaton/iso"
 require "relaton/bib"
 require "fileutils"
+require "tmpdir"
 require "relaton/ietf"
 
 IETF_123_SHORT = <<~XML.freeze
@@ -309,6 +310,25 @@ ISO_123_DATED = <<~XML.freeze
 XML
 
 RSpec.describe Metanorma::Standoc do
+  # Every example reads and writes the global cache (~/.relaton/cache) and
+  # the IEV cache (~/.iev*), both found through Dir.home. Run each example
+  # with HOME set to a new empty directory so the result does not depend on
+  # the developer's own cache, or on what an earlier example left behind,
+  # and the real cache is never moved or deleted.
+  around do |example|
+    home = Dir.home
+    index_dir = Relaton::Index.config.storage_dir
+    Dir.mktmpdir("isobib-cache-home") do |tmp_home|
+      FileUtils.mkdir_p(File.join(tmp_home, ".relaton"))
+      ENV["HOME"] = tmp_home
+      Relaton::Index.config.storage_dir = tmp_home
+      example.run
+    ensure
+      ENV["HOME"] = home
+      Relaton::Index.config.storage_dir = index_dir
+    end
+  end
+
   before do
     # Force to download Relaton index file
     allow_any_instance_of(Relaton::Index::Type).to receive(:actual?)
