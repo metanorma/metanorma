@@ -665,6 +665,10 @@ module Metanorma
                       :render_example
       register_render "Metanorma::Standoc::Document::Blocks::Form",
                       :render_form
+      register_render "Metanorma::Standoc::Document::Elements::FormInput",
+                      :render_input
+      register_render Metanorma::Document::Components::AncillaryBlocks::LiteralBlock,
+                      :render_literal_block
       register_render Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
                       :render_sourcecode
       register_render Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
@@ -924,10 +928,10 @@ module Metanorma
       def render_fmt_xref(el) = @inline_renderer.render_fmt_xref(el)
       def render_fmt_eref(el) = @inline_renderer.render_fmt_eref(el)
       def render_comma(*) = @inline_renderer.render_comma
-      def render_input(el) = @inline_renderer.render_input(el)
-      def render_select(el) = @inline_renderer.render_select(el)
-      def render_textarea(el) = @inline_renderer.render_textarea(el)
-      def render_label(el) = @inline_renderer.render_label(el)
+      def render_input(el, **) = @inline_renderer.render_input(el)
+      def render_select(el, **) = @inline_renderer.render_select(el)
+      def render_textarea(el, **) = @inline_renderer.render_textarea(el)
+      def render_label(el, **) = @inline_renderer.render_label(el)
 
       def render_math(el) = @inline_renderer.render_math(el)
       def render_asciimath(el) = @inline_renderer.render_asciimath(el)
@@ -1011,6 +1015,8 @@ module Metanorma
       end
 
       def render_form(form, **) = @block_renderer.render_form(form, **)
+
+      def render_literal_block(pre, **) = @block_renderer.render_literal_block(pre)
 
       def render_sourcecode(sc,
 **)

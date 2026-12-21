@@ -687,6 +687,48 @@ module Metanorma
                         })
         end
 
+        # A <pre> holds a title, mixed inline text and notes. Notes are
+        # blocks, so the title and notes sit outside the <pre>.
+        def render_literal_block(pre)
+          return nil if coordinator.skip_coverpage_node?(pre)
+
+          attrs = element_attrs(id: pre.id, title: pre.alt)
+          body = render_liquid("_element.html.liquid", {
+                                 "tag" => "pre",
+                                 "extra_attrs" => attrs,
+                                 "content" => literal_block_content(pre),
+                               })
+          notes = Array(pre.note).map { |note| coordinator.render(note) }
+          [literal_block_title(pre), body, *notes].join
+        end
+
+        def literal_block_title(pre)
+          return unless pre.name
+
+          render_liquid("_element.html.liquid", {
+                          "tag" => "p",
+                          "extra_attrs" => element_attrs(id: pre.name.id,
+                                                         class: "LiteralTitle"),
+                          "content" => coordinator.render_mixed_inline(pre.name),
+                        })
+        end
+
+        def literal_block_content(pre)
+          parts = []
+          coordinator.walk_ordered(pre) do |type, node|
+            case type
+            when :text then parts << escape_html(node)
+            when :tab then parts << "\t"
+            else
+              next if node.equal?(pre.name) || Array(pre.note).any? { |n| n.equal?(node) }
+
+              parts << coordinator.render_inline_element(node)
+            end
+          end
+          parts.join
+        end
+        private :literal_block_title, :literal_block_content
+
         def render_sourcecode(sc, **_opts)
           return nil if coordinator.skip_coverpage_node?(sc)
 
