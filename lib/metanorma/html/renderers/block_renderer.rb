@@ -730,7 +730,8 @@ module Metanorma
             inner = render_code_node(el, lang: lang)
             target = el["target"] || el["to"]
             if target
-              %(<a class="xref" href="##{escape_html(target)}">#{inner}</a>)
+              href = coordinator.internal_href(target.to_s) || "##{target}"
+              %(<a class="xref" href="#{escape_html(href)}">#{inner}</a>)
             else
               inner
             end
