@@ -451,10 +451,20 @@ module Metanorma
         []
       end
 
+      # One resolver per search path: it remembers where each template was
+      # found, so a render does not hit the filesystem for every element.
+      def template_resolver
+        directories = [*theme.theme_template_directories, *template_directories,
+                       TEMPLATES_ROOT]
+        unless @template_resolver_directories == directories
+          @template_resolver_directories = directories
+          @template_resolver = TemplateResolver.new(directories)
+        end
+        @template_resolver
+      end
+
       def render_liquid(template_name, assigns)
-        resolver = TemplateResolver.new(
-          [*theme.theme_template_directories, *template_directories, TEMPLATES_ROOT],
-        )
+        resolver = template_resolver
         template_path = resolver.resolve(template_name)
         template = TEMPLATE_CACHE_MUTEX.synchronize do
           TEMPLATE_CACHE[template_path] ||= Liquid::Template.parse(File.read(template_path))

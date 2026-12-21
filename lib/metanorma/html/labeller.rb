@@ -28,10 +28,18 @@ module Metanorma
       # Resolves optional model classes lazily: the standoc and flavor
       # document models are present whenever a flavor document is being
       # labeled.
-      def self.model_class(name)
-        return nil unless Object.const_defined?(name, false)
+      # Class lookup by name, remembered once found: a miss is not cached
+      # (the flavour's classes may load later).
+      MODEL_CLASSES = {}
+      MODEL_CLASSES_LOCK = Mutex.new
 
-        Object.const_get(name, false)
+      def self.model_class(name)
+        MODEL_CLASSES[name] || begin
+          return nil unless Object.const_defined?(name, false)
+
+          klass = Object.const_get(name, false)
+          MODEL_CLASSES_LOCK.synchronize { MODEL_CLASSES[name] = klass }
+        end
       end
 
       # kaleidl 0.1.22 replaced the native-backed hash-profile API
