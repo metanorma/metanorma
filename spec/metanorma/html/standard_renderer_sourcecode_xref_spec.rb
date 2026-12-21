@@ -15,9 +15,14 @@ RSpec.describe Metanorma::Html::StandardRenderer do
       end
     end
 
+    def body(xml)
+      Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock
+        .from_xml("<sourcecode><body>#{xml}</body></sourcecode>").body
+    end
+
     it "routes an embedded xref through the link resolver" do
       html = renderer.render_code_body_html(
-        %(<fmt-xref target="fig_State">Figure 14</fmt-xref>),
+        body(%(<fmt-xref target="fig_State">Figure 14</fmt-xref>)),
       )
 
       expect(html).to include('href="/graphics.html#fig_State"')
@@ -25,7 +30,7 @@ RSpec.describe Metanorma::Html::StandardRenderer do
 
     it "keeps the local fragment when no target is resolved" do
       html = renderer.render_code_body_html(
-        %(<fmt-xref target="fig_Missing">Figure 14</fmt-xref>),
+        body(%(<fmt-xref target="fig_Missing">Figure 14</fmt-xref>)),
       )
 
       expect(html).to include('href="#fig_Missing"')

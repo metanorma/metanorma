@@ -36,9 +36,10 @@ css_class: nil, annotations_html: nil, key_title: nil)
                         ""
                       end
 
-          raw_body = Array(sc.body&.content).join
-          code_html = if raw_body.match?(EMBEDDED_INLINE_TAG)
-                        renderer.render_code_body_html(raw_body, lang: lang)
+          warn_unread_elements(sc.body, renderer)
+
+          code_html = if embedded_elements?(sc.body)
+                        renderer.render_code_body_html(sc.body, lang: lang)
                       else
                         SourceHighlighter.highlight(code_text, lang: lang)
                       end
@@ -54,11 +55,36 @@ css_class: nil, annotations_html: nil, key_title: nil)
           )
         end
 
-        # Real element tags in the body's raw (markup-encoded) content:
-        # hyperlinked listings carry semx/xref/bookmark elements among
-        # the code. Code angle brackets are entities in this form, so a
-        # literal tag here is always a document element.
-        EMBEDDED_INLINE_TAG = %r{<(semx|bookmark|xref|fmt-xref)\b}
+        # Document elements a listing can carry among its code:
+        # cross-references, bookmarks and footnotes, at any depth. A body
+        # holding one is walked run by run; any other body is highlighted
+        # as one text.
+        EMBEDDED_ELEMENTS = [
+          Metanorma::Document::Components::Inline::SemxElement,
+          Metanorma::Document::Components::Inline::XrefElement,
+          Metanorma::Document::Components::Inline::FmtXrefElement,
+          Metanorma::Document::Components::Inline::FnElement,
+          Metanorma::Document::Components::IdElements::Bookmark,
+        ].freeze
+
+        def self.embedded_elements?(node)
+          return false unless node.is_a?(Lutaml::Model::Serializable)
+
+          found = false
+          node.each_mixed_content do |child|
+            found ||= EMBEDDED_ELEMENTS.any? { |type| child.is_a?(type) } ||
+              embedded_elements?(child)
+          end
+          found
+        end
+
+        def self.warn_unread_elements(body, renderer)
+          body&.unread_elements&.each do |parent, child|
+            renderer.record_render_warning(
+              "<#{child}> in <#{parent}> of a source listing is not read",
+            )
+          end
+        end
 
         # Callout annotations render as a Key definition list under the
         # code, like the native isodoc figdl block. Callouts are numbered

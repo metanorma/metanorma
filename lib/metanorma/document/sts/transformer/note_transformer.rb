@@ -65,11 +65,9 @@ module Metanorma
           # MN renders body examples as "<span class='example-label'>
           # EXAMPLE N</span>" — "Example" plus the autonum, even when
 
-          # SourcecodeBlock stores its text in body.content (the bare
-          # `content` attribute is nil for parsed documents). The body's
-          # content is markup-encoded by the model's roundtrip contract;
-          # decoded_content (metanorma-document >= 0.3.1) unwraps it —
-          # with a local decode as the fallback for older releases.
+          # SourcecodeBlock stores its listing in a typed <body> (the bare
+          # `content` attribute is nil for parsed documents);
+          # SourcecodeBody#decoded_content gives its plain text.
           def transform_preformat(source_code)
             text = preformat_text(source_code)
             return nil if text.nil? || text.empty?
@@ -77,7 +75,55 @@ module Metanorma
             # The block keeps its id: a cross-reference to a sourcecode
             # block (a listing, a figure placeholder) must resolve.
             id = attribute_string(source_code, :id)
-            ::Sts::NisoSts::Preformat.new(id: id.empty? ? nil : id, content: [text])
+            attrs = { id: id.empty? ? nil : id, content: [text] }
+            footnotes = listing_footnotes(source_code)
+            attrs[:fn] = footnotes unless footnotes.empty?
+            ::Sts::NisoSts::Preformat.new(attrs)
+          end
+
+          # A footnote in a listing is not listing text (decoded_content
+          # leaves it out); it is written as an <fn> of the <preformat>,
+          # after the listing text, so its text is not lost. Footnotes
+          # nested in a semx, span or xref of the listing count too.
+          def listing_footnotes(source_code)
+            body = source_code.body if source_code.is_a?(sourcecode_block_class)
+            return [] unless body
+
+            body.footnotes.filter_map { |fn| build_listing_fn(fn) }
+          end
+
+          # An STS <fn> holds only paragraphs, so every block of the
+          # footnote (paragraph, list, table, formula ...) is written, in
+          # the order written, as a <p> of its text; a list gives one <p>
+          # per item.
+          def build_listing_fn(fn_element)
+            paragraphs = fn_element.blocks.flat_map do |name, block|
+              listing_fn_texts(name, block)
+            end
+            paragraphs = paragraphs.reject(&:empty?).map do |text|
+              ::Sts::NisoSts::Paragraph.new(text: [text])
+            end
+            return nil if paragraphs.empty?
+
+            attrs = { id: fn_element.id, paragraph: paragraphs }
+            label = fn_element.reference.to_s
+            attrs[:label] = ::Sts::NisoSts::Label.new(content: [label]) unless label.empty?
+            ::Sts::NisoSts::Fn.new(attrs)
+          end
+
+          def listing_fn_texts(name, block)
+            items = %w[ul ol].include?(name) ? Array(block.listitem) : [block]
+            items.map { |item| listing_fn_text(item) }
+          end
+
+          # RenderedTextExtractor reads paragraph-like blocks; a table (and
+          # other blocks it gives no text for) falls back to the
+          # model-walking plain-text extractor.
+          def listing_fn_text(block)
+            text = RenderedTextExtractor.text_of(block).to_s.strip
+            return text unless text.empty?
+
+            Metanorma::Document::PlainText::EXTRACTOR.extract_plain_text(block).to_s.strip
           end
 
           private
@@ -161,23 +207,16 @@ module Metanorma
           def preformat_text(source_code)
             return unless source_code.is_a?(sourcecode_block_class)
 
-            body = source_code.body
-            return decoded_sourcecode_text(source_code) unless body
-
-            content = body.content if body.is_a?(Lutaml::Model::Serializable)
-            return CGI.unescapeHTML(Array(content).join) if content && !content.to_s.empty?
+            text = source_code.body&.decoded_content(footnotes: false)
+            return text unless text.nil? || text.empty?
 
             decoded_sourcecode_text(source_code)
           end
 
-          # SourcecodeBlock keeps its literal on the plain +content+
-          # attribute (map_content); decoded_content unwraps the markup
-          # encoding on metanorma-document >= 0.3.1, with a local decode
-          # as the fallback for older releases.
+          # A SourcecodeBlock without a <body> keeps its literal on the
+          # plain +content+ attribute (map_content).
           def decoded_sourcecode_text(source_code)
-            # SourcecodeBlock#body carries the markup-encoded code text;
-            # the markup entities decode locally (CGI.unescapeHTML).
-            raw = source_code.body || source_code.content
+            raw = source_code.content
             return nil if raw.nil?
 
             text = CGI.unescapeHTML(Array(raw).join)

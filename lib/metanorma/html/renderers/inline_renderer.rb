@@ -653,7 +653,9 @@ module Metanorma
           render_eref(eref)
         end
 
-        def render_fn(fn)
+        # popup: false renders the marker only (a footnote inside a code
+        # listing: the text goes to the footnote list, not into the <pre>).
+        def render_fn(fn, popup: true)
           label = footnote_label_text(fn) || safe_attr(fn, :reference)
           return nil unless label
 
@@ -687,7 +689,7 @@ module Metanorma
           )
 
           label = entry.fmt_label || entry.reference || label
-          popup_html = fn_content_html(fn)
+          popup_html = popup ? fn_content_html(fn) : ""
 
           assigns = {
             "attrs" => element_attrs(id: entry.references.size == 1 ? fn_id : nil, class: "fn-marker"),

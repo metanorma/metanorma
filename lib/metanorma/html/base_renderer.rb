@@ -133,7 +133,8 @@ module Metanorma
         def render_formula(...)     = @renderer.render_formula(...)
         def render_note(...)        = @renderer.render_note(...)
         def render_key(...)         = @renderer.render_key(...)
-        def render_image(...)       = @renderer.render_image(...)
+        def record_render_warning(...) = @renderer.record_render_warning(...)
+        def render_image(...) = @renderer.render_image(...)
         def render_stem_content(...) = @renderer.render_stem_content(...)
         def register_figure_entry(...) = @renderer.register_figure_entry(...)
         def render_note_children(...) = @renderer.render_note_children(...)
@@ -1007,7 +1008,7 @@ module Metanorma
       def render_link(link) = @inline_renderer.render_link(link)
       def render_xref(xref) = @inline_renderer.render_xref(xref)
       def render_eref(eref) = @inline_renderer.render_eref(eref)
-      def render_fn(fn) = @inline_renderer.render_fn(fn)
+      def render_fn(fn, **) = @inline_renderer.render_fn(fn, **)
       def render_concept(concept) = @inline_renderer.render_concept(concept)
       def render_fmt_stem(fmt_stem) = @inline_renderer.render_fmt_stem(fmt_stem)
       def render_mixed_content_in_order(node, **) = @inline_renderer.render_mixed_content_in_order(node, **)
@@ -1083,8 +1084,8 @@ module Metanorma
         @block_renderer.render_sourcecode(sc, **)
       end
 
-      def render_code_body_html(raw, lang: nil)
-        @block_renderer.render_code_body_html(raw, lang: lang)
+      def render_code_body_html(body, lang: nil)
+        @block_renderer.render_code_body_html(body, lang: lang)
       end
 
       def render_formula(formula,
