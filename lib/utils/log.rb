@@ -62,27 +62,35 @@ module Metanorma
         m = add_prep(id) or return
         msg = create_entry(loc, m[:error], m[:severity], id, params)
         return if suppressed_message?(msg[:error])
-
-        # ::Hash: Metanorma::Utils::Hash shadows the core constant here
-        case (action = suppression_action(msg, m, id, loc))
-        when ::Hash
-          case action[:action]
-          when :off, :exclude, :allow
-            record_suppressed(msg, action)
-            return
-          when :reclassify
-            # Reclassification precedes every severity-based decision, so a
-            # severity-0 (abort) entry reclassified away never aborts, and
-            # the active log carries the configured severity.
-            msg[:severity] = action[:severity]
-          end
-        end
+        return unless keep_after_suppression?(msg, m, id, loc)
 
         @log[m[:category]] << msg
         emit(Metanorma::Diagnostic.from_log_entry(msg, stage: stage))
+        display_entry(m[:category], loc, msg, display)
+      end
+
+      # Applies the suppression hook's action to msg (defn is the message
+      # definition from the messages table). Returns false when
+      # the hook drops the entry (it is recorded in suppressed_messages).
+      # Reclassification precedes every severity-based decision, so a
+      # severity-0 (abort) entry reclassified away never aborts, and the
+      # active log carries the configured severity.
+      def keep_after_suppression?(msg, defn, id, loc)
+        action = suppression_action(msg, defn, id, loc)
+        # ::Hash: Metanorma::Utils::Hash shadows the core constant here
+        action.is_a?(::Hash) or return true
+        if %i(off exclude allow).include?(action[:action])
+          record_suppressed(msg, action)
+          return false
+        end
+        action[:action] == :reclassify and msg[:severity] = action[:severity]
+        true
+      end
+
+      def display_entry(category, loc, msg, display)
         loc = loc.nil? ? "" : "(#{current_location(loc)[0]}): "
-        suppress_display?(m[:category], loc, msg, display) or
-          warn "#{m[:category]}: #{loc}#{msg[:error]}"
+        suppress_display?(category, loc, msg, display) or
+          warn "#{category}: #{loc}#{msg[:error]}"
       end
 
       # Single entry point for stages that already hold a Diagnostic.

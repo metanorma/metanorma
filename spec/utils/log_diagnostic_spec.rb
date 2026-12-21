@@ -27,7 +27,8 @@ RSpec.describe Metanorma::Utils::Log do
     )
   end
 
-  before { allow(log).to receive(:warn) }
+  # Log#add warns on stderr; keep that noise out of the spec output.
+  before { allow($stderr).to receive(:write) }
 
   describe "#add" do
     let(:expected) do
