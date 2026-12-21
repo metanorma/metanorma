@@ -108,5 +108,72 @@ RSpec.describe Metanorma::Utils::Log do
       log.add(:ERR_ONE, "x")
       expect(log.diagnostics.map(&:node_anchor)).to eq [nil]
     end
+
+    it "keeps location filtering in step with filter_locations" do
+      log.suppress_log[:locations] = [{ from: "B", to: "B" }]
+      log.add_error_ranges(xml)
+      log.add(:ERR_ONE, "ID B")
+      log.filter_locations
+      expect([log.messages.size, log.diagnostics.size]).to eq [1, 1]
+    end
+
+    it "filters an emitted diagnostic by its node anchor" do
+      log.suppress_log[:locations] = [{ from: "B", to: "B" }]
+      log.add_error_ranges(xml)
+      log.emit(Metanorma::Diagnostic.new(rule_id: "X", stage: "parse",
+                                         node_anchor: "B"))
+      expect(log.diagnostics).to be_empty
+    end
+  end
+
+  describe "suppression of emitted diagnostics" do
+    def emitted(rule_id = "ERR_ONE", severity: 1)
+      Metanorma::Diagnostic.new(rule_id: rule_id, stage: "parse",
+                                severity: severity, policy: "error",
+                                message: "bad thing")
+    end
+
+    it "leaves out a diagnostic whose rule is filtered by error id" do
+      log.suppress_log[:error_ids] = ["ERR_ONE"]
+      log.emit(emitted)
+      expect(log.diagnostics).to be_empty
+    end
+
+    it "leaves out a diagnostic below the severity threshold" do
+      log.suppress_log[:severity] = 2
+      log.emit(emitted("X", severity: 2))
+      expect(log.diagnostics).to be_empty
+    end
+
+    it "leaves out a diagnostic the suppression hook turns off" do
+      log.suppression = suppression("off")
+      log.emit(emitted)
+      expect(log.diagnostics).to be_empty
+    end
+
+    it "carries a reclassified severity through to policy" do
+      log.suppression = suppression("info")
+      log.emit(emitted)
+      expect(log.diagnostics.first)
+        .to have_attributes(severity: 3, policy: "info")
+    end
+  end
+
+  describe "an unknown stage" do
+    it "raises" do
+      expect { log.add(:ERR_ONE, "x", stage: :bogus) }
+        .to raise_error(ArgumentError, /stage is `bogus`/)
+    end
+
+    def add_with_unknown_stage
+      log.add(:ERR_ONE, "x", stage: :bogus)
+    rescue ArgumentError
+      nil
+    end
+
+    it "records nothing before it raises" do
+      add_with_unknown_stage
+      expect([log.messages, log.diagnostics]).to eq [[], []]
+    end
   end
 end

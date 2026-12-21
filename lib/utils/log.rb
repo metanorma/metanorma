@@ -59,14 +59,30 @@ module Metanorma
       end
 
       def add(id, loc, display: true, params: [], stage: :validation)
+        check_stage(stage)
         m = add_prep(id) or return
         msg = create_entry(loc, m[:error], m[:severity], id, params)
         return if suppressed_message?(msg[:error])
         return unless keep_after_suppression?(msg, m, id, loc)
 
-        @log[m[:category]] << msg
-        emit(Metanorma::Diagnostic.from_log_entry(msg, stage: stage))
+        record_entry(m[:category], msg, stage)
         display_entry(m[:category], loc, msg, display)
+      end
+
+      # filter_locations matches the hash entry on anchor || id; the
+      # diagnostic is filtered on the same value so the two agree.
+      def record_entry(category, msg, stage)
+        @log[category] << msg
+        store_diagnostic(Metanorma::Diagnostic.from_log_entry(msg, stage:),
+                         msg[:anchor] || msg[:id])
+      end
+
+      # Rejects a stage outside Diagnostic::STAGES before #add records
+      # anything, so the hash store and #diagnostics never disagree.
+      def check_stage(stage)
+        Metanorma::Diagnostic::STAGES.include?(stage.to_s) and return
+        raise ArgumentError, "stage is `#{stage}`, must be one of " \
+                             "#{Metanorma::Diagnostic::STAGES.join(', ')}"
       end
 
       # Applies the suppression hook's action to msg (defn is the message
@@ -94,22 +110,70 @@ module Metanorma
       end
 
       # Single entry point for stages that already hold a Diagnostic.
-      # Suppression is applied by #add before it emits; location
-      # filtering is applied on read, in #diagnostics.
+      # The same suppression as #add applies: error id, category and
+      # severity filters, message patterns, and the suppression hook (a
+      # reclassification updates the diagnostic's severity and policy).
+      # Returns nil when the diagnostic is suppressed. Location filtering
+      # is applied on read, in #diagnostics, on node_anchor || node_id.
       def emit(diagnostic)
-        (@diagnostics ||= []) << diagnostic
+        keep_diagnostic?(diagnostic) or return nil
+        store_diagnostic(diagnostic,
+                         diagnostic.node_anchor || diagnostic.node_id)
+      end
+
+      # Diagnostics after suppression (entries dropped by #add or #emit
+      # never get here) and location filtering, with the rule
+      # filter_locations applies to the hash store.
+      def diagnostics
+        list = @diagnostics || []
+        filter_locations? and list = list.reject do |d, range_id|
+          entry_in_suppress_range?({ error_id: d.rule_id }, range_id)
+        end
+        list.map(&:first)
+      end
+
+      def store_diagnostic(diagnostic, range_id)
+        (@diagnostics ||= []) << [diagnostic, range_id]
         diagnostic
       end
 
-      # Diagnostics after suppression (entries dropped by #add never
-      # get here) and location filtering (same rule as filter_locations).
-      def diagnostics
-        list = @diagnostics || []
-        filter_locations? or return list.dup
-        list.reject do |d|
-          entry_in_suppress_range?({ error_id: d.rule_id },
-                                   d.node_anchor || d.node_id)
-        end
+      def keep_diagnostic?(diagnostic)
+        diagnostic_filtered?(diagnostic) and return false
+        action = diagnostic_suppression_action(diagnostic)
+        action.is_a?(::Hash) or return true
+        %i(off exclude allow).include?(action[:action]) and return false
+        action[:action] == :reclassify and
+          reclassify_diagnostic(diagnostic, action[:severity])
+        true
+      end
+
+      # The suppress_log filters #add applies through add_prep and
+      # suppressed_message?; a rule without a message definition is
+      # checked on its own id and severity.
+      def diagnostic_filtered?(diagnostic)
+        @novalid ||
+          rule_filtered?(diagnostic.rule_id.to_s, diagnostic.severity) ||
+          suppressed_message?(diagnostic.message.to_s)
+      end
+
+      def rule_filtered?(id, severity)
+        @suppress_log[:error_ids].include?(id) and return true
+        @msg.key?(id.to_sym) && suppress_log?(id.to_sym) and return true
+        !severity.nil? && @suppress_log[:severity] <= severity
+      end
+
+      def diagnostic_suppression_action(diagnostic)
+        id = diagnostic.rule_id.to_s
+        @suppression&.action_for(
+          id: id, message: diagnostic.message,
+          category: @msg.dig(id.to_sym, :category),
+          severity: diagnostic.severity, location: diagnostic.node_anchor
+        )
+      end
+
+      def reclassify_diagnostic(diagnostic, severity)
+        diagnostic.severity = severity
+        diagnostic.policy = Metanorma::Diagnostic::SEVERITY_POLICY[severity]
       end
 
       # Entries suppressed by the suppression hook: normal message shape,
