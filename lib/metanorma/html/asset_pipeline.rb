@@ -24,6 +24,7 @@ module Metanorma
         components/mn-glossary
         components/mn-shortcuts
         components/mn-footnotes
+        components/mn-scroll-regions
       ].freeze
 
       BASE_CSS = %w[

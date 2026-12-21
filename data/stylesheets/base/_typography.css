@@ -45,6 +45,7 @@ a {
 }
 a:hover { color: var(--mn-accent); text-decoration-color: rgba(156,96,193,0.5); }
 a:focus-visible { outline: 2px solid var(--mn-accent); outline-offset: 2px; border-radius: 2px; }
+[data-sc-focus]:focus-visible { outline: 2px solid var(--mn-accent); outline-offset: 2px; }
 img { max-width: 100%; height: auto; border-radius: var(--radius-sm); background: #fff; }
 ul, ol { margin: 0.75em 0; padding-left: 2em; }
 li { margin: 0.25em 0; }

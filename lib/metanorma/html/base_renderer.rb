@@ -624,6 +624,12 @@ module Metanorma
         "shortcut_close" => { key: "shortcut_close",
                               default: "Close panel" },
         "shortcut_help" => { key: "shortcut_help", default: "This help" },
+        "scrollable_table" => { key: "scrollable_table",
+                                default: "Scrollable table" },
+        "scrollable_formula" => { key: "scrollable_formula",
+                                  default: "Scrollable formula" },
+        "scrollable_code" => { key: "scrollable_code",
+                               default: "Scrollable code" },
       }.freeze
 
       def chrome_labels

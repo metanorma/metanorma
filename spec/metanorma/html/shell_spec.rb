@@ -45,4 +45,10 @@ RSpec.describe "document HTML shell" do
   it "localizes the header controls from the i18n table" do
     expect(doc.at_css("#search-trigger")["aria-label"]).to eq("Search document")
   end
+
+  it "compiles the scrollable-region focus component and its labels" do
+    scripts = doc.css("script").map(&:text).join("\n")
+    expect(scripts).to include("data-sc-focus")
+    expect(doc.at_css("script").text).to include("scrollable_table")
+  end
 end
