@@ -2,6 +2,10 @@ require "spec_helper"
 require "fileutils"
 
 RSpec.describe Metanorma::Standoc, type: :validation do
+  # A STANDOC_7 entry in diagnostics_text: raised as STANDOC_7, or an
+  # rng:* schema finding whose message_ref is STANDOC_7.
+  let(:standoc7_entry) { /^(?:STANDOC_7|\S+ \(STANDOC_7\)) / }
+
   it "generates the diagnostics report, and no error file" do
     FileUtils.rm_f %w(spec/assets/xref_error.err.html
                       spec/assets/xref_error.diagnostics.json)
@@ -816,7 +820,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).to match(/^STANDOC_7 /)
+      expect(errors).to match(standoc7_entry)
       expect(errors).to include("value of attribute \"align\" is invalid")
     end
 
@@ -835,7 +839,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).not_to match(/^STANDOC_7 /)
+      expect(errors).not_to match(standoc7_entry)
       expect(errors).not_to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -847,7 +851,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("expected one of")
       expect(errors).not_to include("STANDOC_38")
       expect(errors).not_to include("Crossreference target X is undefined")
-      expect(errors).to match(/^STANDOC_7 /)
+      expect(errors).to match(standoc7_entry)
       expect(errors).to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -859,7 +863,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).not_to match(/^STANDOC_7 /)
+      expect(errors).not_to match(standoc7_entry)
       expect(errors).not_to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -872,7 +876,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).to include("`ISO 0a`")
       expect(errors).not_to include("STANDOC_38")
       expect(errors).not_to include("Crossreference target X is undefined")
-      expect(errors).to match(/^STANDOC_7 /)
+      expect(errors).to match(standoc7_entry)
       expect(errors).to include("value of attribute \"align\" is invalid")
     end
 
@@ -886,7 +890,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("Crossreference target X is undefined")
       expect(errors).not_to include("value of attribute \"align\" is invalid")
       # other messages under the same codes survive the text filter
-      expect(errors).to match(/^STANDOC_7 /)
+      expect(errors).to match(standoc7_entry)
     end
 
     it "filters errors by location in Metanorma log" do

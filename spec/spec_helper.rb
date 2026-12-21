@@ -365,13 +365,16 @@ def escape_zs_chars(str)
 end
 
 # The diagnostics of a <basename>.diagnostics.json report as plain text,
-# one diagnostic per block: "<rule_id> <message>", then its context. The
+# one diagnostic per block: "<rule_id> <message>", then its context. A
+# diagnostic with a message_ref (the schema channel's rng:* findings,
+# under STANDOC_7) reads "<rule_id> (<message_ref>) <message>". The
 # message is the log message as raised (backticks, quotes and angle
 # brackets unescaped). "" when the report does not exist.
 def diagnostics_text(file = "test.diagnostics.json")
   File.exist?(file) or return ""
   JSON.parse(File.read(file, encoding: "utf-8"))["diagnostics"].map do |d|
-    ["#{d['rule_id']} #{d['message']}", d["context"]].compact.join("\n")
+    ref = d["message_ref"].to_s.empty? ? "" : "(#{d['message_ref']}) "
+    ["#{d['rule_id']} #{ref}#{d['message']}", d["context"]].compact.join("\n")
   end.join("\n")
 end
 

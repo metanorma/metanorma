@@ -14,6 +14,8 @@ module Metanorma
                  "metanorma/document/components/inline/comma_element"
         autoload :EnumCommaElement,
                  "metanorma/document/components/inline/enum_comma_element"
+        autoload :KeywordElement,
+                 "metanorma/document/components/inline/keyword_element"
         autoload :XrefElement,
                  "metanorma/document/components/inline/xref_element"
         autoload :ErefElement,

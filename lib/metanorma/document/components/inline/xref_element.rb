@@ -11,6 +11,8 @@ module Metanorma
         # (e.g. "see Figure 4, 5.1.6 and 5.1.7"). The primary target is
         # in the `target` attribute; secondary targets are in `location`.
         class XrefElement < Lutaml::Model::Serializable
+          include Metanorma::Document::Components::Inline::Vocabulary
+
           attribute :id, :string
           attribute :target, :string
           attribute :style, :string
@@ -24,6 +26,7 @@ module Metanorma
 
           xml do
             element "xref"
+            mixed_content
             map_attribute "id", to: :id
             map_attribute "target", to: :target
             map_attribute "style", to: :style
@@ -34,6 +37,7 @@ module Metanorma
             map_attribute "alt", to: :alt
             map_content to: :text
             map_element "location", to: :location
+            Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)
           end
         end
       end
