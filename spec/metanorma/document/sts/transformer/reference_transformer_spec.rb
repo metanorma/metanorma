@@ -1,12 +1,21 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "metanorma/iso/sts/validator"
+begin
+  require "metanorma/iso/sts/validator"
+rescue LoadError
+  nil
+end
 
 # A references section's own normative flag decides what it is; without the
 # flag the heuristic stays. A back-matter bibliography that carries
 # paragraphs is still a bibliography, and keeps them (#251).
 RSpec.describe Metanorma::Document::Sts::Transformer::ReferenceTransformer do
+  before do
+    skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
+      LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
+  end
+
   let(:profile) do
     Metanorma::Document::Sts::Profile.new(
       name: :bibliography_flag_spec,
