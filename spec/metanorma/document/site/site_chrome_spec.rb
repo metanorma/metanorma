@@ -15,7 +15,7 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader do
     <<~YAML
       title: PDF Association Test Site
       description: Publications for testing
-      theme: pdfa
+      theme: iho
       brand:
         name: PDF Association
         href: index.html
@@ -87,7 +87,7 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader do
     expect(index.at_css(".site-sponsor-list a")["href"]).to eq("https://www.adobe.com")
     expect(index.css(".site-documents a").map { |a| a["href"] })
       .to include("part-1/index.html")
-    expect(index.at_css("style").text).to include("--mn-primary: #3a6e85")
+    expect(index.at_css("style").text).to include("--mn-primary: #05164D")
     expect(index.to_html).to include("Source+Sans+3")
   end
 
@@ -104,14 +104,14 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader do
     expect(clause.at_css(".site-right-rail .site-right-rail-title").text).to eq("On this page")
     expect(clause.css(".site-right-rail a").map { |a| a["href"] })
       .to include("#a")
-    expect(clause.at_css("style").text).to include("--mn-primary: #3a6e85")
+    expect(clause.at_css("style").text).to include("--mn-primary: #05164D")
   end
 
   it "loads the theme named on the command line over the site config's" do
     File.write(File.join(root, "site.yaml"), site_yaml)
     build(theme: "standoc")
     expect(page("part-1/clauses/1.html").at_css("style").text)
-      .not_to include("--mn-primary: #3a6e85")
+      .not_to include("--mn-primary: #05164D")
   end
 
   it "keeps the plain index and document chrome without a site configuration" do
@@ -128,10 +128,10 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader do
     path = File.join(root, "site.yaml")
     File.write(path, site_yaml)
     options = Metanorma::Document::CLI.parse_to_site_options(
-      [root, "-o", out, "--site", path, "--theme", "pdfa"],
+      [root, "-o", out, "--site", path, "--theme", "iho"],
     )
     expect(options.site).to eq(path)
-    expect(options.theme).to eq("pdfa")
+    expect(options.theme).to eq("iho")
     expect { Metanorma::Document::CLI.parse_to_site_options([root, "-o", out, "--site", "#{path}.absent"]) }
       .to raise_error(Metanorma::Document::CLI::Error, /File not found/)
   end
