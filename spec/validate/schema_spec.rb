@@ -2,8 +2,8 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Standoc do
   describe "schema validation" do
-    it "validates a metadata-complete document against the compile schema" do
-      input = <<~INPUT
+    let(:valid_input) do
+      <<~INPUT
         = Document title
         Author
         :docfile: test.adoc
@@ -15,34 +15,48 @@ RSpec.describe Metanorma::Standoc do
         == Clause
         Para
       INPUT
-
-      expect { Asciidoctor.convert(input, *OPTIONS) }
-        .to output(/Syntax Valid!/).to_stderr
     end
 
-    it "reports schema violations with line and column in the error log" do
-      input = <<~INPUT
-        = Document title
-        Author
-        :docfile: test.adoc
-        :nodoc:
-        :docnumber: 1000
-        :copyright-year: 2026
-        :publisher: Ribose
+    # The repository tracks test.err.html and test.xml in its root, so
+    # these conversions run in a throwaway directory: written in the root,
+    # their error log would rewrite the tracked files.
+    def convert_in_tmpdir(input)
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          Asciidoctor.convert(input, *OPTIONS)
+          File.read("test.err.html")
+        end
+      end
+    end
 
-        == Clause
-
-        === Subclause
-
-        Para
-      INPUT
+    def injected_violation_log
       allow_any_instance_of(Metanorma::Standoc::Validate::Schema)
         .to receive(:schema_validate_errors)
         .and_return([{ line: 1, column: 1, message: "injected violation" }])
+      convert_in_tmpdir(valid_input)
+    end
 
-      File.delete("test.err.html") if File.exist?("test.err.html")
-      Asciidoctor.convert(input, *OPTIONS)
-      expect(File.read("test.err.html")).to include("injected violation")
+    def tracked_outputs
+      %w(test.err.html test.xml).to_h do |f|
+        [f, File.exist?(f) ? File.binread(f) : nil]
+      end
+    end
+
+    it "validates a metadata-complete document against the compile schema" do
+      expect { convert_in_tmpdir(valid_input) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+
+    it "leaves the repository's tracked test.err.html and test.xml alone" do
+      before = tracked_outputs
+      expect { convert_in_tmpdir(valid_input) }.to output.to_stderr
+      injected_violation_log
+
+      expect(tracked_outputs).to eq before
+    end
+
+    it "reports schema violations with line and column in the error log" do
+      expect(injected_violation_log).to include("injected violation")
     end
 
     it "aborts cleanly when the schema itself fails to parse" do
