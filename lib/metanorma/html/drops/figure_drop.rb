@@ -17,6 +17,23 @@ module Metanorma
         end
 
         def self.from_model(figure, renderer:)
+          renderer.with_key_footnotes(key_definitions(figure, renderer)) do
+            build(figure, renderer)
+          end
+        end
+
+        # Footnotes the figure's key defines: footnote id => definition.
+        def self.key_definitions(figure, renderer)
+          key = renderer.safe_attr(figure, :key)
+          lists = [key && renderer.safe_attr(key, :dl),
+                   renderer.safe_attr(figure, :dl)].flatten.compact
+          lists.flat_map { |dl| Array(dl.dd) }.filter_map do |dd|
+            body = renderer.safe_attr(dd, :fmt_fn_body)
+            [body.target, body] if body&.target && body.id
+          end.to_h
+        end
+
+        def self.build(figure, renderer)
           id = renderer.safe_attr(figure, :id)
           fig_name = renderer.safe_attr(figure,
                                         :fmt_name) || renderer.safe_attr(
@@ -63,6 +80,8 @@ module Metanorma
             css_class: "figure",
           )
         end
+
+        private_class_method :key_definitions, :build
 
         BODY_BLOCKS = [
           Metanorma::Document::Components::Paragraphs::ParagraphBlock,
@@ -140,6 +159,8 @@ module Metanorma
           def append_figure_footnotes(parts, figure, renderer)
             id = renderer.safe_attr(figure, :id)
             Array(renderer.safe_attr(figure, :footnotes)).each_with_index do |fn, i|
+              next if renderer.key_footnote(fn)
+
               body = renderer.fn_content_html(fn)
               next if body.to_s.empty?
 
