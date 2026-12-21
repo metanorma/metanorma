@@ -61,6 +61,38 @@ describe('useSiteStore', () => {
     expect(store.navigationMeta.kind).toBe('initial')
   })
 
+  it('applies route-specific social metadata and JSON-LD', async () => {
+    const bundle = buildSiteBundle({
+      site_profile: {
+        id: 'pdfa',
+        metadata: {
+          social: {
+            image: 'assets/pdfa-logo.svg',
+            image_alt: 'PDF Association logo',
+            open_graph_type: 'website',
+            twitter_card: 'summary',
+          },
+        },
+      },
+      theme_tokens: { logo: 'assets/profile/assets/pdfa-logo.svg' },
+    })
+    vi.stubGlobal('fetch', vi.fn(makeFetchMock(bundle)))
+    const store = configureStore()
+    await store.init()
+
+    expect(document.head.querySelector('meta[property="og:title"]')?.getAttribute('content'))
+      .toBe('Overview')
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content'))
+      .toBe('https://example.org/docs/overview.html')
+    expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute('content'))
+      .toBe('https://example.org/docs/assets/profile/assets/pdfa-logo.svg')
+    expect(document.head.querySelector('meta[name="twitter:card"]')?.getAttribute('content'))
+      .toBe('summary')
+    const page = document.head.querySelector('script[data-metanorma-jsonld="webpage"]')
+    expect(page?.textContent).toContain('"@type":"WebPage"')
+    expect(page?.textContent).toContain('"name":"Overview"')
+  })
+
   it('redirects aliases and configured redirects to canonical routes', async () => {
     vi.stubGlobal('fetch', vi.fn(makeFetchMock()))
     window.history.replaceState({}, '', '/docs/old-overview.html')

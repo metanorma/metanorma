@@ -116,6 +116,9 @@ module Metanorma
           attribute :fmt_xref_label,
                     Metanorma::Document::Components::Inline::FmtXrefLabelElement,
                     collection: true
+          # The label a LADL labelling processor computed for the section.
+          attribute :fmt_ladl_label_data,
+                    Metanorma::Document::Components::Inline::FmtLadlLabelData
           # Rendered attribution of a section adopted from another
           # document (the section's <source>).
           attribute :fmt_source,
@@ -200,6 +203,7 @@ module Metanorma
         mapping.map_element "fmt-title",            to: :fmt_title
         mapping.map_element "fmt-xref-label",       to: :fmt_xref_label
         mapping.map_element "fmt-source",           to: :fmt_source
+        mapping.map_element "fmt-ladl-label-data",  to: :fmt_ladl_label_data
 
         BlockXmlMapping.apply_block_mappings(mapping)
 
@@ -251,6 +255,7 @@ module Metanorma
         mapping.map_element "fmt-title",            to: :fmt_title
         mapping.map_element "fmt-xref-label",       to: :fmt_xref_label
         mapping.map_element "fmt-source",           to: :fmt_source
+        mapping.map_element "fmt-ladl-label-data",  to: :fmt_ladl_label_data
 
         BlockXmlMapping.apply_block_mappings(mapping)
 

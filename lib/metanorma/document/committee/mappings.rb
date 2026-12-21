@@ -5,15 +5,20 @@ module Metanorma
     module Committee
       # The per-publisher mappings of a flavour's committee shape to the one
       # shape. A flavour registers one mapping; the transformer resolves a
-      # committee contributor's organization to the mapping that reads it.
+      # committee contributor to the mapping that reads it.
       #
-      #   Mappings.resolve(contributor.organization)
-      #   # => Mappings::Iso, Mappings::Iho, or nil when the document states
-      #   #    an organization no mapping covers
+      #   Mappings.resolve(contributor)
+      #   # => Mappings::Iso, Mappings::Iho, Mappings::Itu, Mappings::Ietf,
+      #   #    Mappings::Ieee, Mappings::Gb, or nil when the document states a
+      #   #    contributor no mapping covers
       class Mappings
         autoload :Base, "metanorma/document/committee/mappings/base"
         autoload :Iso, "metanorma/document/committee/mappings/iso"
         autoload :Iho, "metanorma/document/committee/mappings/iho"
+        autoload :Itu, "metanorma/document/committee/mappings/itu"
+        autoload :Ietf, "metanorma/document/committee/mappings/ietf"
+        autoload :Ieee, "metanorma/document/committee/mappings/ieee"
+        autoload :Gb, "metanorma/document/committee/mappings/gb"
 
         class << self
           # Registers +mapping+ for the organizations it reads; idempotent
@@ -25,12 +30,14 @@ module Metanorma
             mapping
           end
 
-          # The mapping that reads +organization+
+          # The mapping that reads +subject+: a committee contributor, or the
+          # organization of one
           #
-          # @param organization [Metanorma::Document::Relaton::Organization, nil]
+          # @param subject [Metanorma::Document::Relaton::ContributionInfo,
+          #   Metanorma::Document::Relaton::Organization, nil]
           # @return [Class<Mappings::Base>, nil]
-          def resolve(organization)
-            registered.find { |mapping| mapping.organization?(organization) }
+          def resolve(subject)
+            registered.find { |mapping| mapping.reads?(subject) }
           end
 
           # Every registered mapping, in registration order
@@ -44,6 +51,10 @@ module Metanorma
 
       Mappings.register(Mappings::Iso)
       Mappings.register(Mappings::Iho)
+      Mappings.register(Mappings::Itu)
+      Mappings.register(Mappings::Ietf)
+      Mappings.register(Mappings::Ieee)
+      Mappings.register(Mappings::Gb)
     end
   end
 end

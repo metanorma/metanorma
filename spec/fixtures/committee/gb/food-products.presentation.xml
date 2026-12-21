@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The GB committee contributor shape: role type technical-committee and
+     the committee's own name as the organization name ("Food products");
+     the body itself the document states as GB on its author contributor. -->
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" version="1.4.11" schema-version="v2.3.0" flavor="gb">
+<bibdata type="standard">
+<title language="en" type="main">Cereals and pulses</title>
+<docidentifier type="GB" primary="true">GB/T 17301-2016</docidentifier>
+<date type="published"><on>2016-01-02</on></date>
+<contributor><role type="author"/><organization><name>GB</name></organization></contributor>
+<contributor><role type="technical-committee"/><organization><name>Food products</name></organization></contributor>
+</bibdata>
+</metanorma>
