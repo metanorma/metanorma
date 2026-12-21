@@ -40,9 +40,13 @@ module Metanorma
         target.include? "*"
       end
     end
-  end
-end
 
-Asciidoctor::Extensions.register do
-  include_processor ::Metanorma::AsciidoctorExtensions::GlobIncludeProcessor
+    # Registered from the module body rather than at top level: the
+    # registration block's self is then this module (shareable), so the
+    # Proc can be sealed for sharing across Ractors by
+    # Metanorma::Compile::RactorSeal.
+    ::Asciidoctor::Extensions.register do
+      include_processor ::Metanorma::AsciidoctorExtensions::GlobIncludeProcessor
+    end
+  end
 end

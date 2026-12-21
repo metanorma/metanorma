@@ -36,6 +36,7 @@ require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
 require_relative "phase_timer"
+require_relative "ractor_seal"
 
 module Metanorma
   class Compile
