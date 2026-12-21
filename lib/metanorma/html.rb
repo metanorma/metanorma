@@ -6,9 +6,11 @@ module Metanorma
     # metanorma-core loads: metanorma-core self-registers metanorma-taste,
     # which requires this file back — when this file is the load entry, a
     # mid-load re-require would otherwise hand the taste gem a
-    # Metanorma::Html that does not exist yet.
+    # Metanorma::Html that does not exist yet. The same re-require
+    # registers the taste themes, so Theme must be loadable first: keep
+    # the autoloads above the metanorma-core require.
     require "liquid"
-    require_relative "../metanorma-core"
+    require "lutaml/model"
 
     unless defined?(TEMPLATES_ROOT)
       TEMPLATES_ROOT = File.join(__dir__, "html", "templates")
@@ -35,6 +37,8 @@ module Metanorma
     autoload :Drops, "metanorma/html/drops"
     autoload :StandardRenderer, "metanorma/html/standard_renderer"
     autoload :SourceHighlighter, "metanorma/html/source_highlighter"
+
+    require_relative "../metanorma-core"
 
     # This module is a pure format adapter over the central flavor
     # registry (Metanorma.flavors). It contributes the HTML renderers
