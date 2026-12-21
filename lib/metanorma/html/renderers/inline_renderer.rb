@@ -153,17 +153,20 @@ module Metanorma
           elsif node.is_a?(Lutaml::Model::Serializable)
             parts = []
             node.each_mixed_content do |child|
-              parts << case child
-                       when String
-                         escape_html(child)
-                       else
-                         shadowed_stem?(node, child) ? "" : render_inline_element(child) || ""
-                       end
+              if child.is_a?(String)
+                parts << escape_html(child) unless layout_whitespace?(node, child)
+              else
+                parts << (shadowed_stem?(node, child) ? "" : render_inline_element(child) || "")
+              end
             end
             parts.join
           else
             render_inline_collections(node)
           end
+        end
+
+        def layout_whitespace?(node, text)
+          ElementOrderTraversal.layout_whitespace?(node, text)
         end
 
         # A presentation <fmt-stem> restates the semantic <stem> its <semx>
@@ -185,7 +188,7 @@ module Metanorma
           walked = walk_ordered(node) do |type, obj|
             case type
             when :text
-              parts << escape_html(obj)
+              parts << escape_html(obj) unless layout_whitespace?(node, obj)
             when :tab
               parts << "  "
             when :element
@@ -194,12 +197,11 @@ module Metanorma
           end
           unless walked
             node.each_mixed_content do |child|
-              parts << case child
-                       when String
-                         escape_html(child)
-                       else
-                         shadowed_stem?(node, child) ? "" : render_inline_element(child) || ""
-                       end
+              if child.is_a?(String)
+                parts << escape_html(child) unless layout_whitespace?(node, child)
+              else
+                parts << (shadowed_stem?(node, child) ? "" : render_inline_element(child) || "")
+              end
             end
           end
           parts.join
