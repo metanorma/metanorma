@@ -1231,12 +1231,11 @@ module Metanorma
 
       def render_term_example(example)
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
-        label = fmt_name_text(example) ||
-          extract_block_label(example, "EXAMPLE")
+        label_html = block_label_html(example, "EXAMPLE")
         lead, rest = term_example_children(example)
         parts = []
         parts << render_liquid("_term_example.html.liquid", {
-                                 "label" => escape_html(label),
+                                 "label" => label_html,
                                  "content" => lead.map { |para| render_mixed_inline(para) || "" }.join,
                                })
         rest.each { |node| parts << (render(node) || "") }
