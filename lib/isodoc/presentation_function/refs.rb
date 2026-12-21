@@ -86,11 +86,19 @@ module IsoDoc
     def bibitem_notes(bib)
       f = bib.at(ns("./formattedref")) or return
       bibnote_extract(bib, "display").each do |n|
-        f << <<~XML
-          <note type='display'>#{to_xml(semx_fmt_dup(n))}</note>
-        XML
+        f << bibitem_display_note(n)
         transfer_id(n, f.elements.last)
       end
+    end
+
+    def bibitem_display_note(note)
+      body = to_xml(semx_fmt_dup(note))
+      extra = note["type"].to_s.split(",").map(&:strip) - ["display"]
+      extra.reject!(&:empty?)
+      return "<note type='display'>#{body}</note>" if extra.empty?
+
+      type = extra.first.gsub("&", "&amp;").gsub("'", "&apos;")
+      "<admonition type='#{type}'>#{body}</admonition>"
     end
 
     def bibliography_bibitem_number_skip(bibitem)
