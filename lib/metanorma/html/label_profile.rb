@@ -28,13 +28,17 @@ module Metanorma
       # plateau is out: it restarts table and figure numbers in each
       # chapter ("Table 4-1"), which its profile does not, so kaleidl
       # printed "Table 4-3" for the first table of chapter 4.
+      # Measured 2026-12-18 the same way, with no differences: iec itu un
+      # cc (one sample) ribose cie jcgm. A flavor without an installed
+      # profile keeps isodoc's numbers.
       KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc jis oiml
-                           pdfa swf bsh].freeze
+                           pdfa swf bsh iec itu un cc ribose cie jcgm].freeze
 
       # Flavors whose isodoc numbers only <figure> as figures: OGC narrows
-      # isodoc's FIGURE_NO_CLASS (isodoc/ogc/xref.rb), so its source code
-      # blocks take no figure number.
-      FIGURE_ONLY_FLAVORS = %w[ogc].freeze
+      # isodoc's FIGURE_NO_CLASS (isodoc/ogc/xref.rb), and so does CIE
+      # (isodoc/cie/xref.rb), so their source code blocks take no figure
+      # number.
+      FIGURE_ONLY_FLAVORS = %w[ogc cie].freeze
 
       # Flavors that leave a figure inside a table, note or example
       # unnumbered (isodoc labelled_ancestor in plateau's xref.rb).
@@ -43,7 +47,7 @@ module Metanorma
       # Flavors whose isodoc gives a units note no number: ISO and those
       # built on it (metanorma-iso's iso/xref.rb). Others number it.
       UNNUMBERED_UNITS_NOTE_FLAVORS = %w[iso gb jis dsa elf enosema icc
-                                         oiml].freeze
+                                         oiml iec cie jcgm].freeze
 
       module_function
 
