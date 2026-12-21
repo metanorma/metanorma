@@ -429,6 +429,7 @@ RSpec.describe Metanorma::Standoc do
     # Plant stale content at the global cache location.
     File.write(relaton_bib_file, "XXX")
 
+    mock_isobib_get_123
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
