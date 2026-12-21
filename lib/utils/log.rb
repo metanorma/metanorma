@@ -1,4 +1,3 @@
-require "htmlentities"
 require_relative "log_html"
 require_relative "../metanorma/diagnostic"
 
@@ -22,8 +21,6 @@ module Metanorma
         @log = {}
         @suppressed_messages = []
         @suppression = nil
-        @c = HTMLEntities.new
-        @mapid = {}
         @suppress_log = { severity: 4, category: [], error_ids: [],
                           error_regexes: [], locations: [] }
         @msg = messages.each_value do |v|
@@ -40,14 +37,6 @@ module Metanorma
       # are in the target document
       def add_error_ranges(xml)
         @anchor_ranges = AnchorRanges.new(xml)
-      end
-
-      def save_to(filename, dir = nil)
-        dir ||= File.dirname(filename)
-        new_fn = filename.sub(/\.err\.html$/, ".html")
-        b = File.join(dir, File.basename(new_fn, ".*"))
-        @filename = "#{b}.err.html"
-        @htmlfilename = "#{b}.html"
       end
 
       def add_prep(id)

@@ -839,7 +839,7 @@ RSpec.describe Metanorma::Standoc do
 
     it "writes validation diagnostics to the temporary output directory" do
       Asciidoctor.convert(input, *OPTIONS)
-      expect(File).to exist(File.join(validation_output_dir, "test.err.html"))
+      expect(File).to exist(File.join(validation_output_dir, "test.diagnostics.json"))
     end
 
     it "validates a floating title between paragraphs against the schema" do

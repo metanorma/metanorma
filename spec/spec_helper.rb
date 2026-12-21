@@ -364,24 +364,37 @@ def escape_zs_chars(str)
   end
 end
 
+# The diagnostics of a <basename>.diagnostics.json report as plain text,
+# one diagnostic per block: "<rule_id> <message>", then its context. A
+# diagnostic with a message_ref (the schema channel's rng:* findings,
+# under STANDOC_7) reads "<rule_id> (<message_ref>) <message>". The
+# message is the log message as raised (backticks, quotes and angle
+# brackets unescaped). "" when the report does not exist.
+def diagnostics_text(file = "test.diagnostics.json")
+  File.exist?(file) or return ""
+  JSON.parse(File.read(file, encoding: "utf-8"))["diagnostics"].map do |d|
+    ref = d["message_ref"].to_s.empty? ? "" : "(#{d['message_ref']}) "
+    ["#{d['rule_id']} #{ref}#{d['message']}", d["context"]].compact.join("\n")
+  end.join("\n")
+end
+
 # Helper module for in-memory error capture in validation tests
 module ValidationTestHelpers
   # Convert document and return errors without excessive file I/O
   def convert_and_capture_errors(input, options = OPTIONS)
-    error_file = "test.err.html"
+    error_file = "test.diagnostics.json"
     FileUtils.rm_rf(error_file)
 
     # Perform conversion
     Asciidoctor.convert(input, *options)
 
-    # Read and return errors if file exists
-    File.exist?(error_file) ? File.read(error_file) : ""
+    diagnostics_text(error_file)
   end
 
   # Convert document expecting SystemExit/abort and capture state
   # Returns hash with :errors and :xml_exists keys
   def convert_and_expect_abort(input, options = OPTIONS)
-    error_file = "test.err.html"
+    error_file = "test.diagnostics.json"
     xml_file = "test.xml"
     FileUtils.rm_rf([error_file, xml_file])
 
@@ -394,7 +407,7 @@ module ValidationTestHelpers
     end
 
     {
-      errors: File.exist?(error_file) ? File.read(error_file) : "",
+      errors: diagnostics_text(error_file),
       xml_exists: File.exist?(xml_file),
     }
   end

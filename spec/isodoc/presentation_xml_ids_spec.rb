@@ -289,8 +289,8 @@ RSpec.describe IsoDoc do
     INPUT
     expect(File.exist?("test.presentation.xml")).to be true
     expect(log.abort_messages).to be_empty
-    log.write("test.err.html")
-    html = File.read("test.err.html")
+    log.write_diagnostics("test")
+    html = diagnostics_text
     expect(html).not_to include "is not defined in the document"
 
     log = Metanorma::Utils::Log.new
@@ -314,8 +314,8 @@ RSpec.describe IsoDoc do
     INPUT
     expect(File.exist?("test.presentation.xml")).to be true
     expect(log.abort_messages).to be_empty
-    log.write("test.err.html")
-    html = File.read("test.err.html")
+    log.write_diagnostics("test")
+    html = diagnostics_text
     expect(html).to include "Anchor B pointed to by fmt-title is not defined in the document"
   end
 

@@ -2,14 +2,20 @@ require "spec_helper"
 require "fileutils"
 
 RSpec.describe Metanorma::Standoc, type: :validation do
-  it "generates error file" do
-    FileUtils.rm_f "spec/assets/xref_error.err.html"
+  # A STANDOC_7 entry in diagnostics_text: raised as STANDOC_7, or an
+  # rng:* schema finding whose message_ref is STANDOC_7.
+  let(:standoc7_entry) { /^(?:STANDOC_7|\S+ \(STANDOC_7\)) / }
+
+  it "generates the diagnostics report, and no error file" do
+    FileUtils.rm_f %w(spec/assets/xref_error.err.html
+                      spec/assets/xref_error.diagnostics.json)
     Asciidoctor.convert_file "spec/assets/xref_error.adoc",
                              { attributes: { "backend" => "standoc" }, safe: 0,
                                header_footer: true,
                                requires: ["metanorma-standoc"],
                                failure_level: 4, mkdirs: true, to_file: nil }
-    expect(File.exist?("spec/assets/xref_error.err.html")).to be true
+    expect(File.exist?("spec/assets/xref_error.diagnostics.json")).to be true
+    expect(File.exist?("spec/assets/xref_error.err.html")).to be false
   end
 
   it "aborts on a missing include file" do
@@ -24,7 +30,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     result = convert_and_expect_abort(input, [OPTIONS[0].merge(safe: :unsafe)])
     expect(result[:errors])
-      .to include("Unresolved directive in &lt;​stdin&gt; - include::​spec/​subdir/a4.​adoc[]")
+      .to include("Unresolved directive in &lt;stdin&gt; - include::spec/subdir/a4.adoc[]")
   end
 
   it "does not raise on an unresolved include with a non-standoc converter" do
@@ -58,12 +64,12 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(result[:errors]).to include("--base-dir")
   ensure
     FileUtils.rm_f(outside)
-    FileUtils.rm_f(%w[test.adoc test.err.html test.xml])
+    FileUtils.rm_f(%w[test.adoc test.diagnostics.json test.xml])
   end
 
   it "aborts on a missing boilerplate file" do
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       = Document title
       Author
@@ -79,8 +85,8 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       end.to raise_error(SystemExit)
     rescue SystemExit, RuntimeError
     end
-    expect(File.read("test.err.html"))
-      .to include("Specified boilerplate file does not exist: ./spec/​subdir/a4.​adoc")
+    expect(diagnostics_text)
+      .to include("Specified boilerplate file does not exist: ./spec/subdir/a4.adoc")
 
     input = <<~INPUT
       = Document title
@@ -101,7 +107,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "aborts on embedding a headerless document" do
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       = Document title
       Author
@@ -131,7 +137,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     result = convert_and_expect_abort(input)
     expect(result[:errors])
-      .to include(%(Attachment hien/​spec_helper.​rb does not exist))
+      .to include(%(Attachment hien/spec_helper.rb does not exist))
   end
 
   it "aborts on an index cross-reference with too few terms" do
@@ -147,7 +153,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     result = convert_and_expect_abort(input)
     expect(result[:errors])
-      .to include("invalid index \"see\" cross-reference: wrong number of attributes in <code>index:​see[term]</code>")
+      .to include("invalid index \"see\" cross-reference: wrong number of attributes in `index:see[term]`")
     expect(result[:xml_exists]).to be false
   end
 
@@ -164,13 +170,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     result = convert_and_expect_abort(input)
     expect(result[:errors])
-      .to include("invalid index \"see\" cross-reference: wrong number of attributes in <code>index:​see[term,a,​b,c,d,e]</code>")
+      .to include("invalid index \"see\" cross-reference: wrong number of attributes in `index:see[term,a,b,c,d,e]`")
     expect(result[:xml_exists]).to be false
   end
 
   it "aborts on passing through invalid Metanorma XML with no format specification" do
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
 
     # Test case 1: Invalid formula with fred element
     input = <<~INPUT
@@ -282,7 +288,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "aborts on embedding a missing document" do
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       = Document title
       Author
@@ -355,7 +361,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     INPUT
     result = convert_and_expect_abort(input)
-    expect(result[:errors]).to include("Malformed URI: http://​a@x@x@")
+    expect(result[:errors]).to include("Malformed URI: http://a@x@x@")
     expect(result[:xml_exists]).to be false
 
     # Valid internationalized domain should not abort
@@ -376,7 +382,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     mock_plurimath_error(2)
 
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       input = <<~INPUT
         = Document title
@@ -399,13 +405,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       end.to raise_error(SystemExit)
     rescue SystemExit, RuntimeError
     end
-    #     expect(File.read("test.err.html"))
+    #     expect(diagnostics_text)
     #       .to include("Invalid MathML")
-    #     expect(File.read("test.err.html"))
+    #     expect(diagnostics_text)
     #       .to include("<mew>1<mn>3</mn>2</mn>")
-    #     expect(File.read("test.err.html"))
+    #     expect(diagnostics_text)
     #       .to include("Asciimath original: sum x")
-    #     expect(File.read("test.err.html"))
+    #     expect(diagnostics_text)
     #       .to include("<mo>∑</mo>")
     expect(File.exist?("test.xml")).to be false
   end
@@ -478,7 +484,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   #   it "warns about malformed LaTeX" do
-  #   FileUtils.rm_f "test.err.html"
+  #   FileUtils.rm_f "test.diagnostics.json"
   #   Asciidoctor.convert(<<~"INPUT", *OPTIONS)
   #   #{VALIDATING_BLANK_HDR}
   #
@@ -490,11 +496,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   #
   #   Subclause
   #   INPUT
-  #   expect(File.read("test.err.html")).to include("latexmlmath failed to process equation")
+  #   expect(diagnostics_text).to include("latexmlmath failed to process equation")
   #   end
 
   #   it "warns about reparsing LaTeX" do
-  #     FileUtils.rm_f "test.err.html"
+  #     FileUtils.rm_f "test.diagnostics.json"
   #     expect { Asciidoctor.convert(<<~"INPUT", *OPTIONS) }.to output(/Retrying/).to_stderr
   #   #{VALIDATING_BLANK_HDR}
   #
@@ -778,7 +784,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     it "provides context for log" do
       FileUtils.rm_f "test.xml"
-      FileUtils.rm_f "test.err.html"
+      FileUtils.rm_f "test.diagnostics.json"
       begin
         input1 = <<~INPUT
           = Document title
@@ -798,23 +804,23 @@ RSpec.describe Metanorma::Standoc, type: :validation do
         end.to raise_error(SystemExit)
       rescue SystemExit, RuntimeError
       end
-      f = File.read("test.err.html")
+      f = diagnostics_text
       expect(f)
         .to include("ID abc has already been used at line")
       expect(f)
-        .to include(%(anchor=&quot;abc&quot;))
+        .to include(%(anchor="abc"))
     end
 
     it "logs Relaton and Metanorma errors onto Metanorma log" do
       errors = convert_and_capture_errors(input)
-      expect(errors).to include("<code>ISO 0a</code>")
+      expect(errors).to include("`ISO 0a`")
       # relaton >= db9840bdf parses identifiers with a different engine;
       # malformed ISO 0a surfaces as a parser expectation listing the
       # identifier kinds, not the old RELATON_3 code line
       expect(errors).to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).to include("<td>STANDOC_7</td>")
+      expect(errors).to match(standoc7_entry)
       expect(errors).to include("value of attribute \"align\" is invalid")
     end
 
@@ -829,11 +835,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       # listing that accompanied it. Standoc's own severities are
       # unchanged. (Was: kept visible, per the db9840bdf
       # classification this example has tracked through two drifts.)
-      expect(errors).not_to include("<code>ISO 0a</code>")
+      expect(errors).not_to include("`ISO 0a`")
       expect(errors).not_to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).not_to include("<td>STANDOC_7</td>")
+      expect(errors).not_to match(standoc7_entry)
       expect(errors).not_to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -841,11 +847,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
                   ":log-filter-category: Relaton, Anchors \n " \
                   ":no-isobib-cache:"),
       )
-      expect(errors).not_to include("<code>ISO 0a</code>")
+      expect(errors).not_to include("`ISO 0a`")
       expect(errors).not_to include("expected one of")
       expect(errors).not_to include("STANDOC_38")
       expect(errors).not_to include("Crossreference target X is undefined")
-      expect(errors).to include("<td>STANDOC_7</td>")
+      expect(errors).to match(standoc7_entry)
       expect(errors).to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -853,11 +859,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
                   ":log-filter-category: Metanorma XML Syntax \n" \
                   ":no-isobib-cache:"),
       )
-      expect(errors).to include("<code>ISO 0a</code>")
+      expect(errors).to include("`ISO 0a`")
       expect(errors).to include("expected one of")
       expect(errors).to include("STANDOC_38")
       expect(errors).to include("Crossreference target X is undefined")
-      expect(errors).not_to include("<td>STANDOC_7</td>")
+      expect(errors).not_to match(standoc7_entry)
       expect(errors).not_to include("value of attribute \"align\" is invalid")
 
       errors = convert_and_capture_errors(
@@ -867,10 +873,10 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       )
       # RELATON_3 no longer exists as a filterable id on relaton >=
       # db9840bdf, so the malformed-identifier line survives the filter
-      expect(errors).to include("<code>ISO 0a</code>")
+      expect(errors).to include("`ISO 0a`")
       expect(errors).not_to include("STANDOC_38")
       expect(errors).not_to include("Crossreference target X is undefined")
-      expect(errors).to include("<td>STANDOC_7</td>")
+      expect(errors).to match(standoc7_entry)
       expect(errors).to include("value of attribute \"align\" is invalid")
     end
 
@@ -884,7 +890,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include("Crossreference target X is undefined")
       expect(errors).not_to include("value of attribute \"align\" is invalid")
       # other messages under the same codes survive the text filter
-      expect(errors).to include("<td>STANDOC_7</td>")
+      expect(errors).to match(standoc7_entry)
     end
 
     it "filters errors by location in Metanorma log" do
@@ -975,7 +981,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns and aborts if concept attributes are malformed" do
     FileUtils.rm_f  "test.xml"
-    FileUtils.rm_f  "test.err.html"
+    FileUtils.rm_f  "test.diagnostics.json"
     begin
       input = <<~INPUT
         = Document title
@@ -993,8 +999,8 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       end.to raise_error (RuntimeError)
     rescue SystemExit, RuntimeError
     end
-    expect(File.read("test.err.html"))
-      .to include ('processing {{&lt;​&lt;def&gt;​&gt;,term,​option=​"noital"}}: error processing ,term,​option=​"noital" as CSV')
+    expect(diagnostics_text)
+      .to include ('processing {{&lt;&lt;def&gt;&gt;,term,option="noital"}}: error processing ,term,option="noital" as CSV')
     expect(File.exist?("test.xml")).to be false
   end
 
@@ -1027,7 +1033,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     result = convert_and_expect_abort(input)
     expect(result[:errors])
-      .to include(%(Term reference to <code>Terms-and-Definitions</code> missing: "Terms-and-Definitions" is not defined in document))
+      .to include(%(Term reference to `Terms-and-Definitions` missing: "Terms-and-Definitions" is not defined in document))
     expect(result[:errors])
       .to include ("Concept term1 is pointing to jkl, which is not a term or symbol. Did you mean to point to a subterm?")
     expect(result[:errors])
@@ -1223,7 +1229,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       Subclause
     INPUT
 
-    expect(File.read("test/test.err.html"))
+    expect(File.read("test/test.diagnostics.json"))
       .to include("Hanging paragraph in clause")
   end
 
@@ -1419,7 +1425,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     INPUT
     expect(errors)
-      .to include("Error: Term reference to <code>xyz</code> missing:")
+      .to include("Error: Term reference to `xyz` missing:")
     expect(errors)
       .not_to include("Did you mean to point to a subterm?")
 
@@ -1437,7 +1443,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     INPUT
     expect(errors)
-      .to include("Error: Term reference to <code>xyz</code> missing:")
+      .to include("Error: Term reference to `xyz` missing:")
     expect(errors)
       .to include("Did you mean to point to a subterm?")
 
@@ -1454,7 +1460,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     INPUT
     expect(errors)
-      .to include("Symbol reference in <code>symbol​[xyz]</code> missing:")
+      .to include("Symbol reference in `symbol[xyz]` missing:")
 
     errors = convert_and_capture_errors(<<~"INPUT")
       #{VALIDATING_BLANK_HDR}
@@ -1476,9 +1482,9 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     INPUT
     expect(errors)
-      .not_to include("Error: Term reference to <code>xyz</code> missing:")
+      .not_to include("Error: Term reference to `xyz` missing:")
     expect(errors)
-      .not_to include("Symbol reference in <code>symbol[xyz]</code> missing:")
+      .not_to include("Symbol reference in `symbol[xyz]` missing:")
   end
 
   it "warns if corrupt PNG" do
@@ -1932,7 +1938,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns if image is too big for Data URI encoding" do
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       input = <<~INPUT
         = Document title
@@ -1949,11 +1955,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       end.to raise_error(SystemExit)
     rescue SystemExit
     end
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .to include("Image too large for Data URI encoding")
 
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       input = <<~INPUT
         = Document title
@@ -1973,7 +1979,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     end
 
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       input = <<~INPUT
         = Document title
@@ -1993,7 +1999,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     end
 
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       input = <<~INPUT
         = Document title
@@ -2011,7 +2017,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       end.to raise_error(SystemExit)
     rescue SystemExit
     end
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .to include("Image too large for Data URI encoding")
   end
 
@@ -2267,7 +2273,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   it "logs a fatal error on empty index term" do
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       #{VALIDATING_BLANK_HDR}
 
@@ -2281,13 +2287,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       end.to raise_error(SystemExit)
     rescue SystemExit, RuntimeError
     end
-    f = File.read("test.err.html")
+    f = diagnostics_text
     expect(f).to include("STANDOC_64")
     expect(f).to include("Empty index term")
   end
 
   it "does not trigger empty-index error when (( )) is escaped" do
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       #{VALIDATING_BLANK_HDR}
 
@@ -2301,7 +2307,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   it "does not trigger empty-index error on index terms wrapped in formatting" do
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       #{VALIDATING_BLANK_HDR}
 
@@ -2312,12 +2318,12 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     out = Asciidoctor.convert(input, *OPTIONS)
     expect(out).to include("<index")
-    f = File.exist?("test.err.html") ? File.read("test.err.html") : ""
+    f = File.exist?("test.diagnostics.json") ? diagnostics_text : ""
     expect(f).not_to include("Empty index term")
   end
 
   it "validates MathML in <stem> against the embedded MathML grammar (basicdoc-models#35)" do
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     input = <<~INPUT
       = Document title
       Author
@@ -2328,7 +2334,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     xml = Asciidoctor.convert(input, *OPTIONS)
     expect(xml).to include("<math")
-    err = File.exist?("test.err.html") ? File.read("test.err.html") : ""
+    err = File.exist?("test.diagnostics.json") ? diagnostics_text : ""
     # Regression guard for basicdoc-models#35: the embedded W3C MathML grammar
     # must not reintroduce jing's namespace-blind "conflicting ID-types" schema
     # error (suppressed via id_check: false in the Schema validator).

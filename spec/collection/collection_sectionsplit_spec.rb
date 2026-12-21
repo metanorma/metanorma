@@ -460,13 +460,19 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/rice-en.final_4.xml")).to be true
     expect(File.exist?("#{OUTPATH}/rice-en.final_5.xml")).to be true
 
-    # Error HTML files stay in root
-    expect(File.exist?("#{OUTPATH}/rice-en.final_0.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_1.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_2.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_3.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_4.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_5.err.html")).to be true
+    # Diagnostics reports stay in root; no err.html is written
+    expect(File.exist?("#{OUTPATH}/rice-en.final_0.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_0.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_1.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_1.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_2.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_2.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_3.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_3.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_4.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_4.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_5.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_5.err.html")).to be false
 
     # Test dummy (document 1, no sectionsplit) - generates regular files, not split
     expect(File.exist?("#{OUTPATH}/dummy.html")).to be true

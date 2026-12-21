@@ -3,6 +3,76 @@ require "fileutils"
 require_relative "support/helpers"
 
 RSpec.describe Metanorma::Utils do
+  # The diagnostics in the log's <basename>.diagnostics.json report, as
+  # [rule_id, severity, message, context, node_anchor, node_id, line].
+  def reported(log)
+    Dir.mktmpdir do |dir|
+      path = log.write_diagnostics(File.join(dir, "log"))
+      JSON.parse(File.read(path, encoding: "utf-8"))["diagnostics"].map do |d|
+        [d["rule_id"], d["severity"], d["message"], d["context"],
+         d["node_anchor"], d["node_id"], d.dig("source_span", "line")]
+      end
+    end
+  end
+
+  describe "log report" do
+    let(:dir) { Dir.mktmpdir("log-report") }
+    let(:basename) { File.join(dir, "doc") }
+    let(:log) do
+      Metanorma::Utils::Log.new(
+        A: { error: "Message 1", severity: 1, category: "Category 1" },
+      ).tap { |l| l.add("A", nil, display: false) }
+    end
+
+    after { FileUtils.rm_rf(dir) }
+
+    it "has no err.html writer" do
+      %i(write save_to log_hdr write_key write_entry mapid).each do |m|
+        expect(log).not_to respond_to(m)
+      end
+    end
+
+    it "keeps the console message table" do
+      expect(log.display_messages)
+        .to eq "Category 1:\n\tA           : Message 1"
+    end
+
+    it "returns the path of <basename>.diagnostics.json" do
+      expect(log.write_diagnostics(basename))
+        .to eq File.join(dir, "doc.diagnostics.json")
+    end
+
+    it "writes the diagnostics into the report" do
+      log.write_diagnostics(basename)
+      expect(JSON.parse(File.read("#{basename}.diagnostics.json")))
+        .to include("document" => "doc",
+                    "diagnostics" => [a_hash_including("rule_id" => "A",
+                                                       "policy" => "error")])
+    end
+
+    it "writes the report in the basename's directory" do
+      FileUtils.mkdir_p(File.join(dir, "spec"))
+      log.write_diagnostics(File.join(dir, "spec", "log1"))
+      expect(File).to exist(File.join(dir, "spec", "log1.diagnostics.json"))
+    end
+
+    it "writes no err.html" do
+      log.write_diagnostics(basename)
+      expect(Dir.children(dir)).to eq ["doc.diagnostics.json"]
+    end
+
+    it "prints the diagnostics to stderr" do
+      expect { log.write_diagnostics(basename) }
+        .to output("validation:\n  [error] A - Message 1\n" \
+                   "1 error, 0 warnings\n").to_stderr
+    end
+
+    it "prints nothing when there are no diagnostics" do
+      expect { Metanorma::Utils::Log.new.write_diagnostics(basename) }
+        .not_to output.to_stderr
+    end
+  end
+
   # not testing Asciidoctor log extraction here
   it "generates log" do
     class WithId
@@ -74,7 +144,6 @@ RSpec.describe Metanorma::Utils do
       <c id="abc" anchor="Löwe"/>
       </a></xml>
     INPUT
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(messages)
     log.add("FLAVOR_3", nil)
     log.add("BMX_44", "node")
@@ -89,26 +158,23 @@ RSpec.describe Metanorma::Utils do
     log.add("FLAVOR_48", li2)
     log.add("FLAVOR_47", li3)
     log.add("FLAVOR_46", li4)
-    log.mapid("xyz", "abc")
-    log.mapid("abc", "ghi")
-    log.write("log.txt")
     expect(log.abort_messages).to eq ["Message 1", "Message 4"]
     expect(log.messages).to eq [
       { error_id: "FLAVOR_3", location: "", severity: 0, error: "Message 1",
         context: "", line: "000000", anchor: nil, id: nil },
       { error_id: "BMX_44", location: "node", severity: 1,
         error: "Message 2", context: nil, line: "000000", anchor: nil, id: nil },
-      { error_id: "FLAVOR_5", location: "xyz", severity: 2,
+      { error_id: "FLAVOR_5", location: "ID xyz", severity: 2,
         error: "Message 3", context: "<b id=\"xyz\">\nc\n</b>", line: "000003", anchor: nil, id: "xyz" },
       { error_id: "FLAVOR_10", location: "", severity: 0, error: "Message 4",
         context: "<a>\n\n<c id=\"abc\" anchor=\"L&#xF6;we\"/>\n</a>", line: "000002", anchor: nil, id: nil },
       { error_id: "FLAVOR_1", location: "", severity: 1, error: "Message 5",
         context: "Context", line: "000002", anchor: nil, id: nil },
-      { error_id: "BMX_4", location: "Löwe", severity: 1, error: "Message 6",
+      { error_id: "BMX_4", location: "ID Löwe", severity: 1, error: "Message 6",
         context: "<c id=\"abc\" anchor=\"L&#xF6;we\"/>", line: "000006", anchor: "Löwe", id: "abc" },
       { error_id: "BMX_3", location: "", severity: 2, error: "Message 6.1",
         context: "ID: ", line: "000000", anchor: nil, id: nil },
-      { error_id: "FLAVOR_2", location: "B", severity: 2,
+      { error_id: "FLAVOR_2", location: "ID B", severity: 2,
         error: "Message 6.2", context: "ID: B", line: "000000", anchor: nil, id: nil },
       { error_id: "FLAVOR_50", location: "", severity: 2,
         error: "Message 6.3", context: "ID: ", line: "000000", anchor: nil, id: nil },
@@ -144,92 +210,24 @@ RSpec.describe Metanorma::Utils do
       \tFLAVOR_49   : XML Line 1212:40, Message 7.1
     OUTPUT
     expect(log.display_messages).to be_xml_equivalent_to output.strip
-    expect(File.exist?("log.err.html")).to be true
-    expect(File.exist?("log.txt")).to be false
-    file = File.read("log.err.html", encoding: "utf-8")
-    # {File.join('.', 'log.html')}
-    html_output = <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head><body><h1>./log.err.html errors</h1>
-      <ul><li><p><b><a href="#Category_1">Category 1</a></b>: Severity 0: <b>1</b> error; Severity 1: <b>1</b> error</p></li>
-      <li><p><b><a href="#Category_2">Category 2</a></b>: Severity 0: <b>1</b> error; Severity 1: <b>2</b> errors; Severity 2: <b>1</b> error</p></li>
-
-      <li><p><b><a href="#Category_3">Category 3</a></b>: Severity 2: <b>3</b> errors</p></li>
-
-      <li><p><b><a href="#Category_4">Category 4</a></b>: Severity 2: <b>4</b> errors</p></li>
-      </ul>
-      <h2 id="Category_1">Category 1</h2>
-      <table border="1">
-      <thead><th width="5%">Line</th><th width="20%">ID</th><th width="10%">Error</th>
-      <th width="20%">Message</th><th width="40%">Context</th><th width="5%">Severity</th></thead>
-      <tbody>
-      <tr class="severity0">
-      <td></td><th><code>--</code></th><td>FLAVOR_3</td>
-      <td>Message 1</td><td><pre></pre></td><td>0</td></tr>
-      <tr class="severity1">
-      <td></td><th><code>node</code></th><td>BMX_44</td>
-      <td>Message 2</td><td><pre></pre></td><td>1</td></tr>
-      </tbody></table>
-      <h2 id="Category_2">Category 2</h2>
-      <table border="1">
-      <thead><th width="5%">Line</th><th width="20%">ID</th><th width="10%">Error</th>
-      <th width="20%">Message</th><th width="40%">Context</th><th width="5%">Severity</th></thead>
-      <tbody>
-      <tr class="severity0">
-      <td>000002</td><th><code>--</code></th><td>FLAVOR_10</td>
-      <td>Message 4</td><td><pre>&lt;a&gt;
-
-      &lt;c id=&quot;abc&quot; anchor=&quot;L&amp;#xF6;we&quot;/&gt;
-      &lt;/a&gt;</pre></td><td>0</td></tr>
-      <tr class="severity1">
-      <td>000002</td><th><code>--</code></th><td>FLAVOR_1</td>
-      <td>Message 5</td><td><pre>Context</pre></td><td>1</td></tr>
-      <tr class="severity2">
-      <td>000003</td><th><code><a href='#{File.join('.', 'log.html')}#ghi'>ghi</a></code></th><td>FLAVOR_5</td>
-      <td>Message 3</td><td><pre>&lt;b id=&quot;xyz&quot;&gt;
-      c
-      &lt;/b&gt;</pre></td><td>2</td></tr>
-      <tr class="severity1">
-      <td>000006</td><th><code><a href='#{File.join('.', 'log.html')}#Löwe'>Löwe</a></code></th><td>BMX_4</td>
-      <td>Message 6</td><td><pre>&lt;c id=&quot;abc&quot; anchor=&quot;L&amp;#xF6;we&quot;/&gt;</pre></td><td>1</td></tr>
-      </tbody></table>
-      <h2 id="Category_3">Category 3</h2>
-      <table border="1">
-      <thead><th width="5%">Line</th><th width="20%">ID</th><th width="10%">Error</th>
-      <th width="20%">Message</th><th width="40%">Context</th><th width="5%">Severity</th></thead>
-      <tbody>
-      <tr class="severity2">
-      <td></td><th><code>--</code></th><td>BMX_3</td>
-      <td>Message 6.1</td><td><pre>ID: </pre></td><td>2</td></tr>
-      <tr class="severity2">
-      <td></td><th><code>--</code></th><td>FLAVOR_50</td>
-      <td>Message 6.3</td><td><pre>ID: </pre></td><td>2</td></tr>
-      <tr class="severity2">
-      <td></td><th><code><a href='#{File.join('.', 'log.html')}#B'>B</a></code></th><td>FLAVOR_2</td>
-      <td>Message 6.2</td><td><pre>ID: B</pre></td><td>2</td></tr>
-      </tbody></table>
-      <h2 id="Category_4">Category 4</h2>
-      <table border="1">
-      <thead><th width="5%">Line</th><th width="20%">ID</th><th width="10%">Error</th>
-      <th width="20%">Message</th><th width="40%">Context</th><th width="5%">Severity</th></thead>
-      <tbody>
-      <tr class="severity2">
-      <td></td><th><code>??</code></th><td>FLAVOR_48</td>
-      <td>Message 7.2</td><td><pre>Line: </pre></td><td>2</td></tr>
-      <tr class="severity2">
-      <td></td><th><code>??</code></th><td>FLAVOR_46</td>
-      <td>Message 7.4</td><td><pre>Line: </pre></td><td>2</td></tr>
-      <tr class="severity2">
-      <td>000013</td><th><code>XML Line 000013</code></th><td>FLAVOR_47</td>
-      <td>Message 7.3</td><td><pre>Line: 13</pre></td><td>2</td></tr>
-      <tr class="severity2">
-      <td>1212</td><th><code>Asciidoctor Line 000012</code></th><td>FLAVOR_49</td>
-      <td>XML Line 1212:40, Message 7.1</td><td><pre>Line: 12</pre></td><td>2</td></tr>
-      </tbody></table>
-      </body></html>
-    OUTPUT
-    expect(file).to be_html5_equivalent_to html_output.strip
+    expect(reported(log)).to eq [
+      ["FLAVOR_3", 0, "Message 1", "", nil, nil, nil],
+      ["BMX_44", 1, "Message 2", nil, nil, nil, nil],
+      ["FLAVOR_5", 2, "Message 3", "<b id=\"xyz\">\nc\n</b>", nil, "xyz", 3],
+      ["FLAVOR_10", 0, "Message 4",
+       "<a>\n\n<c id=\"abc\" anchor=\"L&#xF6;we\"/>\n</a>", nil, nil, 2],
+      ["FLAVOR_1", 1, "Message 5", "Context", nil, nil, 2],
+      ["BMX_4", 1, "Message 6", "<c id=\"abc\" anchor=\"L&#xF6;we\"/>",
+       "Löwe", "abc", 6],
+      ["BMX_3", 2, "Message 6.1", "ID: ", nil, nil, nil],
+      ["FLAVOR_2", 2, "Message 6.2", "ID: B", "B", nil, nil],
+      ["FLAVOR_50", 2, "Message 6.3", "ID: ", nil, nil, nil],
+      ["FLAVOR_49", 2, "XML Line 1212:40, Message 7.1", "Line: 12",
+       nil, nil, 1212],
+      ["FLAVOR_48", 2, "Message 7.2", "Line: ", nil, nil, nil],
+      ["FLAVOR_47", 2, "Message 7.3", "Line: 13", nil, nil, 13],
+      ["FLAVOR_46", 2, "Message 7.4", "Line: ", nil, nil, nil],
+    ]
   end
 
   it "log non-existent error" do
@@ -265,107 +263,28 @@ RSpec.describe Metanorma::Utils do
     ]
   end
 
-  it "sets log file location" do
-    FileUtils.rm_f("metanorma.err.html")
-    log = Metanorma::Utils::Log.new(
-      "A": { error: "Message 1", severity: 0, category: "Category 1" },
-    )
-    log.add("A", nil)
-    log.write
-    expect(File.exist?("metanorma.err.html")).to be true
-    FileUtils.rm_f("metanorma.err.html")
-
-    FileUtils.rm_f("log.html")
-    log.write("log.html")
-    expect(File.exist?("log.err.html")).to be true
-    FileUtils.rm_f("log.err.html")
-
-    FileUtils.rm_f("spec/log.html")
-    log.write("spec/log.html")
-    expect(File.exist?("spec/log.err.html")).to be true
-    FileUtils.rm_f("spec/log.err.html")
-
-    FileUtils.rm_f("log.err.html")
-    log.save_to("log.html")
-    log.write
-    expect(File.exist?("log.err.html")).to be true
-    FileUtils.rm_f("log.err.html")
-
-    FileUtils.rm_f("spec/log.err.html")
-    log.save_to("log.html", "spec")
-    log.write
-    expect(File.exist?("spec/log.err.html")).to be true
-    FileUtils.rm_f("spec/log.err.html")
-
-    FileUtils.rm_f("spec/log.err.html")
-    FileUtils.rm_f("spec/log1.err.html")
-    log.save_to("log.html", "spec")
-    log.write("spec/log1.err.html")
-    expect(File.exist?("spec/log.err.html")).to be false
-    expect(File.exist?("spec/log1.err.html")).to be true
-    FileUtils.rm_f("spec/log.err.html")
-    FileUtils.rm_f("spec/log1.err.html")
-  end
-
   it "interpolates text in error messages" do
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(
       "A": { error: "A %s B %s", severity: 2, category: "Category 1" },
     )
-    FileUtils.rm_f("log.err.html")
     expect { log.add("A", nil) }
       .to output("Category 1: A  B \n").to_stderr
     expect(log.messages).to eq [
       { error_id: "A", location: "", severity: 2, error: "A  B ", context: "",
         line: "000000", anchor: nil, id: nil },
     ]
-    log.write("log.txt")
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head><body><h1>./log.err.html errors</h1>
-      <ul><li><p><b><a href="#Category_1">Category 1</a></b>: Severity 2: <b>1</b> error</p></li>
-      </ul>
-      <h2 id="Category_1">Category 1</h2>
-      <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-      <tbody>
-      <tr class="severity2">
-      <td></td><th><code>--</code></th><td>A</td>
-      <td>A  B </td><td><pre></pre></td><td>2</td></tr>
-      </tbody></table>
-      </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [["A", 2, "A  B ", "", nil, nil, nil]]
 
     log = Metanorma::Utils::Log.new(
       "A": { error: "A %s B %s", severity: 2, category: "Category 1" },
     )
-    FileUtils.rm_f("log.err.html")
     expect { log.add("A", nil, display: true, params: ["foo", "bar"]) }
       .to output("Category 1: A foo B bar\n").to_stderr
     expect(log.messages).to eq [
       { error_id: "A", location: "", severity: 2, error: "A foo B bar",
         context: "", line: "000000", anchor: nil, id: nil },
     ]
-    log.write("log.txt")
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head><body><h1>./log.err.html errors</h1>
-      <ul><li><p><b><a href="#Category_1">Category 1</a></b>: Severity 2: <b>1</b> error</p></li>
-      </ul>
-      <h2 id="Category_1">Category 1</h2>
-      <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-      <tbody>
-      <tr class="severity2">
-      <td></td><th><code>--</code></th><td>A</td>
-      <td>A foo B bar</td><td><pre></pre></td><td>2</td></tr>
-      </tbody></table>
-      </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [["A", 2, "A foo B bar", "", nil, nil, nil]]
 
     log = Metanorma::Utils::Log.new(
       "A": { error: "A %s B %s", severity: 2, category: "Category 1" },
@@ -375,7 +294,6 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "suppresses errors from screen display" do
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(
       "A": { error: "A", severity: 2, category: "Category 1" },
       "B": { error: "A", severity: 2, category: "Metanorma XML Syntax" },
@@ -389,51 +307,15 @@ RSpec.describe Metanorma::Utils do
       .not_to output("Metanorma XML Syntax: A\n").to_stderr
     expect { log.add("C", nil) }
       .not_to output("Relaton: A\n").to_stderr
-    log.write("log.txt")
-    expect(File.exist?("log.err.html")).to be true
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head>
-      <body><h1>./log.err.html errors</h1>
-       <ul><li><p><b><a href="#Category_1">Category 1</a></b>: Severity 2: <b>2</b> errors</p></li>
-       <li><p><b><a href="#Metanorma_XML_Syntax">Metanorma XML Syntax</a></b>: Severity 2: <b>1</b> error</p></li>
-       <li><p><b><a href="#Relaton">Relaton</a></b>: Severity 2: <b>1</b> error</p></li>
-       </ul>
-       <h2 id="Category_1">Category 1</h2>
-       <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-       <tbody>
-       <tr class="severity2">
-       <td></td><th><code>--</code></th><td>A</td>
-       <td>A</td><td><pre></pre></td><td>2</td></tr>
-       <tr class="severity2">
-       <td></td><th><code>--</code></th><td>A</td>
-       <td>A</td><td><pre></pre></td><td>2</td></tr>
-       </tbody></table>
-       <h2 id="Metanorma_XML_Syntax">Metanorma XML Syntax</h2>
-       <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-      <tbody>
-      <tr class="severity2">
-      <td></td><th><code>--</code></th><td>B</td>
-      <td>A</td><td><pre></pre></td><td>2</td></tr>
-      </tbody></table>
-       <h2 id="Relaton">Relaton</h2>
-       <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-       <tbody>
-       <tr class="severity2">
-       <td></td><th><code>--</code></th><td>C</td>
-       <td>A</td><td><pre></pre></td><td>2</td></tr>
-       </tbody></table>
-       </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [
+      ["A", 2, "A", "", nil, nil, nil],
+      ["A", 2, "A", "", nil, nil, nil],
+      ["B", 2, "A", "", nil, nil, nil],
+      ["C", 2, "A", "", nil, nil, nil],
+    ]
   end
 
   it "suppresses errors from log" do
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(
       "A1": { error: "A", severity: 1, category: "Category 1" },
       "A2": { error: "B", severity: 2, category: "Category 1" },
@@ -469,80 +351,25 @@ RSpec.describe Metanorma::Utils do
       .not_to output("Category 3: C\n").to_stderr
     expect { log.add("A10", nil) }
       .not_to output("Category 3: A\n").to_stderr
-    log.write("log.txt")
-    expect(File.exist?("log.err.html")).to be true
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head>
-      <body><h1>./log.err.html errors</h1>
-       <ul><li><p><b><a href="#Category_3">Category 3</a></b>: Severity 1: <b>1</b> error</p></li>
-       </ul>
-       <h2 id="Category_3">Category 3</h2>
-       <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-       <tbody>
-       <tr class="severity1">
-       <td></td><th><code>--</code></th><td>A7</td>
-       <td>A</td><td><pre></pre></td><td>1</td></tr>
-       </tbody></table>
-       </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [["A7", 1, "A", "", nil, nil, nil]]
   end
 
   it "deals with illegal characters in log" do
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(
       "A": { error: "é\xc2", severity: 2, category: "Category 1" },
     )
     log.add("A", nil)
-    log.write("log.txt")
-    expect(File.exist?("log.err.html")).to be true
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head><body><h1>./log.err.html errors</h1>
-      <ul><li><p><b><a href="#Category_1">Category 1</a></b>: Severity 2: <b>1</b> error</p></li>
-       </ul>
-       <h2 id="Category_1">Category 1</h2>
-      <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-      <tbody>
-      <tr class="severity2"><td></td><th><code>--</code></th><td>A</td><td>é�</td><td><pre></pre></td><td>2</td></tr>
-      </tbody></table>
-      </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [["A", 2, "é\uFFFD", "", nil, nil, nil]]
   end
 
   it "deals with long strings in log" do
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(
       "A": { error: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
              severity: 2, category: "Category 1" },
     )
     log.add("A",
             "ID AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-    log.write("log.txt")
-    expect(File.exist?("log.err.html")).to be true
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head><body><h1>./log.err.html errors</h1>
-      <ul><li><p><b><a href="#Category_1">Category 1</a></b>: Severity 2: <b>1</b> error</p></li>
-       </ul>
-       <h2 id="Category_1">Category 1</h2>
-      <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-      <tbody>
-      <tr class="severity2">
-      <td></td><th><code><a href='#{File.join('.', 'log.html')}#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'>AAAAAAAAAAAAAAAAAAAA­AAAAAAAAAAAAAAAAAAAA­AAAAAAAAAAAAAA</a></code></th><td>A</td>
-      <td>BBBBBBBBBBBBBBBBBBBB­BBBBBBBBBBBBBBBBBBBB­BBBBBBBB</td><td><pre></pre></td><td>2</td></tr>
-      </tbody></table>
-      </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [["A", 2, "B" * 48, nil, "A" * 54, nil, nil]]
   end
 
   it "deals with Mathml in log" do
@@ -554,31 +381,14 @@ RSpec.describe Metanorma::Utils do
       <latexmath>\\1</latexmath>
       </stem></a></xml>
     INPUT
-    FileUtils.rm_f("log.err.html")
     log = Metanorma::Utils::Log.new(
       "A": { error: "Message 3", severity: 2, category: "Category 2" },
     )
     log.add("A", xml.at("//xml/a"))
-    log.write("log.txt")
-    expect(File.exist?("log.err.html")).to be true
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to be_xml_equivalent_to <<~OUTPUT
-      <html><head><title>./log.err.html errors</title>
-      #{UtilsSpecHelpers::HTML_HDR}
-      </head><body><h1>./log.err.html errors</h1>
-      <ul><li><p><b><a href="#Category_2">Category 2</a></b>: Severity 2: <b>1</b> error</p></li>
-      </ul>
-      <h2 id="Category_2">Category 2</h2>
-      <table border="1">
-      #{UtilsSpecHelpers::TBL_HDR}
-      <tbody>
-      <tr class="severity2">
-      <td>000002</td><th><code>--</code></th><td>A</td>
-      <td>Message 3</td><td><pre>&lt;a&gt;
-      The number is &lt;latexmath&gt;\\1&lt;/latexmath&gt; &lt;/a&gt;</pre></td><td>2</td></tr>
-      </tbody></table>
-      </body></html>
-    OUTPUT
+    expect(reported(log)).to eq [
+      ["A", 2, "Message 3",
+       "<a>\nThe number is <latexmath>\\1</latexmath></a>", nil, nil, 2],
+    ]
   end
 
   it "filters log messages by location ranges" do
@@ -675,49 +485,24 @@ RSpec.describe Metanorma::Utils do
     # Count messages before filtering
     expect(log.messages.length).to eq 22
 
-    # No location filtering, no change in log
-    FileUtils.rm_f("log.err.html")
-    log.write("log.txt")
-    expect(log.messages.length).to eq 22
+    # No location filtering without the error ranges: the report keeps all
+    expect(reported(log).length).to eq 22
 
-    # Apply location filtering, as part of outputting log to disk
-    log.add_error_ranges(xml)
-    FileUtils.rm_f("log.err.html")
-    log.write("log.txt")
-
-    # Count messages after filtering
-    total_after = log.messages.length
-
+    # With the error ranges, the report applies the location filter.
     # Expected to remain:
     # - ERR11, ERR12 (string locations)
     # - ERR13 (nil location)
     # - ERR10, ERR17, ERR18 (in conclusion but not in error_ids list)
     # - ERR16 (in main section but before sub1)
     # - ERR21, ERR22 (outside locations)
-    expect(total_after).to eq 9
+    log.add_error_ranges(xml)
+    kept = %w(ERR10 ERR11 ERR12 ERR13 ERR16 ERR17 ERR18 ERR21 ERR22)
+    expect(reported(log).map(&:first)).to match_array kept
 
-    # Verify specific messages are present
+    # The hash store is filtered by the same rule
+    log.filter_locations
     remaining_error_ids = log.messages.map { |m| m[:error_id].to_s }
-    expect(remaining_error_ids)
-      .to include("ERR10", "ERR11", "ERR12", "ERR13",
-                  "ERR16", "ERR17", "ERR18", "ERR21", "ERR22")
-
-    # Verify specific messages were filtered out
-    expect(remaining_error_ids)
-      .not_to include("ERR01", "ERR02", "ERR03", "ERR14", "ERR19") # intro section
-    expect(remaining_error_ids)
-      .not_to include("ERR04", "ERR05", "ERR06", "ERR07", "ERR15", "ERR20")
-    # sub1-p5 range
-    expect(remaining_error_ids)
-      .not_to include("ERR08", "ERR09") # conclusion with error_ids
-
-    file = File.read("log.err.html", encoding: "utf-8")
-    expect(file).to include("ERR10", "ERR11", "ERR12", "ERR13",
-                            "ERR16", "ERR17", "ERR18", "ERR21", "ERR22")
-    expect(file).not_to include("ERR01", "ERR02", "ERR03", "ERR14", "ERR19")
-    expect(file).not_to include("ERR04", "ERR05", "ERR06", "ERR07", "ERR15",
-                                "ERR20")
-    expect(file).not_to include("ERR08", "ERR09")
+    expect(remaining_error_ids).to match_array kept
   end
 
   it "suppresses only messages matching error_regexes patterns" do

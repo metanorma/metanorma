@@ -19,12 +19,13 @@ RSpec.describe Metanorma::Standoc do
 
     # The repository tracks test.err.html and test.xml in its root, so
     # these conversions run in a throwaway directory: written in the root,
-    # their error log would rewrite the tracked files.
+    # their output would rewrite the tracked files. Returns the text of the
+    # run's diagnostics report.
     def convert_in_tmpdir(input)
       Dir.mktmpdir do |dir|
         Dir.chdir(dir) do
           Asciidoctor.convert(input, *OPTIONS)
-          File.read("test.err.html")
+          diagnostics_text("test.diagnostics.json")
         end
       end
     end
@@ -55,7 +56,8 @@ RSpec.describe Metanorma::Standoc do
       expect(tracked_outputs).to eq before
     end
 
-    it "reports schema violations with line and column in the error log" do
+    it "reports schema violations with line and column in the diagnostics " \
+       "report" do
       expect(injected_violation_log).to include("injected violation")
     end
 

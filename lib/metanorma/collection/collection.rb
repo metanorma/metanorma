@@ -94,9 +94,9 @@ module Metanorma
       ::Metanorma::Compile.new.load_flavor(flavor)
     end
 
+    # Writes <collection dir>/<manifest basename>.diagnostics.json.
     def clean_exit
-      @log.write(File.join(@dirname,
-                           "#{File.basename(@file, '.*')}.err.html"))
+      @log.write_diagnostics(File.join(@dirname, File.basename(@file, ".*")))
     end
 
     # Serialize under the Nokogiri XML adapter that Config pins at load.
