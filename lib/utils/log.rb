@@ -118,7 +118,7 @@ module Metanorma
       # is applied on read, in #diagnostics, on node_anchor || node_id.
       #
       # A diagnostic whose message_ref names a defined message (e.g. the
-      # schema channels' STANDOC_7) answers to that id as well as its
+      # RNG channel's STANDOC_7) answers to that id as well as its
       # rule_id in every filter and suppression rule, takes the message's
       # severity when it has none, and is also recorded in the hash store
       # under the message id, so err.html lists it as #add would.

@@ -107,39 +107,6 @@ RSpec.describe Metanorma::Standoc do
       XML
     end
 
-    let(:schematron) do
-      <<~SCH
-        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
-          <pattern id="paragraphs">
-            <rule context="*[local-name() = 'p']">
-              <assert id="para-has-id" test="@id">Paragraph needs an id</assert>
-            </rule>
-          </pattern>
-        </schema>
-      SCH
-    end
-
-    # The second <p> start tag ends at column 7 of line 4: the column is
-    # the one after its ">", as for the RNG channel.
-    let(:sch_xml) do
-      <<~XML
-        <doc xmlns="https://www.metanorma.org/ns/standoc">
-          <sec>
-            <p id="a">x</p>
-            <p>y</p>
-          </sec>
-        </doc>
-      XML
-    end
-
-    def write_tmp(content, ext)
-      Tempfile.create(["schema_spec", ext]) do |f|
-        f.write(content)
-        f.close
-        yield f.path
-      end
-    end
-
     it "emits an RNG violation as a Diagnostic with line, column and " \
        "rule_id" do
       validator = validator_class.new(rng_xml)
@@ -155,108 +122,21 @@ RSpec.describe Metanorma::Standoc do
       expect([d.severity, d.policy]).to eq [2, "warning"]
     end
 
-    it "emits a schematron failure as a Diagnostic with line, column and " \
-       "the assertion id" do
-      validator = validator_class.new(sch_xml)
-      write_tmp(schematron, ".sch") do |sch|
-        write_tmp(sch_xml, ".xml") do |xml|
-          validator.schematron_validate(sch, xml)
-        end
-      end
-      expect(validator.log.diagnostics.size).to eq 1
-      d = validator.log.diagnostics.first
-
-      expect(d.rule_id).to eq "sch:para-has-id"
-      expect(d.stage).to eq "validation"
-      expect([d.source_span.line, d.source_span.column]).to eq [4, 8]
-      expect(d.message).to eq "Paragraph needs an id"
-      expect(d.message_ref).to eq "STANDOC_7"
-    end
-
-    # leptris's SVRL carries no @id; two asserts sharing a @test must
-    # still each give their own id, by the rule context the failing
-    # node matches.
-    it "gives each schematron failure its own assertion id when two " \
-       "asserts share a test" do
-      schema = <<~SCH
-        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
-          <pattern id="ids">
-            <rule context="p"><assert id="p-id" test="@id">p needs id</assert></rule>
-            <rule context="q"><assert id="q-id" test="@id">q needs id</assert></rule>
-          </pattern>
-        </schema>
-      SCH
-      xml = "<doc>\n  <p id=\"a\">x</p>\n  <p>y</p>\n  <q>z</q>\n</doc>\n"
-      validator = validator_class.new(xml)
-      write_tmp(schema, ".sch") do |s|
-        write_tmp(xml, ".xml") { |x| validator.schematron_validate(s, x) }
-      end
-      found = validator.log.diagnostics.map do |d|
-        [d.rule_id, d.source_span.line, d.source_span.column, d.message]
+    # The schematron channel waits for #1381: this card ships the RNG
+    # channel only, so the Schema mixin defines no schematron methods
+    # and loads no schematron engine.
+    it "offers no schematron channel yet" do
+      mixin = Metanorma::Standoc::Validate::Schema
+      schematron = %i(schematron_validate schematron_diagnostics
+                      schematron_diagnostic claim_assert_id squash
+                      schematron_assert_ids rule_assert_ids
+                      rule_context_paths node_paths)
+      defined = schematron.select do |m|
+        mixin.method_defined?(m) || mixin.private_method_defined?(m)
       end
 
-      expect(found).to contain_exactly(["sch:p-id", 3, 6, "p needs id"],
-                                       ["sch:q-id", 4, 6, "q needs id"])
-    end
-
-    def sch_findings(schema, xml)
-      validator = validator_class.new(xml)
-      write_tmp(schema, ".sch") do |s|
-        write_tmp(xml, ".xml") { |x| validator.schematron_validate(s, x) }
-      end
-      validator.log.diagnostics.map do |d|
-        [d.rule_id, d.source_span.line, d.source_span.column, d.message]
-      end
-    end
-
-    def pq_xml
-      "<doc>\n  <p id=\"a\">x</p>\n  <p>y</p>\n  <q>z</q>\n</doc>\n"
-    end
-
-    it "gives each of two patterns' asserts with the same context and " \
-       "test its own id" do
-      schema = <<~SCH
-        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
-          <pattern id="A"><rule context="p"><assert id="a-id" test="@id">A says</assert></rule></pattern>
-          <pattern id="B"><rule context="p"><assert id="b-id" test="@id">B says</assert></rule></pattern>
-        </schema>
-      SCH
-
-      expect(sch_findings(schema, pq_xml))
-        .to contain_exactly(["sch:a-id", 3, 6, "A says"],
-                            ["sch:b-id", 3, 6, "B says"])
-    end
-
-    it "gives each of two asserts with the same test in one rule its " \
-       "own id" do
-      schema = <<~SCH
-        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
-          <pattern id="A"><rule context="p">
-            <assert id="first" test="@id">first</assert>
-            <assert id="second" test="@id">second</assert>
-          </rule></pattern>
-        </schema>
-      SCH
-
-      expect(sch_findings(schema, pq_xml))
-        .to contain_exactly(["sch:first", 3, 6, "first"],
-                            ["sch:second", 3, 6, "second"])
-    end
-
-    it "gives both channels the same type, differing only in the " \
-       "rule_id namespace" do
-      rng = validator_class.new(rng_xml)
-      rng.schema_validate(nil, schema)
-      sch = validator_class.new(sch_xml)
-      write_tmp(schematron, ".sch") do |s|
-        write_tmp(sch_xml, ".xml") { |x| sch.schematron_validate(s, x) }
-      end
-      all = rng.log.diagnostics + sch.log.diagnostics
-
-      expect(all.map(&:class).uniq).to eq [Metanorma::Diagnostic]
-      expect(all.map { |d| d.rule_id.split(":").first }.uniq)
-        .to contain_exactly("rng", "sch")
-      expect(all.map(&:message_ref).uniq).to eq ["STANDOC_7"]
+      expect(defined).to be_empty
+      expect($LOADED_FEATURES.grep(%r{leptris/xml/schematron})).to be_empty
     end
 
     it "lists each emitted finding once in the err.html store, under " \
@@ -273,7 +153,7 @@ RSpec.describe Metanorma::Standoc do
                                line: "000005", severity: 2)
     end
 
-    it "keeps STANDOC_7 error-id filtering for the schema channels" do
+    it "keeps STANDOC_7 error-id filtering for the RNG channel" do
       validator = validator_class.new(rng_xml)
       validator.log.suppress_log[:error_ids] << "STANDOC_7"
       validator.schema_validate(nil, schema)
@@ -282,7 +162,7 @@ RSpec.describe Metanorma::Standoc do
       expect(validator.log.messages).to be_empty
     end
 
-    it "applies a STANDOC_7 suppression rule to the schema channels" do
+    it "applies a STANDOC_7 suppression rule to the RNG channel" do
       validator = validator_class.new(rng_xml)
       hook = Object.new
       def hook.action_for(id:, message:, **)
