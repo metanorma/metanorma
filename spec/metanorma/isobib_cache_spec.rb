@@ -602,7 +602,6 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "expires stale undated references" do
-
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_SHORT
     bibitem.instance_variable_set :@fetched, (Date.today - 90)
@@ -629,7 +628,6 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "does not expire stale dated references" do
-
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_DATED
     bibitem.instance_variable_set :@fetched, (Date.today - 90)
 
