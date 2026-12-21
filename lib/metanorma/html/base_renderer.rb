@@ -98,6 +98,9 @@ module Metanorma
       # While a table renders: table-scoped <fn>s collect here and lift
       # into the table's visible footnotes row instead of endnote popups.
       attr_accessor :table_fn_context
+      # While a figure renders: the footnotes its key defines, as
+      # footnote id => <fmt-fn-body>.
+      attr_accessor :key_footnotes
       private :inline_renderer, :block_renderer, :section_renderer,
               :pubid_renderer
 
@@ -139,6 +142,7 @@ module Metanorma
         def render_full_block_children(...) = @renderer.render_full_block_children(...)
         def render_label_paragraph(...) = @renderer.render_label_paragraph(...)
         def fmt_name_text(...) = @renderer.fmt_name_text(...)
+        def block_label_html(...) = @renderer.block_label_html(...)
         def footnote_label_text(...) = @renderer.footnote_label_text(...)
         def fn_content_html(...) = @renderer.fn_content_html(...)
         def walk_ordered(...) = @renderer.walk_ordered(...)
@@ -395,16 +399,23 @@ module Metanorma
       # be told apart by the flavor table, which then names the most
       # recently registered one for every document of that model. The
       # numbering profile follows the flavor the document declares, when
-      # that flavor shares the resolved flavor's model.
+      # that flavor shares the resolved flavor's model. A taste document
+      # declares its base flavor, so the resolved taste keeps its own
+      # profile when it prints kaleidl's numbers.
       def numbering_flavor
         return flavor_name unless defined?(@document) && @document.respond_to?(:flavor)
 
         declared = @document.flavor.to_s
         resolved = Metanorma::Core::Flavors.flavor_for(@document)
         return flavor_name if declared.empty? || resolved.nil? || declared == resolved.name.to_s
+        return resolved.name if kaleidl_taste_of?(resolved, declared)
 
         flavor = Metanorma::Core::Flavors.find(declared.to_sym)
         flavor && flavor.model_root_class == resolved.model_root_class ? flavor.name : flavor_name
+      end
+
+      def kaleidl_taste_of?(entry, base)
+        entry.base_flavor.to_s == base && LabelProfile.kaleidl?(entry.name)
       end
 
       # Pubid module for the current document's flavor, or nil if the
@@ -455,8 +466,34 @@ module Metanorma
         template.render(context)
       end
 
+      # Site-mode hooks. A site build mixes Html::SitePage into the renderer:
+      # that module supplies the site top bar, the right-hand "on this page"
+      # rail and puts the site navigation in the sidebar, while a
+      # single-document render keeps the document's own chrome.
+      def sidebar_toc_html
+        build_toc_html(@toc_entries)
+      end
+
+      def site_topbar_html
+        nil
+      end
+
+      # The site navigation tree placed in the sidebar (SitePage supplies it
+      # for a configured site); nil keeps the document's own contents list.
+      def site_sidebar_html
+        nil
+      end
+
+      def site_right_rail_html
+        nil
+      end
+
+      def site_layout?
+        false
+      end
+
       def assemble_document(body, headless: false)
-        toc_html = build_toc_html(@toc_entries)
+        toc_html = sidebar_toc_html
         header = build_header
         footer = build_footer
 
@@ -468,10 +505,14 @@ module Metanorma
                         "styles" => build_styles,
                         "header" => header,
                         "toc" => toc_html,
+                        "site_sidebar" => site_sidebar_html,
                         "body" => body,
                         "footer" => footer,
                         "scripts" => build_scripts,
                         "labels" => chrome_labels,
+                        "site_topbar" => site_topbar_html,
+                        "site_right_rail" => site_right_rail_html,
+                        "site_layout" => site_layout?,
                       })
       end
 
@@ -665,6 +706,10 @@ module Metanorma
                       :render_example
       register_render "Metanorma::Standoc::Document::Blocks::Form",
                       :render_form
+      register_render "Metanorma::Standoc::Document::Elements::FormInput",
+                      :render_input
+      register_render Metanorma::Document::Components::AncillaryBlocks::LiteralBlock,
+                      :render_literal_block
       register_render Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
                       :render_sourcecode
       register_render Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
@@ -806,7 +851,6 @@ module Metanorma
         Metanorma::Document::Components::Inline::NameWithIdElement,
         Metanorma::Document::Components::Inline::DisplayTextElement,
         Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
-        Metanorma::Document::Components::Inline::FmtFnBodyElement,
         Metanorma::Document::Components::Inline::FmtPreferredElement,
         Metanorma::Document::Components::Inline::FmtDefinitionElement,
         Metanorma::Document::Components::Inline::FmtTermsourceElement,
@@ -814,6 +858,9 @@ module Metanorma
         Metanorma::Document::Components::Inline::FmtIdentifierElement,
         Metanorma::Document::Components::Inline::FmtSourcecodeElement,
       ].freeze
+
+      register_inline_render Metanorma::Document::Components::Inline::FmtFnBodyElement,
+                             :render_fmt_fn_body
 
       TRANSPARENT_INLINE_WRAPPERS.each do |klass|
         register_inline_render klass, :render_mixed_inline
@@ -916,6 +963,23 @@ module Metanorma
       def render_tab(*) = @inline_renderer.render_tab
       def render_span(el) = @inline_renderer.render_span(el)
       def render_fn_inline(el) = @inline_renderer.render_fn_inline(el)
+      def render_fmt_fn_body(el) = @inline_renderer.render_fmt_fn_body(el)
+
+      def with_key_footnotes(definitions)
+        saved = key_footnotes
+        self.key_footnotes = (saved || {}).merge(definitions)
+        yield
+      ensure
+        self.key_footnotes = saved
+      end
+
+      # The figure key's definition of this footnote, if it has one.
+      def key_footnote(fn)
+        return unless key_footnotes
+
+        key_footnotes[safe_attr(fn, :semx_id)] || key_footnotes[safe_attr(fn, :id)]
+      end
+
       def render_stem(el) = @inline_renderer.render_stem(el)
       def render_stem_inline(el) = @inline_renderer.render_stem_inline(el)
       def render_semx_inline(el) = @inline_renderer.render_semx_inline(el)
@@ -924,10 +988,10 @@ module Metanorma
       def render_fmt_xref(el) = @inline_renderer.render_fmt_xref(el)
       def render_fmt_eref(el) = @inline_renderer.render_fmt_eref(el)
       def render_comma(*) = @inline_renderer.render_comma
-      def render_input(el) = @inline_renderer.render_input(el)
-      def render_select(el) = @inline_renderer.render_select(el)
-      def render_textarea(el) = @inline_renderer.render_textarea(el)
-      def render_label(el) = @inline_renderer.render_label(el)
+      def render_input(el, **) = @inline_renderer.render_input(el)
+      def render_select(el, **) = @inline_renderer.render_select(el)
+      def render_textarea(el, **) = @inline_renderer.render_textarea(el)
+      def render_label(el, **) = @inline_renderer.render_label(el)
 
       def render_math(el) = @inline_renderer.render_math(el)
       def render_asciimath(el) = @inline_renderer.render_asciimath(el)
@@ -1011,6 +1075,8 @@ module Metanorma
       end
 
       def render_form(form, **) = @block_renderer.render_form(form, **)
+
+      def render_literal_block(pre, **) = @block_renderer.render_literal_block(pre)
 
       def render_sourcecode(sc,
 **)
@@ -1187,6 +1253,40 @@ level = 1)
 
         default
       end
+
+      # What plain text cannot carry: math prints as its AsciiMath words
+      # and a link loses its target.
+      INLINE_ONLY_CONTENT = %i[
+        stem fmt_stem stem_child math fmt_xref fmt_eref fmt_origin fmt_link
+        link
+      ].freeze
+      private_constant :INLINE_ONLY_CONTENT
+
+      # A block's label as HTML. A fmt-name holding math or a link renders
+      # as inline markup; any other label is plain text, escaped here.
+      def block_label_html(block, default)
+        fmt_name = Array(safe_attr(block, :fmt_name)).first
+        if fmt_name && inline_only_content?(fmt_name)
+          return render_inline_element(fmt_name).to_s
+        end
+
+        escape_html(fmt_name_text(block) || extract_block_label(block, default))
+      end
+
+      # isodoc wraps a name's children in semx, possibly nested in spans,
+      # so the whole model subtree is searched.
+      def inline_only_content?(node)
+        return false unless node.is_a?(Lutaml::Model::Serializable)
+
+        node.class.attributes.each_key.any? do |name|
+          values = Array(safe_attr(node, name))
+          next false if values.empty?
+
+          INLINE_ONLY_CONTENT.include?(name) ||
+            values.any? { |value| inline_only_content?(value) }
+        end
+      end
+      private :inline_only_content?
 
       def alignment_style(alignment)
         return nil if alignment.nil? || alignment.to_s.empty?

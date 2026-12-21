@@ -59,6 +59,7 @@ module Metanorma
         components/index
         components/shortcuts
         components/glossary
+        components/site
       ].freeze
 
       def compile_js(flavor_js: nil)

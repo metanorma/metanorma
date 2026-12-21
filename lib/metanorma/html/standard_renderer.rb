@@ -421,6 +421,10 @@ module Metanorma
       end
 
       def render_paragraph(paragraph, **opts)
+        if floating_title_paragraph?(paragraph)
+          return floating_title_heading(paragraph)
+        end
+
         if @inline_clause && paragraph.equal?(@inline_clause[:paragraph])
           opts = opts.merge(label: @inline_clause[:label],
                             label_class: "inline-header")
@@ -593,20 +597,36 @@ module Metanorma
       end
 
       def render_floating_title(title_node, **_opts)
-        level = safe_attr(title_node, :depth) || 1
-        h = "h#{[[level, 6].min, 1].max}"
-        attrs = element_attrs(id: safe_attr(title_node, :id))
-        content = if title_node.class.attributes.key?(:text)
-                    render_mixed_inline(title_node)
+        # Presentation XML repeats the title as the paragraph that follows,
+        # which takes over the id; that paragraph is the one shown.
+        if safe_attr(title_node, :original_id) && !safe_attr(title_node, :id)
+          return ""
+        end
+
+        floating_title_heading(title_node)
+      end
+
+      # The paragraph isodoc sets a floating title as. A retitled amend
+      # clause has the same type but no depth, and stays a paragraph.
+      def floating_title_paragraph?(paragraph)
+        safe_attr(paragraph, :type_attr) == "floating-title" &&
+          !safe_attr(paragraph, :depth).nil?
+      end
+
+      def floating_title_heading(node)
+        level = safe_attr(node, :depth) || 1
+        content = if node.class.attributes.key?(:text)
+                    render_mixed_inline(node)
                   else
                     ""
                   end
         render_liquid("_heading.html.liquid", {
-                        "tag" => h,
-                        "class_attr" => attrs,
+                        "tag" => "h#{level.clamp(1, 6)}",
+                        "class_attr" => element_attrs(id: safe_attr(node, :id)),
                         "content" => content,
                       })
       end
+      private :floating_title_paragraph?, :floating_title_heading
 
       # Amend block (machine-readable change): the description paragraphs
       # render bare, the new content blocks render inside a single
@@ -854,17 +874,29 @@ module Metanorma
           end
         else
           fmt_list.each do |element|
-            paragraphs = Array(element.p)
-            paragraphs.each { |para| parts << (render_paragraph(para) || "") }
-            next unless paragraphs.empty?
-
-            inline = Array(safe_attr(element, :semx)).map do |semx|
-              render_inline_element(semx) || ""
-            end.join
-            parts << "<p>#{inline}</p>" unless inline.empty?
+            parts.concat(render_fmt_designation(element))
           end
         end
         parts.join
+      end
+
+      # One fmt-* designation: its paragraphs, or its bare semx run, with
+      # any source citation the flavor placed beside it.
+      def render_fmt_designation(element)
+        sources = Array(safe_attr(element, :fmt_termsource)).map do |source|
+          render_mixed_inline(source).to_s
+        end.reject(&:empty?)
+        paragraphs = Array(element.p)
+        if paragraphs.empty?
+          inline = Array(safe_attr(element, :semx)).map do |semx|
+            render_inline_element(semx) || ""
+          end.join
+          line = [inline, *sources].reject(&:empty?).join(" ")
+          return line.empty? ? [] : ["<p>#{line}</p>"]
+        end
+
+        paragraphs.map { |para| render_paragraph(para) || "" } +
+          sources.map { |source| %(<p class="term-source">#{source}</p>) }
       end
 
       def render_term_domain(term, fmt_definition)
@@ -1219,12 +1251,11 @@ module Metanorma
 
       def render_term_example(example)
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
-        label = fmt_name_text(example) ||
-          extract_block_label(example, "EXAMPLE")
+        label_html = block_label_html(example, "EXAMPLE")
         lead, rest = term_example_children(example)
         parts = []
         parts << render_liquid("_term_example.html.liquid", {
-                                 "label" => escape_html(label),
+                                 "label" => label_html,
                                  "content" => lead.map { |para| render_mixed_inline(para) || "" }.join,
                                })
         rest.each { |node| parts << (render(node) || "") }
@@ -1360,22 +1391,28 @@ module Metanorma
                       })
       end
 
-      # The paragraphs of a references section, with the entries an amendment
-      # quotes kept after the sentence that introduces each of them.
+      # Paragraphs, quoted entries and source code blocks, in written order.
       def references_prose(section)
-        paragraphs = Array(section.p).dup
-        quotes = Array(safe_attr(section, :quote)).dup
-        if quotes.empty? || !section.element_order
-          return paragraphs.map { |para| render_paragraph(para) || "" } +
-              quotes.map { |quote| render_quote(quote) || "" }
+        blocks = {
+          "p" => [Array(section.p).dup, :render_paragraph],
+          "quote" => [Array(safe_attr(section, :quote)).dup, :render_quote],
+          "sourcecode" => [Array(safe_attr(section, :sourcecode_blocks)).dup,
+                           :render_sourcecode],
+        }
+        references_order(section, blocks).filter_map do |name|
+          nodes, renderer = blocks[name]
+          # A name the installed model does not map has no node to print.
+          node = nodes&.shift
+          send(renderer, node) || "" if node
+        end
+      end
+
+      def references_order(section, blocks)
+        if section.element_order && blocks.except("p").any? { |_, (n, _)| n.any? }
+          return section.element_order.map(&:name)
         end
 
-        section.element_order.filter_map do |element|
-          case element.name
-          when "p" then render_paragraph(paragraphs.shift) || ""
-          when "quote" then render_quote(quotes.shift) || ""
-          end
-        end
+        blocks.flat_map { |name, (nodes, _)| [name] * nodes.size }
       end
 
       def render_references_section(section, level: 1, **_opts)

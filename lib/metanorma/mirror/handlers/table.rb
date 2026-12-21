@@ -70,6 +70,11 @@ module Metanorma
           attrs[:align] = SafeAttr.read(element, :align)
           attrs[:unnumbered] = SafeAttr.read(element, :unnumbered)
           attrs[:semx_id] = SafeAttr.read(element, :semx_id)
+          classes = SafeAttr.read(element, :class_attr).to_s.strip
+          unless classes.empty?
+            attrs[:class] = classes
+            attrs[:sortable] = true if classes.split.include?("sortable")
+          end
 
           name = SafeAttr.read(element, :name)
           attrs[:title] = Handlers.extract_name_text(name) if name

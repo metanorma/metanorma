@@ -35,6 +35,7 @@ module Metanorma
     autoload :Relaton, "metanorma/document/relaton"
     autoload :RenderingContract, "metanorma/document/rendering_contract"
     autoload :Root, "metanorma/document/root"
+    autoload :Site, "metanorma/document/site"
     autoload :SitePipeline, "metanorma/document/collection/pipeline"
     autoload :SiteBundle, "metanorma/document/site_bundle"
     autoload :SiteModel, "metanorma/document/site_model"

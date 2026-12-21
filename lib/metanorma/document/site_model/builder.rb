@@ -879,8 +879,19 @@ module Metanorma
             next nil unless locality.respond_to?(:reference_from)
 
             text = locality.reference_from.to_s.strip
-            text.empty? ? nil : text
+            next nil if text.empty?
+
+            locality_reference(locality, text)
           end
+        end
+
+        def locality_reference(locality, text)
+          if locality.is_a?(Lutaml::Model::Serializable) &&
+              locality.class.attributes.key?(:type)
+            type = locality.type.to_s.strip
+            return "#{type}:#{text}" unless type.empty?
+          end
+          text
         end
 
         def report_missing_content_links(entry, resolver)
