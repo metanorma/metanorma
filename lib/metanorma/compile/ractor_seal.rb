@@ -220,6 +220,8 @@ module Metanorma
             defined?(::Metanorma::Standoc)
           seal_namespace_constants!(::UUIDTools, tolerant: true) if
             defined?(::UUIDTools)
+          seal_namespace_constants!(::Liquid, tolerant: true) if
+            defined?(::Liquid)
           seal_namespace_constants!(::Metanorma::Generic) if
             defined?(::Metanorma::Generic)
           seal_namespace_constants!(::IsoDoc, tolerant: true) if
