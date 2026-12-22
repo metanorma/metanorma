@@ -146,6 +146,24 @@ RSpec.describe IsoDoc do
     expect(doc).not_to include("rouge-")
   end
 
+  it "does not embed CSS in presentation XML" do # rubocop:disable RSpec/ExampleLength
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata/>
+      <preface><foreword>
+      <sourcecode lang="ruby" id="s1"><body>puts x</body></sourcecode>
+      </foreword></preface>
+      <metanorma-extension><clause id="_user_css" inline-header="false" obligation="normative">
+      <title>user-css</title>
+      <sourcecode id="_css"><body>.green { background-color: green }</body></sourcecode>
+      </clause></metanorma-extension>
+      </iso-standard>
+    INPUT
+    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+      .merge(presxml_options)).convert("test", input, true)
+    expect(pres).not_to include("source-highlighter-css")
+  end
+
   it "processes sourcecode with escapes preserved, and XML sourcecode highlighting" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -342,4 +360,5 @@ RSpec.describe IsoDoc do
     expect(css).to include("pre.sourcecode .sl-comment-line{color:#FF0000}")
     expect(css).to include("pre.sourcecode .sl-whitespace{color:#444444}")
   end
+
 end

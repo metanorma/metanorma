@@ -718,17 +718,11 @@ RSpec.describe Metanorma::Collection do
      ids]
   end
 
-  def mock_render
-    original_add = Metanorma::Collection::Renderer.method(:render)
-    allow(Metanorma::Collection::Renderer)
-      .to receive(:render) do |col, opts|
-      original_add.call(col, opts.merge(compile: { install_fonts: false }))
-    end
-  end
-
+  # Section split still renders HTML through the legacy isodoc engine
+  # (html_engine: :isodoc in collection/util/util.rb), whose annotation
+  # pane is empty unless the body is appended. Stub the mixin that defines
+  # #comments, which is what the legacy HTML converter includes.
   def mock_annotation_body
-    # Section split renders through the legacy isodoc engine here, built
-    # per file inside the renderer: no instance is reachable to stub.
     # rubocop:disable-next RSpec/AnyInstance
     allow_any_instance_of(IsoDoc::HtmlFunction::Html)
       .to receive(:comments) do |_instance, docxml, out|
@@ -737,5 +731,13 @@ RSpec.describe Metanorma::Collection do
           out.parent << c.to_xml
         end
       end
+  end
+
+  def mock_render
+    original_add = Metanorma::Collection::Renderer.method(:render)
+    allow(Metanorma::Collection::Renderer)
+      .to receive(:render) do |col, opts|
+      original_add.call(col, opts.merge(compile: { install_fonts: false }))
+    end
   end
 end
