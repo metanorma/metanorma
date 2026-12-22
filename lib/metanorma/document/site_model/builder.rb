@@ -44,6 +44,7 @@ module Metanorma
           @content_fallback = options[:content_fallback] == true
           @skip_aggregate_content = options[:skip_aggregate_content] == true
           @link_routes = normalize_link_routes(options[:link_routes])
+          @validate_start_route = options[:validate_start_route] != false
         end
 
         # Computes the route path for every entry of a view/layout pair
@@ -1207,6 +1208,7 @@ module Metanorma
           end
           return found if found
           return default_start_route(base_path, root) if root_index_start?(raw)
+          return default_start_route(base_path, root) unless @validate_start_route
 
           start_route_diagnostic(raw, configured, candidates)
           default_start_route(base_path, root)
@@ -1251,7 +1253,7 @@ module Metanorma
           style = effective_style(policy)
           if raw.start_with?("/")
             candidates = [raw]
-            unless base_path.empty?
+            unless base_path.empty? || route_within_base_path?(raw, base_path)
               candidates << join_route(base_path, raw.sub(%r{\A/+}, ""),
                                        trailing_slash: policy.trailing_slash)
             end
@@ -1268,6 +1270,14 @@ module Metanorma
                          trailing_slash: policy.trailing_slash),
             ]
           end.uniq
+        end
+
+        def route_within_base_path?(raw, base_path)
+          normalized = base_path.to_s.sub(%r{/+\z}, "")
+          return false if normalized.empty?
+          return true if raw == normalized
+
+          raw.start_with?("#{normalized}/")
         end
 
         def absolute_url(base_url, path, base_path: nil)

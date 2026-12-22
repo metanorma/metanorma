@@ -70,10 +70,20 @@ module Metanorma
       # reference to its AsciiDoc source. A source declared with
       # `options.role: spine` also yields one section node per included
       # `sections/*.adoc` file, in include order.
+      #
+      # Document ids are unique per manifest-relative path. Documents sharing
+      # a directory whose `:language:` headers differ are modelled as
+      # language variants of one identity (shared canonical identity, ids
+      # suffixed with the language); every other path collision falls back to
+      # its path-derived slug. A legacy `collection.yml` entry is lowered
+      # through LegacyCollectionManifest into its member documents and
+      # collection metadata.
       class MetanormaManifestBuilder
         HEADER_ATTRIBUTE = /\A:([A-Za-z0-9_-]+):\s*(.*)\z/
         INCLUDE_LINE = /\Ainclude::(?!\.\.)([^\[]+)\.adoc\[/
         ADOC_HEADING = /\A=+\s+(.+)\z/
+        ADOC_EXTENSIONS = %w[.adoc .asciidoc .ad].freeze
+        MANIFEST_EXTENSIONS = %w[.yml .yaml].freeze
 
         attr_reader :root, :options, :adapter_name, :manifest_path
 
@@ -118,18 +128,32 @@ module Metanorma
         private
 
         def graph_for(manifest, diagnostics)
+          entries = []
+          legacy_metadata = []
+          Array(manifest.source&.files).each do |relative|
+            collect_source_entries(entries, diagnostics, legacy_metadata,
+                                   relative.to_s)
+          end
+          assign_identity_slugs(entries)
+
           nodes = []
           relations = []
-          part = part_node(manifest.collection)
+          part = part_node(manifest.collection, legacy_metadata)
           nodes << part if part
-          Array(manifest.source&.files).each_with_index do |relative, index|
-            add_document(nodes, relations, diagnostics, part,
-                         relative.to_s, index)
+          entries.each_with_index do |entry, index|
+            node = document_node(entry, index)
+            nodes << node
+            if part
+              relations << relation(part.id, node.id, order: index + 1,
+                                                      role: role)
+            end
+            add_sections(nodes, relations, entry, node.id) if spine?
           end
           Graph.new(nodes: nodes, relations: relations)
         end
 
-        def add_document(nodes, relations, diagnostics, part, relative, index)
+        def collect_source_entries(entries, diagnostics, legacy_metadata,
+                                   relative)
           path = safe_relative_path(relative)
           if path.nil?
             diagnostics << diagnostic(
@@ -149,57 +173,232 @@ module Metanorma
             return
           end
 
-          node = document_node(full, path, index)
-          nodes << node
-          if part
-            relations << relation(part.id, node.id, order: index + 1,
-                                                    role: role)
+          extension = File.extname(path).downcase
+          if ADOC_EXTENSIONS.include?(extension)
+            entries << adoc_entry(path, full)
+          elsif MANIFEST_EXTENSIONS.include?(extension)
+            lower_collection_manifest(entries, diagnostics, legacy_metadata,
+                                      path, full)
+          else
+            diagnostics << warning_diagnostic(
+              "unsupported_source_file",
+              "Source file '#{relative}' is not an AsciiDoc document or a " \
+              "legacy collection manifest; skipped",
+              relative,
+            )
           end
-          add_sections(nodes, relations, full, path) if spine?
+        end
+
+        def lower_collection_manifest(entries, diagnostics, legacy_metadata,
+                                      relative, full)
+          result = LegacyCollectionManifest.new(
+            root: root, manifest_path: full,
+          ).lower
+          diagnostics.concat(Array(result[:diagnostics]))
+          metadata = result[:metadata]
+          legacy_metadata << metadata if metadata && !metadata.empty?
+          Array(result[:documents]).each do |document|
+            path = document[:relative].to_s
+            next if entries.any? { |entry| entry[:relative] == path }
+
+            entry = adoc_entry(path, File.expand_path(path, root))
+            entry[:identifier] = document[:identifier]
+            entry[:legacy_manifest] = metadata && metadata["legacy_manifest"]
+            entries << entry
+          end
+        end
+
+        def adoc_entry(relative, full_path)
+          header = parse_adoc_header(full_path)
+          {
+            relative: relative,
+            full_path: full_path,
+            header: header,
+            language: header[:attrs]["language"].to_s.strip,
+            identifier: nil,
+            legacy_manifest: nil,
+          }
+        end
+
+        # -- identity and slugs -------------------------------------------
+
+        def assign_identity_slugs(entries)
+          return if entries.empty?
+
+          prefix = common_directory_prefix(entries)
+          entries.each do |entry|
+            stripped = stripped_relative(entry[:relative], prefix)
+            entry[:base_slug] = document_slug(entry[:relative])
+            entry[:path_slug] = Graph.slug(
+              stripped.sub(/\.[^.\/]+\z/, ""),
+            )
+            dir = File.dirname(stripped)
+            entry[:dir_slug] = dir == "." ? "" : Graph.slug(dir)
+          end
+
+          entries.group_by { |entry| entry[:base_slug] }.each do |slug, group|
+            if group.length == 1
+              assign_slug(group.first, slug, slug)
+            else
+              group.group_by { |entry| File.dirname(entry[:relative]) }
+                .each_value do |dir_group|
+                  assign_collision_group(dir_group)
+                end
+            end
+          end
+          disambiguate_slugs(entries)
+        end
+
+        def assign_collision_group(group)
+          languages = group.map { |entry| entry[:language].to_s.strip }
+          if group.length > 1 && languages.none?(&:empty?) &&
+              languages.uniq.length == languages.length
+            canonical = group.first[:dir_slug]
+            canonical = group.first[:path_slug] if canonical.empty?
+            group.each do |entry|
+              assign_slug(
+                entry,
+                "#{canonical}-#{Graph.slug(entry[:language])}",
+                canonical,
+              )
+              entry[:variant_group] = true
+            end
+          else
+            group.each do |entry|
+              slug = if group.length == 1 && !entry[:dir_slug].to_s.empty?
+                       entry[:dir_slug]
+                     else
+                       entry[:path_slug]
+                     end
+              assign_slug(entry, slug, slug)
+            end
+          end
+        end
+
+        def assign_slug(entry, slug, canonical_slug)
+          entry[:slug] = slug
+          entry[:canonical_slug] = canonical_slug
+        end
+
+        def disambiguate_slugs(entries)
+          entries.group_by { |entry| entry[:slug] }.each_value do |group|
+            next if group.length < 2
+
+            group.each do |entry|
+              next if entry[:variant_group]
+
+              assign_slug(entry, entry[:path_slug], entry[:path_slug])
+            end
+          end
+          entries.group_by { |entry| entry[:slug] }.each_value do |group|
+            next if group.length < 2
+
+            group.each_with_index do |entry, index|
+              assign_slug(entry, "#{entry[:path_slug]}-#{index + 1}",
+                          entry[:path_slug])
+            end
+          end
+          disambiguate_canonicals(entries)
+        end
+
+        def disambiguate_canonicals(entries)
+          entries.group_by { |entry| entry[:canonical_slug] }
+            .each_value do |group|
+              next if group.length < 2
+
+              directory_count = group.map do |entry|
+                File.dirname(entry[:relative])
+              end.uniq.length
+              next if directory_count == 1 &&
+                group.all? { |entry| entry[:variant_group] }
+
+              group.each do |entry|
+                entry[:canonical_slug] = entry[:path_slug]
+              end
+            end
+        end
+
+        def common_directory_prefix(entries)
+          return [] if entries.length < 2
+
+          directories = entries.map do |entry|
+            parent = File.dirname(File.dirname(entry[:relative]))
+            parent.split("/").reject { |segment| segment == "." }
+          end
+          prefix = directories.first
+          directories.each do |parts|
+            common = []
+            prefix.each_with_index do |segment, index|
+              break unless parts[index] == segment
+
+              common << segment
+            end
+            prefix = common
+            break if prefix.empty?
+          end
+          prefix
+        end
+
+        def stripped_relative(relative, prefix)
+          segments = relative.split("/")
+          if !prefix.empty? && segments[0, prefix.length] == prefix
+            stripped = segments[prefix.length..].join("/")
+            return stripped unless stripped.empty?
+          end
+          relative
         end
 
         # -- nodes --------------------------------------------------------
 
-        def part_node(collection)
+        def part_node(collection, legacy_metadata)
           title = collection&.name.to_s.strip
+          if title.empty?
+            title = Array(legacy_metadata).filter_map do |metadata|
+              metadata["title"].to_s.strip
+            end.find { |value| !value.empty? }.to_s
+          end
           return nil if title.empty?
 
           slug = Graph.slug(title)
+          metadata = compact("organization" => collection&.organization,
+                             "role" => role)
+          Array(legacy_metadata).each { |item| metadata.merge!(item) }
           InformationNode.new(
             id: "part-#{slug}",
             kind: "part",
             title: title,
             identity: Identity.new(canonical: "urn:metanorma:part:#{slug}"),
             variant: base_variant,
-            metadata: compact("organization" => collection&.organization,
-                              "role" => role),
+            metadata: metadata,
           )
         end
 
-        def document_node(full_path, relative, index)
-          header = parse_adoc_header(full_path)
+        def document_node(entry, index)
+          header = entry[:header]
           attrs = header[:attrs]
-          slug = document_slug(relative)
+          slug = entry[:slug]
           InformationNode.new(
             id: "document-#{slug}",
             kind: "document",
             title: document_title(header, attrs, slug),
             identity: Identity.new(
-              canonical: "urn:metanorma:document:#{slug}",
+              canonical: "urn:metanorma:document:#{entry[:canonical_slug]}",
               aliases: document_aliases,
             ),
             variant: document_variant(attrs),
-            source_bindings: [source_binding(relative)],
+            source_bindings: [source_binding(entry[:relative])],
             payload: PayloadReference.new(
               family: "metanorma-document",
-              ref: relative,
+              ref: entry[:relative],
               media_type: "application/vnd.metanorma+adoc",
             ),
-            metadata: document_metadata(attrs, relative, index),
+            metadata: document_metadata(entry, index),
           )
         end
 
-        def add_sections(nodes, relations, document_path, document_relative)
+        def add_sections(nodes, relations, entry, document_node_id)
+          document_path = entry[:full_path]
+          document_relative = entry[:relative]
           base_dir = File.dirname(document_path)
           order = 0
           File.readlines(document_path).each do |line|
@@ -218,7 +417,7 @@ module Metanorma
                                 document_relative)
             nodes << node
             relations << relation(
-              document_id(document_relative),
+              document_node_id,
               node.id,
               order: order,
               role: "section",
@@ -279,10 +478,6 @@ module Metanorma
           title.match?(/\A(Appendix|Annex)\b/i) ? "annex" : "section"
         end
 
-        def document_id(relative)
-          "document-#{document_slug(relative)}"
-        end
-
         # -- parsing helpers ---------------------------------------------
 
         def parse_adoc_header(path)
@@ -327,8 +522,9 @@ module Metanorma
           header[:title].to_s.empty? ? slug : header[:title].to_s
         end
 
-        def document_metadata(attrs, relative, index)
-          compact(
+        def document_metadata(entry, index)
+          attrs = entry[:header][:attrs]
+          metadata = compact(
             "docnumber" => attrs["docnumber"],
             "doctype" => attrs["doctype"],
             "edition" => attrs["edition"],
@@ -338,10 +534,16 @@ module Metanorma
               attrs["docidentifier"],
             "title_intro_en" => attrs["title-intro-en"],
             "title_main_en" => attrs["title-main-en"],
-            "source_file" => relative,
+            "language" => entry[:language],
+            "source_file" => entry[:relative],
             "order" => index + 1,
             "role" => role,
           )
+          metadata["identifier"] = entry[:identifier] if entry[:identifier]
+          if entry[:legacy_manifest]
+            metadata["legacy_manifest"] = entry[:legacy_manifest]
+          end
+          metadata
         end
 
         def base_variant
@@ -358,25 +560,29 @@ module Metanorma
         end
 
         def document_variant(attrs)
+          language = attrs["language"].to_s.strip
+          language = "en" if language.empty?
+          locale = attrs["locale"].to_s.strip
+          locale = language if locale.empty?
+          script = attrs["script"].to_s.strip
+          script = "Latn" if script.empty?
+          direction = attrs["direction"].to_s.strip
+          direction = "ltr" if direction.empty?
           Variant.new(
             edition: if attrs["edition"].to_s.strip.empty?
                        nil
                      else
                        attrs["edition"].to_s.strip
                      end,
-            locale: "en",
-            language: if attrs["language"].to_s.strip.empty?
-                        "en"
-                      else
-                        attrs["language"].to_s.strip
-                      end,
-            script: "Latn",
+            locale: locale,
+            language: language,
+            script: script,
             stage: if attrs["status"].to_s.strip.empty?
                      nil
                    else
                      attrs["status"].to_s.strip
                    end,
-            direction: "ltr",
+            direction: direction,
           )
         end
 
@@ -433,6 +639,16 @@ module Metanorma
           Diagnostic.new(
             code: code,
             severity: "error",
+            message: message,
+            subject: subject.to_s,
+            details: { "adapter" => adapter_name.to_s, "root" => root.to_s },
+          )
+        end
+
+        def warning_diagnostic(code, message, subject)
+          Diagnostic.new(
+            code: code,
+            severity: "warning",
             message: message,
             subject: subject.to_s,
             details: { "adapter" => adapter_name.to_s, "root" => root.to_s },

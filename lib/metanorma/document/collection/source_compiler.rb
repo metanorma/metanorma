@@ -49,13 +49,14 @@ module Metanorma
                     :compile_options
 
         def initialize(graph:, compile_dir:, flavor: nil, force: false,
-                       cache: true, compile_options: {})
+                       cache: true, compile_options: {}, nodes: nil)
           @graph = graph
           @compile_dir = File.expand_path(compile_dir.to_s)
           @flavor = flavor.to_s.strip.empty? ? nil : flavor.to_s.strip
           @force = force
           @cache = cache
           @compile_options = (compile_options || {}).transform_keys(&:to_sym)
+          @selected_nodes = nodes
         end
 
         def compile
@@ -90,7 +91,8 @@ module Metanorma
         private
 
         def document_nodes
-          Array(graph&.nodes).select do |node|
+          source = @selected_nodes.nil? ? graph&.nodes : @selected_nodes
+          Array(source).select do |node|
             node.kind.to_s == "document" && !source_for(node).nil?
           end
         end
