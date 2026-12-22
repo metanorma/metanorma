@@ -135,6 +135,9 @@ module DocxContentCheck
     # Text that is not compared: math is counted on its own.
     TEXT_SKIP = (SKIP + %w[fmt-stem]).freeze
 
+    # Elements that stand for white space between words.
+    BREAKS = %w[tab br].freeze
+
     SECTIONS = %w[clause annex appendix foreword introduction references
                   terms definitions abstract acknowledgements executivesummary
                   indexsect].freeze
@@ -287,7 +290,9 @@ module DocxContentCheck
       # An inline heading is a run in the paragraph that follows it.
       return if parent["inline-header"] == "true"
 
-      add_block("headings", Presentation.visible_text(elem), elem, {})
+      meta = sub_counts(elem)
+      tally_inline(meta)
+      add_block("headings", Presentation.visible_text(elem), elem, meta)
     end
 
     def paragraph(elem)
@@ -316,11 +321,21 @@ module DocxContentCheck
                           id: elem["id"] ? ident(elem) : ident(elem.parent))
     end
 
-    # A paragraph whose text is in the +parts+ children of +elem+ only.
+    # A paragraph whose text, math and images are in the +parts+ children of
+    # +elem+ only.
     def rendered_paragraph(elem, parts)
-      text = elem.element_children.select { |c| parts.include?(c.name) }
-        .map { |c| Presentation.visible_text(c) }.join
-      add_block("paragraphs", text, elem, DocxContentCheck.zero_counts)
+      rendered = elem.element_children.select { |c| parts.include?(c.name) }
+      text = rendered.map { |c| Presentation.visible_text(c) }.join
+      meta = summed_counts(rendered)
+      tally_inline(meta)
+      add_block("paragraphs", text, elem, meta)
+    end
+
+    def summed_counts(elems)
+      elems.map { |c| sub_counts(c) }
+        .reduce(DocxContentCheck.zero_counts) do |sum, counts|
+          sum.merge(counts) { |_, x, y| x + y }
+        end
     end
 
     def add_paragraph(elem, counted:, id: ident(elem))
@@ -377,9 +392,11 @@ module DocxContentCheck
         end
       end
 
+      # A tab or line break separates words ("1<tab/>Scope").
       def visible_text(node)
         node.children.map do |c|
           if c.text? then c.text
+          elsif BREAKS.include?(c.name) then " "
           elsif c.element? && !TEXT_SKIP.include?(c.name) then visible_text(c)
           else ""
           end
@@ -396,6 +413,7 @@ module DocxContentCheck
     # mc:Fallback repeats the mc:Choice content; deleted text is not shown.
     HIDDEN = %w[Fallback del].freeze
     PICTURES = %w[drawing imagedata].freeze
+    BREAKS = %w[tab br cr].freeze
 
     # Block types matched on their text.
     TEXT_TYPES = %w[headings paragraphs].freeze
@@ -620,9 +638,15 @@ module DocxContentCheck
       DocxContentCheck.digest(text(node))
     end
 
+    # A tab or line break run separates words.
     def text(node)
-      visible(node).select { |e| e.name == "t" && !inside?(e, "oMath") }
-        .map(&:text).join
+      visible(node).filter_map do |e|
+        next if inside?(e, "oMath")
+
+        if e.name == "t" then e.text
+        elsif BREAKS.include?(e.name) then " "
+        end
+      end.join
     end
 
     def read_notes(parts)

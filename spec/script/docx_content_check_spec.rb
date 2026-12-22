@@ -162,6 +162,19 @@ module DocxContentCheckBuilder
       '</fmt-termsource></term><p id="scope-p2">',
   }.freeze
 
+  # Math in the scope heading.
+  HEADING_MATH = {
+    "1<tab/>Scope</fmt-title>" =>
+      "1<tab/>Scope of <fmt-stem><math><mi>n</mi></math></fmt-stem>" \
+      "</fmt-title>",
+  }.freeze
+  # Math in the first bibliography entry.
+  BIBITEM_MATH = {
+    "<em>Standard reference temperature</em>" =>
+      "<em>Standard reference temperature</em> " \
+      "<fmt-stem><math><mi>T</mi></math></fmt-stem>",
+  }.freeze
+
   # The sample formula, with its key, as a whole.
   FORMULA = %r{<formula id="frm1">.*?</formula>}m
 
@@ -392,6 +405,22 @@ module DocxContentCheckBuilder
 
     xml + "<w:p>#{run('[SOURCE: ISO 14864:1998, 3.1, modified — Note 1 ' \
                       'to entry added for ')}#{math('n')}#{run('.]')}</w:p>"
+  end
+
+  # Build options: the scope heading with its math, or without it when
+  # +math+ is false.
+  def heading_math(math: true)
+    xml = "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>" \
+          "#{run("1\tScope of ")}#{math('n') if math}</w:p>"
+    { blocks: { scope_title: xml } }
+  end
+
+  # Build options: the first bibliography entry with its math, or without
+  # it when +math+ is false.
+  def bibitem_math(math: true)
+    xml = "<w:p>#{run('ISO 1, Standard reference temperature ')}" \
+          "#{math('T') if math}</w:p>"
+    { blocks: { iso1: xml } }
   end
 
   # Build options: fig0 before scope-p2, with fig1 there and fig0 where
@@ -798,6 +827,45 @@ RSpec.describe DocxContentCheck do
                                               builder.term(source: false)))
     paragraphs = a_hash_including("paragraphs" => lost(1, "fts1"))
     expect(report).to include("ok" => false, "types" => paragraphs)
+  end
+
+  # The title's <tab/> separates the number from the words.
+  it "matches a heading whose number Word supplies in place" do
+    heading = builder.para("Scope", style: "Heading1")
+    headings = a_hash_including("missing_ids" => [], "text_differs" => 1)
+    expect(check(blocks: { scope_title: heading })).to include(
+      "ok" => true, "types" => a_hash_including("headings" => headings),
+    )
+  end
+
+  def math_found(count)
+    a_hash_including("math" => a_hash_including("expected" => count,
+                                                "found" => count,
+                                                "missing_ids" => []))
+  end
+
+  it "counts math in a heading" do
+    report = check_edited(builder::HEADING_MATH, **builder.heading_math)
+    expect(report).to include("ok" => true, "types" => math_found(3))
+  end
+
+  it "reports math dropped from a heading against the heading" do
+    report = check_edited(builder::HEADING_MATH,
+                          **builder.heading_math(math: false))
+    math = a_hash_including("math" => lost(1, "scope-title"))
+    expect(report).to include("ok" => false, "types" => math)
+  end
+
+  it "reports math dropped from a bibliography entry against the entry" do
+    report = check_edited(builder::BIBITEM_MATH,
+                          **builder.bibitem_math(math: false))
+    math = a_hash_including("math" => lost(1, "ISO1"))
+    expect(report).to include("ok" => false, "types" => math)
+  end
+
+  it "counts math in a bibliography entry" do
+    report = check_edited(builder::BIBITEM_MATH, **builder.bibitem_math)
+    expect(report).to include("ok" => true, "types" => math_found(3))
   end
 
   it "counts a paragraph found only in a page header as found" do
