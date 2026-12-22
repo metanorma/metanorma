@@ -61,16 +61,26 @@ module Metanorma
         Array(report.diagnostics).group_by { |d| self.class.key(d) }
       end
 
-      # Entries sharing a key are paired in report order.
+      # Entries sharing a key are first matched by policy, regardless of
+      # report order, so reordering or losing one entry does not show up as
+      # a policy change. The entries left over are paired in report order:
+      # a pair is changed, an unpaired baseline entry removed and an
+      # unpaired build entry added.
       def compare(key, baseline, build, result)
-        baseline.zip(build).each do |before, after|
-          if after.nil?
-            result.removed << before
-          elsif before.policy != after.policy
-            result.changed << Change.new(key, before, after)
-          end
+        before, after = unmatched(baseline, build)
+        before.zip(after).each do |b, a|
+          a ? result.changed << Change.new(key, b, a) : result.removed << b
         end
-        result.added.concat(build.drop(baseline.size))
+        result.added.concat(after.drop(before.size))
+      end
+
+      def unmatched(baseline, build)
+        build = build.dup
+        before = baseline.reject do |b|
+          i = build.index { |a| a.policy == b.policy }
+          i && build.delete_at(i)
+        end
+        [before, build]
       end
     end
   end

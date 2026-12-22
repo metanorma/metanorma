@@ -92,6 +92,33 @@ RSpec.describe Metanorma::Parity::DiagnosticDiff do # rubocop:disable RSpec/Spec
     end
   end
 
+  describe "diagnostics sharing a key" do
+    # Diffs two reports of unanchored "X" diagnostics with these policies.
+    def diff_policies(baseline, build)
+      described_class.new(
+        report(*baseline.map { |p| diagnostic("X", p) }),
+        report(*build.map { |p| diagnostic("X", p) }),
+      ).diff
+    end
+
+    it "removes the entry the build lost, not the first one in order" do
+      result = diff_policies(%w[warning error], %w[error])
+      expect([result.removed.map(&:policy), result.added, result.changed])
+        .to eq([["warning"], [], []])
+    end
+
+    it "gives an empty diff when only their order differs" do
+      expect(diff_policies(%w[warning error], %w[error warning])).to be_empty
+    end
+
+    it "reports a policy change once the same-policy entries are matched" do
+      result = diff_policies(%w[warning info], %w[error warning])
+      changes = result.changed.map { |c| [c.baseline.policy, c.build.policy] }
+      expect([changes, result.added, result.removed])
+        .to eq([[%w[info error]], [], []])
+    end
+  end
+
   it "reports every build diagnostic as added against an empty baseline" do
     result = described_class.new(report, baseline).diff
     expect(keys(result.added)).to eq(keys(baseline.diagnostics))
