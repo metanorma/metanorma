@@ -16,8 +16,11 @@ module Metanorma
         module ClassMethods
           def hash_attribute(name)
             attribute name, :hash, default: -> { {} }
-            original = instance_method(name)
-            define_method(name) do |*args|
+            original = Ractor.make_shareable(instance_method(name))
+            # The UnboundMethod/Symbol captures are shareable; the defining
+            # Proc must be too, for the reader to be callable from any
+            # Ractor (a define_method Proc is Ractor-bound otherwise).
+            define_method(name, &Ractor.make_shareable(proc do |*args|
               value = original.bind_call(self, *args)
               return value unless args.empty? && value.is_a?(::Hash) &&
                 !value.instance_of?(::Hash)
@@ -27,7 +30,7 @@ module Metanorma
               end
               public_send(:"#{name}=", plain)
               public_send(name)
-            end
+            end))
           end
         end
       end

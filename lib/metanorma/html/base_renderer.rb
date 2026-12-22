@@ -466,15 +466,27 @@ module Metanorma
       def render_liquid(template_name, assigns)
         resolver = template_resolver
         template_path = resolver.resolve(template_name)
-        template = TEMPLATE_CACHE_MUTEX.synchronize do
-          TEMPLATE_CACHE[template_path] ||= Liquid::Template.parse(File.read(template_path))
-        end
+        template = cached_template(template_path)
         assigns = assigns.transform_keys(&:to_s) if assigns.is_a?(Hash)
         context = Liquid::Context.build(
           environments: assigns,
           registers: { file_system: resolver },
         )
         template.render(context)
+      end
+
+      # Parsed Liquid template cache. The main Ractor shares TEMPLATE_CACHE
+      # under its mutex; a non-main Ractor cannot read the constant hash or
+      # the mutex, so it keeps its own cache in a Thread-local slot.
+      def cached_template(template_path)
+        if Ractor.current == Ractor.main
+          TEMPLATE_CACHE_MUTEX.synchronize do
+            TEMPLATE_CACHE[template_path] ||= Liquid::Template.parse(File.read(template_path))
+          end
+        else
+          cache = Thread.current[:metanorma_html_template_cache] ||= {}
+          cache[template_path] ||= Liquid::Template.parse(File.read(template_path))
+        end
       end
 
       # Site-mode hooks. A site build mixes Html::SitePage into the renderer:

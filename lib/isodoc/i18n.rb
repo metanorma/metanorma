@@ -49,8 +49,19 @@ module IsoDoc
       @labels.each_key do |k|
         methods.include?(k.downcase.to_sym) ||
           self.class.methods.include?(k.downcase.to_sym) and next
-        self.class.send(:define_method, k.downcase) { get[k] }
+        self.class.define_label_accessor(k.downcase, k)
       end
+    end
+
+    # Define a label accessor. The defining Proc is made shareable — its
+    # creation-time self is the class and the captured key is frozen — so
+    # the accessor can be called from any Ractor (a define_method Proc is
+    # otherwise Ractor-bound).
+    def self.define_label_accessor(name, key)
+      method_name = name.freeze
+      label_key = key.frozen? ? key : key.dup.freeze
+      define_method(method_name,
+                    &Ractor.make_shareable(proc { get[label_key] }))
     end
 
     # populate with variables, Liquid, inflections, ordinals/spellout
