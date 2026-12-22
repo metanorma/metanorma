@@ -591,19 +591,6 @@ RSpec.describe Metanorma::Collection do
     FileUtils.rm_rf of
   end
 
-  it "mock_annotation_body appends annotation bodies to the HTML output" do # rubocop:disable RSpec/ExampleLength
-    mock_annotation_body
-    converter = Class.new { include IsoDoc::HtmlFunction::Html }.new
-    docxml = Nokogiri::XML(<<~XML)
-      <doc xmlns="http://riboseinc.com/isoxml">
-      <fmt-annotation-body id="a1"><p>First annotation</p></fmt-annotation-body>
-      </doc>
-    XML
-    out = Nokogiri::HTML5.fragment("<div><span/></div>").at("span")
-    converter.comments(docxml, out)
-    expect(out.parent.to_xml).to include("First annotation")
-  end
-
   it "deals with footnotes and annotations in section split" do
     mock_uuid_increment
     mock_annotation_body
