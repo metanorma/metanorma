@@ -24,17 +24,6 @@ ISO_123_SHORT = <<~XML.freeze
   </bibitem>
 XML
 
-IEC_60050_103 = <<~XML.freeze
-  <bibitem type="standard" id="IEC60050-103">
-    <fetched>#{Date.today}</fetched>
-    <title language="en" script="Latn">International Electrotechnical Vocabulary (IEV) - Part 103: Mathematics - Functions</title>
-    <docidentifier type="IEC" primary="true">IEC 60050-103:2009</docidentifier>
-    <date type="published"><on>2009-12-14</on></date>
-    <contributor>    <role type="publisher"/>    <organization>      <name>International Electrotechnical Commission</name>      <abbreviation>IEC</abbreviation>      <uri>www.iec.ch</uri>    </organization>  </contributor>
-    <status><stage>PUBLISHED</stage></status>
-  </bibitem>
-XML
-
 ISO_124_SHORT = <<~XML.freeze
   <bibitem type="standard" id="ISO124">
     <fetched>#{Date.today}</fetched>
@@ -394,22 +383,6 @@ RSpec.describe Metanorma::Standoc do
       * [[[iso123,ISO 123:2001]]] _Standard_
     INPUT
     expect(File.exist?("#{Dir.home}/.relaton/cache")).to be true
-    # We have disabled iev fetching, so will not test this
-    # expect(File.exist?("#{Dir.home}/.iev/cache")).to be false
-
-    mock_iecbib_get_60050_103
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
-      [bibliography]
-      == Normative References
-      * [[[iev,IEV]]], _iev_
-
-      == Terms and definitions
-      === Automation
-
-      [.source]
-      <<iev,clause="103-01-02">>
-    INPUT
-    # expect(File.exist?("#{Dir.home}/.iev/cache")).to be true
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
@@ -930,15 +903,6 @@ RSpec.describe Metanorma::Standoc do
     expect(Relaton::Iso::Bibliography).to receive(:get)
       .with(pubid_or_string("ISO 124"), "2014", anything)
       .and_return(Relaton::Bib::Bibitem.from_xml(ISO_124_DATED))
-  end
-
-  # RelatonIev expands the IEV reference into IEC 60050-<part> and fetches
-  # that part; the generic IEV item is built locally, so let it through.
-  def mock_iecbib_get_60050_103
-    allow(Relaton::Iec::Bibliography).to receive(:get).and_call_original
-    expect(Relaton::Iec::Bibliography).to receive(:get)
-      .with(pubid_or_string("IEC 60050-103"), nil, anything)
-      .and_return(Relaton::Bib::Bibitem.from_xml(IEC_60050_103))
   end
 
   def mock_ietfbib_get_123

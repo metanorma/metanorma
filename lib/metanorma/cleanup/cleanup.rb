@@ -1,7 +1,6 @@
 require "nokogiri"
 require "pathname"
 require "html2doc"
-require "relaton_iev"
 require "forwardable"
 require_relative "attachment"
 require_relative "block"
@@ -184,8 +183,7 @@ module Metanorma
         :related_cleanup, # feeds: termdef_cleanup
         :origin_cleanup, # feeds: termdef_cleanup
         :bookmark_cleanup,
-        :termdef_cleanup, # feeds: relaton_iev_cleanup, term_index_cleanup
-        :relaton_iev_cleanup,
+        :termdef_cleanup, # feeds: term_index_cleanup
         :relaton_log_cleanup,
         :element_name_cleanup,
         :term_index_relocate, # feeds: term_index_cleanup
