@@ -535,7 +535,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns that video is a skipped node" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_29')}
 
       video::video_file.mp4[]
     INPUT
@@ -621,7 +621,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     # Scenario 5: Callouts without annotations block - should warn but not abort
     input5 = <<~INPUT
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_62')}
       [source,ruby]
       --
       puts "Hello, world." <1>
@@ -762,12 +762,15 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   context "logging errors" do
+    # These examples check the log's content and filters, not the build
+    # gate: the broken xref (STANDOC_38) is reclassified to warning.
     let(:input) do
       <<~INPUT
         = Document title
         Author
         :docfile: test.adoc
         :no-pdf:
+        :validation-warning: STANDOC_38
         :no-isobib-cache:
 
         [[Clause1]]
@@ -1234,11 +1237,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   it "Warning if no block for footnoteblock" do
+    # message text only, not the build gate
     errors = convert_and_capture_errors(<<~INPUT)
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_15
 
       footnoteblock:[id1]
     INPUT
@@ -1269,11 +1274,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   it "Warning if xref/@target, xref/location/@target, index/@to does not point to a real anchor" do
+    # message text only, not the build gate
     errors = convert_and_capture_errors(<<~INPUT)
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_38
 
       <<id1>>
       <<id1;to!id2>>
@@ -1285,11 +1292,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   it "Warns when an xref targets an unnumbered formula" do
+    # message text only, not the build gate
     errors = convert_and_capture_errors(<<~INPUT)
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_76
 
       <<eqn_TestUnnumbered>>
 
@@ -1413,7 +1422,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "Warning if related term missing" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_27')}
 
       == Terms and definitions
 
@@ -1430,7 +1439,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       .not_to include("Did you mean to point to a subterm?")
 
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_27')}
 
       [[xyz]]
       == Terms and definitions
@@ -1448,7 +1457,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       .to include("Did you mean to point to a subterm?")
 
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_26')}
 
       == Terms and definitions
 
@@ -1645,12 +1654,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     FileUtils.cp "spec/fixtures/gibberish.svg", "gibberish.svg"
 
     # The same invalid SVG asset, referenced as a plain author image,
-    # keeps being validated.
+    # keeps being validated. Message text only, not the build gate.
     input = <<~INPUT
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_56
 
       .SVG title
       image::gibberish.svg[]
@@ -1685,9 +1695,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).not_to include("Corrupt SVG image detected")
 
     FileUtils.rm_rf "test.xml"
+    # message text only, not the build gate
     errors = convert_and_capture_errors(
       input.sub(":no-pdf:",
-                ":svg-conform-profile: svg:svg_1_2_rfc\n:no-pdf:"),
+                ":svg-conform-profile: svg:svg_1_2_rfc\n" \
+                ":validation-warning: STANDOC_56\n:no-pdf:"),
     )
     expect(errors).to include("Corrupt SVG image detected")
   end
@@ -1808,11 +1820,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     FileUtils.rm_rf "test.xml"
     FileUtils.cp "spec/fixtures/gibberish.svg",
                  "gibberish.svg"
+    # message text only, not the build gate
     input = <<~INPUT
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_56
 
       [[ref1]]
       .SVG title
@@ -1882,6 +1896,8 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns if two identical preferred term designations" do
     FileUtils.rm_f "test.xml"
+    # message text only, not the build gate: STANDOC_24 is reclassified
+    # to warning in both fixtures
 
     begin
       input = <<~INPUT
@@ -1889,6 +1905,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
         Author
         :docfile: test.adoc
         :nodoc:
+        :validation-warning: STANDOC_24
 
         == Terms and Definitions
 
@@ -1915,6 +1932,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
         Author
         :docfile: test.adoc
         :nodoc:
+        :validation-warning: STANDOC_24
 
         == Terms and Definitions
 
@@ -2059,12 +2077,14 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(result[:xml_exists]).to be false
   end
 
+  # The empty-block fixtures check the message text, not the build gate:
+  # each reclassifies STANDOC_39 to warning.
   context "warns of empty elements: " do
     it "notes" do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         [NOTE]
@@ -2092,7 +2112,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         ====
@@ -2117,7 +2137,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         [WARNING]
@@ -2144,7 +2164,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         [figure]
@@ -2171,7 +2191,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         ____
@@ -2196,7 +2216,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         ....
@@ -2221,7 +2241,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         [source,ruby]
@@ -2248,7 +2268,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       FileUtils.rm_f "test.xml"
 
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR}
+        #{validating_hdr_warning('STANDOC_39')}
 
         .Caption
         [stem]

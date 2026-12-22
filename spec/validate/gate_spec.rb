@@ -39,7 +39,9 @@ module GateSpecHelpers
   end
 end
 
-RSpec.describe Metanorma::Compile do
+# The card fixes this spec at spec/validate/gate_spec.rb; it covers Log,
+# Validate and Compile, so no single described class matches the path.
+RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
   include GateSpecHelpers
 
   describe Metanorma::Utils::Log do

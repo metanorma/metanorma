@@ -61,7 +61,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns about missing fields in asciibib" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_12')}
 
       [bibliography]
       == Normative References
@@ -95,7 +95,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns about missing fields in asciibib" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_10', 'STANDOC_12')}
 
       [bibliography]
       == Normative References
@@ -111,7 +111,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).to include("The following reference is missing an anchor")
 
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_12')}
 
       [bibliography]
       == Normative References
@@ -130,7 +130,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns about malformed biblio span" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_53')}
 
       [bibliography]
       == Normative References
@@ -142,7 +142,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns that cross-reference to bibliography is not a real reference" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_38')}
 
       [.source]
       <<iso123>>
@@ -150,7 +150,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).to include("iso123 does not have a corresponding anchor ID in the bibliography")
 
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_38', 'STANDOC_12')}
 
       <<iso123>>
 
@@ -170,7 +170,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns of Non-reference in bibliography" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{VALIDATING_BLANK_HDR}
+      #{validating_hdr_warning('STANDOC_43')}
 
       == Normative References
       * I am not a reference
@@ -279,11 +279,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   it "warns if numeric normative reference" do
     FileUtils.rm_f "test.xml"
 
+    # message text only, not the build gate
     input = <<~INPUT
       = Document title
       Author
       :docfile: test.adoc
       :nodoc:
+      :validation-warning: STANDOC_49
 
       [bibliography]
       == Normative references
@@ -373,11 +375,14 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   it "warns on unrecognised bibliographic style" do
     FileUtils.rm_f "test.xml"
 
+    # message text only, not the build gate (A is also a numeric
+    # normative reference, STANDOC_49)
     input = <<~INPUT
       = Document title
       Author
       :docfile: test.adoc
       :nodoc:
+      :validation-warning: STANDOC_60, STANDOC_49
 
       <<A,style=pizza%>>
 
