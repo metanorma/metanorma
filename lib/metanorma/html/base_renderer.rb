@@ -752,6 +752,8 @@ module Metanorma
 
       register_inline_render Metanorma::Document::Components::Inline::EmRawElement,
                              :render_em
+      register_inline_render Metanorma::Document::Components::Inline::Bcp14Element,
+                             :render_bcp14
       register_inline_render Metanorma::Document::Components::Inline::StrongRawElement,
                              :render_strong
       register_inline_render Metanorma::Document::Components::Inline::TtElement,
@@ -960,6 +962,7 @@ module Metanorma
 
       def render_cell_content(cell) = @inline_renderer.render_cell_content(cell)
       def render_em(el) = @inline_renderer.render_em(el)
+      def render_bcp14(el) = @inline_renderer.render_bcp14(el)
       def render_strong(el) = @inline_renderer.render_strong(el)
       def render_tt(el) = @inline_renderer.render_tt(el)
       def render_sub(el) = @inline_renderer.render_sub(el)

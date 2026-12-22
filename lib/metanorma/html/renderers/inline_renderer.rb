@@ -231,6 +231,17 @@ module Metanorma
           render_inline_tag("span", el, class: "small-caps")
         end
 
+        # BCP 14 requirement keyword (MUST, SHALL, ...): the legacy HTML
+        # wrapped it in <span class="bcp14">. The model holds only the
+        # keyword text (map_content), so there are no child nodes to walk.
+        def render_bcp14(el)
+          render_liquid("_element.html.liquid", {
+                          "tag" => "span",
+                          "extra_attrs" => element_attrs(class: "bcp14"),
+                          "content" => escape_html(el.text.to_s),
+                        })
+        end
+
         def render_underline(el)
           render_inline_tag("u", el)
         end
