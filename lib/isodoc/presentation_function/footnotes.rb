@@ -8,22 +8,21 @@ module IsoDoc
         x["target"] = seen[x["reference"]]
         ref = x["hiddenref"] == "true" ? "" : fn_ref_label(x)
         x << <<~FNOTE.strip
-          <fmt-fn-label><span class='fmt-caption-label'>#{ref}</span</fmt-fn-label>
+          <fmt-fn-label><span class='fmt-caption-label'>#{ref}</span></fmt-fn-label>
         FNOTE
       end
     end
 
     def footnote_container(fnotes, fnbodies)
       fnbodies.empty? and return
-      ctr = Nokogiri::XML::Node.new("fmt-footnote-container",
-                                    fnotes.first.document)
+      ctr = fnotes.first.document.create_element("fmt-footnote-container")
       fnbodies.each { |x| ctr << x }
       ctr
     end
 
     def fnbody(fnote, seen)
       add_fnbody?(fnote, seen) or return nil
-      body = Nokogiri::XML::Node.new("fmt-fn-body", fnote.document)
+      body = fnote.document.create_element("fmt-fn-body")
       add_id(body)
       body["target"] = fnote["id"]
       body["reference"] = fnote["reference"]

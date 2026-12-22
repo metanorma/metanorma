@@ -9,7 +9,7 @@ module IsoDoc
 
     def fmt_ref_elem(x)
       tag = x.name
-      y = Nokogiri::XML::Node.new("fmt-#{tag}", x.document)
+      y = x.document.create_element("fmt-#{tag}")
       x.attributes.keys.reject { |a| a == "id" }.each { |a| y[a] = x[a] }
       n = semx_fmt_dup(x) # semx/fmt-xref for ease of processing
       n.children.each { |c| y << c }

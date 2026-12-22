@@ -108,9 +108,8 @@ module IsoDoc
     end
 
     def convert_init(file, input_filename, debug)
-      docxml = Nokogiri::XML(file, &:huge)
+      docxml = Moxml.parse(file)
       filename, dir = init_file(input_filename, file, debug)
-      docxml.root.default_namespace = ""
       docxml_var_init(docxml)
       convert_i18n_init(docxml)
       metadata_init(@lang, @script, @locale, @i18n)

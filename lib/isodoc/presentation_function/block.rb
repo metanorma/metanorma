@@ -6,7 +6,7 @@ module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
     def lower2cap(text)
       text.nil? and return text
-      x = Nokogiri::XML("<a>#{text}</a>")
+      x = Moxml.parse("<a>#{text}</a>")
       firsttext = x.at(".//text()[string-length(normalize-space(.))>0]") or
         return text
       /^[[:upper:]][[:upper:]]/.match?(firsttext.text) and return text
@@ -296,7 +296,7 @@ module IsoDoc
 
     def quote_source(source, elem)
       s = semx_fmt_dup(source)
-      e = Nokogiri::XML::Node.new("eref", elem.document)
+      e = elem.document.create_element("eref")
       e << s.children
       s << e
       source.attributes.each_key { |k| e[k] = source[k] }

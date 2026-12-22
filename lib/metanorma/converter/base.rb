@@ -165,11 +165,7 @@ module Metanorma
       end
 
       def cleanup(result)
-        ret1 = if @sectioned_semantic
-                 moxml_context.parse(result)
-               else
-                 Nokogiri::XML(result)
-               end
+        ret1 = moxml_context.parse(result)
         @nocleanup and return ret1
         cleanup_processor = cleanup_class.new(self)
         ret1 = cleanup_processor.cleanup(ret1)

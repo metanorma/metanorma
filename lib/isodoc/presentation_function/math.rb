@@ -391,7 +391,7 @@ module IsoDoc
       mn = node.at(".//m:mn", MATHML).children.text
         .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
       if !mn.include?("<") && !mn.include?("&")
-        node.replace(Nokogiri::XML::Text.new(mn, node.document))
+        node.replace(node.document.create_text(mn))
       else
         node.replace(mn)
       end
@@ -405,7 +405,7 @@ module IsoDoc
     def stem_dup(node)
       sem_xml_descendant?(node) and return
       ret = semx_fmt_dup(node)
-      f = Nokogiri::XML::Node.new("fmt-stem", node.document)
+      f = node.document.create_element("fmt-stem")
       t = node["type"] and f["type"] = t
       f << ret
       node.next = f

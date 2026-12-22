@@ -74,7 +74,7 @@ module Metanorma
           direct = org.xpath("./address | ./phone | ./email | ./uri")
           next if direct.empty?
 
-          contact = Nokogiri::XML::Node.new("contact", org.document)
+          contact = org.document.create_element("contact")
           logo = org.at_xpath("./logo")
           logo&.before(contact) || org << contact
           direct.each { |n| contact << n }
@@ -90,7 +90,7 @@ module Metanorma
           next if c.at("./role")
 
           @log.add("STANDOC_74", clause, params: [])
-          role = Nokogiri::XML::Node.new("role", org.document)
+          role = org.document.create_element("role")
           role["type"] = "author"
           c.before(role)
         end

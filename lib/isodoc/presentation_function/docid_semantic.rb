@@ -138,7 +138,7 @@ module IsoDoc
     end
 
     def std_docid_semantic_restore_format(id, nbsp, bracket)
-      nbsp and Nokogiri::XML(id).traverse do |n|
+      nbsp and Moxml.parse(id).traverse do |n|
         n.text? or next
         n.replace(n.text.gsub(" ", "\u00a0"))
       end

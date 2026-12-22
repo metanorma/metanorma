@@ -118,7 +118,7 @@ module IsoDoc
 
     def semx_fmt_dup(elem)
       add_id(elem)
-      new = Nokogiri::XML(<<~XML).root
+      new = Moxml.parse(<<~XML).root
         <semx xmlns='#{elem.namespace.href}' element='#{elem.name}' source='#{elem['original-id'] || elem['id']}'>#{to_xml(elem.children)}</semx>
       XML
       strip_duplicate_ids(nil, elem, new)

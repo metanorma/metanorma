@@ -37,7 +37,7 @@ module IsoDoc
     end
 
     def fmt_sourcecode(elem, ret1)
-      ret = Nokogiri::XML::Node.new("fmt-#{elem.name}", elem.document)
+      ret = elem.document.create_element("fmt-#{elem.name}")
       elem.attributes.each_key { |x| x != "id" and ret[x] = elem[x] }
       ret1.xpath(ns("./name")).each(&:remove)
       ret << ret1.children

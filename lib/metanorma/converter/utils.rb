@@ -84,9 +84,9 @@ module Metanorma
 
       def to_xml(node)
         if defined?(Moxml::Document) && node.is_a?(Moxml::Document)
-          # expand_empty: false — self-close empty elements, matching
-          # the Nokogiri AS_XML output the classic pipeline emits
-          node.to_xml(encoding: "UTF-8", indent: 2, expand_empty: false)
+          # indent: 0 and expand_empty: false — the compact, self-closing
+          # output the Nokogiri AS_XML path emits.
+          node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
         else
           node.to_xml(encoding: "UTF-8", indent: 2,
                       save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)

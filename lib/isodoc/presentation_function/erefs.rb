@@ -18,7 +18,7 @@ module IsoDoc
     def citeas_cleanup(ref)
       ref.nil? and return nil
       if ref.include?("<")
-        xml = Nokogiri::XML("<root>#{ref}</root>")
+        xml = Moxml.parse("<root>#{ref}</root>")
         xml.xpath("//semx").each { |x| x.replace(x.children) }
         ref = to_xml(xml.at("//root").children)
       end

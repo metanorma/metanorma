@@ -183,8 +183,15 @@ module IsoDoc
     end
 
     def to_xml(node)
-      node&.to_xml(encoding: "UTF-8", indent: 0,
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+      return unless node
+
+      if node.is_a?(Nokogiri::XML::Node) ||
+          node.is_a?(Nokogiri::XML::NodeSet)
+        node.to_xml(encoding: "UTF-8", indent: 0,
+                    save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+      else
+        node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      end
     end
   end
 end

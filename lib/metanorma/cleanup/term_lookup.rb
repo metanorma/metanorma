@@ -114,7 +114,7 @@ module Metanorma
           modify_ref_node(x, target)
         else
           # bare mention resolved by fallback: the macro left no xrefrender
-          ref = Nokogiri::XML::Node.new("xref", @xmldoc)
+          ref = @xmldoc.create_element("xref")
           ref["target"] = @lookup[:term][target] || target
           node.at("..").add_child(ref)
         end
