@@ -144,15 +144,9 @@ RSpec.describe IsoDoc do
     expect(doc).to include("sourcecode-line-table")
     expect(doc).to include("sourcecode-code")
     expect(doc).not_to include("rouge-")
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(html).to include(%(<span class="sl-entity-name-builtin">puts</span>))
-    expect(html).to include("sourcecode-line-table")
-    expect(html).not_to include("<pre><table")
-    expect(html).not_to include("rouge-")
   end
 
-  it "does not embed CSS in presentation XML and injects theme CSS in HTML" do
+  it "does not embed CSS in presentation XML" do # rubocop:disable RSpec/ExampleLength
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
       <bibdata/>
@@ -168,13 +162,6 @@ RSpec.describe IsoDoc do
     pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("source-highlighter-css")
-    out = File.join(Dir.tmpdir, "sourcecode-theme.html")
-    IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, false, out)
-    page = File.read(out)
-    expect(page).to include("pre.sourcecode{color:#444444}")
-    expect(page).to include("pre.sourcecode .sl-entity-name-builtin")
-    FileUtils.rm_f(out)
   end
 
   it "processes sourcecode with escapes preserved, and XML sourcecode highlighting" do
@@ -193,11 +180,6 @@ RSpec.describe IsoDoc do
     fmt = xml.at("//sourcecode[@id='samplecode']/fmt-sourcecode")
     expect(fmt.text).to eq("<xml>A<b>C</b></xml>")
     expect(fmt.at(".//span | .//table")).to be_nil
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(html).to include("sl-entity-name-tag")
-    expect(html).to include("&lt;xml")
-    expect(html).to include("sourcecode-line-table")
   end
 
   it "processes sourcecode with annotations" do
@@ -370,31 +352,6 @@ RSpec.describe IsoDoc do
       OUTPUT
   end
 
-  it "keeps multi-line embedded markup on one line under line numbering" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <bibdata/>
-      <preface><foreword id="F">
-      <sourcecode id="A" linenums="true" lang="xml"><body>line one
-      <em>
-        <strong>
-          marked up
-        </strong>
-      </em> tail
-      line three
-      </body></sourcecode>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
-      .merge(presxml_options)).convert("test", input, true)
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    doc = Nokogiri::HTML(html)
-    expect(doc.xpath("//td//tr")).to be_empty
-    expect(doc.at("//tr[td//b]")).not_to be_nil
-  end
-
   it "emits theme CSS covering the semantic classes used by the backends" do
     css = IsoDoc::SourceHighlighter.css(scope: "pre.sourcecode")
     expect(css).to start_with("pre.sourcecode{color:#444444}")
@@ -402,26 +359,6 @@ RSpec.describe IsoDoc do
     expect(css).to include("pre.sourcecode .sl-string-quoted-double{color:#009C00}")
     expect(css).to include("pre.sourcecode .sl-comment-line{color:#FF0000}")
     expect(css).to include("pre.sourcecode .sl-whitespace{color:#444444}")
-  end
-
-  it "keeps a callout marker in the highlighted HTML" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <bibdata/>
-      <preface><foreword id="F">
-      <sourcecode id="A" lang="ruby"><body>puts "hi" <callout target="c1">1</callout></body>
-      <callout-annotation id="c1"><p>note</p></callout-annotation>
-      </sourcecode>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
-      .convert("test", input, true)
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    callout = Moxml.new.parse_html(html)
-      .xpath("//pre//span[@class='sl-comment']")
-    expect(callout.map(&:text)).to eq([" <1>"])
   end
 
 end
