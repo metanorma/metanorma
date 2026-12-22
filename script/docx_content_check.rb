@@ -1,0 +1,694 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Per-type content check of a DOCX against the presentation XML it was made
+# from (metanorma/metanorma#1930).
+#
+# The question asked is "what content of the presentation XML is absent from
+# the DOCX, and is the block order kept?". It counts, per type, in both files:
+#
+#   headings     section titles (fmt-title of a clause, annex, foreword ...)
+#                vs paragraphs with a heading style or an outline level
+#   paragraphs   <p> outside tables and footnotes vs body <w:p> that are not
+#                headings, captions, TOC entries, figures or display formulas
+#   tables       <table> vs <w:tbl> (outermost only)
+#   table_rows   <tr> vs <w:tr>
+#   table_cells  <td>/<th> vs <w:tc> (a vertically merged continuation cell
+#                is not a cell)
+#   figures      <figure> vs a run of body paragraphs that carry pictures
+#   images       <image> vs <w:drawing> / VML <v:imagedata>
+#   footnotes    <fmt-fn-body> outside tables vs footnotes.xml + endnotes.xml
+#   formulas     <formula> vs paragraphs with display math (<m:oMathPara>)
+#   math         <fmt-stem> vs <m:oMath>
+#
+# Headings, paragraphs, tables, figures and formulas also form a block
+# sequence on each side; the two sequences are aligned (LCS) to name the
+# blocks the DOCX lost and the blocks it moved. Paragraphs and headings are
+# matched on a digest of their letters and digits; the digest never leaves
+# the process.
+#
+# Reference documents are private: the output carries counts and element
+# ids only, never document text.
+#
+# Usage:
+#   bundle exec ruby script/docx_content_check.rb DOC.presentation.xml DOC.docx
+#   bundle exec ruby script/docx_content_check.rb --json out.json PRES DOCX
+#
+# Output: the JSON report on stdout (or in --json FILE) and a one-line
+# summary on stderr. Exit 0 when nothing is short, missing or out of order,
+# 1 when something is, 2 on a usage error.
+
+require "json"
+require "digest"
+require "optparse"
+require "nokogiri"
+require "zip"
+require "diff/lcs"
+
+module DocxContentCheck
+  TYPES = %w[headings paragraphs tables table_rows table_cells figures images
+             footnotes formulas math].freeze
+
+  # Per-block counts carried in Block#meta, and the type each one reports to.
+  META_TYPES = { rows: "table_rows", cells: "table_cells", images: "images",
+                 math: "math" }.freeze
+
+  # Block types matched by position only (no text digest); only these may be
+  # declared moved without a digest match.
+  UNKEYED = %w[tables figures formulas].freeze
+
+  Block = Struct.new(:type, :key, :id, :meta) do
+    def token
+      "#{type}:#{key}"
+    end
+  end
+
+  def self.digest(text)
+    norm = text.unicode_normalize(:nfkc).downcase.gsub(/[^\p{L}\p{N}]/, "")
+    norm.empty? ? nil : Digest::SHA256.hexdigest(norm)[0, 16]
+  end
+
+  def self.zero_counts
+    META_TYPES.keys.to_h { |k| [k, 0] }
+  end
+
+  # Reads the presentation XML.
+  class Presentation
+    # Subtrees that are not rendered: metadata, and the semantic originals
+    # that the presentation stage shadows with an fmt-* rendering.
+    SKIP = %w[bibdata metanorma-extension localized-strings
+              presentation-metadata title name stem xref eref origin link
+              concept preferred admitted deprecates definition termsource
+              identifier fn fmt-xref-label fmt-fn-label index bookmark
+              annotation-container review-container].freeze
+
+    # Text that is not compared: math is counted on its own.
+    TEXT_SKIP = (SKIP + %w[fmt-stem]).freeze
+
+    SECTIONS = %w[clause annex foreword introduction references terms
+                  definitions abstract acknowledgements executivesummary
+                  indexsect].freeze
+
+    # Blocks inside a figure that are not the figure's paragraphs.
+    NESTED_BLOCKS = %w[table figure].freeze
+
+    COUNTED = { "tr" => :rows, "td" => :cells, "th" => :cells,
+                "image" => :images, "fmt-stem" => :math }.freeze
+
+    # Tables, figures, formulas, paragraphs and footnote bodies are leaves of
+    # the walk: everything inside them belongs to them. Table footnotes stay
+    # in the table (they are table notes, not Word footnotes).
+    HANDLERS = { "table" => :table, "figure" => :figure,
+                 "formula" => :formula, "fmt-fn-body" => :footnote,
+                 "fmt-title" => :heading, "p" => :paragraph }.freeze
+
+    attr_reader :blocks, :footnotes, :counts
+
+    def initialize(xml)
+      doc = Nokogiri::XML(xml)
+      doc.remove_namespaces!
+      @blocks = []
+      @footnotes = []
+      @counts = Hash.new(0)
+      walk(doc.root)
+    end
+
+    private
+
+    def walk(node)
+      node.element_children.each do |el|
+        next if SKIP.include?(el.name)
+
+        handler = HANDLERS[el.name]
+        handler ? send(handler, el) : tally_and_walk(el)
+      end
+    end
+
+    def tally_and_walk(elem)
+      kind = COUNTED[elem.name]
+      @counts[META_TYPES[kind]] += 1 if kind
+      walk(elem)
+    end
+
+    def counted_block(type, elem)
+      meta = sub_counts(elem)
+      META_TYPES.each { |key, t| @counts[t] += meta[key] }
+      add_block(type, nil, elem, meta)
+    end
+
+    def table(elem)
+      counted_block("tables", elem)
+    end
+
+    def formula(elem)
+      counted_block("formulas", elem)
+    end
+
+    # Paragraphs inside a figure (notes, keys) still count as paragraphs; the
+    # figure's images and math were counted with the figure.
+    def figure(elem)
+      counted_block("figures", elem)
+      walk_paragraphs(elem)
+    end
+
+    def walk_paragraphs(node)
+      node.element_children.each do |el|
+        next if SKIP.include?(el.name) || NESTED_BLOCKS.include?(el.name)
+
+        el.name == "p" ? add_paragraph(el, counted: true) : walk_paragraphs(el)
+      end
+    end
+
+    def footnote(elem)
+      @footnotes << Block.new("footnotes", Presentation.text_key(elem),
+                              ident(elem), {})
+    end
+
+    def heading(elem)
+      parent = elem.parent
+      return unless SECTIONS.include?(parent.name)
+      # An inline heading is a run in the paragraph that follows it.
+      return if parent["inline-header"] == "true"
+
+      add_block("headings", Presentation.text_key(elem), elem, {})
+    end
+
+    def paragraph(elem)
+      add_paragraph(elem, counted: false)
+    end
+
+    def add_paragraph(elem, counted:)
+      meta = sub_counts(elem)
+      unless counted
+        %i[math images].each do |k|
+          @counts[META_TYPES[k]] += meta[k]
+        end
+      end
+      key = Presentation.text_key(elem)
+      return if key.nil? && meta[:math].zero? && meta[:images].zero?
+
+      add_block("paragraphs", key, elem, meta)
+    end
+
+    def add_block(type, key, elem, meta)
+      @blocks << Block.new(type, key, ident(elem), meta)
+    end
+
+    def ident(elem)
+      elem["id"] || elem["original-id"] || elem["semx-id"] || elem["anchor"] ||
+        elem.path
+    end
+
+    def sub_counts(elem)
+      counts = DocxContentCheck.zero_counts
+      Presentation.each_visible(elem) do |el|
+        kind = COUNTED[el.name]
+        counts[kind] += 1 if kind
+      end
+      counts
+    end
+
+    class << self
+      def each_visible(node, &block)
+        node.element_children.each do |el|
+          next if SKIP.include?(el.name)
+
+          yield el
+          each_visible(el, &block)
+        end
+      end
+
+      def text_key(elem)
+        DocxContentCheck.digest(visible_text(elem))
+      end
+
+      def visible_text(node)
+        node.children.map do |c|
+          if c.text? then c.text
+          elsif c.element? && !TEXT_SKIP.include?(c.name) then visible_text(c)
+          else ""
+          end
+        end.join
+      end
+    end
+  end
+
+  # Reads the DOCX package.
+  class Docx
+    NOTE_SEPARATORS = %w[separator continuationSeparator
+                         continuationNotice].freeze
+
+    # mc:Fallback repeats the mc:Choice content; deleted text is not shown.
+    HIDDEN = %w[Fallback del].freeze
+    PICTURES = %w[drawing imagedata].freeze
+
+    COUNTED = { "tr" => :rows, "tc" => :cells, "drawing" => :images,
+                "imagedata" => :images, "oMath" => :math }.freeze
+
+    attr_reader :blocks, :footnotes, :counts, :header_footer_keys
+
+    def initialize(path)
+      parts = read_parts(path)
+      @styles = parse_styles(parts["word/styles.xml"])
+      @blocks = []
+      read_body(parts, path)
+      @footnotes = read_notes(parts)
+      @header_footer_keys = read_header_footer(parts)
+    end
+
+    private
+
+    def read_body(parts, path)
+      body = parse(parts["word/document.xml"])&.at_xpath("//body")
+      raise ArgumentError, "no word/document.xml body in #{path}" unless body
+
+      @counts = sub_counts(body).to_h { |key, n| [META_TYPES.fetch(key), n] }
+      walk(body, figure_run: false)
+    end
+
+    def read_parts(path)
+      parts = {}
+      Zip::File.open(path) do |zip|
+        zip.each do |entry|
+          next unless entry.name.match?(%r{\Aword/[^/]+\.xml\z})
+
+          parts[entry.name] = entry.get_input_stream.read
+        end
+      end
+      parts
+    end
+
+    def parse(xml)
+      return nil unless xml
+
+      doc = Nokogiri::XML(xml)
+      doc.remove_namespaces!
+      doc
+    end
+
+    def parse_styles(xml)
+      doc = parse(xml)
+      return {} unless doc
+
+      doc.xpath("//style").to_h do |s|
+        [s["styleId"], { id: s["styleId"],
+                         name: s.at_xpath("name")&.[]("val").to_s,
+                         outline: s.at_xpath("pPr/outlineLvl")&.[]("val"),
+                         based_on: s.at_xpath("basedOn")&.[]("val") }]
+      end
+    end
+
+    def visible(node, acc = [])
+      node.element_children.each do |el|
+        next if HIDDEN.include?(el.name)
+
+        acc << el
+        visible(el, acc)
+      end
+      acc
+    end
+
+    # A vertically merged continuation cell, or VML imagedata that repeats a
+    # drawing, is not counted again.
+    def repeat?(elem)
+      (elem.name == "tc" && continuation?(elem)) ||
+        (elem.name == "imagedata" && inside?(elem, "drawing"))
+    end
+
+    def continuation?(cell)
+      merge = cell.at_xpath("tcPr/vMerge")
+      merge && merge["val"] != "restart"
+    end
+
+    def inside?(elem, name)
+      elem.ancestors.any? { |a| a.name == name }
+    end
+
+    def walk(node, state)
+      node.element_children.each do |el|
+        case el.name
+        when "p" then state[:figure_run] = paragraph(el, state[:figure_run])
+        when "tbl"
+          add("tables", nil, el)
+          state[:figure_run] = false
+        when "sectPr", *HIDDEN then next
+        else walk(el, state)
+        end
+      end
+    end
+
+    # Returns whether this paragraph extends a run of picture paragraphs.
+    def paragraph(para, figure_run)
+      kind = classify(para)
+      case kind
+      when "figures"
+        figure_run ? merge_figure(para) : add("figures", nil, para)
+        return true
+      when nil then return figure_run && blank?(para)
+      when "headings", "paragraphs" then add(kind, text_key(para), para)
+      else add(kind, nil, para)
+      end
+      false
+    end
+
+    def classify(para)
+      style = style_info(para)
+      return nil if style[:toc_entry]
+
+      structural_kind(para) || text_kind(para, style)
+    end
+
+    def structural_kind(para)
+      return "figures" if visible(para).any? { |e| PICTURES.include?(e.name) }
+
+      "formulas" if visible(para).any? { |e| e.name == "oMathPara" }
+    end
+
+    def text_kind(para, style)
+      return "headings" if style[:heading]
+
+      "paragraphs" unless style[:caption] || blank?(para)
+    end
+
+    def blank?(para)
+      text_key(para).nil? && visible(para).none? { |e| e.name == "oMath" }
+    end
+
+    def merge_figure(para)
+      meta = @blocks.last.meta
+      sub_counts(para).each { |k, v| meta[k] += v }
+    end
+
+    def add(type, key, elem)
+      @blocks << Block.new(type, key, nil, sub_counts(elem))
+    end
+
+    def sub_counts(elem)
+      counts = DocxContentCheck.zero_counts
+      visible(elem).each do |el|
+        kind = COUNTED[el.name]
+        counts[kind] += 1 if kind && !repeat?(el)
+      end
+      counts
+    end
+
+    def style_info(para)
+      chain = style_chain(para.at_xpath("pPr/pStyle")&.[]("val"))
+      own = chain.first ? "#{chain.first[:id]} #{chain.first[:name]}" : ""
+      { toc_entry: own.match?(/\btoc ?\d/i), caption: own.match?(/caption/i),
+        heading: heading_style?(para, chain) }
+    end
+
+    # The paragraph style and the styles it is based on, nearest first.
+    def style_chain(id)
+      chain = []
+      while id && chain.size < 10
+        style = @styles.fetch(id) { { id: id, name: "" } }
+        chain << style
+        id = style[:based_on]
+      end
+      chain
+    end
+
+    # An outline level 0-8, on the paragraph or its styles, or a heading or
+    # annex style name.
+    def heading_style?(para, chain)
+      return true if outline_level(para, chain) < 9
+
+      chain.any? { |s| "#{s[:id]} #{s[:name]}".match?(/heading|annex/i) }
+    end
+
+    # The outline level, 9 (body text) when none is set.
+    def outline_level(para, chain)
+      level = para.at_xpath("pPr/outlineLvl")&.[]("val") ||
+        chain.filter_map { |s| s[:outline] }.first
+      (level || 9).to_i
+    end
+
+    def text_key(node)
+      DocxContentCheck.digest(text(node))
+    end
+
+    def text(node)
+      visible(node).select { |e| e.name == "t" && !inside?(e, "oMath") }
+        .map(&:text).join
+    end
+
+    def read_notes(parts)
+      %w[footnotes endnotes].flat_map do |kind|
+        doc = parse(parts["word/#{kind}.xml"])
+        next [] unless doc
+
+        doc.xpath("//#{kind.chomp('s')}").filter_map do |note|
+          next if NOTE_SEPARATORS.include?(note["type"])
+
+          Block.new("footnotes", text_key(note), nil, {})
+        end
+      end
+    end
+
+    def read_header_footer(parts)
+      xmls = parts.select do |n, _|
+        n.match?(%r{\Aword/(header|footer)\d*\.xml\z})
+      end
+      xmls.values.flat_map do |xml|
+        parse(xml).xpath("//p").filter_map { |p| text_key(p) }
+      end.uniq
+    end
+  end
+
+  # Diff::LCS callbacks: the matched index pairs and, for each unmatched
+  # index, the number of matches before it (its gap).
+  class Traversal
+    attr_reader :pairs, :gaps_a, :gaps_b
+
+    def initialize
+      @pairs = []
+      @gaps_a = {}
+      @gaps_b = {}
+    end
+
+    def match(event)
+      @pairs << [event.old_position, event.new_position]
+    end
+
+    def discard_a(event)
+      @gaps_a[event.old_position] = @pairs.size
+    end
+
+    def discard_b(event)
+      @gaps_b[event.new_position] = @pairs.size
+    end
+  end
+
+  # Compares the two sides and builds the report.
+  class Report
+    def initialize(pres, docx)
+      @pres = pres
+      @docx = docx
+      @types = TYPES.to_h do |t|
+        [t, { "expected" => 0, "found" => 0, "missing" => 0,
+              "missing_ids" => [], "text_differs" => 0 }]
+      end
+      @out_of_order = []
+    end
+
+    def to_h
+      tally_counts
+      align_blocks
+      match_footnotes
+      @types.each_value do |v|
+        v["missing"] = [v["expected"] - v["found"], 0].max
+        v["missing_ids"].uniq!
+      end
+      { "ok" => ok?, "types" => @types,
+        "order" => { "out_of_order" => @out_of_order.size,
+                     "out_of_order_ids" => @out_of_order } }
+    end
+
+    private
+
+    def ok?
+      @out_of_order.empty? &&
+        @types.each_value.all? do |v|
+          v["found"] >= v["expected"] && v["missing_ids"].empty?
+        end
+    end
+
+    def tally_counts
+      expected = counts_of(@pres)
+      found = counts_of(@docx)
+      @types.each do |t, v|
+        v["expected"] = expected[t]
+        v["found"] = found[t]
+      end
+    end
+
+    def counts_of(side)
+      counts = Hash.new(0).merge(side.counts)
+      side.blocks.each { |b| counts[b.type] += 1 }
+      counts["footnotes"] = side.footnotes.size
+      counts
+    end
+
+    def align_blocks
+      @left = @pres.blocks
+      @right = @docx.blocks
+      lcs.each { |i, j| compare_meta(@left[i], @right[j]) }
+      pair_moved_by_digest
+      pair_in_gaps
+      pair_moved_by_type
+      @gaps_a.each_key { |i| missing(@left[i]) }
+      relocate_to_headers
+    end
+
+    def lcs
+      traversal = Traversal.new
+      Diff::LCS.traverse_sequences(@left.map(&:token), @right.map(&:token),
+                                   traversal)
+      @gaps_a = traversal.gaps_a
+      @gaps_b = traversal.gaps_b
+      traversal.pairs
+    end
+
+    # Pairs each unmatched presentation block with the first unmatched DOCX
+    # block that +accept+ takes, and yields the presentation block.
+    # Hash#delete is allowed while iterating.
+    def pair_unmatched(accept)
+      @gaps_a.each_key do |i|
+        j = @gaps_b.each_key.find { |k| accept.call(@left[i], @right[k], i, k) }
+        next unless j
+
+        yield @left[i]
+        compare_meta(@left[i], @right[j])
+        @gaps_a.delete(i)
+        @gaps_b.delete(j)
+      end
+    end
+
+    # The same text found in another place of the DOCX.
+    def pair_moved_by_digest
+      same = ->(a, b, _i, _k) { a.key && a.token == b.token }
+      pair_unmatched(same) { |blk| @out_of_order << blk.id }
+    end
+
+    # Same type, same place, different text: present, text differs.
+    def pair_in_gaps
+      here = ->(a, b, i, k) { @gaps_a[i] == @gaps_b[k] && a.type == b.type }
+      pair_unmatched(here) do |blk|
+        @types[blk.type]["text_differs"] += 1 if blk.key
+      end
+    end
+
+    # A position-only block (table, figure, formula) in another gap.
+    def pair_moved_by_type
+      same = ->(a, b, _i, _k) { UNKEYED.include?(a.type) && a.type == b.type }
+      pair_unmatched(same) { |blk| @out_of_order << blk.id }
+    end
+
+    def relocate_to_headers
+      ids = @types["paragraphs"]["missing_ids"]
+      found = @pres.blocks.select do |b|
+        b.type == "paragraphs" && ids.include?(b.id) &&
+          @docx.header_footer_keys.include?(b.key)
+      end
+      found.each { |b| ids.delete(b.id) }
+    end
+
+    def compare_meta(pres_block, docx_block)
+      META_TYPES.each do |key, type|
+        next unless docx_block.meta.fetch(key,
+                                          0) < pres_block.meta.fetch(key, 0)
+
+        @types[type]["missing_ids"] << pres_block.id
+      end
+    end
+
+    def missing(blk)
+      @types[blk.type]["missing_ids"] << blk.id
+      META_TYPES.each do |key, type|
+        @types[type]["missing_ids"] << blk.id if blk.meta.fetch(key,
+                                                                0).positive?
+      end
+    end
+
+    def match_footnotes
+      right = @docx.footnotes.dup
+      left = @pres.footnotes.reject { |note| take_same_key(right, note) }
+      notes = @types["footnotes"]
+      left.each do |note|
+        if right.shift then notes["text_differs"] += 1
+        else notes["missing_ids"] << note.id
+        end
+      end
+    end
+
+    def take_same_key(list, note)
+      idx = note.key && list.index { |m| m.key == note.key }
+      idx && list.delete_at(idx)
+    end
+  end
+
+  def self.check(presentation_xml_path, docx_path)
+    pres = Presentation.new(File.read(presentation_xml_path, encoding: "UTF-8"))
+    docx = Docx.new(docx_path)
+    { "presentation_xml" => File.basename(presentation_xml_path),
+      "docx" => File.basename(docx_path) }.merge(Report.new(pres, docx).to_h)
+  end
+
+  def self.summary(report)
+    parts = TYPES.map { |t| summary_part(t, report["types"][t]) }
+    order = report["order"]["out_of_order"]
+    parts << "out_of_order #{order}" if order.positive?
+    "docx-content-check #{report['ok'] ? 'OK' : 'FAIL'}: #{parts.join(', ')}"
+  end
+
+  def self.summary_part(type, counts)
+    part = "#{type} #{counts['found']}/#{counts['expected']}"
+    part += " (-#{counts['missing']})" if counts["missing"].positive?
+    part += " [#{counts['missing_ids'].size} ids]" if counts["missing_ids"].any?
+    part
+  end
+
+  # Command line entry point.
+  module CLI
+    BANNER = "Usage: docx_content_check.rb [--json FILE] PRESENTATION_XML DOCX"
+
+    def self.run(argv, out: $stdout, err: $stderr)
+      files, json_path = parse(argv)
+      return usage(err) unless files
+
+      report = DocxContentCheck.check(*files)
+      write(report, json_path, out)
+      err.puts DocxContentCheck.summary(report)
+      report["ok"] ? 0 : 1
+    rescue OptionParser::ParseError, ArgumentError, Zip::Error,
+           SystemCallError => e
+      err.puts "docx-content-check: #{e.message}"
+      2
+    end
+
+    def self.parse(argv)
+      json_path = nil
+      files = OptionParser.new(BANNER) do |o|
+        o.on("--json FILE", "write the JSON report to FILE") do |f|
+          json_path = f
+        end
+      end.parse(argv)
+      valid = files.size == 2 && files.all? { |f| File.file?(f) }
+      [valid ? files : nil, json_path]
+    end
+
+    def self.usage(err)
+      err.puts BANNER
+      2
+    end
+
+    def self.write(report, path, out)
+      json = JSON.pretty_generate(report)
+      path ? File.write(path, "#{json}\n") : out.puts(json)
+    end
+  end
+end
+
+exit DocxContentCheck::CLI.run(ARGV) if $PROGRAM_NAME == __FILE__

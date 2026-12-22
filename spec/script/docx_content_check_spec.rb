@@ -1,0 +1,267 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "tmpdir"
+require "zip"
+require_relative "../../script/docx_content_check"
+
+# Builds a minimal DOCX for the sample presentation XML, block by block, so
+# each example can drop or move one block.
+module DocxContentCheckBuilder
+  OOXML = "http://schemas.openxmlformats.org"
+  NS = "xmlns:w=\"#{OOXML}/wordprocessingml/2006/main\" " \
+       "xmlns:m=\"#{OOXML}/officeDocument/2006/math\" " \
+       "xmlns:wp=\"#{OOXML}/drawingml/2006/wordprocessingDrawing\"".freeze
+
+  module_function
+
+  def run(text)
+    "<w:r><w:t xml:space=\"preserve\">#{text}</w:t></w:r>"
+  end
+
+  def para(text, style: nil, extra: "")
+    ppr = style ? "<w:pPr><w:pStyle w:val=\"#{style}\"/></w:pPr>" : ""
+    "<w:p>#{ppr}#{run(text)}#{extra}</w:p>"
+  end
+
+  def math(var)
+    "<m:oMath><m:r><m:t>#{var}</m:t></m:r></m:oMath>"
+  end
+
+  def table(rows)
+    trs = rows.map do |cells|
+      tcs = cells.map { |c| "<w:tc><w:p>#{run(c)}</w:p></w:tc>" }
+      "<w:tr>#{tcs.join}</w:tr>"
+    end
+    "<w:tbl>#{trs.join}</w:tbl>"
+  end
+
+  BLOCKS = {
+    fwd_title: para("Foreword", style: "Heading1"),
+    fwd_p1: para("This sample exercises the DOCX content check.",
+                 extra: '<w:r><w:footnoteReference w:id="1"/></w:r>'),
+    scope_title: para("1\tScope", style: "Heading1"),
+    scope_p1: para("The scope paragraph names the subject."),
+    scope_p2: "<w:p>#{run('Energy is ')}#{math('E=mc2')}#{run(' here.')}</w:p>",
+    tab1: "#{para('Table 1 — Values', style: 'Caption')}" \
+          "#{table([%w[Key Value], %w[A One]])}",
+    fig1: "<w:p><w:r><w:drawing><wp:inline/></w:drawing></w:r></w:p>" \
+          "#{para('Figure 1 — Diagram', style: 'Caption')}",
+    frm1: "<w:p><m:oMathPara>#{math('x=1')}</m:oMathPara></w:p>",
+    inline_p: para("1.1 Inline header body."),
+  }.freeze
+
+  ORDER = BLOCKS.keys.freeze
+
+  STYLES = <<~XML.freeze
+    <w:styles #{NS}>
+      <w:style w:type="paragraph" w:styleId="Normal">
+        <w:name w:val="Normal"/></w:style>
+      <w:style w:type="paragraph" w:styleId="Heading1">
+        <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
+        <w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+      <w:style w:type="paragraph" w:styleId="Caption">
+        <w:name w:val="caption"/></w:style>
+    </w:styles>
+  XML
+
+  def footnotes(with_note)
+    note = '<w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r>' \
+           "#{run('Footnote text for the sample.')}</w:p></w:footnote>"
+    "<w:footnotes #{NS}>" \
+      '<w:footnote w:type="separator" w:id="-1">' \
+      "<w:p><w:r><w:separator/></w:r></w:p></w:footnote>" \
+      '<w:footnote w:type="continuationSeparator" w:id="0">' \
+      "<w:p/></w:footnote>" \
+      "#{note if with_note}</w:footnotes>"
+  end
+
+  def document(order, blocks)
+    xml = order.map { |k| blocks.fetch(k) { BLOCKS.fetch(k) } }.join
+    "<w:document #{NS}><w:body>#{xml}<w:sectPr/></w:body></w:document>"
+  end
+
+  def build(path, order: ORDER, blocks: {}, footnote: true)
+    parts = { "[Content_Types].xml" => "<Types/>",
+              "word/document.xml" => document(order, blocks),
+              "word/styles.xml" => STYLES,
+              "word/footnotes.xml" => footnotes(footnote) }
+    Zip::File.open(path, create: true) do |zip|
+      parts.each do |name, xml|
+        zip.get_output_stream(name) do |f|
+          f.write(xml)
+        end
+      end
+    end
+    path
+  end
+
+  # Per-type counts of the sample presentation XML.
+  SAMPLE_COUNTS = { "headings" => 2, "paragraphs" => 4, "tables" => 1,
+                    "table_rows" => 2, "table_cells" => 4, "figures" => 1,
+                    "images" => 1, "footnotes" => 1, "formulas" => 1,
+                    "math" => 2 }.freeze
+
+  # ORDER with the table and the figure after it swapped.
+  def swapped
+    order = ORDER.dup
+    i = order.index(:tab1)
+    order[i], order[i + 1] = order[i + 1], order[i]
+    order
+  end
+end
+
+RSpec.describe DocxContentCheck do
+  let(:fixture) do
+    File.expand_path("../fixtures/docx_content_check/sample.presentation.xml",
+                     __dir__)
+  end
+  let(:dir) { Dir.mktmpdir }
+  let(:builder) { DocxContentCheckBuilder }
+
+  after { FileUtils.remove_entry(dir) }
+
+  # Every type found as often as the sample has it, no ids missing.
+  def complete
+    builder::SAMPLE_COUNTS.to_h do |t, n|
+      [t, a_hash_including("expected" => n, "found" => n, "missing_ids" => [])]
+    end
+  end
+
+  def check(**opts)
+    docx = builder.build(File.join(dir, "out.docx"), **opts)
+    described_class.check(fixture, docx)
+  end
+
+  def without(key)
+    builder::ORDER - [key]
+  end
+
+  # The report of a DOCX built with +opts+ includes these type entries.
+  def report_types(**opts)
+    check(**opts)["types"]
+  end
+
+  def lost(count, *ids)
+    a_hash_including("missing" => count, "missing_ids" => ids)
+  end
+
+  def no_loss
+    lost(0)
+  end
+
+  def moved(*ids)
+    { "out_of_order" => ids.size, "out_of_order_ids" => ids }
+  end
+
+  it "reports zero loss when the DOCX carries every block" do
+    expect(check).to include(
+      "ok" => true, "types" => a_hash_including(complete),
+      "order" => { "out_of_order" => 0, "out_of_order_ids" => [] }
+    )
+  end
+
+  it "counts a paragraph whose text changed as present" do
+    expect(report_types["paragraphs"]).to include("text_differs" => 1)
+  end
+
+  it "reports a dropped heading by id" do
+    headings = a_hash_including("headings" => lost(1, "scope-title"))
+    expect(check(order: without(:scope_title)))
+      .to include("ok" => false, "types" => headings)
+  end
+
+  it "reports a dropped paragraph by id" do
+    expect(report_types(order: without(:scope_p1)))
+      .to include("paragraphs" => lost(1, "scope-p1"))
+  end
+
+  it "reports a dropped table with its rows and cells" do
+    expect(report_types(order: without(:tab1))).to include(
+      "tables" => lost(1, "tab1"), "table_rows" => lost(2, "tab1"),
+      "table_cells" => lost(4, "tab1")
+    )
+  end
+
+  it "reports a dropped table row against its table" do
+    short = builder.table([%w[Key Value]])
+    expect(report_types(blocks: { tab1: short })).to include(
+      "tables" => no_loss, "table_rows" => lost(1, "tab1"),
+      "table_cells" => lost(2, "tab1")
+    )
+  end
+
+  it "reports a dropped figure with its image" do
+    expect(report_types(order: without(:fig1)))
+      .to include("figures" => lost(1, "fig1"), "images" => lost(1, "fig1"))
+  end
+
+  it "reports a dropped footnote by id" do
+    expect(report_types(footnote: false))
+      .to include("footnotes" => lost(1, "fnbody1"))
+  end
+
+  it "reports a dropped formula with its math" do
+    expect(report_types(order: without(:frm1)))
+      .to include("formulas" => lost(1, "frm1"), "math" => lost(1, "frm1"))
+  end
+
+  it "reports inline math dropped from a paragraph against the paragraph" do
+    plain = builder.para("Energy is E=mc2 here.")
+    expect(report_types(blocks: { scope_p2: plain }))
+      .to include("math" => lost(1, "scope-p2"))
+  end
+
+  it "reports a moved table or figure as out of order, not missing" do
+    expect(check(order: builder.swapped)).to include(
+      "ok" => false, "order" => moved(match(/\A(tab1|fig1)\z/)),
+      "types" => a_hash_including("tables" => no_loss, "figures" => no_loss)
+    )
+  end
+
+  it "reports a moved paragraph by id" do
+    expect(check(order: without(:scope_p1) + [:scope_p1])).to include(
+      "order" => moved("scope-p1"),
+      "types" => a_hash_including("paragraphs" => no_loss),
+    )
+  end
+
+  it "keeps document text out of the report" do
+    json = JSON.generate(check(order: without(:scope_p1)))
+    expect(json).not_to match(/scope paragraph|Footnote text|Foreword|Values/)
+  end
+
+  describe DocxContentCheck::CLI do
+    let(:out) { StringIO.new }
+    let(:err) { StringIO.new }
+
+    def run_cli(*args)
+      described_class.run(args, out: out, err: err)
+    end
+
+    it "prints JSON and a summary and exits 0 on zero loss",
+       :aggregate_failures do
+      expect(run_cli(fixture, builder.build(File.join(dir, "ok.docx")))).to eq 0
+      expect(JSON.parse(out.string)).to include("ok" => true)
+      expect(err.string).to start_with("docx-content-check OK: headings 2/2")
+    end
+
+    it "exits 1 when a type is short", :aggregate_failures do
+      docx = builder.build(File.join(dir, "short.docx"), order: without(:frm1))
+      expect(run_cli(fixture, docx)).to eq 1
+      expect(err.string).to include("FAIL", "formulas 0/1 (-1) [1 ids]")
+    end
+
+    it "writes the report to --json FILE", :aggregate_failures do
+      path = File.join(dir, "report.json")
+      run_cli("--json", path, fixture, builder.build(File.join(dir, "ok.docx")))
+      expect(JSON.parse(File.read(path))).to include("docx" => "ok.docx")
+      expect(out.string).to be_empty
+    end
+
+    it "exits 2 on a usage error", :aggregate_failures do
+      expect(run_cli(fixture)).to eq 2
+      expect(err.string).to include("Usage")
+    end
+  end
+end
