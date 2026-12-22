@@ -131,6 +131,37 @@ module DocxContentCheckBuilder
       "Withdrawn on the first of May.</p></fmt-fn-body>" \
       "</fmt-footnote-container>",
   }.freeze
+  # A term before scope-p2, laid out like rice.presentation.xml: its
+  # semantic <source> (with a modification paragraph and math) is shadowed
+  # by the rendered <fmt-termsource>.
+  MODIFIED_TERM = {
+    '<p id="scope-p2">' =>
+      '<term id="term1"><preferred><expression><name>gel state</name>' \
+      '</expression></preferred><fmt-preferred><p id="pref1">gel state</p>' \
+      "</fmt-preferred><fmt-definition><p id=\"def1\">state of starch in " \
+      'rice</p></fmt-definition><source status="modified">' \
+      '<origin citeas="ISO 14864:1998"/><modification><p id="srcp1">Note 1 ' \
+      "to entry added for <stem>n</stem><fmt-stem><math><mi>n</mi></math>" \
+      "</fmt-stem>.</p></modification></source>" \
+      '<fmt-termsource status="modified">[SOURCE: <semx element="source">' \
+      '<origin citeas="ISO 14864:1998"/><semx element="origin">' \
+      '<fmt-xref target="ISO14864">ISO 14864:1998, 3.1</fmt-xref></semx>, ' \
+      'modified — <semx element="modification">Note 1 to entry added for ' \
+      "<fmt-stem><math><mi>n</mi></math></fmt-stem>.</semx></semx>]" \
+      '</fmt-termsource></term><p id="scope-p2">',
+  }.freeze
+  # A term before scope-p2 whose source is cited unchanged.
+  IDENTICAL_TERM = {
+    '<p id="scope-p2">' =>
+      '<term id="term1"><fmt-preferred><p id="pref1">gel state</p>' \
+      "</fmt-preferred><fmt-definition><p id=\"def1\">state of starch in " \
+      'rice</p></fmt-definition><source status="identical">' \
+      '<origin citeas="ISO 14864:1998"/></source>' \
+      '<fmt-termsource id="fts1" status="identical">[SOURCE: ' \
+      '<fmt-xref target="ISO14864">ISO 14864:1998, 3.1</fmt-xref>]' \
+      '</fmt-termsource></term><p id="scope-p2">',
+  }.freeze
+
   # The sample formula, with its key, as a whole.
   FORMULA = %r{<formula id="frm1">.*?</formula>}m
 
@@ -351,6 +382,16 @@ module DocxContentCheckBuilder
   # Build options: tab2 dropped, an unrelated table first in the body.
   def cover_table_without_tab2
     { order: [:cover] + ORDER, blocks: { cover: table([%w[Cover Page]]) } }
+  end
+
+  # The term's paragraphs; its source paragraph, with its math, unless
+  # +source+ is false.
+  def term(source: true)
+    xml = para("gel state") + para("state of starch in rice")
+    return xml unless source
+
+    xml + "<w:p>#{run('[SOURCE: ISO 14864:1998, 3.1, modified — Note 1 ' \
+                      'to entry added for ')}#{math('n')}#{run('.]')}</w:p>"
   end
 
   # Build options: fig0 before scope-p2, with fig1 there and fig0 where
@@ -732,6 +773,31 @@ RSpec.describe DocxContentCheck do
     xml = %w[α angle β ratio].map { |t| builder.para(t) }.join
     report = check_edited(builder::SYMBOLS, **builder.before_p2(:syms, xml))
     expect(report).to include("ok" => true)
+  end
+
+  # The term adds its preferred term, definition and source paragraph,
+  # and the source's math once; the semantic <source> is not rendered.
+  def term_counted_once
+    a_hash_including(
+      # The sample's one changed text is the inline-header paragraph.
+      "paragraphs" => a_hash_including("expected" => 11, "missing_ids" => [],
+                                       "text_differs" => 1),
+      "math" => a_hash_including("expected" => 3, "missing_ids" => []),
+    )
+  end
+
+  it "counts a term source once, as its rendered paragraph" do
+    report = check_edited(builder::MODIFIED_TERM,
+                          **builder.before_p2(:term1, builder.term))
+    expect(report).to include("ok" => true, "types" => term_counted_once)
+  end
+
+  it "reports a dropped term source by id" do
+    report = check_edited(builder::IDENTICAL_TERM,
+                          **builder.before_p2(:term1,
+                                              builder.term(source: false)))
+    paragraphs = a_hash_including("paragraphs" => lost(1, "fts1"))
+    expect(report).to include("ok" => false, "types" => paragraphs)
   end
 
   it "counts a paragraph found only in a page header as found" do

@@ -12,7 +12,8 @@
 #   paragraphs   <p> outside tables and footnotes that are not only
 #                images, each term (<dt>) of a definition list outside a
 #                formula or figure key, each rendered bibliography entry
-#                (<bibitem>) and each <sourcecode>, vs body <w:p> that are
+#                (<bibitem>), each <sourcecode> and each rendered term
+#                source (<fmt-termsource>), vs body <w:p> that are
 #                not headings, captions, TOC entries, figures or display
 #                formulas (a paragraph found only in a header or footer
 #                counts as found)
@@ -128,7 +129,7 @@ module DocxContentCheck
     SKIP = %w[bibdata metanorma-extension localized-strings
               presentation-metadata title name stem xref eref origin link
               concept preferred admitted deprecates definition termsource
-              identifier fn fmt-xref-label fmt-fn-label index bookmark
+              source identifier fn fmt-xref-label fmt-fn-label index bookmark
               annotation-container review-container].freeze
 
     # Text that is not compared: math is counted on its own.
@@ -155,7 +156,8 @@ module DocxContentCheck
                  "formula" => :formula, "fmt-fn-body" => :footnote,
                  "fmt-title" => :heading, "p" => :paragraph,
                  "dt" => :paragraph, "bibitem" => :bibitem,
-                 "sourcecode" => :sourcecode }.freeze
+                 "sourcecode" => :sourcecode,
+                 "fmt-termsource" => :term_source }.freeze
 
     # The MathML elements that carry a formula's text.
     MATH_TOKENS = %w[mi mn mo mtext ms].freeze
@@ -306,6 +308,14 @@ module DocxContentCheck
       end
     end
 
+    # The rendered "[SOURCE: ...]" of a term is one paragraph in Word; its
+    # text is not in a <p>. It has no id of its own in the presentation
+    # XML: it is reported against its term.
+    def term_source(elem)
+      add_paragraph(elem, counted: false,
+                          id: elem["id"] ? ident(elem) : ident(elem.parent))
+    end
+
     # A paragraph whose text is in the +parts+ children of +elem+ only.
     def rendered_paragraph(elem, parts)
       text = elem.element_children.select { |c| parts.include?(c.name) }
@@ -313,17 +323,18 @@ module DocxContentCheck
       add_block("paragraphs", text, elem, DocxContentCheck.zero_counts)
     end
 
-    def add_paragraph(elem, counted:)
+    def add_paragraph(elem, counted:, id: ident(elem))
       meta = sub_counts(elem)
-      unless counted
-        %i[math images].each do |k|
-          @counts[META_TYPES[k]] += meta[k]
-        end
-      end
+      tally_inline(meta) unless counted
       text = Presentation.visible_text(elem)
       return if DocxContentCheck.digest(text).nil? && meta.values.sum.zero?
 
-      add_block(paragraph_type(text, meta), text, elem, meta)
+      @blocks << Block.of(paragraph_type(text, meta), text, id, meta)
+    end
+
+    # The math and images of a paragraph go to the totals.
+    def tally_inline(meta)
+      %i[math images].each { |k| @counts[META_TYPES[k]] += meta[k] }
     end
 
     # A paragraph that is only images is a picture paragraph in Word, which
