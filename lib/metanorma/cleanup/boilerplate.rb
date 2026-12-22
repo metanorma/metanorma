@@ -269,7 +269,7 @@ module Metanorma
         ns = xml.namespace.href
         xml.traverse do |n|
           n.element? or next
-          n.namespace.href == ns and n.namespace = nil
+          n.namespace&.href == ns and n.namespace = nil
           /^_\d+$/.match?(n["id"]) and add_id(n)
         end
         xml

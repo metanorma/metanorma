@@ -14,7 +14,7 @@ module IsoDoc
       end
 
       def toHTML(result, filename)
-        doc = result.is_a?(Nokogiri::XML::Node) ? result : to_xhtml(result)
+        doc = result.is_a?(Nokogiri::XML::Node) || result.is_a?(Moxml::Node) ? result : to_xhtml(result)
         doc = html_cleanup(doc)
         doc = move_images(resize_images(doc), File.dirname(filename))
         result = from_xhtml(doc)

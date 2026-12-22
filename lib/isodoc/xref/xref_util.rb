@@ -59,9 +59,9 @@ module IsoDoc
 
       def nodeSet(clauses)
         case clauses
-        when Nokogiri::XML::Node
+        when Nokogiri::XML::Node, Moxml::Node
           [clauses]
-        when Nokogiri::XML::NodeSet
+        when Nokogiri::XML::NodeSet, Moxml::NodeSet
           clauses
         end
       end

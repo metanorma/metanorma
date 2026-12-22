@@ -174,14 +174,8 @@ module Metanorma
       # Wrap +text+ in the standard headless dummy document used across
       # the metanorma stack and run an isolated Asciidoctor convert
       # against the given backend. Returns the +//sections+ subtree as
-      # a Nokogiri node so callers can splice its children into a
-      # surrounding document. It stays a Nokogiri node: gem-external
-      # callers (metanorma-standoc's converter/cleanup and flavor
-      # overrides) consume it as +Nokogiri::XML::Node+, and
-      # +converter/utils.rb+ gates footnote renumbering on
-      # +is_a?(Nokogiri::XML::Node)+; migrating the return type is a
-      # public API change deferred to the converter-stack boundary
-      # (metanorma#1559).
+      # a Moxml node so callers can splice its children into a
+      # surrounding document.
       #
       # If +text+ is already valid XML (root element parses), it is
       # returned verbatim — this lets callers stash pre-converted XML
@@ -211,7 +205,7 @@ module Metanorma
         c = isolated_asciidoctor_convert(
           doc, backend: flavour, header_footer: true, localdir: localdir,
         )
-        Nokogiri::XML(c).at("//xmlns:sections")
+        Moxml.parse(c).at("//xmlns:sections")
       end
 
       # Run +Asciidoctor.convert+ with curated options so that

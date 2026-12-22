@@ -140,7 +140,7 @@ module IsoDoc
     def list_nesting_depth(elem)
       depth = 0
       node = elem.parent
-      while node.is_a?(Nokogiri::XML::Element)
+      while node.is_a?(Nokogiri::XML::Element) || node.is_a?(Moxml::Element)
         depth += 1 if node.name == "ul" || node.name == "ol"
         node = node.parent
       end

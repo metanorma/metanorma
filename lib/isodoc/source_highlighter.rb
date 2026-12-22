@@ -350,9 +350,9 @@ module IsoDoc
     def sourcecode_restore_callouts_pdf_table(table_html, callouts)
       return table_html if callouts.empty?
 
-      table = Nokogiri::XML(table_html).root
+      table = Moxml.parse(table_html).root
       sourcecode_restore_callouts_table(table, callouts, pdf: true)
-      table.to_xml
+      to_xml(table)
     end
 
     def sourcecode_disambiguate_line_ids(container, source_element, fmt_sourcecode)
@@ -391,11 +391,12 @@ module IsoDoc
         table = IsoDoc::SourceHighlighter.line_table_html(
           tokens, renderer: renderer, theme: @source_theme,
         )
-        element = Nokogiri::XML(table).root
+        element = Moxml.parse(table).root
         element.xpath(".//td[@class = 'sourcecode-code']/pre").each do |pre|
           %w(style).each { |name| source_element[name] and pre[name] = source_element[name] }
           pre.name = "sourcecode"
-          pre.children = to_xml(unwrap_highlighted_code(pre.children)).sub(/\s+$/, "")
+          pre.children = unwrap_highlighted_code(pre.children)
+            .map { |n| to_xml(n) }.join.sub(/\s+$/, "")
         end
         sourcecode_restore_callouts_table(element, callouts)
         sourcecode_disambiguate_line_ids(element, source_element, s)
@@ -407,8 +408,7 @@ module IsoDoc
                  IsoDoc::SourceHighlighter.render_html(tokens, theme: @source_theme)
                end
         html = sourcecode_restore_callouts_text(html, callouts)
-        fragment = Nokogiri::XML.fragment(html)
-        fragment.children.each { |child| s.add_child(child) }
+        Moxml.new.parse_fragment(html).each { |child| s.add_child(child) }
       end
       dl_nodes.each { |dl| s.add_child(dl) }
     end
@@ -482,15 +482,13 @@ module IsoDoc
       end
       return children if codes.empty?
 
-      unwrapped = Nokogiri::XML::DocumentFragment.parse("")
-      children.each do |child|
+      children.flat_map do |child|
         if child.element? && child.name == "code" && child.keys.empty?
-          child.children.each { |item| unwrapped.add_child(item) }
+          child.children.to_a
         else
-          unwrapped.add_child(child)
+          [child]
         end
       end
-      unwrapped.children
     end
 
     # Collapse whitespace inside embedded markup so multiline markup stays on

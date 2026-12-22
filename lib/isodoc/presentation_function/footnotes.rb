@@ -184,7 +184,10 @@ module IsoDoc
 
     def comment_body(elem)
       c1 = elem.after("<fmt-annotation-body/>").next
-      elem.attributes.each_key { |k| k == "id" or c1[k] = elem[k] }
+      elem.attributes.each do |a|
+        name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+        name == "id" or c1[name] = value
+      end
       add_id(c1)
       c1 << semx_fmt_dup(elem)
     end

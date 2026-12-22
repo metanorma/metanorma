@@ -299,7 +299,10 @@ module IsoDoc
       e = elem.document.create_element("eref")
       e << s.children
       s << e
-      source.attributes.each_key { |k| e[k] = source[k] }
+      source.attributes.each do |a|
+        name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+        e[name] = value
+      end
       e["deleteme"] = "true"
       s
     end
