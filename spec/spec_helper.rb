@@ -380,6 +380,17 @@ end
 
 # Helper module for in-memory error capture in validation tests
 module ValidationTestHelpers
+  # VALIDATING_BLANK_HDR with the given severity-1 codes reclassified to
+  # warning (:validation-warning:), for examples that check only the
+  # message text, not the build gate (which stops on error-policy
+  # diagnostics).
+  def validating_hdr_warning(*codes)
+    VALIDATING_BLANK_HDR.sub(
+      ":no-isobib:\n",
+      ":no-isobib:\n:validation-warning: #{codes.join(', ')}\n",
+    )
+  end
+
   # Convert document and return errors without excessive file I/O
   def convert_and_capture_errors(input, options = OPTIONS)
     error_file = "test.diagnostics.json"

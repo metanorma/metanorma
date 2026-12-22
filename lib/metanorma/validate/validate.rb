@@ -79,10 +79,16 @@ module Metanorma
         image_validate(doc)
         block_validate(doc)
         math_validate(doc)
-        fatalerrors = @log.abort_messages
-        fatalerrors.empty? or
-          @conv.clean_abort("\n\nFATAL ERRORS:\n\n#{fatalerrors.join("\n\n")}",
-                            doc)
+        gate(doc)
+      end
+
+      # Stops the build when a diagnostic's policy resolves to error;
+      # clean_abort writes the report first.
+      def gate(doc)
+        failures = @log.gate_failures
+        failures.empty? and return
+        @conv.clean_abort("\n\nFATAL ERRORS:\n\n" \
+                          "#{failures.map(&:message).join("\n\n")}", doc)
       end
 
       MATHML_NS = "http://www.w3.org/1998/Math/MathML".freeze

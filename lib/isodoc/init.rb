@@ -107,9 +107,12 @@ module IsoDoc
         STANDOC_36: { category: "Anchors",
                       error: "ID %s has already been used at line %s",
                       severity: 0 },
+        # the presentation stage's restatement of the STANDOC_38 broken
+        # xref check: a suppression rule for STANDOC_38 applies to it too
         ISODOC_1: { category: "Crossreferences",
                     error: "Anchor %s pointed to by %s " \
-                           "is not defined in the document", severity: 1 },
+                           "is not defined in the document", severity: 1,
+                    answers_to: %w(STANDOC_38) },
         ISODOC_2: { category: "Maths",
                     error: "Number formatting failed: %s", severity: 1 },
       }
