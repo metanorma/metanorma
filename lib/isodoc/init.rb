@@ -5,9 +5,17 @@ module IsoDoc
     end
 
     def xref_init(lang, script, _klass, i18n, options)
-      html = WordConvert.new(language: @lang, script: @script)
-      @xrefs = Xref.new(lang, script, html, i18n, options)
+      @xrefs = Xref.new(lang, script, xref_host(@lang, @script), i18n,
+                        options)
       @xrefs
+    end
+
+    # The object Xref asks for clause XPaths, connectives and the
+    # bibliography renderer. Those all live on the base Convert (through the
+    # Common mixins), so the host is a plain Convert, not an output-format
+    # converter such as WordConvert.
+    def xref_host(lang, script)
+      Convert.new(language: lang, script: script)
     end
 
     def i18n_init(lang, script, locale, i18nyaml = nil)
