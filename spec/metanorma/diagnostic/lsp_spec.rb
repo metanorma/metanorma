@@ -13,7 +13,7 @@ RSpec.describe Metanorma::Diagnostic::Lsp do
   let(:cause) do
     Metanorma::Diagnostic.new(
       rule_id: "STANDOC_2", policy: "error", message: "Root cause",
-      source_span: span(file: "inc.adoc", line: 2, column: 1),
+      source_span: span(file: "inc.adoc", line: 2, column: 1)
     )
   end
   let(:diagnostics) do
@@ -21,7 +21,7 @@ RSpec.describe Metanorma::Diagnostic::Lsp do
       Metanorma::Diagnostic.new(
         rule_id: "STANDOC_7", policy: "error", message: "Bad xref",
         source_span: span(file: "doc.adoc", line: 42, column: 5),
-        causes: [cause, Metanorma::Diagnostic.new(message: "No span")],
+        causes: [cause, Metanorma::Diagnostic.new(message: "No span")]
       ),
       Metanorma::Diagnostic.new(rule_id: "W", policy: "warning",
                                 message: "Odd"),
@@ -90,9 +90,15 @@ RSpec.describe Metanorma::Diagnostic::Lsp do
                                         diagnostics: diagnostics)
     end
 
-    it "renders json by default, sarif and lsp on request" do
+    it "renders json by default" do
       expect(JSON.parse(report.render)).to have_key("document")
+    end
+
+    it "renders sarif on request" do
       expect(JSON.parse(report.render(:sarif))["version"]).to eq("2.1.0")
+    end
+
+    it "renders lsp on request" do
       expect(JSON.parse(report.render(:lsp))).to be_an(Array)
     end
 
@@ -100,16 +106,19 @@ RSpec.describe Metanorma::Diagnostic::Lsp do
       expect { report.render(:xml) }.to raise_error(ArgumentError, /xml/)
     end
 
-    it "writes each format to its own file" do
+    # Basenames of the files written for each format that exist on disk.
+    def written_files
       Dir.mktmpdir do |dir|
-        base = File.join(dir, "doc")
-        paths = %i(json sarif lsp).map { |f| report.write(base, format: f) }
-        expect(paths.map { |p| File.basename(p) }).to eq(
-          %w(doc.diagnostics.json doc.diagnostics.sarif
-             doc.diagnostics.lsp.json),
-        )
-        expect(paths).to all(satisfy { |p| File.exist?(p) })
+        paths = %i(json sarif lsp).map do |f|
+          report.write(File.join(dir, "doc"), format: f)
+        end
+        paths.select { |p| File.exist?(p) }.map { |p| File.basename(p) }
       end
+    end
+
+    it "writes each format to its own file" do
+      expect(written_files).to eq(%w(doc.diagnostics.json doc.diagnostics.sarif
+                                     doc.diagnostics.lsp.json))
     end
   end
 end

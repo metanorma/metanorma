@@ -102,7 +102,7 @@ module Metanorma
         # A cause is related information at its own span, falling back
         # to the diagnostic's file when the cause names none.
         def self.related_of(diag)
-          diag.causes.map do |cause|
+          Array(diag.causes).map do |cause|
             uri = cause.source_span&.file || diag.source_span&.file
             RelatedInformation.new(
               location: Location.new(uri: uri.to_s,

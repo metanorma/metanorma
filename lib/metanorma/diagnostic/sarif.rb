@@ -143,7 +143,7 @@ module Metanorma
         # a cause with no position still appears, as a message-only
         # location.
         def self.related_of(diag)
-          diag.causes.each_with_index.map do |cause, i|
+          Array(diag.causes).each_with_index.map do |cause, i|
             message = Message.new(text: cause.message.to_s)
             location_of(cause, id: i, message: message) ||
               Location.new(id: i, message: message)

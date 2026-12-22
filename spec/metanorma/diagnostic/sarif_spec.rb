@@ -13,7 +13,7 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
     Metanorma::Diagnostic.new(
       rule_id: "STANDOC_2", policy: "error", message: "Root cause",
       source_span: Metanorma::Diagnostic::SourceSpan.new(file: "inc.adoc",
-                                                          line: 2),
+                                                         line: 2)
     )
   end
   let(:diagnostics) do
@@ -23,7 +23,7 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
       Metanorma::Diagnostic.new(
         rule_id: "STANDOC_7", stage: "validation", policy: "error",
         severity: 1, message: "Bad xref", remediation: "Fix target",
-        node_anchor: "_a", node_id: "_b", source_span: span, causes: [cause],
+        node_anchor: "_a", node_id: "_b", source_span: span, causes: [cause]
       ),
       Metanorma::Diagnostic.new(rule_id: "STANDOC_9", policy: "warning",
                                 message: "Odd"),
@@ -47,9 +47,9 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
   end
 
   it "declares version 2.1.0 and one run with the tool name" do
-    expect(sarif["version"]).to eq("2.1.0")
-    expect(sarif["runs"].size).to eq(1)
-    expect(sarif["runs"][0]["tool"]["driver"]["name"]).to eq("metanorma")
+    tool = { "driver" => a_hash_including("name" => "metanorma") }
+    expect(sarif).to include("version" => "2.1.0",
+                             "runs" => [a_hash_including("tool" => tool)])
   end
 
   it "maps policies to SARIF levels" do
@@ -63,18 +63,22 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
   end
 
   describe "first result" do
-    let(:result) { sarif["runs"][0]["results"][0] }
+    def result
+      sarif["runs"][0]["results"][0]
+    end
 
     it "carries rule id and message with remediation" do
-      expect(result["ruleId"]).to eq("STANDOC_7")
-      expect(result["message"]["text"]).to eq("Bad xref -- Fix target")
+      expect(result).to include(
+        "ruleId" => "STANDOC_7",
+        "message" => { "text" => "Bad xref -- Fix target" },
+      )
     end
 
     it "locates the file, line and column" do
-      physical = result["locations"][0]["physicalLocation"]
-      expect(physical["artifactLocation"]["uri"]).to eq("doc.adoc")
-      expect(physical["region"])
-        .to eq("startLine" => 42, "startColumn" => 3)
+      expect(result["locations"][0]["physicalLocation"]).to eq(
+        "artifactLocation" => { "uri" => "doc.adoc" },
+        "region" => { "startLine" => 42, "startColumn" => 3 },
+      )
     end
 
     it "names the node anchor and id as logical locations" do
@@ -84,9 +88,11 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
     end
 
     it "lists causes as related locations" do
-      related = result["relatedLocations"][0]
-      expect(related["message"]["text"]).to eq("Root cause")
-      expect(related["physicalLocation"]["region"]["startLine"]).to eq(2)
+      region = a_hash_including("startLine" => 2)
+      expect(result["relatedLocations"][0]).to include(
+        "message" => { "text" => "Root cause" },
+        "physicalLocation" => a_hash_including("region" => region),
+      )
     end
   end
 
