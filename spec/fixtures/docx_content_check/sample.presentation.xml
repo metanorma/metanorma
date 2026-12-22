@@ -38,6 +38,27 @@
       </clause>
     </clause>
   </sections>
+  <bibliography>
+    <references id="normrefs" normative="true">
+      <title>Normative references</title>
+      <fmt-title id="normrefs-title">2<tab/>Normative references</fmt-title>
+      <p id="normrefs-p">The following documents are referred to in the text.</p>
+      <bibitem id="ISO1" type="standard">
+        <title>Semantic title of the reference</title>
+        <docidentifier>ISO 1</docidentifier>
+        <biblio-tag>ISO 1, </biblio-tag>
+        <formattedref><em>Standard reference temperature</em></formattedref>
+      </bibitem>
+      <bibitem id="ISO2" type="standard">
+        <docidentifier>ISO 2</docidentifier>
+        <biblio-tag>ISO 2<fn id="fn2" reference="2"><p>Withdrawn.</p></fn>, </biblio-tag>
+        <formattedref><em>Textile terms</em></formattedref>
+      </bibitem>
+      <bibitem id="hidden-ref" type="standard" hidden="true">
+        <formattedref>A reference that is not rendered</formattedref>
+      </bibitem>
+    </references>
+  </bibliography>
   <fmt-footnote-container>
     <fmt-fn-body id="fnbody1" target="fn1" reference="1"><semx element="fn" source="fn1"><p><fmt-fn-label>1</fmt-fn-label>Footnote text for the sample.</p></semx></fmt-fn-body>
   </fmt-footnote-container>

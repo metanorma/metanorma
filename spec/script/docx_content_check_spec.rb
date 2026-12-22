@@ -49,6 +49,10 @@ module DocxContentCheckBuilder
           "#{para('Figure 1 — Diagram', style: 'Caption')}",
     frm1: "<w:p><m:oMathPara>#{math('x=1')}</m:oMathPara></w:p>",
     inline_p: para("1.1 Inline header body."),
+    refs_title: para("2\tNormative references", style: "Heading1"),
+    refs_p: para("The following documents are referred to in the text."),
+    iso1: para("ISO 1, Standard reference temperature"),
+    iso2: para("ISO 2, Textile terms"),
   }.freeze
 
   ORDER = BLOCKS.keys.freeze
@@ -97,7 +101,8 @@ module DocxContentCheckBuilder
   end
 
   # Per-type counts of the sample presentation XML.
-  SAMPLE_COUNTS = { "headings" => 2, "paragraphs" => 4, "tables" => 1,
+  # Each rendered bibliography entry is a paragraph; the hidden one is not.
+  SAMPLE_COUNTS = { "headings" => 3, "paragraphs" => 7, "tables" => 1,
                     "table_rows" => 2, "table_cells" => 4, "figures" => 1,
                     "images" => 1, "footnotes" => 1, "formulas" => 1,
                     "math" => 2 }.freeze
@@ -196,6 +201,13 @@ RSpec.describe DocxContentCheck do
       .to include("figures" => lost(1, "fig1"), "images" => lost(1, "fig1"))
   end
 
+  it "reports dropped bibliography entries by id" do
+    expect(check(order: builder::ORDER - %i[iso1 iso2])).to include(
+      "ok" => false,
+      "types" => a_hash_including("paragraphs" => lost(2, "ISO1", "ISO2")),
+    )
+  end
+
   it "reports a dropped footnote by id" do
     expect(report_types(footnote: false))
       .to include("footnotes" => lost(1, "fnbody1"))
@@ -243,7 +255,7 @@ RSpec.describe DocxContentCheck do
        :aggregate_failures do
       expect(run_cli(fixture, builder.build(File.join(dir, "ok.docx")))).to eq 0
       expect(JSON.parse(out.string)).to include("ok" => true)
-      expect(err.string).to start_with("docx-content-check OK: headings 2/2")
+      expect(err.string).to start_with("docx-content-check OK: headings 3/3")
     end
 
     it "exits 1 when a type is short", :aggregate_failures do
@@ -257,6 +269,14 @@ RSpec.describe DocxContentCheck do
       run_cli("--json", path, fixture, builder.build(File.join(dir, "ok.docx")))
       expect(JSON.parse(File.read(path))).to include("docx" => "ok.docx")
       expect(out.string).to be_empty
+    end
+
+    it "exits 2 on a presentation XML without a root element",
+       :aggregate_failures do
+      empty = File.join(dir, "empty.presentation.xml")
+      File.write(empty, "")
+      expect(run_cli(empty, builder.build(File.join(dir, "ok.docx")))).to eq 2
+      expect(err.string).to start_with("docx-content-check: ")
     end
 
     it "exits 2 on a usage error", :aggregate_failures do

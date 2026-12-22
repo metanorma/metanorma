@@ -9,7 +9,8 @@
 #
 #   headings     section titles (fmt-title of a clause, annex, foreword ...)
 #                vs paragraphs with a heading style or an outline level
-#   paragraphs   <p> outside tables and footnotes vs body <w:p> that are not
+#   paragraphs   <p> outside tables and footnotes, and each rendered
+#                bibliography entry (<bibitem>), vs body <w:p> that are not
 #                headings, captions, TOC entries, figures or display formulas
 #   tables       <table> vs <w:tbl> (outermost only)
 #   table_rows   <tr> vs <w:tr>
@@ -100,12 +101,22 @@ module DocxContentCheck
     # in the table (they are table notes, not Word footnotes).
     HANDLERS = { "table" => :table, "figure" => :figure,
                  "formula" => :formula, "fmt-fn-body" => :footnote,
-                 "fmt-title" => :heading, "p" => :paragraph }.freeze
+                 "fmt-title" => :heading, "p" => :paragraph,
+                 "bibitem" => :bibitem }.freeze
+
+    # The rendered part of a bibliography entry; the rest of <bibitem> is
+    # citation metadata.
+    BIBITEM_TEXT = %w[biblio-tag formattedref].freeze
 
     attr_reader :blocks, :footnotes, :counts
 
     def initialize(xml)
       doc = Nokogiri::XML(xml)
+      unless doc.root
+        raise ArgumentError,
+              "the presentation XML has no root element"
+      end
+
       doc.remove_namespaces!
       @blocks = []
       @footnotes = []
@@ -175,6 +186,16 @@ module DocxContentCheck
 
     def paragraph(elem)
       add_paragraph(elem, counted: false)
+    end
+
+    # A rendered bibliography entry is one paragraph in Word.
+    def bibitem(elem)
+      return if elem["hidden"] == "true"
+
+      text = elem.element_children.select { |c| BIBITEM_TEXT.include?(c.name) }
+        .map { |c| Presentation.visible_text(c) }.join
+      add_block("paragraphs", DocxContentCheck.digest(text), elem,
+                DocxContentCheck.zero_counts)
     end
 
     def add_paragraph(elem, counted:)
