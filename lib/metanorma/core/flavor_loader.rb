@@ -103,8 +103,13 @@ module Metanorma
 
       def gem_installed?(gem_name)
         # Folded-in flavors (metanorma-generic, metanorma-standoc) ship inside
-        # the consolidated metanorma gem on $LOAD_PATH without their own gemspec.
-        return true if $LOAD_PATH.any? { |d| File.file?(File.join(d, "#{gem_name}.rb")) }
+        # the consolidated metanorma gem on $LOAD_PATH (lib/metanorma/<name>.rb)
+        # without their own gemspec.
+        folded = gem_name.delete_prefix("metanorma-")
+        return true if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "#{gem_name}.rb")) ||
+            File.file?(File.join(d, "metanorma", "#{folded}.rb"))
+        end
 
         Gem::Specification.find_by_name(gem_name)
       rescue Gem::LoadError
