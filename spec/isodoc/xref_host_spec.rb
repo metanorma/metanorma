@@ -70,4 +70,35 @@ RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
       end
     end
   end
+
+  # PresentationXMLConvert#bibdata runs @xrefs.klass.info, so the host also
+  # fills the document metadata: the Generic host must keep
+  # Generic::BaseConvert#info, which adds the bibdata/ext fields.
+  context "with the Generic flavor" do
+    let(:generic_input) do
+      <<~INPUT
+        <generic-standard xmlns="http://riboseinc.com/isoxml">
+          <bibdata><title language="en">T</title>
+            <language>en</language><script>Latn</script>
+            <ext><doctype>standard</doctype>
+              <widget-colour>blue</widget-colour><flavor>generic</flavor></ext>
+          </bibdata>
+          <sections><clause id="c1"><title>C</title><p>x</p></clause></sections>
+        </generic-standard>
+      INPUT
+    end
+
+    let(:metadata) do
+      conv = IsoDoc::Generic::PresentationXMLConvert
+        .new(language: "en", script: "Latn")
+      conv.convert("test", generic_input, true)
+      conv.meta.get
+    end
+
+    it "keeps the bibdata/ext metadata extensions" do
+      expect(metadata[:metadata_extensions])
+        .to eq("doctype" => "standard", "widget-colour" => "blue",
+               "flavor" => "generic")
+    end
+  end
 end

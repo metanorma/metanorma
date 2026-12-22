@@ -1,4 +1,5 @@
 require_relative "../../isodoc"
+require_relative "base_convert"
 require_relative "metadata"
 require_relative "xref"
 require_relative "i18n"
@@ -16,6 +17,13 @@ module IsoDoc
                           options)
       end
 
+      # The host also runs #info for PresentationXMLConvert#bibdata, so it
+      # needs Generic::BaseConvert#info (bibdata/ext metadata), not just the
+      # base Convert.
+      def xref_host(lang, script)
+        XrefHost.new(language: lang, script: script)
+      end
+
       def i18n_init(lang, script, locale, i18nyaml = nil)
         f = Metanorma::Generic.configuration.i18nyaml
         f = nil unless f.is_a? String
@@ -24,6 +32,13 @@ module IsoDoc
       end
 
       include Utils
+    end
+
+    # Xref host for the Generic flavor: the Generic converter behaviour
+    # without an output-format (Word or HTML) stack.
+    class XrefHost < IsoDoc::Convert
+      include BaseConvert
+      include Init
     end
   end
 end
