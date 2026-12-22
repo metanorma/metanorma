@@ -10,8 +10,12 @@
   var scrollThreshold = 10;
   var FULL_HEIGHT = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 52;
   var COMPACT_HEIGHT = 40;
+  var headerState = { hidden: null, compact: null, height: null };
+  var lastPct = null;
 
   function setHeaderHeight(h) {
+    if (headerState.height === h) return;
+    headerState.height = h;
     document.documentElement.style.setProperty('--header-height', h + 'px');
   }
 
@@ -20,7 +24,11 @@
     var scrollTop = window.pageYOffset;
     var docHeight = document.documentElement.scrollHeight - window.innerHeight;
     var pct = docHeight > 0 ? Math.min((scrollTop / docHeight) * 100, 100) : 0;
-    progressBar.style.width = pct + '%';
+    var rounded = Math.round(pct * 100) / 100;
+    if (rounded !== lastPct) {
+      lastPct = rounded;
+      progressBar.style.width = rounded + '%';
+    }
   }
 
   function updateBackToTop() {
@@ -35,21 +43,22 @@
 
     if (delta < scrollThreshold) return;
 
-    // Scrolling down past 300px — hide header
-    if (scroll > 300 && scroll > lastScroll) {
-      header.classList.add('header-hidden');
-    } else {
-      header.classList.remove('header-hidden');
+    // Scrolling down past 300px — hide header. Only touch the DOM (and the
+    // document-level CSS variable) when the state actually changes: writing
+    // it on every scroll frame invalidates style for the whole document.
+    var hidden = scroll > 300 && scroll > lastScroll;
+    if (headerState.hidden !== hidden) {
+      headerState.hidden = hidden;
+      header.classList.toggle('header-hidden', hidden);
     }
 
     // Compact when not at top — also update CSS variable so sidebar/progress adjust
     var compact = scroll > 150;
-    header.classList.toggle('header-compact', compact);
-    if (header.classList.contains('header-hidden')) {
-      setHeaderHeight(0);
-    } else {
-      setHeaderHeight(compact ? COMPACT_HEIGHT : FULL_HEIGHT);
+    if (headerState.compact !== compact) {
+      headerState.compact = compact;
+      header.classList.toggle('header-compact', compact);
     }
+    setHeaderHeight(hidden ? 0 : (compact ? COMPACT_HEIGHT : FULL_HEIGHT));
 
     lastScroll = scroll;
   }
