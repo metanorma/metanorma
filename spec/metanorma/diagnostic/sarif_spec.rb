@@ -96,6 +96,11 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
     end
   end
 
+  it "leaves lutaml's native lane setting as it was" do
+    expect { described_class::Log.from_diagnostics(diagnostics).to_json }
+      .not_to change(Lutaml::Model::Config, :native_kv_lane)
+  end
+
   it "omits locations for a diagnostic with no position" do
     expect(sarif["runs"][0]["results"][1]).not_to have_key("locations")
   end

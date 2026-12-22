@@ -2,6 +2,7 @@
 
 require "lutaml/model"
 require_relative "../diagnostic"
+require_relative "ruby_lane"
 
 module Metanorma
   class Diagnostic < Lutaml::Model::Serializable
@@ -200,6 +201,11 @@ module Metanorma
           run = Run.new(tool: Tool.new(driver: Driver.new(name: TOOL_NAME)),
                         results: results)
           new(schema: SCHEMA_URI, version: VERSION, runs: [run])
+        end
+
+        # Serialized on lutaml's Ruby lane: see RubyLane.
+        def to_json(*args)
+          RubyLane.call { super }
         end
       end
     end

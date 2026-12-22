@@ -3,6 +3,7 @@
 require "json"
 require "lutaml/model"
 require_relative "../diagnostic"
+require_relative "ruby_lane"
 
 module Metanorma
   class Diagnostic < Lutaml::Model::Serializable
@@ -116,9 +117,12 @@ module Metanorma
 
       # The LSP diagnostics for a list of model diagnostics, as a JSON
       # array (the shape of PublishDiagnosticsParams#diagnostics).
+      # Serialized on lutaml's Ruby lane: see RubyLane.
       def self.to_json(diagnostics)
-        entries = Array(diagnostics).map do |d|
-          ::JSON.parse(Entry.from_diagnostic(d).to_json)
+        entries = RubyLane.call do
+          Array(diagnostics).map do |d|
+            ::JSON.parse(Entry.from_diagnostic(d).to_json)
+          end
         end
         ::JSON.pretty_generate(entries)
       end
