@@ -43,7 +43,16 @@ module IsoDoc
         end
       rescue ArgumentError
       rescue StandardError, RuntimeError => e
-        warn "Failure to localise MathML/mn\n#{node.parent.to_xml}\n#{e}"
+        number_format_failure(x, e)
+      end
+    end
+
+    def number_format_failure(node, error)
+      if @log
+        @log.add("ISODOC_2", node, params: [error.message],
+                                  stage: :presentation)
+      else
+        warn "Failure to localise MathML/mn\n#{node.parent.to_xml}\n#{error}"
       end
     end
 
@@ -123,7 +132,8 @@ module IsoDoc
     # concern), not in plurimath.
     NUMBERFORMAT_INTEGER = %i(precision significant digit_count group_digits
                               secondary_group_digits minimum_grouping_digits
-                              fraction_group_digits base).freeze
+                              fraction_group_digits base padding_digits
+                              padding_group_digits).freeze
     NUMBERFORMAT_SYMBOL = %i(notation exponent_sign number_sign locale
                              hex_capital hanging).freeze
     NUMBERFORMAT_NULLABLE = %i(base_prefix base_suffix).freeze
