@@ -71,7 +71,9 @@ module Metanorma
 
       # Step 1: Generate Semantic XML
       semantic_result = @timer.time("semantic") do
-        generate_semantic_xml(filename, options)
+        stage_guard(:parse, options) do
+          generate_semantic_xml(filename, options)
+        end
       end or return nil
       source_file, semantic_xml = semantic_result
       retention_probe("semantic-generated") if @retention_probe
@@ -117,10 +119,13 @@ module Metanorma
       GC.start
       retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
-      generate_outputs(
-        source_file, semantic_xml, bibdata, extensions, output_paths,
-        options
-      )
+      stage_guard(:presentation, options) do
+        generate_outputs(
+          source_file, semantic_xml, bibdata, extensions, output_paths,
+          options
+        )
+        true
+      end or return nil
       retention_probe("outputs-written") if @retention_probe
     rescue Exception # rubocop:disable Lint/RescueException
       # an error (e.g. a validation abort) propagates out of this call:
@@ -219,6 +224,26 @@ module Metanorma
       failures.empty? and return
       abort("\n\nFATAL ERRORS:\n\n" \
             "#{failures.map(&:message).join("\n\n")}")
+    end
+
+    # Runs one compile stage. A StandardError it raises becomes an
+    # error-policy Diagnostic of +stage+ in the log, and the stage answers
+    # nil: compile returns, the ensure path writes the report, and the
+    # gate fails the build with a non-zero exit and no backtrace. The
+    # error is re-raised whenever the gate would not fail on it (a
+    # novalid build, a run without a report, or a diagnostic the log's
+    # suppression rules drop or downgrade), so it is never swallowed.
+    def stage_guard(stage, options)
+      yield
+    rescue StandardError => e
+      stage_failed?(e, stage, options) or raise
+      nil
+    end
+
+    def stage_failed?(err, stage, options)
+      options[:novalid] || @diagnostics_basename.nil? and return false
+      diagnostic = Metanorma::Diagnostic.from_exception(err, stage:)
+      @log.emit(diagnostic)&.policy == "error"
     end
 
     # Step 1: Generate Semantic XML from input file

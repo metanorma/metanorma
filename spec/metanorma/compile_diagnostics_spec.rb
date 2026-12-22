@@ -1,0 +1,148 @@
+require_relative "../spec_helper"
+require "tmpdir"
+
+RSpec.describe Metanorma::Compile do
+  let(:compiler) { described_class.new }
+  let(:dir) { Dir.mktmpdir }
+  let(:extensions) { "xml" }
+  let(:options) { {} }
+
+  # The SystemExit the compile ends with, or nil.
+  let(:exit_error) do
+    compiler.compile(source, type: "standoc", agree_to_terms: true, **options)
+    nil
+  rescue SystemExit => e
+    e
+  end
+
+  after { FileUtils.rm_rf(dir) }
+
+  def processor
+    Metanorma::Registry.instance.find_processor(:standoc)
+  end
+
+  # A RuntimeError caused by an IOError caused by an ArgumentError.
+  def chained_error
+    begin
+      begin
+        raise ArgumentError, "bad attribute"
+      rescue ArgumentError
+        raise IOError, "include failed"
+      end
+    rescue IOError
+      raise "parser blew up"
+    end
+  rescue RuntimeError => e
+    e
+  end
+
+  def source
+    File.join(dir, "doc.adoc").tap do |src|
+      File.write(src, "= Title\n:docnumber: 1\n" \
+                      ":mn-output-extensions: #{extensions}\n\nText.\n")
+    end
+  end
+
+  def report
+    exit_error
+    Metanorma::Diagnostic::Report
+      .from_json(File.read(File.join(dir, "doc.diagnostics.json")))
+  end
+
+  def stage_diagnostic(stage)
+    report.diagnostics.find { |d| d.stage == stage }
+  end
+
+  def chain(diagnostic)
+    [diagnostic, *diagnostic.causes.flat_map { |c| chain(c) }]
+  end
+
+  def chain_summary(diagnostic)
+    chain(diagnostic).map { |d| [d.stage, d.rule_id, d.message] }
+  end
+
+  def expected_chain(stage)
+    [[stage, "RuntimeError", "parser blew up"],
+     [stage, "IOError", "include failed"],
+     [stage, "ArgumentError", "bad attribute"]]
+  end
+
+  context "when the parser raises" do
+    before do
+      allow(processor).to receive(:input_to_isodoc).and_raise(chained_error)
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes an error-policy :parse Diagnostic with the backtrace" do
+      expect(stage_diagnostic("parse")).to have_attributes(
+        rule_id: "RuntimeError", policy: "error", severity: 0,
+        message: "parser blew up", context: a_string_including(__FILE__)
+      )
+    end
+
+    it "writes the cause chain to diagnostics.json" do
+      expect(chain_summary(stage_diagnostic("parse")))
+        .to eq expected_chain("parse")
+    end
+
+    it "prints no Ruby backtrace on stdout" do
+      expect { exit_error }.not_to output(/\.rb:\d+:in /).to_stdout
+    end
+
+    context "with novalid" do
+      let(:options) { { novalid: true } }
+
+      it "re-raises the exception" do
+        expect { exit_error }.to raise_error(RuntimeError, "parser blew up")
+      end
+    end
+  end
+
+  context "when a section check raises" do
+    # the validator's gate aborts through clean_abort, which writes
+    # <basename>.xml.abort to the working directory
+    around { |example| Dir.chdir(dir) { example.run } }
+
+    before do
+      error = chained_error
+      allow(Metanorma::Standoc::Validate).to receive(:new)
+        .and_wrap_original do |original, *args|
+          original.call(*args).tap do |validator|
+            allow(validator).to receive(:clause_title_style).and_raise(error)
+          end
+        end
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes a :composition Diagnostic with the cause chain" do
+      expect(chain_summary(stage_diagnostic("composition")))
+        .to eq expected_chain("composition")
+    end
+  end
+
+  # A converter error inside @processor.output is pooled into
+  # Compile#errors by isodoc_error_process; this is an exception that
+  # escapes the output phase instead.
+  context "when the presentation step raises" do
+    let(:extensions) { "xml,presentation" }
+
+    before do
+      allow(compiler).to receive(:get_isodoc_options).and_raise(chained_error)
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes a :presentation Diagnostic with the cause chain" do
+      expect(chain_summary(stage_diagnostic("presentation")))
+        .to eq expected_chain("presentation")
+    end
+  end
+end

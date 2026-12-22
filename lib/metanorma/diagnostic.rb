@@ -77,6 +77,18 @@ module Metanorma
           remediation: entry[:remediation], context: entry[:context])
     end
 
+    # Builds an error-policy diagnostic (severity 0, abort) from an
+    # exception a pipeline stage raised: the exception class is the rule
+    # id, its backtrace goes in context, and exception.cause, followed to
+    # its end, becomes the cause chain.
+    def self.from_exception(err, stage:)
+      rule_id = err.class.name
+      new(rule_id: rule_id, stage: known_stage(stage), severity: 0,
+          policy: SEVERITY_POLICY[0], message_ref: rule_id,
+          message: err.message, context: Array(err.backtrace).join("\n"),
+          causes: err.cause ? [from_exception(err.cause, stage:)] : [])
+    end
+
     def self.known_stage(stage)
       s = stage.to_s
       STAGES.include?(s) and return s
