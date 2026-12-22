@@ -249,10 +249,20 @@ module Metanorma
 
       # internal, but left public: this class has no private surface and
       # flavors re-open it
+      #
+      # A message whose definition lists answers_to (ids of the rule it
+      # restates in a later stage, e.g. ISODOC_1 restating STANDOC_38)
+      # takes the first action given for its own id, then for those ids.
       def suppression_action(msg, m, id, loc)
-        @suppression&.action_for(id: id.to_s, message: msg[:error],
-                                 category: m[:category],
-                                 severity: msg[:severity], location: loc)
+        @suppression or return nil
+        [id.to_s, *Array(m[:answers_to]).map(&:to_s)].each do |rule|
+          action = @suppression.action_for(
+            id: rule, message: msg[:error], category: m[:category],
+            severity: msg[:severity], location: loc
+          )
+          action.is_a?(::Hash) and return action
+        end
+        nil
       end
 
       def record_suppressed(msg, action)
@@ -260,6 +270,14 @@ module Metanorma
                                           original_severity: msg[:severity])
       end
 
+      # The build gate: the diagnostics (after suppression, reclassification
+      # and location filtering) whose policy resolves to error. A non-empty
+      # list fails the build.
+      def gate_failures
+        diagnostics.select { |d| d.policy == "error" }
+      end
+
+      # Severity-0 messages only; the build gate is #gate_failures.
       def abort_messages
         @log.values.each_with_object([]) do |v, m|
           v.each do |e|

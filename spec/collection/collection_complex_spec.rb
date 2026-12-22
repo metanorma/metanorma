@@ -275,9 +275,9 @@ RSpec.describe Metanorma::Collection do
       col.render(
         format: formats,
         output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(pdf_portfolio_used?).to be false
       formats = %i[presentation pdf-portfolio xml]
@@ -285,9 +285,9 @@ RSpec.describe Metanorma::Collection do
       col.render(
         format: formats,
         output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(pdf_portfolio_used?).to be true
     end
@@ -303,9 +303,9 @@ RSpec.describe Metanorma::Collection do
         format: %i[presentation html pdf doc xml],
         output_folder: of,
         coverpage: "collection_cover.html",
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(File.exist?("#{OUTPATH}/collection.xml")).to be true
       expect(File.exist?("#{OUTPATH}/collection.presentation.xml")).to be true
@@ -612,9 +612,9 @@ RSpec.describe Metanorma::Collection do
       col = Metanorma::Collection.parse file
       col.render(
         output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(File.exist?("#{OUTPATH}/collection.presentation.xml")).to be true
       concat_text = cleanup_guid(read_and_cleanup("#{INPATH}/bilingual.presentation.xml"))

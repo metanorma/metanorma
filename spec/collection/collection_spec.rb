@@ -810,7 +810,9 @@ RSpec.describe Metanorma::Collection do
           format: %i[presentation xml],
           output_folder: of,
           coverpage: "collection_cover.html",
-          compile: { install_fonts: false },
+          # members have broken anchors on purpose; this tests rendering,
+          # not the gate
+          compile: { install_fonts: false, novalid: true },
         )
         directive = col.directives
           .find { |d| d.key == "coverpage-pdf-portfolio" }
@@ -853,7 +855,9 @@ RSpec.describe Metanorma::Collection do
           format: %i[presentation xml],
           output_folder: of,
           coverpage: "collection_cover.html",
-          compile: { install_fonts: false },
+          # members have broken anchors on purpose; this tests rendering,
+          # not the gate
+          compile: { install_fonts: false, novalid: true },
         )
         directive = col.directives
           .find { |d| d.key == "keystore-pdf-portfolio" }
@@ -883,7 +887,9 @@ RSpec.describe Metanorma::Collection do
         format: %i[presentation xml],
         output_folder: of,
         coverpage: "collection_cover.html",
-        compile: { install_fonts: false },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       directive = col.directives
         .find { |d| d.key == "coverpage-pdf-portfolio" }
