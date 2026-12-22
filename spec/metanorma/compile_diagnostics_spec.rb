@@ -145,4 +145,47 @@ RSpec.describe Metanorma::Compile do
         .to eq expected_chain("presentation")
     end
   end
+
+  # The presentation converter itself raises, inside @processor.output,
+  # where process_from_semantic_xml rescues it.
+  context "when the presentation converter raises" do
+    let(:extensions) { "xml,presentation" }
+
+    before do
+      error = chained_error
+      allow(processor).to receive(:output).and_wrap_original do |m, *args|
+        args[3] == :presentation and raise error
+        m.call(*args)
+      end
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes an error-policy :presentation Diagnostic with the backtrace" do
+      expect(stage_diagnostic("presentation")).to have_attributes(
+        rule_id: "RuntimeError", policy: "error", severity: 0,
+        message: "parser blew up", context: a_string_including(__FILE__)
+      )
+    end
+
+    it "writes the cause chain to diagnostics.json" do
+      expect(chain_summary(stage_diagnostic("presentation")))
+        .to eq expected_chain("presentation")
+    end
+
+    it "prints no Ruby backtrace on stdout" do
+      expect { exit_error }.not_to output(/\.rb:\d+:in /).to_stdout
+    end
+
+    context "with novalid" do
+      let(:options) { { novalid: true } }
+
+      it "pools the error into Compile#errors as before" do
+        exit_error
+        expect(compiler.errors).to eq ["RuntimeError: parser blew up"]
+      end
+    end
+  end
 end
