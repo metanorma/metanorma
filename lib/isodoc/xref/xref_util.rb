@@ -139,17 +139,18 @@ module IsoDoc
         "<span class='#{klass}'><esc>#{delim}</esc></span>"
       end
 
+      SEMX_STRIP_XPATH =
+        "//*[self::semx or (self::span and starts-with(@class, 'fmt-'))]"
+          .freeze
+
       def stripsemx(elem)
         elem.nil? and return elem
         fragment_verbatim_text?(elem) and return text_node_xml(elem)
-        xml = Nokogiri::XML::DocumentFragment.parse(elem)
-        xml.traverse do |x|
-          x.name == "semx" ||
-            (x.name == "span" && /^fmt-/.match?(x["class"])) and
-            x.replace(x.children)
+        xml = Moxml::DocumentFragment.parse(elem)
+        while (target = xml.at(SEMX_STRIP_XPATH))
+          target.replace(target.children)
         end
-        xml.to_xml(indent: 0, encoding: "UTF-8",
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        xml.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
       end
 
       def labelled_autonum(label, autonum)
