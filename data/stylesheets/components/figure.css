@@ -1,6 +1,10 @@
 /* === Figures === */
 figure { margin: 1.4em 0; max-width: 100%; text-align: center; }
 figure img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+/* Inline SVG images: the wrapper carries the image's declared dimensions
+   in its style attribute; the SVG scales to the wrapper. */
+.figure-svg { display: inline-block; max-width: 100%; line-height: 0; vertical-align: middle; }
+.figure-svg svg { display: block; width: 100%; height: auto; max-width: 100%; }
 figcaption {
   font-style: italic; font-size: 0.9em;
   margin-top: 0.5em; color: var(--color-text-light);

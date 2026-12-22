@@ -587,8 +587,7 @@ module Metanorma
             return render_liquid("_element.html.liquid", {
                                    "tag" => "span",
                                    "extra_attrs" => element_attrs(
-                                     id: safe_attr(image, :id),
-                                     class: "figure-svg",
+                                     **inline_svg_image_attrs(image, svg_xml),
                                    ),
                                    "content" => clean_inline_svg(svg_xml),
                                  })
@@ -601,10 +600,81 @@ module Metanorma
             src: src,
             alt: safe_attr(image, :alt),
             loading: "lazy",
-            height: raster ? safe_attr(image, :height) : nil,
-            width: raster ? safe_attr(image, :width) : nil,
+            **(raster ? image_dimension_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        CSS_DIMENSION = /
+          \A(\d+(?:\.\d+)?)
+          (mm|cm|in|pt|pc|px|%|em|rem|ex|ch|vw|vh|vmin|vmax)?
+          \z
+        /ix
+
+        # Non-auto width/height pairs declared on the image.
+        def image_dimensions(image)
+          %i[width height].filter_map do |dim|
+            value = safe_attr(image, dim).to_s.strip
+            next if value.empty? || value.casecmp?("auto")
+
+            [dim, value]
+          end
+        end
+
+        # HTML width/height attributes accept non-negative integers only;
+        # document dimensions in CSS units (mm, %, ...) move to the style
+        # attribute.
+        def image_dimension_attrs(image)
+          attrs = {}
+          style = []
+          image_dimensions(image).each do |dim, value|
+            if value.match?(/\A\d+\z/)
+              attrs[dim] = value
+            elsif (css = css_dimension(value))
+              style << "#{dim}: #{css}"
+            end
+          end
+          attrs[:style] = style.join("; ") unless style.empty?
+          attrs
+        end
+
+        # Inline SVG images get the declared dimensions on the wrapper (the
+        # SVG itself is stripped of fixed sizing), plus an accessible name
+        # from the image's alt text. Without dimensions on the image, the
+        # SVG root's own width/height supply the size.
+        def inline_svg_image_attrs(image, svg_xml)
+          attrs = { id: safe_attr(image, :id), class: "figure-svg" }
+          dims = image_dimensions(image)
+          dims = svg_root_dimensions(svg_xml) if dims.empty?
+          style = dims.filter_map do |dim, value|
+            css = css_dimension(value)
+            "#{dim}: #{css}" if css
+          end
+          attrs[:style] = style.join("; ") unless style.empty?
+          alt = safe_attr(image, :alt).to_s.strip
+          unless alt.empty?
+            attrs[:role] = "img"
+            attrs[:"aria-label"] = alt
+          end
+          attrs
+        end
+
+        def svg_root_dimensions(svg_xml)
+          tag = svg_xml.to_s[/<svg\b[^>]*>/m].to_s
+          %i[width height].filter_map do |dim|
+            value = tag[/\s#{dim}="([^"]*)"/i, 1].to_s.strip
+            next if value.empty? || value.casecmp?("auto")
+
+            [dim, value]
+          end
+        end
+
+        # A CSS length for a document dimension: integers are CSS pixels,
+        # CSS units stay as written; anything else yields nil.
+        def css_dimension(value)
+          m = CSS_DIMENSION.match(value) or return nil
+
+          m[2] ? value : "#{value}px"
         end
 
         # postMN parity: browser-native lazy loading; SVGs stay responsive
@@ -619,7 +689,7 @@ module Metanorma
         def clean_inline_svg(svg_xml)
           svg_xml.to_s.sub(/<svg\b[^>]*>/m) do |tag|
             cleaned = tag.gsub(
-              /\s(?:preserveAspectRatio|width|height)="[^"]*"/,
+              /\s(?:preserveAspectRatio|width|height)="[^"]*"/i,
               "",
             )
             style = cleaned.match(/\sstyle="([^"]*)"/)
