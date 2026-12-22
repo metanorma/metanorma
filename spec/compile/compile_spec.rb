@@ -981,8 +981,13 @@ RSpec.describe Metanorma::Compile do
       LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
     require "metanorma-iso"
-    allow_any_instance_of(IsoDoc::Iso::HtmlConvert).to receive(:convert)
-      .and_raise("Something")
+    # The HTML stage is the document engine's converter: fail it.
+    failing_html = Object.new
+    failing_html.define_singleton_method(:convert) { |*| raise "Something" }
+    allow(Metanorma::Core::Isodoc).to receive(:create)
+      .and_wrap_original do |original, *args, **kwargs|
+      kwargs[:presxml] == false ? failing_html : original.call(*args, **kwargs)
+    end
     c = Metanorma::Compile.new
     c.compile("spec/assets/test2.adoc", type: "iso", extension_keys: [:html],
                                         strict: true)

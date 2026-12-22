@@ -727,7 +727,10 @@ RSpec.describe Metanorma::Collection do
   end
 
   def mock_annotation_body
-    allow_any_instance_of(::IsoDoc::HtmlConvert)
+    # Section split renders through the legacy isodoc engine here, built
+    # per file inside the renderer: no instance is reachable to stub.
+    # rubocop:disable-next RSpec/AnyInstance
+    allow_any_instance_of(IsoDoc::HtmlFunction::Html)
       .to receive(:comments) do |_instance, docxml, out|
         docxml.xpath("//xmlns:fmt-annotation-body").each do |c|
           c["xmlns"] = nil
