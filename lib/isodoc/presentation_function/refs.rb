@@ -223,11 +223,17 @@ module IsoDoc
       end
     end
 
-    # strip any fns in docidentifier before they are extracted for rendering
+    # Strip any fns in docidentifier before they are extracted for rendering.
+    # `nostatus(...)` on the reference suppresses its status footnote
+    # ("Withdrawn.", "Cancelled and replaced by ...", "Under preparation.").
     def date_note_process(bib)
       ret = ident_fn(bib)
       date_note = bibnote_extract(bib, "Unpublished-Status")
       date_note.empty? and return ret
+      if bib["suppress_status_note"] == "true"
+        date_note.each(&:remove)
+        return ret
+      end
       id = minted_id(date_note.first.content)
       <<~XML
         #{ret}<fn id='#{id}' reference='#{id}'><p>#{date_note.first.content}</p></fn>
