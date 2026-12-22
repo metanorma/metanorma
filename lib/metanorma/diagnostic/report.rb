@@ -39,7 +39,8 @@ module Metanorma
       def render(format = :json)
         case format.to_sym
         when :json then to_json
-        when :sarif then Sarif::Log.from_diagnostics(diagnostics).to_json
+        when :sarif
+          Sarif::Log.from_diagnostics(diagnostics, document: document).to_json
         when :lsp then Lsp.to_json(diagnostics)
         else
           raise ArgumentError, "diagnostics format is `#{format}`, " \

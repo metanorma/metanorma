@@ -104,4 +104,86 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
   it "omits locations for a diagnostic with no position" do
     expect(sarif["runs"][0]["results"][1]).not_to have_key("locations")
   end
+
+  # Utils::Log entries record a line but never a file.
+  describe "a span with a line but no file" do
+    def log_diag
+      Metanorma::Diagnostic.from_log_entry(
+        { error_id: "STANDOC_7", severity: 1, error: "Bad xref",
+          context: "", line: "000042", location: "Asciidoctor Line 42" },
+        stage: "validation",
+      )
+    end
+
+    def empty_file_diag
+      span = Metanorma::Diagnostic::SourceSpan.new(file: "", line: 3)
+      Metanorma::Diagnostic.new(rule_id: "R", policy: "error",
+                                message: "m", source_span: span)
+    end
+
+    def fileless_cause_diag
+      span = Metanorma::Diagnostic::SourceSpan.new(line: 5)
+      cause = Metanorma::Diagnostic.new(rule_id: "C", policy: "error",
+                                        message: "c", source_span: span)
+      Metanorma::Diagnostic.new(rule_id: "R", policy: "error",
+                                message: "m", causes: [cause])
+    end
+
+    def render(diag)
+      JSON.parse(Metanorma::Diagnostic::Report
+        .new(document: "x", diagnostics: [diag]).render(:sarif))
+    end
+
+    def render_without_document(diag)
+      JSON.parse(described_class::Log.from_diagnostics([diag]).to_json)
+    end
+
+    def schema_errors(sarif)
+      schemer.validate(sarif).map { |e| e["error"] }
+    end
+
+    def first_result(sarif)
+      sarif["runs"][0]["results"][0]
+    end
+
+    it "validates a log entry diagnostic against the schema" do
+      expect(schema_errors(render(log_diag))).to be_empty
+    end
+
+    it "uses the report's document as the artifact" do
+      physical = first_result(render(log_diag))["locations"][0]
+      expect(physical["physicalLocation"]).to eq(
+        "artifactLocation" => { "uri" => "x" },
+        "region" => { "startLine" => 42 },
+      )
+    end
+
+    it "validates a span whose file is empty" do
+      expect(schema_errors(render(empty_file_diag))).to be_empty
+    end
+
+    it "uses the document for a span whose file is empty" do
+      loc = first_result(render(empty_file_diag))["locations"][0]
+      expect(loc["physicalLocation"]["artifactLocation"]).to eq("uri" => "x")
+    end
+
+    it "validates with no file and no document" do
+      expect(schema_errors(render_without_document(log_diag))).to be_empty
+    end
+
+    it "omits locations with no file and no document" do
+      expect(first_result(render_without_document(log_diag)))
+        .not_to have_key("locations")
+    end
+
+    it "validates a file-less cause" do
+      expect(schema_errors(render(fileless_cause_diag))).to be_empty
+    end
+
+    it "uses the document for a file-less cause" do
+      related = first_result(render(fileless_cause_diag))["relatedLocations"]
+      expect(related[0]["physicalLocation"]["artifactLocation"])
+        .to eq("uri" => "x")
+    end
+  end
 end

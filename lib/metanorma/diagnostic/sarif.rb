@@ -102,11 +102,13 @@ module Metanorma
           map "suppressions", to: :suppressions
         end
 
-        def self.from_diagnostic(diag)
+        # +document+ is the artifact for a span with no file of its own
+        # (log entries record only the line).
+        def self.from_diagnostic(diag, document: nil)
           new(rule_id: diag.rule_id, level: LEVELS[diag.policy],
               message: Message.new(text: text_of(diag)),
-              locations: locations_of(diag),
-              related_locations: related_of(diag),
+              locations: locations_of(diag, document),
+              related_locations: related_of(diag, document),
               suppressions: suppressions_of(diag))
         end
 
@@ -115,13 +117,13 @@ module Metanorma
             .join(" -- ")
         end
 
-        def self.locations_of(diag)
-          loc = location_of(diag) or return []
+        def self.locations_of(diag, document)
+          loc = location_of(diag, document) or return []
           [loc]
         end
 
-        def self.location_of(diag, id: nil, message: nil)
-          physical = physical_of(diag.source_span)
+        def self.location_of(diag, document, id: nil, message: nil)
+          physical = physical_of(diag.source_span, document)
           logical = [diag.node_anchor, diag.node_id].compact
             .reject(&:empty?).uniq.map { |n| LogicalLocation.new(name: n) }
           physical.nil? && logical.empty? and return nil
@@ -129,24 +131,28 @@ module Metanorma
                        logical_locations: logical, message: message)
         end
 
-        def self.physical_of(span)
+        # SARIF requires a physicalLocation to name its artifact: a span
+        # with no file uses the document, and with neither there is no
+        # physical location (the logical locations still apply).
+        def self.physical_of(span, document)
           span or return nil
-          span.file || span.line or return nil
-          artifact = (ArtifactLocation.new(uri: span.file) if span.file)
+          uri = [span.file, document].find { |f| f && !f.empty? } or
+            return nil
           region = if span.line
                      Region.new(start_line: span.line,
                                 start_column: span.column)
                    end
+          artifact = ArtifactLocation.new(uri: uri)
           PhysicalLocation.new(artifact_location: artifact, region: region)
         end
 
         # Each cause is a related location carrying the cause's message;
         # a cause with no position still appears, as a message-only
         # location.
-        def self.related_of(diag)
+        def self.related_of(diag, document)
           Array(diag.causes).each_with_index.map do |cause, i|
             message = Message.new(text: cause.message.to_s)
-            location_of(cause, id: i, message: message) ||
+            location_of(cause, document, id: i, message: message) ||
               Location.new(id: i, message: message)
           end
         end
@@ -196,8 +202,10 @@ module Metanorma
           map "runs", to: :runs, render_empty: true
         end
 
-        def self.from_diagnostics(diagnostics)
-          results = Array(diagnostics).map { |d| Result.from_diagnostic(d) }
+        def self.from_diagnostics(diagnostics, document: nil)
+          results = Array(diagnostics).map do |d|
+            Result.from_diagnostic(d, document: document)
+          end
           run = Run.new(tool: Tool.new(driver: Driver.new(name: TOOL_NAME)),
                         results: results)
           new(schema: SCHEMA_URI, version: VERSION, runs: [run])
