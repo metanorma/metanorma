@@ -57,6 +57,15 @@ RSpec.describe "HTML renderer image dimensions and inline SVG" do
     end
   end
 
+  it "defers lazy image decoding off the main thread" do
+    tag = img_tag(render_figure(raster(%(width="37" height="37"))))
+
+    aggregate_failures do
+      expect(tag).to include(%(loading="lazy"))
+      expect(tag).to include(%(decoding="async"))
+    end
+  end
+
   it "omits auto dimensions" do
     tag = img_tag(render_figure(raster(%(width="auto" height="auto"))))
 
