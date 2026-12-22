@@ -20,7 +20,8 @@ module IsoDoc
     end
 
     def svg_scale(elem)
-      elem["preserveaspectratio"] = "xMidYMin slice"
+      elem.remove_attribute("preserveaspectratio")
+      elem["preserveAspectRatio"] = "xMidYMin slice"
     end
 
     def svgmap_extract(elem)
