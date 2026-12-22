@@ -146,6 +146,7 @@ module Metanorma
 
       def refitem_render_attrs(match, code)
         attr_code(anchor: match[:anchor], suppress_identifier: code[:dropid],
+                  suppress_status_note: code[:nostatus],
                   amend: code[:amend], hidden: code[:hidden],
                   id: "_#{Metanorma::Utils.random_uuid}")
       end

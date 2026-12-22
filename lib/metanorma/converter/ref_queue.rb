@@ -302,7 +302,8 @@ module Metanorma
         use_my_anchor(xml, item[:ref][:match][:anchor],
                       amend: item.dig(:ref, :analyse_code, :amend),
                       hidden: item.dig(:ref, :analyse_code, :hidden),
-                      dropid: item.dig(:ref, :analyse_code, :dropid))
+                      dropid: item.dig(:ref, :analyse_code, :dropid),
+                      nostatus: item.dig(:ref, :analyse_code, :nostatus))
       end
 
       def init_bib_caches(node)
