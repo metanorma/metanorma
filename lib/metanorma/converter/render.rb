@@ -33,8 +33,6 @@ module Metanorma
           breakupurlsintables: flex_attr_name(node, "break-up-urls-in-tables"),
           suppressasciimathdup: flex_attr_name(node,
                                                "suppress-asciimath-dup") == "true",
-          bibliostatusnotes: flex_attr_name(node,
-                                           "biblio-status-notes") != "false",
           bare: flex_attr_name(node, "bare"),
           sectionsplit: flex_attr_name(node, "sectionsplit"),
           sectionsplit_filename: flex_attr_name(node, "sectionsplit-filename"),
