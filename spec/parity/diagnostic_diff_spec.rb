@@ -5,7 +5,7 @@ require "tmpdir"
 require "fileutils"
 require "metanorma/parity/diagnostic_diff"
 
-RSpec.describe Metanorma::Parity::DiagnosticDiff do
+RSpec.describe Metanorma::Parity::DiagnosticDiff do # rubocop:disable RSpec/SpecFilePathFormat
   def diagnostic(rule_id, policy, anchor: nil, line: nil)
     span = line && Metanorma::Diagnostic::SourceSpan
       .new(file: "doc.adoc", line: line)
