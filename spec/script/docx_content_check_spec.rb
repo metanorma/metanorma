@@ -76,6 +76,46 @@ module DocxContentCheckBuilder
       '<p id="icon-p"><image id="icon2" src="x.png"/></p><p id="scope-p2">',
   }.freeze
 
+  # A second table, two rows like tab1 (or one), before scope-p2.
+  def second_table(rows)
+    trs = rows.map { |r| "<tr>#{r.map { |c| "<td>#{c}</td>" }.join}</tr>" }
+    { '<p id="scope-p2">' =>
+      "<table id=\"tab2\"><tbody>#{trs.join}</tbody></table>" \
+      '<p id="scope-p2">' }
+  end
+
+  # A second captioned figure before scope-p2.
+  SECOND_FIGURE = {
+    '<p id="scope-p2">' =>
+      '<figure id="fig0"><fmt-name>Figure 0 — Other</fmt-name>' \
+      '<image id="img0" src="y.png"/></figure><p id="scope-p2">',
+  }.freeze
+  # A figure without a picture before scope-p2.
+  PSEUDOCODE = {
+    '<p id="scope-p2">' =>
+      '<figure id="pc" class="pseudocode"><fmt-name>Figure 0</fmt-name>' \
+      '<p id="pc1">step one</p><p id="pc2">step two</p></figure>' \
+      '<p id="scope-p2">',
+  }.freeze
+  # A symbols list before scope-p2.
+  SYMBOLS = {
+    '<p id="scope-p2">' =>
+      '<dl id="syms"><dt id="dt1">α</dt><dd><p id="d1">angle</p></dd>' \
+      '<dt id="dt2">β</dt><dd><p id="d2">ratio</p></dd></dl>' \
+      '<p id="scope-p2">',
+  }.freeze
+  # A paragraph that Word puts in the page header, before scope-p2.
+  HEADER_PARAGRAPH = {
+    '<p id="scope-p2">' =>
+      '<p id="hdr-p">header text here</p><p id="scope-p2">',
+  }.freeze
+  # A figure key paragraph that is only an image.
+  FIGURE_KEY_IMAGE = {
+    '<image id="img1"' =>
+      '<key><p id="fig1-key-img"><image id="img2" src="x.png"/></p></key>' \
+      '<image id="img1"',
+  }.freeze
+
   BLOCKS = {
     fwd_title: para("Foreword", style: "Heading1"),
     fwd_p1: para("This sample exercises the DOCX content check.",
@@ -126,11 +166,11 @@ module DocxContentCheckBuilder
     "<w:document #{NS}><w:body>#{xml}<w:sectPr/></w:body></w:document>"
   end
 
-  def build(path, order: ORDER, blocks: {}, footnote: true)
+  def build(path, order: ORDER, blocks: {}, footnote: true, extra_parts: {})
     parts = { "[Content_Types].xml" => "<Types/>",
               "word/document.xml" => document(order, blocks),
               "word/styles.xml" => STYLES,
-              "word/footnotes.xml" => footnotes(footnote) }
+              "word/footnotes.xml" => footnotes(footnote) }.merge(extra_parts)
     Zip::File.open(path, create: true) do |zip|
       parts.each do |name, xml|
         zip.get_output_stream(name) do |f|
@@ -195,6 +235,42 @@ module DocxContentCheckBuilder
 
   def picture_paragraph
     { order: inserted(:icon, before: :scope_p2), blocks: { icon: PICTURE } }
+  end
+
+  # Build options: +key+ before scope-p2, rendered as +xml+.
+  def before_p2(key, xml)
+    { order: inserted(key, before: :scope_p2), blocks: { key => xml } }
+  end
+
+  # Build options: tab2 before scope-p2, with tab1's table there and tab2's
+  # table where tab1 is.
+  def swapped_tables(rows)
+    { order: inserted(:tab2, before: :scope_p2),
+      blocks: { tab2: BLOCKS[:tab1], tab1: table(rows) } }
+  end
+
+  # Build options: fig0 before scope-p2, with fig1 there and fig0 where
+  # fig1 is.
+  def swapped_figures
+    { order: inserted(:fig0, before: :scope_p2),
+      blocks: { fig0: BLOCKS[:fig1],
+                fig1: PICTURE + para("Figure 0 — Other", style: "Caption") } }
+  end
+
+  # The pseudocode figure: its paragraphs, then its caption.
+  def pseudocode
+    para("step one") + para("step two") + para("Figure 0", style: "Caption")
+  end
+
+  # fig1's picture, its key's picture paragraph, then its caption.
+  def figure_with_key_picture
+    PICTURE + PICTURE + para("Figure 1 — Diagram", style: "Caption")
+  end
+
+  # Build options: the paragraph only in word/header1.xml.
+  def header_paragraph
+    { extra_parts: { "word/header1.xml" =>
+                     "<w:hdr #{NS}>#{para('header text here')}</w:hdr>" } }
   end
 
   # ORDER with the table and the figure after it swapped.
@@ -389,6 +465,82 @@ RSpec.describe DocxContentCheck do
       "ok" => false, "order" => moved(match(/\A(tab1|fig1)\z/)),
       "types" => a_hash_including("tables" => no_loss, "figures" => no_loss)
     )
+  end
+
+  # The table rows and cells of the sample plus tab2, all found.
+  def tables_found(rows, cells)
+    a_hash_including(
+      "tables" => a_hash_including("expected" => 2, "found" => 2,
+                                   "missing_ids" => []),
+      "table_rows" => a_hash_including("expected" => rows, "found" => rows,
+                                       "missing_ids" => []),
+      "table_cells" => a_hash_including("expected" => cells, "found" => cells,
+                                        "missing_ids" => []),
+    )
+  end
+
+  # One swap reads as both tables moved, or as one table and the paragraph
+  # between them moved: either way a table is among the moved ids.
+  def a_table_moved
+    a_hash_including("out_of_order_ids" => include(match(/\Atab[12]\z/)))
+  end
+
+  it "reports two swapped tables of one shape as out of order" do
+    rows = [%w[C D], %w[E F]]
+    report = check_edited(builder.second_table(rows),
+                          **builder.swapped_tables(rows))
+    expect(report).to include("ok" => false, "types" => tables_found(4, 8),
+                              "order" => a_table_moved)
+  end
+
+  it "reports two swapped tables of different shapes as out of order" do
+    rows = [%w[C D]]
+    report = check_edited(builder.second_table(rows),
+                          **builder.swapped_tables(rows))
+    expect(report).to include("ok" => false, "types" => tables_found(3, 6),
+                              "order" => a_table_moved)
+  end
+
+  it "reports two swapped captioned figures as out of order" do
+    report = check_edited(builder::SECOND_FIGURE, **builder.swapped_figures)
+    figures = a_hash_including("figures" => no_loss, "images" => no_loss)
+    expect(report).to include("ok" => false, "types" => figures,
+                              "order" => moved("fig0", "fig1"))
+  end
+
+  it "counts a figure without a picture as its paragraphs" do
+    report = check_edited(builder::PSEUDOCODE,
+                          **builder.before_p2(:pc, builder.pseudocode))
+    types = a_hash_including("figures" => no_loss, "paragraphs" => no_loss)
+    expect(report).to include("ok" => true, "types" => types)
+  end
+
+  it "reports dropped terms of a definition list by id" do
+    report = check_edited(builder::SYMBOLS,
+                          **builder.before_p2(:syms, builder.para("angle") +
+                                                     builder.para("ratio")))
+    paragraphs = a_hash_including("paragraphs" => lost(2, "dt1", "dt2"))
+    expect(report).to include("ok" => false, "types" => paragraphs)
+  end
+
+  it "counts the terms of a definition list as paragraphs" do
+    xml = %w[α angle β ratio].map { |t| builder.para(t) }.join
+    report = check_edited(builder::SYMBOLS, **builder.before_p2(:syms, xml))
+    expect(report).to include("ok" => true)
+  end
+
+  it "counts a paragraph found only in a page header as found" do
+    report = check_edited(builder::HEADER_PARAGRAPH, **builder.header_paragraph)
+    paragraphs = a_hash_including("paragraphs" => no_loss)
+    expect(report).to include("ok" => true, "types" => paragraphs)
+  end
+
+  it "counts an image-only paragraph of a figure key as a figure" do
+    report = check_edited(builder::FIGURE_KEY_IMAGE,
+                          blocks: { fig1: builder.figure_with_key_picture })
+    types = a_hash_including("paragraphs" => no_loss, "images" => no_loss,
+                             "figures" => no_loss)
+    expect(report).to include("ok" => true, "types" => types)
   end
 
   it "reports a moved paragraph by id" do

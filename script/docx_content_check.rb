@@ -10,16 +10,21 @@
 #   headings     section titles (fmt-title of a clause, annex, foreword ...)
 #                vs paragraphs with a heading style or an outline level
 #   paragraphs   <p> outside tables and footnotes that are not only
-#                images, each rendered bibliography entry (<bibitem>) and
-#                each <sourcecode>, vs body <w:p> that are not headings,
-#                captions, TOC entries, figures or display formulas
+#                images, each term (<dt>) of a definition list outside a
+#                formula or figure key, each rendered bibliography entry
+#                (<bibitem>) and each <sourcecode>, vs body <w:p> that are
+#                not headings, captions, TOC entries, figures or display
+#                formulas (a paragraph found only in a header or footer
+#                counts as found)
 #   tables       <table> vs <w:tbl> (outermost only)
 #   table_rows   <tr> vs <w:tr>
 #   table_cells  <td>/<th> vs <w:tc> (a vertically merged continuation cell
 #                is not a cell)
-#   figures      <figure> without subfigures and <p> that hold only images
-#                vs body paragraphs that hold only pictures (a picture with
-#                text around it is an inline image of a paragraph)
+#   figures      <figure> with a picture and without subfigures, and <p>
+#                that hold only images, vs body paragraphs that hold only
+#                pictures (a picture with text around it is an inline image
+#                of a paragraph; a figure without a picture, such as
+#                pseudocode, is its paragraphs)
 #   images       <image> vs <w:drawing> / VML <v:imagedata>
 #   footnotes    <fmt-fn-body> outside tables vs footnotes.xml + endnotes.xml
 #   formulas     <formula> vs paragraphs with display math (<m:oMathPara>)
@@ -28,9 +33,12 @@
 # Headings, paragraphs, tables, figures and formulas also form a block
 # sequence on each side; the two sequences are aligned (LCS) to name the
 # blocks the DOCX lost and the blocks it moved. Paragraphs and headings are
-# matched on a digest of their letters and digits; a block whose text
-# changed is matched in place when enough of its words (word digests) or
-# its math and image counts agree. Digests never leave the process.
+# matched on a digest of their letters and digits, tables on the digest of
+# their cell text and figures on the digest of their caption (the first
+# caption after the picture in the DOCX); a block whose text changed is
+# matched in place when enough of its words (word digests) or its math and
+# image counts agree, a table, figure or formula by its type alone.
+# Digests never leave the process.
 #
 # Reference documents are private: the output carries counts and element
 # ids only, never document text.
@@ -58,8 +66,9 @@ module DocxContentCheck
   META_TYPES = { rows: "table_rows", cells: "table_cells", images: "images",
                  math: "math" }.freeze
 
-  # Block types matched by position only (no text digest); only these may be
-  # declared moved without a digest match.
+  # Block types that may be matched by position (and declared moved) when
+  # their digest does not match: a table's cell text, a figure's caption
+  # may change in Word, and a formula has no digest.
   UNKEYED = %w[tables figures formulas].freeze
 
   # How alike two text blocks in the same place must be to count as one
@@ -74,9 +83,15 @@ module DocxContentCheck
     end
 
     def self.of(type, text, id, meta)
+      new(type, nil, id, meta).retext(text)
+    end
+
+    # Sets the digests of +text+ as the block's key and words.
+    def retext(text)
       text ||= ""
-      new(type, DocxContentCheck.digest(text), id, meta,
-          DocxContentCheck.words(text))
+      self.key = DocxContentCheck.digest(text)
+      self.words = DocxContentCheck.words(text)
+      self
     end
   end
 
@@ -127,7 +142,14 @@ module DocxContentCheck
     HANDLERS = { "table" => :table, "figure" => :figure,
                  "formula" => :formula, "fmt-fn-body" => :footnote,
                  "fmt-title" => :heading, "p" => :paragraph,
-                 "bibitem" => :bibitem, "sourcecode" => :sourcecode }.freeze
+                 "dt" => :paragraph, "bibitem" => :bibitem,
+                 "sourcecode" => :sourcecode }.freeze
+
+    # What makes a figure a picture in Word.
+    PICTURES = %w[image svg].freeze
+
+    # The rows of a table, not those of a table nested in its cells.
+    ROWS = "./thead/tr | ./tbody/tr | ./tfoot/tr | ./tr"
 
     # The rendered part of a bibliography entry; the rest of <bibitem> is
     # citation metadata.
@@ -171,13 +193,15 @@ module DocxContentCheck
 
     # Every count in +elem+ goes to the totals; the block carries those
     # outside the +own_parts+ only.
-    def counted_block(type, elem, own_parts: [])
+    def counted_block(type, elem, text: nil, own_parts: [])
       META_TYPES.each { |key, t| @counts[t] += sub_counts(elem)[key] }
-      add_block(type, nil, elem, sub_counts(elem, skip: own_parts))
+      add_block(type, text, elem, sub_counts(elem, skip: own_parts))
     end
 
+    # A table is keyed on the text of its cells (not its caption or notes).
     def table(elem)
-      counted_block("tables", elem)
+      text = elem.xpath(ROWS).map { |tr| Presentation.visible_text(tr) }.join
+      counted_block("tables", elem, text: text)
     end
 
     # The "where" key of a formula still counts as paragraphs. Its math (a
@@ -189,15 +213,26 @@ module DocxContentCheck
     end
 
     # A figure that holds subfigures is not one picture in Word: its
-    # subfigures are. Paragraphs inside a figure (notes, keys) still count as
-    # paragraphs; the figure's images and math were counted with the figure.
+    # subfigures are. A figure without a picture of its own (pseudocode) is
+    # its paragraphs in Word. Paragraphs inside a figure (notes, keys) still
+    # count as paragraphs; the figure's images and math were counted with
+    # the figure. A figure is keyed on its caption.
     def figure(elem)
-      return walk(elem) if Presentation.each_visible(elem).any? do |e|
-        e.name == "figure"
-      end
+      return walk(elem) unless picture?(elem)
 
-      counted_block("figures", elem, own_parts: KEY_PARTS)
+      counted_block("figures", elem, text: caption(elem),
+                                     own_parts: KEY_PARTS)
       walk_paragraphs(elem)
+    end
+
+    def picture?(figure)
+      parts = Presentation.each_visible(figure, skip: KEY_PARTS).map(&:name)
+      parts.none?("figure") && parts.intersect?(PICTURES)
+    end
+
+    def caption(figure)
+      name = figure.element_children.find { |c| c.name == "fmt-name" }
+      name && Presentation.visible_text(name)
     end
 
     def walk_paragraphs(node)
@@ -259,14 +294,14 @@ module DocxContentCheck
       text = Presentation.visible_text(elem)
       return if DocxContentCheck.digest(text).nil? && meta.values.sum.zero?
 
-      add_block(paragraph_type(text, meta, counted), text, elem, meta)
+      add_block(paragraph_type(text, meta), text, elem, meta)
     end
 
     # A paragraph that is only images is a picture paragraph in Word, which
-    # cannot be told from an uncaptioned figure: it counts as a figure.
-    # Inside a figure the images are the figure's own.
-    def paragraph_type(text, meta, counted)
-      picture_only = !counted && DocxContentCheck.digest(text).nil? &&
+    # cannot be told from an uncaptioned figure: it counts as a figure, in a
+    # figure key too.
+    def paragraph_type(text, meta)
+      picture_only = DocxContentCheck.digest(text).nil? &&
         meta[:images].positive? && meta[:math].zero?
       picture_only ? "figures" : "paragraphs"
     end
@@ -411,7 +446,7 @@ module DocxContentCheck
       node.element_children.each do |el|
         case el.name
         when "p" then paragraph(el)
-        when "tbl" then add("tables", el)
+        when "tbl" then add("tables", el, text(el))
         when "sectPr", *HIDDEN then next
         else walk(el)
         end
@@ -422,6 +457,7 @@ module DocxContentCheck
     # counted by its subfigures on the presentation side.
     def paragraph(para)
       kind = classify(para)
+      return name_figure(para) if kind == :caption
       return unless kind
 
       text = TEXT_TYPES.include?(kind) ? text(para) : nil
@@ -433,6 +469,14 @@ module DocxContentCheck
       return nil if style[:toc_entry]
 
       structural_kind(para) || text_kind(para, style)
+    end
+
+    # A caption names the first figure since the last caption, heading or
+    # table: its key paragraphs may come between, and a subfigure caption
+    # follows each subfigure.
+    def name_figure(caption)
+      @unnamed_figure&.retext(text(caption))
+      @unnamed_figure = nil
     end
 
     # A picture with text around it is an inline image of a paragraph.
@@ -449,8 +493,9 @@ module DocxContentCheck
 
     def text_kind(para, style)
       return "headings" if style[:heading]
+      return :caption if style[:caption]
 
-      "paragraphs" unless style[:caption] || blank?(para)
+      "paragraphs" unless blank?(para)
     end
 
     def blank?(para)
@@ -458,7 +503,12 @@ module DocxContentCheck
     end
 
     def add(type, elem, text = nil)
-      @blocks << Block.of(type, text, nil, sub_counts(elem))
+      block = Block.of(type, text, nil, sub_counts(elem))
+      @blocks << block
+      case type
+      when "figures" then @unnamed_figure ||= block
+      when "headings", "tables" then @unnamed_figure = nil
+      end
     end
 
     def sub_counts(elem)
@@ -680,15 +730,16 @@ module DocxContentCheck
       end
     end
 
-    # 1 for position-only blocks of one type. For text blocks: the share of
-    # words in common, plus a half when the same nonzero counts (math,
-    # images) come along. 0 across types.
+    # The share of words in common, plus 1 for tables, figures and formulas
+    # of one type (alike by position) or a half for text blocks when the
+    # same nonzero counts (math, images) come along. 0 across types.
     def likeness(pres_block, docx_block)
       return 0 unless pres_block.type == docx_block.type
-      return 1 if UNKEYED.include?(pres_block.type)
 
-      word_share(pres_block.words, docx_block.words) +
-        count_bonus(pres_block, docx_block)
+      share = word_share(pres_block.words, docx_block.words)
+      return share + 1 if UNKEYED.include?(pres_block.type)
+
+      share + count_bonus(pres_block, docx_block)
     end
 
     def word_share(left, right)
@@ -707,13 +758,20 @@ module DocxContentCheck
       pair_unmatched(same) { |blk| @out_of_order << blk.id }
     end
 
+    # A paragraph the body lost but a header or footer has is found.
     def relocate_to_headers
-      ids = @types["paragraphs"]["missing_ids"]
-      found = @pres.blocks.select do |b|
+      paragraphs = @types["paragraphs"]
+      found = in_header_footer(paragraphs["missing_ids"])
+      found.each { |b| paragraphs["missing_ids"].delete(b.id) }
+      paragraphs["found"] += found.size
+    end
+
+    # The missing paragraphs (by id) whose text a header or footer has.
+    def in_header_footer(ids)
+      @pres.blocks.select do |b|
         b.type == "paragraphs" && ids.include?(b.id) &&
           @docx.header_footer_keys.include?(b.key)
       end
-      found.each { |b| ids.delete(b.id) }
     end
 
     def compare_meta(pres_block, docx_block)
