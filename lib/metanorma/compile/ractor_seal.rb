@@ -68,6 +68,7 @@ module Metanorma
           seal_converters!
           seal_asciidoctor_constants!
           seal_other_constants!
+          seal_html_renderer_registries!
           seal_processor_configs!
           seal_extension_groups!
           seal_safe_mode!
@@ -268,6 +269,31 @@ module Metanorma
           entities = ::Metanorma::Utils::HTML_ENTITIES
           entities.decode("&amp;")
           Ractor.make_shareable(entities)
+        end
+
+        # Metanorma::Html::BaseRenderer's subclasses memoise their dispatch
+        # tables in class ivars (@render_registry / @inline_registry),
+        # filled by the register_render calls in their class bodies. Freeze
+        # them shareable so a worker's resolve_dispatch can read them.
+        def seal_html_renderer_registries!
+          return unless defined?(::Metanorma::Html)
+          return unless defined?(::Metanorma::Html::BaseRenderer)
+
+          queue = [::Metanorma::Html::BaseRenderer]
+          if ::Metanorma::Html.autoload?(:StandardRenderer) ||
+              defined?(::Metanorma::Html::StandardRenderer)
+            queue << ::Metanorma::Html::StandardRenderer
+          end
+          seen = {}
+          until queue.empty?
+            klass = queue.shift
+            next if seen[klass]
+
+            seen[klass] = true
+            queue.concat(klass.subclasses)
+            Ractor.make_shareable(klass.render_registry)
+            Ractor.make_shareable(klass.inline_registry)
+          end
         end
 
         # Asciidoctor::Extensions::Processor.config memoises @config ||= {}
