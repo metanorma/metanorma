@@ -24,15 +24,19 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
   end
 
-  it "renders the status note as a footnote by default" do
+  it "renders the status note as a footnote by default",
+     :aggregate_failures do
     out = converted({})
     expect(out).to include(
       "Cancelled and replaced by ISO 712-1:2024.",
     )
-    expect(out).to match(%r{<fn [^>]*>.*Cancelled and replaced by ISO 712-1:2024\.})
+    expect(out).to match(
+      %r{<fn [^>]*>.*Cancelled and replaced by ISO 712-1:2024\.},
+    )
   end
 
-  it "suppresses the status footnote when biblio-status-notes is false" do
+  it "suppresses the status footnote when biblio-status-notes is false",
+     :aggregate_failures do
     out = converted(bibliostatusnotes: false)
     expect(out).not_to include("Cancelled and replaced by ISO 712-1:2024.")
     expect(out).not_to include("Unpublished-Status")
