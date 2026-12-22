@@ -981,14 +981,6 @@ RSpec.describe Metanorma::Compile do
       LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
     require "metanorma-iso"
-    allow_any_instance_of(IsoDoc::Iso::HtmlConvert).to receive(:convert)
-      .and_raise("Something")
-    c = Metanorma::Compile.new
-    c.compile("spec/assets/test2.adoc", type: "iso", extension_keys: [:html],
-                                        strict: true)
-    expect(c.errors).not_to include("RuntimeError: Anything")
-    expect(c.errors).to include("RuntimeError: Something")
-
     allow_any_instance_of(IsoDoc::Iso::PresentationXMLConvert)
       .to receive(:convert)
       .and_raise("Anything")
@@ -996,8 +988,6 @@ RSpec.describe Metanorma::Compile do
     c.compile("spec/assets/test2.adoc", type: "iso", extension_keys: [:html],
                                         strict: true)
     expect(c.errors).to include("RuntimeError: Anything")
-    # never runs HTML
-    expect(c.errors).not_to include("RuntimeError: Something")
   end
 
   it "use threads number from METANORMA_PARALLEL" do

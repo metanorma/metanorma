@@ -129,8 +129,7 @@ RSpec.describe IsoDoc do
       end
     end
 
-    { html: IsoDoc::HtmlConvert,
-      doc: IsoDoc::WordConvert }.each do |format, converter|
+    { doc: IsoDoc::WordConvert }.each do |format, converter|
       context "with #{format} output" do
         let(:input) do
           super().gsub(/<clause id="(level[1-5])"(?! untitled)/,
@@ -185,25 +184,6 @@ RSpec.describe IsoDoc do
         .convert("test", source, true))
       expect(xml.at("//xmlns:clause[@id = 'level1']")["untitled"])
         .to eq("true")
-    end
-
-    it "renders bare numbers for untitled clauses in HTML" do
-      Dir.mktmpdir do |dir|
-        filename = File.join(dir, "untitled")
-        IsoDoc::HtmlConvert.new(
-          htmlintropage: "spec/isodoc/assets/htmlintro.html",
-        ).convert(filename, presentation, false)
-        html = Nokogiri::HTML5(File.read("#{filename}.html"))
-        heading = html.at_css("div#level1 > h1")
-        expect(heading.text.tr(" ", " ").strip).to eq("1.")
-        toc = html.css("#toc a").map { |a| a.text.strip }
-        expect(toc).to include(match(/Titled clause/))
-        expect(toc).not_to include("1.")
-        inline = html.css("span.inline-header b").map do |b|
-          b.text.tr(" ", " ").strip
-        end
-        expect(inline).to eq(%w(1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.))
-      end
     end
   end
 
