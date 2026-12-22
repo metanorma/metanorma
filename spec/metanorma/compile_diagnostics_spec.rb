@@ -101,6 +101,49 @@ RSpec.describe Metanorma::Compile do
     end
   end
 
+  # The converter's own rescue (Standoc::Base#document) sees the error
+  # first; the caller's log must still end with one diagnostic for it.
+  context "when the converter's makexml raises" do
+    before do
+      # rubocop:disable-next RSpec/AnyInstance
+      allow_any_instance_of(Metanorma::Standoc::Converter)
+        .to receive(:makexml).and_raise(chained_error)
+    end
+
+    it "writes one error Diagnostic, the :parse one" do
+      errors = report.diagnostics.select { |d| d.policy == "error" }
+      expect(errors.map { |d| [d.stage, d.rule_id] })
+        .to eq [%w(parse RuntimeError)]
+    end
+
+    it "writes the cause chain to diagnostics.json" do
+      expect(chain_summary(stage_diagnostic("parse")))
+        .to eq expected_chain("parse")
+    end
+  end
+
+  context "when the presentation converter raises with invalid UTF-8" do
+    let(:extensions) { "xml,presentation" }
+
+    before do
+      error = RuntimeError.new((+"bad \xFF bytes").force_encoding("UTF-8"))
+      allow(processor).to receive(:output).and_wrap_original do |m, *args|
+        args[3] == :presentation and raise error
+        m.call(*args)
+      end
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes the :presentation Diagnostic with the message kept" do
+      expect(stage_diagnostic("presentation"))
+        .to have_attributes(rule_id: "RuntimeError",
+                            message: "bad � bytes")
+    end
+  end
+
   context "when a section check raises" do
     # the validator's gate aborts through clean_abort, which writes
     # <basename>.xml.abort to the working directory
