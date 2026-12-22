@@ -54,6 +54,17 @@ module DocxContentCheckBuilder
       '</figure><formula id="frm1">',
   }.freeze
 
+  # An icon inside the text of scope-p1.
+  INLINE_IMAGE = {
+    "names the subject." =>
+      'names the <image id="icon1" src="x.png"/> subject.',
+  }.freeze
+  # A paragraph that is only an image, before scope-p2.
+  IMAGE_ONLY_PARAGRAPH = {
+    '<p id="scope-p2">' =>
+      '<p id="icon-p"><image id="icon2" src="x.png"/></p><p id="scope-p2">',
+  }.freeze
+
   BLOCKS = {
     fwd_title: para("Foreword", style: "Heading1"),
     fwd_p1: para("This sample exercises the DOCX content check.",
@@ -144,6 +155,18 @@ module DocxContentCheckBuilder
   def adjacent_pictures
     { order: inserted(:fig2, before: :frm1),
       blocks: { fig1: PICTURE, fig2: PICTURE } }
+  end
+
+  # Build options: scope-p1 with a picture run inside its text.
+  def inline_picture
+    { blocks: { scope_p1: "<w:p>#{run('The scope paragraph names the ')}" \
+                          "<w:r><w:drawing><wp:inline/></w:drawing></w:r>" \
+                          "#{run(' subject.')}</w:p>" } }
+  end
+
+  # Build options: a picture-only paragraph before scope-p2.
+  def picture_paragraph
+    { order: inserted(:icon, before: :scope_p2), blocks: { icon: PICTURE } }
   end
 
   # ORDER with the table and the figure after it swapped.
@@ -270,6 +293,21 @@ RSpec.describe DocxContentCheck do
                           **builder.adjacent_pictures)
     figures = a_hash_including("figures" => no_loss, "images" => no_loss)
     expect(report).to include("ok" => true, "types" => figures)
+  end
+
+  it "counts a paragraph with an inline image as a paragraph, not a figure" do
+    report = check_edited(builder::INLINE_IMAGE, **builder.inline_picture)
+    types = a_hash_including("paragraphs" => no_loss, "images" => no_loss,
+                             "figures" => a_hash_including("found" => 1))
+    expect(report).to include("ok" => true, "types" => types)
+  end
+
+  it "matches a paragraph that is only an image to its picture paragraph" do
+    report = check_edited(builder::IMAGE_ONLY_PARAGRAPH,
+                          **builder.picture_paragraph)
+    types = a_hash_including("paragraphs" => no_loss, "images" => no_loss,
+                             "figures" => no_loss)
+    expect(report).to include("ok" => true, "types" => types)
   end
 
   it "reports a dropped paragraph of a formula key" do

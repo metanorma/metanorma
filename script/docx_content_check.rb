@@ -9,16 +9,17 @@
 #
 #   headings     section titles (fmt-title of a clause, annex, foreword ...)
 #                vs paragraphs with a heading style or an outline level
-#   paragraphs   <p> outside tables and footnotes, each rendered
-#                bibliography entry (<bibitem>) and each <sourcecode>, vs
-#                body <w:p> that are not headings, captions, TOC entries,
-#                figures or display formulas
+#   paragraphs   <p> outside tables and footnotes that are not only
+#                images, each rendered bibliography entry (<bibitem>) and
+#                each <sourcecode>, vs body <w:p> that are not headings,
+#                captions, TOC entries, figures or display formulas
 #   tables       <table> vs <w:tbl> (outermost only)
 #   table_rows   <tr> vs <w:tr>
 #   table_cells  <td>/<th> vs <w:tc> (a vertically merged continuation cell
 #                is not a cell)
-#   figures      <figure> without subfigures vs body paragraphs that carry
-#                pictures
+#   figures      <figure> without subfigures and <p> that hold only images
+#                vs body paragraphs that hold only pictures (a picture with
+#                text around it is an inline image of a paragraph)
 #   images       <image> vs <w:drawing> / VML <v:imagedata>
 #   footnotes    <fmt-fn-body> outside tables vs footnotes.xml + endnotes.xml
 #   formulas     <formula> vs paragraphs with display math (<m:oMathPara>)
@@ -251,7 +252,16 @@ module DocxContentCheck
       text = Presentation.visible_text(elem)
       return if DocxContentCheck.digest(text).nil? && meta.values.sum.zero?
 
-      add_block("paragraphs", text, elem, meta)
+      add_block(paragraph_type(text, meta, counted), text, elem, meta)
+    end
+
+    # A paragraph that is only images is a picture paragraph in Word, which
+    # cannot be told from an uncaptioned figure: it counts as a figure.
+    # Inside a figure the images are the figure's own.
+    def paragraph_type(text, meta, counted)
+      picture_only = !counted && DocxContentCheck.digest(text).nil? &&
+        meta[:images].positive? && meta[:math].zero?
+      picture_only ? "figures" : "paragraphs"
     end
 
     def add_block(type, text, elem, meta)
@@ -417,10 +427,16 @@ module DocxContentCheck
       structural_kind(para) || text_kind(para, style)
     end
 
+    # A picture with text around it is an inline image of a paragraph.
     def structural_kind(para)
-      return "figures" if visible(para).any? { |e| PICTURES.include?(e.name) }
+      return "figures" if picture_only?(para)
 
       "formulas" if visible(para).any? { |e| e.name == "oMathPara" }
+    end
+
+    def picture_only?(para)
+      visible(para).any? { |e| PICTURES.include?(e.name) } &&
+        text_key(para).nil?
     end
 
     def text_kind(para, style)
