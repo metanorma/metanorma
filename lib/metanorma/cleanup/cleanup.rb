@@ -60,7 +60,7 @@ module Metanorma
           boilerplateauthority embed_hdr embed_id erefstyle originstyle
           xrefstyle blockunnumbered keepasciimath numberfmt_formula
           numberfmt_prof sort_biblio reqt_models default_requirement_model
-          document_scheme publisher_sort_config
+          document_scheme publisher_sort_config biblio_status_notes
         ]
       end
 

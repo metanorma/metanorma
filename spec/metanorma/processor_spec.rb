@@ -186,6 +186,7 @@ QU1FOiB0ZXN0Cgo=
     :toclevels-pdf: 5
     :break-up-urls-in-tables: true
     :suppress-asciimath-dup: true
+    :biblio-status-notes: false
     :bare: true
     :sectionsplit: true
     :sectionsplit-filename: mysplit
@@ -263,6 +264,7 @@ QU1FOiB0ZXN0Cgo=
     expect(a[:pdftoclevels]).to eq "5"
     expect(a[:breakupurlsintables]).to eq "true"
     expect(a[:suppressasciimathdup]).to be true
+    expect(a[:bibliostatusnotes]).to be false
     expect(a[:bare]).to eq "true"
     expect(a[:sectionsplit]).to eq "true"
     expect(a[:sectionsplit_filename]).to eq "mysplit"

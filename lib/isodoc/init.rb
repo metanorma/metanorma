@@ -78,6 +78,9 @@ module IsoDoc
       @modspecidentifierbase = options[:modspecidentifierbase]
       @sourcehighlighter = options[:sourcehighlighter]
       @source_theme = options[:source_theme]
+      @biblio_status_notes = ![false, "false"].include?(
+        options[:bibliostatusnotes],
+      )
       @output_formats = options[:output_formats] || {}
       # Opt-in: wrap unresolved cross-doc erefs in spans carrying their
       # bibitemid (data-bibitemid), so post-render tooling can resolve

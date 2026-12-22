@@ -66,6 +66,7 @@ RSpec.describe Metanorma::Input::Asciidoc do
       :relaton-render-config: be
     INPUT
     output = { aligncrosselements: "ab", bare: "w", baseassetpath: "aa",
+               bibliostatusnotes: true,
                bodyfont: "b", breakupurlsintables: true, datauriimage: false,
                doctoclevels: "s", documentscheme: "av",
                fontlicenseagreement: "at", fonts: "as", header: "m",
@@ -166,7 +167,8 @@ RSpec.describe Metanorma::Input::Asciidoc do
 
     INPUT
     output =
-      { breakupurlsintables: false, datauriimage: true,
+      { bibliostatusnotes: true, breakupurlsintables: false,
+        datauriimage: true,
         hierarchicalassets: false, sourcehighlighter: true,
         suppressasciimathdup: true, tocexamples: false, tocfigures: false,
         tocrecommendations: false, toctables: false, usexinclude: true }
@@ -190,7 +192,8 @@ RSpec.describe Metanorma::Input::Asciidoc do
       :source-highlighter:
     INPUT
     output =
-      { breakupurlsintables: true, datauriimage: true,
+      { bibliostatusnotes: true, breakupurlsintables: true,
+        datauriimage: true,
         hierarchicalassets: true, sourcehighlighter: true,
         suppressasciimathdup: true, tocexamples: true, tocfigures: true,
         tocrecommendations: false, toctables: true, usexinclude: true }
@@ -214,12 +217,23 @@ RSpec.describe Metanorma::Input::Asciidoc do
       :source-highlighter: false
     INPUT
     output =
-      { breakupurlsintables: true, datauriimage: false,
+      { bibliostatusnotes: true, breakupurlsintables: true,
+        datauriimage: false,
         hierarchicalassets: false, sourcehighlighter: false,
         suppressasciimathdup: true, tocexamples: false, tocfigures: false,
         tocrecommendations: false, toctables: false, usexinclude: false }
     expect(Metanorma::Input::Asciidoc.new
       .extract_options(input)).to eq output
+  end
+
+  it "reads :biblio-status-notes: false" do
+    input = <<~INPUT
+      = Document title
+      Author
+      :biblio-status-notes: false
+    INPUT
+    expect(Metanorma::Input::Asciidoc.new.extract_options(input))
+      .to include(bibliostatusnotes: false)
   end
 
   it "extracts Asciidoctor document attributes for Metanorma" do
