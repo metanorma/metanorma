@@ -152,7 +152,8 @@ module Metanorma
       # Record a failed gem load as a :parse Diagnostic in +log+ (when
       # one is given) and abort with a user-facing fatal message that
       # points the user at the metanorma issue tracker. No file is
-      # written.
+      # written here: Compile#compile writes the log, this Diagnostic
+      # included, to <basename>.diagnostics.json as it unwinds.
       #
       # @param err [Exception] the LoadError raised by +require+.
       # @param gem_name [String] gem name that failed to load.

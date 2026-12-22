@@ -171,7 +171,7 @@ RSpec.describe "flavor engine dispatch" do
     before do
       allow(flavors).to receive(:table).and_return(registry)
       allow(Metanorma::Core::FlavorLoader).to receive(:load_flavor)
-        .with(:demo).and_return(:demo)
+        .with(:demo, log: nil).and_return(:demo)
       registry.register(entry(:demo, html_engine: :document,
                                     model_root: model,
                                     renderers: { html: renderer }))
