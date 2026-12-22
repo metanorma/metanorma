@@ -84,6 +84,16 @@ module DocxContentCheckBuilder
       '<p id="scope-p2">' }
   end
 
+  # A references section whose entries are all hidden: not rendered.
+  HIDDEN_REFERENCES = {
+    "</bibliography>" =>
+      '<references id="hidden-refs" hidden="true">' \
+      '<fmt-title id="hidden-refs-title">Bibliography</fmt-title>' \
+      '<bibitem id="hidden-b1" hidden="true">' \
+      "<formattedref>Not rendered</formattedref></bibitem></references>" \
+      "</bibliography>",
+  }.freeze
+
   # A second captioned figure before scope-p2.
   SECOND_FIGURE = {
     '<p id="scope-p2">' =>
@@ -247,6 +257,11 @@ module DocxContentCheckBuilder
   def swapped_tables(rows)
     { order: inserted(:tab2, before: :scope_p2),
       blocks: { tab2: BLOCKS[:tab1], tab1: table(rows) } }
+  end
+
+  # Build options: tab2 dropped, an unrelated table first in the body.
+  def cover_table_without_tab2
+    { order: [:cover] + ORDER, blocks: { cover: table([%w[Cover Page]]) } }
   end
 
   # Build options: fig0 before scope-p2, with fig1 there and fig0 where
@@ -499,6 +514,27 @@ RSpec.describe DocxContentCheck do
                           **builder.swapped_tables(rows))
     expect(report).to include("ok" => false, "types" => tables_found(3, 6),
                               "order" => a_table_moved)
+  end
+
+  # The table, its rows and its cells reported missing by +id+.
+  def table_lost(id)
+    a_hash_including(%w[tables table_rows table_cells].to_h do |t|
+      [t, a_hash_including("missing_ids" => [id])]
+    end)
+  end
+
+  it "reports a dropped table as missing beside an unrelated table" do
+    report = check_edited(builder.second_table([%w[C D]]),
+                          **builder.cover_table_without_tab2)
+    expect(report).to include("ok" => false, "order" => moved,
+                              "types" => table_lost("tab2"))
+  end
+
+  it "does not expect a hidden references section" do
+    report = check_edited(builder::HIDDEN_REFERENCES)
+    headings = a_hash_including("expected" => 3, "missing_ids" => [])
+    types = a_hash_including("headings" => headings)
+    expect(report).to include("ok" => true, "types" => types)
   end
 
   it "reports two swapped captioned figures as out of order" do

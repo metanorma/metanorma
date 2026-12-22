@@ -176,9 +176,11 @@ module DocxContentCheck
 
     private
 
+    # A hidden element (a bibliography entry, a references section whose
+    # entries are all hidden) is not rendered.
     def walk(node)
       node.element_children.each do |el|
-        next if SKIP.include?(el.name)
+        next if SKIP.include?(el.name) || el["hidden"] == "true"
 
         handler = HANDLERS[el.name]
         handler ? send(handler, el) : tally_and_walk(el)
@@ -263,8 +265,6 @@ module DocxContentCheck
 
     # A rendered bibliography entry is one paragraph in Word.
     def bibitem(elem)
-      return if elem["hidden"] == "true"
-
       rendered_paragraph(elem, BIBITEM_TEXT)
     end
 
@@ -752,9 +752,14 @@ module DocxContentCheck
       counted && pres_block.meta == docx_block.meta ? 0.5 : 0
     end
 
-    # A position-only block (table, figure, formula) in another gap.
+    # A table, figure or formula in another gap, when a digest cannot tell
+    # it apart: two blocks whose digests both exist and differ are not one
+    # block moved (a dropped table is not an unrelated table elsewhere).
     def pair_moved_by_type
-      same = ->(a, b) { UNKEYED.include?(a.type) && a.type == b.type }
+      same = lambda do |a, b|
+        UNKEYED.include?(a.type) && a.type == b.type &&
+          (a.key.nil? || b.key.nil?)
+      end
       pair_unmatched(same) { |blk| @out_of_order << blk.id }
     end
 
