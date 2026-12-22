@@ -593,7 +593,6 @@ RSpec.describe Metanorma::Collection do
 
   it "deals with footnotes and annotations in section split" do
     mock_uuid_increment
-    mock_annotation_body
     file = "#{INPATH}/footnotes.yml"
     of = File.join(FileUtils.pwd, OUTPATH)
     col = Metanorma::Collection.parse file
@@ -724,15 +723,5 @@ RSpec.describe Metanorma::Collection do
       .to receive(:render) do |col, opts|
       original_add.call(col, opts.merge(compile: { install_fonts: false }))
     end
-  end
-
-  def mock_annotation_body
-    allow_any_instance_of(::IsoDoc::HtmlConvert)
-      .to receive(:comments) do |_instance, docxml, out|
-        docxml.xpath("//xmlns:fmt-annotation-body").each do |c|
-          c["xmlns"] = nil
-          out.parent << c.to_xml
-        end
-      end
   end
 end
