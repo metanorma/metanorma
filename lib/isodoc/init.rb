@@ -102,6 +102,8 @@ module IsoDoc
         ISODOC_1: { category: "Crossreferences",
                     error: "Anchor %s pointed to by %s " \
                            "is not defined in the document", severity: 1 },
+        ISODOC_2: { category: "Maths",
+                    error: "Number formatting failed: %s", severity: 1 },
       }
       # rubocop:enable Naming/VariableNumber
     end
