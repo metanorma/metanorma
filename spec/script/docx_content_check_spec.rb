@@ -131,6 +131,61 @@ module DocxContentCheckBuilder
       "Withdrawn on the first of May.</p></fmt-fn-body>" \
       "</fmt-footnote-container>",
   }.freeze
+  # The sample formula, with its key, as a whole.
+  FORMULA = %r{<formula id="frm1">.*?</formula>}m
+
+  # A formula whose math is the variable +var+.
+  def formula_xml(id, var)
+    "<formula id=\"#{id}\"><fmt-stem><math><mi>#{var}</mi></math>" \
+      "</fmt-stem></formula>"
+  end
+
+  # Three formulas a, b, c in place of the sample formula.
+  def three_formulas
+    { FORMULA => formula_xml("f1", "a") + formula_xml("f2", "b") +
+      formula_xml("f3", "c") }
+  end
+
+  # Formulas a and b, a paragraph between them, in place of the sample
+  # formula.
+  def formulas_around_paragraph
+    { FORMULA => "#{formula_xml('f1', 'a')}<p id=\"mid\">Middle words here" \
+                 "</p>#{formula_xml('f2', 'b')}" }
+  end
+
+  # Build options: +xml+ in place of the sample formula and its key.
+  def in_place_of_formula(xml)
+    { order: ORDER - [:frm1_key], blocks: { frm1: xml } }
+  end
+
+  def display_math(var)
+    "<w:p><m:oMathPara>#{math(var)}</m:oMathPara></w:p>"
+  end
+
+  # Build options: formulas a and c only.
+  def formulas_a_and_c
+    in_place_of_formula(display_math("a") + display_math("c"))
+  end
+
+  # Build options: formula b, the paragraph, then formula a.
+  def formulas_swapped
+    in_place_of_formula(display_math("b") + para("Middle words here") +
+                        display_math("a"))
+  end
+
+  # Build options: scope-p2 with other words and other math.
+  def reworded_math_paragraph
+    { blocks: { scope_p2: "<w:p>#{run('Completely different words ')}" \
+                          "#{math('y')}</w:p>" } }
+  end
+
+  # scope-p2 with other words and other math.
+  REWORDED_MATH_PARAGRAPH = {
+    %r{<p id="scope-p2">.*?</p>}m =>
+      '<p id="scope-p2">Alpha beta gamma <fmt-stem><math><mi>x</mi></math>' \
+      "</fmt-stem></p>",
+  }.freeze
+
   # A figure without a picture before scope-p2.
   PSEUDOCODE = {
     '<p id="scope-p2">' =>
@@ -373,11 +428,16 @@ RSpec.describe DocxContentCheck do
   # Checks a DOCX against the sample with +edits+ (pattern => replacement)
   # applied to its XML.
   def check_edited(edits, **opts)
+    described_class.check(edited(edits),
+                          builder.build(File.join(dir, "out.docx"), **opts))
+  end
+
+  # The path of the sample with +edits+ applied.
+  def edited(edits)
     xml = edits.reduce(File.read(fixture)) { |s, (from, to)| s.sub(from, to) }
     pres = File.join(dir, "edited.presentation.xml")
     File.write(pres, xml)
-    described_class.check(pres,
-                          builder.build(File.join(dir, "out.docx"), **opts))
+    pres
   end
 
   def without(key)
@@ -450,8 +510,9 @@ RSpec.describe DocxContentCheck do
     expect(report).to include("ok" => false, "types" => paragraphs)
   end
 
+  # The neighbour keeps one word: equal math alone does not pair it.
   it "reports the dropped paragraph, not its changed neighbour" do
-    changed = "<w:p>#{builder.run('Completely different text ')}" \
+    changed = "<w:p>#{builder.run('Energy, completely different text ')}" \
               "#{builder.math('E=mc2')}</w:p>"
     expect(report_types(order: without(:scope_p1),
                         blocks: { scope_p2: changed }))
@@ -636,6 +697,22 @@ RSpec.describe DocxContentCheck do
     expect(report["types"]).to include("footnotes" => notes)
   end
 
+  it "reports the dropped middle formula of three by id" do
+    report = check_edited(builder.three_formulas, **builder.formulas_a_and_c)
+    types = a_hash_including("formulas" => lost(1, "f2"),
+                             "math" => lost(1, "f2"))
+    expect(report).to include("ok" => false, "types" => types)
+  end
+
+  it "reports a paragraph with other words and other math as missing" do
+    report = check_edited(builder::REWORDED_MATH_PARAGRAPH,
+                          **builder.reworded_math_paragraph)
+    # The sample's one changed text is the inline-header paragraph.
+    paragraphs = a_hash_including("missing_ids" => ["scope-p2"],
+                                  "text_differs" => 1)
+    expect(report["types"]).to include("paragraphs" => paragraphs)
+  end
+
   it "counts a figure without a picture as its paragraphs" do
     report = check_edited(builder::PSEUDOCODE,
                           **builder.before_p2(:pc, builder.pseudocode))
@@ -702,6 +779,13 @@ RSpec.describe DocxContentCheck do
       docx = builder.build(File.join(dir, "short.docx"), order: without(:frm1))
       expect(run_cli(fixture, docx)).to eq 1
       expect(err.string).to include("FAIL", "formulas 0/1 (-1) [1 ids]")
+    end
+
+    it "exits 1 when two formulas swap places", :aggregate_failures do
+      docx = builder.build(File.join(dir, "sw.docx"),
+                           **builder.formulas_swapped)
+      expect(run_cli(edited(builder.formulas_around_paragraph), docx)).to eq 1
+      expect(JSON.parse(out.string)["order"]["out_of_order"]).to be >= 1
     end
 
     it "writes the report to --json FILE", :aggregate_failures do

@@ -35,8 +35,10 @@
 # blocks the DOCX lost and the blocks it moved. Paragraphs and headings are
 # matched on a digest of their letters and digits, tables on the digest of
 # their cell text and figures on the digest of their caption (in the DOCX
-# the first caption after the picture, or the caption just before it); a
-# block whose text changed is matched in place when enough of its words
+# the first caption after the picture, or the caption just before it),
+# formulas on the digest of their math text (MathML token text vs m:t
+# text; none when empty or repeated in the document); a block whose text
+# changed is matched in place when enough of its words
 # (word digests) or its math and image counts agree, a table, figure or
 # formula by its type alone.
 # Digests never leave the process.
@@ -68,8 +70,9 @@ module DocxContentCheck
                  math: "math" }.freeze
 
   # Block types that may be matched by position (and declared moved) when
-  # their digest does not match: a table's cell text, a figure's caption
-  # may change in Word, and a formula has no digest.
+  # their digest does not match: a table's cell text, a figure's caption or
+  # a formula's math may change in Word, and a formula whose math is empty
+  # or repeated has no digest.
   UNKEYED = %w[tables figures formulas].freeze
 
   # How alike two text blocks in the same place must be to count as one
@@ -104,6 +107,14 @@ module DocxContentCheck
   def self.words(text)
     words = text.unicode_normalize(:nfkc).downcase.scan(/[\p{L}\p{N}]+/)
     Set.new(words) { |w| Digest::SHA256.hexdigest(w)[0, 12] }
+  end
+
+  # A formula key that more than one formula of the document has cannot
+  # tell them apart: those formulas match by position.
+  def self.unkey_repeated_formulas(blocks)
+    formulas = blocks.select { |b| b.type == "formulas" }
+    counts = formulas.filter_map(&:key).tally
+    formulas.each { |b| b.key = nil if counts.fetch(b.key, 0) > 1 }
   end
 
   def self.zero_counts
@@ -146,6 +157,9 @@ module DocxContentCheck
                  "dt" => :paragraph, "bibitem" => :bibitem,
                  "sourcecode" => :sourcecode }.freeze
 
+    # The MathML elements that carry a formula's text.
+    MATH_TOKENS = %w[mi mn mo mtext ms].freeze
+
     # What makes a figure a picture in Word.
     PICTURES = %w[image svg].freeze
 
@@ -162,6 +176,16 @@ module DocxContentCheck
     attr_reader :blocks, :footnotes, :counts
 
     def initialize(xml)
+      @blocks = []
+      @footnotes = []
+      @counts = Hash.new(0)
+      walk(root(xml))
+      DocxContentCheck.unkey_repeated_formulas(@blocks)
+    end
+
+    private
+
+    def root(xml)
       doc = Nokogiri::XML(xml)
       unless doc.root
         raise ArgumentError,
@@ -169,13 +193,8 @@ module DocxContentCheck
       end
 
       doc.remove_namespaces!
-      @blocks = []
-      @footnotes = []
-      @counts = Hash.new(0)
-      walk(doc.root)
+      doc.root
     end
-
-    private
 
     # A hidden element (a bibliography entry, a references section whose
     # entries are all hidden) is not rendered.
@@ -211,8 +230,17 @@ module DocxContentCheck
     # <dt> variable, math in a "where" paragraph) is in those paragraphs in
     # Word, not in the display math: it counts in the math total only.
     def formula(elem)
-      counted_block("formulas", elem, own_parts: KEY_PARTS)
+      counted_block("formulas", elem, text: math_text(elem),
+                                      own_parts: KEY_PARTS)
       walk_paragraphs(elem)
+    end
+
+    # The formula's own math as the text of its token elements, without
+    # whitespace (the "where" key is not part of it).
+    def math_text(formula)
+      Presentation.each_visible(formula, skip: KEY_PARTS)
+        .select { |el| MATH_TOKENS.include?(el.name) }
+        .map { |el| el.text.gsub(/\s+/, "") }.join
     end
 
     # A figure that holds subfigures is not one picture in Word: its
@@ -386,6 +414,7 @@ module DocxContentCheck
 
       @counts = sub_counts(body).to_h { |key, n| [META_TYPES.fetch(key), n] }
       walk(body)
+      DocxContentCheck.unkey_repeated_formulas(@blocks)
     end
 
     def read_parts(path)
@@ -465,7 +494,14 @@ module DocxContentCheck
       return unless kind
 
       text = TEXT_TYPES.include?(kind) ? text(para) : nil
+      text = math_text(para) if kind == "formulas"
       add(kind, para, text)
+    end
+
+    # The display math as its m:t text, without whitespace.
+    def math_text(para)
+      visible(para).select { |e| e.name == "t" && inside?(e, "oMath") }
+        .map { |e| e.text.gsub(/\s+/, "") }.join
     end
 
     def classify(para)
@@ -778,13 +814,15 @@ module DocxContentCheck
     end
 
     # The share of words in common, plus 1 for tables, figures and formulas
-    # of one type (alike by position) or a half for text blocks when the
-    # same nonzero counts (math, images) come along. 0 across types.
+    # of one type (alike by position) or a half for text blocks with words
+    # in common when the same nonzero counts (math, images) come along. 0
+    # across types.
     def likeness(pres_block, docx_block)
       return 0 unless pres_block.type == docx_block.type
 
       share = word_share(pres_block.words, docx_block.words)
       return share + 1 if UNKEYED.include?(pres_block.type)
+      return share if share.zero?
 
       share + count_bonus(pres_block, docx_block)
     end
