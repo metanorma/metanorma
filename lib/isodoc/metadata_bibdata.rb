@@ -48,7 +48,7 @@ module IsoDoc
     end
 
     def bibdata_hash_parse(bibdata_xml)
-      stripped = Nokogiri::XML(bibdata_xml)
+      stripped = Moxml.parse(bibdata_xml)
       stripped.remove_namespaces!
       # Drop @boilerplate="true" docidentifiers before handing the
       # bibdata to Relaton::Cli.parse_xml: their content is an
@@ -67,7 +67,7 @@ module IsoDoc
       stripped.xpath("//docidentifier[@boilerplate = 'true']").each(&:remove)
       collapse_lang_variants!(stripped.root)
       bib = BibdataConfig.from_xml(
-        "<metanorma>#{stripped.root.to_xml}</metanorma>",
+        "<metanorma>#{to_xml(stripped.root)}</metanorma>",
       ).bibdata or return nil
       hash = YAML.safe_load(bib.to_yaml, permitted_classes: [Date, Symbol],
                                          symbolize_names: true)
@@ -170,17 +170,17 @@ module IsoDoc
       hash[:ext] = raw.merge(modelled)
     end
 
-    # Generic Nokogiri element -> nested hash in Relaton's serialisation shape.
+    # Generic XML element -> nested hash in Relaton's serialisation shape.
     def xml_element_hash(node)
       hash = {}
-      node.attribute_nodes.each { |a| hash[ext_hash_key(a.node_name)] = a.value }
+      node.attribute_nodes.each { |a| hash[ext_hash_key(a.name)] = a.value }
       children = node.element_children
       if children.empty?
         text = node.text.strip
         hash[:content] = text unless text.empty?
       else
         children.each do |c|
-          add_ext_child(hash, ext_hash_key(c.node_name), xml_element_hash(c))
+          add_ext_child(hash, ext_hash_key(c.name), xml_element_hash(c))
         end
       end
       hash
