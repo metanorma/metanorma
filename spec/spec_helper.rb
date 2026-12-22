@@ -62,13 +62,6 @@ RSpec.configure do |config|
   rescue SystemExit
     fail "Unexpected exit encountered"
   end
-
-  # specs delete and rewrite the tracked test.xml as scratch output
-  tracked_run_files = nil
-  config.before(:suite) do
-    tracked_run_files = TrackedRunFiles.new(File.expand_path("..", __dir__))
-  end
-  config.after(:suite) { tracked_run_files&.restore }
 end
 
 OPTIONS = [{ backend: :standoc, header_footer: true,
