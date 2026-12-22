@@ -51,6 +51,8 @@ module Metanorma
                "metanorma/document/site_model/static_serializer"
       autoload :PdfSerializer,
                "metanorma/document/site_model/pdf_serializer"
+      autoload :DocumentSerializer,
+               "metanorma/document/site_model/document_serializer"
 
       SCHEMA_VERSION = "1.0"
       CONTRACT_VERSION = SiteBundle::CONTRACT_VERSION
