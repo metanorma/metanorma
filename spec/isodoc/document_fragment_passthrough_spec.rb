@@ -25,7 +25,7 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   def parsed_empty_xml?(str)
     return true if str.blank?
 
-    Nokogiri::XML::DocumentFragment.parse(str).to_str.strip.empty?
+    Moxml::DocumentFragment.parse(str).to_str.strip.empty?
   end
 
   let(:convert) do
