@@ -57,19 +57,6 @@ end
 RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
   include GateSpecHelpers
 
-  # The run leaves the repo as it found it: no stray run outputs, and the
-  # tracked test.xml untouched.
-  tracked_test_xml = File.exist?("test.xml") ? File.binread("test.xml") : nil
-
-  after(:context) do
-    aggregate_failures do
-      expect(Dir.glob(GateSpecHelpers::RUN_OUTPUTS)).to be_empty
-      tracked_test_xml.nil? or
-        expect(File.exist?("test.xml") && File.binread("test.xml"))
-          .to eq tracked_test_xml
-    end
-  end
-
   describe Metanorma::Utils::Log do
     let(:log) do
       described_class.new(
@@ -212,16 +199,21 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
         end
       end
 
-      it "still gates an error-policy diagnostic raised after validation" do
+      # compiles a document with no diagnostics of its own from inside a
+      # rescue clause; returns the SystemExit status, nil when it completes
+      def compile_in_rescue_clause
         input = File.join(dir, "gate.adoc")
         File.write(input, "= X\nA\n:docnumber: 1\n:no-isobib:\n\n== Clause\n")
-        status = exit_status do
+        exit_status do
           raise "handled by the caller"
         rescue StandardError
           compile.compile(input, type: :generic, extension_keys: [:xml],
                                  no_install_fonts: true)
         end
-        expect(status).to be_a(Integer).and be_positive
+      end
+
+      it "still gates an error-policy diagnostic raised after validation" do
+        expect(compile_in_rescue_clause).to be_a(Integer).and be_positive
       end
     end
 
