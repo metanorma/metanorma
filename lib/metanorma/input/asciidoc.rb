@@ -169,7 +169,7 @@ module Metanorma
       # attribute is bare (no value).
       EMPTY_ADOC_OPTIONS_DEFAULT_TRUE =
         %w(data-uri-image suppress-asciimath-dup use-xinclude
-           source-highlighter).freeze
+           source-highlighter biblio-status-notes).freeze
 
       # Boolean Asciidoc attributes that default to +false+ if the
       # attribute is bare (no value).

@@ -53,6 +53,7 @@ module Metanorma
         @source_linenums = node.attr("source-linenums-option") == "true" # feeds log
         @semantic_headless = node.attr("semantic-metadata-headless") == "true"
         @biblio_tag_display = node.attr("biblio-tag-display") == "true"
+        @biblio_status_notes = node.attr("biblio-status-notes") != "false"
       end
 
       def init_xref(node)
