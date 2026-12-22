@@ -79,11 +79,11 @@ module Metanorma
         image_validate(doc)
         block_validate(doc)
         math_validate(doc)
-        gate(doc)
       end
 
-      # Stops the build when a diagnostic's policy resolves to error;
-      # clean_abort writes the report first.
+      # Stops the build when a diagnostic's policy resolves to error.
+      # Runs last in validate, after the content, flavour and RNG schema
+      # checks; clean_abort writes the report first.
       def gate(doc)
         failures = @log.gate_failures
         failures.empty? and return
@@ -166,6 +166,7 @@ module Metanorma
         @log.add_error_ranges(doc)
         content_validate(doc)
         schema_validate(formattedstr_strip(doc.dup), schema_location)
+        gate(doc)
       end
 
       # Check should never happen with content ids, but will check it anyway

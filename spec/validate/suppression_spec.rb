@@ -631,6 +631,16 @@ RSpec.describe "validation suppression wiring" do
       end
     end
 
+    it "escalating an RNG schema rule fails the build through the gate" do
+      with_rule("rules:\n  rng:not-allowed-yet:\n    severity: escalate\n") do |input|
+        expect { Asciidoctor.convert(input, OPTIONS[0]) }
+          .to raise_error(SystemExit)
+        expect(diagnostics_json)
+          .to include(a_hash_including("rule_id" => "rng:not-allowed-yet",
+                                       "policy" => "error"))
+      end
+    end
+
     it "without escalate the same warning does not fail the build" do
       convert("#{SUPPR_HDR}\n#{figure}")
       expect(log.gate_failures.map(&:rule_id)).not_to include("STANDOC_48")
