@@ -105,7 +105,7 @@ module Metanorma
       end
 
       # Flush the buffered member failures in manifest order: the error
-      # lines, the log entries (and so the .err.html artifact) and the
+      # lines, the log entries (and so the diagnostics.json report) and the
       # fatal_errors list are ordered by the manifest, never by completion
       # order. Runs before Collection#render aborts on fatal_errors (#586).
       def finalise_member_failures

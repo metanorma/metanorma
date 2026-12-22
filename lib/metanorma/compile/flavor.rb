@@ -7,7 +7,8 @@ module Metanorma
     # registration contract is byte-identical to main.
     module Flavor
       def load_flavor(stdtype)
-        Metanorma::Core::FlavorLoader.load_flavor(taste2flavor(stdtype))
+        Metanorma::Core::FlavorLoader.load_flavor(taste2flavor(stdtype),
+                                                  log: @log)
       end
 
       def taste2flavor(stdtype)
