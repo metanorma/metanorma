@@ -125,10 +125,10 @@ module Metanorma
           # <fn>s inside cells collect here while the sections render,
           # then lift into a visible tfoot block like the native render.
           table_fns = []
-          saved_ctx = coordinator.table_fn_context
           scope = coordinator.next_table_footnote_scope
-          coordinator.table_fn_context = { fns: table_fns, scope: scope }
-          begin
+          fn_context = { fns: table_fns, scope: scope }
+          thead_html = tbody_html = nil
+          with_table_fn_context(fn_context) do
             thead_html = if table.thead
                            render_table_section(table.thead, "thead")
                          end
@@ -136,11 +136,9 @@ module Metanorma
             tbody_html = if table.tbody
                            render_table_section(table.tbody, "tbody")
                          end
-          ensure
-            coordinator.table_fn_context = saved_ctx
           end
 
-          tfoot_html = table_tfoot_html(table, table_fns, col_count, scope)
+          tfoot_html = table_tfoot_html(table, fn_context, col_count)
 
           render_liquid("_table.html.liquid", {
                           "attrs" => attrs,
@@ -202,15 +200,22 @@ module Metanorma
           summary.empty? ? nil : escape_html(summary)
         end
 
-        def table_tfoot_html(table, table_fns, col_count, scope = nil)
-          key_html = table_key_row(table, col_count)
+        # <fn>s cited under the table (tfoot cells, notes, key) belong to
+        # it as much as those in its cells, so these render in the same
+        # footnote context before the footnote row is built.
+        def table_tfoot_html(table, fn_context, col_count)
+          table_fns = fn_context[:fns]
+          tfoot_inner = notes_html = key_html = nil
+          with_table_fn_context(fn_context) do
+            tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
+            notes_html = table_notes_row(table, col_count)
+            key_html = table_key_row(table, col_count)
+          end
           return nil unless table.tfoot || (table.note && !table.note.empty?) ||
             table_fns.any? || key_html
 
-          tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
-          notes_html = table_notes_row(table, col_count)
-          table_fn_html = table_footnotes_row(table_fns, col_count, scope,
-                                              table)
+          table_fn_html = table_footnotes_row(table_fns, col_count,
+                                              fn_context[:scope], table)
           render_liquid("_element.html.liquid", "tag" => "tfoot", "extra_attrs" => "",
                                                 "content" => "#{tfoot_inner}#{notes_html}#{key_html}#{table_fn_html}")
         end
@@ -228,6 +233,14 @@ module Metanorma
                                                      "content" => inner)
           render_liquid("_element.html.liquid", "tag" => "tr", "extra_attrs" => "",
                                                 "content" => td)
+        end
+
+        def with_table_fn_context(context)
+          saved = coordinator.table_fn_context
+          coordinator.table_fn_context = context
+          yield
+        ensure
+          coordinator.table_fn_context = saved
         end
 
         def table_notes_row(table, col_count)
@@ -574,8 +587,7 @@ module Metanorma
             return render_liquid("_element.html.liquid", {
                                    "tag" => "span",
                                    "extra_attrs" => element_attrs(
-                                     id: safe_attr(image, :id),
-                                     class: "figure-svg",
+                                     **inline_svg_image_attrs(image, svg_xml),
                                    ),
                                    "content" => clean_inline_svg(svg_xml),
                                  })
@@ -588,10 +600,81 @@ module Metanorma
             src: src,
             alt: safe_attr(image, :alt),
             loading: "lazy",
-            height: raster ? safe_attr(image, :height) : nil,
-            width: raster ? safe_attr(image, :width) : nil,
+            **(raster ? image_dimension_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        CSS_DIMENSION = /
+          \A(\d+(?:\.\d+)?)
+          (mm|cm|in|pt|pc|px|%|em|rem|ex|ch|vw|vh|vmin|vmax)?
+          \z
+        /ix
+
+        # Non-auto width/height pairs declared on the image.
+        def image_dimensions(image)
+          %i[width height].filter_map do |dim|
+            value = safe_attr(image, dim).to_s.strip
+            next if value.empty? || value.casecmp?("auto")
+
+            [dim, value]
+          end
+        end
+
+        # HTML width/height attributes accept non-negative integers only;
+        # document dimensions in CSS units (mm, %, ...) move to the style
+        # attribute.
+        def image_dimension_attrs(image)
+          attrs = {}
+          style = []
+          image_dimensions(image).each do |dim, value|
+            if value.match?(/\A\d+\z/)
+              attrs[dim] = value
+            elsif (css = css_dimension(value))
+              style << "#{dim}: #{css}"
+            end
+          end
+          attrs[:style] = style.join("; ") unless style.empty?
+          attrs
+        end
+
+        # Inline SVG images get the declared dimensions on the wrapper (the
+        # SVG itself is stripped of fixed sizing), plus an accessible name
+        # from the image's alt text. Without dimensions on the image, the
+        # SVG root's own width/height supply the size.
+        def inline_svg_image_attrs(image, svg_xml)
+          attrs = { id: safe_attr(image, :id), class: "figure-svg" }
+          dims = image_dimensions(image)
+          dims = svg_root_dimensions(svg_xml) if dims.empty?
+          style = dims.filter_map do |dim, value|
+            css = css_dimension(value)
+            "#{dim}: #{css}" if css
+          end
+          attrs[:style] = style.join("; ") unless style.empty?
+          alt = safe_attr(image, :alt).to_s.strip
+          unless alt.empty?
+            attrs[:role] = "img"
+            attrs[:"aria-label"] = alt
+          end
+          attrs
+        end
+
+        def svg_root_dimensions(svg_xml)
+          tag = svg_xml.to_s[/<svg\b[^>]*>/m].to_s
+          %i[width height].filter_map do |dim|
+            value = tag[/\s#{dim}="([^"]*)"/i, 1].to_s.strip
+            next if value.empty? || value.casecmp?("auto")
+
+            [dim, value]
+          end
+        end
+
+        # A CSS length for a document dimension: integers are CSS pixels,
+        # CSS units stay as written; anything else yields nil.
+        def css_dimension(value)
+          m = CSS_DIMENSION.match(value) or return nil
+
+          m[2] ? value : "#{value}px"
         end
 
         # postMN parity: browser-native lazy loading; SVGs stay responsive
@@ -606,7 +689,7 @@ module Metanorma
         def clean_inline_svg(svg_xml)
           svg_xml.to_s.sub(/<svg\b[^>]*>/m) do |tag|
             cleaned = tag.gsub(
-              /\s(?:preserveAspectRatio|width|height)="[^"]*"/,
+              /\s(?:preserveAspectRatio|width|height)="[^"]*"/i,
               "",
             )
             style = cleaned.match(/\sstyle="([^"]*)"/)
@@ -687,6 +770,48 @@ module Metanorma
                         })
         end
 
+        # A <pre> holds a title, mixed inline text and notes. Notes are
+        # blocks, so the title and notes sit outside the <pre>.
+        def render_literal_block(pre)
+          return nil if coordinator.skip_coverpage_node?(pre)
+
+          attrs = element_attrs(id: pre.id, title: pre.alt)
+          body = render_liquid("_element.html.liquid", {
+                                 "tag" => "pre",
+                                 "extra_attrs" => attrs,
+                                 "content" => literal_block_content(pre),
+                               })
+          notes = Array(pre.note).map { |note| coordinator.render(note) }
+          [literal_block_title(pre), body, *notes].join
+        end
+
+        def literal_block_title(pre)
+          return unless pre.name
+
+          render_liquid("_element.html.liquid", {
+                          "tag" => "p",
+                          "extra_attrs" => element_attrs(id: pre.name.id,
+                                                         class: "LiteralTitle"),
+                          "content" => coordinator.render_mixed_inline(pre.name),
+                        })
+        end
+
+        def literal_block_content(pre)
+          parts = []
+          coordinator.walk_ordered(pre) do |type, node|
+            case type
+            when :text then parts << escape_html(node)
+            when :tab then parts << "\t"
+            else
+              next if node.equal?(pre.name) || Array(pre.note).any? { |n| n.equal?(node) }
+
+              parts << coordinator.render_inline_element(node)
+            end
+          end
+          parts.join
+        end
+        private :literal_block_title, :literal_block_content
+
         def render_sourcecode(sc, **_opts)
           return nil if coordinator.skip_coverpage_node?(sc)
 
@@ -695,51 +820,91 @@ module Metanorma
           render_liquid("_sourcecode.html.liquid", { "block" => drop })
         end
 
-        # A <sourcecode> body may carry embedded document elements —
+        # A <sourcecode> body may carry embedded document elements:
         # semx/xref cross-references into the listing (hyperlinked
-        # schemas), bookmarks. Text runs render highlighted as usual;
-        # elements render as their inline HTML inside the code, as the
-        # legacy IsoDoc engine did (it walked the listing's children and
-        # parsed each). The raw content is markup-encoded: real elements
-        # are literal tags, code angle brackets are entities, so the
-        # fragment parses as XML.
-        def render_code_body_html(raw, lang: nil)
-          require "moxml"
-          frag = Moxml.parse("<z>#{raw}</z>").root
-          render_code_node(frag, lang: lang)
+        # schemas), bookmarks, footnotes. Text runs render highlighted as
+        # usual; elements render as their inline HTML inside the code, as
+        # the legacy IsoDoc engine did (it walked the listing's children).
+        # The body is a typed mixed-content model, walked in order with
+        # SourcecodeBody#each_body_node, which also yields the listing's
+        # XML comments (each_mixed_content drops them); a comment stays
+        # literal code text.
+        def render_code_body_html(body, lang: nil)
+          parts = []
+          body.each_body_node do |child|
+            parts << if child.is_a?(Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody::Comment)
+                       SourceHighlighter.highlight("<!--#{child.text}-->",
+                                                   lang: lang)
+                     else
+                       render_code_child(child, lang: lang)
+                     end
+          end
+          parts.join
         end
 
+        # An element without mixed children (xref, concept, ...) keeps
+        # its plain text, as the listing's decoded text does.
         def render_code_node(node, lang: nil)
-          node.children.map do |child|
-            if child.text?
-              SourceHighlighter.highlight(child.text, lang: lang)
-            else
-              render_code_element(child, lang: lang)
-            end
-          end.join
+          parts = []
+          node.each_mixed_content do |child|
+            parts << render_code_child(child, lang: lang)
+          end
+          html = parts.join
+          return html unless html.empty?
+
+          SourceHighlighter.highlight(
+            coordinator.extract_plain_text(node, strip: false).to_s,
+            lang: lang,
+          )
+        end
+
+        def render_code_child(child, lang: nil)
+          return SourceHighlighter.highlight(child, lang: lang) if child.is_a?(String)
+
+          render_code_element(child, lang: lang)
         end
 
         def render_code_element(el, lang: nil)
-          case el.name
-          when "callout"
-            escape_html("<#{el.text}>")
-          when "bookmark"
-            id = el["anchor"] || el["id"]
+          case el
+          when Metanorma::Document::Components::ReferenceElements::Callout
+            escape_html("<#{Array(el.text).join}>")
+          when Metanorma::Document::Components::Inline::FnElement
+            # A footnote in the listing is a footnote: a marker in the
+            # code, its text in the footnote list (not inside the <pre>).
+            # The marker template ends in a newline; inside <pre> that
+            # would break the code line, so it is trimmed.
+            marker = coordinator.render_fn(el, popup: false).to_s.strip
+            # A footnote without a reference has no marker: its text stays
+            # in place rather than vanishing.
+            return marker unless marker.empty?
+
+            SourceHighlighter.highlight(
+              Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody
+                .footnote_text(el), lang: lang
+            )
+          when Metanorma::Document::Components::IdElements::Bookmark
+            id = safe_attr(el, :anchor) || safe_attr(el, :id)
             %(<a id="#{escape_html(id.to_s)}"></a>)
-          when "fmt-xref", "xref"
-            inner = render_code_node(el, lang: lang)
-            target = el["target"] || el["to"]
-            if target
-              %(<a class="xref" href="##{escape_html(target)}">#{inner}</a>)
-            else
-              inner
-            end
-          else
-            # Presentation wrappers (semx et al) and anything unknown:
-            # tags drop, content keeps, matching the listing's decoded
-            # text semantics.
+          when Metanorma::Document::Components::Inline::FmtXrefElement,
+               Metanorma::Document::Components::Inline::XrefElement
+            code_xref_html(el, lang: lang)
+          when Lutaml::Model::Serializable
+            # Presentation wrappers (semx, highlight spans) and anything
+            # else: the wrapper drops, its content keeps, matching the
+            # listing's decoded text.
             render_code_node(el, lang: lang)
+          else
+            SourceHighlighter.highlight(el.to_s, lang: lang)
           end
+        end
+
+        def code_xref_html(xref, lang: nil)
+          inner = render_code_node(xref, lang: lang)
+          target = safe_attr(xref, :target)
+          return inner unless target
+
+          href = coordinator.internal_href(target.to_s) || "##{target}"
+          %(<a class="xref" href="#{escape_html(href)}">#{inner}</a>)
         end
 
         def render_formula(formula, **_opts)

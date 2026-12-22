@@ -157,9 +157,11 @@ module Metanorma
 
         # source is a CollectionLoader::Source whose documents were not parsed.
         # jobs members are read side by side.
-        def initialize(source, flavor: nil, jobs: 1) # rubocop:disable Lint/MissingSuper
+        def initialize(source, flavor: nil, jobs: 1, site: nil, theme: nil) # rubocop:disable Lint/MissingSuper
           @source = source
           @flavor = flavor
+          @site = site
+          @theme = theme
           @jobs = [jobs.to_i, 1].max
           @keys = container_keys(source.collection)
           @member_files = source.files
@@ -224,7 +226,8 @@ module Metanorma
           Member.new(collection,
                      documents: { key => index ? restore(key, file) : parse_and_save(key, file) },
                      directories: { key => File.dirname(file) },
-                     files: @member_files, flavor: @flavor, resolver: resolver)
+                     files: @member_files, flavor: @flavor, resolver: resolver,
+                     site: @site, theme: @theme)
         end
 
         def saved(key)

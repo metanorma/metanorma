@@ -301,9 +301,8 @@ module Metanorma
           # Routes a child to the matching typed-collection attribute on
           # the container. NisoSts stores text on a different attribute
           # per class (Paragraph#text, TbxIsoTml::Bold/Italic#value,
-          # everything else has #content). Content-only containers (Sub/
-          # Sup/Monospace) take string children only: model children are
-          # skipped, because Lutaml::Model::Serializable#to_s falls back
+          # everything else has #content). Sub/Sup/Monospace take string
+          # and xref children: other models are skipped, because Lutaml::Model::Serializable#to_s falls back
           # to Object#to_s (#inspect) and would leak a non-deterministic
           # object address into the published XML. The pre-delegation
           # flow dropped structured children there too — footnote
@@ -316,7 +315,22 @@ module Metanorma
             when ::Sts::TbxIsoTml::Bold, ::Sts::TbxIsoTml::Italic
               attach_to_rich_inline(container, child)
             else
-              container.content child if child.is_a?(String)
+              case child
+              when String then container.content child
+              when ::Sts::TbxIsoTml::Xref then attach_xref(container, child)
+              end
+            end
+          end
+
+          # <sup> takes the TBX xref; <sub> and <monospace> declare the
+          # IsoSts one.
+          def attach_xref(container, xref)
+            if container.is_a?(::Sts::NisoSts::Sup)
+              container.xref xref
+            else
+              container.xref ::Sts::IsoSts::Xref.new(
+                rid: xref.rid, ref_type: xref.ref_type, content: xref.value,
+              )
             end
           end
 
@@ -553,7 +567,7 @@ module Metanorma
           end
 
           # <xref> for a bibliography or other target; for a normative
-          # reference whose URN identity is known, an inline <std> (NISO STS
+          # reference whose designation is known, an inline <std> (NISO STS
           # idiom: guidelines 10.1.7 and 10.2) followed by the citation's
           # locality as paragraph text. No bibr xref may target a norm-refs
           # entry (guidelines 10.1.6).
@@ -575,9 +589,9 @@ module Metanorma
           # The inline <std> for a cited normative reference, and the
           # locality after its designation (", Clause 5"), or nil. <std-ref>
           # carries the designation as the reference names it; <std-id>
-          # carries the reference's own URN, the link that guidelines 10.1.7
-          # matches against the norm-refs <std-id>. The locality stays
-          # outside <std>: the sts model serializes a <std>'s mixed text
+          # carries the reference's own URN when available, the link that
+          # guidelines 10.1.7 matches against the norm-refs <std-id>. The
+          # locality stays outside <std>: the sts model serializes mixed text
           # before its child elements, which would reorder "Designation,
           # Clause 5" to ", Clause 5Designation".
           def build_inline_std(xref, identity)
@@ -599,11 +613,13 @@ module Metanorma
             std = ReferenceTransformer::ReferenceStandardWithId.new(
               type: type,
               std_ref: [::Sts::NisoSts::StandardRef.new(type: type, value: std_ref)],
-              std_id_element: [::Sts::NisoSts::StdId.new(
+            )
+            if identity[:urn]
+              std.std_id_element = [::Sts::NisoSts::StdId.new(
                 std_id_link_type: "urn", std_id_type: type,
                 content: identity[:urn]
-              )],
-            )
+              )]
+            end
             [std, locality]
           end
 
@@ -662,7 +678,7 @@ module Metanorma
             kind = id_generator.kind_for(rid)
             mapped = case kind
                      # "norm-ref" reaches here only when no inline <std>
-                     # is possible (no URN identity, or a TBX container).
+                     # is possible (no designation, or a TBX container).
                      when "ref", "norm-ref" then "bibr"
                      when "annex" then "app"
                      when "table" then "table"

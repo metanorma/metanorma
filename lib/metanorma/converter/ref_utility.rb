@@ -38,6 +38,7 @@ module Metanorma
         a = opt[:hidden] and elem["hidden"] = a
         a = opt[:amend] and elem["amend"] = a
         a = opt[:dropid] and elem["suppress_identifier"] = a
+        a = opt[:nostatus] and elem["suppress_status_note"] = a
         ref
       end
 
@@ -72,6 +73,29 @@ module Metanorma
           .sub(/^nofetch\((.+)\)$/, "\\1")
           .sub(/^local-file\((.+)\)$/, "\\1")
           .sub(/^amend\((.+)\)$/, "\\1")
+          .sub(/^nostatus\((.+)\)$/, "\\1")
+      end
+
+      def biblio_display_tag(opts)
+        @biblio_tag_display or return
+        match = opts[:match]
+        return unless match&.names&.include?("display")
+
+        display = match[:display].to_s.strip
+        display.empty? and return
+        return if display.match?(/\A[\w-]+=/) ||
+          display.match?(/\A(?:local-file\(|(?:repo|path|attachment):)/)
+
+        display = mn_code(display).to_s.strip
+        anchor = match[:anchor].to_s
+        display.empty? || display == anchor and return
+        display
+      end
+
+      def emend_manual_biblio_display_tag(bib, match)
+        display = biblio_display_tag(match: match) or return
+        add_noko_elem(bib, "docidentifier", display,
+                      scope: "biblio-tag", type: "biblio-tag-display")
       end
 
       def analyse_ref_repo_path(ret)
@@ -121,7 +145,7 @@ module Metanorma
       def analyse_ref_code_csv_map(source)
         source.each_with_object({}) do |(k, v), ret|
           case k
-          when :dropid, :hidden, :nofetch
+          when :dropid, :hidden, :nofetch, :nostatus
             ret[k] = v == "true"
           when :repo, :path, :attachment
             ret[:type] = k.to_s
@@ -153,16 +177,17 @@ module Metanorma
 
       # ref id = (usrlbl)code[:-]year
       # code = \[? number \]? | ident | nofetch(code) | hidden(code) |
-      # dropid(code) | amend(code) | (repo|path|attachment):(key,code) |
+      # dropid(code) | nostatus(code) | amend(code) |
+      # (repo|path|attachment):(key,code) |
       # local-file(source,? key) |
       # merge(code, code) | dual(code, code)
       def parse_ref_code_nested(ret, ident)
-        keys = %w(nofetch hidden dropid local-file repo path attachment merge
-                  dual amend)
+        keys = %w(nofetch hidden dropid nostatus local-file repo path attachment
+                  merge dual amend)
         if (m = /^(?<key>[a-z-]+):?\((?<val>.*)\)$/.match(ident)) &&
             keys.include?(m[:key])
           case m[:key]
-          when "nofetch", "hidden", "dropid", "amend"
+          when "nofetch", "hidden", "dropid", "nostatus", "amend"
             ret[m[:key].to_sym] = true
             parse_ref_code_nested(ret, m[:val])
           when "repo", "path", "attachment"
@@ -200,7 +225,8 @@ module Metanorma
         code = analyse_ref_code(match[:code])
         { anchor: match[:anchor], id: "_#{Metanorma::Utils.random_uuid}",
           type: "standard",
-          suppress_identifier: code[:dropid] || nil }
+          suppress_identifier: code[:dropid] || nil,
+          suppress_status_note: code[:nostatus] || nil }
       end
 
       def ref_normalise(ref)

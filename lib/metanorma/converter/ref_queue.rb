@@ -210,8 +210,21 @@ module Metanorma
         forms.filter_map { |f| xref_target_pubid_code(f) }.uniq
       end
 
+      # Target prefixes that no Pubid flavor reads as an identifier
+      NON_IDENTIFIER_TARGET = /\Aexpress:/
+
+      # Memoised apart from the candidate list, which is rebuilt on every
+      # newly tracked target: a failed Pubid parse is expensive.
       def xref_target_pubid_code(target)
         target.include?(":") or return nil
+        NON_IDENTIFIER_TARGET.match?(target) and return nil
+        @xref_target_pubid_code ||= {}
+        @xref_target_pubid_code.fetch(target) do
+          @xref_target_pubid_code[target] = parse_xref_target(target)
+        end
+      end
+
+      def parse_xref_target(target)
         require "pubid"
         Pubid.parse(target).to_s
       rescue StandardError
@@ -289,7 +302,8 @@ module Metanorma
         use_my_anchor(xml, item[:ref][:match][:anchor],
                       amend: item.dig(:ref, :analyse_code, :amend),
                       hidden: item.dig(:ref, :analyse_code, :hidden),
-                      dropid: item.dig(:ref, :analyse_code, :dropid))
+                      dropid: item.dig(:ref, :analyse_code, :dropid),
+                      nostatus: item.dig(:ref, :analyse_code, :nostatus))
       end
 
       def init_bib_caches(node)

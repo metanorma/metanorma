@@ -136,10 +136,11 @@ module Metanorma
         end
 
         def span_to_docid(span, key)
-          if span[:type]
-            "<#{key} type='#{span[:type]}'>#{span[:val]}</#{key}>"
-          else "<#{key}>#{span[:val]}</#{key}>"
-          end
+          attrs = []
+          attrs << "type='#{span[:type]}'" if span[:type]
+          attrs << "scope='#{span[:scope]}'" if span[:scope]
+          attr = attrs.empty? ? "" : " #{attrs.join(' ')}"
+          "<#{key}#{attr}>#{span[:val]}</#{key}>"
         end
 
         def span_to_date(span)

@@ -1,0 +1,64 @@
+---
+id: https://relaton.org/units/itu-r/sg1
+schema_version: 1.0.0
+generated_by:
+  relaton: 3.1.27
+  parser: Relaton::Org::Parsers::Itu
+  at: '2026-12-07T15:28:22Z'
+sdo:
+  ref: https://www.itu.int
+  name: ITU
+kind:
+  scheme: itu
+  concept: Study Group
+  shared: study-group
+  duration: period-bound
+identifiers:
+- scheme: itu-r-sg
+  notation: SG 1
+  source:
+    feed: itu-r-studygroups
+    page: https://www.itu.int/en/ITU-R/study-groups/Pages/default.aspx
+    at: '2026-12-07T15:28:22Z'
+    sha256: 2e79a0d18ce100455c21e3f5bda7d028e8b1b5845a05db4ecb5a3c0fb17dc58a
+names:
+- language: en
+  text: Spectrum management
+  valid:
+    from: '2023'
+    to: '2027'
+  source:
+    feed: itu-r-studygroups
+    page: https://www.itu.int/en/ITU-R/study-groups/Pages/default.aspx
+    at: '2026-12-07T15:28:22Z'
+    sha256: 2e79a0d18ce100455c21e3f5bda7d028e8b1b5845a05db4ecb5a3c0fb17dc58a
+abbreviations:
+- language: en
+  text: SG 1
+status:
+- status: active
+  period: 2023-2027
+  valid:
+    from: '2023'
+    to: '2027'
+  source:
+    feed: itu-r-studygroups
+    page: https://www.itu.int/en/ITU-R/study-groups/Pages/default.aspx
+    at: '2026-12-07T15:28:22Z'
+    sha256: 2e79a0d18ce100455c21e3f5bda7d028e8b1b5845a05db4ecb5a3c0fb17dc58a
+  certainty: stated
+parents:
+- organization:
+    ref: https://relaton.org/orgs/itu-r
+    name: Radiocommunication Sector
+    abbreviation: ITU-R
+  source:
+    feed: itu-r-studygroups
+    page: https://www.itu.int/en/ITU-R/study-groups/Pages/default.aspx
+    at: '2026-12-07T15:28:22Z'
+    sha256: 2e79a0d18ce100455c21e3f5bda7d028e8b1b5845a05db4ecb5a3c0fb17dc58a
+sources:
+- feed: itu-r-studygroups
+  page: https://www.itu.int/en/ITU-R/study-groups/Pages/default.aspx
+  at: '2026-12-07T15:28:22Z'
+  sha256: 2e79a0d18ce100455c21e3f5bda7d028e8b1b5845a05db4ecb5a3c0fb17dc58a

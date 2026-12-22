@@ -15,6 +15,9 @@ module Metanorma
       def extract_block_label(...) = @renderer.extract_block_label(...)
       def extract_plain_text(...) = @renderer.extract_plain_text(...)
       def render_mixed_inline(...) = @renderer.render_mixed_inline(...)
+      def key_footnotes         = @renderer.key_footnotes
+      def key_footnote(...)     = @renderer.key_footnote(...)
+      def with_key_footnotes(...) = @renderer.with_key_footnotes(...)
       def render_liquid(...) = @renderer.render_liquid(...)
     end
   end

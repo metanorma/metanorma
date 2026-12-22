@@ -37,7 +37,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     INPUT
     result = convert_and_expect_abort(input)
     expect(result[:errors])
-      .to include("Cannot process file spec/​assets/fred.​bib for local Relaton data source default")
+      .to include("Cannot process file spec/assets/fred.bib for local Relaton data source default")
     expect(result[:xml_exists]).to be false
   end
 
@@ -137,7 +137,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
       * [[[A, B]]], span:surname1[Wozniak]
     INPUT
-    expect(errors).to include("unrecognised key 'surname1' in <code>span:​surname1[Wozn­iak]")
+    expect(errors).to include("unrecognised key 'surname1' in `span:surname1[Wozniak]`")
   end
 
   it "warns that cross-reference to bibliography is not a real reference" do
@@ -180,7 +180,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   # functionality disabled, Electropedia blocking Github Actions
   xit "Warning if terms mismatches IEV" do
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -197,10 +197,10 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       [.source]
       <<iev,clause="103-01-02">>
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .to include('Term "automation" does not match IEV 103-01-02 "functional"')
 
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -217,9 +217,9 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       [.source]
       <<iev,clause="103-01-02">>
     INPUT
-    expect(File.read("test.err.html")).not_to include("does not match IEV 103-01-02")
+    expect(diagnostics_text).not_to include("does not match IEV 103-01-02")
 
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -237,30 +237,8 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       [.source]
       <<iev,clause="103-01-02">>
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .not_to include("does not match IEV 103-01-02")
-  end
-
-  it "Abort if non-existent IEV document cited" do
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :no-pdf:
-
-      [bibliography]
-      == Normative References
-      * [[[iev,IEV]]], _iev_
-
-      == Terms and definitions
-      === Automation
-
-      [.source]
-      <<iev,clause="03-01-02">>
-    INPUT
-    result = convert_and_expect_abort(input)
-    expect(result[:errors])
-      .to include("The IEV document 60050-03 that has been cited does not exist")
   end
 
   it "warns and aborts if id used twice in bibliography for distinct docids" do

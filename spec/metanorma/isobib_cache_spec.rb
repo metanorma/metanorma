@@ -2,7 +2,11 @@ require "spec_helper"
 require "relaton/iso"
 require "relaton/bib"
 require "fileutils"
+require "tmpdir"
 require "relaton/ietf"
+require "relaton/iec"
+
+TODAY = Date.today.freeze
 
 IETF_123_SHORT = <<~XML.freeze
   <bibitem type="standard" id="IETF123">
@@ -24,7 +28,7 @@ XML
 
 ISO_124_SHORT = <<~XML.freeze
   <bibitem type="standard" id="ISO124">
-    <fetched>#{Date.today}</fetched>
+    <fetched>#{TODAY}</fetched>
     <title language="en" script="Latn">Latex, rubber -- Determination of total solids content</title>
     <docidentifier type="ISO">ISO 124</docidentifier>
     <contributor>    <role type="publisher"/>    <organization>      <name>International Organization for Standardization</name>      <abbreviation>ISO</abbreviation>      <uri>www.iso.org</uri>    </organization>  </contributor>
@@ -34,7 +38,7 @@ XML
 
 ISO_124_SHORT_ALT = <<~XML.freeze
   <bibitem type="standard" id="ISO124">
-    <fetched>#{Date.today}</fetched>
+    <fetched>#{TODAY}</fetched>
     <title language="en" script="Latn">Latex, rubber -- Replacement</title>
     <docidentifier type="ISO">ISO 124</docidentifier>
     <contributor>    <role type="publisher"/>    <organization>      <name>International Organization for Standardization</name>      <abbreviation>ISO</abbreviation>      <uri>www.iso.org</uri>    </organization>  </contributor>
@@ -44,7 +48,7 @@ XML
 
 ISO_124_DATED = <<~XML.freeze
   <bibdata type="standard">
-         <fetched>#{Date.today}</fetched>
+         <fetched>#{TODAY}</fetched>
            <title language="en" script="Latn" type="title-intro">Latex, rubber</title>
            <title language="en" script="Latn" type="title-main">Determination of total solids content</title>
            <title language="en" script="Latn" type="main">Latex, rubber - Determination of total solids content</title>
@@ -128,7 +132,7 @@ XML
 
 ISO_123_UNDATED = <<~XML.freeze
   <bibdata type="standard">
-        <fetched>#{Date.today}</fetched>
+        <fetched>#{TODAY}</fetched>
         <title type="title-intro" language="en" script="Latn">Rubber latex</title>
         <title type="title-main" language="en" script="Latn">Sampling</title>
         <title type="main" language="en" script="Latn">Rubber latex – Sampling</title>
@@ -167,7 +171,7 @@ ISO_123_UNDATED = <<~XML.freeze
         </relation>
         <relation type="instance">
           <bibitem type="standard">
-            <fetched>#{Date.today}</fetched>
+            <fetched>#{TODAY}</fetched>
             <title type="title-main" format="text/plain" language="en" script="Latn">Rubber latex – Sampling</title>
             <title type="main" format="text/plain" language="en" script="Latn">Rubber latex – Sampling</title>
             <uri type="src">https://www.iso.org/standard/23281.html</uri>
@@ -226,7 +230,7 @@ XML
 
 ISO_123_DATED = <<~XML.freeze
     <bibdata type="standard">
-           <fetched>#{Date.today}</fetched>
+           <fetched>#{TODAY}</fetched>
         <title language="en" script="Latn" type="title-intro">Rubber latex</title>
          <title language="en" script="Latn" type="title-main">Sampling</title>
          <title language="en" script="Latn" type="main">Rubber latex - Sampling</title>
@@ -309,6 +313,25 @@ ISO_123_DATED = <<~XML.freeze
 XML
 
 RSpec.describe Metanorma::Standoc do
+  # Every example reads and writes the global cache (~/.relaton/cache) and
+  # the IEV cache (~/.iev*), both found through Dir.home. Run each example
+  # with HOME set to a new empty directory so the result does not depend on
+  # the developer's own cache, or on what an earlier example left behind,
+  # and the real cache is never moved or deleted.
+  around do |example|
+    home = Dir.home
+    index_dir = Relaton::Index.config.storage_dir
+    Dir.mktmpdir("isobib-cache-home") do |tmp_home|
+      FileUtils.mkdir_p(File.join(tmp_home, ".relaton"))
+      ENV["HOME"] = tmp_home
+      Relaton::Index.config.storage_dir = tmp_home
+      example.run
+    ensure
+      ENV["HOME"] = home
+      Relaton::Index.config.storage_dir = index_dir
+    end
+  end
+
   before do
     # Force to download Relaton index file
     allow_any_instance_of(Relaton::Index::Type).to receive(:actual?)
@@ -318,12 +341,6 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "does not activate biblio caches if isobib disabled" do
-    FileUtils.rm_rf File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.mv(File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true)
-    FileUtils.rm_rf File.expand_path("~/.iev.pstore1")
-    FileUtils.mv File.expand_path("~/.iev.pstore"),
-                 File.expand_path("~/.iev.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
     FileUtils.rm_rf "test.iev.pstore"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
@@ -337,22 +354,9 @@ RSpec.describe Metanorma::Standoc do
     expect(File.exist?("#{Dir.home}/.iev.pstore")).to be false
     expect(File.exist?("relaton/cache")).to be false
     expect(File.exist?("test.iev.pstore")).to be false
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
-    FileUtils.rm_rf File.expand_path("~/.iev.pstore")
-    FileUtils.mv File.expand_path("~/.iev.pstore1"),
-                 File.expand_path("~/.iev.pstore"), force: true
   end
 
   it "does not activate biblio caches if isobib caching disabled" do
-    FileUtils.rm_rf File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
-    FileUtils.rm_rf File.expand_path("~/.iev.pstore1")
-    FileUtils.mv File.expand_path("~/.iev.pstore"),
-                 File.expand_path("~/.iev.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
     FileUtils.rm_rf "test.iev.pstore"
     mock_isobib_get_123
@@ -367,29 +371,12 @@ RSpec.describe Metanorma::Standoc do
     expect(File.exist?("#{Dir.home}/.iev.pstore")).to be false
     expect(File.exist?("relaton/cache")).to be false
     expect(File.exist?("test.iev.pstore")).to be false
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.rm_rf File.expand_path("~/.iev.pstore")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
-    FileUtils.mv File.expand_path("~/.iev.pstore1"),
-                 File.expand_path("~/.iev.pstore"), force: true
   end
 
   it "flushes biblio caches" do
-    relaton_bib_file  = File.expand_path("~/.relaton/cache")
-    relaton_bib_file1 = File.expand_path("~/.relaton-bib.pstore1")
-    iev_file          = File.expand_path("~/.iev/cache")
-    iev_file1         = File.expand_path("~/.iev.pstore1")
-    FileUtils.rm_rf relaton_bib_file1
-    File.exist? relaton_bib_file and
-      FileUtils.mv relaton_bib_file, relaton_bib_file1
-    FileUtils.rm_rf iev_file1
-    FileUtils.mv iev_file, iev_file1 if File.exist? iev_file
-
     File.write("#{Dir.home}/.relaton/cache", "XXX")
-    FileUtils.rm_rf File.expand_path("#{Dir.home}/.iev/cache")
 
+    mock_isobib_get_123
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{FLUSH_CACHE_ISOBIB_BLANK_HDR}
       [bibliography]
@@ -398,34 +385,12 @@ RSpec.describe Metanorma::Standoc do
       * [[[iso123,ISO 123:2001]]] _Standard_
     INPUT
     expect(File.exist?("#{Dir.home}/.relaton/cache")).to be true
-    # We have disabled iev fetching, so will not test this
-    # expect(File.exist?("#{Dir.home}/.iev/cache")).to be false
-
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
-      [bibliography]
-      == Normative References
-      * [[[iev,IEV]]], _iev_
-
-      == Terms and definitions
-      === Automation
-
-      [.source]
-      <<iev,clause="103-01-02">>
-    INPUT
-    # expect(File.exist?("#{Dir.home}/.iev/cache")).to be true
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
-    expect(entry).to include("<fetched>#{Date.today}</fetched>")
+    expect(entry).to include("<fetched>#{TODAY}</fetched>")
     expect(strip_guid(entry))
       .to be_xml_equivalent_to(strip_guid(ISO_123_DATED))
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    # FileUtils.rm_rf File.expand_path("~/.iev/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
-    # FileUtils.mv File.expand_path("~/.iev.pstore1"),
-    # File.expand_path("~/.iev/cache"), force: true
   end
 
   it "flushes biblio caches even when :no-isobib-cache: is also set" do
@@ -434,16 +399,12 @@ RSpec.describe Metanorma::Standoc do
     # both global and local cache paths became nil and Relaton::Db's
     # flush_caches(nil, nil) did nothing. Stale cache state from prior
     # compiles persisted on disk regardless.
-    relaton_bib_file  = File.expand_path("~/.relaton/cache")
-    relaton_bib_file1 = File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.rm_rf relaton_bib_file1
-    File.exist?(relaton_bib_file) and
-      FileUtils.mv relaton_bib_file, relaton_bib_file1
+    relaton_bib_file = File.expand_path("~/.relaton/cache")
 
     # Plant stale content at the global cache location.
-    FileUtils.mkdir_p File.dirname(relaton_bib_file)
     File.write(relaton_bib_file, "XXX")
 
+    mock_isobib_get_123
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -463,16 +424,9 @@ RSpec.describe Metanorma::Standoc do
     # cache is written during the compile either, so the path should not
     # exist at all afterwards.
     expect(File.exist?(relaton_bib_file)).to be false
-
-    FileUtils.rm_rf relaton_bib_file
-    if File.exist?(relaton_bib_file1)
-      FileUtils.mv relaton_bib_file1, relaton_bib_file, force: true
-    end
   end
 
   it "does not fetch references for ISO references in preparation" do
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{CACHED_ISOBIB_BLANK_HDR}
@@ -485,15 +439,9 @@ RSpec.describe Metanorma::Standoc do
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:--)")
     expect(entry).to be nil
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "inserts prefixes to fetched reference identifiers other than ISO IEC" do
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
     mock_isobib_get_123
     mock_ietfbib_get_123
@@ -514,9 +462,8 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "activates global cache" do
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
+    mock_isobib_get_123
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{CACHED_ISOBIB_BLANK_HDR}
       [bibliography]
@@ -524,30 +471,15 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso123,ISO 123:2001]]] _Standard_
     INPUT
-
-    # mock_isobib_get_123
-    # Asciidoctor.convert(<<~"INPUT", *OPTIONS)
-    # #{CACHED_ISOBIB_BLANK_HDR}
-    # [bibliography]
-    #== Normative References
-    #
-    # * [[[iso123,ISO 123:2001]]] _Standard_
-    # INPUT
     expect(File.exist?("#{Dir.home}/.relaton/cache")).to be true
     expect(File.exist?("relaton/cache")).to be false
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
     expect(entry).to_not be_nil
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "activates local cache" do
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
     mock_isobib_get_123
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
@@ -568,15 +500,9 @@ RSpec.describe Metanorma::Standoc do
     db = Relaton::Db.new "relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
     expect(entry).to_not be nil
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "renames local cache" do
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     FileUtils.rm_rf "test/cache"
     mock_isobib_get_123
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
@@ -597,18 +523,9 @@ RSpec.describe Metanorma::Standoc do
     db = Relaton::Db.new "test/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
     expect(entry).to_not be nil
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "activates only local cache" do
-    relaton_bib_file  = File.expand_path("~/.relaton/cache")
-    relaton_bib_file1 = File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.rm_rf relaton_bib_file1 if File.exist? relaton_bib_file1
-    File.exist? relaton_bib_file and
-      FileUtils.mv(relaton_bib_file, relaton_bib_file1, force: true)
     FileUtils.rm_rf "relaton/cache"
     mock_isobib_get_123
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
@@ -625,26 +542,21 @@ RSpec.describe Metanorma::Standoc do
     db = Relaton::Db.new "relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
     expect(entry).to_not be nil
-
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "fetches uncached references" do
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_DATED
-    bibitem.instance_variable_set :@fetched, (Date.today - 2)
+    bibitem.instance_variable_set :@fetched, (TODAY - 2)
 
     db.save_entry("ISO(ISO 123:2001)", bibitem.to_xml)
     # {
-    # "fetched" => (Date.today - 2).to_s,
+    # "fetched" => (TODAY - 2).to_s,
     # "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_DATED)
     # }
     # )
 
-    # mock_isobib_get_124
+    mock_isobib_get_124
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{CACHED_ISOBIB_BLANK_HDR}
       [bibliography]
@@ -655,36 +567,28 @@ RSpec.describe Metanorma::Standoc do
     INPUT
 
     entry = db.load_entry("ISO(ISO 123:2001)")
-    # expect(db.fetched("ISO(ISO 123:2001)")).to eq(Date.today.to_s)
-    expect(entry).to include("<fetched>#{Date.today - 2}</fetched>")
+    # expect(db.fetched("ISO(ISO 123:2001)")).to eq(TODAY.to_s)
+    expect(entry).to include("<fetched>#{TODAY - 2}</fetched>")
     # expect(entry).to be_xml_equivalent_to(ISO_123_DATED)
     entry = db.load_entry("ISO(ISO 124:2014)")
-    # expect(db.fetched("ISO(ISO 124:2014)")).to eq(Date.today.to_s)
-    expect(entry).to include("<fetched>#{Date.today}</fetched>")
+    # expect(db.fetched("ISO(ISO 124:2014)")).to eq(TODAY.to_s)
+    expect(entry).to include("<fetched>#{TODAY}</fetched>")
     expect(strip_guid(entry))
       .to be_xml_equivalent_to(strip_guid(ISO_124_DATED))
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "expires stale undated references" do
-    FileUtils.rm_rf File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
-
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_SHORT
-    bibitem.instance_variable_set :@fetched, (Date.today - 90)
+    bibitem.instance_variable_set :@fetched, (TODAY - 90)
     db.save_entry("ISO 123", bibitem.to_xml)
     # {
-    # "fetched" => (Date.today - 90),
+    # "fetched" => (TODAY - 90),
     # "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_SHORT)
     # }
     # )
 
-    # mock_isobib_get_123_undated
+    mock_isobib_get_123_undated
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{CACHED_ISOBIB_BLANK_HDR}
       [bibliography]
@@ -694,27 +598,19 @@ RSpec.describe Metanorma::Standoc do
     INPUT
 
     entry = db.load_entry("ISO(ISO 123)")
-    # expect(db.fetched("ISO(ISO 123)")).to eq(Date.today.to_s)
-    expect(entry).to include("<fetched>#{Date.today}</fetched>")
+    # expect(db.fetched("ISO(ISO 123)")).to eq(TODAY.to_s)
+    expect(entry).to include("<fetched>#{TODAY}</fetched>")
     # expect(entry).to be_xml_equivalent_to(ISO_123_UNDATED)  # NN TEMP
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "does not expire stale dated references" do
-    FileUtils.rm_rf File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
-
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_DATED
-    bibitem.instance_variable_set :@fetched, (Date.today - 90)
+    bibitem.instance_variable_set :@fetched, (TODAY - 90)
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     db.save_entry("ISO(ISO 123:2001)", bibitem.to_xml)
     #   {
-    #     "fetched" => (Date.today - 90),
+    #     "fetched" => (TODAY - 90),
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_DATED)
     #   }
     # )
@@ -728,34 +624,27 @@ RSpec.describe Metanorma::Standoc do
     INPUT
 
     entry = db.load_entry("ISO(ISO 123:2001)")
-    # expect(db.fetched("ISO(ISO 123:2001)")).to eq((Date.today - 90).to_s)
-    expect(entry).to include("<fetched>#{Date.today - 90}</fetched>")
+    # expect(db.fetched("ISO(ISO 123:2001)")).to eq((TODAY - 90).to_s)
+    expect(entry).to include("<fetched>#{TODAY - 90}</fetched>")
     # expect(entry).to be_xml_equivalent_to(ISO_123_DATED)
     # It can't be true since fetched date is changed
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "prioritises local over global cache values" do
-    FileUtils.rm_rf File.expand_path("~/.relaton-bib.pstore1")
-    FileUtils.mv File.expand_path("~/.relaton/cache"),
-                 File.expand_path("~/.relaton-bib.pstore1"), force: true
     FileUtils.rm_rf "relaton/cache"
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     db.save_entry("ISO(ISO 123:2001)",
                   Relaton::Bib::Bibitem.from_xml(ISO_123_DATED).to_xml)
     #   {
-    #     "fetched" => Date.today,
+    #     "fetched" => TODAY,
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_DATED)
     #   }
     # )
     db.save_entry("ISO(ISO 124)",
                   Relaton::Bib::Bibitem.from_xml(ISO_124_SHORT).to_xml)
     #   {
-    #     "fetched" => Date.today,
+    #     "fetched" => TODAY,
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_124_SHORT)
     #   }
     # )
@@ -765,7 +654,7 @@ RSpec.describe Metanorma::Standoc do
                        Relaton::Bib::Bibitem
       .from_xml(ISO_124_SHORT_ALT).to_xml)
     #   {
-    #     "fetched" => Date.today,
+    #     "fetched" => TODAY,
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_124_SHORT_ALT)
     #   }
     # )
@@ -787,10 +676,6 @@ RSpec.describe Metanorma::Standoc do
       .to include("Rubber latex")
     expect(localdb.load_entry("ISO(ISO 124)"))
       .to include("Latex, rubber -- Replacement")
-
-    FileUtils.rm_rf File.expand_path("~/.relaton/cache")
-    FileUtils.mv File.expand_path("~/.relaton-bib.pstore1"),
-                 File.expand_path("~/.relaton/cache"), force: true
   end
 
   it "processes single relaton data source" do

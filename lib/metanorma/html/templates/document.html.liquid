@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ title | escape }}</title>
-  {% if font_url != "" %}
+  {% if font_url and font_url != "" %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="{{ font_url }}" rel="stylesheet" />
@@ -16,11 +16,15 @@
 </head>
 <body lang="{{ lang }}" data-read-time-template="{{ labels.read_time }}">
 {% endif %}
+{{ site_topbar }}
 <a href="#doc-content" class="skip-nav">{{ labels.skip_to_content }}</a>
 {{ header }}
 <div class="reading-progress" id="reading-progress"></div>
-<div class="doc-layout">
+<div class="doc-layout{% if site_layout %} site-layout{% endif %}">
   <aside class="toc-sidebar" id="toc-sidebar" role="navigation" aria-label="{{ labels.table_of_contents_aria }}">
+    {% if site_sidebar %}
+    {{ site_sidebar }}
+    {% else %}
     <div class="toc-header">
       <h2 class="toc-heading">{{ labels.contents }}</h2>
       <button class="toc-close-btn" id="toc-close-btn" aria-label="{{ labels.close_menu }}">&times;</button>
@@ -30,11 +34,13 @@
 {{ toc }}
       </ul>
     </nav>
+    {% endif %}
   </aside>
   <div class="toc-overlay" id="toc-overlay"></div>
   <main class="doc-content" id="doc-content" role="main">
 {{ body }}
   </main>
+  {{ site_right_rail }}
 {{ footer }}
 </div>
 <button class="toc-hamburger" id="toc-hamburger" aria-label="{{ labels.open_table_of_contents }}">&#9776;</button>

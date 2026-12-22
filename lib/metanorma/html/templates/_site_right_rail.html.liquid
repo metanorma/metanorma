@@ -1,0 +1,8 @@
+<aside class="site-right-rail" aria-label="{{ heading | escape }}">
+  <p class="site-right-rail-title">{{ heading | escape }}</p>
+  <nav aria-label="{{ heading | escape }}">
+    <ul class="site-right-rail-list">
+      {% for entry in entries %}<li class="site-right-rail-level-{{ entry.level }}"><a href="#{{ entry.id | escape }}">{{ entry.text | escape }}</a></li>{% endfor %}
+    </ul>
+  </nav>
+</aside>

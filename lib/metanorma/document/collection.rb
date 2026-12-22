@@ -52,6 +52,8 @@ module Metanorma
                "metanorma/document/collection/metanorma_manifest"
       autoload :MetanormaManifestBuilder,
                "metanorma/document/collection/metanorma_manifest"
+      autoload :LegacyCollectionManifest,
+               "metanorma/document/collection/legacy_collection_manifest"
       autoload :SourceCompiler,
                "metanorma/document/collection/source_compiler"
       autoload :RenderingConfiguration,

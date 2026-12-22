@@ -17,6 +17,33 @@ INPATH = "spec/fixtures/collection"
 OUTPATH = "spec/fixtures/output"
 
 RSpec.describe Metanorma::Collection do
+  describe "diagnostics report" do
+    let(:base) { "#{INPATH}/collection1" }
+    let(:outputs) { %W(#{base}.diagnostics.json #{base}.err.html) }
+
+    before do
+      FileUtils.rm_f(outputs)
+      col = described_class.parse("#{base}.yml")
+      log = col.instance_variable_get(:@log)
+      log.add_msg(COLL: { error: "Collection problem", severity: 2,
+                          category: "Collection" })
+      log.add("COLL", nil, display: false)
+      col.send(:clean_exit)
+    end
+
+    after { FileUtils.rm_f(outputs) }
+
+    it "writes <manifest>.diagnostics.json with the log's diagnostics" do
+      expect(JSON.parse(File.read("#{base}.diagnostics.json")))
+        .to include("document" => "collection1",
+                    "diagnostics" => [a_hash_including("rule_id" => "COLL")])
+    end
+
+    it "writes no err.html" do
+      expect(File).not_to exist("#{base}.err.html")
+    end
+  end
+
   context "parse" do
     it "YAML collection manifest to YAML" do
       mock_pdf

@@ -95,9 +95,11 @@ module Metanorma
         m[1]
       end
 
+      # A log passed in by the caller (Metanorma::Compile) is reported by
+      # the caller; a converter run on its own reports its own log.
       def clean_exit
         !@novalid && @local_log and
-          @log.write("#{@output_dir}#{@filename}.err.html")
+          @log.write_diagnostics("#{@output_dir}#{@filename}")
         @files_to_delete.each { |f| FileUtils.rm f }
       end
 
@@ -182,6 +184,10 @@ module Metanorma
 
       def in_isolated_conversion?
         !@isolated_conversion_stack.empty?
+      end
+
+      def semantic_headless?
+        @semantic_headless
       end
 
       def draft?

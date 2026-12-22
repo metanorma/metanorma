@@ -153,17 +153,20 @@ module Metanorma
           elsif node.is_a?(Lutaml::Model::Serializable)
             parts = []
             node.each_mixed_content do |child|
-              parts << case child
-                       when String
-                         escape_html(child)
-                       else
-                         shadowed_stem?(node, child) ? "" : render_inline_element(child) || ""
-                       end
+              if child.is_a?(String)
+                parts << escape_html(child) unless layout_whitespace?(node, child)
+              else
+                parts << (shadowed_stem?(node, child) ? "" : render_inline_element(child) || "")
+              end
             end
             parts.join
           else
             render_inline_collections(node)
           end
+        end
+
+        def layout_whitespace?(node, text)
+          ElementOrderTraversal.layout_whitespace?(node, text)
         end
 
         # A presentation <fmt-stem> restates the semantic <stem> its <semx>
@@ -185,7 +188,7 @@ module Metanorma
           walked = walk_ordered(node) do |type, obj|
             case type
             when :text
-              parts << escape_html(obj)
+              parts << escape_html(obj) unless layout_whitespace?(node, obj)
             when :tab
               parts << "  "
             when :element
@@ -194,12 +197,11 @@ module Metanorma
           end
           unless walked
             node.each_mixed_content do |child|
-              parts << case child
-                       when String
-                         escape_html(child)
-                       else
-                         shadowed_stem?(node, child) ? "" : render_inline_element(child) || ""
-                       end
+              if child.is_a?(String)
+                parts << escape_html(child) unless layout_whitespace?(node, child)
+              else
+                parts << (shadowed_stem?(node, child) ? "" : render_inline_element(child) || "")
+              end
             end
           end
           parts.join
@@ -651,9 +653,18 @@ module Metanorma
           render_eref(eref)
         end
 
-        def render_fn(fn)
+        # popup: false renders the marker only (a footnote inside a code
+        # listing: the text goes to the footnote list, not into the <pre>).
+        def render_fn(fn, popup: true)
           label = footnote_label_text(fn) || safe_attr(fn, :reference)
           return nil unless label
+
+          if (body = coordinator.key_footnote(fn))
+            entry = coordinator.footnote_collector.register(
+              fn, label_text: footnote_label_text(fn)
+            )
+            return key_fn_marker(fn, body, entry)
+          end
 
           if (ctx = coordinator.table_fn_context)
             # Table-scoped <fn>: the native render shows the reference
@@ -681,7 +692,7 @@ module Metanorma
           )
 
           label = entry.fmt_label || entry.reference || label
-          popup_html = fn_content_html(fn)
+          popup_html = popup ? fn_content_html(fn) : ""
 
           assigns = {
             "attrs" => element_attrs(id: entry.references.size == 1 ? fn_id : nil, class: "fn-marker"),
@@ -692,6 +703,28 @@ module Metanorma
             "popup_html" => popup_html.strip.empty? ? nil : popup_html,
           }
           render_liquid("_fn_marker.html.liquid", assigns)
+        end
+
+        # A footnote the figure key defines: the marker links to that
+        # definition, and the footnote also stays in the footnote list, as
+        # the legacy output has it. The list entry links back to this marker.
+        def key_fn_marker(fn, body, entry)
+          label = body.reference || safe_attr(fn, :reference)
+          render_liquid("_fn_marker.html.liquid",
+                        "attrs" => element_attrs(class: "fn-marker"),
+                        "reference_id" => entry.references.last,
+                        "target_id" => body.id,
+                        "number" => label,
+                        "label" => escape_html(label.to_s),
+                        "popup_html" => nil)
+        end
+
+        # A footnote body shown in place (a figure key's definition).
+        def render_fmt_fn_body(body)
+          return "" unless body.semx
+
+          id = element_attrs(id: body.id)
+          "<span#{id}>#{render_semx_content(body.semx)}</span>"
         end
 
         # Assign a table-scoped footnote its tfoot slot. Footnotes sharing a
