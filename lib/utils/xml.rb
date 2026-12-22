@@ -30,60 +30,27 @@ module Metanorma
       <body> </body> </html>
     HERE
 
-    # Calls a NOKOHEAD template serves before it is retired and re-parsed.
-    # A Nokogiri document keeps every node wrapper built against it for
-    # the document's lifetime (its node cache), and noko's nodes are garbage
-    # the moment the fragment is serialised to a string — so a template
-    # shared for the whole process retained every node ever built through
-    # noko: tens of millions of slots across a collection render, the GC
-    # marking set every worker thread walked (metanorma/metanorma#748).
-    # Retiring the template drops its whole cache at once; a node still in
-    # use keeps its own document alive. Re-parsing costs ~8µs, amortised
-    # over 256 calls to under 0.1% of a 13µs noko call.
-    NOKO_TEMPLATE_CALLS = 256
-
     class << self
-      # The parsed NOKOHEAD scaffold, shared by noko fragments for
-      # NOKO_TEMPLATE_CALLS calls, then re-parsed (see the constant).
-      # The counter is approximate under concurrent callers (the member
-      # render pool), which only shifts a retirement by a few calls.
-      def noko_template
-        if @noko_template.nil? || @noko_template_calls >= NOKO_TEMPLATE_CALLS
-          @noko_template = ::Nokogiri::XML.parse(NOKOHEAD)
-          @noko_template_calls = 0
-        end
-        @noko_template_calls += 1
-        @noko_template
-      end
-
       def attr_code(attributes)
         attributes.compact.transform_values do |v|
           v.is_a?(String) ? HTML_ENTITIES.decode(v) : v
         end
       end
 
+      # Build an XML fragment from a Nokogiri-Builder-style block through
+      # the Moxml fragment builder (lutaml/moxml#584): sibling top-level
+      # nodes serialized as standalone markup, no root, no declaration.
+      def noko_fragment(&block)
+        builder = Moxml.fragment
+        builder.build(&block)
+        builder.to_xml
+      end
+
       # block for processing XML document fragments as XHTML,
       # to allow for HTMLentities
       # Unescape special chars used in Asciidoctor substitution processing
-      # The template document is parsed once per NOKO_TEMPLATE_CALLS calls
-      # (see the constant): noko runs for every inline element and block a
-      # converter emits (a metanorma plateau compile measured 73k calls),
-      # and re-parsing NOKOHEAD per call minted a fresh HTML-skeleton
-      # Document per call — 75k retained documents with their node caches,
-      # a top memory consumer of large compiles — while never re-parsing
-      # retained every noko node in one cache (metanorma#748). Fragments
-      # off the shared document are independent trees.
       def noko(_script = "Latn", &block)
-        # DocumentFragment.new without input skips the per-call parse:
-        # fragment("") minted a ParseOptions and ran a parse pass on
-        # the empty string for every call (73k per plateau compile,
-        # 30% of this method's wall time, measured). The built
-        # serialization is byte-identical.
-        fragment = Nokogiri::XML::DocumentFragment.new(noko_template)
-        ::Nokogiri::XML::Builder.with fragment, &block
-        fragment
-          .to_xml(encoding: "UTF-8", indent: 0,
-                  save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        noko_fragment(&block)
           .gsub("&#150;", "\u0096").gsub("&#151;", "\u0097")
           .gsub("&#x96;", "\u0096").gsub("&#x97;", "\u0097")
       end
@@ -113,15 +80,7 @@ module Metanorma
       end
 
       def noko_html(&block)
-        # Fragments off the shared template are independent trees, like in
-        # #noko: duplicating the whole scaffold document per call buys
-        # nothing and copies every node of it. No-input new skips the
-        # per-call parse, as in #noko.
-        fragment = Nokogiri::XML::DocumentFragment.new(noko_template)
-        ::Nokogiri::XML::Builder.with fragment, &block
-        fragment.to_xml(encoding: "UTF-8", indent: 0,
-                        save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
-          .lines.map do |l|
+        noko_fragment(&block).lines.map do |l|
           l.gsub(/\s*\n/, "")
         end
       end

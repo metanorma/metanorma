@@ -47,45 +47,18 @@ RSpec.describe Metanorma::Utils do
     expect(out.join).to be_xml_equivalent_to output.strip
   end
 
-  it "keeps noko_html fragments independent of the shared template" do
-    template_children = Metanorma::Utils.noko_template.children.clone
-
+  it "keeps noko_html fragments independent across calls" do
     first = Metanorma::Utils.noko_html { |xml| xml.p "first" }
     second = Metanorma::Utils.noko_html { |xml| xml.p "second" }
 
     expect(first.join).to be_xml_equivalent_to "<p>first</p>"
     expect(second.join).to be_xml_equivalent_to "<p>second</p>"
-    expect(Metanorma::Utils.noko_template.children.map(&:to_s))
-      .to eq(template_children.map(&:to_s))
   end
 
-  it "retires the noko template after NOKO_TEMPLATE_CALLS calls, output unchanged" do
-    template = Metanorma::Utils.noko_template
-
-    outputs = Array.new(Metanorma::Utils::NOKO_TEMPLATE_CALLS + 1) do
-      Metanorma::Utils.noko { |xml| xml.p "text" }
-    end
+  it "builds repeated noko fragments identically" do
+    outputs = Array.new(20) { Metanorma::Utils.noko { |xml| xml.p "text" } }
 
     expect(outputs.uniq.size).to eq(1)
-    expect(Metanorma::Utils.noko_template).not_to equal(template)
-  end
-
-  # metanorma/metanorma#748: a Nokogiri document caches every node wrapper
-  # built against it for its lifetime, and noko's nodes are garbage once the
-  # fragment is serialised — an unretired template retained every noko node
-  # of every document compiled in the process.
-  it "releases the nodes built against retired templates" do
-    require "objspace"
-
-    Thread.new do
-      (Metanorma::Utils::NOKO_TEMPLATE_CALLS * 20).times do
-        Metanorma::Utils.noko { |xml| xml.p { xml.em "text" } }
-      end
-    end.join
-    GC.start
-
-    retained = ObjectSpace.each_object(Nokogiri::XML::DocumentFragment).count
-    expect(retained).to be < Metanorma::Utils::NOKO_TEMPLATE_CALLS * 4
   end
 
   it "wraps an Asciidoctor node in paragraph" do
