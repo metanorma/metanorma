@@ -40,10 +40,20 @@ module Metanorma
       # sequentially. Construction cost is negligible (~0.1ms incl. flavour
       # load) next to a member render; the renderer-level @compile remains
       # for flavour loading and the collection-level font/PDF handling.
+      #
+      # A compile that stops the build (the build gate, metanorma#1822, or
+      # a validation abort) raises SystemExit, which the pool worker would
+      # swallow: the member would drop out of the collection and the build
+      # exit 0. Its message becomes the member's error instead, so the
+      # member is reported and the collection build fails (#586).
       def member_compile(file, opts)
         compile = Compile.new
         compile.load_flavor(@flavor)
-        compile.compile file, opts
+        begin
+          compile.compile file, opts
+        rescue SystemExit => e
+          e.success? or compile.errors << e.message.strip
+        end
         compile
       end
 
