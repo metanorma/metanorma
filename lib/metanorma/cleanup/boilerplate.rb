@@ -67,14 +67,13 @@ module Metanorma
       def isodoc_bibdata_parse(xmldoc)
         # initialise @isodoc.xrefs, for @isodoc.xrefs.info without
         # deep-copying, serializing, and re-parsing the whole body tree.
-        xml = Nokogiri::XML(metadata_shell_xml(xmldoc))
+        xml = Moxml.parse(metadata_shell_xml(xmldoc))
         @isodoc.bibdata(xml) # do i18n
       end
 
       def metadata_shell_xml(xmldoc)
         root = xmldoc.root
-        ns = @conv.xml_namespace ||
-          (root.is_a?(Nokogiri::XML::Node) ? root.namespace&.href : nil)
+        ns = @conv.xml_namespace || root.namespace&.href
         has_xmlns = false
         attrs = root.attributes.map do |entry|
           name, val = entry.is_a?(Array) ? [entry[0], entry[1].value] : [entry.name, entry.value]
@@ -227,7 +226,7 @@ module Metanorma
 
       # If Asciidoctor, convert top clauses to tags and wrap in <boilerplate>
       def boilerplate_file_convert(file)
-        ret = Nokogiri::XML(file).root and return ret
+        ret = Moxml.parse(file).root and return ret
         boilerplate_file_restructure(file)
       end
 
