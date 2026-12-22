@@ -1,7 +1,7 @@
 require "yaml"
 require "fileutils"
 require "moxml"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require_relative "../xrefprocess/xrefprocess"
 require_relative "collection"
 require "concurrent-ruby"

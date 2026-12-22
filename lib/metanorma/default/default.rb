@@ -3,7 +3,7 @@ require_relative "cleanup"
 require_relative "utils"
 require_relative "isodoc"
 require_relative "xrefs"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 
 module Metanorma
   class Requirements

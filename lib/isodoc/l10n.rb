@@ -1,4 +1,4 @@
-require_relative "../metanorma-utils"
+require_relative "../metanorma/utils"
 require_relative "l10n_cjk"
 
 module IsoDoc

@@ -38,7 +38,7 @@ module Metanorma
     autoload :StandardRenderer, "metanorma/html/standard_renderer"
     autoload :SourceHighlighter, "metanorma/html/source_highlighter"
 
-    require_relative "../metanorma-core"
+    require_relative "../metanorma/core"
 
     # This module is a pure format adapter over the central flavor
     # registry (Metanorma.flavors). It contributes the HTML renderers

@@ -4,7 +4,7 @@ require "htmlentities"
 require "json"
 require "pathname"
 require "uuidtools"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 require_relative "date_utils"
 
 module Metanorma

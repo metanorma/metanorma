@@ -1,5 +1,5 @@
 require "spec_helper"
-require "metanorma-core"
+require "metanorma/core"
 require "fileutils"
 
 RSpec.describe Metanorma::Standoc::Processor do

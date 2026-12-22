@@ -1,4 +1,4 @@
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 require_relative "erefs_locality"
 
 module IsoDoc

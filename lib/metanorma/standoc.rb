@@ -1,3 +1,11 @@
+require "asciidoctor" unless defined?(Asciidoctor::Converter)
+require "asciidoctor/extensions"
+require "vectory"
+require_relative "../isodoc/standoc/presentation_xml_convert"
+require_relative "../isodoc/standoc/pdf_convert"
+require_relative "converter/converter"
+require_relative "standoc/version"
+require_relative "core"
 require_relative "document"
 
 module Metanorma
@@ -27,3 +35,7 @@ end
 
 require_relative "mirror"
 Metanorma::Standoc::MirrorSeed.register
+
+if defined?(Metanorma::Registry)
+  Metanorma::Registry.instance.register(Metanorma::Standoc::Processor)
+end

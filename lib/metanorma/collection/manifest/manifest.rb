@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require "moxml"
 
 module Metanorma

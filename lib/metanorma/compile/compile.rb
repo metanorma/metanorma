@@ -26,7 +26,7 @@ require_relative "validator"
 # registered on every path that compiles.
 require_relative "../util"
 require_relative "compile_options"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 require_relative "extract"
 require_relative "../collection/sectionsplit/sectionsplit"
 require_relative "../util/worker_pool"

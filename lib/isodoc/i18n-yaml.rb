@@ -1,5 +1,5 @@
 require "yaml"
-require_relative "../metanorma-utils"
+require_relative "../metanorma/utils"
 require "rhoella"
 
 module IsoDoc

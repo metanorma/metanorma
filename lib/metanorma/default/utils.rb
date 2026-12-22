@@ -1,4 +1,4 @@
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 
 module Metanorma
   class Requirements

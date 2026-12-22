@@ -1,6 +1,6 @@
 require "relaton"
 require "relaton/bib"
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 require "moxml"
 require_relative "util/util"
 require_relative "change_set"

@@ -251,3 +251,14 @@ module Metanorma
     require_relative "generic/document"
   end
 end
+
+require "asciidoctor"
+require_relative "generic/converter"
+require_relative "generic/validate"
+require_relative "generic/cleanup"
+require_relative "../isodoc/generic"
+require_relative "core"
+
+if defined?(Metanorma::Registry)
+  Metanorma::Registry.instance.register(Metanorma::Generic::Processor)
+end
