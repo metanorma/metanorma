@@ -34,10 +34,11 @@
 # sequence on each side; the two sequences are aligned (LCS) to name the
 # blocks the DOCX lost and the blocks it moved. Paragraphs and headings are
 # matched on a digest of their letters and digits, tables on the digest of
-# their cell text and figures on the digest of their caption (the first
-# caption after the picture in the DOCX); a block whose text changed is
-# matched in place when enough of its words (word digests) or its math and
-# image counts agree, a table, figure or formula by its type alone.
+# their cell text and figures on the digest of their caption (in the DOCX
+# the first caption after the picture, or the caption just before it); a
+# block whose text changed is matched in place when enough of its words
+# (word digests) or its math and image counts agree, a table, figure or
+# formula by its type alone.
 # Digests never leave the process.
 #
 # Reference documents are private: the output carries counts and element
@@ -122,8 +123,8 @@ module DocxContentCheck
     # Text that is not compared: math is counted on its own.
     TEXT_SKIP = (SKIP + %w[fmt-stem]).freeze
 
-    SECTIONS = %w[clause annex foreword introduction references terms
-                  definitions abstract acknowledgements executivesummary
+    SECTIONS = %w[clause annex appendix foreword introduction references
+                  terms definitions abstract acknowledgements executivesummary
                   indexsect].freeze
 
     # Blocks inside a figure that are not the figure's paragraphs.
@@ -473,10 +474,15 @@ module DocxContentCheck
 
     # A caption names the first figure since the last caption, heading or
     # table: its key paragraphs may come between, and a subfigure caption
-    # follows each subfigure.
+    # follows each subfigure. A caption with no such figure comes before its
+    # picture: it names the next block if that is a figure.
     def name_figure(caption)
-      @unnamed_figure&.retext(text(caption))
-      @unnamed_figure = nil
+      if @unnamed_figure
+        @unnamed_figure.retext(text(caption))
+        @unnamed_figure = nil
+      else
+        @caption_ahead = text(caption)
+      end
     end
 
     # A picture with text around it is an inline image of a paragraph.
@@ -505,8 +511,11 @@ module DocxContentCheck
     def add(type, elem, text = nil)
       block = Block.of(type, text, nil, sub_counts(elem))
       @blocks << block
+      caption = @caption_ahead
+      @caption_ahead = nil
       case type
-      when "figures" then @unnamed_figure ||= block
+      when "figures"
+        caption ? block.retext(caption) : (@unnamed_figure ||= block)
       when "headings", "tables" then @unnamed_figure = nil
       end
     end

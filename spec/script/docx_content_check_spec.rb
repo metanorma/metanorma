@@ -100,6 +100,19 @@ module DocxContentCheckBuilder
       '<figure id="fig0"><fmt-name>Figure 0 — Other</fmt-name>' \
       '<image id="img0" src="y.png"/></figure><p id="scope-p2">',
   }.freeze
+  # An annex with an appendix after the bibliography.
+  APPENDIX = {
+    "</bibliography>" =>
+      '</bibliography><annex id="a1"><fmt-title id="at">Annex A</fmt-title>' \
+      '<appendix id="ap1"><fmt-title id="apt">Appendix 1 Extra</fmt-title>' \
+      '<p id="ap">Appendix body here</p></appendix></annex>',
+  }.freeze
+  # A second captioned figure right before fig1.
+  FIGURE_BEFORE_FIG1 = {
+    '<figure id="fig1">' =>
+      '<figure id="fig0"><fmt-name>Figure 0 — Other</fmt-name>' \
+      '<image id="img0" src="y.png"/></figure><figure id="fig1">',
+  }.freeze
   # A figure without a picture before scope-p2.
   PSEUDOCODE = {
     '<p id="scope-p2">' =>
@@ -270,6 +283,23 @@ module DocxContentCheckBuilder
     { order: inserted(:fig0, before: :scope_p2),
       blocks: { fig0: BLOCKS[:fig1],
                 fig1: PICTURE + para("Figure 0 — Other", style: "Caption") } }
+  end
+
+  # Build options: the annex heading and the appendix body, the appendix
+  # heading dropped.
+  def appendix_without_heading
+    { order: ORDER + %i[annex appendix_p],
+      blocks: { annex: para("Annex A", style: "Heading1"),
+                appendix_p: para("Appendix body here") } }
+  end
+
+  # Build options: fig0 right before fig1, each figure's caption before its
+  # picture.
+  def captions_before_pictures
+    { order: inserted(:fig0, before: :fig1),
+      blocks: { fig0: para("Figure 0 — Other", style: "Caption") + PICTURE,
+                fig1: para("Figure 1 — Diagram", style: "Caption") +
+                  PICTURE } }
   end
 
   # The pseudocode figure: its paragraphs, then its caption.
@@ -542,6 +572,22 @@ RSpec.describe DocxContentCheck do
     figures = a_hash_including("figures" => no_loss, "images" => no_loss)
     expect(report).to include("ok" => false, "types" => figures,
                               "order" => moved("fig0", "fig1"))
+  end
+
+  it "reports a dropped appendix heading by id" do
+    report = check_edited(builder::APPENDIX,
+                          **builder.appendix_without_heading)
+    headings = a_hash_including("expected" => 5, "missing_ids" => ["apt"])
+    types = a_hash_including("headings" => headings)
+    expect(report).to include("ok" => false, "types" => types)
+  end
+
+  it "keys figures whose captions come before their pictures" do
+    report = check_edited(builder::FIGURE_BEFORE_FIG1,
+                          **builder.captions_before_pictures)
+    figures = a_hash_including("figures" => no_loss, "images" => no_loss)
+    expect(report).to include("ok" => true, "types" => figures,
+                              "order" => moved)
   end
 
   it "counts a figure without a picture as its paragraphs" do
