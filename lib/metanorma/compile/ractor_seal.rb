@@ -213,6 +213,13 @@ module Metanorma
         # still unfrozen).
         def seal_other_constants!
           seal_namespace_constants!(::HTMLEntities)
+          seal_html_entities!
+          seal_namespace_constants!(::Metanorma::Utils, tolerant: true) if
+            defined?(::Metanorma::Utils)
+          seal_namespace_constants!(::Metanorma::Standoc, tolerant: true) if
+            defined?(::Metanorma::Standoc)
+          seal_namespace_constants!(::UUIDTools, tolerant: true) if
+            defined?(::UUIDTools)
           seal_namespace_constants!(::Metanorma::Generic) if
             defined?(::Metanorma::Generic)
           seal_namespace_constants!(::IsoDoc, tolerant: true) if
@@ -240,6 +247,18 @@ module Metanorma
           Ractor.make_shareable(
             ::Metanorma::Generic::Converter::GENERIC_LOG_MESSAGES,
           )
+        end
+
+        # Metanorma::Utils::HTML_ENTITIES is a shared HTMLEntities instance
+        # whose #decode memoises a Decoder on first use: warm the memo and
+        # freeze the instance in main, so a worker reads the shareable
+        # constant and decode does not write the frozen ivar.
+        def seal_html_entities!
+          return unless defined?(::Metanorma::Utils::HTML_ENTITIES)
+
+          entities = ::Metanorma::Utils::HTML_ENTITIES
+          entities.decode("&amp;")
+          Ractor.make_shareable(entities)
         end
 
         # Asciidoctor::Extensions::Processor.config memoises @config ||= {}
