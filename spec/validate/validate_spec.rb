@@ -9,8 +9,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   it "generates the diagnostics report, and no error file" do
     FileUtils.rm_f %w(spec/assets/xref_error.err.html
                       spec/assets/xref_error.diagnostics.json)
+    # checks the report files, not the build gate: the broken xref
+    # (STANDOC_38, STANDOC_75) is reclassified to warning
     Asciidoctor.convert_file "spec/assets/xref_error.adoc",
-                             { attributes: { "backend" => "standoc" }, safe: 0,
+                             { attributes: {
+                               "backend" => "standoc",
+                               "validation-warning" => "STANDOC_38, STANDOC_75",
+                             }, safe: 0,
                                header_footer: true,
                                requires: ["metanorma-standoc"],
                                failure_level: 4, mkdirs: true, to_file: nil }
@@ -763,14 +768,15 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   context "logging errors" do
     # These examples check the log's content and filters, not the build
-    # gate: the broken xref (STANDOC_38) is reclassified to warning.
+    # gate: the broken xref (STANDOC_38, STANDOC_75) is reclassified to
+    # warning.
     let(:input) do
       <<~INPUT
         = Document title
         Author
         :docfile: test.adoc
         :no-pdf:
-        :validation-warning: STANDOC_38
+        :validation-warning: STANDOC_38, STANDOC_75
         :no-isobib-cache:
 
         [[Clause1]]
@@ -1280,7 +1286,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       Author
       :docfile: test.adoc
       :no-pdf:
-      :validation-warning: STANDOC_38
+      :validation-warning: STANDOC_38, STANDOC_75
 
       <<id1>>
       <<id1;to!id2>>
@@ -1553,11 +1559,14 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   it "validates SVG in svgmap context" do
     FileUtils.cp "spec/fixtures/action_schemaexpg1.svg",
                  "action_schemaexpg1.svg"
+    # checks the SVG messages, not the build gate: the first document's
+    # svgmap link to ref1 is a broken xref (STANDOC_38, STANDOC_75)
     input = <<~INPUT
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_38, STANDOC_75
 
       [svgmap%unnumbered,number=8,subsequence=A,keep-with-next=true,keep-lines-together=true]
       ====
@@ -1591,11 +1600,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).not_to include("SVG unresolved internal reference")
     expect(File.exist?("test.xml")).to be true
 
+    # the svgmap link to ref1 is again a broken xref
     input = <<~INPUT
       = Document title
       Author
       :docfile: test.adoc
       :no-pdf:
+      :validation-warning: STANDOC_38, STANDOC_75
 
       [[ref2]]
       [svgmap%unnumbered,number=8,subsequence=A,keep-with-next=true,keep-lines-together=true]

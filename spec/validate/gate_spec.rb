@@ -24,6 +24,10 @@ module GateSpecHelpers
     See <<UNDEFINED_REF>>.
   BODY
 
+  # A broken xref is reported twice: STANDOC_38 (validation) and
+  # STANDOC_75 (xref cleanup). Both are reclassified to warning.
+  XREF_WARNING = ":validation-warning: STANDOC_38, STANDOC_75\n".freeze
+
   # Runs the block; returns the SystemExit status, nil when it completes.
   def exit_status
     yield
@@ -120,7 +124,7 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
     end
 
     context "with the xref rule reclassified to warning by suppression" do
-      let!(:status) { convert(":validation-warning: STANDOC_38\n") }
+      let!(:status) { convert(GateSpecHelpers::XREF_WARNING) }
 
       it "completes" do
         expect(status).to be_nil
@@ -169,7 +173,7 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
     end
 
     context "with the xref rule reclassified to warning by suppression" do
-      let!(:status) { compile_doc(":validation-warning: STANDOC_38\n") }
+      let!(:status) { compile_doc(GateSpecHelpers::XREF_WARNING) }
 
       it "exits 0" do
         expect(status).to be_nil

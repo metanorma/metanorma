@@ -142,7 +142,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns that cross-reference to bibliography is not a real reference" do
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{validating_hdr_warning('STANDOC_38')}
+      #{validating_hdr_warning('STANDOC_38', 'STANDOC_75')}
 
       [.source]
       <<iso123>>
@@ -150,7 +150,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(errors).to include("iso123 does not have a corresponding anchor ID in the bibliography")
 
     errors = convert_and_capture_errors(<<~"INPUT")
-      #{validating_hdr_warning('STANDOC_38', 'STANDOC_12')}
+      #{validating_hdr_warning('STANDOC_38', 'STANDOC_75', 'STANDOC_12')}
 
       <<iso123>>
 
