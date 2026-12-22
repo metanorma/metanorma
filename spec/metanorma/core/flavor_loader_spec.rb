@@ -67,14 +67,46 @@ RSpec.describe Metanorma::Core::FlavorLoader do
           .and_raise(LoadError.new("no such gem"))
       end
 
-      it "writes an error log file and aborts" do
+      let(:log) { Metanorma::Utils::Log.new }
+      let(:parse_failure) do
+        { rule_id: "METANORMA_FLAVOR_LOAD", stage: "parse", severity: 0,
+          policy: "error",
+          message: a_string_including("metanorma-missing", "no such gem") }
+      end
+
+      # The files left in an empty working directory once the load
+      # aborts; the load's return value when it does not abort.
+      def files_after_abort
         Dir.mktmpdir do |dir|
           Dir.chdir(dir) do
-            expect { described_class.load_flavor(:missing) }
-              .to raise_error(SystemExit)
-            expect(File.exist?("#{Date.today}-error.log")).to be true
+            yield
+          rescue SystemExit
+            Dir.children(dir)
           end
         end
+      end
+
+      it "aborts and writes no error file" do
+        expect(files_after_abort { described_class.load_flavor(:missing) })
+          .to eq []
+      end
+
+      it "aborts and writes no error file when given a log" do
+        expect(files_after_abort do
+          described_class.load_flavor(:missing, log: log)
+        end).to eq []
+      end
+
+      it "emits a :parse Diagnostic for the failed load to the log" do
+        files_after_abort { described_class.load_flavor(:missing, log: log) }
+        expect(log.diagnostics.last).to have_attributes(parse_failure)
+      end
+
+      it "emits to the Compile log through Compile#load_flavor" do
+        compile = Metanorma::Compile.new
+        files_after_abort { compile.load_flavor(:missing) }
+        expect(compile.instance_variable_get(:@log).diagnostics.map(&:stage))
+          .to eq ["parse"]
       end
     end
 

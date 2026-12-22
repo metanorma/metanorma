@@ -27,6 +27,7 @@ Gemfile.lock
 /spec/assets/lutaml/
 /spec/assets/plantuml*.png
 /spec/assets/xref_error.*
+/test.diagnostics.json
 /test.doc
 /test.err
 /test.html

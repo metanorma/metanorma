@@ -556,6 +556,35 @@ RSpec.describe Metanorma::Collection do
     FileUtils.rm_rf of
   end
 
+  describe "rendered collection diagnostics" do
+    let(:report) { "#{INPATH}/collection.dup.diagnostics.json" }
+    let(:of) { File.join(FileUtils.pwd, OUTPATH) }
+
+    before do
+      FileUtils.rm_f(report)
+      described_class.parse("#{INPATH}/collection.dup.yml").render(
+        format: %i[presentation xml html], output_folder: of,
+        coverpage: "collection_cover.html", compile: { install_fonts: false }
+      )
+    end
+
+    after do
+      FileUtils.rm_f(report)
+      FileUtils.rm_rf(of)
+    end
+
+    it "writes no err.html anywhere in the output or source tree" do
+      expect(Dir.glob(["#{OUTPATH}/**/*.err.html", "#{INPATH}/**/*.err.html"]))
+        .to be_empty
+    end
+
+    it "writes one aggregated <manifest>.diagnostics.json" do
+      expect(JSON.parse(File.read(report)))
+        .to include("document" => "collection.dup",
+                    "diagnostics" => an_instance_of(Array))
+    end
+  end
+
   it "renders all members, then aborts naming members whose rendering " \
      "failed (#586)" do
     # A member whose compile produces no outputs (e.g. presentation
