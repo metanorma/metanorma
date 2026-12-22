@@ -36,6 +36,24 @@ module DocxContentCheckBuilder
     "<w:tbl>#{trs.join}</w:tbl>"
   end
 
+  PICTURE = "<w:p><w:r><w:drawing><wp:inline/></w:drawing></w:r></w:p>"
+
+  # Presentation XML edits for the cases the sample does not carry.
+  SOURCECODE_BEFORE_P2 = {
+    '<p id="scope-p2">' =>
+      '<sourcecode id="src1"><body>puts 1</body>' \
+      '<callout-annotation id="co1"><p id="co1-p">Prints one.</p>' \
+      "</callout-annotation>" \
+      '<fmt-sourcecode id="src1-fmt">puts 1</fmt-sourcecode></sourcecode>' \
+      '<p id="scope-p2">',
+  }.freeze
+  UNCAPTIONED_FIGURES = {
+    "<fmt-name>Figure 1 — Diagram</fmt-name>" => "",
+    '<formula id="frm1">' =>
+      '<figure id="fig2"><image id="img2" src="data:image/png;base64,AA=="/>' \
+      '</figure><formula id="frm1">',
+  }.freeze
+
   BLOCKS = {
     fwd_title: para("Foreword", style: "Heading1"),
     fwd_p1: para("This sample exercises the DOCX content check.",
@@ -48,6 +66,7 @@ module DocxContentCheckBuilder
     fig1: "<w:p><w:r><w:drawing><wp:inline/></w:drawing></w:r></w:p>" \
           "#{para('Figure 1 — Diagram', style: 'Caption')}",
     frm1: "<w:p><m:oMathPara>#{math('x=1')}</m:oMathPara></w:p>",
+    frm1_key: para("is the measured value"),
     inline_p: para("1.1 Inline header body."),
     refs_title: para("2\tNormative references", style: "Heading1"),
     refs_p: para("The following documents are referred to in the text."),
@@ -102,10 +121,30 @@ module DocxContentCheckBuilder
 
   # Per-type counts of the sample presentation XML.
   # Each rendered bibliography entry is a paragraph; the hidden one is not.
-  SAMPLE_COUNTS = { "headings" => 3, "paragraphs" => 7, "tables" => 1,
+  SAMPLE_COUNTS = { "headings" => 3, "paragraphs" => 8, "tables" => 1,
                     "table_rows" => 2, "table_cells" => 4, "figures" => 1,
                     "images" => 1, "footnotes" => 1, "formulas" => 1,
                     "math" => 2 }.freeze
+
+  # ORDER with +key+ put in front of +before+.
+  def inserted(key, before:, order: ORDER)
+    order.dup.insert(order.index(before), key)
+  end
+
+  # Build options: scope-p1 dropped, the sourcecode and its callout
+  # rendered as paragraphs where the presentation XML has them (before
+  # scope-p2).
+  def sourcecode_without_p1
+    { order: inserted(:src, before: :scope_p2, order: ORDER - [:scope_p1]),
+      blocks: { src: para("puts 1") + para("Prints one.") } }
+  end
+
+  # Build options: fig1 and a second figure as adjacent picture paragraphs
+  # with no caption between them.
+  def adjacent_pictures
+    { order: inserted(:fig2, before: :frm1),
+      blocks: { fig1: PICTURE, fig2: PICTURE } }
+  end
 
   # ORDER with the table and the figure after it swapped.
   def swapped
@@ -136,6 +175,16 @@ RSpec.describe DocxContentCheck do
   def check(**opts)
     docx = builder.build(File.join(dir, "out.docx"), **opts)
     described_class.check(fixture, docx)
+  end
+
+  # Checks a DOCX against the sample with +edits+ (pattern => replacement)
+  # applied to its XML.
+  def check_edited(edits, **opts)
+    xml = edits.reduce(File.read(fixture)) { |s, (from, to)| s.sub(from, to) }
+    pres = File.join(dir, "edited.presentation.xml")
+    File.write(pres, xml)
+    described_class.check(pres,
+                          builder.build(File.join(dir, "out.docx"), **opts))
   end
 
   def without(key)
@@ -199,6 +248,33 @@ RSpec.describe DocxContentCheck do
   it "reports a dropped figure with its image" do
     expect(report_types(order: without(:fig1)))
       .to include("figures" => lost(1, "fig1"), "images" => lost(1, "fig1"))
+  end
+
+  it "reports a dropped paragraph when sourcecode renders as a paragraph" do
+    report = check_edited(builder::SOURCECODE_BEFORE_P2,
+                          **builder.sourcecode_without_p1)
+    paragraphs = a_hash_including("paragraphs" => lost(1, "scope-p1"))
+    expect(report).to include("ok" => false, "types" => paragraphs)
+  end
+
+  it "reports the dropped paragraph, not its changed neighbour" do
+    changed = "<w:p>#{builder.run('Completely different text ')}" \
+              "#{builder.math('E=mc2')}</w:p>"
+    expect(report_types(order: without(:scope_p1),
+                        blocks: { scope_p2: changed }))
+      .to include("paragraphs" => lost(1, "scope-p1"), "math" => no_loss)
+  end
+
+  it "counts adjacent uncaptioned figures one by one" do
+    report = check_edited(builder::UNCAPTIONED_FIGURES,
+                          **builder.adjacent_pictures)
+    figures = a_hash_including("figures" => no_loss, "images" => no_loss)
+    expect(report).to include("ok" => true, "types" => figures)
+  end
+
+  it "reports a dropped paragraph of a formula key" do
+    expect(report_types(order: without(:frm1_key)))
+      .to include("paragraphs" => lost(1, "frm1-key"), "formulas" => no_loss)
   end
 
   it "reports dropped bibliography entries by id" do

@@ -30,6 +30,7 @@
       <formula id="frm1">
         <stem type="AsciiMath">x = 1</stem>
         <fmt-stem type="MathML"><math><mi>x</mi><mo>=</mo><mn>1</mn></math></fmt-stem>
+        <key><dl><dt>x</dt><dd><p id="frm1-key">is the measured value</p></dd></dl></key>
       </formula>
       <clause id="inline" inline-header="true">
         <title>Detail</title>
