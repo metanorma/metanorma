@@ -260,6 +260,14 @@ module Metanorma
                                           original_severity: msg[:severity])
       end
 
+      # The build gate: the diagnostics (after suppression, reclassification
+      # and location filtering) whose policy resolves to error. A non-empty
+      # list fails the build.
+      def gate_failures
+        diagnostics.select { |d| d.policy == "error" }
+      end
+
+      # Severity-0 messages only; the build gate is #gate_failures.
       def abort_messages
         @log.values.each_with_object([]) do |v, m|
           v.each do |e|

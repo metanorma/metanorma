@@ -136,17 +136,27 @@ RSpec.describe Metanorma::Compile do
 
     after { FileUtils.rm_rf(dir) }
 
+    # The broken xref is an error-policy diagnostic: the build gate stops
+    # the compile (SystemExit) after the report is written. The exit is
+    # caught here so the report can be inspected: returns the exit status,
+    # nil when the compile completes.
     def compile_input(**options)
       Metanorma::Compile.new.compile(
         input, type: :generic, extension_keys: [:xml],
                no_install_fonts: true, **options
       )
+      nil
+    rescue SystemExit => e
+      e.status
     end
 
     context "with a validation error" do
       let(:report) { JSON.parse(File.read(report_path)) }
+      let!(:exit_status) { compile_input }
 
-      before { compile_input }
+      it "fails the build" do
+        expect(exit_status).to be_a(Integer).and be_positive
+      end
 
       it "writes <doc>.diagnostics.json named after the document" do
         expect(report["document"]).to eq "xref_error"
@@ -178,8 +188,9 @@ RSpec.describe Metanorma::Compile do
         .to_stderr
     end
 
-    it "writes no report under novalid" do
-      compile_input(novalid: true)
+    it "writes no report and does not gate under novalid",
+       :aggregate_failures do
+      expect(compile_input(novalid: true)).to be_nil
       expect(File).not_to exist(report_path)
     end
   end

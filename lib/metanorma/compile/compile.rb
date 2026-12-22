@@ -126,6 +126,9 @@ module Metanorma
       teardown_work_root(options)
       @timer&.report
       clean_exit(options)
+      # $! is set while an error (e.g. a validation abort) propagates:
+      # the gate never masks it.
+      $!.nil? and gate!(options)
     end
 
     # Stage-boundary retention probe (metanorma#748), enabled with
@@ -198,6 +201,17 @@ module Metanorma
     def clean_exit(options)
       options[:novalid] || @diagnostics_basename.nil? and return
       @log.write_diagnostics(@diagnostics_basename)
+    end
+
+    # The build gate, run after clean_exit has written the report: a
+    # diagnostic whose policy resolves to error stops the build with a
+    # non-zero exit. novalid builds are not gated.
+    def gate!(options)
+      options[:novalid] || @diagnostics_basename.nil? and return
+      failures = @log.gate_failures
+      failures.empty? and return
+      abort("\n\nFATAL ERRORS:\n\n" \
+            "#{failures.map(&:message).join("\n\n")}")
     end
 
     # Step 1: Generate Semantic XML from input file

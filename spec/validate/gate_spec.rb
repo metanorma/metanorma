@@ -1,0 +1,207 @@
+require "spec_helper"
+require "json"
+require "tmpdir"
+require "fileutils"
+
+# The build gate (metanorma/metanorma#1822): a diagnostic whose policy
+# resolves to error fails the build, after the report is written.
+module GateSpecHelpers
+  # header ending at the last attribute line, so per-test attributes
+  # interpolate into the document header
+  HDR = <<~HDR.freeze
+    = Document title
+    Author
+    :docfile: test.adoc
+    :nodoc:
+    :no-isobib:
+  HDR
+
+  BROKEN_XREF = <<~BODY.freeze
+
+    [[X]]
+    == Clause 1
+
+    See <<UNDEFINED_REF>>.
+  BODY
+
+  # Runs the block; returns the SystemExit status, nil when it completes.
+  def exit_status
+    yield
+    nil
+  rescue SystemExit => e
+    e.status
+  end
+
+  def xref_diagnostic(policy)
+    a_hash_including("rule_id" => "STANDOC_38", "policy" => policy,
+                     "message" => "Crossreference target UNDEFINED_REF " \
+                                  "is undefined")
+  end
+end
+
+RSpec.describe Metanorma::Compile do
+  include GateSpecHelpers
+
+  describe Metanorma::Utils::Log do
+    let(:log) do
+      described_class.new(
+        { FATAL: { category: "A", error: "fatal", severity: 0 },
+          SERIOUS: { category: "A", error: "serious", severity: 1 },
+          WARN: { category: "A", error: "warning", severity: 2 },
+          INFO: { category: "A", error: "info", severity: 3 } },
+      )
+    end
+
+    # reclassifies SERIOUS to a warning, as :validation-warning: does
+    let(:reclassify_serious) do
+      Class.new do
+        def action_for(id:, **)
+          id == "SERIOUS" or return nil
+          { action: :reclassify, severity: 2, reason: "test" }
+        end
+      end.new
+    end
+
+    describe "#gate_failures" do
+      it "lists the diagnostics whose policy is error" do
+        %w(FATAL SERIOUS WARN INFO).each { |id| log.add(id, nil) }
+        expect(log.gate_failures.map(&:rule_id)).to eq %w(FATAL SERIOUS)
+      end
+
+      it "leaves out a rule reclassified to warning" do
+        log.suppression = reclassify_serious
+        log.add("SERIOUS", nil)
+        expect(log.gate_failures).to be_empty
+      end
+
+      it "includes an emitted diagnostic with error policy" do
+        log.emit(Metanorma::Diagnostic.new(rule_id: "rng:x", severity: 1,
+                                           policy: "error", message: "bad",
+                                           stage: "validation"))
+        expect(log.gate_failures.map(&:rule_id)).to eq ["rng:x"]
+      end
+    end
+  end
+
+  describe Metanorma::Standoc::Validate do
+    let(:report_path) { "test.diagnostics.json" }
+    let(:diagnostics) do
+      JSON.parse(File.read(report_path, encoding: "utf-8"))["diagnostics"]
+    end
+
+    around do |example|
+      FileUtils.rm_f(report_path)
+      example.run
+      FileUtils.rm_f([report_path, "test.xml.abort", "test.xml"])
+    end
+
+    def convert(header_extra = "")
+      exit_status do
+        Asciidoctor.convert(
+          "#{GateSpecHelpers::HDR}#{header_extra}" \
+          "#{GateSpecHelpers::BROKEN_XREF}",
+          *OPTIONS,
+        )
+      end
+    end
+
+    context "with a broken xref (policy error)" do
+      let!(:status) { convert }
+
+      it "stops the build with a non-zero exit" do
+        expect(status).to be_a(Integer).and be_positive
+      end
+
+      it "lists the xref in diagnostics.json" do
+        expect(diagnostics).to include(xref_diagnostic("error"))
+      end
+    end
+
+    context "with the xref rule reclassified to warning by suppression" do
+      let!(:status) { convert(":validation-warning: STANDOC_38\n") }
+
+      it "completes" do
+        expect(status).to be_nil
+      end
+
+      it "reports the xref as a warning" do
+        expect(diagnostics).to include(xref_diagnostic("warning"))
+      end
+    end
+
+    it "does not gate novalid documents" do
+      expect(convert(":novalid:\n")).to be_nil
+    end
+  end
+
+  describe "#compile" do
+    let(:dir) { Dir.mktmpdir("build-gate") }
+    let(:diagnostics) do
+      JSON.parse(File.read(File.join(dir, "gate.diagnostics.json")))
+        .fetch("diagnostics")
+    end
+
+    after { FileUtils.rm_rf(dir) }
+
+    def compile_doc(header_extra = "")
+      input = File.join(dir, "gate.adoc")
+      File.write(input, "= X\nA\n:docnumber: 1\n:no-isobib:\n" \
+                        "#{header_extra}#{GateSpecHelpers::BROKEN_XREF}")
+      exit_status do
+        described_class.new.compile(input, type: :generic,
+                                           extension_keys: [:xml],
+                                           no_install_fonts: true)
+      end
+    end
+
+    context "with a broken xref (policy error)" do
+      let!(:status) { compile_doc }
+
+      it "exits non-zero" do
+        expect(status).to be_a(Integer).and be_positive
+      end
+
+      it "writes the report listing the xref" do
+        expect(diagnostics).to include(xref_diagnostic("error"))
+      end
+    end
+
+    context "with the xref rule reclassified to warning by suppression" do
+      let!(:status) { compile_doc(":validation-warning: STANDOC_38\n") }
+
+      it "exits 0" do
+        expect(status).to be_nil
+      end
+
+      it "writes the report listing the xref as a warning" do
+        expect(diagnostics).to include(xref_diagnostic("warning"))
+      end
+    end
+  end
+
+  describe "#gate!" do
+    let(:dir) { Dir.mktmpdir("build-gate") }
+    let(:compile) { described_class.new }
+
+    before do
+      log = Metanorma::Utils::Log.new(
+        { LATE: { category: "P", error: "late error", severity: 1 } },
+      )
+      log.add("LATE", nil, stage: :presentation)
+      compile.instance_variable_set(:@log, log)
+      compile.instance_variable_set(:@diagnostics_basename,
+                                    File.join(dir, "gate"))
+    end
+
+    after { FileUtils.rm_rf(dir) }
+
+    it "stops on an error-policy diagnostic raised after validation" do
+      expect(exit_status { compile.gate!({}) })
+        .to be_a(Integer).and be_positive
+    end
+
+    it "does not gate novalid builds" do
+      expect(exit_status { compile.gate!(novalid: true) }).to be_nil
+    end
+  end
+end
