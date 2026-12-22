@@ -143,7 +143,7 @@ module Metanorma
       def flavor_load_diagnostic(err, gem_name)
         Metanorma::Diagnostic.new(
           rule_id: FLAVOR_LOAD_RULE, stage: "parse", severity: 0,
-          policy: "error",
+          policy: "error", message_ref: FLAVOR_LOAD_RULE,
           message: "the `#{gem_name}` gem failed to load: #{err.message}",
           context: Array(err.backtrace).join("\n")
         )

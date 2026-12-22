@@ -73,7 +73,8 @@ module Metanorma
           node_anchor: anchor_for(entry), node_id: entry[:id],
           source_span: source_span_for(entry),
           severity: severity, policy: SEVERITY_POLICY[severity],
-          message_ref: entry[:message_ref], message: entry[:error],
+          message_ref: entry[:message_ref] || entry[:error_id]&.to_s,
+          message: entry[:error],
           remediation: entry[:remediation], context: entry[:context])
     end
 

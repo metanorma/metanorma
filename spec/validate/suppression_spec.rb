@@ -597,6 +597,71 @@ RSpec.describe "validation suppression wiring" do
     FileUtils.rm_f("test.diagnostics.json")
   end
 
+  describe "per-rule policy and message_ref" do
+    let(:figure) { "image::spec/examples/rice_images/rice_image1.png[]\n" }
+
+    def diagnostics_json
+      JSON.parse(File.read("test.diagnostics.json"))["diagnostics"]
+    end
+
+    def with_rule(yaml)
+      Dir.mktmpdir do |dir|
+        cfg = File.join(dir, "suppress.yml")
+        File.write(cfg, yaml)
+        yield "#{SUPPR_HDR}:validation-config: #{cfg}\n\n#{figure}"
+      end
+    end
+
+    around do |example|
+      FileUtils.rm_f("test.diagnostics.json")
+      example.run
+    ensure
+      FileUtils.rm_f(%w(test.diagnostics.json test.xml.abort))
+    end
+
+    it "escalate sets the policy to error and the build gate fails" do
+      with_rule("rules:\n  STANDOC_48:\n    severity: escalate\n") do |input|
+        expect { Asciidoctor.convert(input, OPTIONS[0]) }
+          .to raise_error(SystemExit)
+        # severity itself is untouched; only the policy is escalated
+        expect(diagnostics_json)
+          .to include(a_hash_including("rule_id" => "STANDOC_48",
+                                       "policy" => "error",
+                                       "severity" => 2))
+      end
+    end
+
+    it "without escalate the same warning does not fail the build" do
+      convert("#{SUPPR_HDR}\n#{figure}")
+      expect(log.gate_failures.map(&:rule_id)).not_to include("STANDOC_48")
+    end
+
+    it "a suppressed rule leaves no Diagnostic but stays audited" do
+      with_rule("rules:\n  STANDOC_48:\n    severity: off\n") do |input|
+        Asciidoctor.convert(input, OPTIONS[0])
+        expect(diagnostics_json.map { |d| d["rule_id"] })
+          .not_to include("STANDOC_48")
+      end
+      with_rule("rules:\n  STANDOC_48:\n    severity: off\n") do |input|
+        convert(input)
+        expect(log.suppressed_messages.map { |m| m[:error_id] })
+          .to include("STANDOC_48")
+      end
+    end
+
+    it "every Diagnostic carries message_ref, the rule's message id" do
+      Asciidoctor.convert("#{SUPPR_HDR}\n#{figure}", OPTIONS[0])
+      list = diagnostics_json
+      expect(list).not_to be_empty
+      expect(list.map { |d| d["message_ref"].to_s }).to all(satisfy do |r|
+        !r.empty?
+      end)
+      d = list.find { |x| x["rule_id"] == "STANDOC_48" }
+      expect(d["message_ref"]).to eq "STANDOC_48"
+      expect(d["message"]).to include("Figure should have title")
+    end
+  end
+
   it "legacy log-filter-* behavior is unchanged" do
     # The legacy attributes keep flowing through the untouched
     # suppress_log machinery (see validate_spec's log-filter specs for
