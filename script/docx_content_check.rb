@@ -114,6 +114,10 @@ module DocxContentCheck
     # Blocks inside a figure that are not the figure's paragraphs.
     NESTED_BLOCKS = %w[table figure].freeze
 
+    # Parts of a figure or formula that Word renders as paragraphs of their
+    # own, not in the picture or the display math.
+    KEY_PARTS = %w[key dl p note].freeze
+
     COUNTED = { "tr" => :rows, "td" => :cells, "th" => :cells,
                 "image" => :images, "fmt-stem" => :math }.freeze
 
@@ -165,19 +169,22 @@ module DocxContentCheck
       walk(elem)
     end
 
-    def counted_block(type, elem)
-      meta = sub_counts(elem)
-      META_TYPES.each { |key, t| @counts[t] += meta[key] }
-      add_block(type, nil, elem, meta)
+    # Every count in +elem+ goes to the totals; the block carries those
+    # outside the +own_parts+ only.
+    def counted_block(type, elem, own_parts: [])
+      META_TYPES.each { |key, t| @counts[t] += sub_counts(elem)[key] }
+      add_block(type, nil, elem, sub_counts(elem, skip: own_parts))
     end
 
     def table(elem)
       counted_block("tables", elem)
     end
 
-    # The "where" key of a formula still counts as paragraphs.
+    # The "where" key of a formula still counts as paragraphs. Its math (a
+    # <dt> variable, math in a "where" paragraph) is in those paragraphs in
+    # Word, not in the display math: it counts in the math total only.
     def formula(elem)
-      counted_block("formulas", elem)
+      counted_block("formulas", elem, own_parts: KEY_PARTS)
       walk_paragraphs(elem)
     end
 
@@ -189,7 +196,7 @@ module DocxContentCheck
         e.name == "figure"
       end
 
-      counted_block("figures", elem)
+      counted_block("figures", elem, own_parts: KEY_PARTS)
       walk_paragraphs(elem)
     end
 
@@ -273,9 +280,10 @@ module DocxContentCheck
         elem.path
     end
 
-    def sub_counts(elem)
+    # Counts in +elem+, leaving out the subtrees named in +skip+.
+    def sub_counts(elem, skip: [])
       counts = DocxContentCheck.zero_counts
-      Presentation.each_visible(elem) do |el|
+      Presentation.each_visible(elem, skip: skip) do |el|
         kind = COUNTED[el.name]
         counts[kind] += 1 if kind
       end
@@ -283,14 +291,14 @@ module DocxContentCheck
     end
 
     class << self
-      def each_visible(node, &block)
-        return enum_for(:each_visible, node) unless block
+      def each_visible(node, skip: [], &block)
+        return enum_for(:each_visible, node, skip: skip) unless block
 
         node.element_children.each do |el|
-          next if SKIP.include?(el.name)
+          next if SKIP.include?(el.name) || skip.include?(el.name)
 
           yield el
-          each_visible(el, &block)
+          each_visible(el, skip: skip, &block)
         end
       end
 

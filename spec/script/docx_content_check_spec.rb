@@ -47,6 +47,17 @@ module DocxContentCheckBuilder
       '<fmt-sourcecode id="src1-fmt">puts 1</fmt-sourcecode></sourcecode>' \
       '<p id="scope-p2">',
   }.freeze
+  # Math in the formula key's <dt>.
+  FORMULA_KEY_MATH = {
+    "<dt>x</dt>" =>
+      "<dt><stem>x</stem><fmt-stem><math><mi>x</mi></math></fmt-stem></dt>",
+  }.freeze
+  # A figure key whose <dt> is math.
+  FIGURE_KEY_MATH = {
+    '<image id="img1"' =>
+      "<key><dl><dt><fmt-stem><math><mi>y</mi></math></fmt-stem></dt>" \
+      '<dd><p id="fig1-key">is the height</p></dd></dl></key><image id="img1"',
+  }.freeze
   UNCAPTIONED_FIGURES = {
     "<fmt-name>Figure 1 — Diagram</fmt-name>" => "",
     '<formula id="frm1">' =>
@@ -165,6 +176,23 @@ module DocxContentCheckBuilder
   end
 
   # Build options: a picture-only paragraph before scope-p2.
+  # A key paragraph led by the math of its <dt>.
+  def key_para(var, text)
+    "<w:p>#{math(var)}#{run(text)}</w:p>"
+  end
+
+  # Build options: the formula key paragraph carries its <dt> math.
+  def formula_key_math
+    { blocks: { frm1_key: key_para("x", "is the measured value") } }
+  end
+
+  # Build options: the figure key paragraph, with its <dt> math, after the
+  # picture.
+  def figure_key_math
+    { order: inserted(:fig1_key, before: :frm1),
+      blocks: { fig1_key: key_para("y", "is the height") } }
+  end
+
   def picture_paragraph
     { order: inserted(:icon, before: :scope_p2), blocks: { icon: PICTURE } }
   end
@@ -308,6 +336,24 @@ RSpec.describe DocxContentCheck do
     types = a_hash_including("paragraphs" => no_loss, "images" => no_loss,
                              "figures" => no_loss)
     expect(report).to include("ok" => true, "types" => types)
+  end
+
+  # The sample's two math objects plus the one in a key, all found.
+  def key_math_found
+    a_hash_including("math" => a_hash_including("expected" => 3, "found" => 3,
+                                                "missing_ids" => []))
+  end
+
+  it "does not charge math in a formula key to the formula" do
+    report = check_edited(builder::FORMULA_KEY_MATH,
+                          **builder.formula_key_math)
+    expect(report).to include("ok" => true, "types" => key_math_found)
+  end
+
+  it "does not charge math in a figure key to the figure" do
+    report = check_edited(builder::FIGURE_KEY_MATH,
+                          **builder.figure_key_math)
+    expect(report).to include("ok" => true, "types" => key_math_found)
   end
 
   it "reports a dropped paragraph of a formula key" do
