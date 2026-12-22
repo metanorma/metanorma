@@ -122,13 +122,17 @@ module Metanorma
         options
       )
       retention_probe("outputs-written") if @retention_probe
+    rescue Exception # rubocop:disable Lint/RescueException
+      # an error (e.g. a validation abort) propagates out of this call:
+      # the gate never masks it. $! would also hold an exception the
+      # caller has already rescued, so it cannot tell the two apart.
+      failed = true
+      raise
     ensure
       teardown_work_root(options)
       @timer&.report
       clean_exit(options)
-      # $! is set while an error (e.g. a validation abort) propagates:
-      # the gate never masks it.
-      $!.nil? and gate!(options)
+      failed or gate!(options)
     end
 
     # Stage-boundary retention probe (metanorma#748), enabled with

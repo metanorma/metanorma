@@ -36,6 +36,15 @@ module GateSpecHelpers
     e.status
   end
 
+  # Files a gated run writes into the current directory. test.xml is not
+  # one of them: it is a tracked file of the repo.
+  RUN_OUTPUTS = %w(test.diagnostics.json test.xml.abort gate.xml.abort)
+    .freeze
+
+  def clean_run_outputs
+    FileUtils.rm_f(RUN_OUTPUTS)
+  end
+
   def xref_diagnostic(policy)
     a_hash_including("rule_id" => "STANDOC_38", "policy" => policy,
                      "message" => "Crossreference target UNDEFINED_REF " \
@@ -47,6 +56,19 @@ end
 # Validate and Compile, so no single described class matches the path.
 RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
   include GateSpecHelpers
+
+  # The run leaves the repo as it found it: no stray run outputs, and the
+  # tracked test.xml untouched.
+  tracked_test_xml = File.exist?("test.xml") ? File.binread("test.xml") : nil
+
+  after(:context) do
+    aggregate_failures do
+      expect(Dir.glob(GateSpecHelpers::RUN_OUTPUTS)).to be_empty
+      tracked_test_xml.nil? or
+        expect(File.exist?("test.xml") && File.binread("test.xml"))
+          .to eq tracked_test_xml
+    end
+  end
 
   describe Metanorma::Utils::Log do
     let(:log) do
@@ -96,9 +118,9 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
     end
 
     around do |example|
-      FileUtils.rm_f(report_path)
+      clean_run_outputs
       example.run
-      FileUtils.rm_f([report_path, "test.xml.abort", "test.xml"])
+      clean_run_outputs
     end
 
     def convert(header_extra = "")
@@ -147,7 +169,10 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
         .fetch("diagnostics")
     end
 
-    after { FileUtils.rm_rf(dir) }
+    after do
+      FileUtils.rm_rf(dir)
+      clean_run_outputs
+    end
 
     def compile_doc(header_extra = "")
       input = File.join(dir, "gate.adoc")
@@ -169,6 +194,34 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
 
       it "writes the report listing the xref" do
         expect(diagnostics).to include(xref_diagnostic("error"))
+      end
+    end
+
+    # $! still holds an exception the caller has already rescued; it must
+    # not be read as an error propagating out of #compile.
+    context "when called inside the caller's rescue clause" do
+      let(:compile) { described_class.new }
+
+      before do
+        allow(compile).to receive(:generate_outputs) do
+          log = Metanorma::Utils::Log.new(
+            { LATE: { category: "P", error: "late error", severity: 1 } },
+          )
+          log.add("LATE", nil, stage: :presentation)
+          compile.instance_variable_set(:@log, log)
+        end
+      end
+
+      it "still gates an error-policy diagnostic raised after validation" do
+        input = File.join(dir, "gate.adoc")
+        File.write(input, "= X\nA\n:docnumber: 1\n:no-isobib:\n\n== Clause\n")
+        status = exit_status do
+          raise "handled by the caller"
+        rescue StandardError
+          compile.compile(input, type: :generic, extension_keys: [:xml],
+                                 no_install_fonts: true)
+        end
+        expect(status).to be_a(Integer).and be_positive
       end
     end
 
