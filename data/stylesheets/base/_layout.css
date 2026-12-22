@@ -19,6 +19,15 @@
   min-width: 0;
 }
 
+/* Long documents: off-screen section containers skip rendering and
+   painting; the remembered (auto) intrinsic size keeps the scrollbar and
+   anchor positions stable. */
+.doc-content > div[id],
+.doc-content > .main-section > div[id] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
 /* Mobile */
 @media (max-width: 767px) {
   .doc-content { padding: 1em 0.8em; }

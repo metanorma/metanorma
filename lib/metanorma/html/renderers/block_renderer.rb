@@ -600,6 +600,7 @@ module Metanorma
             src: src,
             alt: safe_attr(image, :alt),
             loading: "lazy",
+            decoding: "async",
             **(raster ? image_dimension_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
