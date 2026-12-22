@@ -364,12 +364,15 @@ module DocxContentCheck
     COUNTED = { "tr" => :rows, "tc" => :cells, "drawing" => :images,
                 "imagedata" => :images, "oMath" => :math }.freeze
 
-    attr_reader :blocks, :footnotes, :counts, :header_footer_keys
+    attr_reader :blocks, :footnotes, :counts, :header_footer_keys,
+                :caption_groups
 
     def initialize(path)
       parts = read_parts(path)
       @styles = parse_styles(parts["word/styles.xml"])
       @blocks = []
+      @unnamed_figures = []
+      @caption_groups = []
       read_body(parts, path)
       @footnotes = read_notes(parts)
       @header_footer_keys = read_header_footer(parts)
@@ -474,14 +477,18 @@ module DocxContentCheck
 
     # A caption names the first figure since the last caption, heading or
     # table: its key paragraphs may come between, and a subfigure caption
-    # follows each subfigure. A caption with no such figure comes before its
-    # picture: it names the next block if that is a figure.
+    # follows each subfigure. When several pictures came before it, they are
+    # kept as a caption group: an uncaptioned figure before the captioned one
+    # cannot be told from a key picture after it here (see
+    # Report#settle_caption_groups). A caption with no such figure comes
+    # before its picture: it names the next block if that is a figure.
     def name_figure(caption)
-      if @unnamed_figure
-        @unnamed_figure.retext(text(caption))
-        @unnamed_figure = nil
-      else
+      if @unnamed_figures.empty?
         @caption_ahead = text(caption)
+      else
+        @unnamed_figures.first.retext(text(caption))
+        @caption_groups << @unnamed_figures if @unnamed_figures.size > 1
+        @unnamed_figures = []
       end
     end
 
@@ -515,8 +522,8 @@ module DocxContentCheck
       @caption_ahead = nil
       case type
       when "figures"
-        caption ? block.retext(caption) : (@unnamed_figure ||= block)
-      when "headings", "tables" then @unnamed_figure = nil
+        caption ? block.retext(caption) : (@unnamed_figures << block)
+      when "headings", "tables" then @unnamed_figures = []
       end
     end
 
@@ -628,6 +635,7 @@ module DocxContentCheck
               "missing_ids" => [], "text_differs" => 0 }]
       end
       @out_of_order = []
+      settle_caption_groups
     end
 
     def to_h
@@ -666,6 +674,36 @@ module DocxContentCheck
       side.blocks.each { |b| counts[b.type] += 1 }
       counts["footnotes"] = side.footnotes.size
       counts
+    end
+
+    # A caption after several DOCX pictures names the first of them. Its
+    # presentation figure says which: one uncaptioned figure (or picture
+    # paragraph) just before it per picture it is moved by; key pictures
+    # come after it.
+    def settle_caption_groups
+      @docx.caption_groups.each do |group|
+        at = figure_index(group.first.key)
+        next unless at
+
+        target = group[[uncaptioned_before(at), group.size - 1].min]
+        move_caption(group.first, target) unless target.equal?(group.first)
+      end
+    end
+
+    def figure_index(key)
+      @pres.blocks.index { |b| b.type == "figures" && b.key == key }
+    end
+
+    def move_caption(from, to)
+      to.key = from.key
+      to.words = from.words
+      from.retext(nil)
+    end
+
+    # The uncaptioned figures right before presentation block +at+.
+    def uncaptioned_before(at)
+      @pres.blocks[0...at].reverse
+        .take_while { |b| b.type == "figures" && b.key.nil? }.size
     end
 
     def align_blocks
@@ -805,15 +843,46 @@ module DocxContentCheck
       end
     end
 
+    # Footnotes pair on the same text, then on shared words, then by
+    # position.
     def match_footnotes
       right = @docx.footnotes.dup
       left = @pres.footnotes.reject { |note| take_same_key(right, note) }
+      unpaired = unpaired_footnotes(left, right)
+      record_footnotes(left.size - unpaired.size, unpaired)
+    end
+
+    # The +left+ footnotes that no +right+ footnote pairs with: the most
+    # alike pair first, so a dropped footnote does not take its reworded
+    # neighbour's match; the rest by position.
+    def unpaired_footnotes(left, right)
+      alike = alike_footnotes(left, right)
+      rest = left.reject.with_index { |_, i| alike.key?(i) }
+      rest.drop(right.size - alike.size)
+    end
+
+    def record_footnotes(changed, unpaired)
       notes = @types["footnotes"]
-      left.each do |note|
-        if right.shift then notes["text_differs"] += 1
-        else notes["missing_ids"] << note.id
+      notes["text_differs"] += changed
+      notes["missing_ids"].concat(unpaired.map(&:id))
+    end
+
+    # The +left+ index => +right+ index pairs of footnotes alike in their
+    # words, most alike first, each footnote in one pair at most.
+    def alike_footnotes(left, right)
+      alike_pairs(left, right).each_with_object({}) do |(_, i, k), pairs|
+        pairs[i] = k unless pairs.key?(i) || pairs.value?(k)
+      end
+    end
+
+    def alike_pairs(left, right)
+      scored = left.each_with_index.flat_map do |l, i|
+        right.each_with_index.map do |r, k|
+          [word_share(l.words, r.words), i, k]
         end
       end
+      scored.select { |share, _, _| share >= MIN_LIKENESS }
+        .sort_by { |share, i, k| [-share, i, k] }
     end
 
     def take_same_key(list, note)

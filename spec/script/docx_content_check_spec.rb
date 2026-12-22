@@ -113,6 +113,24 @@ module DocxContentCheckBuilder
       '<figure id="fig0"><fmt-name>Figure 0 — Other</fmt-name>' \
       '<image id="img0" src="y.png"/></figure><figure id="fig1">',
   }.freeze
+  # An uncaptioned figure right before fig1.
+  UNCAPTIONED_BEFORE_FIG1 = {
+    '<figure id="fig1">' =>
+      '<figure id="fig0"><image id="img0" src="y.png"/></figure>' \
+      '<figure id="fig1">',
+  }.freeze
+  # An image-only paragraph right before fig1.
+  IMAGE_PARAGRAPH_BEFORE_FIG1 = {
+    '<figure id="fig1">' =>
+      '<p id="icon-p"><image id="icon2" src="x.png"/></p><figure id="fig1">',
+  }.freeze
+  # A second footnote after the first.
+  SECOND_FOOTNOTE = {
+    "</fmt-footnote-container>" =>
+      '<fmt-fn-body id="fnbody2" target="fn2" reference="2"><p>' \
+      "Withdrawn on the first of May.</p></fmt-fn-body>" \
+      "</fmt-footnote-container>",
+  }.freeze
   # A figure without a picture before scope-p2.
   PSEUDOCODE = {
     '<p id="scope-p2">' =>
@@ -173,9 +191,12 @@ module DocxContentCheckBuilder
     </w:styles>
   XML
 
+  # +with_note+: true for the sample footnote, a string for one footnote
+  # with that text, false for none.
   def footnotes(with_note)
+    text = with_note.is_a?(String) ? with_note : "Footnote text for the sample."
     note = '<w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r>' \
-           "#{run('Footnote text for the sample.')}</w:p></w:footnote>"
+           "#{run(text)}</w:p></w:footnote>"
     "<w:footnotes #{NS}>" \
       '<w:footnote w:type="separator" w:id="-1">' \
       "<w:p><w:r><w:separator/></w:r></w:p></w:footnote>" \
@@ -588,6 +609,31 @@ RSpec.describe DocxContentCheck do
     figures = a_hash_including("figures" => no_loss, "images" => no_loss)
     expect(report).to include("ok" => true, "types" => figures,
                               "order" => moved)
+  end
+
+  # Build options: a picture paragraph right before fig1's picture.
+  def picture_before_fig1
+    { order: builder.inserted(:fig0, before: :fig1),
+      blocks: { fig0: builder::PICTURE } }
+  end
+
+  it "gives a caption after an uncaptioned figure to the captioned one" do
+    report = check_edited(builder::UNCAPTIONED_BEFORE_FIG1,
+                          **picture_before_fig1)
+    expect(report).to include("ok" => true, "order" => moved)
+  end
+
+  it "gives a caption after a picture paragraph to the captioned figure" do
+    report = check_edited(builder::IMAGE_PARAGRAPH_BEFORE_FIG1,
+                          **picture_before_fig1)
+    expect(report).to include("ok" => true, "order" => moved)
+  end
+
+  it "reports the dropped footnote, not the reworded one beside it" do
+    report = check_edited(builder::SECOND_FOOTNOTE,
+                          footnote: "Withdrawn on the 1st of May.")
+    notes = lost(1, "fnbody1").and(a_hash_including("text_differs" => 1))
+    expect(report["types"]).to include("footnotes" => notes)
   end
 
   it "counts a figure without a picture as its paragraphs" do
