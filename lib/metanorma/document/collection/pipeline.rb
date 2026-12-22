@@ -10,7 +10,7 @@ module Metanorma
       # serializer (site-spa or site-static). Every stage reports typed
       # diagnostics; errors stop the run before any file is written.
       class Pipeline
-        SUPPORTED_KINDS = %w[site-spa site-static pdf].freeze
+        SUPPORTED_KINDS = %w[site-spa site-static pdf document].freeze
         SCHEMA_VERSION = "1"
         PACKAGE_ROOT = File.expand_path("../../../..", __dir__).freeze
 
@@ -238,15 +238,14 @@ module Metanorma
               diagnostics.concat(mat_diags)
             end
 
-            if compile && graph_object
-              builder_options, compile_diags = compile_sources(
-                graph_object, base_root,
-                builder_options: builder_options,
-                compile_dir: compile_dir, flavor: compile_flavor,
-                force: compile_force, cache: compile_cache,
-                options: compile_options
-              )
-              diagnostics.concat(compile_diags)
+            compile_config = if compile && graph_object
+              {
+                compile_dir: compile_dir,
+                flavor: compile_flavor,
+                force: compile_force,
+                cache: compile_cache,
+                options: compile_options,
+              }
             end
 
             new(
@@ -257,6 +256,7 @@ module Metanorma
               diagnostics: diagnostics,
               builder_options: builder_options,
               serializer_options: serializer_options,
+              compile_config: compile_config,
             )
           end
 
@@ -568,7 +568,8 @@ module Metanorma
 
         def initialize(configuration: nil, graph: nil, root: nil,
                        config_root: nil, diagnostics: [],
-                       builder_options: {}, serializer_options: {})
+                       builder_options: {}, serializer_options: {},
+                       compile_config: nil)
           @configuration = configuration
           @graph = graph
           @root = root
@@ -579,7 +580,9 @@ module Metanorma
                          end
           @load_diagnostics = diagnostics || []
           @builder_options = (builder_options || {}).transform_keys(&:to_sym)
+          @active_builder_options = @builder_options
           @serializer_options = (serializer_options || {}).transform_keys(&:to_sym)
+          @compile_config = compile_config
           @models_cache = {}
           @link_routes_cache = {}
           @route_index_cache = {}
@@ -588,6 +591,7 @@ module Metanorma
         def validate
           diagnostics = global_diagnostics
           diagnostics.concat(profile_validation_diagnostics)
+          diagnostics.concat(unsupported_output_kind_diagnostics)
           ValidationResult.new(
             diagnostics: self.class.dedupe_diagnostics(diagnostics),
           )
@@ -657,6 +661,15 @@ module Metanorma
 
           emits = {}
           models = {}
+          @active_builder_options = @builder_options
+          @payload_root_map = nil
+          if @compile_config && targets.any? &&
+              diagnostics.none?(&:error?)
+            compiled_options, compile_diagnostics = compile_for_targets(targets)
+            diagnostics.concat(compile_diagnostics)
+            diagnostics = self.class.dedupe_diagnostics(diagnostics)
+            @active_builder_options = merge_compile_options(compiled_options)
+          end
 
           if diagnostics.any?(&:error?) || targets.empty?
             summaries = targets.map do |output_config|
@@ -925,6 +938,98 @@ module Metanorma
           )
         end
 
+        def unsupported_output_kind_diagnostics
+          return [] if @configuration.nil?
+
+          Array(@configuration.outputs).filter_map do |output|
+            kind = output.kind.to_s
+            next if SUPPORTED_KINDS.include?(kind) || kind.empty?
+
+            diagnostic(
+              "unsupported_output_kind",
+              "Output '#{output.name}' has kind '#{kind}' with no site " \
+              "serializer",
+              output.name.to_s,
+              {
+                "output" => output.name.to_s,
+                "kind" => kind,
+                "supported" => SUPPORTED_KINDS,
+              },
+            )
+          end
+        end
+
+        def compile_for_targets(targets)
+          graph = effective_graph
+          nodes = selected_document_nodes(targets, graph)
+          return [{}, []] if graph.nil? || nodes.empty?
+
+          compiler = SourceCompiler.new(
+            graph: graph,
+            compile_dir: @compile_config[:compile_dir] ||
+              self.class.default_compile_dir(@root),
+            flavor: @compile_config[:flavor],
+            force: @compile_config[:force] == true,
+            cache: @compile_config[:cache] != false,
+            compile_options: @compile_config[:options] || {},
+            nodes: nodes,
+          )
+          result = compiler.compile
+          [
+            {
+              payloads: result.payloads,
+              payload_roots: result.payload_roots,
+              presentation_xmls: self.class.compile_presentation_xmls(
+                result.compiled,
+              ),
+            },
+            result.diagnostics,
+          ]
+        end
+
+        def selected_document_nodes(targets, graph)
+          return [] if graph.nil? || @configuration.nil?
+
+          selected_ids = {}
+          selected_refs = {}
+          scope = GraphScope.new(
+            graph,
+            collection: @configuration.collection,
+            edition: @configuration.edition,
+          )
+          targets.each do |output_config|
+            view = @configuration.view(output_config.view)
+            next if view.nil?
+
+            view.entries(scope).each do |entry|
+              node = entry.node
+              next if node.nil?
+
+              selected_ids[node.id.to_s] = true if node.kind.to_s == "document"
+              ref = node.payload&.ref.to_s.split("#", 2).first.to_s
+              selected_refs[ref] = true unless ref.empty?
+            end
+          end
+          graph.nodes.select do |node|
+            next false unless node.kind.to_s == "document"
+
+            selected_ids[node.id.to_s] ||
+              selected_refs[node.payload&.ref.to_s.split("#", 2).first.to_s]
+          end
+        end
+
+        def merge_compile_options(compiled_options)
+          merged = @builder_options.dup
+          merged[:payloads] = (compiled_options[:payloads] || {})
+            .merge(merged[:payloads] || {})
+          merged[:payload_roots] = (compiled_options[:payload_roots] || {})
+            .merge(merged[:payload_roots] || {})
+          merged[:presentation_xmls] =
+            (compiled_options[:presentation_xmls] || {})
+              .merge(merged[:presentation_xmls] || {})
+          merged
+        end
+
         def evaluate_target(output_config, mode, explicit:)
           kind = output_config.kind.to_s
           unless SUPPORTED_KINDS.include?(kind)
@@ -1116,7 +1221,7 @@ module Metanorma
 
         def site_model_for(output_config, view, layout, profile, resolution)
           kind = output_config.kind.to_s
-          link_routes = if kind == "pdf"
+          link_routes = if %w[pdf document].include?(kind)
                           link_routes_for_pdf(layout, resolution)
                         else
                           link_routes_for(kind, layout, resolution)
@@ -1125,17 +1230,18 @@ module Metanorma
           builder_options = output_builder_options(output_config)
           key = [graph.object_id, view.name.to_s, layout.name.to_s,
                  profile&.name.to_s, resolution&.checksum.to_s, link_routes,
-                 builder_options]
+                 builder_options, @active_builder_options.object_id]
           options = {
             collection: @configuration.collection,
             edition: @configuration.edition,
             content_fallback: true,
             link_routes: link_routes,
+            validate_start_route: %w[site-spa site-static].include?(kind),
             site_profile: resolution&.site_profile,
             theme_profile: resolution&.theme_profile,
             content_theme: resolution&.theme_profile&.source_dir,
             profile_assets: resolution&.assets || [],
-          }.merge(@builder_options).merge(builder_options)
+          }.merge(@active_builder_options).merge(builder_options)
           @models_cache[key] ||= SiteModel.build(
             graph: graph,
             view: view,
@@ -1222,6 +1328,8 @@ module Metanorma
           kwargs = serializer_kwargs(kind)
           if kind == "pdf"
             kwargs = pdf_serializer_kwargs(kwargs, resolution)
+          elsif kind == "document"
+            kwargs = document_serializer_kwargs(kwargs)
           end
           asset_files = content_asset_files(model)
           unless asset_files.empty?
@@ -1237,10 +1345,20 @@ module Metanorma
           merged[:stylesheet] ||= pdf_profile&.path || resolution&.path
           merged[:pdf_profile] ||= pdf_profile
           merged[:presentation_xmls] =
-            (@builder_options[:presentation_xmls] || {})
+            (@active_builder_options[:presentation_xmls] || {})
               .merge(merged[:presentation_xmls] || {})
-          merged[:payload_roots] ||= @builder_options[:payload_roots]
-          merged[:payloads] ||= @builder_options[:payloads]
+          merged[:payload_roots] ||= @active_builder_options[:payload_roots]
+          merged[:payloads] ||= @active_builder_options[:payloads]
+          merged
+        end
+
+        def document_serializer_kwargs(kwargs)
+          merged = kwargs.dup
+          merged[:presentation_xmls] =
+            (@active_builder_options[:presentation_xmls] || {})
+              .merge(merged[:presentation_xmls] || {})
+          merged[:payload_roots] ||= @active_builder_options[:payload_roots]
+          merged[:payloads] ||= @active_builder_options[:payloads]
           merged
         end
 
@@ -1273,7 +1391,7 @@ module Metanorma
 
         def payload_root_map
           @payload_root_map ||= begin
-            roots = @builder_options[:payload_roots]
+            roots = @active_builder_options[:payload_roots]
             roots = {} unless roots.is_a?(Hash)
             roots.each_with_object({}) do |(key, value), map|
               slug = Graph.slug(key.to_s)
@@ -1287,6 +1405,7 @@ module Metanorma
           when "site-spa" then SiteModel::SpaSerializer
           when "site-static" then SiteModel::StaticSerializer
           when "pdf" then SiteModel::PdfSerializer
+          when "document" then SiteModel::DocumentSerializer
           end
         end
 
@@ -1300,6 +1419,11 @@ module Metanorma
                          asset_files stylesheet pdf_profile presentation_xmls
                          presentation_sources presentation_xml_sources sources
                          source_roots payload_roots payloads renderer]
+                    when "document"
+                      %i[runtime_schema_version runtime_contract_version
+                         asset_files presentation_xmls
+                         presentation_sources presentation_xml_sources
+                         source_roots payload_roots payloads]
                     else
                       %i[runtime_schema_version runtime_contract_version
                          asset_files]

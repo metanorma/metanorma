@@ -50,6 +50,7 @@ module Metanorma
       CollectionOptions = Struct.new(
         :action,
         :config,
+        :graph,
         :root,
         :source_roots,
         :compile,
@@ -437,6 +438,7 @@ module Metanorma
       def self.collection_pipeline(options)
         Collection::Pipeline.load(
           config_path: options.config,
+          graph_path: options.graph,
           root: options.root,
           source_roots: options.source_roots,
           compile: options.compile,
@@ -470,6 +472,11 @@ module Metanorma
           opts.on("--config FILE",
                   "Static rendering configuration (rendering.yml)") do |file|
             options.config = file
+          end
+          opts.on("--graph FILE",
+                  "Serialized collection graph document (used instead of " \
+                  "source adapters)") do |file|
+            options.graph = file
           end
           opts.on("--root DIR",
                   "Pipeline root (default: the configuration directory)") do |dir|
@@ -511,7 +518,8 @@ module Metanorma
               options.output = name
             end
             opts.on("--kind KIND",
-                    "Select outputs by kind (site-spa, site-static)") do |kind|
+                    "Select outputs by kind (site-spa, site-static, pdf, " \
+                    "document)") do |kind|
               options.kind = kind
             end
           end
@@ -544,6 +552,7 @@ module Metanorma
 
           Common options:
             --config FILE          Static rendering configuration
+            --graph FILE           Serialized collection graph document
             --root DIR             Pipeline root (default: config directory)
             --source-root NAME=DIR Local checkout for a configured source
             --compile              Compile source documents to presentation XML
