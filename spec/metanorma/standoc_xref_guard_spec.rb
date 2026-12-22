@@ -61,6 +61,74 @@ RSpec.describe Metanorma::Standoc, type: :validation do
      warning.scan("unresolved cross-reference").size]
   end
 
+  def term_source_boilerplate_verdict
+    input = <<~ADOC
+      #{ASCIIDOC_BLANK_HDR}
+      == Terms and definitions
+
+      [source=iso216]
+      === Terms and definitions
+
+      ==== Term
+      Definition.
+
+      [bibliography]
+      == Bibliography
+
+      * [[[iso216,ISO 216]]]
+    ADOC
+    _xml, messages, warning = convert_capturing(input)
+    [warning.include?("unresolved cross-reference target(s): iso216"),
+     unresolved_message?(messages, "iso216")]
+  end
+
+  def pubid_parses
+    require "pubid"
+    parsed = []
+    allow(Pubid).to receive(:parse).and_wrap_original do |parse, target|
+      parsed << target
+      parse.call(target)
+    end
+    parsed
+  end
+
+  # tracks each target in turn, looking a reference code up after each one,
+  # so the candidate list is rebuilt every time
+  def parses_while_tracking(*targets)
+    parsed = pubid_parses
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    targets.each do |target|
+      converter.track_xref_target(target)
+      converter.unresolved_xref_code?("ISO 216")
+    end
+    converter.record_unresolved_xref_targets(targets)
+    converter.unresolved_xref_code?("ISO 216")
+    parsed
+  end
+
+  it "parses each distinct xref target only once, failed parses included" do
+    expect(parses_while_tracking("no:such-identifier", "ISO 9001:2015"))
+      .to eq(["no:such-identifier", "ISO 9001:2015"])
+  end
+
+  it "does not parse an express: target, which is never an identifier" do
+    expect(parses_while_tracking("express:representation_schema")).to eq([])
+  end
+
+  it "still treats an express: target as unresolved by its literal code" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    converter.track_xref_target("express:representation_schema")
+    expect(converter.unresolved_xref_code?("express:representation_schema"))
+      .to be(true)
+  end
+
+  it "still parses URN and publisher identifier targets" do
+    targets = ["urn_iso_std_iso_9001", "urn:iso:std:iso:9001",
+               "ISO 9001:2015", "IEC 60050:2011"]
+    expect(parses_while_tracking(*targets))
+      .to include("urn:iso:std:iso:9001", "ISO 9001:2015", "IEC 60050:2011")
+  end
+
   it "warns once about an unanchored xref without fetching" do
     expect(unanchored_xref_verdict).to eq([false, false, false, true, 1, true])
   end
@@ -71,5 +139,9 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "reports a mangled-URN target as a target, not a docid" do
     expect(mangled_urn_verdict).to eq([true, false, true, 1])
+  end
+
+  it "does not report the generated term-source boilerplate xref" do
+    expect(term_source_boilerplate_verdict).to eq([false, false])
   end
 end

@@ -37,6 +37,23 @@ a.fn-link:hover {
 .footnotes .footnote {
   margin: 0.4em 0;
 }
+/* Table footnotes (TableFootnote markup emitted by the table renderer) */
+.table-footnotes {
+  padding: 0.4em 0 0;
+}
+.table-footnotes .TableFootnote[id] {
+  font-size: 0.88em;
+  color: var(--color-text-light);
+  margin: 0.3em 0;
+}
+.table-footnotes .TableFootnoteRef {
+  font-weight: 600;
+  color: var(--mn-primary);
+  font-family: var(--font-sans);
+  margin-right: 0.3em;
+  vertical-align: super;
+  font-size: 0.78em;
+}
 .footnote-label {
   font-weight: 600;
   color: var(--mn-primary);

@@ -125,8 +125,7 @@ ext)
         return output_with_dir unless File.exist?(output_src)
 
         FileUtils.rm_f(output_src)
-        err_src = output_src.sub(/\.html$/, ".err.html")
-        FileUtils.rm_f(err_src) if File.exist?(err_src)
+        FileUtils.rm_f(output_src.sub(/\.html$/, ".diagnostics.json"))
         output_with_dir
       end
 

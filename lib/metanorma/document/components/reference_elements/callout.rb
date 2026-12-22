@@ -11,12 +11,19 @@ module Metanorma
           attribute :target_attr, :string
           attribute :type, :string
           attribute :text, :string, collection: true
+          # ReferenceElement maps a <text> child to :text; a callout's
+          # number is its content, also :text, so the inherited mapping
+          # wrote the number twice (`1<text>1</text>`). The <text> child
+          # gets its own attribute.
+          attribute :text_element,
+                    Metanorma::Document::Components::EmptyElements::BasicElement
 
           xml do
             element "callout"
             mixed_content
             map_attribute "target", to: :target_attr
             map_element "type", to: :type
+            map_element "text", to: :text_element
             map_content to: :text
           end
         end

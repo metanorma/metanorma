@@ -227,6 +227,12 @@ The HTML renderer expects **presentation XML** (not source XML). Presentation XM
 
 The renderer prioritizes `fmt-*` elements for rendering, falling back to semantic elements when display elements are absent.
 
+== Numbering labels and footnotes
+
+Structural numbers (clauses, annexes, figures, tables, notes, examples, formulas, lists) are driven by the flavor's LADL label style profile (`label_style.lml`), resolved through `Metanorma::Html::LabelProfile` and projected onto the document by `Metanorma::Html::Labeller`. Flavors listed in `LabelProfile::KALEIDL_FLAVORS` print kaleidl's numbers; other flavors keep isodoc's baked presentation-XML numbers. Elements inside a `<semx>` wrapper restate referenced content and are not numbered again.
+
+Footnotes are outside the LADL/MN 112 profile vocabulary. Footnote references and bodies are numbered and labelled in isodoc presentation XML (`fn_ref_label` → `<fmt-fn-label>`), and the HTML renderer prints those labels unchanged. A flavor that needs different footnote markup customizes its `PresentationXMLConvert#fn_ref_label`; the label style profile has no footnote labeller.
+
 == Asset Pipeline
 
 The `AssetPipeline` compiles CSS and JavaScript from modular source files into inline `<style>` and `<script>` blocks for self-contained output.
@@ -242,6 +248,20 @@ The `AssetPipeline` compiles CSS and JavaScript from modular source files into i
 [horizontal]
 `data/javascripts/core/` :: Reader, theme, scroll, navigation, reveal
 `data/javascripts/components/` :: ToC, search, lightbox, code copy, glossary, etc.
+
+== Multi-page sites
+
+`metanorma-document to-site` builds one page per document and per section, plus a front page, from a collection build folder. A site configuration YAML (`--site site.yaml`, or `site.yaml` beside the build folder) supplies:
+
+`theme` :: HTML theme name (for example `pdfa`), applied to every page and the front page
+`title`, `description` :: Site metadata
+`brand` :: `name`, optional `logo`, and `href`
+`nav` :: Top-bar links (`label`, `href`), relative to the site root
+`hero` :: `eyebrow`, `title`, `subtitle` on the front page
+`sponsors` :: Front-page sponsors (`name`, optional `url`, optional `logo`)
+`documents_heading`, `footer_text` :: Front-page and footer labels
+
+With a site configuration every page carries the themed top bar, the site navigation tree in the left sidebar, and an "On this page" rail built from the page's headings. `--theme` overrides the configured theme. Without a site configuration the plain document index and the document's own ToC are kept.
 
 == Extending
 

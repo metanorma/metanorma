@@ -15,6 +15,9 @@ module Metanorma
       autoload :Link, "metanorma/document/site_model/view_entry"
       autoload :ViewEntry, "metanorma/document/site_model/view_entry"
       autoload :Content, "metanorma/document/site_model/content"
+      autoload :Heading, "metanorma/document/site_model/content"
+      autoload :HeadingExtractor,
+               "metanorma/document/site_model/heading_extractor"
       autoload :Metadata, "metanorma/document/site_model/auxiliary"
       autoload :StructuredData, "metanorma/document/site_model/auxiliary"
       autoload :SitemapEntry, "metanorma/document/site_model/auxiliary"
@@ -30,6 +33,8 @@ module Metanorma
       autoload :EmitResult, "metanorma/document/site_model/emitted_file"
       autoload :ProfileAsset, "metanorma/document/site_model/profile_asset"
       autoload :ModelWalker, "metanorma/document/site_model/model_walker"
+      autoload :ContentEnhancements,
+               "metanorma/document/site_model/content_enhancements"
       autoload :ContentLinkResolver,
                "metanorma/document/site_model/content_link_resolver"
       autoload :ContentIndex, "metanorma/document/site_model/content_index"
@@ -46,6 +51,8 @@ module Metanorma
                "metanorma/document/site_model/static_serializer"
       autoload :PdfSerializer,
                "metanorma/document/site_model/pdf_serializer"
+      autoload :DocumentSerializer,
+               "metanorma/document/site_model/document_serializer"
 
       SCHEMA_VERSION = "1.0"
       CONTRACT_VERSION = SiteBundle::CONTRACT_VERSION

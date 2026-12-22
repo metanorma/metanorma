@@ -1,19 +1,23 @@
 require "asciidoctor"
 require "tempfile"
-require "sterile"
 require "htmlentities"
 require "nokogiri"
 require "csv"
-require_relative "../sterile/sterile"
 require_relative "cjk"
 
 module Metanorma
   module Utils
+    autoload :SmartFormat, "utils/smart_format"
+
     # One shared decoder: instantiating HTMLEntities builds a full entity
     # table per instance, and these helpers run per attribute value / per
     # text node in document-scale pipelines — hundreds of thousands of
     # live decoders were observed retained in a single metanorma compile.
     HTML_ENTITIES = HTMLEntities.new
+
+    ENTITY_TRIGGER = /[&<>]/
+    ENTITY_DECODE_TRIGGER = /&/
+    ENTITY_ENCODE_TRIGGER = /[&<>"']/
 
     class << self
       # , " => ," : CSV definition does not deal with space followed by quote
@@ -44,16 +48,20 @@ module Metanorma
 
       # TODO needs internationalisation of quote
       def smartformat(text)
-        ret = HTML_ENTITIES.decode(
-          text.gsub(/ --? /, "&#8201;&#8212;&#8201;")
-          .gsub("--", "&#8212;"),
-        )
-        ret = ret.gsub(%r{(#{CJK})(["'])}o, "\\1\u200a\\2")
-          .gsub(%r{(["'])(#{CJK})}o, "\\1\u200a\\2")
-        ret = ret.smart_format
-        ret = ret.gsub(%r{(#{CJK})\u200a}o, "\\1")
-          .gsub(%r{\u200a(#{CJK})}o, "\\1")
-        HTML_ENTITIES.encode(ret, :basic)
+        return text unless ENTITY_TRIGGER.match?(text) ||
+          SmartFormat.triggers?(text)
+
+        ret = if ENTITY_DECODE_TRIGGER.match?(text)
+                HTML_ENTITIES.decode(text)
+              else
+                text
+              end
+        ret = SmartFormat.apply(ret)
+        if ENTITY_ENCODE_TRIGGER.match?(ret)
+          HTML_ENTITIES.encode(ret, :basic)
+        else
+          ret
+        end
       end
 
       def endash_date(elem)

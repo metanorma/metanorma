@@ -41,7 +41,8 @@ module Metanorma
         end
 
         def merge1(old, new)
-          %i(uri docidentifier date title series note).each do |k|
+          # The Relaton Bib model maps the XML <uri> element to :source.
+          %i(source docidentifier date title series note).each do |k|
             merge_by_type(old, new, k, :type)
           end
           merge_extent(old, new)

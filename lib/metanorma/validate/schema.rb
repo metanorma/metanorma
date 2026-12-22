@@ -29,10 +29,12 @@ module Metanorma
           end
         end
 
+        # [{ kind:, line:, column:, message: }]: kind is leptris's
+        # failure class ("missing-required-attr", ...), nil when unknown.
         def schema_validate_errors(schema, file_path)
           rng = compiled_schema_rng(schema)
           doc = Leptris::XML.parse(File.read(file_path), readonly: true)
-          rng.validate_errors(doc)
+          rng.validate_report(doc)
         end
 
         # The packed toolchain serves gem files from a memfs that the
@@ -105,11 +107,29 @@ module Metanorma
           file.close
           errors = schema_validate_errors(schema, file.path)
           warn "Syntax Valid!" if errors.none?
-          errors.each do |e|
-            @log.add("STANDOC_7",
-                     "XML Line #{'%06d' % e[:line]}:#{e[:column]}",
-                     params: [e[:message]])
+          errors.each { |e| @log.emit(rng_diagnostic(e)) }
+        end
+
+        # The RNG channel emits a Diagnostic per violation under the
+        # STANDOC_7 message (so err.html and every STANDOC_7 filter and
+        # suppression rule still apply), with rule_id rng:<failure kind>.
+        SCHEMA_MESSAGE = "STANDOC_7".freeze
+        RNG_RULE = "rng".freeze
+
+        def rng_diagnostic(error)
+          schema_diagnostic("#{RNG_RULE}:#{error[:kind] || 'invalid'}",
+                            error[:message], error[:line], error[:column])
+        end
+
+        def schema_diagnostic(rule_id, message, line, column)
+          if line.to_i.positive?
+            span = Metanorma::Diagnostic::SourceSpan
+              .new(line: line.to_i, column: column)
           end
+          Metanorma::Diagnostic.new(
+            rule_id: rule_id, stage: "validation", message: message,
+            message_ref: SCHEMA_MESSAGE, source_span: span
+          )
         end
 
         def validate_document_fragment(xml_fragment)

@@ -81,13 +81,16 @@ module Metanorma
         # beside the documents (schema pages, attachments) go into the site.
         # rubocop:disable Metrics/ParameterLists
         def initialize(collection, documents:, directories: {}, flavor: nil,
-                       files: {}, title: nil, root: nil, resolver: nil)
+                       files: {}, title: nil, root: nil, resolver: nil,
+                       site: nil, theme: nil)
           # rubocop:enable Metrics/ParameterLists
           @documents = documents
           @member_files = files
           @collection_files = root && CollectionFiles.new(root)
           @directories = directories
           @title = title
+          @site = site
+          @theme = theme
           @flavor_options = flavor ? { flavor: flavor } : {}
           @graph = Graph.new(collection, documents: documents, hash_content: false)
           @resolver = resolver&.tap { |given| given.enter(@graph) } ||
@@ -134,10 +137,13 @@ module Metanorma
           document = @documents.fetch(node.document_key)
           renderer = new_renderer(document)
           renderer.site_page = Html::SitePage::Page.new(
-            node: node, graph: @graph, resolver: @resolver, order: @order, nav_cache: @nav_cache,
+            node: node, graph: @graph, resolver: @resolver, order: @order,
+            nav_cache: @nav_cache, site: @site
           )
           renderer.link_resolver = @resolver.page_links(node)
-          renderer.generate_full_document(document, **@flavor_options)
+          options = @flavor_options.dup
+          options[:theme] = @theme if @theme
+          renderer.generate_full_document(document, **options)
         end
 
         # The printed numbers belong to the document, not to the page, so
@@ -171,6 +177,8 @@ module Metanorma
         end
 
         def write_index(served)
+          return write_site_home(served) if @site
+
           documents = cover_documents.map do |file, title|
             { "href" => @addresses.url(file), "title" => title }
           end
@@ -180,6 +188,45 @@ module Metanorma
                                                "title" => @title || "Documents",
                                                "documents" => documents,
                                                "files" => cover_files(served)))
+        end
+
+        # The front page of a configured site: the site's hero, sponsors and
+        # navigation in the same theme as the pages. Without a site config the
+        # plain document index above is kept.
+        def write_site_home(served)
+          renderer = Html::BaseRenderer.new
+          @writer.write("index.html",
+                        renderer.render_liquid("_site_home.html.liquid",
+                                               site_home_assigns(served)))
+        end
+
+        def site_home_assigns(served)
+          site = @site
+          theme = @theme
+          brand = site.brand
+          hero = site.hero
+          {
+            "title" => site.title || @title || "Documents",
+            "font_url" => theme&.font_url,
+            "theme_css" => theme ? theme.to_css_root : "",
+            "site_css" => Html::AssetPipeline.new.compile_css,
+            "brand_name" => brand&.name,
+            "brand_logo" => brand&.logo,
+            "brand_href" => brand&.href || "index.html",
+            "nav" => Array(site.nav).map { |link| { "label" => link.label, "href" => link.href } },
+            "hero_eyebrow" => hero&.eyebrow,
+            "hero_title" => hero&.title,
+            "hero_subtitle" => hero&.subtitle,
+            "sponsors" => Array(site.sponsors).map do |sponsor|
+              { "name" => sponsor.name, "url" => sponsor.url, "logo" => sponsor.logo }
+            end,
+            "documents_heading" => site.documents_heading || "Documents",
+            "documents" => cover_documents.map do |file, title|
+              { "href" => @addresses.url(file), "title" => title }
+            end,
+            "files" => cover_files(served),
+            "footer_text" => site.footer_text,
+          }
         end
 
         # [page file, title] of each document, for the cover.

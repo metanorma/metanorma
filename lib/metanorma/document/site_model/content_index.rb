@@ -8,6 +8,14 @@ module Metanorma
       # nested in another entry's subtree, and document keys qualify targets
       # shared between documents.
       class ContentIndex
+        HEADING_NUMBER_ATTRIBUTES = %i[
+          autonum number fmt_title fmt_name
+        ].freeze
+        NUMBER_LOCALITY_TYPES = %w[clause section annex].freeze
+        LOCALITY_TYPES = %w[
+          clause section annex table figure example
+        ].freeze
+
         attr_reader :targets
 
         def initialize(entries, resolutions, aliases: {})
@@ -36,7 +44,8 @@ module Metanorma
             fragment = root_fragment(resolution)
             href = fragment ? "#{entry.route}##{fragment}" : entry.route
             register_heading(resolution.document || resolution.model,
-                             entry.title, href)
+                             entry.title, href,
+                             number: heading_number(resolution.model))
             entry_keys(entry, resolution, fragment).each do |key|
               @targets[key] ||= href
             end
@@ -105,7 +114,8 @@ module Metanorma
 
           href = "#{entry.route}##{fragment}"
           register_heading(resolution.document || resolution.model,
-                           node_title_text(node), href)
+                           node_title_text(node), href,
+                           number: heading_number(node))
           keys = [id, anchor].reject(&:empty?)
           doc_key = resolution.doc_key.to_s
           unless doc_key.empty?
@@ -144,28 +154,138 @@ module Metanorma
 
         def citation_locality_href(target, locality)
           document = @citation_documents[target.to_s]
-          return nil if document.nil? || locality.to_s.strip.empty?
+          return nil if document.nil?
 
-          signature = normalize_signature(locality)
-          return nil if signature.empty?
-
-          candidates = @document_heading_targets[document] || []
-          best = candidates.select do |title_signature, _|
-            title_signature.length >= 4 && signature.include?(title_signature)
-          end.max_by { |title_signature, _| title_signature.length }
-          best && best[1]
+          type, text = parse_locality(locality)
+          heading_href_for(@document_heading_targets[document] || [],
+                           type, text)
         end
 
         private
 
-        def register_heading(document, title, href)
+        def parse_locality(locality)
+          text = locality.to_s.strip
+          match = text.match(/\A([A-Za-z]+):(.*)\z/m)
+          unless match && LOCALITY_TYPES.include?(match[1].downcase)
+            return [nil, text]
+          end
+
+          [match[1].downcase, match[2].strip]
+        end
+
+        def heading_href_for(candidates, type, text)
+          exact_number_href(candidates, type, text) ||
+            title_heading_href(candidates, text)
+        end
+
+        def title_heading_href(candidates, text)
+          signature = normalize_signature(text)
+          return nil if signature.empty?
+
+          exact = candidates.find do |key, _href, kind|
+            kind == :title && key == signature
+          end
+          exact ? exact[1] : partial_heading_href(candidates, signature)
+        end
+
+        def exact_number_href(candidates, type, text)
+          token = number_token_for(text, type)
+          return nil if token.nil?
+
+          found = candidates.find do |key, _href, kind|
+            kind == :number && key == token
+          end
+          found && found[1]
+        end
+
+        def number_token_for(text, type)
+          return nil if type && !NUMBER_LOCALITY_TYPES.include?(type)
+
+          token = number_token(text)
+          return nil if token.nil?
+          return token if token.match?(/[A-Za-z.]/)
+          return token if type
+
+          nil
+        end
+
+        def number_token(text)
+          value = text.to_s.strip
+          value = value.sub(
+            /\A(?:annex|appendix|clause|section|table|figure)\s+/i, ""
+          )
+          match = value.match(
+            /\A(\d+(?:\.\d+)*|[A-Za-z](?:\.\d+)*)(?![A-Za-z0-9])/,
+          )
+          match && match[1].downcase
+        end
+
+        def normalize_number_signature(text)
+          number_token(text) || normalize_signature(text)
+        end
+
+        def partial_heading_href(candidates, signature)
+          matches = candidates.select do |key, _href, kind|
+            kind == :title && partial_heading_key?(key, signature)
+          end
+          best = matches.max_by { |key, _href, _kind| key.length }
+          best && best[1]
+        end
+
+        def partial_heading_key?(key, signature)
+          key.length >= 4 && signature.include?(key)
+        end
+
+        def register_heading(document, title, href, number: nil)
           return if document.nil?
 
-          signature = normalize_signature(title)
+          entries = @document_heading_targets[document] ||= []
+          register_heading_key(entries, title, href, :title)
+          register_heading_key(entries, number, href, :number)
+          register_annex_heading_key(entries, number, href)
+        end
+
+        def register_heading_key(entries, text, href, kind)
+          signature = if kind == :number
+                        normalize_number_signature(text)
+                      else
+                        normalize_signature(text)
+                      end
           return if signature.empty?
 
-          (@document_heading_targets[document] ||= []) <<
-            [signature, href]
+          return if entries.any? do |key, target, entry_kind|
+            key == signature && target == href && entry_kind == kind
+          end
+
+          entries << [signature, href, kind]
+        end
+
+        def register_annex_heading_key(entries, number, href)
+          text = number.to_s.strip
+          return unless text.match?(/\A[A-Za-z]\z/)
+
+          register_heading_key(entries, "Annex #{text}", href, :number)
+        end
+
+        def heading_number(node)
+          return nil unless node.is_a?(Lutaml::Model::Serializable)
+          return nil unless node.class.attributes.keys.intersect?(
+            HEADING_NUMBER_ATTRIBUTES,
+          )
+
+          explicit_heading_number(node) ||
+            Metanorma::Document::Sts::Transformer::RenderedTextExtractor
+              .autonum_of(node)
+        rescue StandardError
+          nil
+        end
+
+        def explicit_heading_number(node)
+          %i[autonum number].each do |attribute|
+            value = ModelWalker.attribute(node, attribute).to_s.strip
+            return value unless value.empty?
+          end
+          nil
         end
 
         def node_title_text(node)

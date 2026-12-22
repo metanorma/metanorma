@@ -102,6 +102,8 @@ module IsoDoc
         ISODOC_1: { category: "Crossreferences",
                     error: "Anchor %s pointed to by %s " \
                            "is not defined in the document", severity: 1 },
+        ISODOC_2: { category: "Maths",
+                    error: "Number formatting failed: %s", severity: 1 },
       }
       # rubocop:enable Naming/VariableNumber
     end
@@ -242,7 +244,8 @@ module IsoDoc
     def omit_docid_prefix(prefix)
       prefix.nil? || prefix.empty? and return true
       %w(ISO IEC IEV ITU W3C BIPM NIST BSI CEN EASC csd metanorma
-         repository metanorma-ordinal author-date title).include? prefix
+         repository metanorma-ordinal author-date title
+         biblio-tag-display).include? prefix
     end
 
     def connectives_spans(text)

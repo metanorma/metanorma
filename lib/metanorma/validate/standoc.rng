@@ -1173,6 +1173,12 @@ titlecase, or lowercase</a:documentation>
           <data type="boolean"/>
         </attribute>
       </optional>
+      <optional>
+        <attribute name="suppress_status_note">
+          <a:documentation>Suppress the status footnote of the bibliographic item</a:documentation>
+          <data type="boolean"/>
+        </attribute>
+      </optional>
       <ref name="LocalizedStringAttributes">
         <a:documentation>Specify language of bibitem, can be used to render it with language-specific bibliographic style</a:documentation>
       </ref>

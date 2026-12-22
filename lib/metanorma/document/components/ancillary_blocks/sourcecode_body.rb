@@ -6,49 +6,197 @@ module Metanorma
   module Document
     module Components
       module AncillaryBlocks
+        # The <body> of a <sourcecode>: the listing's text runs, mixed with
+        # the inline elements a listing can hold — callouts, footnotes,
+        # semx/xref/fmt-xref cross-references (hyperlinked schemas),
+        # bookmarks, highlight spans. Read it with `each_mixed_content`.
         class SourcecodeBody < Lutaml::Model::Serializable
-          attribute :content, :string
+          include Metanorma::Document::Components::Inline::Vocabulary
 
           xml do
             # Type-only (embedded) model: SourcecodeBlock carries the
             # <body> tag through its own `map_element "body"` mapping.
-            # A root-level element declaration must NOT be added back:
-            # with an element declared, lutaml-model drops the raw
-            # map_all_content capture at the root (content comes out nil
-            # on every 0.8.x in the supported range), while the embedded
-            # path — the only one this class takes — round-trips it.
-            map_all_content to: :content
+            mixed_content
+            map_content to: :text
+            Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping
+              .apply_inline_mappings(self)
           end
 
-          # The source text with XML entities DECODED (`&lt;` → `<`).
-          #
-          # `content` is markup-encoded by design: map_all_content keeps
-          # the raw inner markup so to_xml can re-emit it verbatim
-          # (roundtrip fidelity). Consumers that display the code as
-          # text need the decoded form — without it they double-escape
-          # (`&amp;lt;`) or hand-roll fragile gsub chains. Comments in
-          # the listing stay literal ("<!-- ... -->").
-          #
-          # Callout markers (`<callout target="...">1</callout>`) are
-          # elements inside the listing; they are shown as the literal
-          # `<1>` marker, as the legacy isodoc output does (not inside comments).
-          #
-          # Any other element left in the raw markup (isodoc wraps
-          # highlighted text in <span class="highlight">) is presentation,
-          # not listing text: its tags are dropped and its text kept. Real
-          # angle brackets in the listing are entities at this point, so
-          # they are not mistaken for tags.
-          def decoded_content
-            raw = Array(content).join.gsub(CALLOUT_OR_COMMENT_OR_TAG) do
-              $1 || ($2 && "&lt;#{$2}&gt;")
+          # A comment node of the listing, as each_body_node yields it.
+          Comment = Struct.new(:text)
+
+          # lutaml-model (0.12.14) keeps a CDATA section of the body in
+          # element_order but leaves its text out of the `text` runs. On
+          # to_xml the runs are matched to element_order's text and CDATA
+          # entries by position, so the CDATA text was written as "" (or
+          # shifted). This puts the CDATA text into the runs, in order,
+          # the first time they are read, so the listing text survives;
+          # to_xml writes it as escaped text, not as a CDATA section.
+          module CdataRuns
+            def text
+              runs = super
+              return runs if @cdata_runs_merged || element_order.nil?
+
+              @cdata_runs_merged = true
+              return runs unless element_order.any?(&:cdata?)
+
+              self.text = element_order
+                .select { |el| el.text? || el.cdata? }
+                .map { |el| el.text_content.to_s }
             end
-            CGI.unescapeHTML(raw)
+          end
+          prepend CdataRuns
+
+          # The listing text, XML-escaped, under the name the raw capture
+          # had: released callers unescape `body.content`.
+          def content
+            CGI.escapeHTML(decoded_content)
           end
 
-          # A comment is matched first so callout-looking text inside it
-          # stays literal.
-          CALLOUT_OR_COMMENT_OR_TAG =
-            %r{(<!--.*?-->)|<callout\b[^>]*>(.*?)</callout>|</?[A-Za-z][^>]*>}m
+          # The listing as plain text, built from the text runs. Callouts
+          # show as their literal `<1>` marker, as the legacy isodoc output
+          # does. Any other element (semx, xref, a highlight span) is
+          # presentation: its text is kept. XML comments in the listing stay
+          # literal ("<!-- ... -->"). A footnote's text stays where it was
+          # written, so a consumer that only reads this text loses nothing;
+          # one that writes footnotes itself passes footnotes: false.
+          def decoded_content(footnotes: true)
+            return Array(text).join unless element_order
+
+            parts = []
+            each_body_node do |node|
+              parts << if node.is_a?(Comment)
+                         "<!--#{node.text}-->"
+                       else
+                         self.class.listing_part(node, footnotes: footnotes)
+                       end
+            end
+            parts.join
+          end
+
+          # Every footnote in the listing, in the order written: those
+          # directly in the body and those nested in a presentation
+          # element (a semx, span or xref).
+          def footnotes
+            found = []
+            each_body_node { |node| self.class.collect_footnotes(node, found) }
+            found
+          end
+
+          # [parent element, child element] names for every element of the
+          # listing, at any depth, that no model reads: its text is not in
+          # the listing, so renderers warn about it.
+          def unread_elements
+            self.class.collect_unread(self, "body", [])
+          end
+
+          def self.collect_unread(node, name, found)
+            return found unless node.is_a?(Lutaml::Model::Serializable)
+
+            mapped = node.class.mappings_for(:xml).mapping_elements_hash
+              .values.flatten.map { |rule| rule.name.to_s }
+            Array(node.element_order).each do |el|
+              next unless el.element?
+              next if mapped.include?(el.name.to_s)
+
+              found << [name, el.name.to_s]
+            end
+            node.each_mixed_content do |child|
+              collect_unread(child, child.class.name.to_s.split("::").last, found)
+            end
+            found
+          end
+
+          def self.collect_footnotes(node, found)
+            case node
+            when Metanorma::Document::Components::Inline::FnElement
+              found << node
+            when Lutaml::Model::Serializable
+              node.each_mixed_content { |child| collect_footnotes(child, found) }
+            end
+          end
+
+          # A footnote's blocks as plain text. The footnote model exposes no
+          # element_order, so the text extractor cannot walk it directly.
+          def self.footnote_text(footnote)
+            footnote.blocks.map do |_, block|
+              Metanorma::Document::PlainText::EXTRACTOR.extract_plain_text(block)
+            end.join(" ")
+          end
+
+          def self.listing_text(node, footnotes: true)
+            parts = []
+            node.each_mixed_content do |child|
+              parts << listing_part(child, footnotes: footnotes)
+            end
+            parts.join
+          end
+
+          def self.listing_part(child, footnotes: true)
+            case child
+            when String then child
+            when Metanorma::Document::Components::ReferenceElements::Callout
+              "<#{Array(child.text).join}>"
+            when Metanorma::Document::Components::Inline::FnElement
+              footnotes ? footnote_text(child) : ""
+            when Lutaml::Model::Serializable
+              element_text(child, footnotes: footnotes)
+            else child.to_s
+            end
+          end
+
+          # A presentation element's text: its mixed runs (semx, spans),
+          # or, for an element without them (xref, concept), the plain
+          # text the model-walking extractor gives.
+          def self.element_text(child, footnotes: true)
+            text = listing_text(child, footnotes: footnotes)
+            return text unless text.empty?
+
+            Metanorma::Document::PlainText::EXTRACTOR
+              .extract_plain_text(child, strip: false).to_s
+          end
+
+          # The one exception to the CLAUDE.md rule "use each_mixed_content
+          # for mixed content": each_mixed_content in lutaml-model
+          # (lib/lutaml/xml/serialization/instance_methods.rb:167-175 in
+          # 0.8.175) yields only text and element nodes, so it drops the
+          # listing's XML comments, although element_order keeps them and
+          # to_xml writes them back. This walk reads element_order once, in
+          # order, and yields text, the mapped elements (taken from the
+          # typed collections as each_mixed_content does) and comments, so
+          # nothing between the elements is lost. It goes away, in favour of
+          # each_mixed_content, once lutaml-model yields comment nodes
+          # (upstream issue: "each_mixed_content should yield comment nodes
+          # (they are already in element_order and to_xml writes them back)").
+          # The HTML code renderer walks the body with it too, so comments
+          # stay in the rendered listing.
+          def each_body_node
+            return enum_for(:each_body_node) unless block_given?
+
+            return unless element_order
+
+            attr_for = body_element_attributes
+            taken = ::Hash.new(0)
+            element_order.each do |el|
+              if el.text? || el.cdata?
+                text = el.text_content
+                yield text unless text.nil? || text.empty?
+              elsif el.comment?
+                yield Comment.new(el.text_content.to_s)
+              elsif el.element? && (name = attr_for[el.name.to_s])
+                item = Array(public_send(name))[taken[name]]
+                taken[name] += 1
+                yield item unless item.nil?
+              end
+            end
+          end
+
+          private
+
+          def body_element_attributes
+            self.class.mappings_for(:xml).mapping_elements_hash
+              .values.flatten.to_h { |rule| [rule.name.to_s, rule.to] }
+          end
         end
       end
     end

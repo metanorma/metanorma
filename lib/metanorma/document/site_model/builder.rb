@@ -44,6 +44,7 @@ module Metanorma
           @content_fallback = options[:content_fallback] == true
           @skip_aggregate_content = options[:skip_aggregate_content] == true
           @link_routes = normalize_link_routes(options[:link_routes])
+          @validate_start_route = options[:validate_start_route] != false
         end
 
         # Computes the route path for every entry of a view/layout pair
@@ -96,6 +97,7 @@ module Metanorma
           meta = build_metadata(base_path, policy, entries)
           assign_route_urls(meta)
           attach_contents(meta)
+          attach_headings
           redirects = build_redirects(base_path, policy)
           apply_route_aliases(redirects)
           report_orphans(entries)
@@ -526,6 +528,12 @@ module Metanorma
 
         # -- payload content rendering -----------------------------------
 
+        def attach_headings
+          @view_entries.group_by(&:route).each_value do |entries|
+            HeadingExtractor.new(entries).apply
+          end
+        end
+
         def attach_contents(meta)
           has_payload = @view_entries.any? do |entry|
             entry.payload && entry.payload.ref.to_s != ""
@@ -872,8 +880,19 @@ module Metanorma
             next nil unless locality.respond_to?(:reference_from)
 
             text = locality.reference_from.to_s.strip
-            text.empty? ? nil : text
+            next nil if text.empty?
+
+            locality_reference(locality, text)
           end
+        end
+
+        def locality_reference(locality, text)
+          if locality.is_a?(Lutaml::Model::Serializable) &&
+              locality.class.attributes.key?(:type)
+            type = locality.type.to_s.strip
+            return "#{type}:#{text}" unless type.empty?
+          end
+          text
         end
 
         def report_missing_content_links(entry, resolver)
@@ -1189,6 +1208,7 @@ module Metanorma
           end
           return found if found
           return default_start_route(base_path, root) if root_index_start?(raw)
+          return default_start_route(base_path, root) unless @validate_start_route
 
           start_route_diagnostic(raw, configured, candidates)
           default_start_route(base_path, root)
@@ -1233,7 +1253,7 @@ module Metanorma
           style = effective_style(policy)
           if raw.start_with?("/")
             candidates = [raw]
-            unless base_path.empty?
+            unless base_path.empty? || route_within_base_path?(raw, base_path)
               candidates << join_route(base_path, raw.sub(%r{\A/+}, ""),
                                        trailing_slash: policy.trailing_slash)
             end
@@ -1250,6 +1270,14 @@ module Metanorma
                          trailing_slash: policy.trailing_slash),
             ]
           end.uniq
+        end
+
+        def route_within_base_path?(raw, base_path)
+          normalized = base_path.to_s.sub(%r{/+\z}, "")
+          return false if normalized.empty?
+          return true if raw == normalized
+
+          raw.start_with?("#{normalized}/")
         end
 
         def absolute_url(base_url, path, base_path: nil)

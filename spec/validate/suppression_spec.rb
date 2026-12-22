@@ -555,7 +555,7 @@ RSpec.describe "validation suppression wiring" do
 
       image::spec/examples/rice_images/rice_image1.png[]
     INPUT
-    FileUtils.rm_f("test.err.html")
+    FileUtils.rm_f("test.diagnostics.json")
     convert(input)
 
     expect(log.suppression).to be_nil
@@ -580,19 +580,19 @@ RSpec.describe "validation suppression wiring" do
     end
   end
 
-  it "the err.html omits validation-off'd entries" do
-    FileUtils.rm_f("test.err.html")
+  it "the diagnostics report omits validation-off'd entries" do
+    FileUtils.rm_f("test.diagnostics.json")
     input = <<~INPUT
       #{SUPPR_HDR}:validation-off: STANDOC_48
 
       image::spec/examples/rice_images/rice_image1.png[]
     INPUT
     Asciidoctor.convert(input, OPTIONS[0])
-    expect(File).to exist("test.err.html")
-    expect(File.read("test.err.html"))
+    expect(File).to exist("test.diagnostics.json")
+    expect(diagnostics_text)
       .not_to include("Figure should have title")
   ensure
-    FileUtils.rm_f("test.err.html")
+    FileUtils.rm_f("test.diagnostics.json")
   end
 
   it "legacy log-filter-* behavior is unchanged" do
@@ -604,12 +604,12 @@ RSpec.describe "validation suppression wiring" do
 
       image::spec/examples/rice_images/rice_image1.png[]
     INPUT
-    FileUtils.rm_f("test.err.html")
+    FileUtils.rm_f("test.diagnostics.json")
     Asciidoctor.convert(input, OPTIONS[0])
-    expect(File).to exist("test.err.html")
-    expect(File.read("test.err.html"))
+    expect(File).to exist("test.diagnostics.json")
+    expect(diagnostics_text)
       .not_to include("Figure should have title")
   ensure
-    FileUtils.rm_f("test.err.html")
+    FileUtils.rm_f("test.diagnostics.json")
   end
 end

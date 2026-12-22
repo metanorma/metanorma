@@ -2,18 +2,48 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { ThemeProfileRef } from '../types'
 
-export type ThemeMode = 'light' | 'dark' | 'system'
-export type ResolvedTheme = 'light' | 'dark'
+export type ThemeMode = string
+export type ResolvedTheme = string
+
+export interface ThemeConfig {
+  modes?: string[]
+  defaultMode?: string
+}
 
 export const THEME_STORAGE_KEY = 'metanorma-site-theme'
+export const DEFAULT_THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 
-const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
+const THEME_LABELS: Record<string, string> = {
+  light: 'Light',
+  sepia: 'Sepia',
+  dark: 'Dark',
+  oled: 'OLED',
+  system: 'System',
+}
+
+export function themeModeLabel(mode: string): string {
+  return THEME_LABELS[mode] ?? mode.charAt(0).toUpperCase() + mode.slice(1)
+}
+
+function normalizeModes(modes: string[] | undefined): ThemeMode[] {
+  const seen = new Set<string>()
+  const result: ThemeMode[] = []
+  for (const raw of modes ?? []) {
+    const value = String(raw ?? '').trim()
+    if (!value || seen.has(value)) continue
+    seen.add(value)
+    result.push(value)
+  }
+  if (result.length === 0) return [...DEFAULT_THEME_MODES]
+  if (!seen.has('system')) result.push('system')
+  return result
+}
 
 function readStoredMode(): ThemeMode | null {
   if (typeof window === 'undefined') return null
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-    if (stored === 'light' || stored === 'dark' || stored === 'system') return stored
+    if (stored && stored.trim()) return stored.trim()
   } catch {
     // Storage can be unavailable in private or embedded contexts.
   }
@@ -36,12 +66,20 @@ function applyThemeAttribute(mode: ThemeMode, resolved: ResolvedTheme, profileNa
   const root = document.documentElement
   root.setAttribute('data-theme', resolved)
   root.setAttribute('data-theme-mode', mode)
-  root.style.colorScheme = resolved
+  root.style.colorScheme = darkResolved(resolved) ? 'dark' : 'light'
   if (profileName) root.setAttribute('data-theme-profile', profileName)
 }
 
+function darkResolved(resolved: ThemeMode): boolean {
+  return resolved === 'dark' || resolved === 'oled' || resolved === 'night'
+}
+
 export const useThemeStore = defineStore('site-theme', () => {
-  const mode = ref<ThemeMode>(readStoredMode() ?? 'system')
+  const storedMode = readStoredMode()
+  const modes = ref<ThemeMode[]>([...DEFAULT_THEME_MODES])
+  const mode = ref<ThemeMode>(
+    storedMode && modes.value.includes(storedMode) ? storedMode : 'system',
+  )
   const systemDark = ref<boolean>(systemPrefersDark())
   const profile = ref<ThemeProfileRef | null>(null)
   let mediaQuery: MediaQueryList | null = null
@@ -56,8 +94,22 @@ export const useThemeStore = defineStore('site-theme', () => {
     applyThemeAttribute(mode.value, resolved.value, profile.value?.name)
   }
 
+  function configure(config: ThemeConfig = {}): void {
+    const nextModes = normalizeModes(config.modes)
+    modes.value = nextModes
+    const stored = readStoredMode()
+    if (stored && nextModes.includes(stored)) {
+      mode.value = stored
+    } else if (config.defaultMode && nextModes.includes(config.defaultMode)) {
+      mode.value = config.defaultMode
+    } else if (!nextModes.includes(mode.value)) {
+      mode.value = nextModes.includes('system') ? 'system' : nextModes[0]
+    }
+    apply()
+  }
+
   function setMode(next: ThemeMode): void {
-    if (!THEME_MODES.includes(next)) return
+    if (!modes.value.includes(next)) return
     mode.value = next
     try {
       if (typeof window !== 'undefined') {
@@ -70,8 +122,8 @@ export const useThemeStore = defineStore('site-theme', () => {
   }
 
   function cycleMode(): void {
-    const index = THEME_MODES.indexOf(mode.value)
-    setMode(THEME_MODES[(index + 1) % THEME_MODES.length])
+    const index = modes.value.indexOf(mode.value)
+    setMode(modes.value[(index + 1) % modes.value.length])
   }
 
   function setProfile(next: ThemeProfileRef | null | undefined): void {
@@ -115,8 +167,10 @@ export const useThemeStore = defineStore('site-theme', () => {
 
   return {
     mode,
+    modes,
     resolved,
     profile,
+    configure,
     setMode,
     cycleMode,
     setProfile,

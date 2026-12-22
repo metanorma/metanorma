@@ -28,10 +28,18 @@ module Metanorma
       # Resolves optional model classes lazily: the standoc and flavor
       # document models are present whenever a flavor document is being
       # labeled.
-      def self.model_class(name)
-        return nil unless Object.const_defined?(name, false)
+      # Class lookup by name, remembered once found: a miss is not cached
+      # (the flavour's classes may load later).
+      MODEL_CLASSES = {}
+      MODEL_CLASSES_LOCK = Mutex.new
 
-        Object.const_get(name, false)
+      def self.model_class(name)
+        MODEL_CLASSES[name] || begin
+          return nil unless Object.const_defined?(name, false)
+
+          klass = Object.const_get(name, false)
+          MODEL_CLASSES_LOCK.synchronize { MODEL_CLASSES[name] = klass }
+        end
       end
 
       # kaleidl 0.1.22 replaced the native-backed hash-profile API
@@ -94,6 +102,12 @@ module Metanorma
       # (isodoc/xref/xref_gen_seq.rb FIGURE_NO_CLASS).
       SOURCECODE_NAME =
         "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock"
+
+      # A semx wrapper carries a rendered copy of a referenced element:
+      # its block children (for example a figure inside a term
+      # definition) restate content already present in the document, so
+      # numbering must not descend into it.
+      SEMX_NAME = "Metanorma::Document::Components::Inline::SemxElement"
 
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
@@ -290,6 +304,10 @@ module Metanorma
       def prepare_profile(profile)
         return prepare_runtime_profile(profile) if RUNTIME_ENGINE
 
+        # kaleidl 0.1.24's loaders return a typed Kaleidl::Profile whose
+        # to_h is the loader Hash the native engine takes; a 0.1.23
+        # loader Hash's to_h is itself.
+        profile = profile.to_h
         scope_jis_lists(profile["instances"])
         contexts = Array(profile["instances"]).select do |instance|
           instance["type"] == "LabelContext"
@@ -849,8 +867,15 @@ module Metanorma
       # document order.
       def section_children(element)
         ordered_members(element).flat_map do |child|
+          next [] if semx_element?(child)
+
           relevant?(child) ? [child] : section_children(child)
         end
+      end
+
+      def semx_element?(element)
+        klass = self.class.model_class(SEMX_NAME)
+        klass && element.is_a?(klass)
       end
 
       # A node's model children in document order. Paragraphs, list

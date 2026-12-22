@@ -86,15 +86,29 @@ module IsoDoc
     def bibitem_notes(bib)
       f = bib.at(ns("./formattedref")) or return
       bibnote_extract(bib, "display").each do |n|
-        f << <<~XML
-          <note type='display'>#{to_xml(semx_fmt_dup(n))}</note>
-        XML
+        f << bibitem_display_note(n)
         transfer_id(n, f.elements.last)
       end
     end
 
+    def bibitem_display_note(note)
+      body = to_xml(semx_fmt_dup(note))
+      extra = note["type"].to_s.split(",").map(&:strip) - ["display"]
+      extra.reject!(&:empty?)
+      return "<note type='display'>#{body}</note>" if extra.empty?
+
+      type = extra.first.gsub("&", "&amp;").gsub("'", "&apos;")
+      "<admonition type='#{type}'>#{body}</admonition>"
+    end
+
+    def authored_display_tag(bib)
+      display = @authored_display_tags&.[](bib["id"])
+      display unless display.nil? || display.empty?
+    end
+
     def bibliography_bibitem_number_skip(bibitem)
       implicit_reference(bibitem) ||
+        authored_display_tag(bibitem) ||
         bibitem.at(ns(".//docidentifier[@type = 'metanorma']")) ||
         bibitem.at(ns(".//docidentifier[@type = 'metanorma-ordinal']")) ||
         bibitem["suppress_identifier"] == "true" ||
@@ -185,7 +199,10 @@ module IsoDoc
     # The footnote (datefn) always lands between the bracketed ordinal and
     # the <tab/>, regardless of whether the docidentifier is present, so
     # placement stays consistent across bibitems.
-    def biblio_ref_entry_code(ordinal, ids, _standard, datefn, _bib)
+    def biblio_ref_entry_code(ordinal, ids, _standard, datefn, bib)
+      if (display = authored_display_tag(bib))
+        return prefix_bracketed_ref("#{esc(display)}#{datefn}")
+      end
       ret = esc(ids[:ordinal]) || esc(ids[:content]) || esc(ids[:metanorma]) ||
         "[#{esc ordinal.to_s}]"
       ret = prefix_bracketed_ref("#{ret}#{datefn}")
@@ -206,11 +223,17 @@ module IsoDoc
       end
     end
 
-    # strip any fns in docidentifier before they are extracted for rendering
+    # Strip any fns in docidentifier before they are extracted for rendering.
+    # `nostatus(...)` on the reference suppresses its status footnote
+    # ("Withdrawn.", "Cancelled and replaced by ...", "Under preparation.").
     def date_note_process(bib)
       ret = ident_fn(bib)
       date_note = bibnote_extract(bib, "Unpublished-Status")
       date_note.empty? and return ret
+      if bib["suppress_status_note"] == "true"
+        date_note.each(&:remove)
+        return ret
+      end
       id = minted_id(date_note.first.content)
       <<~XML
         #{ret}<fn id='#{id}' reference='#{id}'><p>#{date_note.first.content}</p></fn>

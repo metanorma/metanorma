@@ -61,6 +61,12 @@ module Metanorma
             end
 
             def declare_cross_reference_attributes_on(base)
+              base.attribute :callout,
+                             Metanorma::Document::Components::ReferenceElements::Callout,
+                             collection: true
+              base.attribute :fmt_xref,
+                             "Metanorma::Document::Components::Inline::FmtXrefElement",
+                             collection: true
               base.attribute :xref,
                              Metanorma::Document::Components::Inline::XrefElement,
                              collection: true
@@ -72,6 +78,18 @@ module Metanorma
                              collection: true
               base.attribute :span,
                              Metanorma::Document::Components::Inline::SpanElement,
+                             collection: true
+              base.attribute :keyword,
+                             "Metanorma::Document::Components::Inline::KeywordElement",
+                             collection: true
+              base.attribute :ruby,
+                             "Metanorma::Document::Components::TextElements::RubyElement",
+                             collection: true
+              base.attribute :identifier,
+                             "Metanorma::Document::Components::Inline::IdentifierElement",
+                             collection: true
+              base.attribute :fmt_identifier,
+                             "Metanorma::Document::Components::Inline::FmtIdentifierElement",
                              collection: true
             end
 
@@ -184,10 +202,16 @@ module Metanorma
               "smallcap" => :smallcap,
               "br" => :br,
               "tab" => :tab,
+              "callout" => :callout,
+              "fmt-xref" => :fmt_xref,
               "xref" => :xref,
               "eref" => :eref,
               "link" => :link,
               "span" => :span,
+              "keyword" => :keyword,
+              "ruby" => :ruby,
+              "identifier" => :identifier,
+              "fmt-identifier" => :fmt_identifier,
               "stem" => :stem,
               "concept" => :concept,
               "fn" => :fn,

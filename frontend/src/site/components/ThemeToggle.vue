@@ -11,7 +11,7 @@
       @click="toggle"
       @keydown.down.prevent="openMenu(true)"
     >
-      <svg v-if="theme.resolved === 'dark'" class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <svg v-if="isDarkIcon" class="icon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z" />
       </svg>
       <svg v-else class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type ComponentPublicInstance } from 'vue'
-import { useThemeStore, type ThemeMode } from '../stores/themeStore'
+import { themeModeLabel, useThemeStore, type ThemeMode } from '../stores/themeStore'
 
 const theme = useThemeStore()
 const root = ref<HTMLElement | null>(null)
@@ -65,14 +65,16 @@ const menu = ref<HTMLElement | null>(null)
 const open = ref(false)
 const optionRefs = ref<HTMLButtonElement[]>([])
 
-const options: Array<{ value: ThemeMode; label: string }> = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
-]
+const isDarkIcon = computed(
+  () => ['dark', 'oled', 'night'].includes(theme.resolved),
+)
+
+const options = computed<Array<{ value: ThemeMode; label: string }>>(() =>
+  theme.modes.map((value) => ({ value, label: themeModeLabel(value) })),
+)
 
 const currentLabel = computed(
-  () => options.find((option) => option.value === theme.mode)?.label ?? 'System',
+  () => themeModeLabel(theme.mode),
 )
 
 function setOptionRef(el: Element | ComponentPublicInstance | null, index: number): void {
@@ -83,7 +85,7 @@ async function openMenu(focusSelected = false): Promise<void> {
   open.value = true
   await nextTick()
   if (focusSelected) {
-    const selectedIndex = options.findIndex((option) => option.value === theme.mode)
+    const selectedIndex = options.value.findIndex((option) => option.value === theme.mode)
     focusOption(selectedIndex >= 0 ? selectedIndex : 0)
   }
 }

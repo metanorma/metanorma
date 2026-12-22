@@ -116,7 +116,10 @@ module Metanorma
             next unless el.is_a?(Lutaml::Xml::Element)
 
             if el.text?
-              parts << el.text_content.to_s
+              text = el.text_content.to_s
+              unless Renderers::ElementOrderTraversal.layout_whitespace?(node, text)
+                parts << text
+              end
             elsif el.name == "tab"
               parts << " "
             # rubocop:disable Lint/DuplicateBranch

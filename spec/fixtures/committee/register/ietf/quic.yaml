@@ -1,0 +1,47 @@
+---
+id: https://relaton.org/units/ietf/quic
+sdo:
+  ref: https://www.ietf.org
+  name: IETF
+kind:
+  scheme: ietf
+  concept: wg
+  shared: working-group
+  duration: time-bound
+identifiers:
+- scheme: acronym
+  notation: quic
+- scheme: datatracker
+  notation: '2161'
+  canonical: true
+names:
+- language: en
+  text: QUIC
+status:
+- status: active
+  source:
+    feed: ietf-datatracker-group
+    page: https://datatracker.ietf.org/api/v1/group/group/?format=json&limit=1000
+    at: '2026-12-06T04:39:07Z'
+    sha256: 1b3cacf932f2dba07a49a9aca34f9f4e8f946010da8b3b5415f30ee407ed6660
+  certainty: stated
+parents:
+- unit:
+    ref: https://relaton.org/units/ietf/wit
+charter:
+  document:
+    ref: https://datatracker.ietf.org/api/v1/doc/document/charter-ietf-quic/
+    identifier: charter-ietf-quic
+sources:
+- feed: ietf-datatracker-group
+  page: https://datatracker.ietf.org/api/v1/group/group/?format=json&limit=1000
+  at: '2026-12-06T04:39:07Z'
+  sha256: 1b3cacf932f2dba07a49a9aca34f9f4e8f946010da8b3b5415f30ee407ed6660
+- feed: ietf-datatracker-group-state
+  page: https://datatracker.ietf.org/api/v1/name/groupstatename/?format=json&limit=100
+  at: '2026-12-06T04:39:07Z'
+  sha256: 5dc9355f739e6c06c9d3b6c99b314929b58e7e84f48c5261f43374a88e073369
+- feed: ietf-datatracker-group-type
+  page: https://datatracker.ietf.org/api/v1/name/grouptypename/?format=json&limit=100
+  at: '2026-12-06T04:39:07Z'
+  sha256: 4e36f49a31c1658641ad4b6ba19067fa8522d0f74f5be7d07701fd0f5594d252

@@ -1,6 +1,10 @@
 /* === Figures === */
 figure { margin: 1.4em 0; max-width: 100%; text-align: center; }
 figure img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+/* Inline SVG images: the wrapper carries the image's declared dimensions
+   in its style attribute; the SVG scales to the wrapper. */
+.figure-svg { display: inline-block; max-width: 100%; line-height: 0; vertical-align: middle; }
+.figure-svg svg { display: block; width: 100%; height: auto; max-width: 100%; }
 figcaption {
   font-style: italic; font-size: 0.9em;
   margin-top: 0.5em; color: var(--color-text-light);
@@ -38,5 +42,5 @@ figcaption .caption-label { vertical-align: middle; }
   max-width: 600px;
 }
 
-.doc-content figure img { cursor: zoom-in; transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
-.doc-content figure img:hover { transform: scale(1.01); box-shadow: var(--shadow-md); }
+.doc-content figure img, .entry-content figure img { cursor: zoom-in; transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
+.doc-content figure img:hover, .entry-content figure img:hover { transform: scale(1.01); box-shadow: var(--shadow-md); }

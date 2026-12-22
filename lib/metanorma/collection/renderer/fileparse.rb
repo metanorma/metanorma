@@ -290,11 +290,21 @@ presxml)
         end
       end
 
+      # Rewrite an eref's anchor to the id it carries inside the collection:
+      # the prefixed form ("#{docid}_#{anchor}") or the suffixed form
+      # ("#{anchor}_#{docid}") that add_document_suffix gives
+      # documents-inline members. Left unchanged when neither exists.
       def update_anchors1(concat, docid, ncn_docid, anchor)
-        concat[anchor.text] ||= "#{ncn_docid}_#{anchor.text}"
-        if @files.get(docid).dig(:anchors_lookup, concat[anchor.text])
-          anchor.content = concat[anchor.text]
-        end
+        text = anchor.text
+        concat.key?(text) or
+          concat[text] = collection_anchor(docid, ncn_docid, text)
+        concat[text] and anchor.content = concat[text]
+      end
+
+      def collection_anchor(docid, ncn_docid, text)
+        lookup = @files.get(docid)[:anchors_lookup] or return nil
+        ["#{ncn_docid}_#{text}", "#{text}_#{ncn_docid}"]
+          .detect { |a| lookup[a] }
       end
 
       def update_anchors_prep(docid)

@@ -21,6 +21,20 @@ module Metanorma
               keys_of(organization).any? { |key| organization_keys.include?(key) }
             end
 
+            # Whether +subject+ is one this mapping reads: an organization
+            # this mapping covers, or a committee contributor of one (a
+            # contributor of an organization the mapping does not cover is
+            # never read, whatever its role states)
+            #
+            # @param subject [Metanorma::Document::Relaton::Organization,
+            #   Metanorma::Document::Relaton::ContributionInfo, nil]
+            # @return [Boolean]
+            def reads?(subject)
+              organization?(subject) ||
+                (organization?(val(subject, :organization)) &&
+                  committee?(subject))
+            end
+
             # Whether +contributor+ is a committee contributor: its role
             # states the document function the committee had
             #
@@ -74,6 +88,21 @@ module Metanorma
 
             def type_of(subdivision)
               val(subdivision, :type)
+            end
+
+            def subtype_of(subdivision)
+              val(subdivision, :subtype)
+            end
+
+            # The first identifier a subdivision states, as the document
+            # writes it
+            def identifier_of(subdivision)
+              vals(subdivision, :identifier).filter_map(&:value).first
+            end
+
+            # The abbreviation the organization of +contributor+ states
+            def abbreviation_of(contributor)
+              val(val(contributor, :organization), :abbreviation)
             end
 
             # The unit reference the subdivision carries: the scheme, the
