@@ -108,6 +108,29 @@ RSpec.describe Metanorma::Core::FlavorLoader do
         expect(compile.instance_variable_get(:@log).diagnostics.map(&:stage))
           .to eq ["parse"]
       end
+
+      # Compiles a document whose flavor gem fails to load; returns the
+      # diagnostics.json report the aborted run leaves behind.
+      def report_after_compile_abort
+        Dir.mktmpdir do |dir|
+          src = File.join(dir, "doc.adoc")
+          File.write(src, "= Title\n:mn-output-extensions: xml\n\nText.\n")
+          begin
+            Metanorma::Compile.new.compile(src, type: "missing")
+          rescue SystemExit
+            nil
+          end
+          Metanorma::Diagnostic::Report
+            .from_json(File.read(File.join(dir, "doc.diagnostics.json")))
+        end
+      end
+
+      it "writes the Diagnostic and its backtrace to diagnostics.json " \
+         "when Compile#compile aborts on the load" do
+        expect(report_after_compile_abort.diagnostics.last).to have_attributes(
+          parse_failure.merge(context: a_string_including(__FILE__)),
+        )
+      end
     end
 
     context "when the gem loads but does not register the backend" do

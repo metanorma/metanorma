@@ -176,8 +176,11 @@ module Metanorma
     def process_options!(filename, options)
       require_libraries(options)
       options = extract_options(filename, options)
-      validate_options!(options)
+      # Named before validation loads the flavor: a flavor gem that fails
+      # to load aborts there, and clean_exit (ensure) then writes its
+      # :parse Diagnostic, backtrace included, to diagnostics.json.
       @diagnostics_basename = diagnostics_basename(filename, options)
+      validate_options!(options)
       options[:log] = @log
     end
 
