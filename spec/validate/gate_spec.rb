@@ -89,6 +89,14 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
         expect(log.gate_failures).to be_empty
       end
 
+      it "leaves out a message that answers to a reclassified rule" do
+        log.add_msg(RESTATED: { category: "A", error: "restated",
+                                severity: 1, answers_to: %w(SERIOUS) })
+        log.suppression = reclassify_serious
+        log.add("RESTATED", nil, stage: :presentation)
+        expect(log.gate_failures).to be_empty
+      end
+
       it "includes an emitted diagnostic with error policy" do
         log.emit(Metanorma::Diagnostic.new(rule_id: "rng:x", severity: 1,
                                            policy: "error", message: "bad",
@@ -161,13 +169,13 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
       clean_run_outputs
     end
 
-    def compile_doc(header_extra = "")
+    def compile_doc(header_extra = "", extension_keys = [:xml])
       input = File.join(dir, "gate.adoc")
       File.write(input, "= X\nA\n:docnumber: 1\n:no-isobib:\n" \
                         "#{header_extra}#{GateSpecHelpers::BROKEN_XREF}")
       exit_status do
         described_class.new.compile(input, type: :generic,
-                                           extension_keys: [:xml],
+                                           extension_keys: extension_keys,
                                            no_install_fonts: true)
       end
     end
@@ -226,6 +234,24 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
 
       it "writes the report listing the xref as a warning" do
         expect(diagnostics).to include(xref_diagnostic("warning"))
+      end
+    end
+
+    # The presentation stage restates the broken xref as ISODOC_1; it
+    # follows the STANDOC_38 reclassification instead of gating again.
+    context "with the xref rule reclassified and presentation XML output" do
+      let!(:status) do
+        compile_doc(GateSpecHelpers::XREF_WARNING, %i(xml presentation))
+      end
+
+      it "exits 0" do
+        expect(status).to be_nil
+      end
+
+      it "reports the presentation-stage xref as a warning" do
+        expect(diagnostics)
+          .to include(a_hash_including("rule_id" => "ISODOC_1",
+                                       "policy" => "warning"))
       end
     end
   end

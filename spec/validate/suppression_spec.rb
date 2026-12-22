@@ -488,9 +488,11 @@ RSpec.describe "validation suppression wiring" do
     end
   end
 
+  # STANDOC_75 (xref cleanup) reports the same broken xref; it is
+  # reclassified too, or the build gate stops on it (metanorma#1822)
   it ":validation-warning: reclassifies the code in the active log" do
     input = <<~INPUT
-      #{SUPPR_HDR}:validation-warning: STANDOC_38
+      #{SUPPR_HDR}:validation-warning: STANDOC_38, STANDOC_75
 
       [[X]]
       == Clause 1

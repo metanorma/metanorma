@@ -249,10 +249,20 @@ module Metanorma
 
       # internal, but left public: this class has no private surface and
       # flavors re-open it
+      #
+      # A message whose definition lists answers_to (ids of the rule it
+      # restates in a later stage, e.g. ISODOC_1 restating STANDOC_38)
+      # takes the first action given for its own id, then for those ids.
       def suppression_action(msg, m, id, loc)
-        @suppression&.action_for(id: id.to_s, message: msg[:error],
-                                 category: m[:category],
-                                 severity: msg[:severity], location: loc)
+        @suppression or return nil
+        [id.to_s, *Array(m[:answers_to]).map(&:to_s)].each do |rule|
+          action = @suppression.action_for(
+            id: rule, message: msg[:error], category: m[:category],
+            severity: msg[:severity], location: loc
+          )
+          action.is_a?(::Hash) and return action
+        end
+        nil
       end
 
       def record_suppressed(msg, action)
