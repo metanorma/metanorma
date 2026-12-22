@@ -241,28 +241,6 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       .not_to include("does not match IEV 103-01-02")
   end
 
-  it "Abort if non-existent IEV document cited" do
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :no-pdf:
-
-      [bibliography]
-      == Normative References
-      * [[[iev,IEV]]], _iev_
-
-      == Terms and definitions
-      === Automation
-
-      [.source]
-      <<iev,clause="03-01-02">>
-    INPUT
-    result = convert_and_expect_abort(input)
-    expect(result[:errors])
-      .to include("The IEV document 60050-03 that has been cited does not exist")
-  end
-
   it "warns and aborts if id used twice in bibliography for distinct docids" do
     input = <<~INPUT
       = Document title

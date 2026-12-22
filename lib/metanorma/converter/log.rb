@@ -255,9 +255,6 @@ module Metanorma
         RELATON_4: { category: "Relaton",
                      error: "(Error from Relaton) %s",
                      severity: 3 },
-        RELATON_5: { category: "Relaton",
-                     error: "(Error from Relaton IEV) %s",
-                     severity: 0 },
 
       }.freeze
       # rubocop:enable Naming/VariableNumber
