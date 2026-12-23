@@ -428,7 +428,7 @@ module DocxContentCheck
       parts = read_parts(path)
       @styles = parse_styles(parts["word/styles.xml"])
       @blocks = []
-      @unnamed_figures = []
+      @events = []
       @caption_groups = []
       read_body(parts, path)
       @footnotes = read_notes(parts)
@@ -443,6 +443,7 @@ module DocxContentCheck
 
       @counts = sub_counts(body).to_h { |key, n| [META_TYPES.fetch(key), n] }
       walk(body)
+      name_figures
       DocxContentCheck.unkey_repeated_formulas(@blocks)
     end
 
@@ -540,20 +541,91 @@ module DocxContentCheck
       structural_kind(para) || text_kind(para, style)
     end
 
-    # A caption names the first figure since the last caption, heading or
+    def name_figure(caption)
+      @events << [:caption, text(caption)]
+    end
+
+    # Gives each caption to its figure once the whole body is read. A
+    # caption names the first figure since the last caption, heading or
     # table: its key paragraphs may come between, and a subfigure caption
     # follows each subfigure. When several pictures came before it, they are
     # kept as a caption group: an uncaptioned figure before the captioned one
     # cannot be told from a key picture after it here (see
-    # Report#settle_caption_groups). A caption with no such figure comes
-    # before its picture: it names the next block if that is a figure.
-    def name_figure(caption)
-      if @unnamed_figures.empty?
-        @caption_ahead = text(caption)
-      else
-        @unnamed_figures.first.retext(text(caption))
-        @caption_groups << @unnamed_figures if @unnamed_figures.size > 1
-        @unnamed_figures = []
+    # Report#settle_caption_groups).
+    #
+    # When the document puts its captions before their pictures, a caption
+    # right before a figure names that figure. Otherwise a caption with no
+    # figure to name is the caption of a dropped picture: it names the next
+    # figure only if no caption after that figure names it.
+    def name_figures
+      @lead = captions_lead?
+      @unnamed = []
+      @events.each_index { |index| name_at(index) }
+      close_figures
+    end
+
+    def name_at(index)
+      kind, item = @events[index]
+      case kind
+      when :caption then caption_event(item, index)
+      when :figure then figure_event(item, caption_at(index - 1))
+      when :barrier then close_figures
+      end
+    end
+
+    def caption_event(caption, index)
+      return if @lead && figure_at?(index + 1)
+
+      name_group(caption)
+    end
+
+    def figure_event(figure, ahead)
+      return figure.retext(ahead) if @lead && ahead
+
+      @unnamed << [figure, ahead]
+    end
+
+    # The text of the caption at event +index+, or nil.
+    def caption_at(index)
+      kind, text = index.negative? ? nil : @events[index]
+      text if kind == :caption
+    end
+
+    def figure_at?(index)
+      @events[index]&.first == :figure
+    end
+
+    # @unnamed holds [figure, caption right before it] pairs.
+    def name_group(caption)
+      return if @unnamed.empty?
+
+      @unnamed.first.first.retext(caption)
+      @caption_groups << @unnamed.map(&:first) if @unnamed.size > 1
+      @unnamed = []
+    end
+
+    # Figures that no caption after them named take the caption right
+    # before them.
+    def close_figures
+      @unnamed.each { |figure, ahead| figure.retext(ahead) if ahead }
+      @unnamed = []
+    end
+
+    # True when more captions come right before a figure than after one.
+    def captions_lead?
+      leading = @events.each_index.count do |index|
+        caption_at(index) && figure_at?(index + 1)
+      end
+      leading > captions_after_figures
+    end
+
+    # Captions with a figure since the last caption, heading or table.
+    def captions_after_figures
+      seen = false
+      @events.count do |kind, _|
+        after = kind == :caption && seen
+        seen = kind == :figure || (seen && kind == :block)
+        after
       end
     end
 
@@ -583,13 +655,11 @@ module DocxContentCheck
     def add(type, elem, text = nil)
       block = Block.of(type, text, nil, sub_counts(elem))
       @blocks << block
-      caption = @caption_ahead
-      @caption_ahead = nil
-      case type
-      when "figures"
-        caption ? block.retext(caption) : (@unnamed_figures << block)
-      when "headings", "tables" then @unnamed_figures = []
-      end
+      @events << case type
+                 when "figures" then [:figure, block]
+                 when "headings", "tables" then [:barrier]
+                 else [:block]
+                 end
     end
 
     def sub_counts(elem)

@@ -748,6 +748,48 @@ RSpec.describe DocxContentCheck do
       blocks: { fig0: builder::PICTURE } }
   end
 
+  # Build options: fig0 right before fig1, fig0's picture dropped and its
+  # caption kept, captions after their pictures.
+  def picture_dropped_before_fig1
+    { order: builder.inserted(:fig0, before: :fig1),
+      blocks: { fig0: builder.para("Figure 0 — Other", style: "Caption") } }
+  end
+
+  it "reports the figure whose picture is dropped and caption kept" do
+    report = check_edited(builder::FIGURE_BEFORE_FIG1,
+                          **picture_dropped_before_fig1)
+    expect(report["types"]).to include("figures" => lost(1, "fig0"),
+                                       "images" => lost(1, "fig0"))
+  end
+
+  # Three figures fig0, fig1, fig2 in a row.
+  def three_figures
+    builder::FIGURE_BEFORE_FIG1.merge(
+      '<formula id="frm1">' =>
+        '<figure id="fig2"><fmt-name>Figure 2 — Third</fmt-name>' \
+        '<image id="img2" src="z.png"/></figure><formula id="frm1">',
+    )
+  end
+
+  # Build options: the three figures, fig1's picture dropped.
+  def middle_picture_dropped
+    order = builder.inserted(:fig0, before: :fig1)
+    { order: builder.inserted(:fig2, before: :frm1, order: order),
+      blocks: { fig0: captioned_picture("Figure 0 — Other"),
+                fig1: builder.para("Figure 1 — Diagram", style: "Caption"),
+                fig2: captioned_picture("Figure 2 — Third") } }
+  end
+
+  def captioned_picture(caption)
+    builder::PICTURE + builder.para(caption, style: "Caption")
+  end
+
+  it "reports the middle figure whose picture is dropped and caption kept" do
+    report = check_edited(three_figures, **middle_picture_dropped)
+    expect(report["types"]).to include("figures" => lost(1, "fig1"),
+                                       "images" => lost(1, "fig1"))
+  end
+
   it "gives a caption after an uncaptioned figure to the captioned one" do
     report = check_edited(builder::UNCAPTIONED_BEFORE_FIG1,
                           **picture_before_fig1)
