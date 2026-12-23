@@ -4,8 +4,7 @@
 standalone body layout inside a language-tagged `div`. It omits the doctype,
 `html`, `head`, and `body` elements and head resources. Body scripts remain,
 as in isodoc's `strip_head`. Hosts supply CSS and fonts. `generate_body`
-remains available when the host also supplies navigation and layout. The CLI
-also accepts `metanorma-document to-html INPUT --headless`.
+remains available when the host also supplies navigation and layout.
 
 ## Forms and footnotes
 
