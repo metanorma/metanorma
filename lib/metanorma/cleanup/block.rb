@@ -315,7 +315,7 @@ module Metanorma
 
             nxt.children.each { |c| list << c }
             nxt.remove
-            @log.add("STANDOC_67", list, display: false)
+            @log.add("STANDOC_67", nil, display: false)
             merged = true
           end
           break unless merged

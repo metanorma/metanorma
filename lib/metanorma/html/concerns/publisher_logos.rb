@@ -42,13 +42,7 @@ module Metanorma
 
         def publisher_slot_spans(publisher, slot, doc_lang, height, span_class)
           entries = theme.logo_slots_for(slot)
-          if entries.empty?
-            record_render_warning(
-              "logo miss: theme declares no logo_slots entries for slot " \
-              "#{slot.inspect} — publisher #{publisher.inspect} slot skipped",
-            )
-            return []
-          end
+          entries.empty? and return []
 
           spans = entries.filter_map do |entry|
             file = theme.logo_file(publisher: publisher, use: entry.use,

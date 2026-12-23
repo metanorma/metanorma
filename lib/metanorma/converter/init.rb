@@ -434,10 +434,13 @@ module Metanorma
 
       def init_bib_log
         @relaton_log = StringIO.new
+        # Relaton info-level chatter (fetch progress, identifier lookup notes)
+        # is not a document diagnostic; only warn and above are reported.
         relaton_logger = Relaton::Logger::Log
-          .new(@relaton_log, levels: %i(info warn error fatal unknown),
+          .new(@relaton_log, levels: %i(warn error fatal unknown),
                              formatter: Relaton::Logger::FormatterJSON)
         Relaton.logger_pool[:my_logger] = relaton_logger
+        Relaton.logger_pool[:default]&.remove_level(:info)
       end
 
       def biblio_cutoff(node)
