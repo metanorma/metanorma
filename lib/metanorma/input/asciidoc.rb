@@ -42,6 +42,8 @@ module Metanorma
         out_opts = { to_file: false, safe: :safe, backend: type,
                      header_footer: true, log: options[:log],
                      novalid: options[:novalid],
+                     syntax_highlighter_factory:
+                       Metanorma::Core::NullSyntaxHighlighterFactory,
                      attributes: attrs }
         # A string conversion without base_dir anchors Asciidoctor at the
         # process working directory: asset macro targets and the

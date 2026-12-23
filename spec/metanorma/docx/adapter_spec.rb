@@ -179,6 +179,36 @@ module AnnexDocxFixture
   end
 end
 
+# A pseudocode figure whose content is paragraphs, and an index section
+# with its own title.
+module FigureIndexFixture
+  FIXTURE = File.expand_path("fixtures/figure_index.presentation.xml",
+                             __dir__)
+  NS = { "w" => BasicDocxFixture::W }.freeze
+
+  module_function
+
+  BODY_PARAGRAPHS =
+    "//w:body//w:p[not(w:pPr/w:pStyle[starts-with(@w:val, 'TOC')])]"
+
+  # Body paragraph texts, ToC entries left out.
+  def body_lines
+    @body_lines ||= Dir.mktmpdir("figure-index-docx") do |dir|
+      path = File.join(dir, "figure_index.docx")
+      Metanorma::Docx.convert(FIXTURE, path)
+      Nokogiri::XML(Zip::File.open(path) { |z| z.read("word/document.xml") })
+        .xpath(BODY_PARAGRAPHS, NS)
+        .map { |p| p.xpath(".//w:t", NS).map(&:text).join.strip }
+    end
+  end
+
+  # Index of the one body line holding +text+ (nil unless exactly one).
+  def position(text)
+    hits = body_lines.each_index.select { |i| body_lines[i].include?(text) }
+    hits.first if hits.one?
+  end
+end
+
 RSpec.describe Metanorma::Docx::Adapter do
   let(:fixture) { BasicDocxFixture }
 
@@ -288,6 +318,35 @@ RSpec.describe Metanorma::Docx::Adapter do
       report = DocxContentCheck.check(BasicDocxFixture::FIXTURE,
                                       fixture.docx_path)
       expect(report["ok"]).to be(true)
+    end
+  end
+
+  describe "figure paragraphs and the index title" do
+    let(:positions) do
+      lambda do |texts|
+        texts.to_h { |t| [t, FigureIndexFixture.position(t)] }
+      end
+    end
+
+    it "writes a pseudocode figure's paragraphs once, before its caption" do
+      found = positions.call(%w[PSEUDO_LINE_ONE PSEUDO_LINE_TWO] +
+                             ["Figure 1", "AFTER_TEXT"])
+      expect(found.values.all? && found.values == found.values.sort)
+        .to be(true), found.inspect
+    end
+
+    it "keeps repeated identical id-less paragraphs and lists in a figure" do
+      lines = FigureIndexFixture.body_lines
+      caption = lines.index("Figure 2")
+      before = lines[0...caption]
+      expect([before.count("DUP_LINE"), before.count("DUP_ITEM")])
+        .to eq([3, 2]), lines.inspect
+    end
+
+    it "writes the index title once, before its entries" do
+      found = positions.call(%w[INDEX_TITLE INDEX_ENTRY])
+      expect(found.values.all? && found.values == found.values.sort)
+        .to be(true), found.inspect
     end
   end
 

@@ -136,7 +136,13 @@ module Metanorma
       NS_CACHE_LIMIT = 10_000
 
       def ns(xpath)
-        cache = (@ns_cache ||= {})
+        # The main Ractor keeps the cache in the module ivar; a non-main
+        # Ractor cannot, so it keeps its own in a Thread-local slot.
+        cache = if Ractor.current == Ractor.main
+                  @ns_cache ||= {}
+                else
+                  Thread.current[:metanorma_ns_cache] ||= {}
+                end
         cached = cache[xpath] and return cached.dup
 
         cache.clear if cache.size >= NS_CACHE_LIMIT

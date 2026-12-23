@@ -62,9 +62,20 @@ module IsoDoc
       labels.deep_merge("punct" => punctuation_marks(data))
     end
 
+    # The available i18n pack tags. The main Ractor memoizes in the class
+    # ivar; a non-main Ractor cannot, so it keeps its own memo in a
+    # Thread-local slot.
     def self.pack_tags
-      @pack_tags ||= Dir.glob(File.join(File.dirname(__FILE__),
-                                        "../isodoc-yaml/i18n-*.yaml"))
+      if Ractor.current == Ractor.main
+        @pack_tags ||= pack_tags_data
+      else
+        Thread.current[:isodoc_i18n_pack_tags] ||= pack_tags_data
+      end
+    end
+
+    def self.pack_tags_data
+      Dir.glob(File.join(File.dirname(__FILE__),
+                         "../isodoc-yaml/i18n-*.yaml"))
         .map { |f| File.basename(f, ".yaml").delete_prefix("i18n-") }
         .freeze
     end
