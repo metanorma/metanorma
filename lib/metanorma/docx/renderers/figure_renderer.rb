@@ -20,6 +20,10 @@ module Metanorma
         include Base
         include ModelUtils
 
+        # Figure children rendered as ordinary blocks (see
+        # #render_body_blocks).
+        BODY_BLOCK_ATTRIBUTES = %i[p ol ul].freeze
+
         def initialize(resolver:, context:, inline_renderer:, walker:,
                        image_renderer:)
           super(resolver: resolver, context: context,
@@ -29,9 +33,7 @@ module Metanorma
 
         def render(figure, doc)
           @context.with_figure do
-            render_image(figure, doc)
-            render_literal(figure, doc)
-            render_sourcecode(figure, doc)
+            render_content(figure, doc)
             render_subfigures(figure, doc)
             render_name(figure, doc)
             # The presentation XML puts a figure's key before its notes.
@@ -41,6 +43,15 @@ module Metanorma
         end
 
         private
+
+        # What the figure shows: an image, a literal, a sourcecode, or
+        # paragraphs and lists.
+        def render_content(figure, doc)
+          render_image(figure, doc)
+          render_literal(figure, doc)
+          render_sourcecode(figure, doc)
+          render_body_blocks(figure, doc)
+        end
 
         def render_image(figure, doc)
           return unless figure.class.attributes.key?(:image)
@@ -67,6 +78,31 @@ module Metanorma
           return unless figure.class.attributes.key?(:sourcecode)
 
           Array(figure.sourcecode).each { |code| @walker.dispatch(code, doc) }
+        end
+
+        # Paragraphs and lists that are the figure's content (a
+        # pseudocode figure holds its lines as <p>) go through the block
+        # renderers, in document order, ahead of the caption.
+        def render_body_blocks(figure, doc)
+          blocks = BODY_BLOCK_ATTRIBUTES.flat_map do |attr|
+            figure.class.attributes.key?(attr) ? Array(figure.send(attr)) : []
+          end
+          return if blocks.empty?
+
+          document_order(figure, blocks).each do |block|
+            @walker.dispatch(block, doc)
+          end
+        end
+
+        def document_order(figure, blocks)
+          return blocks unless ordered?(figure)
+
+          pending = blocks.to_h { |b| [b, true] }.compare_by_identity
+          ordered = []
+          each_ordered_element(figure) do |type, obj|
+            ordered << obj if type == :element && pending.delete(obj)
+          end
+          ordered + pending.keys
         end
 
         def with_preserved_whitespace

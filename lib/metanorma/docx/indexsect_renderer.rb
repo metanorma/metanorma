@@ -2,8 +2,9 @@
 
 module Metanorma
   module Docx
-    # Renders the index section (indexsect) — title via IndexHead style
-    # plus mixed-content children routed through the walker.
+    # Renders the index section (indexsect): its title as a top-level
+    # heading (the style a clause's level-1 title takes), then its
+    # mixed-content children routed through the walker.
     class IndexsectRenderer
       def initialize(resolver:, inline_renderer:, walker:)
         @resolver = resolver
@@ -19,15 +20,25 @@ module Metanorma
       private
 
       def render_title(section, doc)
-        return unless section.class.attributes.key?(:title)
-
-        titles = Array(section.title)
-        return if titles.empty?
+        title = section_title(section)
+        return unless title
 
         para = Uniword::Builder::ParagraphBuilder.new
-        para.style = @resolver.paragraph_style(:index)
-        @inline_renderer.render_heading(titles.first, para)
+        para.style = @resolver.heading_style(1)
+        @inline_renderer.render_heading(title, para)
         doc << para
+      end
+
+      # The presentation XML titles the index with fmt-title; the
+      # semantic <title> is the fallback.
+      def section_title(section)
+        %i[fmt_title title].each do |attr|
+          next unless section.class.attributes.key?(attr)
+
+          title = Array(section.public_send(attr)).first
+          return title if title
+        end
+        nil
       end
     end
   end
