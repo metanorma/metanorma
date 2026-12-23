@@ -5,7 +5,7 @@ require "fileutils"
 RSpec.describe Metanorma::Standoc do
   it "does not alter anchors illegal as xsd:ID, xsd:IDREF" do
     input = <<~INPUT
-      #{VALIDATING_BLANK_HDR}
+      #{VALIDATING_BLANK_HDR.sub(":no-isobib:\n", ":no-isobib:\n:validation-warning: STANDOC_38, STANDOC_75\n")}
 
       [[a:b]]
       == A
