@@ -44,6 +44,10 @@ tr:hover td { background: var(--mn-primary-light); }
   position: relative;
   max-height: 70vh;
 }
+.table-scroll-wrapper:focus-visible {
+  outline: 2px solid var(--mn-primary);
+  outline-offset: 2px;
+}
 .table-caption {
   position: sticky;
   top: 0;
