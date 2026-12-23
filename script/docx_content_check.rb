@@ -27,7 +27,9 @@
 #                of a paragraph; a figure without a picture, such as
 #                pseudocode, is its paragraphs)
 #   images       <image> vs <w:drawing> / VML <v:imagedata>
-#   footnotes    <fmt-fn-body> outside tables vs footnotes.xml + endnotes.xml
+#   footnotes    <fmt-fn-body> outside tables and figures vs footnotes.xml +
+#                endnotes.xml (a figure's footnote is in its key: its
+#                paragraphs count as paragraphs)
 #   formulas     <formula> vs paragraphs with display math (<m:oMathPara>)
 #   math         <fmt-stem> vs <m:oMath>
 #
@@ -254,11 +256,27 @@ module DocxContentCheck
     # count as paragraphs; the figure's images and math were counted with
     # the figure. A figure is keyed on its caption.
     def figure(elem)
-      return walk(elem) unless picture?(elem)
+      return walk_subfigures(elem) unless picture?(elem)
 
       counted_block("figures", elem, text: caption(elem),
                                      own_parts: KEY_PARTS)
       walk_paragraphs(elem)
+    end
+
+    # In Word the figure's caption comes after its subfigures and names the
+    # first picture since the last caption (see Docx#name_figures): here it
+    # keys the first uncaptioned subfigure after the last captioned one.
+    def walk_subfigures(elem)
+      start = @blocks.size
+      walk(elem)
+      text = caption(elem)
+      target = uncaptioned_after_last_caption(@blocks[start..])
+      target.retext(text) if text && target
+    end
+
+    def uncaptioned_after_last_caption(blocks)
+      figures = blocks.select { |b| b.type == "figures" }
+      figures[((figures.rindex(&:key) || -1) + 1)..].first
     end
 
     def picture?(figure)
@@ -279,7 +297,13 @@ module DocxContentCheck
       end
     end
 
+    # The presentation stage moves a figure's footnotes into its key: Word
+    # renders them as key paragraphs, not as document footnotes. A figure
+    # with a picture reads them with walk_paragraphs; a figure with
+    # subfigures or without a picture walks to here.
     def footnote(elem)
+      return walk(elem) if elem.ancestors.any? { |a| a.name == "figure" }
+
       @footnotes << Block.of("footnotes", Presentation.visible_text(elem),
                              ident(elem), {})
     end

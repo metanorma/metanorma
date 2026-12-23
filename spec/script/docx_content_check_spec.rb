@@ -458,6 +458,29 @@ module DocxContentCheckBuilder
     PICTURE + PICTURE + para("Figure 1 — Diagram", style: "Caption")
   end
 
+  # The presentation stage moves a figure's footnote into its key.
+  FIGURE_FOOTNOTE_KEY =
+    "<key><dl><dt><p><fmt-fn-label><sup>a</sup></fmt-fn-label></p></dt>" \
+    '<dd><fmt-fn-body id="figfn1"><semx><p id="figfn1-p">Footnote of the ' \
+    "figure.</p></semx></fmt-fn-body></dd></dl></key>"
+
+  # fig1 as two uncaptioned subfigures, with a footnote in its key when
+  # +footnote+.
+  def subfigures(footnote: false)
+    { %r{<image id="img1"[^>]*/>} =>
+      '<figure id="fig1a"><image id="img1" src="x.png"/></figure>' \
+      '<figure id="fig1b"><image id="img2" src="y.png"/></figure>' \
+      "#{FIGURE_FOOTNOTE_KEY if footnote}" }
+  end
+
+  # Build options: the two subfigure pictures, the caption, then the
+  # footnote as a key paragraph when +footnote+.
+  def subfigures_docx(footnote: false)
+    xml = PICTURE + PICTURE + para("Figure 1 — Diagram", style: "Caption")
+    xml += para("a\tFootnote of the figure.") if footnote
+    { blocks: { fig1: xml } }
+  end
+
   # Build options: the paragraph only in word/header1.xml.
   def header_paragraph
     { extra_parts: { "word/header1.xml" =>
@@ -829,6 +852,22 @@ RSpec.describe DocxContentCheck do
     report = check_edited(builder::PSEUDOCODE,
                           **builder.before_p2(:pc, builder.pseudocode))
     types = a_hash_including("figures" => no_loss, "paragraphs" => no_loss)
+    expect(report).to include("ok" => true, "types" => types)
+  end
+
+  it "keys uncaptioned subfigures with the caption of their figure" do
+    report = check_edited(builder.subfigures, **builder.subfigures_docx)
+    figures = a_hash_including("figures" => no_loss, "images" => no_loss)
+    expect(report).to include("ok" => true, "types" => figures,
+                              "order" => moved)
+  end
+
+  it "counts a footnote in the key of a figure with subfigures as a " \
+     "paragraph" do
+    report = check_edited(builder.subfigures(footnote: true),
+                          **builder.subfigures_docx(footnote: true))
+    notes = no_loss.and(include("expected" => 1))
+    types = a_hash_including("footnotes" => notes, "paragraphs" => no_loss)
     expect(report).to include("ok" => true, "types" => types)
   end
 
