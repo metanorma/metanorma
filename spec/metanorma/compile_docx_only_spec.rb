@@ -5,6 +5,7 @@ RSpec.describe Metanorma::Compile do
   let(:outputs) do
     %w(xml presentation.xml docx doc html rxl relaton.xml err)
       .map { |e| "spec/assets/test.#{e}" }
+      .push("spec/assets/test.asciidoc.log.txt")
   end
 
   before { FileUtils.rm_f(outputs) }
@@ -28,6 +29,13 @@ RSpec.describe Metanorma::Compile do
 
       it "writes a DOCX zip" do
         expect(File.binread("spec/assets/test.docx")).to start_with("PK")
+      end
+
+      it "writes the document content into the DOCX body" do
+        body = Zip::File.open("spec/assets/test.docx") do |zip|
+          zip.read("word/document.xml")
+        end
+        expect(body).to include("Scope")
       end
 
       it "writes no legacy .doc" do
