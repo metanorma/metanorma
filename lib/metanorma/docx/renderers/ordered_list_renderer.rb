@@ -30,23 +30,8 @@ module Metanorma
         def render_item(item, doc, style_id, num_id)
           para = Uniword::Builder::ParagraphBuilder.new
           para.style = style_id if style_id
-          append_label(item, para, num_id)
+          append_label(item, para, num_id, list_level)
           render_item_content(item, doc, para)
-        end
-
-        # Semantic XML (no Presentation label): fall back to the template
-        # decimal numbering so the item is still numbered.
-        def append_label(item, para, num_id)
-          label = collect_all_text(item.fmt_name).to_s
-          if label.strip.empty?
-            para.numbering(num_id, list_level) if num_id
-            return
-          end
-
-          para << Uniword::Wordprocessingml::Run.new(text: label)
-          para << Uniword::Wordprocessingml::Run.new(
-            tab: Uniword::Wordprocessingml::Tab.new,
-          )
         end
       end
     end

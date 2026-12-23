@@ -277,6 +277,13 @@ RSpec.describe Metanorma::Docx::Adapter do
       )
     end
 
+    it "leads each bullet item with its presentation label" do
+      items = ["First item", "Nested item one", "Nested item two",
+               "Second item"]
+      expect(items.map { |i| fixture.body_lines.find { |l| l.end_with?(i) } })
+        .to eq(items.map { |i| "—#{i}" })
+    end
+
     it "loses nothing by the content check" do
       report = DocxContentCheck.check(BasicDocxFixture::FIXTURE,
                                       fixture.docx_path)

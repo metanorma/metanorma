@@ -3,14 +3,13 @@
 module Metanorma
   module Docx
     module Renderers
-      # Renders an UnorderedList as a sequence of dash-bullet paragraphs
-      # carrying the Era C `ListContinue1..4` paragraph style by nesting
-      # depth.
-      #
-      # `ListContinue1` itself carries numPr=numId 3 (dash bullets), so
-      # the style alone produces both visual formatting AND numbering.
-      # We still set the numId explicitly to be robust against templates
-      # where `ListContinue1` does not carry its own numPr.
+      # Renders an UnorderedList as `ListContinue1..4` paragraphs (by
+      # nesting depth) whose bullet ("—", "•", ...) is literal text
+      # followed by a tab, as OrderedListRenderer writes its labels. The
+      # bullet comes from the Presentation XML `li/fmt-name`; core ships
+      # no numbering.xml, so a style-borne numPr would draw nothing.
+      # Semantic XML (no label) falls back to the :dash_list numbering,
+      # when a style mapping supplies one.
       class UnorderedListRenderer
         include Base
         include ListAttachments
@@ -30,7 +29,7 @@ module Metanorma
         def render_item(item, doc, num_id, style_id)
           para = Uniword::Builder::ParagraphBuilder.new
           para.style = style_id if style_id
-          para.numbering(num_id, 0) if num_id
+          append_label(item, para, num_id, 0)
           render_item_content(item, doc, para)
         end
       end

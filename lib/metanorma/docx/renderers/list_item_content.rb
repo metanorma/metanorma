@@ -13,6 +13,22 @@ module Metanorma
 
         private
 
+        # The item's label from the Presentation XML `li/fmt-name` ("1)",
+        # "a)", "—" ...) as literal text and a tab. Semantic XML has no
+        # label: fall back to numPr +num_id+ at +level+, if there is one.
+        def append_label(item, para, num_id, level)
+          label = collect_all_text(item.fmt_name).to_s
+          if label.strip.empty?
+            para.numbering(num_id, level) if num_id
+            return
+          end
+
+          para << Uniword::Wordprocessingml::Run.new(text: label)
+          para << Uniword::Wordprocessingml::Run.new(
+            tab: Uniword::Wordprocessingml::Tab.new,
+          )
+        end
+
         def render_item_content(item, doc, para)
           lead = Array(item.paragraphs).first
           if lead && embedded_item_block?(lead)
