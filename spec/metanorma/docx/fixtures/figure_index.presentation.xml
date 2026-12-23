@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+<bibdata type="standard"><title language="en" type="main">Figure and index probe</title></bibdata>
+<sections><clause id="c1" displayorder="1"><fmt-title depth="1">1.<tab/>Body</fmt-title>
+<figure id="pc1" class="pseudocode"><fmt-name>Figure 1</fmt-name><p id="pp1">PSEUDO_LINE_ONE</p><p id="pp2">PSEUDO_LINE_TWO</p></figure><p id="pa">AFTER_TEXT</p>
+<figure id="pc2" class="pseudocode"><fmt-name>Figure 2</fmt-name><p>DUP_LINE</p><p>DUP_LINE</p><p>DUP_LINE</p><ul><li><p>DUP_ITEM</p></li></ul><ul><li><p>DUP_ITEM</p></li></ul></figure>
+</clause></sections>
+<indexsect id="ix" displayorder="2"><fmt-title>INDEX_TITLE</fmt-title><ul><li><p>INDEX_ENTRY</p></li></ul></indexsect>
+</metanorma>

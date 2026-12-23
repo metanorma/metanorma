@@ -8,8 +8,8 @@ Gem::Specification.new do |spec|
   spec.authors       = ["Ribose Inc."]
   spec.email         = ["open.source@ribose.com"]
 
-  spec.summary       = "The consolidated Metanorma toolchain: document model, " \
-                       "standoc processors and renderers"
+  spec.summary       = "The consolidated Metanorma toolchain: document " \
+                       "model, standoc processors and renderers"
   spec.description   = <<~DESCRIPTION
     The consolidated Metanorma gem: the document model (metanorma-document,
     metanorma-mirror, metanorma-mko), the Standoc and IsoDoc processors,
@@ -67,6 +67,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "sts", "~> 0.6.15"
   spec.add_dependency "svg_conform", "~> 0.2.7"
   spec.add_dependency "tsort"
+  spec.add_dependency "uniword", "~> 1.7", ">= 1.7.21"
   spec.add_dependency "uri"
   spec.add_dependency "uuidtools"
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"

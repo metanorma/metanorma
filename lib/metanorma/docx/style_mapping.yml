@@ -1,0 +1,173 @@
+# Basic DOCX styles (metanorma/metanorma#1930).
+#
+# paragraph_styles / character_styles map the semantic keys the renderers
+# ask for to Word styleIds. Every styleId named here exists in the output:
+# a blank Uniword document defines Normal, Heading1-9, Emphasis and
+# Strong; StyleSheet defines the ones under `styles` that are missing.
+#
+# Unlike the ISO template, no heading style numbers itself
+# (auto_numbered_styles is empty), so clause numbers stay in the heading
+# text, and no list numbering definition is shipped (numbering is empty),
+# so list labels are the literal labels of the presentation XML.
+#
+# Style properties: name, type (paragraph | character), based_on,
+# size (points), bold, italic, font, color, align, indent_left and
+# indent_hanging (twips), spacing_before / spacing_after (twips),
+# keep_next, outline_level (0-8).
+
+paragraph_styles:
+  title: Title
+  heading1: Heading1
+  heading2: Heading2
+  heading3: Heading3
+  heading4: Heading4
+  heading5: Heading5
+  heading6: Heading6
+  annex: Heading1
+  annex_heading1: Heading1
+  annex_heading2: Heading2
+  annex_heading3: Heading3
+  annex_heading4: Heading4
+  annex_heading5: Heading5
+  annex_heading6: Heading6
+  foreword: Heading1
+  introduction: Heading1
+  bibliography: Heading1
+  index: Heading1
+  contents_title: TOCHeading
+  body_text: BodyText
+  body_text_indent: BodyTextIndent
+  foreword_text: BodyText
+  biblio_text: BodyText
+  normref: BodyText
+  list_paragraph: BodyText
+  amend_newcontent: BodyText
+  amend_heading: Heading2
+  box_begin: BoxBoundary
+  box_end: BoxBoundary
+  box_title: BoxTitle
+  note: Note
+  note_continued: Note
+  note_indent: NoteIndent
+  note_indent_continued: NoteIndent
+  example: Example
+  example_indent: Example
+  example_indent_continued: Example
+  sourcecode: SourceCode
+  formula: Formula
+  formula_description: BodyText
+  admonition: Admonition
+  admonition_title: AdmonitionTitle
+  figure_title: Caption
+  figure_title_annex: Caption
+  figure_description: BodyText
+  figure_note: Note
+  figure_subtitle: Caption
+  figure_graphic: Figure
+  figure_image: Figure
+  dimension50: Figure
+  dimension75: Figure
+  dimension100: Figure
+  table_title: Caption
+  table_title_annex: Caption
+  table_description: BodyText
+  table_header: TableText
+  table_header_row: TableText
+  table_body: TableText
+  table_footer: TableText
+  table_footnote: TableFootnote
+  footnote_text: FootnoteText
+  toc1: TOC1
+  toc2: TOC2
+  toc3: TOC3
+  toc4: TOC4
+  toc5: TOC5
+  toc6: TOC6
+  toc7: TOC7
+  toc8: TOC8
+  toc9: TOC9
+  term_num: TermNum
+  terms: Term
+  admitted_term: TermAdmitted
+  deprecated_term: TermAdmitted
+  alt_terms: TermAdmitted
+  source: BodyText
+  key_title: KeyTitle
+  key_text: KeyText
+  biblio_entry: Bibliography
+  biblio_description: Bibliography
+  list_continue1: ListContinue1
+  list_continue2: ListContinue2
+  list_continue3: ListContinue3
+  list_continue4: ListContinue4
+  list_number1: ListNumber1
+  list_number2: ListNumber2
+  list_number3: ListNumber3
+  list_number4: ListNumber4
+  quote: Quote
+  quote_attributor: QuoteAttribution
+  definition: BodyText
+
+character_styles:
+  hyperlink: Hyperlink
+  footnote_reference: FootnoteReference
+  inline_code: InlineCode
+  inline_code_bold: InlineCodeBold
+  inline_code_italic: InlineCodeItalic
+
+spacing:
+  definition_after: 240
+
+auto_numbered_styles: []
+
+numbering: {}
+
+styles:
+  Title: { name: Title, size: 20, bold: true, align: center, spacing_after: 240 }
+  TOCHeading: { name: TOC Heading, based_on: Heading1 }
+  BodyText: { name: Body Text, spacing_after: 120 }
+  BodyTextIndent: { name: Body Text Indent, based_on: BodyText, indent_left: 400 }
+  BoxBoundary: { name: Box Boundary, size: 2, spacing_after: 0 }
+  BoxTitle: { name: Box Title, bold: true, align: center, keep_next: true }
+  Note: { name: Note, size: 9, spacing_after: 120 }
+  NoteIndent: { name: Note Indent, based_on: Note, indent_left: 400 }
+  Example: { name: Example, size: 10, spacing_after: 120 }
+  SourceCode: { name: Source Code, font: Courier New, size: 9, spacing_after: 120 }
+  Formula: { name: Formula, align: center, spacing_before: 120, spacing_after: 120 }
+  Admonition: { name: Admonition, spacing_after: 120 }
+  AdmonitionTitle: { name: Admonition Title, bold: true, align: center, keep_next: true }
+  Caption: { name: caption, bold: true, align: center, spacing_before: 120, spacing_after: 240 }
+  Figure: { name: Figure, align: center, keep_next: true, spacing_after: 120 }
+  TableText: { name: Table Text, size: 10, spacing_after: 0 }
+  TableFootnote: { name: Table Footnote, size: 9, spacing_after: 60 }
+  FootnoteText: { name: footnote text, size: 9, spacing_after: 0 }
+  TOC1: { name: toc 1, spacing_after: 60 }
+  TOC2: { name: toc 2, indent_left: 200, spacing_after: 60 }
+  TOC3: { name: toc 3, indent_left: 400, spacing_after: 60 }
+  TOC4: { name: toc 4, indent_left: 600, spacing_after: 60 }
+  TOC5: { name: toc 5, indent_left: 800, spacing_after: 60 }
+  TOC6: { name: toc 6, indent_left: 1000, spacing_after: 60 }
+  TOC7: { name: toc 7, indent_left: 1200, spacing_after: 60 }
+  TOC8: { name: toc 8, indent_left: 1400, spacing_after: 60 }
+  TOC9: { name: toc 9, indent_left: 1600, spacing_after: 60 }
+  TermNum: { name: Term Number, bold: true, keep_next: true, spacing_before: 240, spacing_after: 0 }
+  Term: { name: Term, bold: true, keep_next: true, spacing_after: 0 }
+  TermAdmitted: { name: Term Admitted, keep_next: true, spacing_after: 0 }
+  KeyTitle: { name: Key Title, bold: true, keep_next: true, spacing_after: 60 }
+  KeyText: { name: Key Text, size: 10, indent_left: 800, indent_hanging: 800, spacing_after: 60 }
+  Bibliography: { name: Bibliography, indent_left: 660, indent_hanging: 660, spacing_after: 120 }
+  ListContinue1: { name: List Continue, indent_left: 400, indent_hanging: 400, spacing_after: 60 }
+  ListContinue2: { name: List Continue 2, indent_left: 800, indent_hanging: 400, spacing_after: 60 }
+  ListContinue3: { name: List Continue 3, indent_left: 1200, indent_hanging: 400, spacing_after: 60 }
+  ListContinue4: { name: List Continue 4, indent_left: 1600, indent_hanging: 400, spacing_after: 60 }
+  ListNumber1: { name: List Number, indent_left: 400, indent_hanging: 400, spacing_after: 60 }
+  ListNumber2: { name: List Number 2, indent_left: 800, indent_hanging: 400, spacing_after: 60 }
+  ListNumber3: { name: List Number 3, indent_left: 1200, indent_hanging: 400, spacing_after: 60 }
+  ListNumber4: { name: List Number 4, indent_left: 1600, indent_hanging: 400, spacing_after: 60 }
+  Quote: { name: Quote, italic: true, indent_left: 720, spacing_after: 120 }
+  QuoteAttribution: { name: Quote Attribution, align: right, spacing_after: 120 }
+  Hyperlink: { name: Hyperlink, type: character, based_on: DefaultParagraphFont, color: 0563C1 }
+  FootnoteReference: { name: footnote reference, type: character, based_on: DefaultParagraphFont }
+  InlineCode: { name: Inline Code, type: character, based_on: DefaultParagraphFont, font: Courier New }
+  InlineCodeBold: { name: Inline Code Bold, type: character, based_on: InlineCode, bold: true }
+  InlineCodeItalic: { name: Inline Code Italic, type: character, based_on: InlineCode, italic: true }

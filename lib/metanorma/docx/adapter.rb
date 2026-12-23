@@ -1,0 +1,405 @@
+# frozen_string_literal: true
+
+module Metanorma
+  module Docx
+    # Converts a flavor document model (presentation XML) to a DOCX
+    # package via Uniword.
+    #
+    #   presentation XML -> XmlPreparer -> root_class model -> Adapter
+    #     -> Uniword builders -> .docx
+    #
+    # Dispatch is class-keyed via Renderers::Registry: each content type
+    # maps to one renderer, found by exact class and then by ancestor.
+    # A flavor subclass adds its own model classes by overriding
+    # #register_renderers. A node with no renderer is walked, so its
+    # children still render.
+    #
+    # Layout (one section, A4):
+    #   document title (bibdata)
+    #   table of contents
+    #   preface (abstract, foreword, introduction, preface clauses)
+    #   sections in displayorder, annexes, bibliography, colophon, index
+    #
+    # The output is always a DOCX package, whatever the extension of the
+    # output name (.doc included).
+    class Adapter
+      include ModelUtils
+
+      attr_reader :context, :resolver
+
+      # (model_class, renderer_class) pairs for renderers that share the
+      # standard (resolver, context, inline_renderer, walker) constructor.
+      BLOCK_RENDERERS = [
+        [Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
+         Renderers::AdmonitionRenderer],
+        [Metanorma::Document::Components::MultiParagraph::QuoteBlock,
+         Renderers::QuoteRenderer],
+        [Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
+         Renderers::ExampleRenderer],
+        [Metanorma::Document::Components::Blocks::NoteBlock,
+         Renderers::NoteRenderer],
+        [Metanorma::Document::Components::Paragraphs::ParagraphBlock,
+         Renderers::ParagraphRenderer],
+        [Metanorma::Document::Components::Lists::OrderedList,
+         Renderers::OrderedListRenderer],
+        [Metanorma::Document::Components::Lists::UnorderedList,
+         Renderers::UnorderedListRenderer],
+        [Metanorma::Document::Components::Tables::TableBlock,
+         Renderers::TableRenderer],
+      ].freeze
+
+      SECTION_RENDERERS = [
+        [Metanorma::Standoc::Document::Sections::AnnexSection,
+         Renderers::AnnexRenderer],
+        [Metanorma::Standoc::Document::Sections::TermsSection,
+         Renderers::TermsSectionRenderer],
+        [Metanorma::Standoc::Document::Sections::ClauseSection,
+         Renderers::ClauseRenderer],
+        # Preface clauses (standoc maps preface <clause> to ContentSection).
+        [Metanorma::Standoc::Document::Sections::ContentSection,
+         Renderers::ClauseRenderer],
+        [Metanorma::Standoc::Document::Sections::DefinitionSection,
+         Renderers::DefinitionSectionRenderer],
+        [Metanorma::Standoc::Document::Sections::StandardReferencesSection,
+         Renderers::ReferencesRenderer],
+        [Metanorma::Document::Components::Sections::ReferencesSection,
+         Renderers::ReferencesRenderer],
+        [Metanorma::Standoc::Document::Terms::Term,
+         Renderers::TermRenderer],
+        [Metanorma::Document::Components::BibData::BibliographicItem,
+         Renderers::BibliographyRenderer],
+        [Metanorma::Standoc::Document::Blocks::AmendBlock,
+         Renderers::AmendRenderer],
+      ].freeze
+
+      # (model_class, renderer_class) pairs for renderers with a no-arg
+      # constructor.
+      SPECIAL_RENDERERS = [
+        [Metanorma::Document::Components::EmptyElements::PageBreakElement,
+         Renderers::PageBreakRenderer],
+        [Metanorma::Document::Components::EmptyElements::HorizontalRuleElement,
+         Renderers::HorizontalRuleRenderer],
+        [Metanorma::Document::Components::IdElements::Bookmark,
+         Renderers::NullRenderer],
+      ].freeze
+
+      # Blocks whose renderers emit plain paragraphs without a bookmark
+      # of their own: the block's id/anchor lands on the first paragraph
+      # it produces, so the id stays a valid anchor target.
+      ANCHORED_BLOCKS = [
+        Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
+        Metanorma::Document::Components::MultiParagraph::QuoteBlock,
+        Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
+        Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
+        Metanorma::Document::Components::Blocks::NoteBlock,
+        Metanorma::Document::Components::Lists::OrderedList,
+        Metanorma::Document::Components::Lists::UnorderedList,
+        Metanorma::Document::Components::Lists::DefinitionList,
+      ].freeze
+
+      # A4 portrait with one-inch margins, in twips.
+      PAGE_WIDTH = 11_906
+      PAGE_HEIGHT = 16_838
+      PAGE_MARGINS = { top: 1440, bottom: 1440, left: 1440, right: 1440,
+                       header: 720, footer: 720, gutter: 0 }.freeze
+      TEXT_WIDTH = PAGE_WIDTH - PAGE_MARGINS[:left] - PAGE_MARGINS[:right]
+
+      # @param root_class [Class] the flavor's document root model
+      # @param style_mapping_config [String, nil] a YAML style mapping with
+      #   the keys of style_mapping.yml (default: that file)
+      def initialize(root_class: Metanorma::Standoc::Document::Root,
+                     style_mapping_config: nil)
+        @root_class = root_class
+        @style_mapping = StyleMapping.new(config_path: style_mapping_config)
+        @context = Context.new
+        @resolver = StyleResolver.new(@style_mapping, @context)
+      end
+
+      # Convert presentation XML (a string or a file path) to DOCX.
+      def convert(xml_input, output_path)
+        convert_model(parse_xml(xml_input), output_path)
+      end
+
+      # Convert an already-parsed model to DOCX.
+      def convert_model(model, output_path)
+        doc = create_document
+        reset_state(doc)
+        visit_root(model, doc)
+        CoreProperties.new(model).apply(doc.model)
+        save_document(doc.model, output_path)
+      end
+
+      protected
+
+      # Hook for flavor subclasses: register renderers for the flavor's
+      # own model classes. Runs after the shared registrations, so an
+      # entry here wins for its class.
+      def register_renderers(_registry); end
+
+      private
+
+      def parse_xml(source)
+        parse_model_with_ordering(@root_class, XmlPreparer.new.prepare(source))
+      end
+
+      def create_document
+        doc = Uniword::Builder::DocumentBuilder.new
+        StyleSheet.new(@style_mapping).apply(doc.model)
+        doc
+      end
+
+      def save_document(model, output_path)
+        Uniword::DocumentWriter.new(model).save(output_path, format: :docx)
+      end
+
+      def reset_state(doc)
+        @context = Context.new
+        @context.text_width = TEXT_WIDTH
+        @context.body_width = TEXT_WIDTH
+        @resolver = StyleResolver.new(@style_mapping, @context)
+        @inline_renderer = InlineRenderer.new(@context, @resolver, doc)
+        build_renderers
+        build_registry
+        @inline_renderer.comment_id_lookup = method(:lookup_comment_id)
+      end
+
+      def build_renderers
+        @walker = Renderers::Walker.new(->(node, d) { dispatch(node, d) })
+        build_block_renderers
+        build_zone_renderers
+      end
+
+      # Renderers the registry hands out for blocks.
+      def build_block_renderers
+        @formula_renderer = FormulaRenderer.new(@resolver, @inline_renderer,
+                                                context: @context,
+                                                walker: @walker)
+        @sourcecode_renderer =
+          SourcecodeRenderer.new(@resolver, @inline_renderer)
+        @image_renderer = new_renderer(Renderers::ImageRenderer)
+      end
+
+      # Renderers the root layout calls directly.
+      def build_zone_renderers
+        @toc_builder = TocBuilder.new(@resolver, @inline_renderer, @context)
+        @comment_renderer = CommentRenderer.new(@resolver, @inline_renderer)
+        @preface_renderer = new_renderer(PrefaceRenderer)
+        @indexsect_renderer = IndexsectRenderer.new(
+          resolver: @resolver, inline_renderer: @inline_renderer,
+          walker: @walker
+        )
+        @colophon_renderer = ColophonRenderer.new(walker: @walker)
+      end
+
+      # Every content type the adapter dispatches is registered here;
+      # +#dispatch+ walks the children of anything else.
+      def build_registry
+        @registry = Renderers::Registry.new do |registry|
+          register_shared_renderers(registry)
+          register_renderers(registry)
+        end
+      end
+
+      def register_shared_renderers(registry)
+        (BLOCK_RENDERERS + SECTION_RENDERERS).each do |model, renderer|
+          registry.register(model, new_renderer(renderer))
+        end
+        SPECIAL_RENDERERS.each do |model, renderer|
+          registry.register(model, renderer.new)
+        end
+        register_cached_renderers(registry)
+      end
+
+      def register_cached_renderers(registry)
+        cached_renderers.each do |model, renderer|
+          registry.register(model, renderer)
+        end
+      end
+
+      # (model_class, renderer instance) pairs for renderers built with
+      # extra wiring (the figure takes the image renderer).
+      def cached_renderers
+        components = Metanorma::Document::Components
+        figure = new_renderer(Renderers::FigureRenderer,
+                              image_renderer: @image_renderer.method(:call))
+        [[components::Lists::DefinitionList,
+          new_renderer(Renderers::DefinitionListRenderer)],
+         [components::AncillaryBlocks::FigureBlock, figure],
+         [components::IdElements::Image, @image_renderer],
+         [components::AncillaryBlocks::SourcecodeBlock, @sourcecode_renderer],
+         [components::AncillaryBlocks::FormulaBlock, @formula_renderer]]
+      end
+
+      def new_renderer(klass, **extras)
+        klass.new(resolver: @resolver, context: @context,
+                  inline_renderer: @inline_renderer, walker: @walker,
+                  **extras)
+      end
+
+      def lookup_comment_id(annotation_target_id)
+        @comment_renderer.lookup_comment_id(annotation_target_id)
+      end
+
+      # ── Root-level layout ──────────────────────────────────────────
+
+      def visit_root(model, doc)
+        render_annotations(model, doc)
+        render_title(model, doc)
+        render_toc(model, doc)
+        visit_body(model, doc)
+        render_back_matter(model, doc)
+        apply_page_layout(doc)
+      end
+
+      # Preface, sections, annexes and bibliography, in that order.
+      def visit_body(model, doc)
+        preface = attribute_value(model, :preface)
+        @preface_renderer.render(preface, doc) if preface
+        sections = attribute_value(model, :sections)
+        visit_sections(sections, doc) if sections
+        attribute_collection(model, :annex).each { |a| dispatch(a, doc) }
+        bibliography = attribute_value(model, :bibliography)
+        visit_bibliography(bibliography, doc) if bibliography
+      end
+
+      # Comments are collected before the body so the inline renderer
+      # can anchor them where their targets are drawn.
+      def render_annotations(model, doc)
+        container = attribute_value(model, :annotation_container)
+        @comment_renderer.render(container, doc) if container
+      end
+
+      # The bibdata title heads a document whose body has no title
+      # paragraph of its own (ParagraphRenderer renders that in place).
+      def render_title(model, doc)
+        return if body_title?(attribute_value(model, :sections))
+
+        title = CoreProperties.new(model).title
+        return unless title
+
+        para = Uniword::Builder::ParagraphBuilder.new
+        style = @resolver.paragraph_style(:title)
+        para.style = style if style
+        para << title
+        doc << para
+      end
+
+      def body_title?(sections)
+        attribute_collection(sections, :p).any? do |para|
+          Renderers::ParagraphRenderer.body_title?(para)
+        end
+      end
+
+      def render_toc(model, doc)
+        @toc_builder.render(model, doc)
+        doc.page_break
+      end
+
+      def render_back_matter(model, doc)
+        colophon = attribute_value(model, :colophon)
+        @colophon_renderer.render(colophon, doc) if colophon
+        indexsect = attribute_value(model, :indexsect)
+        @indexsect_renderer.render(indexsect, doc) if indexsect
+      end
+
+      def apply_page_layout(doc)
+        sec = Uniword::Wordprocessingml::SectionProperties.new
+        sec.page_size = Uniword::Wordprocessingml::PageSize.new(
+          width: PAGE_WIDTH, height: PAGE_HEIGHT,
+        )
+        sec.page_margins = Uniword::Wordprocessingml::PageMargins.new(**PAGE_MARGINS)
+        doc.model.body.section_properties = sec
+      end
+
+      # Walk the children of <sections> in +displayorder+ order rather
+      # than raw XML order: the presentation XML places <references> at
+      # the end of <sections> regardless of its displayorder value, so
+      # the walk reorders to keep "Normative references" between
+      # "Scope" and "Terms and definitions".
+      def visit_sections(sections, doc)
+        children = []
+        each_ordered_element(sections) do |type, obj|
+          children << obj unless type == :text
+        end
+        children.sort_by { |child| display_order_of(child) }.each do |child|
+          dispatch(child, doc)
+        end
+      end
+
+      def display_order_of(node)
+        return 999_999 unless node.is_a?(Lutaml::Model::Serializable)
+        return 999_999 unless node.class.attributes.key?(:displayorder)
+
+        node.displayorder || 999_999
+      end
+
+      def visit_bibliography(bib, doc)
+        @context.with_bibliography do
+          attribute_collection(bib, :references).each do |refs|
+            visit_references_section(refs, doc)
+          end
+          attribute_collection(bib, :clause).each { |c| dispatch(c, doc) }
+        end
+      end
+
+      def visit_references_section(refs_sect, doc)
+        render_references_title(refs_sect, doc)
+        is_normative = refs_sect.normative.to_s == "true"
+        @context.with_normative(value: is_normative) do
+          walk_mixed_content(refs_sect, doc)
+          render_section_admonitions(refs_sect, doc)
+        end
+      end
+
+      def render_references_title(refs_sect, doc)
+        title = refs_sect.fmt_title || refs_sect.title
+        return unless title
+
+        para = Uniword::Builder::ParagraphBuilder.new
+        para.style = @resolver.paragraph_style(:bibliography)
+        renderer = @registry.lookup(refs_sect.class)
+        renderer.with_bookmark(refs_sect, para) do
+          @inline_renderer.render_heading(title, para)
+        end
+        doc << para
+      end
+
+      # Admonition children of the references section (an editorial note
+      # after the reference list) render after the walked content: the
+      # section model is unordered, so the walk cannot place them.
+      def render_section_admonitions(refs_sect, doc)
+        attribute_collection(refs_sect, :admonition).each do |admonition|
+          dispatch(admonition, doc)
+        end
+      end
+
+      # ── Block dispatch ─────────────────────────────────────────────
+
+      # Dispatch entry point used by Renderers::Walker.
+      def dispatch(node, doc)
+        renderer = @registry.lookup(node.class)
+        return walk_mixed_content(node, doc) unless renderer
+        return renderer.render(node, doc) unless anchored_block?(node)
+
+        render_anchored(renderer, node, doc)
+      end
+
+      def anchored_block?(node)
+        ANCHORED_BLOCKS.any? { |klass| node.is_a?(klass) }
+      end
+
+      def render_anchored(renderer, node, doc)
+        result = nil
+        first = Renderers::Anchoring.first_paragraph_added(doc) do
+          result = renderer.render(node, doc)
+        end
+        Renderers::Anchoring.anchor(@context, node, first) if first
+        result
+      end
+
+      def walk_mixed_content(node, doc)
+        @walker.walk(node, doc)
+      end
+    end
+  end
+end
