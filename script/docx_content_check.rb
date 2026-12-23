@@ -26,7 +26,8 @@
 #                pictures (a picture with text around it is an inline image
 #                of a paragraph; a figure without a picture, such as
 #                pseudocode, is its paragraphs)
-#   images       <image> vs <w:drawing> / VML <v:imagedata>
+#   images       outermost <image> vs <w:drawing> / VML <v:imagedata> (what
+#                an inline <svg> holds is not counted)
 #   footnotes    <fmt-fn-body> outside tables and figures vs footnotes.xml +
 #                endnotes.xml (a figure's footnote is in its key: its
 #                paragraphs count as paragraphs)
@@ -134,8 +135,13 @@ module DocxContentCheck
               source identifier fn fmt-xref-label fmt-fn-label index bookmark
               annotation-container review-container].freeze
 
+    # A picture is one image: an SVG inlined into an <image> (isodoc's
+    # svg_extract), or an <image> nested in another, is part of it. Its
+    # images and text are not counted, so the walk does not go inside.
+    OPAQUE = %w[image svg].freeze
+
     # Text that is not compared: math is counted on its own.
-    TEXT_SKIP = (SKIP + %w[fmt-stem]).freeze
+    TEXT_SKIP = (SKIP + OPAQUE + %w[fmt-stem]).freeze
 
     # Elements that stand for white space between words.
     BREAKS = %w[tab br].freeze
@@ -217,7 +223,7 @@ module DocxContentCheck
     def tally_and_walk(elem)
       kind = COUNTED[elem.name]
       @counts[META_TYPES[kind]] += 1 if kind
-      walk(elem)
+      walk(elem) unless OPAQUE.include?(elem.name)
     end
 
     # Every count in +elem+ goes to the totals; the block carries those
@@ -291,7 +297,7 @@ module DocxContentCheck
 
     def walk_paragraphs(node)
       node.element_children.each do |el|
-        next if SKIP.include?(el.name) || NESTED_BLOCKS.include?(el.name)
+        next if (SKIP + NESTED_BLOCKS + OPAQUE).include?(el.name)
 
         el.name == "p" ? add_paragraph(el, counted: true) : walk_paragraphs(el)
       end
@@ -412,7 +418,7 @@ module DocxContentCheck
           next if SKIP.include?(el.name) || skip.include?(el.name)
 
           yield el
-          each_visible(el, skip: skip, &block)
+          each_visible(el, skip: skip, &block) unless OPAQUE.include?(el.name)
         end
       end
 

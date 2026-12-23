@@ -458,6 +458,17 @@ module DocxContentCheckBuilder
     PICTURE + PICTURE + para("Figure 1 — Diagram", style: "Caption")
   end
 
+  # fig1's image with the SVG inlined into it, as isodoc's svg_extract
+  # leaves it: the SVG has an image and text of its own. The sample DOCX
+  # already has fig1 as one picture paragraph and its caption.
+  INLINE_SVG_IMAGE = {
+    %r{<image id="img1"[^>]*/>} =>
+      '<image id="i1" mimetype="image/svg+xml">' \
+      '<svg xmlns="http://www.w3.org/2000/svg">' \
+      '<image href="data:image/png;base64,AA=="/><text>Label</text>' \
+      "</svg></image>",
+  }.freeze
+
   # The presentation stage moves a figure's footnote into its key.
   FIGURE_FOOTNOTE_KEY =
     "<key><dl><dt><p><fmt-fn-label><sup>a</sup></fmt-fn-label></p></dt>" \
@@ -868,6 +879,13 @@ RSpec.describe DocxContentCheck do
                           **builder.subfigures_docx(footnote: true))
     notes = no_loss.and(include("expected" => 1))
     types = a_hash_including("footnotes" => notes, "paragraphs" => no_loss)
+    expect(report).to include("ok" => true, "types" => types)
+  end
+
+  it "counts an image with an inline SVG as one image, its text as none" do
+    report = check_edited(builder::INLINE_SVG_IMAGE)
+    types = a_hash_including("figures" => no_loss, "images" => no_loss,
+                             "paragraphs" => a_hash_including("expected" => 8))
     expect(report).to include("ok" => true, "types" => types)
   end
 
