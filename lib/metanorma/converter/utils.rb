@@ -1,9 +1,8 @@
 require "date"
 require "nokogiri"
-require "htmlentities"
+require_relative "../../utils/html_entities"
 require "json"
 require "pathname"
-require "uuidtools"
 require_relative "../../metanorma/core"
 require_relative "date_utils"
 
@@ -57,7 +56,7 @@ module Metanorma
 
       # quoted strings: key="va,lue",
       def quoted_csv_split(text, delim = ",", eql = "=")
-        c = HTMLEntities.new
+        c = Metanorma::HtmlEntities.new
         text = c.decode(text).gsub(/([a-zA-Z_]+)#{eql}(["'])(.*?)\2/) do |_|
           key = Regexp.last_match(1)
           value = Regexp.last_match(3).gsub(" ", "&#x20;")
@@ -71,7 +70,7 @@ module Metanorma
 
       def kv_parse(text, delim = ",", eql = "=")
         text or return {}
-        c = HTMLEntities.new
+        c = Metanorma::HtmlEntities.new
         quoted_csv_split(text, delim).each_with_object({}) do |k, m|
           x = k.split(eql, 2)
           m[x[0]] = c.decode(x[1])

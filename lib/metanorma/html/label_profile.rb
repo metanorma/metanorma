@@ -16,6 +16,7 @@ module Metanorma
     # sample documents. Every other flavor keeps isodoc's numbers.
     module LabelProfile
       BUNDLED_DIR = File.expand_path("../../../data/label_profiles", __dir__)
+      Ractor.make_shareable(BUNDLED_DIR)
 
       # Flavors whose numbers come from kaleidl (the parity table in the
       # numbering pull request). Others fall back to isodoc's numbers.

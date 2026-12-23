@@ -19,6 +19,7 @@ module Metanorma
       end
 
       EXTRACTOR = Extractor.new
+      Ractor.make_shareable(EXTRACTOR)
 
       class << self
         # Whitespace-squashed on the way out: document text carries

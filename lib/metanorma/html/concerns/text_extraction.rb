@@ -26,6 +26,7 @@ module Metanorma
           "fmt-eref" => %i[eref],
           "fmt-origin" => %i[origin],
         }.freeze
+        Ractor.make_shareable(RENDERED_TWIN_SIBLING)
         RENDERED_TWIN_ALWAYS_SKIP = %w[
           fmt-figure fmt-ul fmt-ol fmt-source fmt-date-inline
         ].freeze
@@ -45,6 +46,7 @@ module Metanorma
           asciimath: [[/\bpm\b/, "±"], [/\bmp\b/, "∓"]],
           latexmath: [[/\\pm\b/, "±"], [/\\mp\b/, "∓"]],
         }.freeze
+        Ractor.make_shareable(MATH_OPERATOR_GLYPHS)
 
         # Plain caption text retains spacing between nested inline labels.
         def fmt_name_text(block)

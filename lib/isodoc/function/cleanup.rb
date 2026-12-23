@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 module IsoDoc
   module Function
     module Cleanup
@@ -8,7 +9,7 @@ module IsoDoc
       def passthrough_cleanup(docxml)
         docxml.split(%r{(<passthrough>|</passthrough>)}).each_slice(4)
           .map do |a|
-          a.size > 2 and a[2] = HTMLEntities.new.decode(a[2])
+          a.size > 2 and a[2] = Metanorma::HtmlEntities.new.decode(a[2])
           [a[0], a[2]]
         end.join
       end

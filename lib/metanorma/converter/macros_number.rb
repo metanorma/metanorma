@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 module Metanorma
   module Standoc
     class NumberInlineMacro < Asciidoctor::Extensions::InlineMacroProcessor
@@ -16,7 +17,7 @@ module Metanorma
       def format(attrs, number)
         # a="," => "a=,"
         out = quoted_csv_split(attrs || "", ",").map do |x|
-          m = /^(.+?)=(.+)?$/.match(HTMLEntities.new.decode(x)) or next
+          m = /^(.+?)=(.+)?$/.match(Metanorma::HtmlEntities.new.decode(x)) or next
           "#{m[1]}='#{m[2]}'"
         end
         /^\+/.match?(number.strip) and out << "number_sign='plus'"

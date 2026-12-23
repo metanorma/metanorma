@@ -9,6 +9,7 @@ module Metanorma
       # behavior, theme controls and page actions to rendered entry content.
       module ContentEnhancements
         SCRIPT_PATH = File.expand_path("site_content.js", __dir__)
+        Ractor.make_shareable(SCRIPT_PATH)
 
         module_function
 

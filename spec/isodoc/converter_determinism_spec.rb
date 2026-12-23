@@ -119,7 +119,7 @@ RSpec.describe "Word compilation determinism" do
   #   (lib/isodoc/word_function/footnotes.rb). Deterministic bookmark
   #   minting is a reported follow-up, deliberately not in this change.
   # - image part names `cid:<uuid>.png`, minted by the html2doc gem
-  #   (lib/html2doc/mime.rb) from UUIDTools entropy.
+  #   (lib/html2doc/mime.rb) from Metanorma::Utils.random_uuid entropy.
   def normalize_word_html(part)
     part.gsub(/_Toc\d+/, "_TocN")
       .gsub(%r{cid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png},

@@ -1,6 +1,7 @@
 require_relative "generic/committee"
 require_relative "generic/processor"
 require_relative "generic/version"
+require_relative "context"
 require "forwardable"
 require "yaml"
 
@@ -233,14 +234,20 @@ module Metanorma
     class << self
       extend Forwardable
 
-      attr_accessor :configuration
+      def configuration
+        Metanorma::Context.current.generic_configuration ||=
+          Configuration.new
+      end
+
+      def configuration=(config)
+        Metanorma::Context.current.generic_configuration = config
+      end
 
       Configuration::CONFIG_ATTRS.each do |attr_name|
-        def_delegator :@configuration, attr_name
+        def_delegator :configuration, attr_name
       end
 
       def configure
-        self.configuration ||= Configuration.new
         yield(configuration)
       end
     end

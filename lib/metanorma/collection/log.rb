@@ -19,6 +19,7 @@ module Metanorma
                        error: "Collection member %s: rendering error: %s",
                        severity: 0 },
     }.freeze
+    Ractor.make_shareable(METANORMA_LOG_MESSAGES)
     # rubocop:enable Naming/VariableNumber
   end
 end

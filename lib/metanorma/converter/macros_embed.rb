@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require "pathname"
 
 module Asciidoctor
@@ -30,7 +31,7 @@ module Asciidoctor
     # file that is right there (metanorma-cli#490). Name the jail and the
     # --base-dir flag instead.
     def include_failure_code(line, expanded_target)
-      encoded = HTMLEntities.new.encode(
+      encoded = Metanorma::HtmlEntities.new.encode(
         line.sub(/^Unresolved directive /, ""), :basic
       )
       candidate = File.expand_path(expanded_target.to_s, dir)

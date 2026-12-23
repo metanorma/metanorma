@@ -3,6 +3,7 @@
 require_relative "core/version"
 require "asciidoctor"
 require_relative "config/config"
+require_relative "context"
 require_relative "util/util"
 require_relative "core/null_syntax_highlighter_factory"
 require_relative "core/gem_dirs"

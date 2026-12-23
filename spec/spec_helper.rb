@@ -1,3 +1,4 @@
+require_relative "../lib/utils/html_entities"
 # require "vcr"
 #
 # VCR.configure do |config|
@@ -355,7 +356,7 @@ def xml_string_content(xml)
 end
 
 # Converts all characters in a string matching Unicode regex character class \p{Zs},
-# except for space (U+0020), to their HTMLEntities escaped counterparts.
+# except for space (U+0020), to their Metanorma::HtmlEntities escaped counterparts.
 # Note: Tab (U+0009) is not in \p{Zs}, it's in \p{Cc} (control characters)
 def escape_zs_chars(str)
   # Match all characters in \p{Zs} except space (U+0020)

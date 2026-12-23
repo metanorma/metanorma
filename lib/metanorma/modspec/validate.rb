@@ -47,6 +47,7 @@ module Metanorma
         indirect_dependency: "Indirect prerequisite",
         implements: "Implemented provision",
       }.freeze
+      Ractor.make_shareable(CLASS2LABEL)
 
       def log_reqt(reqt, leftclass, rightclass)
         @log.add("MODSPEC_1", reqt[:elem],

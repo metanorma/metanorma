@@ -17,7 +17,7 @@ module Metanorma
 
       class Manifest < ::Lutaml::Model::Serializable
         attribute :identifier, :string,
-                  default: -> { UUIDTools::UUID.random_create.to_s }
+                  default: -> { Metanorma::Utils.random_uuid }
         attribute :id, :string
         attribute :bibdata, Bibdata
         attribute :type, :string

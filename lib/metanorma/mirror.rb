@@ -34,6 +34,7 @@ module Metanorma
     autoload :DefaultRegistry, "#{__dir__}/mirror/default_registry"
 
     DEFAULT_ID_STRATEGY = IdStrategy::Preserve.new
+    Ractor.make_shareable(DEFAULT_ID_STRATEGY)
 
     # Registration seams. Model gems call these at load time so the
     # format layer stays free of model constants:

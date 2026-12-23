@@ -13,6 +13,7 @@ module Metanorma
         conformance_class: "conformanceclass",
         abstract_test: "abstracttest",
       }.freeze
+      Ractor.make_shareable(REQT_TYPE_NORM)
 
       def requirement_type_cleanup(reqt)
         ret = REQT_TYPE_NORM[reqt["type"]&.to_sym] or return
@@ -116,7 +117,7 @@ module Metanorma
         xpath = requirement_metadata_requirement_tags
         reqt.xpath(xpath.map { |x| "./#{x}" }.join(" | ")).each do |c|
           # c["id"] = Metanorma::Utils::anchor_or_uuid
-          c["id"] = "_#{UUIDTools::UUID.random_create}"
+          c["id"] = "_#{Metanorma::Utils.random_uuid}"
           c["model"] = reqt["model"] # all requirements must have a model
           requirement_metadata_to_requirement1(c)
         end
@@ -155,7 +156,7 @@ module Metanorma
         m = add_misc_container(xmldoc)
         x = ".//table[@anchor='_misccontainer_anchor_aliases']/tbody"
         unless ins = m.at(x)
-          m << "<table anchor='_misccontainer_anchor_aliases' id='_#{UUIDTools::UUID.random_create}'><tbody/></table>"
+          m << "<table anchor='_misccontainer_anchor_aliases' id='_#{Metanorma::Utils.random_uuid}'><tbody/></table>"
           ins = m.at(x)
         end
         ins

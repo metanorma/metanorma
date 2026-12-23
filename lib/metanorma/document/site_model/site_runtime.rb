@@ -12,6 +12,7 @@ module Metanorma
       # script, stylesheet, sizes and checksums of the emitted assets.
       module SiteRuntime
         DIRECTORY = File.expand_path("../../../../data/site_runtime", __dir__)
+        Ractor.make_shareable(DIRECTORY)
         MANIFEST_NAME = "manifest.json"
         OUTPUT_PREFIX = "assets"
 

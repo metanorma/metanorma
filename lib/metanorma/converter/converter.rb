@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require "asciidoctor"
 require_relative "../standoc/version"
 require_relative "base"
@@ -146,7 +147,7 @@ module Metanorma
         basebackend "html"
         outfilesuffix ".xml"
         @libdir = File.dirname(self.class::_file || __FILE__)
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
         local_log(doc)
       end
 

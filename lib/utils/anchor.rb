@@ -1,5 +1,4 @@
-require "uuidtools"
-require "htmlentities"
+require_relative "html_entities"
 
 module Metanorma
   module Utils
@@ -111,7 +110,7 @@ module Metanorma
       end
 
       def anchor_or_uuid(node = nil)
-        uuid = UUIDTools::UUID.random_create
+        uuid = Metanorma::Utils.random_uuid
         node.nil? || node.id.nil? || node.id.empty? ? "_#{uuid}" : node.id
       end
 

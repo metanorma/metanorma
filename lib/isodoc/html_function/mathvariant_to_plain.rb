@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 module IsoDoc
   module HtmlFunction
     # Class for recursively converting mathvariant text into plain text symbols
@@ -75,7 +76,7 @@ module IsoDoc
         elem.traverse do |n|
           next unless n.text?
 
-          n.replace(Plane1Converter.conv(HTMLEntities.new.decode(n.text), font))
+          n.replace(Plane1Converter.conv(Metanorma::HtmlEntities.new.decode(n.text), font))
         end
         elem
       end

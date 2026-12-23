@@ -857,6 +857,7 @@ module Metanorma
           note: %i[coordinator render_note],
           bookmark: %i[coordinator render_bookmark],
         }.freeze
+        Ractor.make_shareable(QUOTE_CHILDREN)
 
         def render_quote(quote, **_opts)
           return nil if coordinator.skip_coverpage_node?(quote)

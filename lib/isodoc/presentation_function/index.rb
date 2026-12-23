@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require "rhoella"
 
 module IsoDoc
@@ -70,7 +71,7 @@ module IsoDoc
 
     def sortable(str)
       str or return " "
-      HTMLEntities.new.decode(Nokogiri::XML.fragment(str).text)
+      Metanorma::HtmlEntities.new.decode(Nokogiri::XML.fragment(str).text)
     end
 
     def index_entries_opt
@@ -228,7 +229,7 @@ module IsoDoc
     end
 
     def xml_encode_attr(str)
-      HTMLEntities.new.encode(str, :basic, :hexadecimal)
+      Metanorma::HtmlEntities.new.encode(str, :basic, :hexadecimal)
         .gsub(/&#x([^;]+);/) do |_x|
         "&#x#{$1.upcase};"
       end

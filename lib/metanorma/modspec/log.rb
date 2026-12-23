@@ -16,6 +16,7 @@ module Metanorma
                        error: "Cycle in Modspec linkages through %s: %s",
                        severity: 2 },
       }.freeze
+      Ractor.make_shareable(MODSPEC_LOG_MESSAGES)
       # rubocop:enable Naming/VariableNumber
     end
   end

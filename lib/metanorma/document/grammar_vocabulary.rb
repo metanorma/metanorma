@@ -97,6 +97,7 @@ module Metanorma
         # metanorma gem's own model.
         basicdoc_only: %w[document section variable-ref],
       }.freeze
+      Ractor.make_shareable(DELEGATED)
 
       # Presentation-overlay elements with no model yet. EMPTY since
       # the fmt-twins wave (#63): every element this gem owns —

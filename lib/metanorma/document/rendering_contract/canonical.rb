@@ -56,6 +56,7 @@ module Metanorma
             heading_class: "text-2xl font-bold mb-4",
             ruby_handler: "structural.sections" },
         ].freeze
+        Ractor.make_shareable(SECTIONS)
 
         SECTION_ATTRS = %w[
           id title number type obligation unnumbered toc semx_id autonum
@@ -114,6 +115,7 @@ module Metanorma
           { node_type: "footnotes", css_class: "mn-footnotes",
             attrs: [], children: "block", slots: %w[content] },
         ].freeze
+        Ractor.make_shareable(BLOCKS)
 
         INLINE = [
           { node_type: "text",
@@ -126,6 +128,7 @@ module Metanorma
             description: "SPA-only footnote marker placeholder.",
             attrs: %w[id number ref_id] },
         ].freeze
+        Ractor.make_shareable(INLINE)
 
         MARKS = [
           { node_type: "emphasis", html_tag: "em",
@@ -167,6 +170,7 @@ module Metanorma
             attrs: %w[pronunciation annotation ruby_text],
             ruby_element: "Metanorma::Document::Components::TextElements::RubyElement" },
         ].freeze
+        Ractor.make_shareable(MARKS)
 
         SLOTS = [
           { name: "content", kind: "nodes",
@@ -192,6 +196,7 @@ module Metanorma
           { name: "annotations", kind: "nodes",
             description: "Source code annotations." },
         ].freeze
+        Ractor.make_shareable(SLOTS)
 
         ATTRS = [
           { name: "id", type: "string", description: "Element identifier." },
@@ -282,6 +287,7 @@ module Metanorma
           { name: "annotation", type: "string", description: "Ruby annotation text." },
           { name: "ruby_text", type: "string", description: "Ruby base text." },
         ].freeze
+        Ractor.make_shareable(ATTRS)
 
         STRUCTURAL = %w[
           doc list_item dt dd table_head table_body table_foot table_row

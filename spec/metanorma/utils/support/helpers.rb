@@ -2,6 +2,7 @@
 
 # metanorma-utils' own spec helpers, carried over from its
 # spec/spec_helper.rb and mixed into the utils example groups.
+require_relative "../../../../lib/utils/html_entities"
 module UtilsSpecHelpers
   class Dummy
     attr_accessor :id, :docfile
@@ -18,7 +19,7 @@ module UtilsSpecHelpers
   end
 
   def break_up_test(str)
-    HTMLEntities.new.encode(Metanorma::Utils
+    Metanorma::HtmlEntities.new.encode(Metanorma::Utils
         .break_up_long_str(str), :hexadecimal)
   end
 end

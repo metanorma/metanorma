@@ -1,12 +1,11 @@
 require_relative "isodoc/version"
 
 require "nokogiri"
-require "uuidtools"
 require "base64"
 require "image_size"
 require "html2doc"
 require "liquid"
-require "htmlentities"
+require_relative "utils/html_entities"
 require "relaton/render"
 
 require_relative "isodoc/source_highlighter"

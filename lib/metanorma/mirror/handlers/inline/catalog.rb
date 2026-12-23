@@ -28,6 +28,7 @@ module Metanorma
             "footnote" => { tag: :sup, class: "footnote-inline" },
             "stem" => { tag: :span, class: "stem" },
           }.freeze
+          Ractor.make_shareable(SIMPLE_WRAPS)
 
         end
       end

@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require_relative "../../metanorma/utils"
 require_relative "utils_img"
 
@@ -86,7 +87,7 @@ module IsoDoc
       end
 
       def html_entities
-        @c || (@html_entities_decoder ||= HTMLEntities.new)
+        @c || (@html_entities_decoder ||= Metanorma::HtmlEntities.new)
       end
 
       # metanorma/metanorma-standoc#1197: render an author's custom @class
@@ -238,7 +239,7 @@ module IsoDoc
       end
 
       def cleanup_entities(text, is_xml: true)
-        c = HTMLEntities.new
+        c = Metanorma::HtmlEntities.new
         if is_xml
           text.split(/([<>])/).each_slice(4).map do |a|
             a[0] = c.encode(c.decode(a[0]), :hexadecimal)

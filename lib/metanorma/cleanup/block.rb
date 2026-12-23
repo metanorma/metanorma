@@ -1,5 +1,5 @@
 require "date"
-require "htmlentities"
+require_relative "../../utils/html_entities"
 
 module Metanorma
   module Standoc

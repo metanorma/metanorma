@@ -1,3 +1,4 @@
+require_relative "../../lib/utils/html_entities"
 require "spec_helper"
 
 RSpec.describe IsoDoc::I18n do
@@ -54,7 +55,7 @@ RSpec.describe IsoDoc::I18n do
       expect(punct["comma"]).to eq pack["comma"]
       expect(punct["open-quote"]).to eq [0x201C].pack("U")
       expect(punct["close-quote"]).to eq [0x201D].pack("U")
-      expect(punct["semicolon"]).to eq HTMLEntities.new.decode(pack["semicolon"])
+      expect(punct["semicolon"]).to eq Metanorma::HtmlEntities.new.decode(pack["semicolon"])
       expect(punct["em-dash"]).to eq pack["em-dash"]
       expect(punct).not_to include("binding")
     end

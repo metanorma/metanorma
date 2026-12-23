@@ -46,7 +46,7 @@ module IsoDoc
 
       def footnote_parse(node, out)
         table_footnote?(node) and return table_footnote_parse(node, out)
-        fn = node["reference"] # || UUIDTools::UUID.random_create.to_s
+        fn = node["reference"] # || Metanorma::Utils.random_uuid
         @seen_footnote.include?(fn) and return seen_footnote_parse(node, out,
                                                                    fn)
         @fn_bookmarks[fn] = bookmarkid

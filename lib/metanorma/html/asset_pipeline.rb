@@ -4,7 +4,9 @@ module Metanorma
   module Html
     class AssetPipeline
       CSS_DIR = File.expand_path("../../../data/stylesheets", __dir__)
+      Ractor.make_shareable(CSS_DIR)
       JS_DIR  = File.expand_path("../../../data/javascripts", __dir__)
+      Ractor.make_shareable(JS_DIR)
 
       CORE_JS = %w[
         core/mn-reader

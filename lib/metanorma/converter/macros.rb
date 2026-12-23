@@ -1,4 +1,4 @@
-require "uuidtools"
+require_relative "../../utils/html_entities"
 require "yaml"
 require "csv"
 require_relative "macros_inline"
@@ -61,7 +61,7 @@ module Metanorma
 
     class NamedEscapePreprocessor < Asciidoctor::Extensions::Preprocessor
       def process(document, reader)
-        c = HTMLEntities.new
+        c = Metanorma::HtmlEntities.new
         p = Metanorma::Utils::LineStatus.new
         lines = reader.lines.map do |l|
           p.process(l)

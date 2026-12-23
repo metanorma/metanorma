@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require_relative "../../metanorma/utils"
 require_relative "erefs_locality"
 
@@ -27,7 +28,7 @@ module IsoDoc
 
     def expand_citeas(text)
       text.nil? and return text
-      HTMLEntities.new.decode(text.gsub("&amp;#x", "&#"))
+      Metanorma::HtmlEntities.new.decode(text.gsub("&amp;#x", "&#"))
     end
 
     def erefstack1(elem)

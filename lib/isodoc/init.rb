@@ -1,3 +1,4 @@
+require_relative "../utils/html_entities"
 module IsoDoc
   class Convert < ::IsoDoc::Common
     def metadata_init(lang, script, locale, i18n)
@@ -146,7 +147,7 @@ module IsoDoc
       @in_table = false
       @in_figure = false
       @seen_footnote = Set.new
-      @c = HTMLEntities.new
+      @c = Metanorma::HtmlEntities.new
       @openmathdelim = "`"
       @closemathdelim = "`"
       @maxwidth = 1200

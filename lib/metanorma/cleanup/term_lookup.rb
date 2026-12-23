@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require_relative "../converter/utils"
 
 module Metanorma
@@ -14,7 +15,7 @@ module Metanorma
         @lookup = { term: {}, symbol: {}, sec2prim: {} }
         @idhash = {}
         @unique_designs = {}
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
         @terms_tags = xmldoc.xpath("//terms").each_with_object({}) do |t, m|
           m[t["anchor"]] = true
         end

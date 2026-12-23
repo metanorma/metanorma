@@ -6,7 +6,7 @@
 # in generated ids and cross-references
 
 module UuidMock
-  # Mock UUIDTools::UUID.random_create to return an incrementing counter
+  # Mock Metanorma::Utils.random_uuid to return an incrementing counter
   # Mock the identifier generator to return an incrementing counter
   def mock_uuid_increment
     counter = 0

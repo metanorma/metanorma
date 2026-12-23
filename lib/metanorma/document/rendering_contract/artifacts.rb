@@ -10,6 +10,7 @@ module Metanorma
       # any working directory.
       module Artifacts
         ROOT = File.expand_path("../../../..", __dir__)
+        Ractor.make_shareable(ROOT)
 
         TYPESCRIPT_PATH = "frontend/src/types/rendering-contract.ts"
         RENDERING_SCHEMA_PATH = "data/schemas/rendering-contract.schema.json"

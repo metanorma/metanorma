@@ -1,4 +1,4 @@
-require "htmlentities"
+require_relative "../../utils/html_entities"
 require_relative "cleanup"
 require_relative "utils"
 require_relative "isodoc"
@@ -9,7 +9,7 @@ module Metanorma
   class Requirements
     class Default
       def initialize(options)
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
         @parent = options[:parent]
         @i18n = @parent.i18n
         @labels = @parent.labels
@@ -61,7 +61,7 @@ module Metanorma
       def reqt_attrs(node, attrs)
         anchor = node&.id
         attr_code(attrs.merge(
-                    id: "_#{UUIDTools::UUID.random_create}",
+                    id: "_#{Metanorma::Utils.random_uuid}",
                     anchor: anchor && !anchor.empty? ? anchor : nil,
                     unnumbered: node.option?("unnumbered") ? "true" : nil,
                     number: node.attr("number"),

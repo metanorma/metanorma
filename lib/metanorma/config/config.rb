@@ -8,10 +8,10 @@ module Metanorma
   #     c.logs = %i[error fatal]
   #   end
   module Config
-    # Yield the singleton {Metanorma::Configuration} for in-place
+    # Yield the current Ractor's {Metanorma::Configuration} for in-place
     # mutation, e.g. flipping which log severities are printed.
     #
-    # @yieldparam [Metanorma::Configuration] the singleton config.
+    # @yieldparam [Metanorma::Configuration] the current Ractor's config.
     # @return [Metanorma::Configuration, nil] the config if no block
     #   was given (preserving the original semantics), otherwise the
     #   block's return value.
@@ -21,12 +21,12 @@ module Metanorma
       end
     end
 
-    # Lazily-instantiated singleton {Metanorma::Configuration} for the
-    # +Metanorma+ module.
+    # The {Metanorma::Configuration} of the current Ractor's
+    # {Metanorma::Context}.
     #
     # @return [Metanorma::Configuration]
     def configuration
-      @configuration ||= Configuration.new
+      Metanorma::Context.current.configuration
     end
   end
 

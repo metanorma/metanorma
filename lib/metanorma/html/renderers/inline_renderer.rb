@@ -828,6 +828,7 @@ module Metanorma
           { attr: :asciimath },
           { attr: :latexmath },
         ].freeze
+        Ractor.make_shareable(STEM_FORMATS)
 
         def render_stem_content(stem)
           return nil if stem.nil?

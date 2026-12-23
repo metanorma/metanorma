@@ -42,6 +42,7 @@ module Metanorma
             plural: "Technical Reports"
           },
         }.freeze
+        Ractor.make_shareable(DOCUMENT_TYPES)
 
         NAV_SCRIPT = <<~'JS'
           (function(){

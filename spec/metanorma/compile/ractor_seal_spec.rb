@@ -11,7 +11,7 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     script = <<~RUBY
       require "timeout"
       require "metanorma"
-      require "metanorma-generic"
+      require "metanorma/generic"
       #{body}
     RUBY
     Open3.capture2e(RbConfig.ruby, "-e", script)

@@ -1,7 +1,7 @@
 require "date"
 require "nokogiri"
 require "moxml"
-require "htmlentities"
+require_relative "../../utils/html_entities"
 require "pathname"
 require_relative "../../isodoc"
 require "relaton"

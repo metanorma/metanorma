@@ -1,7 +1,7 @@
 require "digest"
 require_relative "../../../isodoc"
 require "moxml"
-require "htmlentities"
+require_relative "../../../utils/html_entities"
 require_relative "../../../metanorma/utils"
 require "marcel"
 require_relative "filelookup_sectionsplit"
@@ -31,7 +31,7 @@ module Metanorma
       # and bibdata entry for that file
       # @param path [String] path to collection
       def initialize(path, parent)
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
         @files = {}
         @parent = parent
         @xml = parent.xml

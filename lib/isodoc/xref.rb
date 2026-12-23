@@ -1,3 +1,4 @@
+require_relative "../utils/html_entities"
 require_relative "xref/xref_anchor"
 require_relative "xref/xref_counter"
 require_relative "xref/xref_counter_types"
@@ -31,7 +32,7 @@ module IsoDoc
     end
 
     def initialize_empty
-      @c = HTMLEntities.new
+      @c = Metanorma::HtmlEntities.new
       @anchors = {}
       @parse_settings = {}
     end

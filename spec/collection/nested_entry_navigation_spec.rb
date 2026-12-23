@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../../lib/utils/html_entities"
 require "spec_helper"
 
 # metanorma-cli#496: a document entry can carry nested entries of its own
@@ -37,7 +38,7 @@ RSpec.describe Metanorma::Collection::Renderer do
     described_class.allocate.tap do |r|
       isodoc = double("isodoc")
       allow(isodoc).to receive(:docid_prefix) { |_, ident| ident }
-      r.instance_variable_set(:@c, HTMLEntities.new)
+      r.instance_variable_set(:@c, Metanorma::HtmlEntities.new)
       r.instance_variable_set(:@isodoc, isodoc)
       r.instance_variable_set(:@files, files)
     end

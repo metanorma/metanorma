@@ -1,19 +1,18 @@
 require "asciidoctor"
 require "tempfile"
-require "sterile"
-require "htmlentities"
+require_relative "html_entities"
 require "nokogiri"
 require "csv"
-require_relative "../sterile/sterile"
+require_relative "smart_format"
 require_relative "cjk"
 
 module Metanorma
   module Utils
-    # One shared decoder: instantiating HTMLEntities builds a full entity
+    # One shared decoder: instantiating Metanorma::HtmlEntities builds a full entity
     # table per instance, and these helpers run per attribute value / per
     # text node in document-scale pipelines — hundreds of thousands of
     # live decoders were observed retained in a single metanorma compile.
-    HTML_ENTITIES = HTMLEntities.new
+    HTML_ENTITIES = Metanorma::HtmlEntities.new
 
     class << self
       # , " => ," : CSV definition does not deal with space followed by quote
@@ -50,7 +49,7 @@ module Metanorma
         )
         ret = ret.gsub(%r{(#{CJK})(["'])}o, "\\1\u200a\\2")
           .gsub(%r{(["'])(#{CJK})}o, "\\1\u200a\\2")
-        ret = ret.smart_format
+        ret = SmartFormat.format(ret)
         ret = ret.gsub(%r{(#{CJK})\u200a}o, "\\1")
           .gsub(%r{\u200a(#{CJK})}o, "\\1")
         HTML_ENTITIES.encode(ret, :basic)

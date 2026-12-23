@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../../utils/html_entities"
 require_relative "writeable"
 require "moxml"
 
@@ -41,7 +42,7 @@ module Metanorma
                     ".//xmlns:callout-annotation").each(&:remove)
           xml.xpath(".//br | .//xmlns:br").each { |x| x.replace("\n") }
           a = xml.at("./body | ./xmlns:body") and xml = a
-          HTMLEntities.new.decode(xml.children.to_xml)
+          Metanorma::HtmlEntities.new.decode(xml.children.to_xml)
         end
 
         def export_sourcecode(xml, dirname)

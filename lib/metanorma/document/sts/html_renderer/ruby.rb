@@ -26,7 +26,9 @@ module Metanorma
         # code changes needed.
         class Ruby
           TEMPLATES_DIR = File.expand_path("templates", __dir__)
+          Ractor.make_shareable(TEMPLATES_DIR)
           ASSETS_DIR = File.expand_path("assets", __dir__)
+          Ractor.make_shareable(ASSETS_DIR)
 
           NISO = ::Sts::NisoSts
           TBX = ::Sts::TbxIsoTml

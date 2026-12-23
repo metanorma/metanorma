@@ -1,3 +1,4 @@
+require_relative "../../../utils/html_entities"
 require "marcel"
 
 module Metanorma
@@ -163,7 +164,7 @@ module Metanorma
         end
 
         def key(ident)
-          @c ||= HTMLEntities.new
+          @c ||= Metanorma::HtmlEntities.new
           @c.decode(ident).gsub(/(\p{Zs})+/, " ")
         end
 

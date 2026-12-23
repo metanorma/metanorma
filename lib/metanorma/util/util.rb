@@ -4,9 +4,11 @@ module Metanorma
   # for execution, and recursive hash key normalisation.
   module Util
     class << self
-      # Print +message+ to stdout if +type+ is in
+      # Print +message+ if +type+ is in
       # {Metanorma::Configuration#logs}; abort the process with the
-      # message on stderr if +type+ is +:fatal+.
+      # message on stderr if +type+ is +:fatal+. A +message+ written to
+      # the current Context's logger when one is bound (the per-document
+      # sink), to stdout otherwise.
       #
       # The +:fatal+ message is written to stderr unconditionally: a
       # fatal abort that only surfaces when the right log category is
@@ -22,12 +24,29 @@ module Metanorma
       def log(message, type = :info)
         log_types = Metanorma.configuration.logs.map(&:to_s) || []
 
-        if log_types.include?(type.to_s)
-          puts(message)
-        end
+        log_output(message, type) if log_types.include?(type.to_s)
 
         # Kernel#abort prints the message to stderr and exits 1.
         abort(message) if type == :fatal
+      end
+
+      # Write a permitted log message to the current Context's logger when
+      # one is bound (the per-document sink), to stdout otherwise.
+      def log_output(message, type)
+        logger = Metanorma::Context.current.logger
+        logger ? logger.add(log_severity(type), message) : puts(message)
+      end
+
+      # @param type [Symbol, String] a {Metanorma::Util.log} severity
+      # @return [Integer] the ::Logger severity constant for +type+
+      def log_severity(type)
+        case type.to_s
+        when "debug" then ::Logger::DEBUG
+        when "warning", "warn" then ::Logger::WARN
+        when "error" then ::Logger::ERROR
+        when "fatal" then ::Logger::FATAL
+        else ::Logger::INFO
+        end
       end
 
       # Sort key used to put output-format extensions in execution order.

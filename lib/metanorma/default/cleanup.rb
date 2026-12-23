@@ -44,6 +44,7 @@ module Metanorma
       end
 
       REQS = %w(recommendation requirement permission).freeze
+      Ractor.make_shareable(REQS)
 
       def requirement_description_wrap(reqt, text)
         return if (text.element? && (reqt_subpart?(text.name) ||
@@ -79,6 +80,7 @@ module Metanorma
       # into the canonical sequence, preserving relative order within each type.
       # https://github.com/metanorma/metanorma-standoc/issues/1239
       REQT_METADATA_HEAD = %w(title identifier subject inherit
+      Ractor.make_shareable(REQT_METADATA_HEAD)
                               classification).freeze
 
       def requirement_metadata_reorder(reqt)

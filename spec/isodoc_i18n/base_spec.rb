@@ -1,3 +1,4 @@
+require_relative "../../lib/utils/html_entities"
 require "spec_helper"
 
 RSpec.describe IsoDoc::I18n do
@@ -328,7 +329,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does French localisation" do
-    e = HTMLEntities.new
+    e = Metanorma::HtmlEntities.new
     c = IsoDoc::I18n.new("fr", "Latn")
     expect(c.l10n("&lt;&lt;a&gt;&gt;"))
       .to be_xml_equivalent_to "&lt;&lt;a&gt;&gt;"
@@ -358,7 +359,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does French localisation with esc tags" do
-    e = HTMLEntities.new
+    e = Metanorma::HtmlEntities.new
     c = IsoDoc::I18n.new("fr", "Latn")
     # Text inside <esc> should not be processed, and <esc> tags should be stripped
     expect(c.l10n("hello <esc>a<em>b</em>c</esc> d"))
@@ -370,7 +371,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does French localisation with options hash" do
-    e = HTMLEntities.new
+    e = Metanorma::HtmlEntities.new
     c = IsoDoc::I18n.new("fr", "Latn")
     # Test that passing locale in options hash works the same as setting it in constructor
     expect(e.encode(

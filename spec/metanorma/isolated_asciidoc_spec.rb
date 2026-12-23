@@ -1,3 +1,4 @@
+require_relative "../../lib/utils/html_entities"
 require "spec_helper"
 require "fileutils"
 
@@ -16,7 +17,7 @@ RSpec.describe Metanorma::Standoc do
         @localdir = "/original/dir"
         @sourcecode_markup_start = "{{{"
         @sourcecode_markup_end = "}}}"
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
         @embed_hdr = [{ text: "= Test Header\nTest content", child: [] }]
         @novalid = false # Test original validation setting
         @isolated_conversion_stack = []
@@ -131,7 +132,7 @@ RSpec.describe Metanorma::Standoc do
         @isolated_conversion_stack = []
         @validation_calls = []
         @localdir = "/test/dir"
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
       end
 
       attr_accessor :novalid, :isolated_conversion_stack, :validation_calls,

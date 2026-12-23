@@ -2,6 +2,7 @@
 
 require "json"
 require "semalume"
+require_relative "../metanorma/context"
 
 module IsoDoc
   # Model-driven sourcecode highlighting for presentation backends.
@@ -15,23 +16,15 @@ module IsoDoc
 
     module_function
 
-    # The Semalume catalog memo: the main Ractor keeps it in the module
-    # ivar; a non-main Ractor cannot, so it keeps its own in a Thread-local
-    # slot.
+    # The Semalume catalog is a per-Ractor memo.
     def catalog
-      if Ractor.current == Ractor.main
-        @catalog ||= Semalume::Catalog.new
-      else
-        Thread.current[:isodoc_semalume_catalog] ||= Semalume::Catalog.new
+      Metanorma::Context.current.fetch(:isodoc_semalume_catalog) do
+        Semalume::Catalog.new
       end
     end
 
     def reset_catalog!
-      if Ractor.current == Ractor.main
-        @catalog = nil
-      else
-        Thread.current[:isodoc_semalume_catalog] = nil
-      end
+      Metanorma::Context.current.reset!(:isodoc_semalume_catalog)
     end
 
     def theme_name(theme = nil)

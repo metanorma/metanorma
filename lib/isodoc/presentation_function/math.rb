@@ -1,3 +1,4 @@
+require_relative "../../utils/html_entities"
 require "bigdecimal"
 require "plurimath"
 require "plurimath/mathml/uncertainty_marker"
@@ -238,7 +239,7 @@ module IsoDoc
     def explicit_number_formatter_cfg(num, fmt, authority: nil, authority_format: false)
       symbols = effective_number_formatter_symbols(authority)
         .dup.transform_values do |v|
-          v.is_a?(String) ? HTMLEntities.new.decode(v) : v
+          v.is_a?(String) ? Metanorma::HtmlEntities.new.decode(v) : v
         end.merge(fmt)
       symbols = large_notation_fmt(symbols, num.text)
       significant = explicit_number_formatter_signif(num, symbols)
@@ -476,7 +477,7 @@ module IsoDoc
     end
 
     def decoded_formatter_symbols(authority)
-      decoder = @c || (@html_entities_decoder ||= HTMLEntities.new)
+      decoder = @c || (@html_entities_decoder ||= Metanorma::HtmlEntities.new)
       effective_number_formatter_symbols(authority)
         .transform_values { |v| v.is_a?(String) ? decoder.decode(v) : v }
     end

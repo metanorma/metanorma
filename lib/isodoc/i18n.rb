@@ -1,4 +1,4 @@
-require "htmlentities"
+require_relative "../utils/html_entities"
 require "rhoella"
 require_relative "i18n-yaml"
 require_relative "date"
@@ -21,7 +21,7 @@ module IsoDoc
       @punctuation = punctuation
       @cal = calendar_data
       @cal_en = Rhoella.calendar_symbols("en")
-      @c = HTMLEntities.new
+      @c = Metanorma::HtmlEntities.new
       init_labels(i18nyaml, i18nhash)
       liquid_init
       self

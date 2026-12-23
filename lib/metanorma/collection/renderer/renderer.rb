@@ -1,5 +1,5 @@
 require_relative "../../../isodoc"
-require "htmlentities"
+require_relative "../../../utils/html_entities"
 require "mime/types"
 require "moxml"
 require_relative "fileprocess"
@@ -96,7 +96,7 @@ module Metanorma
         @disambig = Util::DisambigFiles.new
         @prefatory = collection.prefatory
         @final = collection.final
-        @c = HTMLEntities.new
+        @c = Metanorma::HtmlEntities.new
         @files_to_delete = []
         # Per-member rendering failures (missing outputs, pooled compile
         # errors, raised exceptions), buffered by file_compile_verify and

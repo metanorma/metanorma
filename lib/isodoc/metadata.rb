@@ -1,3 +1,4 @@
+require_relative "../utils/html_entities"
 require_relative "metadata_date"
 require_relative "metadata_contributor"
 require_relative "metadata_bibdata"
@@ -30,7 +31,7 @@ module IsoDoc
       @lang = lang
       @script = script
       @locale = locale
-      @c = HTMLEntities.new
+      @c = Metanorma::HtmlEntities.new
       @i18n = i18n
       @labels = @i18n.get
       @fonts_options = fonts_options

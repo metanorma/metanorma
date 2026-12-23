@@ -16,6 +16,7 @@ module Metanorma
           "link" => { mark_type: "link", target_attr: :target,
                       fmt_attr: :fmt_link },
         }.freeze
+        Ractor.make_shareable(SEMX_MARK_CONFIG)
 
         CROSSREF_MARKS = %w[xref eref link].to_set.freeze
 

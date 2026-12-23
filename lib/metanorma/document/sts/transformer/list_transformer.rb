@@ -19,6 +19,7 @@ module Metanorma
             },
             "roman" => { list_type: "roman-lower", marker: ->(i) { "#{ROMAN[i + 1] || (i + 1)})" } },
           }.freeze
+          Ractor.make_shareable(ORDERED_SCHEMES)
           ROMAN = { 1 => "i", 2 => "ii", 3 => "iii", 4 => "iv", 5 => "v", 6 => "vi",
                     7 => "vii", 8 => "viii", 9 => "ix", 10 => "x" }.freeze
 

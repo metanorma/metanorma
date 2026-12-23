@@ -5,17 +5,20 @@ module Metanorma
       # Fontist resolves an installed family's cuts to numeric weights from
       # this version on; 3.0.44 raised on every call.
       WEIGHTS_FOR_FONTIST_VERSION = Gem::Version.new("3.0.45")
+      Ractor.make_shareable(WEIGHTS_FOR_FONTIST_VERSION)
 
       # A forced index rebuild rescans the installed fonts from this version
       # on; earlier versions reused an index younger than 60 seconds and
       # dropped the fonts installed since.
       INDEX_REBUILD_FOR_FONTIST_VERSION = Gem::Version.new("3.0.26")
+      Ractor.make_shareable(INDEX_REBUILD_FOR_FONTIST_VERSION)
 
       # Fontist matches an installed family by its typographic (preferred)
       # family name from this version on; the Google Fira Code variable font
       # is named "Fira Code Light" and carries "Fira Code" only as its
       # preferred family.
       PREFERRED_FAMILY_FOR_FONTIST_VERSION = Gem::Version.new("3.0.48")
+      Ractor.make_shareable(PREFERRED_FAMILY_FOR_FONTIST_VERSION)
 
       # On a fontist that predates preferred-family matching, the formula
       # fontist picks for such a family can be the Google variable formula,
@@ -24,6 +27,7 @@ module Metanorma
       STATIC_FORMULAS_FOR_FAMILY = {
         "fira code" => "fira_code",
       }.freeze
+      Ractor.make_shareable(STATIC_FORMULAS_FOR_FAMILY)
 
       # A fonts_manifest outside the grammar (nil | Array<Integer> per family).
       # Its own class, and raised before either leg reaches fontist, because

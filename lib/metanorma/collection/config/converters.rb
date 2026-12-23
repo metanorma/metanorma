@@ -9,6 +9,7 @@ module Metanorma
       module Converters
         # Keys present only in 1.x YAML format — unambiguously absent in 2.x
         V1_BIBDATA_KEYS = %w[docid link biblionote].freeze
+        Ractor.make_shareable(V1_BIBDATA_KEYS)
 
         def bibdata_from_yaml(model, value)
           (value and !value.empty?) or return
