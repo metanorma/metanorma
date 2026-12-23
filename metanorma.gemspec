@@ -19,8 +19,6 @@ Gem::Specification.new do |spec|
   spec.homepage      = "https://github.com/metanorma/metanorma"
   spec.license       = "BSD-2-Clause"
 
-  spec.bindir        = "exe"
-  spec.executables   = ["metanorma-document"]
   spec.require_paths = ["lib"]
   spec.files         = `git ls-files -z`.split("\x0").reject do |f|
     f.match(%r{^(test|spec|features|bin|.github)/}) \
