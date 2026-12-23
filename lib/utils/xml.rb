@@ -45,6 +45,12 @@ module Moxml
       xpath("//xmlns:requirement | //xmlns:recommendation | //xmlns:permission")
         .each_with_object({}, &block)
     end
+
+    # Nokogiri's Document inherits Node#[]; a document node has no
+    # attributes, so attribute lookup on it answers nil.
+    def [](_name)
+      nil
+    end
   end
 end
 

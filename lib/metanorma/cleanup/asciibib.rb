@@ -12,7 +12,7 @@ module Metanorma
           xml = Relaton::Bib::ItemData.new(
             **Relaton::Bib::HashParserV1.hash_to_bib(bib),
           ).to_xml or next
-          bibitem = Nokogiri::XML(xml)
+          bibitem = Moxml.parse(xml, strict: false)
           ref_dl_cleanup_id(bibitem.root, c, bib["id"])
           wrap_asciibib_contact(bibitem.root)
           default_asciibib_role(bibitem.root, c)

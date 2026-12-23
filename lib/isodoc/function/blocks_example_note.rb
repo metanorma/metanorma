@@ -171,8 +171,9 @@ module IsoDoc
         translated = translations.find { |n| n["language"] == para["language"] }
         return translated if translated
 
-        first_primary = node.at(ns("./p[not(@language) or @language=$lang]"),
-                                nil, { lang: primary["language"].to_s })
+        first_primary = node.xpath(ns("./p")).find do |p|
+          p["language"].nil? || p["language"] == primary["language"].to_s
+        end
         primary if para == first_primary
       end
 

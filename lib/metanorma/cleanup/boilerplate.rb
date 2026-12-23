@@ -226,7 +226,7 @@ module Metanorma
 
       # If Asciidoctor, convert top clauses to tags and wrap in <boilerplate>
       def boilerplate_file_convert(file)
-        ret = Moxml.parse(file).root and return ret
+        ret = Moxml.parse(file, strict: false).root and return ret
         boilerplate_file_restructure(file)
       end
 
