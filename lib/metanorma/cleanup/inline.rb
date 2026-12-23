@@ -168,7 +168,7 @@ module Metanorma
             passthrough_injectable?(content) ? content : encoded
           end
         doc.root = if doc.is_a?(Moxml::Document)
-                     @conv.moxml_context.parse(ret).root
+                     @conv.moxml_context.parse(ret, strict: false).root
                    else
                      Nokogiri::XML(ret, &:huge).root
                    end

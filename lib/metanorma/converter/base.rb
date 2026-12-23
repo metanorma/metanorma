@@ -150,6 +150,8 @@ module Metanorma
           validate_processor.validate(ret1)
           Metanorma::Utils::GcBudget.gc_when_bloated!
           @files_to_delete = validate_processor.files_to_delete
+        else
+          ret1.root.add_namespace(nil, xml_namespace) unless @nocleanup
         end
         ret1
       end
@@ -171,7 +173,6 @@ module Metanorma
         ret1 = cleanup_processor.cleanup(ret1)
         @log = cleanup_processor.log # Sync log back from cleanup
         @files_to_delete = cleanup_processor.files_to_delete
-        ret1.root.add_namespace(nil, xml_namespace)
         ret1
       end
 

@@ -165,8 +165,21 @@ module Metanorma
       def validate(doc)
         @log.add_error_ranges(doc)
         content_validate(doc)
-        schema_validate(formattedstr_strip(doc.dup), schema_location)
+        stripped = formattedstr_strip(doc.dup)
+        add_validation_namespace(doc)
+        add_validation_namespace(stripped)
+        schema_validate(stripped, schema_location)
         gate(doc)
+      end
+
+      # Content checks address the unqualified tree the cleanup passes
+      # produced; the document namespace is declared for schema
+      # validation (which reads the serialized form) and the result.
+      def add_validation_namespace(doc)
+        root = doc.root or return
+        return if root.namespace&.href == @conv.xml_namespace
+
+        root.add_namespace(nil, @conv.xml_namespace)
       end
 
       # Check should never happen with content ids, but will check it anyway

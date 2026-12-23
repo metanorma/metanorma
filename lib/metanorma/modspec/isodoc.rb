@@ -225,7 +225,10 @@ module Metanorma
         end
         if preserve
           n = node.document.create_element(node.name)
-          node.attributes.each { |k, v| n[k] = v }
+          node.attributes.each do |a|
+            name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+            n[name] = value
+          end
           node.children.empty? or n << ret
           ret = n
         end
