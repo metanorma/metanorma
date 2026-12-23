@@ -59,6 +59,34 @@ RSpec.describe Metanorma::Generic::Processor do
     end
   end
 
+  context "when outputting DOCX" do
+    let(:presxml) do
+      <<~INPUT
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections>
+        <clause id="H" displayorder="1"><fmt-title>Scope heading</fmt-title>
+          <p id="P">Scope paragraph</p>
+        </clause>
+        </sections>
+        </iso-standard>
+      INPUT
+    end
+
+    before { FileUtils.rm_f "test_generic.docx" }
+    after { FileUtils.rm_f "test_generic.docx" }
+
+    it "writes a DOCX zip for :docx" do
+      processor.output(presxml, "test.xml", "test_generic.docx", :docx)
+      expect(File.binread("test_generic.docx")).to start_with("PK")
+    end
+
+    it "uses the core DOCX converter, not Generic::WordConvert" do
+      allow(IsoDoc::Generic::WordConvert).to receive(:new).and_call_original
+      processor.output(presxml, "test.xml", "test_generic.docx", :docx)
+      expect(IsoDoc::Generic::WordConvert).not_to have_received(:new)
+    end
+  end
+
   it "registers version against metanorma" do
     expect(processor.version.to_s).to match(%r{^Metanorma::Generic })
   end

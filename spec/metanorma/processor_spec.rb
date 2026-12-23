@@ -13,7 +13,7 @@ RSpec.describe Metanorma::Standoc::Processor do
 
   it "registers output formats against metanorma" do
     output = <<~OUTPUT
-      [[:doc, "doc"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+      [[:doc, "doc"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
     OUTPUT
     expect(processor.output_formats.sort.to_s).to be_xml_equivalent_to output.strip
   end
@@ -74,6 +74,38 @@ RSpec.describe Metanorma::Standoc::Processor do
     INPUT
     expect(File.read("test.doc", encoding: "utf-8"))
       .to include("Terms, Definitions, Symbols and Abbreviated Terms")
+  end
+
+  context "when outputting DOCX" do
+    let(:presxml) do
+      <<~INPUT
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections>
+        <clause id="H" displayorder="1"><fmt-title>Scope heading</fmt-title>
+          <p id="P">Scope paragraph</p>
+        </clause>
+        </sections>
+        </iso-standard>
+      INPUT
+    end
+
+    before { FileUtils.rm_f "test.docx" }
+    after { FileUtils.rm_f "test.docx" }
+
+    it "writes a DOCX zip for :docx" do
+      processor.output(presxml, "test.xml", "test.docx", :docx)
+      expect(File.binread("test.docx")).to start_with("PK")
+    end
+
+    it "uses the core DOCX converter, not WordConvert" do
+      allow(IsoDoc::WordConvert).to receive(:new).and_call_original
+      processor.output(presxml, "test.xml", "test.docx", :docx)
+      expect(IsoDoc::WordConvert).not_to have_received(:new)
+    end
+
+    it "treats :docx as downstream of presentation XML" do
+      expect(processor.use_presentation_xml(:docx)).to be true
+    end
   end
 
   it "generates XML from IsoDoc XML" do

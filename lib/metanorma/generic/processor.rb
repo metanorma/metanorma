@@ -54,6 +54,8 @@ module Metanorma
         when :doc
           IsoDoc::Generic::WordConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
+        when :docx
+          Metanorma::Docx.convert(isodoc_node || inname, outname)
         when :presentation
           IsoDoc::Generic::PresentationXMLConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
