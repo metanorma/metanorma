@@ -20,6 +20,34 @@ module Nokogiri
   end
 end
 
+# Nokogiri-parity helpers still called on Moxml nodes by the ported code.
+module Moxml
+  module Node
+    def xml?
+      true
+    end
+
+    def unlink
+      remove
+    end
+
+    def first_element_child
+      children.select(&:element?).first
+    end
+
+    def last_element_child
+      children.select(&:element?).last
+    end
+  end
+
+  module Document
+    def reqt_iter(&block)
+      xpath("//xmlns:requirement | //xmlns:recommendation | //xmlns:permission")
+        .each_with_object({}, &block)
+    end
+  end
+end
+
 module Metanorma
   module Utils
     NOKOHEAD = <<~HERE.freeze
