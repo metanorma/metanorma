@@ -37,8 +37,11 @@ module Metanorma
         ret = document1(node)
         clean_exit
         ret
+      # A caller-supplied log (Metanorma::Compile) records the re-raised
+      # exception itself, as a :parse Diagnostic with its cause chain; a
+      # converter run on its own records it here.
       rescue StandardError => e
-        @log.add("STANDOC_50", nil, params: [e.message])
+        @local_log and @log.add("STANDOC_50", nil, params: [e.message])
         clean_exit
         raise e
       end

@@ -78,6 +78,36 @@ module Metanorma
           remediation: entry[:remediation], context: entry[:context])
     end
 
+    # Builds an error-policy diagnostic (severity 0, abort) from an
+    # exception a pipeline stage raised: the exception class is the rule
+    # id, its backtrace goes in context, and exception.cause, followed to
+    # its end, becomes the cause chain. An anonymous exception class is
+    # named after its nearest named ancestor, and message and backtrace
+    # are made valid UTF-8 so the report can always be written.
+    def self.from_exception(err, stage:)
+      rule_id = exception_rule_id(err)
+      new(rule_id: rule_id, stage: known_stage(stage), severity: 0,
+          policy: SEVERITY_POLICY[0], message_ref: rule_id,
+          message: utf8(err.message),
+          context: utf8(Array(err.backtrace).join("\n")),
+          causes: err.cause ? [from_exception(err.cause, stage:)] : [])
+    end
+
+    def self.exception_rule_id(err)
+      err.class.ancestors.find { |a| a.is_a?(Class) && a.name }.name
+    end
+    private_class_method :exception_rule_id
+
+    # +str+ as valid UTF-8: a string in another encoding is transcoded,
+    # and bytes that are not valid (or binary bytes) become U+FFFD.
+    def self.utf8(str)
+      s = str.to_s
+      [Encoding::UTF_8, Encoding::BINARY].include?(s.encoding) and
+        return s.dup.force_encoding(Encoding::UTF_8).scrub
+      s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+    end
+    private_class_method :utf8
+
     def self.known_stage(stage)
       s = stage.to_s
       STAGES.include?(s) and return s
