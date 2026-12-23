@@ -167,6 +167,9 @@
   background: var(--mn-accent);
   border-radius: 1px;
 }
+/* The title is the page's h1: neutralise the generic h1 decoration. */
+h1.doc-title { border-bottom: none; }
+h1.doc-title:hover::after { width: 4em; }
 
 /* Prefatory section */
 .prefatory-section {

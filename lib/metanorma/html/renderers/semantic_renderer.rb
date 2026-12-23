@@ -32,7 +32,7 @@ module Metanorma
             each_semantic_child(root).filter_map do |name, child|
               next unless TOP_SECTIONS.include?(name)
 
-              render_uncovered(child, name, 1)
+              render_uncovered(child, name, 2)
             end
           end
           return nil if parts.empty?

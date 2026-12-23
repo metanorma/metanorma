@@ -68,13 +68,17 @@ module Metanorma
                               { "content" => main_sections_html(doc) })
       end
 
+      # Top-level sections (preface clauses, annexes, bibliography, index)
+      # sit at level 2: level 1 is the document title, the page's only h1.
+      SECTION_LEVEL = 2
+
       def main_sections_html(doc)
         parts = []
-        parts << (render(doc.preface) || "") if doc.preface
         parts << (render_doc_title(doc) || "")
+        parts << (render(doc.preface, level: SECTION_LEVEL) || "") if doc.preface
         Array(doc.sections).each { |section| parts << (render(section) || "") }
-        doc.annex&.each { |annex| parts << (render(annex) || "") }
-        parts << (render(doc.bibliography) || "") if doc.bibliography
+        doc.annex&.each { |annex| parts << (render(annex, level: SECTION_LEVEL) || "") }
+        parts << (render(doc.bibliography, level: SECTION_LEVEL) || "") if doc.bibliography
         if doc.respond_to?(:colophon) && doc.colophon
           @colophon_rendered = true
           parts << (render(doc.colophon) || "")
@@ -85,7 +89,7 @@ module Metanorma
           parts << (index_component.render(@index_term_collector) || "")
         end
 
-        parts << (render(doc.indexsect) || "") if doc.indexsect
+        parts << (render(doc.indexsect, level: SECTION_LEVEL) || "") if doc.indexsect
         parts << (render_semantic_annexes(doc) || "")
         parts << (render_footnotes_section || "")
         parts.join
@@ -1348,7 +1352,7 @@ module Metanorma
       def render_colophon(colophon, **_opts)
         @colophon_rendered = true
         parts = Array(colophon.clause).filter_map do |clause|
-          render(clause)
+          render(clause, level: SECTION_LEVEL)
         end
         parts.join
       end
@@ -1739,7 +1743,10 @@ module Metanorma
         end
 
         unless safe_attr(section, :untitled)
-          register_toc_entry(id: section_id, level: level, text: title_text)
+          # Heading levels start at 2 under the document title (h1); the
+          # sidebar TOC is a flat list whose top level is toc-level-1.
+          register_toc_entry(id: section_id, level: [level - 1, 1].max,
+                             text: title_text)
         end
 
         h = "h#{[[level, 6].min, 1].max}"
