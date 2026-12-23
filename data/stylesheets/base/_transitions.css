@@ -34,7 +34,7 @@
 .scroll-reveal-ready .doc-content > div.section-sub,
 .scroll-reveal-ready .doc-content > div[id] > div[id],
 .scroll-reveal-ready .doc-content > .main-section > div[id],
-.scroll-reveal-ready .doc-content > p.doc-title {
+.scroll-reveal-ready .doc-content > .main-section > h1.doc-title {
   opacity: 0;
   transform: translateY(8px);
   transition: opacity var(--reveal-duration) var(--reveal-easing),
@@ -44,7 +44,7 @@
 .scroll-reveal-ready .doc-content > div.section-sub.revealed,
 .scroll-reveal-ready .doc-content > div[id] > div[id].revealed,
 .scroll-reveal-ready .doc-content > .main-section > div[id].revealed,
-.scroll-reveal-ready .doc-content > p.doc-title.revealed {
+.scroll-reveal-ready .doc-content > .main-section > h1.doc-title.revealed {
   opacity: 1;
   transform: translateY(0);
 }
@@ -71,7 +71,7 @@
   .scroll-reveal-ready .doc-content > div.section-sub,
   .scroll-reveal-ready .doc-content > div[id] > div[id],
   .scroll-reveal-ready .doc-content > .main-section > div[id],
-  .scroll-reveal-ready .doc-content > p.doc-title {
+  .scroll-reveal-ready .doc-content > .main-section > h1.doc-title {
     opacity: 1; transform: none; transition: none;
   }
 }

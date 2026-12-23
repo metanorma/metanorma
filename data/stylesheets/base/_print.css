@@ -36,7 +36,7 @@
   .scroll-reveal-ready .doc-content > div.section-sub,
   .scroll-reveal-ready .doc-content > div[id] > div[id],
   .scroll-reveal-ready .doc-content > .main-section > div[id],
-  .scroll-reveal-ready .doc-content > p.doc-title {
+  .scroll-reveal-ready .doc-content > .main-section > h1.doc-title {
     opacity: 1; transform: none;
   }
   /* Index print */

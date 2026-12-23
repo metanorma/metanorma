@@ -129,30 +129,30 @@ module Metanorma
           end
         end
 
-        def render_preface(preface, **_opts)
+        def render_preface(preface, level: 1, **_opts)
           order = coordinator.theme.preface_order
           toc_filters = coordinator.theme.toc_filter_types
 
           if coordinator.theme.preface_wrap
             render_wrapped_preface(preface, order, toc_filters)
           else
-            render_ordered_preface(preface, order, toc_filters)
+            render_ordered_preface(preface, order, toc_filters, level)
           end
         end
 
-        def render_ordered_preface(preface, order, toc_filters)
+        def render_ordered_preface(preface, order, toc_filters, level = 1)
           parts = []
           order.each do |section_name|
             case section_name
             when "clause"
               clauses = preface_clauses_filtered(preface, toc_filters)
               clauses&.each do |cl|
-                parts << (coordinator.render(cl, level: 1) || "")
+                parts << (coordinator.render(cl, level: level) || "")
               end
             else
               # Collections (sibling forewords in tastes) render each one.
               Array(safe_attr(preface, section_name.to_sym)).each do |value|
-                parts << (coordinator.render(value) || "")
+                parts << (coordinator.render(value, level: level) || "")
               end
             end
           end
