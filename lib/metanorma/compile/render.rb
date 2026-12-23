@@ -269,13 +269,11 @@ module Metanorma
       # behind; collect it before the next extension stacks its own.
       GC.start
     rescue StandardError => e
-      isodoc_error_process(e)
+      output_error(e, options)
     end
 
-    # Process format directly from semantic XML. A presentation
-    # converter error becomes a :presentation Diagnostic the gate fails
-    # the build on, as in stage_guard; when the gate would not fail on
-    # it (novalid, suppression) it is pooled into @errors as before.
+    # Process format directly from semantic XML. A converter error is
+    # handled by output_error.
     def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options,
                                   options = {})
       @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
@@ -283,8 +281,7 @@ module Metanorma
       GC.start
       true # Return as Thread equivalent
     rescue StandardError => e
-      (ext == :presentation && stage_failed?(e, :presentation, options)) or
-        isodoc_error_process(e)
+      output_error(e, options)
       ext != :presentation
     end
 
@@ -307,6 +304,19 @@ module Metanorma
     end
 
     private
+
+    # An output converter error (any format) becomes an error-policy
+    # :presentation Diagnostic the gate fails the build on, as in
+    # stage_guard. Its artifact is missing, so the class+message line is
+    # still pooled into @errors (#601, #586), but no backtrace is
+    # printed: it is in the Diagnostic's context. When the gate would not
+    # fail on it (novalid, suppression), isodoc_error_process reports it
+    # as before.
+    def output_error(err, options)
+      stage_failed?(err, :presentation, options) or
+        return isodoc_error_process(err)
+      @errors << "#{err.class}: #{err.message}"
+    end
 
     # An output stage that raises has not produced its artifact, so the
     # failure must reach the caller however Compile is consumed: the
