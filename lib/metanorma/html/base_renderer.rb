@@ -162,6 +162,10 @@ module Metanorma
 
       attr_writer :document, :theme
 
+      # The document's directory: local images resolve against it, so
+      # their intrinsic pixel size can be read for layout reservation.
+      attr_accessor :localdir
+
       def collapsible_examples?
         theme.collapsible_examples
       end
@@ -193,11 +197,13 @@ module Metanorma
       # The document i18n table rides in the options (i18nyaml, script),
       # where the flavor's compile leg leaves it.
       def generate_full_document(document, theme: nil, headless: false,
-        labeller_profile: nil, labeller_labels: nil, fonts: nil, **opts)
+        labeller_profile: nil, labeller_labels: nil, fonts: nil,
+        localdir: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
+        @localdir = localdir || opts[:localdir]
         reset_document_collections
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])
@@ -320,6 +326,7 @@ module Metanorma
         @current_section_id = nil
         @current_section_number = nil
         @chrome_labels = nil
+        @block_renderer&.reset_image_loading
       end
 
       def next_table_footnote_scope
@@ -329,11 +336,12 @@ module Metanorma
 
       # Renders only the document body content (no html/head/styles
       # assembly) — for embedding classic-rendered content into a host page.
-      def generate_body(document, theme: nil, **opts)
+      def generate_body(document, theme: nil, localdir: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
+        @localdir = localdir || opts[:localdir]
         reset_document_collections
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])

@@ -599,11 +599,24 @@ module Metanorma
             id: safe_attr(image, :id),
             src: src,
             alt: safe_attr(image, :alt),
-            loading: "lazy",
-            decoding: "async",
-            **(raster ? image_dimension_attrs(image) : {}),
+            **(raster ? raster_image_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        # The first raster image is the likely LCP candidate: load it
+        # eagerly; later images keep the browser-native lazy loading.
+        def raster_image_attrs(image)
+          @raster_image_count = (@raster_image_count || 0) + 1
+          {
+            loading: @raster_image_count == 1 ? "eager" : "lazy",
+            decoding: "async",
+            **image_dimension_attrs(image),
+          }
+        end
+
+        def reset_image_loading
+          @raster_image_count = 0
         end
 
         CSS_DIMENSION = /
@@ -624,7 +637,10 @@ module Metanorma
 
         # HTML width/height attributes accept non-negative integers only;
         # document dimensions in CSS units (mm, %, ...) move to the style
-        # attribute.
+        # attribute. A local raster image without declared integer sizes
+        # contributes its intrinsic pixel width/height, so the browser
+        # reserves the aspect ratio before the image loads (the CSS
+        # preflight keeps `height: auto` for display).
         def image_dimension_attrs(image)
           attrs = {}
           style = []
@@ -635,8 +651,31 @@ module Metanorma
               style << "#{dim}: #{css}"
             end
           end
+          intrinsic = intrinsic_image_dimensions(image)
+          if intrinsic
+            attrs[:width] ||= intrinsic[0].to_s
+            attrs[:height] ||= intrinsic[1].to_s
+          end
           attrs[:style] = style.join("; ") unless style.empty?
           attrs
+        end
+
+        # Intrinsic pixel size read from the local image's own header.
+        def intrinsic_image_dimensions(image)
+          path = local_image_path(image)
+          path && ImageDimensions.read(path)
+        end
+
+        def local_image_path(image)
+          dir = coordinator.localdir
+          return nil if dir.nil? || dir.to_s.empty?
+
+          src = safe_attr(image, :source).to_s
+          return nil if src.empty? ||
+            src.match?(/\A(?:[a-z][a-z0-9+.-]*:|\/\/|\/)/i)
+
+          path = File.expand_path(src, dir.to_s)
+          File.file?(path) ? path : nil
         end
 
         # Inline SVG images get the declared dimensions on the wrapper (the

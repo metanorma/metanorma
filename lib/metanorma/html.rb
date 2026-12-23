@@ -23,6 +23,7 @@ module Metanorma
     autoload :BaseRenderer, "metanorma/html/base_renderer"
     autoload :Concerns, "metanorma/html/concerns"
     autoload :Generator, "metanorma/html/generator"
+    autoload :ImageDimensions, "metanorma/html/image_dimensions"
     autoload :LabelProfile, "metanorma/html/label_profile"
     autoload :Labeller, "metanorma/html/labeller"
     autoload :RendererDelegation, "metanorma/html/renderer_delegation"
