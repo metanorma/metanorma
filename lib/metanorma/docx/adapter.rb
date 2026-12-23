@@ -16,6 +16,7 @@ module Metanorma
     #
     # Layout (one section, A4):
     #   document title (bibdata)
+    #   boilerplate (copyright, license, legal, feedback statements)
     #   table of contents
     #   preface (abstract, foreword, introduction, preface clauses)
     #   sections in displayorder, annexes, bibliography, colophon, index
@@ -184,6 +185,7 @@ module Metanorma
         @toc_builder = TocBuilder.new(@resolver, @inline_renderer, @context)
         @comment_renderer = CommentRenderer.new(@resolver, @inline_renderer)
         @preface_renderer = new_renderer(PrefaceRenderer)
+        @boilerplate_renderer = new_renderer(BoilerplateRenderer)
         @indexsect_renderer = IndexsectRenderer.new(
           resolver: @resolver, inline_renderer: @inline_renderer,
           walker: @walker
@@ -245,6 +247,7 @@ module Metanorma
       def visit_root(model, doc)
         render_annotations(model, doc)
         render_title(model, doc)
+        render_boilerplate(model, doc)
         render_toc(model, doc)
         visit_body(model, doc)
         render_back_matter(model, doc)
@@ -288,6 +291,18 @@ module Metanorma
         attribute_collection(sections, :p).any? do |para|
           Renderers::ParagraphRenderer.body_title?(para)
         end
+      end
+
+      # Copyright, license, legal and feedback statements, on a page of
+      # their own between the title and the table of contents.
+      def render_boilerplate(model, doc)
+        boilerplate = attribute_value(model, :boilerplate)
+        return unless boilerplate
+
+        drawn = Renderers::Anchoring.first_paragraph_added(doc) do
+          @boilerplate_renderer.render(boilerplate, doc)
+        end
+        doc.page_break if drawn
       end
 
       def render_toc(model, doc)

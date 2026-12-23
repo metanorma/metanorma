@@ -209,6 +209,75 @@ module FigureIndexFixture
   end
 end
 
+# Boilerplate statements of each kind (as ISO and ITU presentation XML
+# write them), ahead of a ToC, a foreword and one clause.
+module BoilerplateDocxFixture
+  XML = <<~XML
+    <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+    <bibdata type="standard"><title language="en" type="main">Boilerplate probe</title></bibdata>
+    <boilerplate><copyright-statement><clause id="bp-copyright" anchor="bp-copyright" inline-header="false"><title id="t1">COPYRIGHT PROTECTED DOCUMENT</title><fmt-title depth="1"><semx element="title" source="t1">COPYRIGHT PROTECTED DOCUMENT</semx></fmt-title>
+    <p id="bp-year">© Probe 2026</p><p id="bp-message">All rights reserved.</p></clause></copyright-statement>
+    <license-statement><clause id="bp-license"><fmt-title depth="1">LICENSE TITLE</fmt-title><p id="bp-license-p">License text.</p></clause></license-statement>
+    <legal-statement><clause id="bp-legal"><fmt-title depth="1">LEGAL TITLE</fmt-title><p id="bp-legal-p">Legal text.</p>
+    <clause id="bp-legal-sub"><fmt-title depth="2">LEGAL SUBTITLE</fmt-title><p id="bp-legal-sub-p">Legal subclause text.</p></clause></clause></legal-statement>
+    <feedback-statement><p id="bp-feedback">Feedback text.</p></feedback-statement></boilerplate>
+    <preface><clause type="toc" id="toc" displayorder="1"><fmt-title depth="1">Contents</fmt-title></clause>
+    <foreword id="fwd" displayorder="2"><fmt-title depth="1">Foreword</fmt-title><p id="fwd-p">Foreword text.</p></foreword></preface>
+    <sections><clause id="c1" displayorder="3"><fmt-title depth="1">1.<tab/>Body</fmt-title><p id="p0">Body text.</p></clause></sections>
+    </metanorma>
+  XML
+
+  TITLES = ["COPYRIGHT PROTECTED DOCUMENT", "LICENSE TITLE", "LEGAL TITLE",
+            "LEGAL SUBTITLE"].freeze
+  TEXTS = ["© Probe 2026", "All rights reserved.", "License text.",
+           "Legal text.", "Legal subclause text.", "Feedback text."].freeze
+  NS = { "w" => BasicDocxFixture::W }.freeze
+
+  module_function
+
+  def result
+    @result ||= Dir.mktmpdir("boilerplate-docx") do |dir|
+      xml_path = File.join(dir, "boilerplate.presentation.xml")
+      docx_path = File.join(dir, "boilerplate.docx")
+      File.write(xml_path, XML)
+      Metanorma::Docx.convert(xml_path, docx_path)
+      document = Zip::File.open(docx_path) { |z| z.read("word/document.xml") }
+      { paragraphs: Nokogiri::XML(document).xpath("//w:body/w:p", NS),
+        check: DocxContentCheck.check(xml_path, docx_path) }
+    end
+  end
+
+  def lines
+    result[:paragraphs].map { |p| p.xpath(".//w:t", NS).map(&:text).join.strip }
+  end
+
+  def styles
+    result[:paragraphs].map do |p|
+      p.at_xpath("w:pPr/w:pStyle/@w:val", NS)&.value.to_s
+    end
+  end
+
+  def toc_entry?(index)
+    styles[index].match?(/\ATOC\d\z/)
+  end
+
+  # Index of the first body paragraph whose text is +text+, ToC entries
+  # left out.
+  def position(text)
+    lines.each_index.find { |i| lines[i] == text && !toc_entry?(i) }
+  end
+
+  def style_of(text)
+    styles[position(text)]
+  end
+
+  def page_break_between?(from, to)
+    result[:paragraphs][position(from)..position(to)].any? do |p|
+      p.at_xpath(".//w:br[@w:type='page']", NS)
+    end
+  end
+end
+
 RSpec.describe Metanorma::Docx::Adapter do
   let(:fixture) { BasicDocxFixture }
 
@@ -347,6 +416,43 @@ RSpec.describe Metanorma::Docx::Adapter do
       found = positions.call(%w[INDEX_TITLE INDEX_ENTRY])
       expect(found.values.all? && found.values == found.values.sort)
         .to be(true), found.inspect
+    end
+  end
+
+  describe "boilerplate statements" do
+    let(:bp) { BoilerplateDocxFixture }
+
+    it "writes every statement title and paragraph once" do
+      all = bp::TITLES + bp::TEXTS
+      expect(all.to_h { |t| [t, bp.lines.count(t)] })
+        .to eq(all.to_h { |t| [t, 1] })
+    end
+
+    it "writes them in source order between the title and the ToC" do
+      order = ["Boilerplate probe", *bp::TITLES, "Feedback text.",
+               "Contents", "Foreword"].map { |t| bp.position(t) }
+      expect(order.all? && order == order.sort).to be(true), order.inspect
+    end
+
+    it "titles them in the boilerplate heading style, outside the outline" do
+      expect(bp::TITLES.map { |t| bp.style_of(t) }.uniq)
+        .to eq(["BoilerplateHeading"])
+    end
+
+    it "keeps the boilerplate titles out of the ToC entries" do
+      toc = bp.lines.each_index.select { |i| bp.toc_entry?(i) }
+        .map { |i| bp.lines[i] }
+      expect(toc).to satisfy("list the foreword and no boilerplate title") { |t|
+        t.any?(/Foreword/) && t.grep(Regexp.union(bp::TITLES)).empty?
+      }
+    end
+
+    it "breaks the page before the ToC" do
+      expect(bp.page_break_between?("Feedback text.", "Contents")).to be(true)
+    end
+
+    it "loses nothing by the content check" do
+      expect(bp.result[:check]["ok"]).to be(true), bp.result[:check].inspect
     end
   end
 
