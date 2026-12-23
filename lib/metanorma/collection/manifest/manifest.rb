@@ -121,7 +121,7 @@ module Metanorma
           config.id, config.title, config.type, config.url,
           Array(config.entry).map do |e|
             [e.id, e.title, e.type, e.url, e.file]
-          end,
+          end
         ].flatten.join(" ")
       end
 
@@ -149,11 +149,9 @@ module Metanorma
       def load_isodoc
         @isodoc and return
         @collection.compile.load_flavor(@flavor)
-        # The docid surface (#docid_prefix, #i18n_init) is legacy IsoDoc
-        # only; the document HTML engine does not implement it.
-        @isodoc = Metanorma::Core::Isodoc.resolve_converter(
-          @flavor, presxml: false, html_engine: :isodoc,
-        )
+        # The docid surface (#docid_prefix, #i18n_init) is on IsoDoc::Convert;
+        # the metadata converter serves it without an HTML engine.
+        @isodoc = Util.load_isodoc(@flavor)
         @isodoc.i18n_init(@lang, @script, nil) # for @i18n.all_parts in docid
       end
 
