@@ -24,6 +24,21 @@ module Metanorma
         attribute :figure,
                   "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
                   collection: true
+        attribute :table,
+                  Metanorma::Document::Components::Tables::TableBlock,
+                  collection: true
+        attribute :formula,
+                  Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
+                  collection: true
+        attribute :quote,
+                  Metanorma::Document::Components::MultiParagraph::QuoteBlock,
+                  collection: true
+        attribute :sourcecode,
+                  Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
+                  collection: true
+        attribute :example,
+                  Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
+                  collection: true
         # String class names: a constant here would trigger the
         # ClauseSection autoload while StandardReferencesSection's own
         # autoload is still in flight, breaking const resolution.
@@ -38,6 +53,11 @@ module Metanorma
           map_element "ul", to: :ul
           map_element "dl", to: :dl
           map_element "figure", to: :figure
+          map_element "table", to: :table
+          map_element "formula", to: :formula
+          map_element "quote", to: :quote
+          map_element "sourcecode", to: :sourcecode
+          map_element "example", to: :example
           map_element "clause", to: :clause
         end
       end
