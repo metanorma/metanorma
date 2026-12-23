@@ -108,7 +108,7 @@ module Metanorma
         # Format can be generated directly from semantic XML
         @timer.time(ext) do
           process_from_semantic_xml(
-            ext, output_paths, semantic_xml, isodoc_options
+            ext, output_paths, semantic_xml, isodoc_options, options
           )
         end
       end
@@ -272,14 +272,19 @@ module Metanorma
       isodoc_error_process(e)
     end
 
-    # Process format directly from semantic XML
-    def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options)
+    # Process format directly from semantic XML. A presentation
+    # converter error becomes a :presentation Diagnostic the gate fails
+    # the build on, as in stage_guard; when the gate would not fail on
+    # it (novalid, suppression) it is pooled into @errors as before.
+    def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options,
+                                  options = {})
       @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
       GC.start
       true # Return as Thread equivalent
     rescue StandardError => e
-      isodoc_error_process(e)
+      (ext == :presentation && stage_failed?(e, :presentation, options)) or
+        isodoc_error_process(e)
       ext != :presentation
     end
 
