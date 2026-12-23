@@ -66,4 +66,46 @@ RSpec.describe "Metanorma::Collection docid prefix and document info" do # ruboc
       .populate_template("{{ doctitle }}|{{ docnumber }}"))
       .to eq("ISO Collection 1|ISO 12345")
   end
+
+  # Renderer#isodoc_builder renders prefatory-content and final-content
+  # through the converter's #parse. The expected markup is what the legacy
+  # converter produced for the same nodes.
+  describe "prefatory and final content" do
+    def build(content)
+      renderer = Metanorma::Collection::Renderer.allocate
+      renderer.instance_variable_set(:@isodoc, collection_conv)
+      node = Nokogiri::XML(<<~XML).root
+        <prefatory-content xmlns="https://www.metanorma.org/ns/standoc">#{content}</prefatory-content>
+      XML
+      renderer.send(:isodoc_builder, node)
+    end
+
+    let(:sourcecode) do
+      <<~XML
+        <sourcecode id="s1"><fmt-sourcecode>puts 1
+        puts 2</fmt-sourcecode></sourcecode>
+      XML
+    end
+    let(:figure) do
+      <<~XML
+        <figure id="f1"><image src="spec/assets/rice_image1.png"
+          mimetype="image/png" height="auto" width="auto"/></figure>
+      XML
+    end
+
+    it "keeps a sourcecode block's whitespace in a <pre>" do
+      expect(build(sourcecode)).to include(
+        '<figure id="s1" class="sourcecode" spellcheck="false" ' \
+        'translation="no"><pre>puts 1<br>puts 2</pre></figure>',
+      )
+    end
+
+    it "wraps a figure's image in a <picture>" do
+      expect(build(figure)).to include(
+        '<figure id="f1" class="figure"><picture>' \
+        '<img src="spec/assets/rice_image1.png" height="auto" ' \
+        'width="auto"></picture></figure>',
+      )
+    end
+  end
 end
