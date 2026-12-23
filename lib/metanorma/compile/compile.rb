@@ -51,11 +51,14 @@ module Metanorma
     attr_reader :errors
     attr_reader :processor
 
-    def initialize
+    # @param log [Metanorma::Utils::Log, nil] the log this compile reports
+    #   to, e.g. a collection's, so a flavor load that aborts lands in the
+    #   caller's diagnostics; a fresh log when nil.
+    def initialize(log: nil)
       @registry = Metanorma::Registry.instance
       @errors = []
       @fontist_installed = false
-      @log = Metanorma::Utils::Log.new
+      @log = log || Metanorma::Utils::Log.new
     end
 
     # Main compile method that orchestrates the document conversion process
