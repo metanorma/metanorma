@@ -1,7 +1,7 @@
-<div class="table-scroll-wrapper">
+<div class="table-scroll-wrapper" role="region" tabindex="0" aria-label="{{ region_label }}">
   {% if caption %}<div class="table-caption">{{ caption }}</div>{% endif %}
 <table{{ attrs }}>
-  {% if summary %}<caption class="table-summary">{{ summary }}</caption>{% endif %}
+  {% if table_caption %}<caption class="table-summary">{{ table_caption }}</caption>{% endif %}
   {% if colgroup_html %}{{ colgroup_html }}{% endif %}
   {% if thead_html %}{{ thead_html }}{% endif %}
   {{ tbody_html }}
