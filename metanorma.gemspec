@@ -67,6 +67,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "sts", "~> 0.6.15"
   spec.add_dependency "svg_conform", "~> 0.2.7"
   spec.add_dependency "tsort"
+  spec.add_dependency "uniword", "~> 1.7", ">= 1.7.21"
   spec.add_dependency "uri"
   spec.add_dependency "uuidtools"
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
