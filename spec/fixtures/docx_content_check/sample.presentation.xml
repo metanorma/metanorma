@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+  <bibdata>
+    <title>Metadata title that is not rendered as a heading</title>
+  </bibdata>
+  <preface>
+    <foreword id="fwd">
+      <title>Foreword</title>
+      <fmt-title id="fwd-title">Foreword</fmt-title>
+      <p id="fwd-p1">This sample exercises the DOCX content check.<fn id="fn1" reference="1"><p>Semantic copy of the footnote.</p></fn><fmt-fn-label>1</fmt-fn-label></p>
+    </foreword>
+  </preface>
+  <sections>
+    <clause id="scope">
+      <title>Scope</title>
+      <fmt-title id="scope-title">1<tab/>Scope</fmt-title>
+      <p id="scope-p1">The scope paragraph names the subject.</p>
+      <p id="scope-p2">Energy is <stem type="AsciiMath">E=mc^2</stem><fmt-stem type="MathML"><math><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math></fmt-stem> here.</p>
+      <table id="tab1">
+        <name>Values</name>
+        <fmt-name>Table 1 — Values</fmt-name>
+        <thead><tr><th>Key</th><th>Value</th></tr></thead>
+        <tbody><tr><td>A</td><td><p>One</p></td></tr></tbody>
+      </table>
+      <figure id="fig1">
+        <name>Diagram</name>
+        <fmt-name>Figure 1 — Diagram</fmt-name>
+        <image id="img1" src="data:image/png;base64,AA==" mimetype="image/png"/>
+      </figure>
+      <formula id="frm1">
+        <stem type="AsciiMath">x = 1</stem>
+        <fmt-stem type="MathML"><math><mi>x</mi><mo>=</mo><mn>1</mn></math></fmt-stem>
+        <key><dl><dt>x</dt><dd><p id="frm1-key">is the measured value</p></dd></dl></key>
+      </formula>
+      <clause id="inline" inline-header="true">
+        <title>Detail</title>
+        <fmt-title id="inline-title">1.1</fmt-title>
+        <p id="inline-p">Inline header body.</p>
+      </clause>
+    </clause>
+  </sections>
+  <bibliography>
+    <references id="normrefs" normative="true">
+      <title>Normative references</title>
+      <fmt-title id="normrefs-title">2<tab/>Normative references</fmt-title>
+      <p id="normrefs-p">The following documents are referred to in the text.</p>
+      <bibitem id="ISO1" type="standard">
+        <title>Semantic title of the reference</title>
+        <docidentifier>ISO 1</docidentifier>
+        <biblio-tag>ISO 1, </biblio-tag>
+        <formattedref><em>Standard reference temperature</em></formattedref>
+      </bibitem>
+      <bibitem id="ISO2" type="standard">
+        <docidentifier>ISO 2</docidentifier>
+        <biblio-tag>ISO 2<fn id="fn2" reference="2"><p>Withdrawn.</p></fn>, </biblio-tag>
+        <formattedref><em>Textile terms</em></formattedref>
+      </bibitem>
+      <bibitem id="hidden-ref" type="standard" hidden="true">
+        <formattedref>A reference that is not rendered</formattedref>
+      </bibitem>
+    </references>
+  </bibliography>
+  <fmt-footnote-container>
+    <fmt-fn-body id="fnbody1" target="fn1" reference="1"><semx element="fn" source="fn1"><p><fmt-fn-label>1</fmt-fn-label>Footnote text for the sample.</p></semx></fmt-fn-body>
+  </fmt-footnote-container>
+</metanorma>
