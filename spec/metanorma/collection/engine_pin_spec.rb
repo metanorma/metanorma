@@ -6,8 +6,8 @@ require "metanorma/core/document_html_converter"
 # Metanorma::Collection reads docids and metadata through the IsoDoc::Convert
 # surface (#info, #docid_prefix, #populate_template), which the document HTML
 # engine does not implement. The collection takes it from its own
-# presentation-layer converter, never from an HTML engine, so it no longer
-# needs the legacy IsoDoc::HtmlConvert (B6, metanorma/metanorma#1545).
+# presentation-layer converter, never from an HTML engine (the legacy IsoDoc
+# HTML converter was removed under B6, metanorma/metanorma#1545).
 RSpec.describe "Metanorma::Collection converter selection" do # rubocop:disable RSpec/DescribeClass
   let(:flavor) { :standoc }
   let(:metadata_converter) { Metanorma::Collection::Util::MetadataConverter }
@@ -30,7 +30,6 @@ RSpec.describe "Metanorma::Collection converter selection" do # rubocop:disable 
     end
 
     it { is_expected.to be_a(metadata_converter) }
-    it { is_expected.not_to be_a(IsoDoc::HtmlConvert) }
     it { is_expected.not_to be_a(Metanorma::Core::DocumentHtmlConverter) }
 
     it "returns the flavor's presentation XML converter for presxml" do
@@ -54,7 +53,6 @@ RSpec.describe "Metanorma::Collection converter selection" do # rubocop:disable 
     end
 
     it { is_expected.to be_a(metadata_converter) }
-    it { is_expected.not_to be_a(IsoDoc::HtmlConvert) }
   end
 
   describe "Manifest#load_isodoc" do

@@ -285,8 +285,7 @@ module Metanorma
         # The collection renderer calls #info, #docid_prefix,
         # #populate_template and #parse on the non-presxml converter. The
         # document HTML engine does not implement them; they live on
-        # IsoDoc::Convert, so {MetadataConverter} serves them without the
-        # legacy IsoDoc::HtmlConvert.
+        # IsoDoc::Convert, so {MetadataConverter} serves them.
         def isodoc_create(flavor, lang, script, xml, presxml: false)
           Metanorma::Core::Isodoc.init(load_isodoc(flavor, presxml: presxml),
                                        lang: lang, script: script, xml: xml)

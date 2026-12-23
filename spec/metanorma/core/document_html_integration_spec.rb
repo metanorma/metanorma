@@ -77,10 +77,11 @@ RSpec.describe "document HTML dispatch with native presentation models" do
       .to be_a(Metanorma::Core::DocumentHtmlConverter)
   end
 
-  it "still resolves the actual legacy HTML converter when asked for isodoc" do
-    expect(Metanorma::Core::Isodoc.resolve_converter(:standoc, presxml: false,
-                                                     html_engine: :isodoc))
-      .not_to be_a(Metanorma::Core::DocumentHtmlConverter)
+  it "rejects the removed isodoc HTML engine" do
+    expect do
+      Metanorma::Core::Isodoc.resolve_converter(:standoc, presxml: false,
+                                                          html_engine: :isodoc)
+    end.to raise_error(ArgumentError, /Unknown html_engine :isodoc/)
   end
 
   describe "review fixes" do

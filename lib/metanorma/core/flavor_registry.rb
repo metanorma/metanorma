@@ -76,8 +76,8 @@ module Metanorma
 
       # Nil means inherit. Only the effective registry lookup supplies the
       # default (the document engine), so an unconfigured taste does not mask
-      # its base's choice. The IsoDoc engine stays selectable with
-      # +html_engine: :isodoc+ per call or per registration.
+      # its base's choice. +:document+ is the only HTML engine; the legacy
+      # IsoDoc engine was removed under B6 (metanorma/metanorma#1545).
       def engine_for(name, kind:, override: nil)
         explicit = Flavor.engine_choice(kind, override)
         chain = flavor_chain(name)
