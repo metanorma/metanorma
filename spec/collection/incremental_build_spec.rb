@@ -17,9 +17,16 @@ RSpec.describe "incremental collection build" do
     ident.gsub(/[^A-Za-z0-9._-]+/, "-").gsub(/-{2,}/, "-").gsub(/\A-|-\z/, "")
   end
 
+  # The fixture, copied into the example's tmpdir once. A render writes run
+  # output (<basename>.diagnostics.json) beside its manifest and documents,
+  # so rendering in INC itself would leave it under spec/fixtures.
+  def work_copy
+    @work_copy ||= File.join(@dir, "src").tap { |d| FileUtils.cp_r(INC, d) }
+  end
+
   # Isolated compile of every member, preserving cross-doc stubs into +store+.
   def compile_isolated(store, out)
-    Dir.chdir(INC) do
+    Dir.chdir(work_copy) do
       Metanorma::Collection.parse("collection.yml").render(
         format: %i[xml], output_folder: out,
         preserve_unresolved: true, artifact_store_dir: store
@@ -56,6 +63,16 @@ RSpec.describe "incremental collection build" do
     part1 = semantics.find { |f| f.include?("ISO-99000-1") }
     expect(File.read(part1)).to include('bibitemid="part2')
     expect(Dir[File.join(store, "*.anchors.json")].size).to eq 2
+  end
+
+  # The report is written even when the render aborts (e.g. metanorma-iso
+  # missing from the bundle), so check the fixture tree either way.
+  it "leaves no run output in the fixture tree" do
+    compile_isolated(store, "iso")
+  rescue SystemExit
+    nil
+  ensure
+    expect(Dir[File.join(INC, "**", "*.diagnostics.json")]).to be_empty
   end
 
   it "reinflates the stored stubs into resolved cross-document links" do
