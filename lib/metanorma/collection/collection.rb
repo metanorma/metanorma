@@ -44,12 +44,16 @@ module Metanorma
       @documents = args[:documents] || {} # feeds initialize_directives, initialize_docs
       @bibdatas = args[:documents] || {}
       initialize_vars
-      diagnostics_on_abort do
-        initialize_config(args[:config])
-        initialize_directives
-        initialize_docs
-        validate_flavor(flavor)
-      end
+      diagnostics_on_abort { initialize_collection(args[:config]) }
+    end
+
+    # The steps that can load the flavor gem (Manifest, validate_flavor),
+    # run under diagnostics_on_abort by initialize.
+    def initialize_collection(config)
+      initialize_config(config)
+      initialize_directives
+      initialize_docs
+      validate_flavor(flavor)
     end
 
     def initialize_docs
@@ -164,18 +168,22 @@ module Metanorma
     end
 
     def render(opts)
-      opts[:format].nil? || opts[:format].empty? and
-        opts[:format] = @format || [:html]
-      opts[:log] = @log
-      opts[:flavor] = @flavor
-      opts.key?(:changed_since) or opts[:changed_since] = @change_set
-      output_folder(opts)
+      render_opts(opts)
       cr = diagnostics_on_abort do
         ::Metanorma::Collection::Renderer.render self, opts
       end
       clean_exit
       render_failures_abort(cr)
       cr
+    end
+
+    def render_opts(opts)
+      opts[:format].nil? || opts[:format].empty? and
+        opts[:format] = @format || [:html]
+      opts[:log] = @log
+      opts[:flavor] = @flavor
+      opts.key?(:changed_since) or opts[:changed_since] = @change_set
+      output_folder(opts)
     end
 
     # A member whose rendering fails no longer lets the collection
