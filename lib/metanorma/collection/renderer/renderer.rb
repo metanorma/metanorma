@@ -72,7 +72,7 @@ module Metanorma
         @locale = @xml.at("//xmlns:bibdata/xmlns:locale")&.text
         @registry = Metanorma::Registry.instance
         @flavor = options[:flavor] || flavor
-        @compile = Compile.new
+        @compile = Compile.new(log: options[:log])
         @compile.load_flavor(@flavor)
 
         # output processor for flavour

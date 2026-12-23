@@ -44,7 +44,13 @@ module Metanorma
       @documents = args[:documents] || {} # feeds initialize_directives, initialize_docs
       @bibdatas = args[:documents] || {}
       initialize_vars
-      initialize_config(args[:config])
+      diagnostics_on_abort { initialize_collection(args[:config]) }
+    end
+
+    # The steps that can load the flavor gem (Manifest, validate_flavor),
+    # run under diagnostics_on_abort by initialize.
+    def initialize_collection(config)
+      initialize_config(config)
       initialize_directives
       initialize_docs
       validate_flavor(flavor)
@@ -58,10 +64,10 @@ module Metanorma
     end
 
     def initialize_vars
-      @compile = Metanorma::Compile.new # feeds @manifest
       @log = Metanorma::Utils::Log.new
       @log.suppress_log = { severity: 4, category: [], error_ids: [],
                             locations: [] }
+      @compile = Metanorma::Compile.new(log: @log) # feeds @manifest
       @disambig = Util::DisambigFiles.new
     end
 
@@ -91,12 +97,23 @@ module Metanorma
     end
 
     def validate_flavor(flavor)
-      ::Metanorma::Compile.new.load_flavor(flavor)
+      @compile.load_flavor(flavor)
     end
 
     # Writes <collection dir>/<manifest basename>.diagnostics.json.
     def clean_exit
       @log.write_diagnostics(File.join(@dirname, File.basename(@file, ".*")))
+    end
+
+    # A flavor gem that fails to load emits its :parse Diagnostic to
+    # @log (through @compile, or the Renderer's Compile) and aborts;
+    # write the log before the abort unwinds, so the Diagnostic and its
+    # backtrace reach <manifest>.diagnostics.json.
+    def diagnostics_on_abort
+      yield
+    rescue SystemExit
+      clean_exit
+      raise
     end
 
     # Serialize under the Nokogiri XML adapter that Config pins at load.
@@ -151,16 +168,22 @@ module Metanorma
     end
 
     def render(opts)
+      render_opts(opts)
+      cr = diagnostics_on_abort do
+        ::Metanorma::Collection::Renderer.render self, opts
+      end
+      clean_exit
+      render_failures_abort(cr)
+      cr
+    end
+
+    def render_opts(opts)
       opts[:format].nil? || opts[:format].empty? and
         opts[:format] = @format || [:html]
       opts[:log] = @log
       opts[:flavor] = @flavor
       opts.key?(:changed_since) or opts[:changed_since] = @change_set
       output_folder(opts)
-      cr = ::Metanorma::Collection::Renderer.render self, opts
-      clean_exit
-      render_failures_abort(cr)
-      cr
     end
 
     # A member whose rendering fails no longer lets the collection

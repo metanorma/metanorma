@@ -44,6 +44,56 @@ RSpec.describe Metanorma::Collection do
     end
   end
 
+  describe "a flavor gem that fails to load" do
+    let(:base) { "#{INPATH}/collection1" }
+    let(:report) { "#{base}.diagnostics.json" }
+    let(:render_opts) do
+      { format: %i[xml], output_folder: OUTPATH,
+        compile: { install_fonts: false } }
+    end
+    let(:parse_failure) do
+      { rule_id: "METANORMA_FLAVOR_LOAD", stage: "parse", severity: 0,
+        message: a_string_including("metanorma-missing", "no such gem"),
+        context: a_string_including(__FILE__) }
+    end
+
+    # Every flavor load aborts the way a broken flavor gem does: the
+    # :parse Diagnostic goes to the log the load was given, then abort.
+    def break_flavor_loads
+      loader = Metanorma::Core::FlavorLoader
+      allow(loader).to receive(:load_flavor) do |_flavor, log: nil|
+        err = LoadError.new("no such gem")
+        err.set_backtrace(caller)
+        loader.flavor_load_failure(err, "metanorma-missing", log)
+      end
+    end
+
+    # The <manifest>.diagnostics.json report the aborted run leaves.
+    def report_after_abort
+      yield
+    rescue SystemExit
+      Metanorma::Diagnostic::Report.from_json(File.read(report))
+    end
+
+    before { FileUtils.rm_f(report) }
+    after { FileUtils.rm_f(report) }
+
+    it "writes the :parse Diagnostic to <manifest>.diagnostics.json " \
+       "when the collection's flavor load aborts" do
+      break_flavor_loads
+      expect(report_after_abort { described_class.parse("#{base}.yml") }
+        .diagnostics.last).to have_attributes(parse_failure)
+    end
+
+    it "writes the :parse Diagnostic to <manifest>.diagnostics.json " \
+       "when the flavor load aborts during render" do
+      col = described_class.parse("#{base}.yml")
+      break_flavor_loads
+      written = report_after_abort { col.render(render_opts) }
+      expect(written.diagnostics.last).to have_attributes(parse_failure)
+    end
+  end
+
   context "parse" do
     it "YAML collection manifest to YAML" do
       mock_pdf
