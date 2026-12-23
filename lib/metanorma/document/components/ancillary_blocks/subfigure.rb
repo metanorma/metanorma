@@ -12,7 +12,7 @@ module Metanorma
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
           attribute :image, Metanorma::Document::Components::IdElements::Image
           attribute :figure, Subfigure, collection: true
-          attribute :key, :string
+          attribute :key, KeyElement
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
           attribute :semx_id, :string
           attribute :autonum, :string
