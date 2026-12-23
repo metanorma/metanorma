@@ -1,0 +1,3282 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic" version="3.6.14" schema-version="v2.3.0" flavor="standoc">
+<bibdata type="standard">
+<title language="en" type="main">EXPRESS mapping language specification</title>
+<docidentifier primary="true">ELF 5006:2025</docidentifier><docnumber>5006</docnumber><date type="updated"><on>2025-10-19</on></date><contributor><role type="author"/><person>
+<name><completename>Thomas Thurman</completename></name>
+<affiliation><organization>
+<name>EXPRESS Language Foundation</name>
+</organization></affiliation></person></contributor><contributor><role type="author"/><person>
+<name><completename>Ronald Tse</completename></name>
+<affiliation><organization>
+<name>EXPRESS Language Foundation</name>
+</organization></affiliation></person></contributor><contributor><role type="author"><description>committee</description></role><organization><subdivision type="Technical committee">
+<name>EXPRESS</name>
+</subdivision></organization></contributor><edition>1</edition><version>2025-10-19</version><language>en</language><script>Latn</script><status><stage>published</stage></status><copyright><from>2025</from></copyright><ext><doctype>standard</doctype><flavor>standoc</flavor></ext></bibdata><metanorma-extension><semantic-metadata><stage-published>true</stage-published></semantic-metadata>
+<presentation-metadata><output-extensions>xml,html,doc,pdf,rxl</output-extensions><toc-heading-levels>2</toc-heading-levels><html-toc-heading-levels>2</html-toc-heading-levels><doc-toc-heading-levels>2</doc-toc-heading-levels><pdf-toc-heading-levels>2</pdf-toc-heading-levels></presentation-metadata></metanorma-extension>
+<preface><foreword id="_75dbaad4-c118-d014-92b0-39dd95bc07a6" obligation="informative">
+<title id="_41c9fad3-d4c1-eecc-4fad-f91704acc026">Foreword</title>
+<p id="_4cbc91f6-72f7-f373-f352-fca35fd45b24">The EXPRESS Language Foundation (“ELF”) is a registered public charity in the US that facilitates the education, standardization, research, promotion, definition, and usage of information modelling and programming languages, with a focus on the EXPRESS language family.</p>
+
+<p id="_25b7e2a0-3e34-4116-16b7-7bc764be0798">ELF works with international partners and experts across the globe, reflecting the international nature of its mission. More information about ELF is available on the official website (<link target="https://www.expresslang.org"/>).</p>
+
+<p id="_c3070e2b-5314-e9cc-7ea8-53ddbc4ddb4e">The procedures used to develop this document and those intended for its further maintenance are described in the ELF Directives.</p>
+
+<p id="_a9b312e9-c58b-9d21-a094-1a745538e0ef">In particular, the different approval criteria needed for the different types of ELF documents should be noted. This document was drafted in accordance with the editorial rules of the ELF Directives.</p>
+
+<p id="_6f84afb4-f9bb-9884-d709-1dd5490ce521">Attention is drawn to the possibility that some of the elements of this document may be the subject of patent rights. ELF shall not be held responsible for identifying any or all such patent rights. Details of any patent rights identified during the development of the document will be provided in the Introduction.</p>
+
+<p id="_882b2a20-4eba-ae6e-3dc1-2ffc96683fc9">Any trade name used in this document is information given for the convenience of users and does not constitute an endorsement.</p>
+
+<p id="_e96b4fe2-dc1d-9000-b877-6cec2b095d07">This document was prepared by Technical Committee <em>EXPRESS</em>.</p>
+</foreword><introduction id="_f713aaa2-4089-5ce0-6287-93f3707a2da6" obligation="informative">
+<title id="_2b2e98d1-114a-3da4-8556-01ae0a724280">Introduction</title>
+<clause id="_e7cb402f-c5e9-6504-730d-8c6fd43b1733" inline-header="false" obligation="informative">
+<title id="_b82725b2-8829-fc90-ba08-738fff20cdac">General</title>
+<p id="_84154683-a525-785f-a5b8-16ac47b79a6f">The EXPRESS mapping language is a domain-specific language designed to express reference paths between entities in a set of EXPRESS schemas.</p>
+
+<p id="_3f43de62-b11b-c202-6a64-b797a5df7f0f">It provides a formal syntax and semantics for specifying how entities in one schema relate to entities in another schema through a series of navigations. These paths can include subtype and supertype relationships, forward and inverse attribute navigations, and constraints on entity attributes.</p>
+
+<p id="_c3399508-f143-ffb5-7966-5fa18be26ec8">The operators and syntax to express allow for these navigations to be defined precisely and unambiguously.</p>
+
+<p id="_507f8676-b790-bdac-da95-d02024783654">The mapping language serves several purposes:</p>
+
+<dl id="_61593922-a7c9-08d9-fe6d-56fa999ceed0"><dt>Documentation</dt>
+<dd id="_de6632d7-c72c-e0e7-9145-1f868c826f12"><p id="_61e4c625-0aeb-fa7b-2d24-a2ecc0c1f960">Provides a clear, machine-readable specification of how concepts of a conceptual model described in EXPRESS maps to an implementation described in another EXPRESS schema.</p>
+</dd>
+<dt>Validation</dt>
+<dd id="_c3476774-e126-4697-8003-22506702acf1"><p id="_2b7bc034-2e21-f536-b9d7-9b8a9e8d6f3b">Enables automated validation that mapping paths are correct and traverse valid relationships in the EXPRESS schema.</p>
+</dd>
+<dt>Interoperability</dt>
+<dd id="_e3c6a0b8-b686-f53e-a9ff-7588581a3492"><p id="_7952d889-7872-e524-0f15-4b00fd6a7def">Ensures consistent interpretation of mappings across different tools and implementations.</p>
+</dd>
+<dt>Maintenance</dt>
+<dd id="_b8494b35-9f57-5517-c6fa-542db090fcaf"><p id="_a9452a4d-e322-aca7-9e80-647c1290d649">Facilitates detection of broken mappings when schemas evolve.</p>
+</dd>
+</dl>
+</clause>
+
+<clause id="_da049024-faeb-4f02-8839-41f9ca5b64d7" inline-header="false" obligation="informative">
+<title id="_07a2a4df-5cde-3486-c11a-4ab1ca442eea">Historical context</title>
+<p id="_1958bdc6-dc55-5dc6-2d44-e18dfd2935d5">In ISO 10303 (STEP), requirements of the application modules are defined using Application Resource Models (ARMs) expressed in EXPRESS.</p>
+
+<p id="_17058a83-daa1-2c5a-2f3d-ea98c5f3a426">The implementation of these requirements is defined using Module Interpreted Models (MIMs), also expressed in EXPRESS.</p>
+
+<p id="_821c1e18-f42a-138b-80ec-0a0685091524">The EXPRESS mapping language was developed to formally express the relationships between ARM entities and MIM entities.</p>
+</clause>
+</introduction></preface><sections>
+
+<clause id="_9fcfa1b3-e568-2c8e-3871-4dbbed5872cb" type="scope" inline-header="false" obligation="normative">
+<title id="_f70b6ff6-6131-0e24-81e1-850dbe94b63d">Scope</title>
+<p id="_9f6ae645-864b-9708-9c3f-30ec95af454a">This document describes the EXPRESS mapping language used to express reference paths amongst a set of EXPRESS schemas.</p>
+</clause>
+
+
+
+<terms id="_1bef8043-b638-6a99-0c70-f12aad990e06" obligation="normative">
+<title id="_dfb2eab2-f980-6365-3c47-81d0eb272962">Terms and definitions</title><p id="_1fbc7bf1-a8de-c3eb-ee88-3b4cf950e61b">For the purposes of this document, the following terms and definitions apply.</p>
+<term id="_7f006da7-e14b-0c78-dbb7-38d23ebf0fdf" anchor="term-application-resource-model"><preferred><expression>
+<name>application resource model</name>
+</expression>
+</preferred><preferred><expression>
+<name>ARM</name>
+</expression>
+</preferred>
+
+
+
+<definition id="_6f01b874-1f6c-2057-71f6-ff7df26fdace"><verbal-definition id="_bbf5693b-47c5-2c13-0929-fe45983f81ee"><p id="_83828558-ac75-be53-84a5-c739819e5a35">conceptual model that represents application domain concepts in a neutral, implementation-independent manner</p></verbal-definition></definition>
+
+
+ <source status="identical" type="authoritative"><origin bibitemid="ISO10303-2" type="inline" citeas=""/></source></term>
+
+<term id="_d827d571-c886-db5c-0f86-46234c51bd32" anchor="term-module-interpreted-model"><preferred><expression>
+<name>module interpreted model</name>
+</expression>
+</preferred><preferred><expression>
+<name>MIM</name>
+</expression>
+</preferred>
+
+
+
+<definition id="_2da94f5d-b694-50fe-12f4-1af97a26a077"><verbal-definition id="_6814d2a9-468a-8508-accc-5d5fc977f1f5"><p id="_03153069-7653-ced4-7269-7495fb5c7183">implementation model that maps ARM concepts to EXPRESS constructs using entities and relationships from integrated resources</p></verbal-definition></definition>
+
+
+ <source status="identical" type="authoritative"><origin bibitemid="ISO10303-2" type="inline" citeas=""/></source></term>
+
+<term id="_1b824d80-0290-1550-41ab-31bfdbfef5b4" anchor="term-reference-path"><preferred><expression>
+<name>reference path</name>
+</expression>
+</preferred>
+<definition id="_5c4a0f0a-6bde-3abf-d975-cb8cf7b649cc"><verbal-definition id="_01f9d1a4-0bb7-848f-2687-614af487e8a7"><p id="_fe311492-f9a8-dd36-1089-2cd7f8bca165">sequence of navigation steps through EXPRESS schema entity relationships, expressing how an entity in one schema relates to an entity in another schema</p></verbal-definition></definition>
+ </term>
+
+<term id="_62d0ca0c-1624-752c-c7b1-cc3311335402" anchor="term-subtype-relationship"><preferred><expression>
+<name>subtype relationship</name>
+</expression>
+</preferred>
+<definition id="_841ef283-b697-cabe-7581-8dd2b4a7d4d6"><verbal-definition id="_0d88d9af-9cf2-9815-637a-7e88a05a8608"><p id="_84472703-f647-328b-67f3-e6aaea5ca7fc">relationship where one entity inherits all attributes and constraints from another entity, expressed in EXPRESS with the SUBTYPE OF construct</p></verbal-definition></definition>
+ </term>
+
+<term id="_7b8aca16-a2ef-f334-5778-f45577081b6e" anchor="term-supertype-relationship"><preferred><expression>
+<name>supertype relationship</name>
+</expression>
+</preferred>
+<definition id="_2e58d33a-95d0-f866-60ae-f839a91561d5"><verbal-definition id="_6a420174-c892-e262-ee7f-706efbf03c64"><p id="_561abd04-84a2-1ec2-fa4b-1da5e62db9c0">relationship where an entity serves as a base type for one or more subtypes, providing attributes and constraints inherited by those subtypes</p></verbal-definition></definition>
+ </term>
+
+<term id="_17182c14-3fab-fb54-e673-d9b529de48cc" anchor="term-forward-attribute-navigation"><preferred><expression>
+<name>forward attribute navigation</name>
+</expression>
+</preferred>
+<definition id="_43879f72-b357-e799-aada-5521e7f343ec"><verbal-definition id="_02ccb03a-5815-c8b6-447d-b068b360130a"><p id="_426d74ba-08bb-9ff6-1c07-a7e8e63ccf9e">navigation that follows an attribute from an entity to the entity it references</p></verbal-definition></definition>
+
+
+ <termexample id="_3abb3e38-6aae-5dab-275e-418dd395ba43"><p id="_c71db930-29fe-d145-b980-4a0f34eca60d">Navigating from <tt>product_definition</tt> through attribute <tt>formation</tt> to <tt>product_definition_formation</tt>.</p>
+</termexample></term>
+
+<term id="_06418b09-b383-4b33-c9fa-40c576a04f29" anchor="term-inverse-attribute-navigation"><preferred><expression>
+<name>inverse attribute navigation</name>
+</expression>
+</preferred>
+<definition id="_035f8089-bfbd-c886-1adb-088510d39643"><verbal-definition id="_493eb59b-0044-6de4-f2d8-8ab5d54aefed"><p id="_966d442b-9be4-609e-d4f2-1a358778d8cc">navigation that finds entities referencing the current entity through a specific attribute</p></verbal-definition></definition>
+
+
+ <termexample id="_72a1b62d-d043-45d0-091a-3f262ebc0e30"><p id="_048ac084-964f-56c0-cd8c-26ecf84c65a4">Finding all <tt>product_definition_relationship</tt> entities that reference a <tt>product_definition</tt> through their <tt>related_product_definition</tt> attribute.</p>
+</termexample></term>
+
+<term id="_0113d745-6e42-5e4f-49fa-f2b93868f70d" anchor="term-constraint-block"><preferred><expression>
+<name>constraint block</name>
+</expression>
+</preferred>
+<definition id="_6fd8967b-ce04-47a6-6e10-c10b5ebd50ff"><verbal-definition id="_ae0b8633-9100-3d6c-6627-6a1995c73790"><p id="_5ecbee75-b0c0-7474-a457-70102b281834">expression that specifies conditions that entities or attributes must satisfy during path navigation</p></verbal-definition></definition>
+
+
+ <termexample id="_213fce91-3277-bc68-b72c-06445cb1c61c"><p id="_2c109b5a-1c36-0296-dfa9-2e790ae958ab"><tt>{product_definition_relationship.name = 'definition usage'}</tt> requires the <tt>name</tt> attribute to equal the specified string value.</p>
+</termexample></term>
+
+<term id="_11af842a-51e7-7bec-8199-a443029725ac" anchor="term-navigation-step"><preferred><expression>
+<name>navigation step</name>
+</expression>
+</preferred>
+<definition id="_38bc7dd7-74aa-8956-b6ec-ef4c9244c360"><verbal-definition id="_c691d6ee-6f30-6e96-46a8-5998614ebe51"><p id="_00ae3741-ec51-31fb-44eb-31ac81f132b7">single element in a reference path representing one traversal operation (subtype, supertype, forward navigation, or inverse navigation)</p></verbal-definition></definition>
+ </term>
+
+<term id="_cfe27ce8-5adb-2684-a69a-648de1934de0" anchor="term-path-expression"><preferred><expression>
+<name>path expression</name>
+</expression>
+</preferred>
+<definition id="_f5c27eb0-ee81-e68f-cc2e-dcf43aeabbff"><verbal-definition id="_6abaef8d-074c-97ca-19a8-b2f3f5ea78cc"><p id="_6ca1288b-a5cb-1189-209f-39f0c169c090">complete reference path from one schema entity to another schema entity, composed of at least one navigation step</p></verbal-definition></definition>
+ </term>
+</terms>
+
+<clause id="_47423a10-5f04-6099-9c85-ed3ed8134cca" anchor="overview" inline-header="false" obligation="normative">
+<title id="_fa60ebe4-df81-26ab-43f3-74c278d0d89e">Overview</title>
+<clause id="_d7c19464-310d-efa5-45c3-ba0fe3a00f0f" inline-header="false" obligation="normative">
+<title id="_53d82e48-1024-e16a-9901-40ceda1ab9b0">General</title>
+<p id="_0b8c7382-13d5-7553-f831-45a7ad2472d8">The EXPRESS mapping language is a formal notation for specifying reference paths between entities in EXPRESS schemas.</p>
+
+<p id="_5be5152f-bc35-b0ad-11ff-c37e177105a8">A reference path describes a sequence of navigation steps that traverse entity relationships in the schema, starting from one schema entity and ending at another schema entity.</p>
+
+<p id="_bd3ab673-c82e-4578-9cbe-9e8b8e0973b3">There are two types of reference paths used in EXPRESS mapping:</p>
+
+<ul id="_eedcb11d-4fc4-c7ad-9194-7c5e9b5b76c6"><li><p id="_bb0a4d4d-54e7-aa29-8eda-afcf86252fd7">Entity reference paths: Define how an entity in one schema relates to an entity in another schema through a series of navigations.</p>
+</li>
+<li><p id="_a153d991-7a63-aa25-284f-ffb4086a1165">Attribute reference paths: Define how an attribute of an entity in one schema relates to an attribute of an entity in another schema through a series of navigations.</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_ca4dedb5-059a-3c83-45a6-cbeb1f39255b" inline-header="false" obligation="normative">
+<title id="_2a721635-656e-16e2-5662-373dca153f09">Path structure</title>
+<p id="_d279d951-899f-b19a-d968-12ec907b30d1">A reference path consists of one or more navigation steps, where each step represents:</p>
+
+<ul id="_9765a3f7-aa04-b53d-66eb-174fa249afa9"><li><p id="_a5d1c899-7510-9e79-a7a6-9b5118236e4f">A subtype or supertype relationship between entities;</p>
+</li>
+<li><p id="_3a6b4f4a-379c-f80e-ef51-55b88624cb4c">Forward navigation through an attribute to a referenced entity;</p>
+</li>
+<li><p id="_6a97b463-5f73-9438-1904-9aec0865e8c7">Inverse navigation from a referenced entity back through an attribute;</p>
+</li>
+<li><p id="_a2eea53b-1898-721f-fbbd-14a69d1d1e10">Optional constraints on entities or attributes.</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_2c56372f-76a3-ffae-48a0-11a21573f1ea" inline-header="false" obligation="normative">
+<title id="_4a2c002e-fe7c-c2db-2bbd-a821d0737e27">Basic example</title>
+<p id="_781d39b2-b32c-4974-4280-3b51fcabaccd">The following simple path shows navigation through subtype relationships:</p>
+
+<sourcecode id="_91f37313-c480-222e-95b9-69085c0a89c5"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition</body></sourcecode>
+
+
+<p id="_3eb94ee0-823a-a653-5a5d-f899da72e47f">This path indicates that <tt>land</tt> is a subtype of <tt>stratum_feature_template_component</tt>, which is a subtype of <tt>laminate_component</tt>, and so on, ultimately reaching <tt>product_definition</tt>.</p>
+</clause>
+
+<clause id="_89f42c2a-c5d6-ae89-68c8-f3541a339fb3" inline-header="false" obligation="normative">
+<title id="_8519f718-716c-4c60-dc35-961cd20f2a18">Path with attribute navigation</title>
+<p id="_10fd3d5b-5825-2d22-3d6c-0b2c0bbdfd28">More complex paths include attribute navigation:</p>
+
+<sourcecode id="_c378c667-30d8-34ff-8c1a-090b90c85e34"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+product_definition_relationship.relating_product_definition -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_9d088aab-5ea8-21d3-1f67-c5e341bb927e">This path:</p>
+
+<ol id="_e6e1a682-3461-f238-a561-2e948b811b5d" type="arabic"><li><p id="_200ca0df-ea71-ae60-b911-b002ca276711">Starts from <tt>product_definition</tt></p>
+</li>
+<li><p id="_2b91cb21-28d8-9298-ec0a-0a9e62c574c8">Navigates inversely through the <tt>related_product_definition</tt> attribute to find <tt>product_definition_relationship</tt> entities</p>
+</li>
+<li><p id="_8dd24bd2-cfe6-fa66-dce3-d0993b9ae939">Then navigates forward through the <tt>relating_product_definition</tt> attribute back to another  <tt>product_definition</tt></p>
+</li>
+</ol>
+</clause>
+
+<clause id="_832b6440-45be-2252-46bb-3f511ed4e30e" inline-header="false" obligation="normative">
+<title id="_a4cd9917-fb92-7e12-083e-015e6664cff8">Path with constraints</title>
+<p id="_e5de3e94-31bf-ff5f-abd0-7b82b4f54571">Paths can include constraints to specify required conditions:</p>
+
+<sourcecode id="_630fd54b-e0fc-887c-207a-0daecc160b89"><body>product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}</body></sourcecode>
+
+
+<p id="_5b316e21-bb14-7398-8eb5-dfd02b8c5a11">This constrains the path to only <tt>product_definition_relationship</tt> entities where the  <tt>name</tt> attribute equals <tt>'definition usage'</tt>.</p>
+</clause>
+
+<clause id="_23bcf081-e844-110d-fef2-8e340a7c1a9a" inline-header="false" obligation="normative">
+<title id="_f69c557d-b4c8-ab10-6bbf-89855bb29551">Role in ISO 10303 modules</title>
+<p id="_064e2abd-e957-ced7-f1da-b49fa61fc5f4">In ISO 10303 application modules, mapping files specify how each ARM entity and attribute maps to MIM entities. These mappings appear in YAML files with the following structure:</p>
+
+<sourcecode id="_a5b3e45c-4a50-64a9-7e92-1b0b99f202d0" lang="yaml"><body>ae:  # Application elements
+  - entity: ARM_Entity_Name
+    aimelt:
+      content: mim_entity_name
+    refpath:
+      content: |-
+        {reference path here}
+    aa:  # Attribute assertions
+      - attribute: attribute_name
+        assertion_to: Target_ARM_Entity
+        refpath:
+          content: |-
+            {attribute reference path here}</body></sourcecode>
+
+
+<p id="_d5c72b4d-bb07-2731-a600-eb560b5f1000">The <tt>refpath.content</tt> fields contain reference paths expressed in the mapping language specified by this document.</p>
+</clause>
+</clause>
+
+<clause id="_c06f150b-6879-86cd-1662-90b5d4645588" anchor="operators" inline-header="false" obligation="normative">
+<title id="_bb915b81-f65f-3655-dc9c-3245423cefbc">Operators</title>
+<clause id="_7a195605-6e35-1494-2d7a-73dafbaa75d1" inline-header="false" obligation="normative">
+<title id="_0175f76d-716b-304d-d5e0-55b2c2c71130">General</title>
+<clause id="_50eee3a0-e57d-4a07-37c9-a001d010c90a" inline-header="false" obligation="normative">
+<title id="_fe9c835c-6824-5635-27a0-4ba9f6d267ee">Description</title>
+<p id="_459a5616-99b2-3b65-ce2c-cd652c5be759">The mapping language uses operators to express different types of navigation through EXPRESS schema entity relationships.</p>
+
+<p id="_0c491a44-dc6e-c43a-33a7-62c830544e68">Each operator has specific semantics defining how entities and attributes relate in the path traversal.</p>
+
+<p id="_6ef6c88a-78b7-34a9-5f0a-85438fb0296d">The operators are described in the sections below.</p>
+
+<table id="_5df4796b-0f25-39a2-8887-39049c23cb86"><colgroup><col width="12.5%"/><col width="50%"/><col width="37.5%"/></colgroup>
+<name id="_80360730-983e-d17b-3291-e347adff4c5b">Summary of operators</name>
+<thead><tr id="_d3f5aa2c-24bf-a2b1-0f50-8e46cd640619"><th id="_7573ec8a-2c35-506f-108e-e0b4375c59ea" valign="top" align="left">Operator</th>
+<th id="_eaf78a91-8f27-c869-15bf-a20ec0849ce2" valign="top" align="left">Description</th>
+<th id="_53583021-2d8b-2a5a-fea6-bc8907434339" valign="top" align="left">Example</th>
+</tr></thead>
+<tbody><tr id="_a9454dca-0687-188e-8791-95157fd68c60"><td id="_1bef4e92-b2ad-7334-ce96-b6d0bbb86f79" valign="top" align="left"><tt>&lt;=pass:c,q,a,m,p[</tt></td>
+<td id="_4089b703-3904-7218-3c7e-557e7a67d737" valign="top" align="left">Subtype relationship (left is subtype of right)</td>
+<td id="_7c0ebe6c-a8b8-d887-46b8-25fbc71a86fc" valign="top" align="left"><tt>]entity_a &lt;= entity_b</tt></td>
+</tr><tr id="_25a46feb-0da6-29fb-a957-a4516ca03cc4"><td id="_d13a7a8e-bbc0-63ad-087b-16ec582c43eb" valign="top" align="left"><tt>=&gt;pass:c,q,a,m,p[</tt></td>
+<td id="_a533b197-a083-1e26-579c-52ae3a320b2c" valign="top" align="left">Supertype relationship (left is supertype of right)</td>
+<td id="_dd7cace9-0944-ec90-89a7-031bc49d63e5" valign="top" align="left"><tt>]entity_a =&gt; entity_b</tt></td>
+</tr><tr id="_28bd33c9-06ca-f287-6867-82efc0ae6869"><td id="_d702cc00-630d-b6a1-d463-a8755f907f44" valign="top" align="left"><tt>&lt;-pass:c,q,a,m,p[</tt></td>
+<td id="_8740c739-7bd1-f2df-2c69-a94400021998" valign="top" align="left">Inverse relationship (navigate backwards)</td>
+<td id="_04bcdc56-671a-02af-8575-e6776a197b5a" valign="top" align="left"><tt>]entity_a &lt;- entity_b.attr</tt></td>
+</tr><tr id="_c530705f-ae54-2964-2aa7-be46841a1f8c"><td id="_51783c05-9b16-23bd-e128-a206b5e6c16c" valign="top" align="left"><tt>-&gt;pass:c,q,a,m,p[</tt></td>
+<td id="_43cfdb6d-7f84-1a80-529d-9ef2f3de9ec3" valign="top" align="left">Forward relationship (navigate through attribute)</td>
+<td id="_5dc92ecd-c1d3-34ed-a9bd-88eae2534c12" valign="top" align="left"><tt>]entity_a.attr -&gt; entity_b</tt></td>
+</tr><tr id="_8c3b0158-6d63-820c-22fe-16f0df8cd540"><td id="_3b14f2bd-dc72-024d-4bb5-9c6e740e0673" valign="top" align="left"><tt>{...}</tt></td>
+<td id="_e21486ea-3300-1847-582f-bba03c3b6f12" valign="top" align="left">Constraint block</td>
+<td id="_a64d7497-c91d-f59d-b472-2815746322f5" valign="top" align="left"><tt>{entity.attr = 'value'}</tt></td>
+</tr><tr id="_d393740f-fab1-ed1e-bb95-58f92be55f1e"><td id="_45bb6eba-efcc-90a4-2dd0-57c10cee44b6" valign="top" align="left"><tt>[...]</tt></td>
+<td id="_387f2fe4-bd89-201e-6b65-4eada31fdea8" valign="top" align="left">Required section constraint</td>
+<td id="_7a5cad68-9345-cc0d-5a3a-d74e3eb18f36" valign="top" align="left"><tt>[section1][section2]</tt></td>
+</tr><tr id="_5bc13b44-35de-5a75-6108-d674a309c662"><td id="_7add98e1-a7f3-ab35-2b3e-f29555e3d1a2" valign="top" align="left"><tt>(...)</tt></td>
+<td id="_579983b3-ccbe-9190-b915-4225707019ac" valign="top" align="left">Alternative section</td>
+<td id="_ce6ea5ef-77c9-b5c1-16f2-00f5cbf3d6ba" valign="top" align="left"><tt>(alt1)(alt2)</tt></td>
+</tr><tr id="_c0c1dbee-88a2-0216-46f0-f4a4412510ee"><td id="_ceffd5e4-9532-a483-17f1-174e67e4494d" valign="top" align="left"><tt>&lt;...&gt;</tt></td>
+<td id="_f194cfcd-fe6e-5609-ddaa-5e591bd998d3" valign="top" align="left">Required reference path</td>
+<td id="_537c8719-8e5c-e07c-338c-599e155988fb" valign="top" align="left"><tt>&lt;path&gt;</tt></td>
+</tr><tr id="_1a3bec96-8fd7-8f13-d3ae-b099922320f8"><td id="_da711a9c-bd3e-5bc1-00f6-fb869ef71aa3" valign="top" align="left"><tt>&amp;#x007C;...&amp;#x007C;</tt></td>
+<td id="_8de4d46b-e283-d4bc-550e-c02d75984bb6" valign="top" align="left">Supertype entity marker</td>
+<td id="_3bb1abe8-9af6-d6bb-6f0f-1b1f49134bd2" valign="top" align="left"><tt>&amp;#x007C;&amp;#x007C;supertype_entity&amp;#x007C;&amp;#x007C;</tt></td>
+</tr><tr id="_b65aea81-0dd3-b04e-206e-dcfe07d6637a"><td id="_c4191c58-9d2b-6252-0297-1c2df93db449" valign="top" align="left"><tt>[i]</tt></td>
+<td id="_1a699ced-1736-e621-9883-f9be9d18b74e" valign="top" align="left">Aggregate element access</td>
+<td id="_afdad1a3-0368-8a4c-1bdf-bc778d2f66f0" valign="top" align="left"><tt>attr[i]</tt></td>
+</tr><tr id="_c739f2c7-a135-d78b-4a8f-d47d6ac456aa"><td id="_4966b7f6-be1e-c7f5-0245-ed89e2881c72" valign="top" align="left"><tt>[n]</tt></td>
+<td id="_e49defee-a2f6-23c1-ee31-fb73952fc230" valign="top" align="left">Ordered aggregate nth element</td>
+<td id="_e8d8450c-9c60-0a62-49bd-6c101f87dde4" valign="top" align="left"><tt>attr[n]</tt></td>
+</tr><tr id="_d04efc6f-3750-ffea-d75b-f1c6a24db363"><td id="_8eb0368f-fa22-61f9-0e1b-ac6943ee2112" valign="top" align="left"><tt>=</tt></td>
+<td id="_ccc793ee-c08c-4cd9-72cf-c4ac1ef6e5ad" valign="top" align="left">Equality constraint</td>
+<td id="_2ebd089f-2935-df8c-0b77-6ceba497cd9f" valign="top" align="left"><tt>attr = 'value'</tt></td>
+</tr><tr id="_8b37ed76-7965-5099-5aad-7181719f7d2e"><td id="_4dc278f8-3cdf-5e9b-d1d4-01789d42662e" valign="top" align="left">pass:c,q,a,m,p[<tt>\</tt></td>
+<td id="_e81c5461-12d1-26f7-02c3-777714285d3e" valign="top" align="left">Line continuation</td>
+<td id="_c2136aa7-c68f-5fbf-b2ac-a511b8a0265e" valign="top" align="left"><tt>]entity \</tt></td>
+</tr><tr id="_0f3f36a5-b1d0-79d7-cac7-0845b2d30330"><td id="_d64f496c-6cb2-79f3-bf3b-ede06c5dfbb7" valign="top" align="left"><tt>&amp;#x002A;</tt></td>
+<td id="_e0d341f8-4db4-f27d-b29c-83e9120c9659" valign="top" align="left">Relationship tree structure</td>
+<td id="_dc98b07f-e20a-e73f-c63f-2998f960e0cc" valign="top" align="left"><tt>&amp;#x002A;relationship&amp;#x002A;</tt></td>
+</tr><tr id="_c030fdcd-f3ff-8c56-8987-8d4dc2c217df"><td id="_db7038c3-37de-9ee2-171f-e28b770053d1" valign="top" align="left"><tt>--</tt></td>
+<td id="_0b20288f-cb3f-abb4-42d2-076ce81aac6e" valign="top" align="left">Comment</td>
+<td id="_fd689ae5-0c2c-d2cf-64f4-9ca52edeed26" valign="top" align="left"><tt>-- this is a comment</tt></td>
+</tr><tr id="_a1d02f5b-8e5c-2f32-49f9-098fd4664eac"><td id="_e3626ab5-193e-9fd0-c0e0-5745f61ee9ab" valign="top" align="left"><tt>&amp;#x002A;&gt;</tt></td>
+<td id="_4d767b8f-7b4e-36e2-ce7d-dc47673b0989" valign="top" align="left">Select/enumeration extension</td>
+<td id="_6ba1a277-9bb2-b279-030b-639402d118f6" valign="top" align="left"><tt>select_a &amp;#x002A;&gt; select_b</tt></td>
+</tr><tr id="_aba1e361-d9bc-40cd-f42f-73c61f3d1cc0"><td id="_855ccd62-b6e1-8377-a046-fa20574c6f2c" valign="top" align="left"><tt>&lt;&amp;#x002A;</tt></td>
+<td id="_4974d63f-d548-0206-883f-b68677c2fc06" valign="top" align="left">Inverse select/enumeration extension</td>
+<td id="_93828915-75dc-d46b-9c2d-46fcf3213d53" valign="top" align="left"><tt>select_a &lt;&amp;#x002A; select_b</tt></td>
+</tr><tr id="_90b82d33-cfaf-456b-85b7-bac408bf859b"><td id="_42676273-ebd0-9fca-10bf-bf80060f6ef7" valign="top" align="left"><tt>!{...}</tt></td>
+<td id="_c539ade0-0dd7-d121-77a3-4b83b7a2c93d" valign="top" align="left">Negative constraint</td>
+<td id="_c1226da5-238d-b7b3-1e94-3ad4447f882b" valign="top" align="left"><tt>!{entity.attr = 'bad'}</tt></td>
+</tr></tbody>
+</table>
+</clause>
+</clause>
+
+<clause id="_9f427503-5bc5-1cda-6bf1-a4e404190bce" inline-header="false" obligation="normative">
+<title id="_1802a465-529c-b8db-a2a6-33995a24eef8">Subtype operator (symbol: <tt>&lt;=</tt>)</title>
+<clause id="_5b3a2e89-cddd-b323-5de2-fc34b90e7891" inline-header="false" obligation="normative">
+<title id="_bc54a70f-895a-650a-5fec-ac1cd88ffbea">Description</title>
+<p id="_17d97121-12ff-a99b-33b0-3ba009c28793">The subtype operator <tt>&lt;=</tt> indicates that the left entity is a subtype of the right entity.</p>
+</clause>
+
+<clause id="_0336fd3b-98db-50c1-5bbc-84fc2c913d9f" inline-header="false" obligation="normative">
+<title id="_c4fb3eb5-c9dc-f83f-3fd0-647ecba02a98">Syntax pattern</title>
+<sourcecode id="_e930bd97-88b2-ce44-197c-8c544f1b894d"><body>entity_a &lt;= entity_b</body></sourcecode>
+
+</clause>
+
+<clause id="_ff5300e1-c9dc-5acc-f4bc-f6f9da6cb91f" inline-header="false" obligation="normative">
+<title id="_33379509-a2f9-4426-abac-1f14c9cffcfe">Semantics</title>
+<ul id="_6d7ad7a5-9268-732c-0221-df5cf6815cec"><li><p id="_5efbd7fe-763a-a597-cebd-25d16fdf8336"><tt>entity_a</tt> must be defined as a subtype of <tt>entity_b</tt> in the EXPRESS schema</p>
+</li>
+<li><p id="_13a2b9b5-20f7-829f-40e4-0175343c1f3f"><tt>entity_a</tt> inherits all attributes and constraints from <tt>entity_b</tt></p>
+</li>
+<li><p id="_48da9819-6047-8d7c-8edd-5a36edb1bc96">The path continues from <tt>entity_b</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_b13b4621-7bc4-a13c-d2cc-22850d399048" inline-header="false" obligation="normative">
+<title id="_e0cd375c-c5ab-aa47-5288-b22a970f2ad8">Example</title>
+<example id="_28245562-79a7-ad86-6a4d-035f4589d46c"><sourcecode id="_8d72dd00-4a00-3cda-85aa-496c000ad0be"><body>land &lt;=
+stratum_feature_template_component</body></sourcecode>
+
+
+<p id="_2e99329d-ca04-37e1-c41b-a2419d507831">Indicates that <tt>land</tt> is a subtype of <tt>stratum_feature_template_component</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_f5203e71-4daf-3af4-7a7b-009ef3514dcc" inline-header="false" obligation="normative">
+<title id="_c99f6d74-50c6-4022-ca3e-be8550a9d0a3">Supertype operator (symbol: <tt>=&gt;</tt>)</title>
+<clause id="_eeef00b3-d276-432d-a242-14e050b2bfa2" inline-header="false" obligation="normative">
+<title id="_1380d2f6-89a3-20f2-bf3a-cae54e15320c">Description</title>
+<p id="_b8fdf538-9cad-b31b-3024-9c23eb24e3cb">The supertype operator <tt>=&gt;</tt> indicates that the left entity is a supertype of the right entity.</p>
+</clause>
+
+<clause id="_e9219593-243a-541a-880a-f38ae2a6984f" inline-header="false" obligation="normative">
+<title id="_37acd380-a622-df95-b6f0-43979a4f5fed">Syntax pattern</title>
+<sourcecode id="_dfa5cb97-4326-6ca6-faee-d654b6ba6ee8"><body>entity_a pass:[=&gt;] entity_b</body></sourcecode>
+
+</clause>
+
+<clause id="_9a81d79a-1ff6-ae84-be5a-1d9304d2c62b" inline-header="false" obligation="normative">
+<title id="_c1be2351-0a82-c8d1-9d60-b041335aa97b">Semantics</title>
+<ul id="_5505422b-64c9-bec8-c715-ef4a724c552b"><li><p id="_8fecc8fc-5104-f496-74c6-f8a0c9951be5"><tt>entity_a</tt> must be defined as a supertype of <tt>entity_b</tt> in the EXPRESS schema</p>
+</li>
+<li><p id="_77cd16fd-a5c1-be44-3b41-2bbbbb9eede2"><tt>entity_b</tt> is a subtype of <tt>entity_a</tt> and inherits from it</p>
+</li>
+<li><p id="_85c6a881-16a1-aadd-33a3-2ed08d6ee6b3">The path continues from <tt>entity_b</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_74f5ab4f-e5d4-d8da-9369-2bad2b7f8e54" inline-header="false" obligation="normative">
+<title id="_0a2fecd1-d6e3-4c66-c4cf-a6a73699d583">Example</title>
+<example id="_e777e082-dd49-0b61-1a7e-ef872c0587a1"><sourcecode id="_ea4806f5-4f17-d182-e45a-60c6ab153227"><body>product_definition pass:[=&gt;]
+part_template_definition</body></sourcecode>
+
+
+<p id="_fb6d4a03-e73f-5f0c-85a1-d319a43e8453">Indicates that <tt>product_definition</tt> is a supertype of <tt>part_template_definition</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_cf329039-012b-5b79-197f-51689e776db7" inline-header="false" obligation="normative">
+<title id="_381397de-f64c-d528-f7cf-592f1c4d723a">Forward navigation operator (symbol: <tt>-&gt;</tt>)</title>
+<clause id="_7607e917-ac85-5489-2c70-a83b826b48d1" inline-header="false" obligation="normative">
+<title id="_4db253d8-6c7d-f8e5-004e-18c9e253bfd1">Description</title>
+<p id="_09dc082c-96ce-a97a-4487-d4febda18c8a">The forward navigation operator <tt>-&gt;</tt> navigates from an entity through one of its attributes to the entity referenced by that attribute.</p>
+</clause>
+
+<clause id="_4601e5c1-a665-cc70-640d-d859197f310e" inline-header="false" obligation="normative">
+<title id="_5effd455-0a77-2a56-f1a2-43a7132b0117">Syntax pattern</title>
+<sourcecode id="_b7de2ebd-e2f6-4dc6-87f4-2d96f3275082"><body>entity_a.attribute_name pass:[-&gt;] entity_b</body></sourcecode>
+
+</clause>
+
+<clause id="_a3c0cd19-bd6e-d1f3-2d6f-af96d26ddbb6" inline-header="false" obligation="normative">
+<title id="_6ec07882-0399-7ea4-af85-89896bf31e05">Semantics</title>
+<ul id="_776334b0-f3dc-ae88-6d0c-03f687d8905c"><li><p id="_51c0f535-cac4-e646-e14d-465422fbd4f0"><tt>entity_a</tt> must have an attribute named <tt>attribute_name</tt></p>
+</li>
+<li><p id="_2db563b6-f3d9-2bae-366e-da185d013e0f">The attribute must reference <tt>entity_b</tt> or a supertype of <tt>entity_b</tt></p>
+</li>
+<li><p id="_bebf9540-6af0-aec9-55ee-c08583067ddd">The path continues from <tt>entity_b</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_ccd8ac6b-8755-fc79-8e59-b8526f4cf359" inline-header="false" obligation="normative">
+<title id="_80ea9cd4-9ce0-da7a-b8e3-cd8c42ae85ec">Example</title>
+<example id="_b484418d-ac71-c8ca-6ef5-c3c87c3f6611"><sourcecode id="_837e5c0e-58c7-cf38-8edc-1059272f87c5"><body>product_definition_relationship.relating_product_definition -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_c58f36f1-919b-c5f6-3561-cc8c0be8364c">Navigates from <tt>product_definition_relationship</tt> through its <tt>relating_product_definition</tt> attribute to <tt>product_definition</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_d6924d95-734b-12a2-b3d8-bc39dfff48da" inline-header="false" obligation="normative">
+<title id="_db52c988-3834-72d2-f609-7902a7b62b15">Inverse navigation operator (symbol: <tt>&lt;-</tt>)</title>
+<clause id="_fd09349f-7d05-5684-67af-d104fd3ec000" inline-header="false" obligation="normative">
+<title id="_5d3e51ef-c6b9-3700-1afc-ef3041957782">Description</title>
+<p id="_f824d956-56bb-2bfc-f873-737111aada25">The inverse navigation operator <tt>&lt;-</tt> navigates backwards from a referenced entity to entities that reference it through a specific attribute.</p>
+</clause>
+
+<clause id="_2808c4fd-8ec3-aa84-ca9a-9575747aaf90" inline-header="false" obligation="normative">
+<title id="_d31b0855-e88b-3b96-eada-10a6b5708d49">Syntax pattern</title>
+<sourcecode id="_e241227c-62b7-be51-7623-f9ca91f068d2"><body>entity_b &lt;-
+entity_a.attribute_name
+entity_a</body></sourcecode>
+
+</clause>
+
+<clause id="_69589004-1395-0c13-1b34-c5758652c5fc" inline-header="false" obligation="normative">
+<title id="_322e53bf-a54d-ec14-f02f-3dca64ae839f">Semantics</title>
+<ul id="_a677c67e-82c4-ed67-33ff-afc12c31836b"><li><p id="_586ac049-46d9-62c5-d411-15ddf830d82c"><tt>entity_a</tt> must have an attribute named <tt>attribute_name</tt></p>
+</li>
+<li><p id="_cbe3ecf7-fb60-6f5a-eb34-9c8257668a4c">The attribute must reference <tt>entity_b</tt> or a supertype of <tt>entity_b</tt></p>
+</li>
+<li><p id="_99bcbac1-e8f4-cf53-bfe7-6f32db2cc90a">The path finds all <tt>entity_a</tt> instances that reference the current <tt>entity_b</tt> through  <tt>attribute_name</tt></p>
+</li>
+<li><p id="_e3cd28c5-97b4-f9a4-08b9-8d6ce2e7758b">The path continues from <tt>entity_a</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_b099432b-2ad4-451a-4c39-fb50910a0e1c" inline-header="false" obligation="normative">
+<title id="_f154f0b7-6b0f-0e14-ac96-bd24832b00e2">Example</title>
+<example id="_892ed665-f0a9-9bba-cb4b-51fd3ebe4eaa"><sourcecode id="_9b1aba76-4961-7246-427d-19022d8c9854"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship</body></sourcecode>
+
+
+<p id="_64673e24-dd74-c33d-d089-7e3e7136d8ee">Finds all <tt>product_definition_relationship</tt> entities that reference <tt>product_definition</tt> through their <tt>related_product_definition</tt> attribute.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_c3c63235-684e-a0f6-23ab-d682ba074eb8" inline-header="false" obligation="normative">
+<title id="_969a1220-ee39-030a-9eba-d50ed4ccd880">Constraint block operators</title>
+<clause id="_bda4e9a8-4f87-06f9-314a-5073982d0dee" inline-header="false" obligation="normative">
+<title id="_4d96c2e3-ae95-2957-c8ee-fdbcf52ea3aa">Description</title>
+</clause>
+
+<clause id="_9aeb908e-a8ab-efac-e948-a96ccd02fb76" inline-header="false" obligation="normative">
+<title id="_45e6ae3f-206f-81c6-85ef-c8bdb24b2ede">General</title>
+<p id="_672b43cc-819d-8f45-133b-725c6556b480">Constraint blocks use curly braces <tt>{}</tt> to specify conditions that must be satisfied during path navigation.</p>
+</clause>
+
+<clause id="_e2c447fc-534d-436f-a9f1-9fc3717d9c5d" inline-header="false" obligation="normative">
+<title id="_318910b4-1430-211d-6efa-e475f5b8ec57">Constraint start (operator: <tt>{</tt>)</title>
+<p id="_e18032c8-3b59-d95d-9500-c1afb90f79fd">The constraint start operator <tt>{</tt> begins a constraint block.</p>
+</clause>
+
+<clause id="_1b0b2116-2bd6-d1ef-b0d7-02366987455a" inline-header="false" obligation="normative">
+<title id="_d853d5a5-cc00-6453-3669-94fe5caf0815">Syntax pattern</title>
+<sourcecode id="_816f7b71-be25-2938-9320-ee20c2ae69ba"><body>{constraint_expression}</body></sourcecode>
+
+</clause>
+
+<clause id="_5f6f6083-0f35-b9df-0f53-2043723183ec" inline-header="false" obligation="normative">
+<title id="_39142ac4-a8f2-a787-0f44-9842acbf310e">Constraint end (operator: <tt>}</tt>)</title>
+<p id="_48d68a71-cafb-0a88-8b75-afed39f17cc8">The constraint end operator <tt>}</tt> ends a constraint block.</p>
+</clause>
+
+<clause id="_55f12561-518e-8dc1-d090-9b07854e435b" inline-header="false" obligation="normative">
+<title id="_6de01ff5-0e06-848a-ecb1-7f4ad3d615d4">Equality operator (symbol: <tt>=</tt>)</title>
+<p id="_b21f9a27-b3b8-b3a3-dd46-91d4c64a6a68">The equality operator <tt>=</tt> specifies that an attribute must equal a specific value.</p>
+</clause>
+
+<clause id="_7d2062b3-213b-ebb5-69d3-950cae97b802" inline-header="false" obligation="normative">
+<title id="_5a81137f-ed2e-2a27-8456-f5ebf1e7b43e">Syntax pattern</title>
+<sourcecode id="_17bd6ddb-9b63-7977-03a4-0446012a965f"><body>{entity_name
+entity_name.attribute_name = value}</body></sourcecode>
+
+
+<p id="_ecbe45b3-35af-bf55-bf38-043aabd67f8d">Where <tt>value</tt> is:</p>
+
+<ul id="_4cda3cce-30eb-c506-cc3b-01c04f63fa46"><li><p id="_b75a49e1-54af-135b-b163-66e496e8a53c">A string literal in single quotes for STRING attributes</p>
+</li>
+<li><p id="_ddef84fd-0c74-0b9b-b2ce-865b91ec2d29">A numeric literal without quotes for INTEGER, REAL, or NUMBER attributes</p>
+</li>
+<li><p id="_fd016a17-5eae-6fcc-65e4-12eeef74c7c6">A boolean or logical literal (TRUE, FALSE, UNKNOWN) for BOOLEAN or LOGICAL attributes</p>
+</li>
+<li><p id="_8c68fb3d-90cc-2089-57dd-5e730660525b">An enumeration value for ENUMERATION attributes</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_0ab34107-1cc8-1194-c4c8-2b27638dd745" inline-header="false" obligation="normative">
+<title id="_9db0415c-ba5b-5777-da93-85b0db4ad7a4">Example</title>
+<example id="_33308884-1d01-d0f2-d096-0677a4a1d40f"><sourcecode id="_0fab2577-ec3c-76c8-be2e-f7fa759e6638"><body>{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}</body></sourcecode>
+
+
+<p id="_2cb723f9-e7e8-7307-ec13-0f1f5b6ae14c">Constrains the path to <tt>product_definition_relationship</tt> entities where the <tt>name</tt> attribute equals <tt>'definition usage'</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_7d9e3615-206d-fdbd-ee6f-f37590ddeb58" inline-header="false" obligation="normative">
+<title id="_2d1b6eb5-23d7-3b4d-36bb-306bd63ebb29">Alternative section operators</title>
+<clause id="_61145c84-e629-c8cf-7500-86fe5d498927" inline-header="false" obligation="normative">
+<title id="_9cc1ed57-dc7a-0d43-5940-294e1a8d9912">Description</title>
+</clause>
+
+<clause id="_76494278-37a8-1d1c-f060-562ce3758cdf" inline-header="false" obligation="normative">
+<title id="_5f0017a1-1749-5961-73bf-8baf7c216321">Required sections (operator: <tt>[...]</tt>)</title>
+<p id="_2ea6ca24-7de1-33ae-1eaf-60adf817b6cc">Square brackets <tt>[]</tt> enclose sections that must all be satisfied.</p>
+</clause>
+
+<clause id="_b414f5a9-a4a3-2678-c148-7d4ece5f4028" inline-header="false" obligation="normative">
+<title id="_2fca101c-c57f-bd2f-2f14-10d5899e7c7d">Syntax pattern</title>
+<sourcecode id="_6d56bd3d-c6cb-9c13-486c-2b602dce1ab9"><body>[section_1]
+[section_2]</body></sourcecode>
+
+</clause>
+
+<clause id="_8bbc96ff-38b7-b0af-1558-7ad22764c0fd" inline-header="false" obligation="normative">
+<title id="_01b82473-1c17-3909-6b9d-77579a05b640">Semantics</title>
+<ul id="_e6e4e213-aa7a-c07c-6234-66f415fb4d56"><li><p id="_bbea29f6-186c-2844-80f9-1a19a3875256">All enclosed sections must be satisfied</p>
+</li>
+<li><p id="_d6158ae3-f0df-6f30-0488-5772172de66a">Each section is a distinct path segment</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_e8ceacd4-d3a0-10b2-8b4d-e6127fedb6ad" inline-header="false" obligation="normative">
+<title id="_0bfc33b2-5bdd-03c2-b8f8-03100108dd76">Alternative sections (operator: <tt>(...)</tt>)</title>
+<p id="_ecf87ea0-6a02-0f8e-7762-1fb458a20c32">Parentheses <tt>()</tt> enclose alternative sections where one alternative must be satisfied.</p>
+</clause>
+
+<clause id="_ce54e809-99e9-077f-1f42-f0995aa87dc6" inline-header="false" obligation="normative">
+<title id="_e49fa6a0-9845-191c-57cc-0914eff98056">Syntax pattern</title>
+<sourcecode id="_eb71c68e-56ba-0fd5-3f08-9317dc532988"><body>(alternative_1)
+(alternative_2)</body></sourcecode>
+
+</clause>
+
+<clause id="_0f1b1860-ba67-fc17-3c79-e29dd4505af5" inline-header="false" obligation="normative">
+<title id="_6cde2747-f8a4-d92c-3931-b8ac68c7366a">Semantics</title>
+<ul id="_39593910-ef98-b795-63a1-841c6b5e0182"><li><p id="_4ced5d3f-0b2d-ea81-67ef-f8e5688d8eba">Exactly one of the enclosed alternatives must be satisfied</p>
+</li>
+<li><p id="_cc7a64ea-113e-d96c-7cd0-b5bde2ca55ca">Each alternative represents a different possible path</p>
+</li>
+</ul>
+</clause>
+</clause>
+
+<clause id="_d29766dc-179c-600f-7c35-b547cc7834e0" inline-header="false" obligation="normative">
+<title id="_271c4002-be67-880e-ea0f-8fd4a93116b4">Aggregate access operators</title>
+<clause id="_a6697c0b-6cc5-4f1d-d795-89120a2b1de6" inline-header="false" obligation="normative">
+<title id="_347fde35-82c2-e5d1-703a-b431ac44d611">Description</title>
+</clause>
+
+<clause id="_da15234c-639a-5f0a-2f1b-d8218cd84291" inline-header="false" obligation="normative">
+<title id="_0c6629e1-98a6-f1cf-323c-3e720d2eaf90">Element access operator (symbol: <tt>[i]</tt>)</title>
+<p id="_b8a7676e-1241-1326-b7af-11f9a345ce81">Square brackets with <tt>i</tt> <tt>[i]</tt> indicate access to any element of an aggregate attribute.</p>
+</clause>
+
+<clause id="_2e8fbe6b-1761-0c36-d01d-45f32b491e74" inline-header="false" obligation="normative">
+<title id="_051fa6f5-7cdf-5938-c8b2-634f5f01bcb8">Syntax pattern</title>
+<sourcecode id="_a1c4b6ec-5e02-80d1-1895-832cd6847419"><body>entity_name.aggregate_attribute[i]</body></sourcecode>
+
+</clause>
+
+<clause id="_dc71bb94-9e13-7152-db35-58e82a96ba97" inline-header="false" obligation="normative">
+<title id="_704d6b6e-fff2-d5dd-3017-67a133a3030b">Semantics</title>
+<ul id="_f5727664-5ea9-bbd6-8564-ff2a1a21e24e"><li><p id="_24b866ee-ab19-40c6-e62f-d3a838f5b06c">The attribute must be an aggregate type (ARRAY, LIST, SET, or BAG)</p>
+</li>
+<li><p id="_139212f4-e5ee-aa17-834f-7adf8e18b314">The notation accesses an arbitrary element</p>
+</li>
+<li><p id="_c37998c7-d709-b8bd-36d8-1e1235cb7855">The specific element accessed is not specified</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_79ddd646-ac8c-960f-a6d2-41ae3c70138c" inline-header="false" obligation="normative">
+<title id="_26edd4bf-bdf2-40c6-482d-85bf822630f4">Ordered element access operator (symbol: <tt>[n]</tt>)</title>
+<p id="_4a375e91-0d3c-70a1-d4a3-0ea36f4bf2ea">Square brackets with a number <tt>[n]</tt> indicate access to a specific element of an ordered aggregate.</p>
+</clause>
+
+<clause id="_60ba0851-b68b-a472-8edc-0ff935000f7a" inline-header="false" obligation="normative">
+<title id="_2009dc62-4c65-60eb-5732-78f83db3d9f2">Syntax pattern</title>
+<sourcecode id="_b823a396-00da-e5b7-504a-549691d02a43"><body>entity_name.aggregate_attribute[n]</body></sourcecode>
+
+
+<p id="_8e7bb0f1-5839-4df7-b63e-1c865351793d">Where <tt>n</tt> is a positive integer.</p>
+</clause>
+
+<clause id="_7f94df1b-cfcd-01d8-4517-23bbb9b3e8eb" inline-header="false" obligation="normative">
+<title id="_d8c0eb05-2445-c2f7-f2ba-11c03a7e6a64">Semantics</title>
+<ul id="_3d852553-289e-44a6-a6fc-70caa7a1feb8"><li><p id="_1fa770a6-4de8-7708-cf88-48da06fcba78">The attribute must be an ordered aggregate type (ARRAY or LIST)</p>
+</li>
+<li><p id="_0aac5502-b633-cd71-bee4-47bad03121fa">The notation accesses the <tt>n</tt>-th element</p>
+</li>
+<li><p id="_81a25451-0655-c1eb-7558-49326f34482b">The first element is at position 1</p>
+</li>
+</ul>
+</clause>
+</clause>
+
+<clause id="_931e5971-3232-3bc7-1995-4c296bacbc0a" inline-header="false" obligation="normative">
+<title id="_ef6dbe25-4aa8-acb1-c587-6dc4f88d2c7a">Special operators</title>
+<clause id="_3e4f3aa2-2b91-e643-118a-808372f8ea63" inline-header="false" obligation="normative">
+<title id="_a7186a03-38b6-5737-0621-3c9a81732048">Description</title>
+</clause>
+
+<clause id="_155d257c-3210-0fb3-b263-2d566c39a87f" inline-header="false" obligation="normative">
+<title id="_4b6b42e6-3d81-2700-5e08-d618282e70be">Negation operator (symbol: <tt>!</tt>)</title>
+<p id="_c1a39d10-31bc-f7f3-cfe1-cd629ade6b95">The negation operator <tt>!</tt> negates a constraint.</p>
+</clause>
+
+<clause id="_cedd7c04-a5c3-c9e7-dbc2-d571296b0702" inline-header="false" obligation="normative">
+<title id="_5034fa5f-749b-4aad-3090-22ee41353332">Syntax pattern</title>
+<sourcecode id="_20eacc2c-9b6f-00e8-a019-2dbe253a6d43"><body>!{entity_name
+entity_name.attribute_name = value}</body></sourcecode>
+
+</clause>
+
+<clause id="_ae671d0f-b339-77d5-c597-eb1b13c9009c" inline-header="false" obligation="normative">
+<title id="_de8781ad-84a1-09fc-479d-cd0f306feae5">Semantics</title>
+<ul id="_c1ecb04a-6bd9-3503-02bf-63f61a2b6772"><li><p id="_bcb96345-a174-6ca5-7769-7b8a385d4f41">The constraint is inverted</p>
+</li>
+<li><p id="_9ecb1485-62a2-5866-4565-a00096c26001">The path excludes entities that match the specified condition</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_b46fa70e-45fa-12eb-9e1a-857eb0d3cf81" inline-header="false" obligation="normative">
+<title id="_3383559f-5769-883e-71c7-a07aab7291ef">Line continuation operator (symbol: <tt>\</tt>)</title>
+<p id="_406d60da-2167-9caa-439a-2d2b05c169a0">The backslash <tt>\</tt> indicates that the path expression continues on the next line.</p>
+</clause>
+
+<clause id="_a21df04c-f848-eab4-8e36-730c345b6f01" inline-header="false" obligation="normative">
+<title id="_b7c48393-311a-5e30-c36c-2562e2f515bb">Syntax pattern</title>
+<sourcecode id="_0b2cf4cb-fce5-95d9-503c-da190cea4153"><body>long_entity_name_a \
+long_entity_name_b</body></sourcecode>
+
+</clause>
+
+<clause id="_1da8ab96-dcc6-e9b4-b311-2df902f707cf" inline-header="false" obligation="normative">
+<title id="_adc918c3-7539-86e1-fb38-63d38925846e">Semantics</title>
+<ul id="_a512b774-70fb-653c-997c-d32c17da20eb"><li><p id="_397dcec9-7c12-2ce8-be16-818594d20b22">Purely syntactic</p>
+</li>
+<li><p id="_cbd48079-e20d-48ea-3610-1a8e5117e154">The path is treated as if the line break did not exist</p>
+</li>
+<li><p id="_21de3adc-704b-f83f-d52a-9a948b388ff8">Used for readability in complex paths</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_64c0be2c-b347-649f-2ab1-e49ede1a52de" inline-header="false" obligation="normative">
+<title id="_0fb37c62-7666-08df-9c40-0eece94ffd08">Comment operator (symbol: <tt>--</tt>)</title>
+<p id="_4ecebb7f-6aa5-40fe-cd14-770139773c6f">The double dash <tt>--</tt> introduces a comment.</p>
+</clause>
+
+<clause id="_dd0093a7-f382-dd3d-d32e-bf436e55dd58" inline-header="false" obligation="normative">
+<title id="_0b2ea3d3-b653-4115-14f8-ad9c8a668686">Syntax pattern</title>
+<sourcecode id="_753ae8dd-8536-8b1d-e923-310d967a9d71"><body>entity_name  -- this is a comment
+next_entity_name</body></sourcecode>
+
+</clause>
+
+<clause id="_5881b9c9-7583-6b61-c65e-519f44ab3551" inline-header="false" obligation="normative">
+<title id="_c0dbf17d-1178-f41c-08f0-b264d82ea3dc">Semantics</title>
+<ul id="_816fa16a-7f69-53ae-8664-fb1f9dee9f1a"><li><p id="_5c824b0f-824c-d180-aaec-dda4c7289ecf">All text from <tt>--</tt> to the end of the line is ignored</p>
+</li>
+<li><p id="_e54b7649-0c3e-46ea-5e3a-d2950aaa492e">Used for documentation and annotations</p>
+</li>
+<li><p id="_b2285aed-5db7-0afe-8aee-6f06cbf97b5f">Does not affect path semantics</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_51668dc5-ceb1-4097-dcfc-22121f2abc0f" inline-header="false" obligation="normative">
+<title id="_3fb7970a-3bf7-0793-fc10-f90380a469d4">Select extension operators (symbol: <tt>*&gt;</tt>)</title>
+<p id="_4204dc8f-59dd-f6db-be7c-a6e174ea802f">The select extension operator <tt>*&gt;</tt> indicates that a SELECT type extends another SELECT type.</p>
+</clause>
+
+<clause id="_6645923a-5429-7de2-b379-9567153da374" inline-header="false" obligation="normative">
+<title id="_0e2a0c9b-1286-17b5-e382-815314cb805d">Syntax pattern</title>
+<sourcecode id="_637bca4f-0732-0f2b-812a-d2824a871f19"><body>select_type_a *&gt; select_type_b</body></sourcecode>
+
+</clause>
+
+<clause id="_1712556c-6f3a-b330-3428-9c89d067a328" inline-header="false" obligation="normative">
+<title id="_3612da6e-5dcf-b496-e3f4-113b3397ad16">Semantics</title>
+<ul id="_a80664ff-5645-963f-fd2a-1fee2da00af7"><li><p id="_94892cf1-a2be-d7c5-f4ab-a59bf64c1dd4"><tt>select_type_a</tt> is extended to include all options from <tt>select_type_b</tt></p>
+</li>
+<li><p id="_a88c6392-a6a0-8359-6ae0-de07a21c49db">Used in schema extension contexts</p>
+</li>
+</ul>
+
+<p id="_0d3a01e6-4e3f-cc31-1ad6-7ec14660ff86">The inverse select extension operator <tt>&lt;*</tt> indicates the inverse relationship.</p>
+</clause>
+
+<clause id="_176ac73f-9a39-e41c-a745-857c9d054e47" inline-header="false" obligation="normative">
+<title id="_c96438f0-213c-6327-bf87-8c80e5d9eda7">Syntax pattern</title>
+<sourcecode id="_1c8092ec-21b8-9331-59dd-02302d480f5d"><body>select_type_a &lt;* select_type_b</body></sourcecode>
+
+</clause>
+
+<clause id="_ce49f6ee-4123-c495-9f16-407e6a600dce" inline-header="false" obligation="normative">
+<title id="_eb81bbfb-cbb2-22b0-1581-b1ee0f09e16e">Semantics</title>
+<ul id="_c0c5f912-3e7f-e66b-cf5a-693a41053823"><li><p id="_bf2222a4-2e9d-c75c-3fab-42b0974188a4"><tt>select_type_a</tt> is an extension of <tt>select_type_b</tt></p>
+</li>
+<li><p id="_8dc4bd49-f14d-b676-69ce-05041ddb11fd">Equivalent to <tt>select_type_b *&gt; select_type_a</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_039da439-d903-0830-d73d-6987ae824ab3" inline-header="false" obligation="normative">
+<title id="_c5039338-bee6-0d81-a6cb-d161f8d81f6a">Supertype entity marker (symbol: <tt>||</tt>)</title>
+<p id="_1a1ee6ef-e4cb-7f78-a967-80383a231b00">The supertype entity marker <tt>||</tt> encloses a supertype entity name.</p>
+</clause>
+
+<clause id="_dae1577c-869e-e1de-08c1-40d91146e7fa" inline-header="false" obligation="normative">
+<title id="_f01fe790-01f6-4d0a-1f4a-99aead8de270">Syntax pattern</title>
+<sourcecode id="_286011b0-ad73-1cdc-ef76-520394c02cee"><body>||supertype_entity||</body></sourcecode>
+
+</clause>
+
+<clause id="_862281cf-a448-657c-723d-4cfa9908ef27" inline-header="false" obligation="normative">
+<title id="_e6c8395c-ceff-d4f3-9328-7dcc4c2d219e">Semantics</title>
+<ul id="_b0a8eb57-b3f8-9a9e-00b6-889c08c77bc4"><li><p id="_dda0fc1d-3290-45de-dff7-ee48e1aa5444">Explicitly marks an entity as a supertype in the path</p>
+</li>
+<li><p id="_1ecda821-f279-1694-c151-c9cd9ecd95f9">Used for clarity in complex inheritance hierarchies</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_50a9c2be-bb18-7867-b603-81ca5ff5687e" inline-header="false" obligation="normative">
+<title id="_6b9fa51d-012e-4c6d-6f80-552590f6295b">Relationship tree marker (symbol: <tt>*</tt>)</title>
+<p id="_80d61cee-e7ca-a6a6-a1b5-2eb3a47c5943">The relationship tree marker <tt>*</tt> indicates a relationship tree structure.</p>
+</clause>
+
+<clause id="_d19d30f0-e06c-496f-e8ea-eb49ee6fddd3" inline-header="false" obligation="normative">
+<title id="_35514208-ad8d-367a-07d4-68e1f1e76fbb">Syntax pattern</title>
+<sourcecode id="_06ef5a5f-a29e-0e94-0dd6-29fdfdd61fa2"><body>*relationship_entity*</body></sourcecode>
+
+</clause>
+
+<clause id="_4a9605fc-c96f-0c35-aacd-64e6535c8098" inline-header="false" obligation="normative">
+<title id="_31879904-a185-3954-88e5-6beaa7ee93fe">Semantics</title>
+<ul id="_22cb4f9b-29dd-5795-8080-8c41304f8bab"><li><p id="_de45e1eb-6b68-e31b-4144-f5d8e2db89e6">Multiple instances of the relationship entity may be assembled in a tree</p>
+</li>
+<li><p id="_5888b67b-530c-f991-21a0-d2cd627fb1d7">The path between the relationship entity and related entities is implied</p>
+</li>
+<li><p id="_b25f7bcb-a27e-493c-c8f0-8e7eb71cc4bd">Used for complex recursive relationships</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_5f0c4d44-e881-762f-02f8-c5fe4130ef4b" inline-header="false" obligation="normative">
+<title id="_e8b50729-647b-3750-ae78-7ed133653ff8">Required reference path marker (symbol: <tt>&lt;&gt;</tt>)</title>
+<p id="_a3927846-9318-a3b4-6195-b2e80c2ce5f6">The required reference path marker <tt>&lt;&gt;</tt> encloses a required path segment.</p>
+</clause>
+
+<clause id="_1e2f8072-5c37-6ea4-e94d-705912c58b55" inline-header="false" obligation="normative">
+<title id="_cd2c243a-e759-e710-6d16-6499c6eb4b8f">Syntax pattern</title>
+<sourcecode id="_6f59a30d-1afe-fd2c-0837-0d9ef3ea149c"><body>&lt;path_segment&gt;</body></sourcecode>
+
+</clause>
+
+<clause id="_61996790-d9aa-5e72-3bb0-92b8ce283d15" inline-header="false" obligation="normative">
+<title id="_f598b06f-2e1d-e277-fe66-6041c5812f59">Semantics</title>
+<ul id="_6e2e76ee-13fb-e40b-0713-2fddfe6a8286"><li><p id="_fac937c8-4f29-fd63-e13c-43a74e9d4d62">The enclosed path segment must be present</p>
+</li>
+<li><p id="_20dc6198-4fa4-7bb7-3ca0-9bde378df905">Used to emphasize mandatory portions of alternative paths</p>
+</li>
+</ul>
+</clause>
+</clause>
+</clause>
+
+<clause id="_34ae9ef5-5426-87e5-8202-3d024d0ecf63" anchor="navigation" inline-header="false" obligation="normative">
+<title id="_7dae293e-65c5-420b-fc93-1814b354a6e5">Navigation patterns</title>
+<clause id="_bd0da80f-e006-1ad1-4abe-7b43c94a1506" inline-header="false" obligation="normative">
+<title id="_24abdf30-6d12-8734-45d3-cd1948186a03">General</title>
+<p id="_3c08697b-71df-4431-7dc8-b8619457c0e3">This clause describes common navigation patterns used in EXPRESS mapping reference paths.</p>
+
+<p id="_051e907b-25df-3c99-0fa0-fb29cfffe19a">These patterns represent typical ways ARM entities and attributes map to MIM entities through schema relationships.</p>
+</clause>
+
+<clause id="_0e49d328-9212-5f48-d894-e8c41a46bc0a" inline-header="false" obligation="normative">
+<title id="_896e645b-a042-d1c1-9601-98d66ef980f0">Subtype chain navigation</title>
+<clause id="_03f3a700-0ae5-a6f7-b652-88e5f7fc6a00" inline-header="false" obligation="normative">
+<title id="_194d6f14-a8a8-c8c8-ca4c-090257b77cab">Pattern description</title>
+<p id="_9f235ab8-7b6f-9206-9de4-a176bd5939b0">A subtype chain navigates through multiple subtype relationships from a starting entity to a base entity.</p>
+</clause>
+
+<clause id="_4fb42b74-d1b1-13af-9506-285a94fe065a" inline-header="false" obligation="normative">
+<title id="_df9758f2-0456-d660-db98-20e28b34bafe">Syntax pattern</title>
+<sourcecode id="_0e3f0c99-dfa8-5d00-0ab5-1d46fe71c3d1"><body>subtype_entity_1 &lt;=
+subtype_entity_2 &lt;=
+...
+base_entity</body></sourcecode>
+
+</clause>
+
+<clause id="_6e64e264-7da0-9608-d888-ba595afce471" inline-header="false" obligation="normative">
+<title id="_e87df930-658d-5c33-69d4-7b618c07119e">Semantics</title>
+<ul id="_80346f72-d801-9a2e-23a0-096b1fec6ec8"><li><p id="_f129da05-18f4-2e28-5cbf-cd08625e215f">Each entity is a subtype of the next entity in the chain</p>
+</li>
+<li><p id="_9df84a0a-f3d1-a33c-6da4-c919f5e60d78">The chain terminates at a base entity that is not itself a subtype</p>
+</li>
+<li><p id="_1d7e8a2d-e64a-60fb-784a-f23931ce1b5f">Each step must be a valid subtype relationship in the EXPRESS schema</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_c6f75f4d-4e4a-79e8-c0a1-0744a7f146af" inline-header="false" obligation="normative">
+<title id="_8fb0560f-52f7-5a03-dff8-5559062b9ed2">Example</title>
+<example id="_cd955634-339b-fe1e-012f-ecca26c7e7e5"><sourcecode id="_c213c672-a860-e789-6ac9-ffed9b002964"><body>contact_size_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition</body></sourcecode>
+
+
+<p id="_34cbe68d-da42-b45f-c1a6-442c9340f455">This path shows that <tt>contact_size_dependent_land</tt> ultimately derives from <tt>product_definition</tt> through a chain of subtypes.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_ffaddeae-d224-f229-94a4-5ae5542925de" inline-header="false" obligation="normative">
+<title id="_81633bca-baff-c785-a0f8-bcb74a8c33be">Supertype chain navigation</title>
+<clause id="_7314ecf3-d6f8-9410-211f-70e6e606d7a2" inline-header="false" obligation="normative">
+<title id="_dedeee01-e16f-241d-f9ca-a5a532b2e618">Pattern description</title>
+<p id="_948037fc-a37d-15f1-f70c-c73da671c2a2">A supertype chain navigates through multiple supertype relationships from a base entity to increasingly specific subtypes.</p>
+</clause>
+
+<clause id="_b15e3154-14e6-e1ff-9ff3-1ca01a6d8df1" inline-header="false" obligation="normative">
+<title id="_146aa981-8f0b-322b-47b8-1dc113d4e555">Syntax pattern</title>
+<sourcecode id="_6cb6270f-cc74-ba61-23d5-780d3d34bd34"><body>base_entity =&gt;
+supertype_entity_1 =&gt;
+supertype_entity_2 =&gt;
+...
+specific_subtype</body></sourcecode>
+
+</clause>
+
+<clause id="_7f0f11ff-c234-39ba-611b-82f8196b6181" inline-header="false" obligation="normative">
+<title id="_3c5ec6d9-cf57-9689-15ef-dc85588a0619">Semantics</title>
+<ul id="_e30f638f-f32c-bc50-09a2-768359b8ed98"><li><p id="_0f5adb92-db26-b30a-3df0-683124abc28e">Each entity is a supertype of the next entity in the chain</p>
+</li>
+<li><p id="_e98282dc-6738-119f-9a2f-59b671b57775">The chain starts from a base entity and moves to more specific subtypes</p>
+</li>
+<li><p id="_83998409-718c-36bc-2376-81c2869143ce">Each step must be a valid supertype relationship in the EXPRESS schema</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_9332394b-2063-93c4-54d7-6edb79da4b63" inline-header="false" obligation="normative">
+<title id="_dd824fe4-ebeb-3ff7-7e80-17ae76215b94">Example</title>
+<example id="_cecd3ab1-a9c7-30fd-d59f-ec9bce2eae5b"><sourcecode id="_406fd32d-01ed-98ef-f891-44b2d3160bd6"><body>product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template</body></sourcecode>
+
+
+<p id="_7add8d74-d8e2-0880-95b4-29829abd33ef">This path shows progressive specialization from <tt>product_definition</tt> to the specific  <tt>land_physical_template</tt> entity.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_e5d092eb-b5ff-25c2-a655-85885c460f7f" inline-header="false" obligation="normative">
+<title id="_b92f3a84-f4ca-d7aa-5396-a1c732ed85eb">Forward attribute navigation</title>
+<clause id="_95e0afd4-5897-5165-d136-1018d3f2d2c4" inline-header="false" obligation="normative">
+<title id="_3cf0e936-fdb5-4f9f-691a-f363327adb36">Pattern description</title>
+<p id="_cdcfcc11-d74a-cde4-bd08-17b54607043b">Forward attribute navigation follows an attribute from an entity to the entity it references.</p>
+</clause>
+
+<clause id="_c171ee6c-37e6-aa5e-df02-d4032ce549d7" inline-header="false" obligation="normative">
+<title id="_1e46383e-ae29-6675-e954-5f7baddf808c">Syntax pattern</title>
+<sourcecode id="_72ab5dd0-a5f8-a882-0d24-a9f995d83e70"><body>source_entity.reference_attribute -&gt; target_entity</body></sourcecode>
+
+</clause>
+
+<clause id="_9244b5b4-8ecb-9901-498e-b8b7bad4af49" inline-header="false" obligation="normative">
+<title id="_af5cdd63-7a5b-b5b6-37bc-fd59088b9be1">Semantics</title>
+<ul id="_30959878-435b-c274-9143-25f5920977cd"><li><p id="_1277e9ee-4442-9347-d22a-392944b65a26"><tt>source_entity</tt> has an attribute named <tt>reference_attribute</tt></p>
+</li>
+<li><p id="_e06a9735-2400-7626-e5d5-4ac2799e1f8f">The attribute type is <tt>target_entity</tt> or a SELECT type containing <tt>target_entity</tt></p>
+</li>
+<li><p id="_93002dc4-c16b-0786-6315-5a52ec979d0f">The path continues from <tt>target_entity</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_f1fe265f-6d14-14b2-0941-439cde32cc9c" inline-header="false" obligation="normative">
+<title id="_980e88a2-a94b-42d9-bbab-f360d5b54c89">Example</title>
+<example id="_f56ea767-1edd-b385-1f87-5ea091818d53"><sourcecode id="_3d587f4f-971b-18d4-533b-cfb5ad2fd0f2"><body>product_definition_relationship.relating_product_definition -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_8d69e664-3689-8689-c828-c59f3465c4aa">Navigates from a <tt>product_definition_relationship</tt> to the <tt>product_definition</tt> it relates through the  <tt>relating_product_definition</tt> attribute.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_fd16988c-fc7b-28ec-a357-6f74078e1181" inline-header="false" obligation="normative">
+<title id="_e8a87b3a-0f0e-8de5-86ad-7da801d043c9">Inverse attribute navigation</title>
+<clause id="_4fd58371-9c06-50b0-61cb-52fa4a5e799d" inline-header="false" obligation="normative">
+<title id="_dc7c162a-01c2-adfe-c704-a0fa8454d0c1">Pattern description</title>
+<p id="_256fa114-fa12-46f1-c71f-922a31cda0fb">Inverse attribute navigation finds entities that reference the current entity through a specific attribute.</p>
+</clause>
+
+<clause id="_ba9df4a2-4b9c-57d6-99a4-faff7370d235" inline-header="false" obligation="normative">
+<title id="_36d79c94-5b12-9cd0-da50-bb0127dd0de6">Syntax pattern</title>
+<sourcecode id="_6b1aaaf6-7dad-9ca0-0cb4-f79f12638abe"><body>referenced_entity &lt;-
+referencing_entity.reference_attribute
+referencing_entity</body></sourcecode>
+
+</clause>
+
+<clause id="_a9c68822-dd42-02f8-3288-a6230ade7a6b" inline-header="false" obligation="normative">
+<title id="_66787fe0-54a2-329e-161f-4d8e433888bd">Semantics</title>
+<ul id="_132f5848-2715-ddee-4e4e-623cc69ca5a0"><li><p id="_277049e1-0ef5-6f55-44af-df226cb773b7"><tt>referencing_entity</tt> has an attribute named <tt>reference_attribute</tt></p>
+</li>
+<li><p id="_dfeed540-2b9b-7e48-5f08-fe69f094fa89">The attribute references <tt>referenced_entity</tt></p>
+</li>
+<li><p id="_7fa74431-b655-7178-523b-8ea282935009">The path finds all <tt>referencing_entity</tt> instances referencing the current <tt>referenced_entity</tt></p>
+</li>
+<li><p id="_7ae32044-e5a8-a81f-23f0-c4ad162a1487">The path continues from <tt>referencing_entity</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_1d949ff4-c9d5-c059-cd76-4c34c63c5c1d" inline-header="false" obligation="normative">
+<title id="_f799b2ca-1ce1-6a58-26b1-fdcee9962f8d">Example</title>
+<example id="_ebe6e9d7-e6ff-75c2-bb95-f24b6c9d971d"><sourcecode id="_79b74538-41a1-859e-09d0-35885f02f440"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship</body></sourcecode>
+
+
+<p id="_a097ff2e-b4b5-1da7-f451-5c3c95134bbe">Finds all <tt>product_definition_relationship</tt> entities that reference a specific <tt>product_definition</tt> through their <tt>related_product_definition</tt> attribute.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_6f2b5a6b-43cd-8f8a-a881-6f5c88ad14d0" inline-header="false" obligation="normative">
+<title id="_5fc5af58-360b-b07d-c7b7-e07fe117986b">Round-trip navigation</title>
+<clause id="_8b049072-c3eb-803f-30b1-266c7911203f" inline-header="false" obligation="normative">
+<title id="_5b94c4c2-2029-9c56-c3d1-d740550749c9">Pattern description</title>
+<p id="_b291175a-59d3-daeb-affa-524768ad59d3">Round-trip navigation combines inverse and forward navigation to traverse a relationship entity connecting two entities.</p>
+</clause>
+
+<clause id="_15b5f698-51f1-69b0-1fe0-a1ce6db5452e" inline-header="false" obligation="normative">
+<title id="_f8e90f9c-2e9e-dcd9-dff4-28f67210d8b5">Syntax pattern</title>
+<sourcecode id="_f629ac2e-c33b-2b06-4e66-a2689ca882e8"><body>entity_a &lt;-
+relationship_entity.attribute_to_a
+relationship_entity
+relationship_entity.attribute_to_b -&gt;
+entity_b</body></sourcecode>
+
+</clause>
+
+<clause id="_7e686cc0-1faa-d5c9-0ed6-c3b0a602a112" inline-header="false" obligation="normative">
+<title id="_a1b61d7d-17b1-7c49-2d3a-5c63fc768dff">Semantics</title>
+<ul id="_523b5bcf-3121-e96d-e889-a76f0ac771eb"><li><p id="_914f60d5-5b42-f920-e56b-aed1535160ee">Starts from <tt>entity_a</tt></p>
+</li>
+<li><p id="_2ed3248f-7439-4afb-83af-69ea6166b773">Finds all <tt>relationship_entity</tt> instances referencing <tt>entity_a</tt></p>
+</li>
+<li><p id="_84fab5ae-2956-cf5d-a35f-200ee560d43e">From those instances, navigates to <tt>entity_b</tt></p>
+</li>
+<li><p id="_a3fba28b-319a-84fa-3591-615c57d94b74">Effectively finds all <tt>entity_b</tt> related to <tt>entity_a</tt> through <tt>relationship_entity</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_19a4d3ce-bc1c-0f54-10c1-cf336add6ec6" inline-header="false" obligation="normative">
+<title id="_f2bbca2e-0907-7d8b-2ebf-582e81613517">Example</title>
+<example id="_7c1a2227-26f7-bb0a-26df-39aecfeaeee4"><sourcecode id="_d3186e65-a942-571f-80d1-47366b212dd0"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+product_definition_relationship.relating_product_definition -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_02d6ccec-c3ae-dd8d-e86d-78efb502478d">Finds all <tt>product_definition</tt> entities related to the starting <tt>product_definition</tt> through <tt>product_definition_relationship</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_68b4e8ca-e1ef-bd52-5e59-5b9902ae277b" inline-header="false" obligation="normative">
+<title id="_5a0e02af-a802-7cb3-7298-982192ffa79b">Constrained navigation</title>
+<clause id="_3591ec96-d264-3003-8f00-bc274b568467" inline-header="false" obligation="normative">
+<title id="_9ab5725b-c280-95f7-d00c-807297f3b0a6">Pattern description</title>
+<p id="_3be0dc31-eb61-4ee8-b625-adc33e1679c4">Constrained navigation adds conditions that entities or attributes must satisfy during path traversal.</p>
+</clause>
+
+<clause id="_926e15c1-35e3-5b25-7f07-f3f789922ce0" inline-header="false" obligation="normative">
+<title id="_800492c0-177c-ee16-cc62-e61d05afe686">Syntax pattern</title>
+<sourcecode id="_df7397cb-336a-edf1-fba6-479fd38310d6"><body>entity_name
+{entity_name
+entity_name.attribute_name = constraint_value}</body></sourcecode>
+
+</clause>
+
+<clause id="_c4dcb5cf-9d8d-8180-ac9e-537015f1782e" inline-header="false" obligation="normative">
+<title id="_e086e010-d5bb-cd56-ed72-4e5fad8417a5">Semantics</title>
+<ul id="_8c96827f-ea45-10e1-a08d-762f23a9dacf"><li><p id="_e03de636-0729-2b2f-db8a-c9f934c28774">The constraint applies to the current entity in the path</p>
+</li>
+<li><p id="_a37d7399-e355-d2ea-cec5-d67decf521eb">Only entities satisfying the constraint are considered valid</p>
+</li>
+<li><p id="_e5e10bf6-dea9-7644-b934-02337ad98076">Multiple constraints may be specified for the same entity</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_d45a21fb-d825-fc13-5029-a1bcbdf8b2c9" inline-header="false" obligation="normative">
+<title id="_218e8335-22be-84a3-c8f7-6fe2830034b1">Example</title>
+<example id="_c2d26447-b4b1-f46e-f9c3-23d9d9db0eb9"><sourcecode id="_ff2c8c0d-8f40-799e-3652-480d22305200"><body>product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}</body></sourcecode>
+
+
+<p id="_68763942-fe4b-0d94-5c1b-04e7ae4641b9">Constrains the path to only those <tt>product_definition_relationship</tt> entities where the  <tt>name</tt> attribute equals <tt>'definition usage'</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_e7d1b603-64a2-bd60-2cf9-6d2d1e10a325" inline-header="false" obligation="normative">
+<title id="_2a9e9c19-e76c-ae5b-8c27-1f9f9c7dd548">Constrained round-trip navigation</title>
+<clause id="_8d02df7c-dad2-0913-4cbe-37f456356c70" inline-header="false" obligation="normative">
+<title id="_73eac780-59cf-9fc9-f6e3-2368fc19dc8b">Pattern description</title>
+<p id="_fa7cb30b-6685-e322-ff3c-44ea0dd08726">Combines round-trip navigation with constraints on the relationship entity.</p>
+</clause>
+
+<clause id="_826051b0-5aa9-7183-3d49-9f166a9e9c21" inline-header="false" obligation="normative">
+<title id="_68d5b689-470b-3b36-209a-9b312653359c">Syntax pattern</title>
+<sourcecode id="_2c67bb3d-d51c-50b3-b260-92c7455c2a7a"><body>entity_a &lt;-
+relationship_entity.attribute_to_a
+relationship_entity
+{relationship_entity
+relationship_entity.constraint_attribute = constraint_value}
+relationship_entity.attribute_to_b -&gt;
+entity_b</body></sourcecode>
+
+</clause>
+
+<clause id="_4aa5410d-f1c1-153b-5171-b460d6ca95d4" inline-header="false" obligation="normative">
+<title id="_c2cedbdf-52b9-9ce4-d53a-9db01a730325">Semantics</title>
+<ul id="_86ee800f-294b-d32b-9c79-4393b5dda1f7"><li><p id="_a39442d0-c128-5e30-6691-7dfec070f12c">Navigates from <tt>entity_a</tt> through <tt>relationship_entity</tt> to <tt>entity_b</tt></p>
+</li>
+<li><p id="_7a8ffcb6-26e5-c6f1-7a78-0817cf6a9451">Only <tt>relationship_entity</tt> instances satisfying the constraint are traversed</p>
+</li>
+<li><p id="_e13c8fa4-d2c5-aac3-c2af-b253c1c804e9">Common pattern for relationship entities with type or role attributes</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_2ce82aeb-8d25-e80c-74e8-b75efab0bceb" inline-header="false" obligation="normative">
+<title id="_d3e9c26b-63d5-f71a-6483-04adf1e9f432">Example</title>
+<example id="_30f6580c-c631-7bd1-9e35-bffb4edf318b"><sourcecode id="_bf9c93f8-4bf0-1ee7-7397-aba4f9899807"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_b80175e3-71a5-ade3-6615-c668abdd2cdb">Finds related <tt>product_definition</tt> entities specifically through <tt>product_definition_relationship</tt> instances of type <tt>'definition usage'</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_1d9365fe-0fac-a3b5-d731-a0490a5a3241" inline-header="false" obligation="normative">
+<title id="_32b0364c-6883-8531-b48e-b44f4f59e876">Mixed subtype and attribute navigation</title>
+<clause id="_ce0cac1d-a9d0-f9d1-edb4-b5a53d21d518" inline-header="false" obligation="normative">
+<title id="_3b26201c-2bba-842e-5eca-2905e5eb9a91">Pattern description</title>
+<p id="_4928af06-70fd-e7fe-f268-8e748bfa9995">Combines subtype relationships with attribute navigation in a single path.</p>
+</clause>
+
+<clause id="_282d320a-7d70-46e2-e1c8-132b80af7670" inline-header="false" obligation="normative">
+<title id="_397cdfc3-0dda-39f0-bdb9-18f4ae69b504">Syntax pattern</title>
+<sourcecode id="_12d121e7-dce1-30da-ebe3-b232b8638fe7"><body>entity_a &lt;=
+entity_b &lt;=
+...
+base_entity &lt;-
+relationship.attribute
+relationship
+relationship.other_attribute -&gt;
+target_entity</body></sourcecode>
+
+</clause>
+
+<clause id="_d974178d-0bd1-3e9d-fcfa-089f5064c6a8" inline-header="false" obligation="normative">
+<title id="_4a03a42d-3be0-b602-b563-e6a886ed6551">Semantics</title>
+<ul id="_743e0d88-02da-1b71-e078-7f6eddc1a8a3"><li><p id="_5519cb32-815c-58e0-69a6-0fd00f03114a">First establishes the entity hierarchy through subtype relationships</p>
+</li>
+<li><p id="_c995010c-31fb-226e-d9ed-8dd32905c2bc">Then navigates through attributes and relationships</p>
+</li>
+<li><p id="_c52ba32d-3acb-9dab-f863-012906d2fd7c">Common in complex mappings involving both inheritance and association</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_110c6ad2-d136-2711-3aea-cd778f5046c2" inline-header="false" obligation="normative">
+<title id="_0db46ee2-4688-a04e-7ae3-8a8b4d2d967e">Example</title>
+<example id="_2f1621f3-1c18-a6a3-17cd-814f1e00147d"><sourcecode id="_9513c916-0393-b38a-a380-5d164ba5e572"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition</body></sourcecode>
+
+
+<p id="_a7264cee-f844-c94c-25a7-d007b2213329">Establishes the subtype chain, navigates through relationships, and continues to supertypes.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_cb0f5eab-98ba-5ae7-554a-1c8a030e53bc" inline-header="false" obligation="normative">
+<title id="_e1e39ca3-1c84-4d9a-5573-95e70104f0a6">Alternative path navigation</title>
+<clause id="_c38c7954-6205-6009-fdaa-72168149c6ee" inline-header="false" obligation="normative">
+<title id="_12dcbb15-b956-90c1-c28c-4169e5f09dbb">Pattern description</title>
+<p id="_81d8ddec-7b2f-d880-acf1-867f740d739f">Specifies multiple alternative paths, where at least one must be valid.</p>
+</clause>
+
+<clause id="_f52a43e7-3a6b-8941-817d-45d82e4c069d" inline-header="false" obligation="normative">
+<title id="_f5aa033f-de37-7bd7-f3c1-d4614d504f14">Syntax pattern</title>
+<sourcecode id="_824ba0dc-6d1f-a84d-1995-b4fba08eeb7b"><body>(path_alternative_1)
+(path_alternative_2)</body></sourcecode>
+
+</clause>
+
+<clause id="_89c95c71-d383-eab7-3fe3-aab2d57ded65" inline-header="false" obligation="normative">
+<title id="_b7ec0996-3028-52af-799b-2c25d9b6aa17">Semantics</title>
+<ul id="_53629021-6f07-2250-7ee3-c46c55f8b909"><li><p id="_ad832590-e77c-ec63-06d4-d63a5c55caad">Exactly one of the alternatives must be satisfied</p>
+</li>
+<li><p id="_8575fa42-da95-5e25-f5d1-58923bcd35aa">Each alternative is a complete path segment</p>
+</li>
+<li><p id="_8b3663b5-828c-fec8-655d-f5b02436468c">Used when different schema patterns can satisfy the same mapping</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_66b97231-0f11-8882-eda9-394401848882" inline-header="false" obligation="normative">
+<title id="_5236ccb7-a132-ab7e-ff6f-0ced4d8abfc0">Example</title>
+<example id="_cded4ade-9ed7-2783-b352-3af6096667eb"><sourcecode id="_27805788-34fd-6c0b-bc5c-b5db53746c70"><body>(product_definition &lt;-
+product_definition_formation.of_product
+product_definition_formation)
+(product_definition &lt;-
+product_definition_context_association.definition
+product_definition_context_association)</body></sourcecode>
+
+
+<p id="_789e44e0-63b0-bcf2-de8f-895255e3420d">The target can be reached through either <tt>product_definition_formation</tt> or <tt>product_definition_context_association</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_a5625bbb-cf2a-939d-f4e3-6bf61217f673" inline-header="false" obligation="normative">
+<title id="_f4d1e569-b5ea-95f4-8b5c-653467565b37">Required combined path navigation</title>
+<clause id="_9f9efa46-eaab-ce22-0583-bddaffe3442c" inline-header="false" obligation="normative">
+<title id="_90975d81-d00f-2711-e70b-8380fca3af42">Pattern description</title>
+<p id="_3c89c06d-5c0f-54be-cf60-b0827e02402c">Specifies multiple path segments that must all be satisfied.</p>
+</clause>
+
+<clause id="_6ab45db0-eca0-1615-fe6a-a58a7350a9d9" inline-header="false" obligation="normative">
+<title id="_dfd72f3a-211e-9b86-a68a-3d802edaa8d3">Syntax pattern</title>
+<sourcecode id="_fa3f3042-f399-2a73-9b04-b7d4222e6ab0"><body>[required_segment_1]
+[required_segment_2]</body></sourcecode>
+
+</clause>
+
+<clause id="_761ef4c0-52c2-cbcf-8a57-5950fcaf31e9" inline-header="false" obligation="normative">
+<title id="_e6351460-a5b9-3a5c-c90d-dbbc3d737a67">Semantics</title>
+<ul id="_b0014b51-598e-1ee3-35cb-8b71bc68a2f4"><li><p id="_6c06bfec-794b-1b3a-828d-ad81ab162537">All required segments must be satisfied</p>
+</li>
+<li><p id="_44ceba6f-fc0b-d3c4-fc7e-ca958a59c099">Each segment is a distinct portion of the path</p>
+</li>
+<li><p id="_dedaa79f-55fb-1218-91d6-d9c785cb0c79">Used when multiple relationships must exist simultaneously</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_d59d14f8-9cfb-74d8-1e4b-db24a5b43b63" inline-header="false" obligation="normative">
+<title id="_66f86f74-65e6-a96d-e5ef-07cf4e92759b">Example</title>
+<example id="_5a243d55-b1c9-fcee-a9ff-e0a2384c228a"><sourcecode id="_ed318616-7244-85a5-edc1-835fe6029b30"><body>[product_definition &lt;=
+characterized_product_definition &lt;=
+characterized_definition]
+[product_definition_shape &lt;=
+property_definition]</body></sourcecode>
+
+
+<p id="_323f2b95-7218-e025-187f-c1d45a5b7b55">Both the product definition characterization and the shape property definition must exist.</p>
+</example>
+</clause>
+</clause>
+</clause>
+
+<clause id="_5dcd9685-6b67-92b1-26a0-66fd8f75d718" anchor="constraints" inline-header="false" obligation="normative">
+<title id="_8f601518-005c-d0f8-5337-1c9b55a7baa2">Constraints</title>
+<clause id="_de275861-030e-ba3e-e888-3d0b1fd62904" inline-header="false" obligation="normative">
+<title id="_1d0a0e6e-9129-6d18-fb0a-a14109f5544f">General</title>
+<p id="_0484c9e1-d713-c09d-d2b8-8420da51f294">Constraints specify conditions that entities or attributes must satisfy during path navigation.</p>
+
+<p id="_50ecd68b-3140-5478-71ab-3b633b15b274">They enable precise mapping specifications by limiting paths to entities matching specific criteria.</p>
+</clause>
+
+<clause id="_53a58c74-eeea-21fe-4ac3-b36b79288cae" inline-header="false" obligation="normative">
+<title id="_7c71d061-d9cb-ac30-1856-edafdb29a376">Constraint syntax</title>
+<clause id="_3b3fc5fc-7f3c-82e2-bf97-8d1e12647d1b" inline-header="false" obligation="normative">
+<title id="_db9d1eb0-f229-0835-bd69-1b938675e09e">Basic structure</title>
+<p id="_e07d89fd-ab85-137f-2288-27570bcdff5c">A constraint block is enclosed in curly braces and contains one or more constraint expressions.</p>
+
+<p id="_7bc275de-fd59-dc4d-66cc-5cecb0acf56b">Syntax:</p>
+
+<sourcecode id="_9c55553d-f58a-02c1-7975-0b31b9255716"><body>{entity_name
+entity_name.attribute_name operator value}</body></sourcecode>
+
+</clause>
+
+<clause id="_534f440a-81b7-2060-7a7c-cddfaa86fb37" inline-header="false" obligation="normative">
+<title id="_73e7be74-4bec-6361-e128-320d8f955bf2">Multiple constraints</title>
+<p id="_f4d58720-3ad8-7b59-6440-1cfea777cf15">Multiple constraints may be specified within a single block or across multiple blocks.</p>
+
+<p id="_5c8e4328-ff4b-89d4-7417-9739ab0aac22">Syntax for single block:</p>
+
+<sourcecode id="_e876adff-85db-7f38-9c1d-263345287b92"><body>{entity_name
+entity_name.attribute_1 = value_1
+entity_name.attribute_2 = value_2}</body></sourcecode>
+
+
+<p id="_aa2d03c1-2e80-4302-2359-31e2ac89ddc9">Syntax for multiple blocks:</p>
+
+<sourcecode id="_5cc1d590-0d3a-34c1-83b5-b463e3231a12"><body>{entity_name
+entity_name.attribute_1 = value_1}
+{entity_name
+entity_name.attribute_2 = value_2}</body></sourcecode>
+
+
+<p id="_385acb5f-7369-76a2-ba4f-45bb5451b5b1">Semantics:</p>
+
+<ul id="_6f2abc24-56de-23a4-42cf-e510a4f95353"><li><p id="_a8b2483b-4919-4d33-0f9c-6a32566a069a">All constraints must be satisfied</p>
+</li>
+<li><p id="_045fd931-a868-015e-5e71-a375c3251622">Multiple constraints represent a logical AND condition</p>
+</li>
+</ul>
+
+<example id="_57cb8add-8805-67fc-5862-f4607ee21b04"><sourcecode id="_39fce900-925d-9e5e-3adb-b3ff5cae3a36"><body>{product_definition_relationship
+product_definition_relationship.name = 'definition usage'
+product_definition_relationship.description = 'explicit'}</body></sourcecode>
+
+
+<p id="_6740bd68-a31e-56d8-7dee-fe760cad0b99">Requires both the <tt>name</tt> and <tt>description</tt> attributes to match.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_dba482a0-0ca8-9fb5-00bd-4baba1b103a1" inline-header="false" obligation="normative">
+<title id="_d4a30e13-4ee8-ab68-fbda-2af4170cbe65">Value types</title>
+<clause id="_34a4d054-8e16-aad0-e0bb-8a9ed897ef72" inline-header="false" obligation="normative">
+<title id="_898fe5da-fc47-a60a-196e-6edc6e2ac905">String values</title>
+<p id="_04438ca5-d2df-fda3-216e-2a6e35d37dc0">String values must be enclosed in single quotes.</p>
+
+<p id="_731d2e97-3875-4ac6-2bfd-32cbf5eea995">Syntax:</p>
+
+<sourcecode id="_76a47280-d5bb-d71b-f3c6-88a3dff0ae28"><body>{entity_name
+entity_name.string_attribute = 'string value'}</body></sourcecode>
+
+
+<example id="_fabcfcdc-3c51-27e6-a94c-81eedbf4a917"><sourcecode id="_b0e263d0-fe2e-bb3b-b22a-456e97e5dbb1"><body>{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}</body></sourcecode> </example>
+</clause>
+
+<clause id="_de45a0ca-981c-c0bc-286a-5f1e5c0a69fd" inline-header="false" obligation="normative">
+<title id="_2a3d0820-ddd9-731f-a7e1-d93118d3d17b">Numeric values</title>
+<p id="_67a6dbfc-57f8-72fc-213e-4606a3168904">Numeric values (INTEGER, REAL, NUMBER) are specified without quotes.</p>
+
+<p id="_35f859bd-f863-6d49-ad97-f026815da22a">Syntax:</p>
+
+<sourcecode id="_d7b3cd50-fa14-ea19-7bd1-84f4892b2b28"><body>{entity_name
+entity_name.numeric_attribute = numeric_value}</body></sourcecode>
+
+
+<example id="_6555b2e7-9017-e4d9-79aa-f9b2b7353cdd"><sourcecode id="_3359bc61-91f3-29f7-5ba2-18f0e73ab181"><body>{dimension_count
+dimension_count.dim = 3}</body></sourcecode> </example>
+</clause>
+
+<clause id="_dae5a245-03a5-12a7-7417-d4347ff1774a" inline-header="false" obligation="normative">
+<title id="_3bd13d5c-893c-e218-d597-2ff561c006e0">Boolean and logical values</title>
+<p id="_f0f789d0-279d-22d8-b201-867c28837136">Boolean and logical values use keywords TRUE, FALSE, or UNKNOWN.</p>
+
+<p id="_f266921f-cc29-2346-5150-c4a43855c285">Syntax:</p>
+
+<sourcecode id="_e45b3d19-aec2-64f2-bac1-60023c2615c0"><body>{entity_name
+entity_name.boolean_attribute = TRUE}</body></sourcecode>
+
+
+<example id="_e2cd1ddb-ce0a-6b8c-91dd-eb479dc3a705"><sourcecode id="_72b78235-33f7-e734-4f96-dcb24f8cd239"><body>{representation_item
+representation_item.optional_flag = TRUE}</body></sourcecode> </example>
+</clause>
+
+<clause id="_483f1a39-5d7a-a475-d6ab-d285d2a28db0" inline-header="false" obligation="normative">
+<title id="_7c27e7e5-b89f-681b-fc9f-c18827450809">Enumeration values</title>
+<p id="_196eff05-c800-5e83-6a0c-9450bb1f990a">Enumeration values are specified as identifiers without quotes.</p>
+
+<p id="_945a5f06-6b1c-cedd-dad2-dbb763e93d96">Syntax:</p>
+
+<sourcecode id="_244c1191-3e72-1b32-5d04-d0c9bedd7a0a"><body>{entity_name
+entity_name.enum_attribute = ENUM_VALUE}</body></sourcecode>
+
+
+<example id="_165924df-b538-9ded-ffc7-4375f0071bce"><sourcecode id="_496377f9-0ddc-a67b-5ff5-4cfbadf74dc3"><body>{geometric_representation_context
+geometric_representation_context.coordinate_space_dimension = THREE_D}</body></sourcecode> </example>
+</clause>
+</clause>
+
+<clause id="_fa2f6c4b-0ccf-c7ca-ecb1-22a1b76d4280" inline-header="false" obligation="normative">
+<title id="_90a74a89-0add-114d-9721-c1370459f590">Negated constraints</title>
+<clause id="_07ba921a-473d-0643-f8c8-64ccf53889a4" inline-header="false" obligation="normative">
+<title id="_b56a1e9b-277f-2c87-cfaa-2aa21e683758">Syntax</title>
+<p id="_d4f99478-b157-a9a2-ce0f-0e8aea9c567c">The negation operator <tt>!</tt> inverts a constraint.</p>
+
+<sourcecode id="_cf6d1e91-ce86-376b-b10d-0f17f1e91203"><body>!{entity_name
+entity_name.attribute_name = value}</body></sourcecode>
+
+</clause>
+
+<clause id="_fc6d892c-47f6-77d9-0c72-c4c6214ccf4f" inline-header="false" obligation="normative">
+<title id="_69eee546-95ef-bed2-ec7d-d93e1c2490fc">Semantics</title>
+<ul id="_e157a09b-1703-de92-ff9d-9317b0219796"><li><p id="_13c04100-d071-1cd2-fb31-ccb50d3c7cb1">The path excludes entities matching the specified condition</p>
+</li>
+<li><p id="_5e0056d6-486d-4a19-ca0e-f0988cea96e4">Equivalent to “attribute_name NOT EQUAL TO value”</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_e57bd7e3-9dd6-db2c-7ae0-1c5dad9f3a40" inline-header="false" obligation="normative">
+<title id="_c7e6f6a3-e917-79c4-7ed9-6c097c280c66">Example</title>
+<example id="_5afd4604-6498-fe2c-2fcd-6dda21003ab4"><sourcecode id="_65ddbb6c-19bb-383d-db4b-fb10f76850b8"><body>!{product_definition_relationship
+product_definition_relationship.name = 'alternate'}</body></sourcecode>
+
+
+<p id="_57d09b01-3a03-88a6-1b78-c4a39ccd91f7">Excludes <tt>product_definition_relationship</tt> entities where <tt>name</tt> is <tt>'alternate'</tt>.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_a37739fe-a928-e966-07b7-467784a15ed4" inline-header="false" obligation="normative">
+<title id="_e7a20be0-81b5-e80e-32cf-669abea74eb9">Constraint application</title>
+<clause id="_802ad03f-dec9-c26e-bd94-c3564e29dabd" inline-header="false" obligation="normative">
+<title id="_2f3a1b66-8c0f-367c-f626-3df728e77a43">Applying to current entity</title>
+<p id="_479390c7-2731-283c-1b06-2932f2c2737e">Constraints apply to the entity specified in the constraint block.</p>
+
+<sourcecode id="_817d9855-5cfe-5af5-c7fd-42787051764d"><body>entity_name
+{entity_name
+entity_name.attribute = value}</body></sourcecode>
+
+
+<p id="_96f4275c-a00b-c59f-688b-d5513d1ec8dc">The constraint is checked when the path reaches <tt>entity_name</tt>.</p>
+</clause>
+
+<clause id="_a2bdb650-eaa0-5b06-6e11-f315ab2bdc98" inline-header="false" obligation="normative">
+<title id="_c2dc184a-fd28-c7a0-44f4-4d4ae1c7d25a">Applying during navigation</title>
+<p id="_58b5fccc-1833-53de-0be5-17335ec9da95">Constraints can be placed at any point in the path to filter entities during navigation.</p>
+
+<example id="_4d754429-3e6c-3034-b3aa-1c1270103464"><sourcecode id="_9cfa7a15-4256-f352-bccc-a67cdff485de"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_6381d19f-e2f2-d3e9-7f04-dda62a099494">The constraint filters which <tt>product_definition_relationship</tt> instances are traversed.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_3bdc04dd-0fbe-bdd3-01ac-a940dd5ecc81" inline-header="false" obligation="normative">
+<title id="_8095bc29-8908-9d83-09f3-6810cd658692">Constraint validation</title>
+<clause id="_f71f7ce0-d750-abe5-9c29-6abb9122e3a4" inline-header="false" obligation="normative">
+<title id="_fef374ad-00bc-89a2-fd66-682b65901f79">Entity validation</title>
+<p id="_e88644bb-8f14-0137-f21b-b78a6e3e6463">The constrained entity must:</p>
+
+<ul id="_abf35177-a77b-d501-4368-74e5c4706c34"><li><p id="_a6a2c6aa-d66a-dac5-c980-3e5b559d3300">Exist in the EXPRESS schema</p>
+</li>
+<li><p id="_f69f90ee-aed3-c794-6332-2d5d2577210e">Appear in the path at the location where the constraint is specified</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_508d5838-07e5-3341-8ca0-83f26679138f" inline-header="false" obligation="normative">
+<title id="_46f6a949-327f-ac07-cf92-0a54efbedbb3">Attribute validation</title>
+<p id="_15ce0e9a-4452-559a-b995-233094c47adc">The constrained attribute must:</p>
+
+<ul id="_42c2846f-c25c-c755-e6bc-a0abe692dc23"><li><p id="_651eb190-7c66-bbc5-c379-36c460720ff5">Exist on the specified entity</p>
+</li>
+<li><p id="_c35f275c-dc1d-6cc8-d4cf-b0e7aa92376e">Be accessible (not private or restricted)</p>
+</li>
+<li><p id="_875ab07d-f0e9-c418-2afa-2ccdb1e8e6d9">Have a type compatible with the constraint value</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_35f01336-375d-f9f1-dcd2-774bcac614eb" inline-header="false" obligation="normative">
+<title id="_726f8c85-d1a1-abba-b979-b76c27fe4dca">Value validation</title>
+<p id="_059ab596-aaa1-663c-e96e-a750efc7d96f">The constraint value must:</p>
+
+<ul id="_00709104-541c-1300-0227-141025650502"><li><p id="_a1d541c3-ea8f-8349-fd2d-8ceb1174aca4">Match the attribute’s base type (STRING, INTEGER, etc.)</p>
+</li>
+<li><p id="_c08ce110-9b1d-4a56-d9c4-9df8dad1a318">Follow proper literal syntax for the type</p>
+</li>
+<li><p id="_986655a2-575e-5098-2241-843326ebb7db">For enumerations, be a valid enumeration value</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_a74a4b59-4fff-2e7f-6040-b2653e199c5a" inline-header="false" obligation="normative">
+<title id="_f32e45e2-250c-dc78-0545-7e1b48638e7a">Type compatibility</title>
+<p id="_876e8999-b9e0-6ad2-f4ef-ed591ebed30e">The following table shows required value syntax for each attribute type:</p>
+
+<table id="_abdec084-8512-66e0-ff5a-96e6c54b9511"><colgroup><col width="25%"/><col width="25%"/><col width="50%"/></colgroup><thead><tr id="_56699d8f-e461-abab-fb54-c95c1712999e"><th id="_336fb5e0-1c6e-d072-82db-17dba18f31a4" valign="top" align="left">Attribute type</th>
+<th id="_1a679e9a-1e5c-758d-ae34-2570213b34f8" valign="top" align="left">Value syntax</th>
+<th id="_a8573f1f-1752-62fa-24c5-e43f8c15636a" valign="top" align="left">Example</th>
+</tr></thead>
+<tbody><tr id="_212600f6-fbdc-7477-ec27-ec6617cde5d1"><td id="_404ba03a-3aa0-f216-e7f9-703e314ada8e" valign="top" align="left">STRING</td>
+<td id="_ad6b40cd-a338-fc98-4430-2e718fe27e6d" valign="top" align="left">Single-quoted string</td>
+<td id="_d2c193b0-aefb-9cbe-fdea-e555178395b7" valign="top" align="left"><tt>'definition usage'</tt></td>
+</tr><tr id="_8f139683-2e60-6108-9ed5-551419071303"><td id="_ded1a0a0-ebd2-ecb7-c5de-b0ac5ab0e440" valign="top" align="left">INTEGER</td>
+<td id="_4e057461-b2be-48f9-a3b6-d1b8054b5318" valign="top" align="left">Unquoted integer</td>
+<td id="_87ac0307-5245-9b45-9202-1c975b59008b" valign="top" align="left"><tt>42</tt></td>
+</tr><tr id="_b36a3fd3-a43d-d6d9-09d8-99ac028ae960"><td id="_23de21ea-0183-e0fd-600e-64751ddf7a7e" valign="top" align="left">REAL</td>
+<td id="_a48ded4f-5da2-af51-1acc-df5e6ee9b92f" valign="top" align="left">Unquoted decimal</td>
+<td id="_f048a639-2621-fcb1-2bab-74b6f792f219" valign="top" align="left"><tt>3.14159</tt></td>
+</tr><tr id="_79cbe454-6903-e335-dd90-c54bcb21f78f"><td id="_79f0023a-1eb4-51a5-7e5a-f9b8121b82f0" valign="top" align="left">NUMBER</td>
+<td id="_3a4b1b51-68f1-2cf1-5a6d-48f4c7d95966" valign="top" align="left">Unquoted number</td>
+<td id="_e858ae9e-741b-62a9-ab67-c6bcf3bb57a2" valign="top" align="left"><tt>100</tt> or <tt>2.5</tt></td>
+</tr><tr id="_11d665e2-00c1-f60f-817f-9528e6a3d30e"><td id="_2cd037a7-f54c-0c39-2500-5c27e1bc613b" valign="top" align="left">BOOLEAN</td>
+<td id="_70d0ec86-9cb9-9b90-3e15-11c494ac941e" valign="top" align="left">TRUE or FALSE</td>
+<td id="_0f9cc80f-456e-68a0-b532-fada5ae86570" valign="top" align="left"><tt>TRUE</tt></td>
+</tr><tr id="_43116c3f-6858-8fa0-c757-13ecdc7f647c"><td id="_c0ae4304-ae85-7549-546b-fa76f1008c3b" valign="top" align="left">LOGICAL</td>
+<td id="_f7d899f8-76be-3cd3-c263-60dfeec0ee5e" valign="top" align="left">TRUE, FALSE, or UNKNOWN</td>
+<td id="_cc7b15e8-b923-3830-111d-b3816bab440e" valign="top" align="left"><tt>UNKNOWN</tt></td>
+</tr><tr id="_0f8f285f-c897-6d29-bd0a-e87341b783d4"><td id="_63b8c7b0-64d5-ffb2-f0ae-a60d7c6ba285" valign="top" align="left">ENUMERATION</td>
+<td id="_33cabd9a-f41c-1887-20c0-49720aaad2de" valign="top" align="left">Unquoted enumeration value</td>
+<td id="_f0660b55-8b76-4b5b-313a-e0e93ffde313" valign="top" align="left"><tt>CARTESIAN</tt></td>
+</tr></tbody>
+</table>
+</clause>
+</clause>
+
+<clause id="_eacb4445-42b5-4650-ab60-cebd2da30607" inline-header="false" obligation="normative">
+<title id="_0f0920d1-fe3b-266f-4075-e50eff0212ee">Common constraint patterns</title>
+<clause id="_36efbc07-cdb9-e494-ea0a-1cc58ae78271" inline-header="false" obligation="normative">
+<title id="_95f6071a-180e-63e8-c29e-be800959e4c3">Relationship type constraints</title>
+<p id="_afa42856-d8d9-7734-2ca6-fa3860e1ab8f">Constraining relationship entities by their type or role.</p>
+
+<example id="_85ca45b6-024e-c3c0-a478-7dc6137a9fd9"><sourcecode id="_0a7a254c-a4a8-1ab7-1063-0a3b708b3a32"><body>{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}</body></sourcecode> </example>
+</clause>
+
+<clause id="_6f538e94-156e-0960-fabf-5ab2cec83ed0" inline-header="false" obligation="normative">
+<title id="_351005cb-c7ea-216e-29ad-267d372ec924">Geometry type constraints</title>
+<p id="_a6fd8388-8a32-cb7b-ef70-3406e00cbd9f">Constraining geometric entities by their dimensionality or type.</p>
+
+<example id="_d4cf5a51-620c-fab5-41c1-354bd12ea39f"><sourcecode id="_4f1ba305-9c9d-996c-2902-455949f94572"><body>{geometric_representation_context
+geometric_representation_context.coordinate_space_dimension = 3}</body></sourcecode> </example>
+</clause>
+
+<clause id="_8741dfa0-1851-7493-3081-c320c29e84b7" inline-header="false" obligation="normative">
+<title id="_14c03f62-9732-b9d4-8332-39480c002a4d">Description constraints</title>
+<p id="_e0262e3f-a123-9bc5-cf3e-79dae4d1bf09">Constraining by description attributes that specify roles or purposes.</p>
+
+<example id="_bcf468e8-1cf2-9c18-8054-3a1689f8dc32"><sourcecode id="_ae507b2a-5d72-1f97-c25f-ef33f68d3a8f"><body>{shape_aspect
+shape_aspect.description = 'land interface terminal'}</body></sourcecode> </example>
+</clause>
+
+<clause id="_0e6a7ae5-f169-9db7-f540-e497082d946f" inline-header="false" obligation="normative">
+<title id="_ff84a306-e038-4d1b-c796-3d7c6bcc8c7a">Multiple attribute constraints</title>
+<p id="_a79d5757-b131-969a-d869-fc9d8d26ff35">Requiring multiple attributes to satisfy conditions simultaneously.</p>
+
+<example id="_b3a153d5-d8f0-2a21-dc85-dadf5fe75471"><sourcecode id="_2c13858d-8d7b-39fb-89c9-768b64d2041b"><body>{characterized_object
+characterized_object.name = 'boundary'
+characterized_object.description = 'outer'}</body></sourcecode> </example>
+</clause>
+</clause>
+</clause>
+
+<clause id="_0b5499c3-d6b9-0d43-9aa7-45cfa103bdec" anchor="validation" inline-header="false" obligation="normative">
+<title id="_fa82b373-6e36-4bd4-5208-86be233f5fd6">Validation rules</title>
+<clause id="_86054720-7a84-f294-23ba-061ba1e23142" inline-header="false" obligation="normative">
+<title id="_5f4b6e39-1b0d-5578-3593-0f263f988427">General</title>
+<p id="_2774864d-e334-03ba-666c-0a70d5f2d336">Validation ensures that reference paths are correct and navigate valid relationships in the EXPRESS schema repository.</p>
+
+<p id="_66086301-1a0e-a834-8cda-bd3efa8f4bfe">All validation rules shall be applied to verify path correctness.</p>
+</clause>
+
+<clause id="_1feb2354-ee30-116b-8ee4-46702ae1ec2a" inline-header="false" obligation="normative">
+<title id="_525cd766-2645-db3f-e532-be966cccf987">Entity validation</title>
+<clause id="_f3c18312-574e-d5bb-9a1f-c5fd1802f28f" inline-header="false" obligation="normative">
+<title id="_4391e685-f944-a46b-2a6e-9ff4d2d18291">Entity existence</title>
+<p id="_05378267-50a0-dc3f-da47-ed066ae88b80">All entities referenced in a path must exist in the EXPRESS schema repository.</p>
+
+<p id="_29ed5d0a-cbed-74b3-2c76-b6c251c05b60">Rule:</p>
+
+<ul id="_2687ba28-3aad-4afa-3c73-f6b4a7fc989a"><li><p id="_44d3f426-0d10-80a3-af95-74234fee55d9">For each entity name in the path, the validator shall verify that an entity with that exact name exists in the repository</p>
+</li>
+</ul>
+
+<p id="_c4e4cfc2-3b90-6c3b-44f9-97ef4ea0afb2">Error condition:</p>
+
+<ul id="_02546564-3141-3416-45c1-aa0b9759f439"><li><p id="_cd47383e-d2d9-2e61-9840-2b68ff506139">If an entity does not exist, the path is invalid</p>
+</li>
+</ul>
+
+<p id="_0529493d-1224-4540-37b3-a0d6bd50af3c">Error message shall include:</p>
+
+<ul id="_2b76b128-45a6-d41d-c3b4-48ab288a98ed"><li><p id="_03823255-37fa-0789-20f1-e960aaa8ec7f">The entity name that was not found</p>
+</li>
+<li><p id="_40be9d0a-e583-a4c4-db15-a0f111c1e593">The location in the path where the entity appears</p>
+</li>
+<li><p id="_5db5660a-9ea4-c3d6-2fa2-de6999080acd">The source file and line number if available</p>
+</li>
+</ul>
+
+<example id="_76c410b4-96db-f34e-30c5-f843a3d94e28"><p id="_7f7f6ee6-52b4-c3e8-dec6-33d26626eddc">For the path:</p>
+
+<sourcecode id="_3275718d-cb1a-1d62-1d7e-ad45b5b1e78f"><body>non_existent_entity &lt;=
+product_definition</body></sourcecode>
+
+
+<p id="_f5ec0572-1ffa-2ba2-d149-52a48b0483ad">If <tt>non_existent_entity</tt> does not exist in the schema, the validator shall report: “Entity ‘non_existent_entity’ not found in repository”.</p>
+</example>
+</clause>
+
+<clause id="_a793344c-c3d5-8298-254e-4333b3c9278c" inline-header="false" obligation="normative">
+<title id="_2d6f5163-b3dc-c247-a0d7-0ed04e2d7756">Entity name case sensitivity</title>
+<p id="_09f9a618-aaa1-a4b1-472d-0c7c008fbddd">Entity names in EXPRESS are case-insensitive, but the validator should use canonical case matching.</p>
+
+<p id="_1808e96c-9f4e-1d85-5a72-05d2cce1575f">Rule:</p>
+
+<ul id="_54bbec84-f83e-1d0a-93f2-37af53dab525"><li><p id="_738cf8f1-673a-58e9-36c9-0fe9d25b2e80">Entity name matching shall be case-insensitive</p>
+</li>
+<li><p id="_1d0d23c5-5ad4-362e-8910-d02b1ed75142">The validator may optionally warn if case does not match the schema definition</p>
+</li>
+</ul>
+</clause>
+</clause>
+
+<clause id="_2c2e0970-9201-0000-588a-8988ca572b69" inline-header="false" obligation="normative">
+<title id="_b2d35013-227e-37f4-32ec-48ff36bd21f3">Relationship validation</title>
+<clause id="_8d7f0a9b-20f3-101a-9edd-b9c73397d4c3" inline-header="false" obligation="normative">
+<title id="_704eff67-168f-4bad-a28f-b8c66d7fe38e">Subtype relationship validation</title>
+<p id="_55ccbf22-97d4-b51b-db1c-4871fad79128">For subtype operator <tt>\&lt;=</tt>, the left entity must be a declared subtype of the right entity.</p>
+
+<p id="_6024b7c7-98cc-e182-e79f-92f723073467">Rule:</p>
+
+<ul id="_deac943a-f5f1-05a4-4a15-975767e6daf6"><li><p id="_969495e7-e18f-621d-b9a3-15e7d2987266">The validator shall verify that the left entity’s definition includes the right entity in its SUBTYPE OF clause, either directly or through transitive subtype relationships</p>
+</li>
+</ul>
+
+<p id="_81208aff-6a88-4db0-81f1-2fd06bdca6eb">Error condition:</p>
+
+<ul id="_d0e1c5b9-3f87-5a02-81cb-61464b0e505a"><li><p id="_db633868-b3aa-15dc-2d59-a18425e393d7">If the subtype relationship does not exist, the path is invalid</p>
+</li>
+</ul>
+
+<p id="_acf676c7-7500-d226-4911-a42683c12ecd">Error message shall include:</p>
+
+<ul id="_1fe27d4b-b343-ef0b-99ed-b918cf6e0e0d"><li><p id="_93a95aa2-e93e-b2c5-1530-822792364cc9">The two entity names involved</p>
+</li>
+<li><p id="_182921e6-6025-eb46-4d52-60faebf40f26">Whether the relationship should be direct or transitive</p>
+</li>
+<li><p id="_0875bba1-70c8-1642-1039-ddbd090af2c5">A suggestion to verify the entity hierarchy</p>
+</li>
+</ul>
+
+<example id="_c8100231-5032-ff29-e6eb-5437e217aec3"><p id="_bd341e41-ad39-4cd7-1a3c-85fe6252de18">For the path:</p>
+
+<sourcecode id="_09d215b1-f100-1d71-533d-e0ad7a86ee7d"><body>land &lt;=
+product_definition</body></sourcecode>
+
+
+<p id="_e1633a00-8366-87e0-ff62-6f22c03a59e7">The validator shall verify that <tt>land</tt> is a subtype of <tt>product_definition</tt>, either directly or through intermediate entities.</p>
+</example>
+</clause>
+
+<clause id="_06cd8926-a072-6260-7123-a1aeeb41e3cd" inline-header="false" obligation="normative">
+<title id="_096ad759-3ca9-88d2-04d4-0d55cfead6f9">Supertype relationship validation</title>
+<p id="_d43f8139-7e7b-e273-3728-c80c913276fe">For supertype operator <tt>\=&gt;</tt>, the left entity must be a declared supertype of the right entity.</p>
+
+<p id="_18bbc14b-df42-96c4-19cb-3462c340742c">Rule:</p>
+
+<ul id="_d3b1dec8-6dc8-7b5f-6a29-26481ade9f17"><li><p id="_e3abac9a-aa2e-c90f-b3d6-47a77cfb8b9a">The validator shall verify that the right entity’s definition includes the left entity in its SUBTYPE OF clause, either directly or through transitive relationships</p>
+</li>
+</ul>
+
+<p id="_aaeda51d-5190-a0c6-184e-35ce54a350fa">Error condition:</p>
+
+<ul id="_346ac1ac-ab39-c55a-b25e-1a2babea827b"><li><p id="_2bc9fd1d-962a-5464-de89-778b023a290a">If the supertype relationship does not exist, the path is invalid</p>
+</li>
+</ul>
+</clause>
+</clause>
+
+<clause id="_ca36b47e-5315-195f-3e61-b259be410fe8" inline-header="false" obligation="normative">
+<title id="_a7936424-1ea7-4aea-08d4-393edfdb7ce9">Attribute validation</title>
+<clause id="_aca0381d-1acf-18a3-2e0a-7507b9233eb9" inline-header="false" obligation="normative">
+<title id="_be1f7949-070d-31a6-0e8b-7881d4fa9ed5">Attribute existence</title>
+<p id="_454a76da-1d8b-8ac7-20ad-9d2c554cde37">All attributes referenced in navigation must exist on the specified entity.</p>
+
+<p id="_9a3ee132-8a8b-4d99-784e-543607628de8">Rule:</p>
+
+<ul id="_03bb9572-f46f-faaa-3223-29be6272bb90"><li><p id="_b980189b-e3b6-7c0b-2d10-7583edbbec52">For forward navigation <tt>entity.attribute -&gt;</tt>, the validator shall verify that <tt>entity</tt> has an attribute named <tt>attribute</tt></p>
+</li>
+<li><p id="_f2ccbb45-cb12-106a-c788-27f75815219c">For inverse navigation <tt>&lt;- entity.attribute</tt>, the validator shall verify that <tt>entity</tt> has an attribute named <tt>attribute</tt></p>
+</li>
+</ul>
+
+<p id="_90404559-004d-c025-9d17-7f46ba557619">Error condition:</p>
+
+<ul id="_1906c911-01f1-e556-ae86-7c91959d3b8c"><li><p id="_6ffa8901-0bb9-7300-b30f-f5fa37208244">If the attribute does not exist, the path is invalid</p>
+</li>
+</ul>
+
+<p id="_d78079ca-c759-6899-321e-010e193418be">Error message shall include:</p>
+
+<ul id="_69af6d1f-e4ac-2d7c-992d-add9fb605157"><li><p id="_bc99a7f9-bd39-8d47-5164-1a465d6e8676">The entity name</p>
+</li>
+<li><p id="_8553683f-d221-a592-b0f4-f6b8fcb7c174">The attribute name that was not found</p>
+</li>
+<li><p id="_e3ac5a40-564d-912f-92ae-9eeb0d2b643f">Available attributes on the entity (as suggestion)</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_6342b51e-d6a3-e68f-ac5f-dbd43c735c92" inline-header="false" obligation="normative">
+<title id="_26929ad4-32bb-b5ab-50b9-9b3451445048">Attribute name case sensitivity</title>
+<p id="_4ec74542-cf3c-9ea7-4121-9e9c273f7644">Attribute names in EXPRESS are case-insensitive.</p>
+
+<p id="_057ff8b1-7865-4eb9-0ec9-69efb77ae1ca">Rule:</p>
+
+<ul id="_27e60746-aabf-e6c8-6012-49af226a14f3"><li><p id="_b6c721af-3860-c831-605c-7ba46f1e3a80">Attribute name matching shall be case-insensitive</p>
+</li>
+<li><p id="_7e41d8b6-5855-6c3e-27ee-8f154a49ef9c">The validator may optionally warn if case does not match the schema definition</p>
+</li>
+</ul>
+</clause>
+</clause>
+
+<clause id="_47b249b3-71b5-43d4-7e74-5624acb8603c" inline-header="false" obligation="normative">
+<title id="_a609e5c5-be2a-8a9d-235b-dca61a222223">Navigation validation</title>
+<clause id="_fbb39c83-011e-c941-f5ab-092de2351336" inline-header="false" obligation="normative">
+<title id="_f6f4ad89-9cd9-f4f8-b414-85e82fe496c9">Forward navigation validation</title>
+<p id="_776afea0-78f6-a37d-1d1a-1c99f9c384ab">For forward navigation <tt>entity_a.attribute -&gt; entity_b</tt>:</p>
+
+<p id="_27f71267-f60d-fb64-1724-c0a44b98c1ec">Rules:</p>
+
+<ul id="_54c5f593-8d9b-5bdf-4d4b-b5dfc593dd15"><li><p id="_c8109969-a50d-6ae4-06c6-ec9a05f8a00a">The attribute must exist on <tt>entity_a</tt></p>
+</li>
+<li><p id="_942c5eda-38fa-78ce-6402-f88574ae51e1">The attribute type must be <tt>entity_b</tt> or a type that can reference <tt>entity_b</tt></p>
+</li>
+<li><p id="_4e55ca2b-b585-0801-34cf-8850254f0413">If the attribute type is a SELECT, <tt>entity_b</tt> must be one of the SELECT options</p>
+</li>
+</ul>
+
+<p id="_a9a106f3-fd98-5ce2-0dc6-e5d751962176">Error conditions:</p>
+
+<ul id="_ddaa3265-94cc-7b1d-ebd4-765c69640494"><li><p id="_d54a0b57-427c-1dd8-611a-10128daa5d24">Attribute does not exist on <tt>entity_a</tt></p>
+</li>
+<li><p id="_3b459e0c-49bc-adba-fbe8-66a17f1b979c">Attribute type is not compatible with <tt>entity_b</tt></p>
+</li>
+<li><p id="_c381aeaf-fb3b-09fb-093d-e844dbc97a2d">Attribute type is a basic type (STRING, INTEGER, etc.) and cannot reference an entity</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_8652d34f-83d9-1551-dd4b-d8e32eb6c4ae" inline-header="false" obligation="normative">
+<title id="_58d19f71-7c85-15ef-2ba6-9e4b56ae46df">Inverse navigation validation</title>
+<p id="_aea5141a-d984-c445-e562-ba7deaea37ec">For inverse navigation <tt>entity_b &lt;- entity_a.attribute</tt>:</p>
+
+<p id="_dab5f526-d254-d0a8-e58d-5ac75e3b60ca">Rules:</p>
+
+<ul id="_118d289a-0895-72eb-9bae-0aec421c7c6c"><li><p id="_ea787912-8c02-ffdf-35e1-f7562a652540">The attribute must exist on <tt>entity_a</tt></p>
+</li>
+<li><p id="_f23932ef-5556-9637-80b5-74f9692dd500">The attribute type must be <tt>entity_b</tt> or a type that can reference <tt>entity_b</tt></p>
+</li>
+<li><p id="_365a4c3a-9a8d-5c96-e2c9-05045f8b10a7">The path is following the relationship backwards from <tt>entity_b</tt> to <tt>entity_a</tt></p>
+</li>
+</ul>
+
+<p id="_ffa20a2a-1890-241e-7de1-b5d207dc541e">Error conditions:</p>
+
+<ul id="_ae322537-9e18-0a29-6748-9d45b62fa363"><li><p id="_dede17da-d136-12bb-ed0d-42fefc045bfb">Attribute does not exist on <tt>entity_a</tt></p>
+</li>
+<li><p id="_f9580446-1f7c-335b-b270-ccb226bf8178">Attribute does not reference <tt>entity_b</tt></p>
+</li>
+</ul>
+</clause>
+
+<clause id="_98276bb2-aa97-2ae6-3e08-390d552e59a2" inline-header="false" obligation="normative">
+<title id="_18cc321b-8eca-a174-0904-4cdbc64d70ee">Navigation continuity</title>
+<p id="_6e599ac8-8a62-f9fe-e231-8bebbb0f3931">The validator shall verify that each navigation step properly connects to the next step.</p>
+
+<p id="_66b53c32-33ee-3854-3152-fb4a5bfce34a">Rule:</p>
+
+<ul id="_0fc6ccdf-fb73-a672-695e-543ebd949283"><li><p id="_bc5b8580-8826-506c-78cf-1309cf7400fe">The ending entity of one step must match or be compatible with the starting entity of the next step</p>
+</li>
+<li><p id="_fb45e5f3-0dd4-b51e-d192-700524fb5ae6">For subtype/supertype chains, entities must be properly related</p>
+</li>
+<li><p id="_e3e2182d-9782-289c-51eb-ce37b7d93969">For attribute navigation, the referenced entity must match the next entity in the path</p>
+</li>
+</ul>
+
+<p id="_34ee8d02-a1f1-c817-88a4-967e0741b22c">Error condition:</p>
+
+<ul id="_50d4fb47-4b41-3d3e-eca2-a7cc7fc133f1"><li><p id="_1041b285-69b9-a886-8288-23da25695551">If navigation continuity is broken, the path is invalid</p>
+</li>
+</ul>
+</clause>
+</clause>
+
+<clause id="_ec99e391-5496-0892-1b76-4b38f64d6153" inline-header="false" obligation="normative">
+<title id="_844349d1-deee-3696-b555-c81cfecd9852">Constraint validation</title>
+<clause id="_471047fb-03cb-8a0f-b003-24dc55e4a6d0" inline-header="false" obligation="normative">
+<title id="_28379605-69fc-19f3-bec9-a43ed70bab53">Constraint entity validation</title>
+<p id="_04917b28-c08f-bbd6-510f-77e91bab52ab">For each constraint, the constrained entity must:</p>
+
+<ul id="_ebda9c51-1c46-eb79-029a-a14584c00ed0"><li><p id="_f48e2d51-7426-29b2-d5ca-268f6a1c2a47">Exist in the schema</p>
+</li>
+<li><p id="_a7fe145f-efd2-dc5e-8e6c-ca8a9d4d0ce0">Appear in the path at or before the constraint location</p>
+</li>
+</ul>
+
+<p id="_fe0351f2-b246-0568-0270-79d18a30f80c">Rule:</p>
+
+<ul id="_f243dee9-c02f-f870-5e67-fdb888282691"><li><p id="_0d2f3ab1-f607-59b2-3b8d-31127c6a0148">The validator shall verify that the entity specified in the constraint block exists and is part of the current path context</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_baa33599-1919-de96-3bc3-799557d07dde" inline-header="false" obligation="normative">
+<title id="_23c974e3-f835-d9d9-4e43-b49b82e9cbd8">Constraint attribute validation</title>
+<p id="_23792bc4-9ec0-aece-f4eb-843116360ebd">For each constraint, the constrained attribute must:</p>
+
+<ul id="_cc539dcf-03d1-fd18-1ea6-567ae1f3be44"><li><p id="_5be0f582-6235-97c6-9740-d10bb796c9e7">Exist on the specified entity</p>
+</li>
+<li><p id="_6f84e6d0-8cb3-1be7-d3f2-4014e1bc2f5c">Be accessible (not DERIVED or INVERSE unless explicitly allowed)</p>
+</li>
+</ul>
+
+<p id="_d2bdb821-0eb5-47b3-0533-7f35460b9377">Rule:</p>
+
+<ul id="_121e17bd-e034-ba2c-3f71-9b8a68c0e82b"><li><p id="_fb229ee2-a5f5-028d-82ae-a7a7a54eb0fa">The validator shall verify that the attribute exists on the entity and can be constrained</p>
+</li>
+</ul>
+
+<p id="_8f000230-e52e-14b8-e2ef-267b839bf7d7">Error condition:</p>
+
+<ul id="_b6a76921-02da-0c5a-322d-dfdcf9a30e4a"><li><p id="_9b6f49d1-62b3-f4f6-df93-f31b45079088">If the attribute does not exist or cannot be constrained, the constraint is invalid</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_3965602f-6cd2-37d3-c166-ea1888503080" inline-header="false" obligation="normative">
+<title id="_0def6d3c-36a0-a4f2-f536-2135c220e215">Constraint value type validation</title>
+<p id="_d8355c44-88a3-120f-ea84-ffd4dd5055d6">For each constraint value, the type must be compatible with the attribute type.</p>
+
+<p id="_93c47a68-41bb-80ef-87e1-2018e8c99d35">Rules for type compatibility:</p>
+
+<table id="_271c7de5-3a2e-9a42-b3f6-ba052750bbd4"><colgroup><col width="25%"/><col width="25%"/><col width="50%"/></colgroup><thead><tr id="_cb85daa9-070b-732e-3e0d-67ee29c79c8d"><th id="_aa45ace5-3e0f-662c-2891-e3aa5b6e5520" valign="top" align="left">Attribute type</th>
+<th id="_2f1b8a9d-4d8c-7592-2759-49f2f5a7b217" valign="top" align="left">Required value syntax</th>
+<th id="_767a0e83-a6b3-bfb8-e3ba-4a7b3980fbb6" valign="top" align="left">Validation rule</th>
+</tr></thead>
+<tbody><tr id="_0425a7c5-3cf0-46c1-1e11-3418c9d27608"><td id="_ce3a900b-6baa-d174-9d9a-117d2910276e" valign="top" align="left">STRING</td>
+<td id="_7706ad83-5698-672b-09fa-2aa6692fbb22" valign="top" align="left">Single-quoted string</td>
+<td id="_52995343-4775-7cdc-0064-0ac20d598a0b" valign="top" align="left">Value must be a valid string literal</td>
+</tr><tr id="_3a217c2d-8f57-a1a3-0157-4b9ed160b7c6"><td id="_3b2a17ef-170b-f52d-4edd-4c8f69003671" valign="top" align="left">INTEGER</td>
+<td id="_56f66a62-21e5-77b7-a4ea-9ae47f467ff8" valign="top" align="left">Unquoted integer</td>
+<td id="_391b9eda-66b9-8e55-2f6d-1e8a1d24a9b0" valign="top" align="left">Value must be a valid integer</td>
+</tr><tr id="_ac9a81ef-81ab-e2a1-fcbb-ba02353965a0"><td id="_24b5114e-ea6d-40aa-9830-d1a79f8e3442" valign="top" align="left">REAL</td>
+<td id="_6be3b6b5-dcdb-73c4-7ad9-ba6318ebc02b" valign="top" align="left">Unquoted decimal</td>
+<td id="_48327379-39dc-20e6-748a-28c4b9be83a0" valign="top" align="left">Value must be a valid real number</td>
+</tr><tr id="_521e068e-97a9-0e36-01d3-59cac6e3b9ce"><td id="_0a155d73-fc92-e47f-b285-24000f43f0e2" valign="top" align="left">NUMBER</td>
+<td id="_60e9f5b2-8209-6ec3-7a0b-e93838f1d66c" valign="top" align="left">Unquoted number</td>
+<td id="_f45b06a6-4c8e-3378-0fac-6cde1550c6c3" valign="top" align="left">Value must be a valid number</td>
+</tr><tr id="_ca9637b0-36a1-70c3-4478-bdfcbc6ba702"><td id="_90c6e3e8-f6c8-eae7-4042-ab2a4787e0e0" valign="top" align="left">BOOLEAN</td>
+<td id="_3570aa0c-3829-8665-6baf-c62b9f53ca49" valign="top" align="left">TRUE or FALSE</td>
+<td id="_ad1f6d99-4f40-4c5d-ebb7-ec237cb2a8b3" valign="top" align="left">Value must be TRUE or FALSE</td>
+</tr><tr id="_895cb2fb-49a9-9a13-bf68-ceec9e572afc"><td id="_8dc8ccd5-9245-579c-3bf5-8096e202f534" valign="top" align="left">LOGICAL</td>
+<td id="_8f77e53b-01f5-3dc6-57c9-9e7ee603cd8a" valign="top" align="left">TRUE, FALSE, or UNKNOWN</td>
+<td id="_146609e7-dcc5-ffd6-c2db-6599171f5f5a" valign="top" align="left">Value must be TRUE, FALSE, or UNKNOWN</td>
+</tr><tr id="_eff27be1-9f0f-fa88-f038-54c5b7476cd9"><td id="_cfc2779a-e37e-7400-1de0-561451112ead" valign="top" align="left">ENUMERATION</td>
+<td id="_034a052f-ed6f-e58d-5644-7caa5d71127f" valign="top" align="left">Unquoted identifier</td>
+<td id="_a90d4056-fc3e-f562-b425-b3a86c8b852f" valign="top" align="left">Value must be a valid enumeration item</td>
+</tr><tr id="_35b54a1e-52a6-3aa6-60e8-1bf646d1d2cc"><td id="_4c6af075-ec9a-c08b-f135-c61149e7cc98" valign="top" align="left">SELECT</td>
+<td id="_0973b8b9-21b0-f61f-e147-de61f0794900" valign="top" align="left">Depends on selected type</td>
+<td id="_6d67c56c-58e4-2c12-4021-dc467678ed95" valign="top" align="left">Value must match one of the SELECT options</td>
+</tr></tbody>
+</table>
+
+<p id="_c3611293-431c-39dd-133d-87841401518e">Error condition:</p>
+
+<ul id="_dbec37cc-899e-b2fe-4a63-7d128f8680f3"><li><p id="_0668232f-4026-8ab0-4b2a-3ba4bac4252f">If value type does not match attribute type, the constraint is invalid</p>
+</li>
+</ul>
+
+<p id="_acc2383a-04d5-383a-66ab-9be60a768cfb">Error message shall include:</p>
+
+<ul id="_c3ef89bf-a89d-8505-5dd1-75b1f659ce76"><li><p id="_5685e9b0-5df1-415e-d9a0-55ebd3dd118a">The attribute name and its type</p>
+</li>
+<li><p id="_5a80d6ee-ebf1-aa62-d26c-077cecb330a0">The provided value and its inferred type</p>
+</li>
+<li><p id="_17124e4f-a377-5e70-b667-17bc38629069">Expected value format</p>
+</li>
+</ul>
+
+<example id="_3e01ee78-5f02-7bce-4a99-e5b96470f00b"><p id="_1669fca8-ecc5-dbdb-417f-ff35f80faea6">For a STRING attribute:</p>
+
+<sourcecode id="_a9e796a8-31c9-c1fe-cdce-d30380b54205"><body>{entity.string_attr = 'valid'}    -- Valid
+{entity.string_attr = invalid}    -- Invalid: missing quotes
+{entity.string_attr = 123}        -- Invalid: wrong type</body></sourcecode>
+
+</example>
+</clause>
+</clause>
+
+<clause id="_dc51476a-ba97-137c-f0b0-71582965de8e" inline-header="false" obligation="normative">
+<title id="_24fa0295-ff1d-0af4-f10d-0bf8e806f9c0">Path completeness validation</title>
+<clause id="_b1cb3989-fe56-a451-2c50-9c1537f1282b" inline-header="false" obligation="normative">
+<title id="_9abc0a9d-0495-bf4b-84b7-ac4b400c42f9">Start entity validation</title>
+<p id="_c2f6a5e6-fdbc-0c87-25cb-4288190969dc">The path should start with a valid entity from the ARM entity being mapped.</p>
+
+<p id="_a2de0373-f574-261c-9301-452160a6d948">Rule:</p>
+
+<ul id="_cff74148-054d-7eaf-9331-1065d88e3bd5"><li><p id="_3dd0f0c4-929c-bb00-7d06-7bad6ea25eea">The first entity in the refpath should match or be compatible with the ARM entity specified in the mapping</p>
+</li>
+</ul>
+
+<p id="_4e4d98e7-7d12-1ab4-6848-6a8fdddd415d">Note: This rule may be relaxed for attribute mappings where the path starts from a different context.</p>
+</clause>
+
+<clause id="_80fcfea4-10c2-1214-44f4-4412216aab91" inline-header="false" obligation="normative">
+<title id="_97b99a1a-c80d-b60f-c7c0-38b04b2a7803">End entity validation</title>
+<p id="_5034b723-6f3f-7673-4a7d-e0a868bd22b7">The path should end with a valid MIM entity.</p>
+
+<p id="_149af73b-c0ca-e934-1aeb-81cec6688806">Rule:</p>
+
+<ul id="_559cdbc7-eb12-bacf-01fa-f33a1d24f2eb"><li><p id="_be8bd1b9-b142-6128-b724-d8082ed795c1">The final entity in the path should be a valid MIM entity that can represent the ARM concept</p>
+</li>
+</ul>
+
+<p id="_6d124955-0c97-acd5-65b3-f65568add47c">Note: The specific MIM entity expected may be specified in the mapping’s <tt>aimelt</tt> field.</p>
+</clause>
+</clause>
+
+<clause id="_12efe029-b8eb-0d78-b561-edbacf5a2884" inline-header="false" obligation="normative">
+<title id="_9b427e8b-8825-742d-4a2c-9c1b74e6591f">Error collection</title>
+<p id="_2cb63379-3b6c-cfd8-30f2-a07e454d3f46">The validator shall collect all errors rather than stopping at the first error.</p>
+
+<p id="_4243c178-9fa0-1000-ef13-9160d3756e5d">Rule:</p>
+
+<ul id="_e9015be1-1fb6-3de5-c0ed-82b2e2edc453"><li><p id="_51575e4c-87e2-1e0d-48f8-f9cb19d7fb96">The validator shall continue processing the entire path</p>
+</li>
+<li><p id="_e3b91bfd-3525-88b2-c1b8-c6cf72e8b332">All errors shall be collected and reported together</p>
+</li>
+<li><p id="_7c0213c9-770e-a723-0136-53bc1e51c4c1">Each error shall include sufficient context for diagnosis</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_8030ba99-00d3-7976-f5f4-4df7426d7203" inline-header="false" obligation="normative">
+<title id="_12880d84-c170-8887-2a4e-d8140d64391b">Warning conditions</title>
+<p id="_bb3586d1-cd1d-afac-5a14-1cdd135bc13a">The validator may issue warnings for conditions that are not strictly invalid but may indicate problems:</p>
+
+<ul id="_70156d7f-4496-9f3e-bc98-2775d9e2960e"><li><p id="_fdaebcd1-c616-b4e4-6d9b-008021bf7b25">Case mismatches between path and schema definitions</p>
+</li>
+<li><p id="_257af4fb-7184-c87f-478f-22705e0ff019">Deprecated entities or attributes</p>
+</li>
+<li><p id="_99e483f1-77f3-ecd9-43bc-67817aeb536b">Excessively long paths that may indicate design issues</p>
+</li>
+<li><p id="_08e64372-5652-9bfa-08b2-040816a0236f">Redundant navigation steps</p>
+</li>
+<li><p id="_271cb0eb-af98-6215-b6c0-100117b66cca">Constraints that are always true or always false</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_7acd2a3f-40e0-1f56-0b01-6b30c03f3efd" inline-header="false" obligation="normative">
+<title id="_28cbab57-253e-2a94-e59c-ef6d3a1bd153">Validation output</title>
+<clause id="_1da8fc52-71da-0a87-285b-80aef46581be" inline-header="false" obligation="normative">
+<title id="_c948f232-f8f2-8a88-84c1-b74b59d9d297">Success output</title>
+<p id="_97fd9021-fb70-7a7d-d971-50df93d58468">For valid paths, the validator shall report:</p>
+
+<ul id="_5a60a7b7-feec-869b-21e0-bf0cc97d065e"><li><p id="_2ffd52b2-1513-ad9b-b174-e2a5de4e7c1b">Path validation status: VALID</p>
+</li>
+<li><p id="_4251d103-0a83-1edc-bd29-143f3c35d115">Starting entity</p>
+</li>
+<li><p id="_0b868d06-121f-68e6-9cf2-0fe3987386a3">Ending entity</p>
+</li>
+<li><p id="_d50c4b1b-ac99-a8ba-dc1d-10f3954d66b3">Number of navigation steps</p>
+</li>
+<li><p id="_d53fb822-9638-86f3-6493-bd773a1c4aac">List of entities traversed</p>
+</li>
+</ul>
+</clause>
+
+<clause id="_8bbae987-a3b8-8c98-dedc-15d5dd1ad114" inline-header="false" obligation="normative">
+<title id="_898caeb9-fefa-49f6-891f-4226714169a9">Error output</title>
+<p id="_3ebce4ff-e24c-c86b-3427-2256d6a9a876">For invalid paths, the validator shall report:</p>
+
+<ul id="_c1b0ad40-45a0-48ae-44aa-8ee4780fc405"><li><p id="_23950c16-6aa4-7c17-0dbf-d42391b903ca">Path validation status: INVALID</p>
+</li>
+<li><p id="_14f2d983-3518-037e-6695-37e3d0066612">List of all errors found</p>
+</li>
+<li><p id="_c24a09d0-a0d3-7f36-a4ad-9bb304dec699">For each error:</p>
+<ul id="_fa83f768-3d8b-7cd0-4a0d-1f31a62358ea"><li><p id="_1159f5fe-46fc-147e-d210-5aa92e636533">Error type (entity not found, invalid relationship, etc.)</p>
+</li>
+<li><p id="_a90cd960-c382-ecd4-fabd-8b5403d734a1">Error message</p>
+</li>
+<li><p id="_501cdb07-c1ae-f428-7782-e6c9836057b3">Location in path (entity name, line number if available)</p>
+</li>
+<li><p id="_4d5ef38d-85a9-41d9-fb9f-53d2aa062e26">Relevant path context</p>
+</li>
+<li><p id="_10e1285d-99ed-b26d-1af3-0106e10174b9">Suggestion for correction if available</p>
+</li>
+</ul>
+</li>
+</ul>
+</clause>
+
+<clause id="_3d8452ff-176b-cb33-d8c5-24f87fece49d" inline-header="false" obligation="normative">
+<title id="_a28b4db4-861f-6b3d-16e7-ac3b31d2cb91">Output formats</title>
+<p id="_23ba4f13-2547-e848-f6a6-4085c0df26b1">The validator should support multiple output formats:</p>
+
+<ul id="_80e2d612-3fce-0241-80cc-94c2b750d31a"><li><p id="_55eb5bc2-6b24-8828-01e9-53ece3b8f3eb">Text format for human reading</p>
+</li>
+<li><p id="_8b51d3fe-5d45-6fdd-ae13-7c33989f1e5b">JSON format for programmatic processing</p>
+</li>
+<li><p id="_0176085a-0d48-926c-6445-67d9b55b6827">YAML format for integration with other tools</p>
+</li>
+</ul>
+</clause>
+</clause>
+</clause>
+
+
+
+
+</sections><annex id="_0bdf869c-17b4-b30b-ab1a-339158de79bf" inline-header="false" obligation="normative">
+<title id="_662df6cd-bd15-fb18-d591-ee26b891c49f">Examples</title>
+<clause id="_4f45eda2-d30c-66ea-83fd-a2f72afb3399" inline-header="false" obligation="normative">
+<title id="_cf8e0bad-9b28-c71a-cb74-cecacffc038e">General</title>
+<p id="_0d7da074-e2f6-7454-5a5b-0d60dac901a6">This annex provides comprehensive examples of EXPRESS mapping language reference paths drawn from actual ISO 10303 module mapping specifications. Each example demonstrates specific patterns and operators described in the normative clauses of this document.</p>
+</clause>
+
+<clause id="_845a59ad-c3d4-8352-b6b3-61a838e24b68" anchor="examples-simple-chains" inline-header="false" obligation="normative">
+<title id="_6935d3c9-f26d-a14a-7462-b3fdba4a0ad6">Simple entity chains</title>
+<clause id="_c4625029-cf03-5240-7508-65b2dab2faf7" inline-header="false" obligation="normative">
+<title id="_f6949f92-a14a-1a7c-ae11-51cea660ae77">General</title>
+<p id="_be787b29-0f2b-5b22-0221-157cbc399faa">Simple entity chains demonstrate the most basic form of reference path navigation, using only subtype and supertype operators.</p>
+</clause>
+
+<clause id="_55a146b5-6171-1014-92f3-b3e41c1b949a" inline-header="false" obligation="normative">
+<title id="_5bb8afd6-873a-ddd5-1582-4d2f9575e208">Basic subtype chain</title>
+<p id="_f47d9671-d19a-ea7c-8c4b-8f389d4d6fd1">This example from ISO 10303-1692 (Land) shows a simple subtype chain navigating from a specialized entity to its base entity.</p>
+
+<example id="_075d88d8-7328-13f7-c0ad-c348c26468d3">
+<name id="_8debd07a-d3d2-e49f-4266-63485b48b19d">Simple subtype navigation</name>
+<sourcecode id="_2c7f775e-351d-4005-100a-740a7fa3c8ad"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition</body></sourcecode>
+
+
+<p id="_a5947b51-0dcf-5839-0531-8168e66583bc">This path specifies that:</p>
+
+<ul id="_e8ae19e0-a2ed-9193-e555-005aeae2f487"><li><p id="_dbeb3dfd-a0c5-2976-cccb-4e95a7abc0ec"><tt>land</tt> is a subtype of <tt>stratum_feature_template_component</tt></p>
+</li>
+<li><p id="_64c8f77a-5fe5-0d34-38fa-744e03a0035f"><tt>stratum_feature_template_component</tt> is a subtype of <tt>laminate_component</tt></p>
+</li>
+<li><p id="_8238b27d-b616-6637-1a10-a56d56450368"><tt>laminate_component</tt> is a subtype of <tt>assembly_component</tt></p>
+</li>
+<li><p id="_e5f164f4-ac15-0a54-d23e-3003d45999a6"><tt>assembly_component</tt> is a subtype of <tt>component_definition</tt></p>
+</li>
+<li><p id="_e4cc67e7-aed8-5a1b-c33e-2a583dd94dd4"><tt>component_definition</tt> is a subtype of <tt>product_definition</tt></p>
+</li>
+</ul>
+
+<p id="_154e402b-bec0-0c1c-8142-3e9909cb5bd2">The path establishes the complete subtype hierarchy from the ARM entity <tt>Land</tt> to the base MIM entity  <tt>product_definition</tt>.</p>
+</example>
+</clause>
+
+<clause id="_2dbadb10-7724-508e-8d21-78f058afb568" inline-header="false" obligation="normative">
+<title id="_ada54893-3dc0-65fd-4f0d-2aa8015b83a6">Extended subtype chain</title>
+<p id="_f60377dd-0fbf-bb51-42c0-914eaa7430c2">This example shows a longer subtype chain for more specialized entities.</p>
+
+<example id="_947e9a25-f740-bcfa-7ecb-11425696dc82">
+<name id="_26d1da00-90c5-3538-958f-7c17f026ea56">Extended subtype navigation</name>
+<sourcecode id="_ed11405f-59c1-1535-5a36-880543580fe9"><body>plated_passage_dependent_land &lt;=
+inter_stratum_feature_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition</body></sourcecode>
+
+
+<p id="_318004c9-07a1-d02f-fecd-7486067ce62f">This path demonstrates:</p>
+
+<ul id="_8d63ae58-0529-9511-90ce-57e1b76bfc89"><li><p id="_ad0d66c5-e6ad-addc-dfc7-9bbd9c4577f1">Multiple levels of specialization through subtype relationships</p>
+</li>
+<li><p id="_95bd23c7-f2e9-ecfd-51fd-635e46364f89">Navigation from a highly specialized entity (<tt>plated_passage_dependent_land</tt>) through intermediate specializations to the base entity</p>
+</li>
+<li><p id="_f1505518-1328-3906-d142-e1ba8fcaa95f">The hierarchical nature of entity classifications in ISO 10303</p>
+</li>
+</ul>
+</example>
+</clause>
+</clause>
+
+<clause id="_f1af3036-4987-9777-7241-a93f9ff988b2" anchor="examples-round-trip" inline-header="false" obligation="normative">
+<title id="_28489733-f339-445a-ab1e-186b348595f7">Round-trip navigation</title>
+<clause id="_47462dfb-5c14-cedc-2955-0b2387db26b3" inline-header="false" obligation="normative">
+<title id="_cfe76fc3-a450-f331-c30f-0d2662ee00f9">General</title>
+<p id="_c81cecfc-8f34-8352-ec3e-b1511d2b9ce4">Round-trip paths navigate forward through relationships, then backward through inverse relationships, demonstrating complex attribute-based navigation patterns.</p>
+</clause>
+
+<clause id="_040f0bd3-f636-ac51-0c75-d757143ed2a9" inline-header="false" obligation="normative">
+<title id="_a3766fc6-fe83-65d3-76fd-d0c79fa8709f">Simple round-trip with constraint</title>
+<p id="_895334f6-a982-d47e-b74e-3f429901def9">This example from ISO 10303-1692 shows a complete round-trip pattern with a constraint.</p>
+
+<example id="_f63eb1a7-9273-f082-8ea5-fa5131ade353">
+<name id="_6e26668c-f37e-6931-be1b-8bce8b8ce205">Round-trip with constrained relationship</name>
+<sourcecode id="_929fff49-7812-5368-c00e-f8dad5a954d3"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template</body></sourcecode>
+
+
+<p id="_228a8295-b51e-e027-290d-c73c70cdf5b9">This path demonstrates:</p>
+
+<ul id="_304487bd-401f-3688-b579-d69d05ab571a"><li><p id="_f6031055-6574-0bcb-f058-c5c932b3678e">Subtype chain navigation (<tt>&lt;=</tt>) from <tt>land</tt> to <tt>product_definition</tt></p>
+</li>
+<li><p id="_9c61a89a-a9e2-42b1-a982-c4c2b30e2bf4">Inverse attribute navigation (<tt>&lt;-</tt>) via <tt>product_definition_relationship.related_product_definition</tt></p>
+</li>
+<li><p id="_85b27cc7-8c26-08e2-437e-94ecf0b0b25f">Constraint application (<tt>{}</tt>) requiring <tt>name = 'definition usage'</tt></p>
+</li>
+<li><p id="_1964be28-e3f5-6c5e-757c-465780f4a697">Forward attribute navigation (<tt>-&gt;</tt>) via <tt>product_definition_relationship.relating_product_definition</tt></p>
+</li>
+<li><p id="_89b4eb0d-fe59-9bab-4cf7-138786dd2070">Supertype chain navigation (<tt>=&gt;</tt>) from <tt>product_definition</tt> to <tt>land_physical_template</tt></p>
+</li>
+</ul>
+
+<p id="_1cf9122f-b169-abf7-f2a3-1a7bef887ad0">The complete path maps the ARM attribute <tt>derived_from</tt> of entity <tt>Land</tt> to an instance of <tt>Land_physical_template</tt> in the MIM.</p>
+</example>
+</clause>
+
+<clause id="_f8528a89-1a95-5ab5-b250-e2b4d771895a" inline-header="false" obligation="normative">
+<title id="_f5d5d04a-6630-28fb-4ec3-cf727138df06">Complex round-trip with multiple constraints</title>
+<p id="_072e13e6-8ed3-e9fc-3671-4cd953e3b8f8">This example shows a more complex round-trip with detailed constraints.</p>
+
+<example id="_d7e7fdaa-624e-24c9-fab7-e666408b2d87">
+<name id="_8fcdfd5d-7a26-5c9f-593d-24211f2910bf">Complex constrained round-trip</name>
+<sourcecode id="_56307509-96a2-9e91-d5a1-a1ebfad4054b"><body>plated_passage_dependent_land &lt;=
+inter_stratum_feature_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template =&gt;
+default_passage_based_land_physical_template =&gt;
+default_plated_passage_based_land_physical_template</body></sourcecode>
+
+
+<p id="_048e9076-2cbf-e03a-7255-798f04837c1e">This path illustrates:</p>
+
+<ul id="_1eca162c-3737-05f0-7b9b-002077c91103"><li><p id="_1204d025-06e2-151d-9fec-fd73e857ca8e">A complete subtype chain to establish the starting context</p>
+</li>
+<li><p id="_3a3569d4-2570-79f0-cbe0-fa0bd4626a4d">A constrained relationship traversal to find related definitions</p>
+</li>
+<li><p id="_d6023654-36f2-76e7-7cb3-8cea604abad0">An extended supertype chain navigating through multiple specialization levels</p>
+</li>
+<li><p id="_fbf8c8d5-87ae-7de4-56af-329ce96d5bac">Multiple constraint validations ensuring the correct relationship type</p>
+</li>
+</ul>
+
+<p id="_a4ed4ea0-ec25-b0b5-2bc2-6d96f2637385">The path maps from a specialized ARM entity through a constrained relationship to a specialized template in the MIM.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_ea33ad6c-bb75-22c5-21f0-f784bc57181c" anchor="examples-shape-aspect" inline-header="false" obligation="normative">
+<title id="_42f221e2-429d-db91-77ec-54685ce6099a">Shape aspect navigation</title>
+<clause id="_fe2e7dd4-8f6d-7a72-7ce4-b2e56e9ec34b" inline-header="false" obligation="normative">
+<title id="_5e92c69c-55c3-bb70-446b-dab23deb1b9f">General</title>
+<p id="_decd3a3d-af05-68dc-9d41-b944b354c5d5">Shape aspect navigation patterns demonstrate complex traversals through shape definitions and feature relationships.</p>
+</clause>
+
+<clause id="_9cd0e5c2-523b-f04d-1fdc-92e27312c7ab" inline-header="false" obligation="normative">
+<title id="_3948fa4a-dfba-eac8-25e8-2a0a8cd8ec60">Shape aspect with feature instantiation</title>
+<p id="_d3197bc7-a718-8785-c30f-8160b1ca0fbb">This example from ISO 10303-1698 shows navigation through shape aspects and feature relationships.</p>
+
+<example id="_0756c98e-2196-9df1-05a1-c66191b46bab">
+<name id="_5004834a-bb8f-555c-efd1-df86f8163d1c">Shape aspect to component navigation</name>
+<sourcecode id="_c85ff50e-6d80-585d-9236-9ade45c3f11e"><body>laminate_component_interface_terminal &lt;=
+laminate_component_feature &lt;=
+component_feature &lt;=
+shape_aspect
+shape_aspect.of_shape -&gt;
+product_definition_shape &lt;=
+property_definition
+property_definition.definition -&gt;
+characterized_definition
+characterized_definition = characterized_product_definition
+characterized_product_definition
+characterized_product_definition = product_definition
+product_definition =&gt;
+component_definition =&gt;
+assembly_component =&gt;
+laminate_component =&gt;
+stratum_feature_template_component =&gt;
+land =&gt;
+contact_size_dependent_land</body></sourcecode>
+
+
+<p id="_b3b4f6be-15fb-35df-643c-55f59f74bcf5">This path demonstrates:</p>
+
+<ul id="_3333bd44-a8f1-8413-0c5d-59e94af1c6bf"><li><p id="_2fbac82a-d6ee-38f5-b9b0-cc440b1c7c28">Subtype navigation through shape aspect hierarchy</p>
+</li>
+<li><p id="_fef6fe4d-d1fd-3f3d-2364-ce53bbfd82f0">Forward navigation via <tt>shape_aspect.of_shape</tt> attribute</p>
+</li>
+<li><p id="_c9315724-276f-007a-819c-e1ad4e9b0be0">Navigation through property definitions</p>
+</li>
+<li><p id="_345eab11-8732-d42f-865b-0c361685e8f9">Type selection using <tt>=</tt> operator for <tt>characterized_definition</tt></p>
+</li>
+<li><p id="_6e22c01e-7747-8948-df12-eae1fc1ffa09">Multiple type selections for <tt>characterized_product_definition</tt></p>
+</li>
+<li><p id="_0748f90e-a0a5-b587-0bd7-5ca031cc9756">Supertype chain to reach the target entity</p>
+</li>
+</ul>
+
+<p id="_0d0bf572-0595-8363-d1dd-0659d44c0c2a">The complete path establishes the relationship between a terminal feature and its associated component.</p>
+</example>
+</clause>
+
+<clause id="_2edfacce-ddfb-2c07-5b27-06e59b463a93" inline-header="false" obligation="normative">
+<title id="_056ab2b6-3af8-7298-1aef-795a197817b5">Shape aspect with relationship constraint</title>
+<p id="_ddad725c-00b0-1161-74bf-959e2762e6de">This example shows constrained navigation through shape aspect relationships.</p>
+
+<example id="_d5e60052-1290-8e7d-c02b-798ee8753696">
+<name id="_e450572e-289a-27c1-a0dd-a41671508d7b">Constrained shape aspect relationship</name>
+<sourcecode id="_e1f1a2de-6990-5f96-6f1a-344e7c54070e"><body>laminate_component_interface_terminal &lt;=
+laminate_component_feature &lt;=
+component_feature &lt;=
+shape_aspect &lt;-
+shape_aspect_relationship.related_shape_aspect
+shape_aspect_relationship
+{shape_aspect_relationship
+shape_aspect_relationship.name = 'instantiated feature'}
+shape_aspect_relationship.relating_shape_aspect -&gt;
+{shape_aspect
+shape_aspect.description = 'interface terminal'}
+shape_aspect =&gt;
+land_template_terminal</body></sourcecode>
+
+
+<p id="_75917ea1-a62e-f18c-f2e1-d4cc9a1672b7">This path illustrates:</p>
+
+<ul id="_19e54241-4eb5-b52e-b98b-a5d3fb44b60e"><li><p id="_7ba0f178-797e-4909-12f5-817530655eb3">Inverse navigation through <tt>shape_aspect_relationship</tt></p>
+</li>
+<li><p id="_e8b2498f-7a14-04a6-e59e-2628715f721a">Constraint on the relationship name</p>
+</li>
+<li><p id="_6f23ac37-2282-fec0-73a0-0850ec28156e">Forward navigation to the relating shape aspect</p>
+</li>
+<li><p id="_02704abf-fe9d-71d3-a180-df530a5b4f5f">Constraint on the shape aspect description</p>
+</li>
+<li><p id="_57c9b9ef-dcfd-f48c-5a46-5316d8d8eb28">Supertype navigation to the target entity</p>
+</li>
+</ul>
+
+<p id="_937938df-134f-58fb-c21d-884c261a2b6e">The path validates both the relationship type and the shape aspect characteristics.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_85b9a7f7-8d97-b56f-eeed-5e1bcb2550fc" anchor="examples-alternative-paths" inline-header="false" obligation="normative">
+<title id="_8c08381a-89ff-0c3b-b17f-e665908f4128">Alternative paths</title>
+<clause id="_7ab059a2-cccd-f7d9-503b-5a5256499b2e" inline-header="false" obligation="normative">
+<title id="_24d54858-2476-30ac-f191-54bd2ccc3576">General</title>
+<p id="_a36d161e-551e-88bb-0125-41150e9eede6">Alternative paths specify multiple valid navigation routes to reach the target entity or attribute value.</p>
+</clause>
+
+<clause id="_3dba31e9-6091-b72f-559c-b15ac7579d8a" inline-header="false" obligation="normative">
+<title id="_25d14e0e-8688-3790-f935-0d9d67a05150">Simple alternative with shared endpoint</title>
+<p id="_079b59a1-b55c-6716-ec12-043409b5a7f1">This example from ISO 10303-1692 demonstrates alternative subtype chains.</p>
+
+<example id="_1d645913-680f-6d93-9b74-66213b44980f">
+<name id="_acf7aec6-bcf9-a750-e626-be031e87c847">Alternative subtype paths</name>
+<sourcecode id="_fd6b26f1-cb86-5c31-72cd-0f7c43a0147b"><body>land_with_join_terminal &lt;=
+[land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition]
+[laminate_component_join_terminal &lt;=
+laminate_component_feature &lt;=
+component_feature &lt;=
+shape_aspect]</body></sourcecode>
+
+
+<p id="_8fb45694-1b7f-ae87-7576-b46abaf94fa8">This path specifies:</p>
+
+<ul id="_aeb2264e-988c-38db-c994-fe3c45b5b898"><li><p id="_104b4537-719a-61d9-8112-dfabcb545023">Two alternative navigation routes enclosed in <tt>[]</tt> brackets</p>
+</li>
+<li><p id="_f0d5fd6a-12d8-6e31-538f-5a9bf01d70d1">First alternative: subtype chain through product definition hierarchy</p>
+</li>
+<li><p id="_a5718d14-ad3f-005f-16ae-3c41752f6fe4">Second alternative: subtype chain through shape aspect hierarchy</p>
+</li>
+<li><p id="_85619603-89c8-96e0-fb35-8528945cb9fa">Both alternatives must lead to valid entity instances</p>
+</li>
+</ul>
+
+<p id="_fa45a82c-af65-bd8b-7144-db17ed0dd07b">The entity <tt>land_with_join_terminal</tt> can be reached through either path.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_bc378536-9b23-cc84-67b3-4a7dcbbd78e5" anchor="examples-constrained-paths" inline-header="false" obligation="normative">
+<title id="_5383ca35-725f-9604-59b0-f09070ad1466">Constrained paths</title>
+<clause id="_f0f448bb-ab57-c54e-a9bb-cada3ef2b246" inline-header="false" obligation="normative">
+<title id="_e6b71eb5-475f-d840-5776-4d250c622dd7">General</title>
+<p id="_0cc5fb3f-cedd-919b-5a96-bc225168577d">Constrained paths apply validation criteria at specific points in the navigation sequence.</p>
+</clause>
+
+<clause id="_dbcc2962-a84d-a052-3d95-2b4f8706af0f" inline-header="false" obligation="normative">
+<title id="_81b07f76-63a1-cb99-f086-8125f1ecd415">Single constraint on entity attribute</title>
+<p id="_e3238447-dfb8-60a8-791b-9f445e344793">This example shows a simple constraint on an entity attribute.</p>
+
+<example id="_2672b22f-1cea-d3e3-89da-78da333e804c">
+<name id="_32ad6f73-f41b-6eaf-5dcd-c065d83efcf6">Attribute value constraint</name>
+<sourcecode id="_3965aa23-0da0-e4a7-ccc0-d6d397f78b8f"><body>laminate_component_interface_terminal &lt;=
+laminate_component_feature &lt;=
+component_feature &lt;=
+shape_aspect
+{shape_aspect
+shape_aspect.description = 'land interface terminal'}</body></sourcecode>
+
+
+<p id="_d88d0a96-5cef-010b-a107-17df95dc21f7">This path demonstrates:</p>
+
+<ul id="_3252b7ac-0b61-22da-e420-90243758e735"><li><p id="_ccb60d96-5ca4-ef60-ce09-536091883953">Navigation through a subtype chain</p>
+</li>
+<li><p id="_d1bf25c1-843a-239f-97a6-d570d96c8d04">Constraint application at the final entity</p>
+</li>
+<li><p id="_106fd7f8-ef15-2e6e-c68b-e69dd466a41e">Validation that <tt>description</tt> attribute equals a specific string value</p>
+</li>
+</ul>
+
+<p id="_01cde93c-8b33-9f29-c503-43411cd42a25">Only instances with the specified description value satisfy this mapping.</p>
+</example>
+</clause>
+
+<clause id="_da19042d-662e-1f1e-eeeb-b683543d8f43" inline-header="false" obligation="normative">
+<title id="_f0474366-ce64-759e-b4c0-6cddac72c97d">Multiple constraints in sequence</title>
+<p id="_98b61e92-a54e-bd24-f971-cdae856f812a">This example shows multiple constraints applied at different points.</p>
+
+<example id="_1eb180bb-a609-fcdc-c714-20e0a303e4f7">
+<name id="_15a033dc-39ee-93bd-03bf-df587f7e63a1">Multiple sequential constraints</name>
+<sourcecode id="_3a00c915-f3bd-b3ab-07e3-320d4dc70027"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'alternate instantiated template'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template</body></sourcecode>
+
+
+<p id="_7eb6d6e2-e0c2-3872-10d0-4baddbae1d50">This path illustrates:</p>
+
+<ul id="_694498f6-084a-e833-ad81-84ce72bc2856"><li><p id="_a9133f1b-92b2-4bec-6c0e-a37b592d32c1">A subtype chain leading to a relationship entity</p>
+</li>
+<li><p id="_567a7d29-b083-2196-96a2-eccc357076cd">Constraint on the relationship’s name attribute</p>
+</li>
+<li><p id="_3f40b4be-b898-66eb-2977-b2fc93ca21f9">Navigation through the constrained relationship</p>
+</li>
+<li><p id="_98284d0e-ec74-f1c9-522b-bc826347d65d">Continued navigation through supertype chain</p>
+</li>
+</ul>
+
+<p id="_2fa07e1d-adf8-dfc5-f2ec-3ca5910d3a48">Each constraint must be satisfied for the path to be valid.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_e0f08f33-8400-c6c3-1430-c906769d70a8" anchor="examples-reference-relationships" inline-header="false" obligation="normative">
+<title id="_2f395492-14e0-998f-8a57-6c06f845b1c6">Reference relationships</title>
+<clause id="_fd208884-34a7-a64d-6321-ae8492628662" inline-header="false" obligation="normative">
+<title id="_ee6fb6c8-9de7-afa7-bd7f-652562f54842">General</title>
+<p id="_d6e5fa21-2d49-a3a7-a367-cb8e4388a086">Reference relationship patterns establish connections between entities through named relationships.</p>
+</clause>
+
+<clause id="_6800f7d7-3ca6-2095-ce49-e04c9b71e70f" inline-header="false" obligation="normative">
+<title id="_8820e4bd-cefc-a662-375c-0fe97cd8d0b5">Simple reference relationship</title>
+<p id="_ec1b4bd3-ba5c-a97f-9548-719c1fd5afc1">This example shows a basic reference relationship pattern.</p>
+
+<example id="_f23c7136-c51e-64a8-176a-99f2c2326e19">
+<name id="_8270c99c-a09b-3a5f-2088-23c1eefcd0ca">Named reference relationship</name>
+<sourcecode id="_8ffc5bcf-558d-0a56-d52f-966def7e13ce"><body>plated_passage_dependent_land &lt;=
+inter_stratum_feature_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'reference plated passage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+component_definition =&gt;
+assembly_component =&gt;
+laminate_component =&gt;
+inter_stratum_feature =&gt;
+plated_inter_stratum_feature =&gt;
+plated_passage</body></sourcecode>
+
+
+<p id="_875ebbce-db3f-239a-e5c3-7dd161176cad">This path demonstrates:</p>
+
+<ul id="_43b63706-3088-cf17-3795-7ed0dec5d874"><li><p id="_7d0e4bd3-ab58-4cc4-00e5-ca4f427fbd13">Establishing context through subtype chain</p>
+</li>
+<li><p id="_556fd9b5-6234-924b-4a3c-f4d16573224d">Inverse navigation to find relationships</p>
+</li>
+<li><p id="_0e673212-8162-d78b-cfb3-4b02cd616748">Constraint identifying the reference relationship by name</p>
+</li>
+<li><p id="_a5d87c9a-ce4f-556c-1d2d-40ca5ec1f259">Forward navigation through the relationship</p>
+</li>
+<li><p id="_a68f2c33-3da7-e80d-20de-1edd06ac6509">Supertype navigation to the referenced entity</p>
+</li>
+</ul>
+
+<p id="_fc5f06fd-a440-7fa0-fda0-8e32a386843b">The pattern establishes the <tt>reference_plated_passage</tt> attribute mapping.</p>
+</example>
+</clause>
+
+<clause id="_85e8502a-fb9d-7a49-27fc-bfe6c9ca01cd" inline-header="false" obligation="normative">
+<title id="_c3469c88-07f8-c62f-c963-69629580ec8f">Multiple reference relationships</title>
+<p id="_4ac9d2b2-b6a5-7c3e-6fd7-bdfad4b478a0">This example from ISO 10303-1692 shows handling multiple reference relationships.</p>
+
+<example id="_541ddcc8-07eb-8fb0-a012-85fd27ea133f">
+<name id="_c7a16794-ff31-af98-1953-d6ff7842060c">Dual reference pattern</name>
+<sourcecode id="_daa15ca8-8150-5cfb-bf6d-039542b3d415"><body>unsupported_passage_dependent_land &lt;=
+inter_stratum_feature_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'reference passage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+component_definition =&gt;
+assembly_component =&gt;
+laminate_component =&gt;
+inter_stratum_feature =&gt;
+unsupported_passage</body></sourcecode>
+
+
+<p id="_bd7ad3ff-9ad7-42e2-d12e-9a82af439ba7">This path illustrates:</p>
+
+<ul id="_21b857f1-3994-7783-60f2-f40110dbb88e"><li><p id="_fc10ac2e-938b-8a1b-3edf-8e09fa31e326">A reference relationship identified by name ‘reference passage’</p>
+</li>
+<li><p id="_54a31f0c-a868-ea27-57b0-f28897e747d4">Navigation pattern similar to other reference relationships</p>
+</li>
+<li><p id="_32362476-8aa9-9a0c-a93c-09b33921e10b">Targeting a different entity type (unsupported_passage)</p>
+</li>
+</ul>
+
+<p id="_ec001952-e6c1-d2ba-5faf-0d08fb7bc5a3">Different reference relationship names distinguish between multiple relationships from the same source entity.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_37b9f5a5-1592-602a-e519-ff82c60920a3" anchor="examples-thermal-isolation" inline-header="false" obligation="normative">
+<title id="_5d184b07-e5a8-d23b-2bca-3f1383065ead">Structured template navigation</title>
+<clause id="_aad95d42-1c6c-9bde-9f4e-ec713d19e1fc" inline-header="false" obligation="normative">
+<title id="_8b353dd9-34cd-19bc-943a-a7d0940b2ed0">General</title>
+<p id="_0035f3af-1e41-9242-2086-7df01280147e">Structured template patterns navigate through geometric template hierarchies.</p>
+</clause>
+
+<clause id="_f258cf79-b998-9b9f-75f5-d54bfc6234a7" inline-header="false" obligation="normative">
+<title id="_9e5cef12-0f2e-7250-96b8-2c1c9abfbf7d">Structured component to template</title>
+<p id="_8e46eefe-479a-4f1f-a674-e6f24dc9f161">This example from ISO 10303-1698 shows navigation from a structured component to its template.</p>
+
+<example id="_539b9512-f726-4ec3-9410-59c98789c0f2">
+<name id="_ba02365d-cfa7-c7f5-bfe1-648806030f31">Structured template reference</name>
+<sourcecode id="_5392fcef-54fb-1091-d338-020bc320e5cd"><body>thermal_isolation_removal_component &lt;=
+material_removal_structured_component &lt;=
+structured_layout_component &lt;=
+assembly_group_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+geometric_template =&gt;
+structured_template =&gt;
+single_stratum_structured_template =&gt;
+material_removal_structured_template =&gt;
+thermal_isolation_removal_template</body></sourcecode>
+
+
+<p id="_8711a7e4-695c-df3b-4960-a5097a23b5ed">This path demonstrates:</p>
+
+<ul id="_cbcc601a-f833-df28-9b29-f5693fde5284"><li><p id="_81bbbc7e-1f10-80e4-39a1-e9c1ae6f4f2c">Navigation through structured component hierarchy</p>
+</li>
+<li><p id="_b58fed75-245b-b366-7dc2-46695c40de98">Constrained relationship to template definition</p>
+</li>
+<li><p id="_14c7441f-c3a8-2e57-f25d-c0c1aa105162">Navigation through geometric template specializations</p>
+</li>
+<li><p id="_79f2dd7d-f01d-e8bc-4d8e-c7d225407b00">Multiple levels of template specialization</p>
+</li>
+</ul>
+
+<p id="_04dc84b0-afd8-7b6f-f7cf-a5f262615452">The pattern establishes the relationship between a physical component and its abstract template definition.</p>
+</example>
+</clause>
+
+<clause id="_58b0bf77-c6c2-a6b6-57ae-833ab1a6bc78" inline-header="false" obligation="normative">
+<title id="_47329107-f89c-2ac6-0a30-a198c86bb270">Dependent thermal isolation pattern</title>
+<p id="_156396d2-3124-336e-ad97-20137e26a37c">This example shows a dependent component referencing its template.</p>
+
+<example id="_66579d39-8557-88d3-deb0-05e7b7a92123">
+<name id="_c02ba9d2-ee21-f5d8-01ce-13aabb319ffc">Dependent component template reference</name>
+<sourcecode id="_cd8aafc0-562a-d288-f600-5046925fa720"><body>dependent_thermal_isolation_removal_component &lt;=
+thermal_isolation_removal_component &lt;=
+material_removal_structured_component &lt;=
+structured_layout_component &lt;=
+assembly_group_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+geometric_template =&gt;
+structured_template =&gt;
+single_stratum_structured_template =&gt;
+material_removal_structured_template =&gt;
+thermal_isolation_removal_template =&gt;
+dependent_thermal_isolation_removal_template</body></sourcecode>
+
+
+<p id="_002eed11-ac29-96b1-2f28-658f5b2fd75b">This path illustrates:</p>
+
+<ul id="_46c38a4c-302f-210c-1685-34d365f5128e"><li><p id="_942a5250-9da9-8cff-ca1d-ce2d982a8eb0">Additional level of specialization for dependent components</p>
+</li>
+<li><p id="_4b9cbcb8-8d6d-8c90-8dd5-aa4d649caa98">Same relationship pattern as independent components</p>
+</li>
+<li><p id="_bc5bf9d2-0898-3e1d-69a0-7826c53fc624">Extended template specialization hierarchy</p>
+</li>
+</ul>
+
+<p id="_bfa8e096-aabd-e1fc-7462-3156d210033d">Dependent and independent components follow parallel mapping patterns with different specialization levels.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_de2f61ab-24b3-2830-7c75-3c3b542083ac" anchor="examples-electrical-isolation" inline-header="false" obligation="normative">
+<title id="_5d155782-7755-a954-286d-dc4ae2cf01b1">Material removal patterns</title>
+<clause id="_26efafaf-442e-6d89-b981-3fae279f6bff" inline-header="false" obligation="normative">
+<title id="_f26c23e6-8000-d9bd-600d-3002742082c3">General</title>
+<p id="_681976ce-0f44-ea0e-2a98-f5c1d3f59fcb">Material removal patterns demonstrate navigation through specialized component and template hierarchies.</p>
+</clause>
+
+<clause id="_6b42137a-5f93-487c-7e49-431970403c8d" inline-header="false" obligation="normative">
+<title id="_947f8d4d-52de-e4b1-824f-bf8d8ec28ab3">Electrical isolation removal</title>
+<p id="_66ecae3b-1711-ac6d-cf25-f5e8cba2f691">This example from ISO 10303-1698 shows electrical isolation removal mapping.</p>
+
+<example id="_514c62e3-83c6-b1d5-7ec3-599c17a26933">
+<name id="_92f6b8bd-0539-8dfe-a090-33313c64b4e5">Electrical isolation component to template</name>
+<sourcecode id="_4dcfa643-5794-d814-53d0-4ff27f86706c"><body>dependent_electrical_isolation_removal_component &lt;=
+electrical_isolation_laminate_component &lt;=
+material_removal_laminate_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+material_removal_feature_template =&gt;
+electrical_isolation_removal_template =&gt;
+dependent_electrical_isolation_removal_template</body></sourcecode>
+
+
+<p id="_a1c57f7f-8a53-dc4f-3009-f198365e34d3">This path demonstrates:</p>
+
+<ul id="_14a5f396-4faa-5891-6bd7-01c38fc6dc52"><li><p id="_729d1ac2-c3d5-0fa4-44e2-7eab48444b02">Material removal component specialization hierarchy</p>
+</li>
+<li><p id="_922ed3dd-743b-1a35-1b26-f9de469b34cb">Constrained definition usage relationship</p>
+</li>
+<li><p id="_4c6fc968-5fb7-f113-babe-925207915c78">Material removal feature template hierarchy</p>
+</li>
+<li><p id="_1424d735-c67c-0b6a-1a03-f0ba6cf46d0b">Parallel structure between component and template hierarchies</p>
+</li>
+</ul>
+
+<p id="_46e9b8a7-f453-4381-cf16-f824bf7fb7bd">The pattern establishes the mapping for electrical isolation removal features.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_fb1dffdf-2a59-c57f-09d7-32db1f7eb535" anchor="examples-attachment-size" inline-header="false" obligation="normative">
+<title id="_56f31c62-9682-525c-1816-ce5e5c3c48bd">Attachment size based patterns</title>
+<clause id="_667e0758-ec2f-68eb-ef95-221f5bb9579e" inline-header="false" obligation="normative">
+<title id="_f36d67e7-ec6e-c27f-0acd-74009899f10a">General</title>
+<p id="_9a5766a7-bd20-faca-9987-5601bdffb951">Attachment size based patterns demonstrate navigation to templates parameterized by attachment dimensions.</p>
+</clause>
+
+<clause id="_a9efba72-d141-5310-6081-6a15e43b6554" inline-header="false" obligation="normative">
+<title id="_129ee5ec-b1f3-73cc-656a-3b77c85a77a1">Contact size dependent land</title>
+<p id="_667c1ccd-a219-9199-2d8f-51b9ec7a7d15">This example from ISO 10303-1692 shows navigation to an attachment size based template.</p>
+
+<example id="_20c05512-427e-b3d2-8da7-2babbf4a976f">
+<name id="_84decfca-55b9-0b80-b264-8013ef6f990f">Attachment size based template reference</name>
+<sourcecode id="_dff615a3-afbb-f2e9-3150-ddcbf93f38d9"><body>contact_size_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template =&gt;
+default_attachment_size_based_land_physical_template</body></sourcecode>
+
+
+<p id="_9402e89f-0d3d-77fb-e855-d9cf5ddf6e20">This path demonstrates:</p>
+
+<ul id="_5cc21691-8e5d-00f0-3c3d-b521fbd4017b"><li><p id="_ffaf54ea-ebdb-a1e1-4d31-e84d0ced8003">Navigation from a size-dependent component</p>
+</li>
+<li><p id="_d8095204-8e34-1171-2aa5-4265d4ed56e5">Constrained relationship to template definition</p>
+</li>
+<li><p id="_7c3eb5f1-1a33-f1a7-2804-5f5123d6f733">Specialization to attachment size based template</p>
+</li>
+<li><p id="_90ebc4b6-d047-ef41-a23e-88f8efd5f5fc">The relationship between component sizing and template selection</p>
+</li>
+</ul>
+
+<p id="_55b31457-b987-99ea-d47c-8d5ac291df55">The pattern enables parameterization of land geometry based on attached component sizes.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_54b87da8-b01a-bd0f-7306-b6df12f1364c" anchor="examples-passage-based" inline-header="false" obligation="normative">
+<title id="_614d92e1-5e6b-cdf8-d32b-1d8c39d08391">Passage based patterns</title>
+<clause id="_20947b7a-6e6a-0b76-828b-5e84353fa936" inline-header="false" obligation="normative">
+<title id="_1ee4c8a6-9f1d-4963-b765-fd374f624abe">General</title>
+<p id="_c08e9c9d-0c79-5f58-d449-395de63bcc3a">Passage based patterns establish relationships between land features and passage features that they interface with.</p>
+</clause>
+
+<clause id="_c9767481-19c9-6800-633d-6e212dc2654a" inline-header="false" obligation="normative">
+<title id="_15bd3e7f-3068-de18-fca9-3c71cd66f660">Unsupported passage based land</title>
+<p id="_561b9fd2-ad54-f950-03a9-6d3c872bdb40">This example shows the mapping for lands based on unsupported passages.</p>
+
+<example id="_be18f247-e201-9eb0-99fe-a1de82faf66b">
+<name id="_02537a09-3dea-6c04-a8bb-e76bfa9857a8">Unsupported passage based template</name>
+<sourcecode id="_45c153fe-d007-d7ac-cd77-ddf79a04812c"><body>unsupported_passage_dependent_land &lt;=
+inter_stratum_feature_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template =&gt;
+default_passage_based_land_physical_template =&gt;
+default_unsupported_passage_based_land_physical_template</body></sourcecode>
+
+
+<p id="_2cbe3726-2385-a88b-4da9-f803d3f8174d">This path illustrates:</p>
+
+<ul id="_a318553c-fde4-6fa2-d5c8-7aa7b3435319"><li><p id="_f766c7e9-ef08-3ee7-7a97-33a38e617f87">Navigation from passage-dependent land</p>
+</li>
+<li><p id="_e43badd0-a338-3f88-cf5a-7ffb986f69d1">Template specialization for passage-based features</p>
+</li>
+<li><p id="_a31a37ed-a1d1-b719-3000-10cfcd8e1f8e">Additional specialization for unsupported passages</p>
+</li>
+<li><p id="_4aaad0e2-ceb0-0896-8bae-b54eed4598b4">Hierarchical template classification</p>
+</li>
+</ul>
+
+<p id="_48ad3447-65ac-ff45-98e6-94dd96e62359">The pattern enables land geometry to be defined relative to associated passage features.</p>
+</example>
+</clause>
+
+<clause id="_6d1fdd9d-dae1-2ef6-9d53-cab1b357b5a0" inline-header="false" obligation="normative">
+<title id="_4ea930a3-13e8-165e-f0bc-6885f38fa243">Plated passage based land</title>
+<p id="_053f7279-2986-8b9c-c129-9a70b7134d4e">This example shows the mapping for lands based on plated passages.</p>
+
+<example id="_a639757f-62b0-41d8-dd72-222365102be6">
+<name id="_50f67960-0446-d0cb-113a-3ded5a609da6">Plated passage based template</name>
+<sourcecode id="_14ee9363-225b-856f-c40c-4003f7959cc4"><body>plated_passage_dependent_land &lt;=
+inter_stratum_feature_dependent_land &lt;=
+land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template =&gt;
+default_passage_based_land_physical_template =&gt;
+default_plated_passage_based_land_physical_template</body></sourcecode>
+
+
+<p id="_b55c399a-588c-0372-916c-adbe117ceb31">This path demonstrates:</p>
+
+<ul id="_4adf6e64-6f00-6a74-af9b-498ee8f3e05c"><li><p id="_60f13d64-18e8-38a3-5f96-c928151d435b">Same base pattern as unsupported passage based land</p>
+</li>
+<li><p id="_c6a023d0-ac06-62a8-d4c5-91218a3e95d5">Different final template specialization</p>
+</li>
+<li><p id="_54089a19-6aa5-ce5b-d696-95aa06f5481d">Consistent mapping structure across passage types</p>
+</li>
+</ul>
+
+<p id="_8b5e7fe2-f8d4-8dab-f08e-51170fd622ea">The pattern maintains structural consistency while accommodating different passage metallization types.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_7438f7f8-a924-b190-6cd6-d2e5f84c3c8a" anchor="examples-alternate-definitions" inline-header="false" obligation="normative">
+<title id="_a9fce0c5-91da-b793-de07-43950778d17d">Alternate definition patterns</title>
+<clause id="_ec255155-8b68-a0a2-c2be-10e448df495a" inline-header="false" obligation="normative">
+<title id="_e7571099-26e7-4583-3a84-097564e9e0a9">General</title>
+<p id="_3478c11c-ff86-4d3a-8af5-c346b2bf74d3">Alternate definition patterns provide alternative template references for entities that support multiple configuration options.</p>
+</clause>
+
+<clause id="_e41bb2b6-b21d-cb87-46f2-cf07fe245e19" inline-header="false" obligation="normative">
+<title id="_de7ebe21-209e-22a3-9c0c-312b237a6f33">Alternate land definition</title>
+<p id="_faf581d1-6f23-94e4-13d4-7f4605d8ded3">This example from ISO 10303-1692 shows the mapping for alternate land template definitions.</p>
+
+<example id="_3b809bf7-2e2f-81bc-478c-c4f659012f6e">
+<name id="_fade3b50-5477-e17f-0e2e-7107d78432e5">Alternate template instantiation</name>
+<sourcecode id="_0c7da510-cb23-3b03-230f-1af7e7c66777"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'alternate instantiated template'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template</body></sourcecode>
+
+
+<p id="_81ea9c4d-9f30-f166-48d3-9ae987324eb4">This path demonstrates:</p>
+
+<ul id="_ab1b1903-1e71-436b-dedb-027c8cca3010"><li><p id="_545d1776-c8c9-9349-a993-1afd95083587">Direct navigation to relationship entity (no inverse navigation)</p>
+</li>
+<li><p id="_677ec050-19a0-4b1f-d41c-24856472484c">Constraint specifying ‘alternate instantiated template’ relationship</p>
+</li>
+<li><p id="_349e41b2-eb6a-12d0-1085-b2dd89d24db8">Navigation through the relationship to template</p>
+</li>
+<li><p id="_fd9415da-9502-1b02-2bef-129b9ad69494">Simplified path for alternate definitions</p>
+</li>
+</ul>
+
+<p id="_4fc9837c-2e95-2958-a5eb-b9967cf648f7">The pattern enables entities to reference multiple template definitions for different configuration scenarios.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_42a3c0f9-371f-24b6-ba42-a29f082aadb2" anchor="examples-validation-scenarios" inline-header="false" obligation="normative">
+<title id="_2ddffa99-058d-1013-4324-332773ff4d5b">Validation scenarios</title>
+<clause id="_c83f1f28-d4bc-66d0-4d9a-af0f83fcfd2e" inline-header="false" obligation="normative">
+<title id="_9e01095e-1fdf-ec74-9d22-e62c6dd1e58d">General</title>
+<p id="_ddc84081-6fd0-0bc7-cde7-bb58a13e7d1b">These examples illustrate various validation scenarios and error conditions.</p>
+</clause>
+
+<clause id="_13271d8f-4ec8-ff34-0961-40b51ef01bd6" inline-header="false" obligation="normative">
+<title id="_76f74c35-8406-5844-5662-8dc9cc882fe1">Valid path with all constraints satisfied</title>
+<p id="_4834eeee-e95c-d156-97a9-6ba3aaf16ecd">This example shows a valid path where all constraints are satisfied.</p>
+
+<example id="_f4086377-a05e-25e7-95e4-6654e6492398">
+<name id="_6ae76442-2a64-47d8-0baf-b0999ec1a9bc">Fully valid reference path</name>
+<sourcecode id="_502d890d-1346-dd18-b722-50e2d815697b"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component &lt;=
+assembly_component &lt;=
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'definition usage'}
+product_definition_relationship.relating_product_definition -&gt;
+product_definition =&gt;
+part_template_definition =&gt;
+single_stratum_template =&gt;
+single_stratum_continuous_template =&gt;
+stratum_feature_template =&gt;
+land_physical_template</body></sourcecode>
+
+
+<p id="_79967457-8c3a-4c40-507e-108b5127fe83">Validation checks:</p>
+
+<ul id="_59b20020-5eab-0ad5-32b9-6d8f29235826"><li><p id="_824e6f71-de36-08c3-920b-d658bb1c7310">All entities exist in the EXPRESS repository</p>
+</li>
+<li><p id="_52c83df2-9e98-5581-5529-26d11266ec1c">All subtype relationships are valid</p>
+</li>
+<li><p id="_7135896b-0dfd-a6f8-7cff-46f55756ad27">Attributes used for navigation exist</p>
+</li>
+<li><p id="_9251b404-d11a-4fd9-c987-6bec30c65eba">Relationship constraints are syntactically correct</p>
+</li>
+<li><p id="_07b98fb8-782b-0b78-7e82-2a1e0d671647">Complete path from ARM to MIM</p>
+</li>
+</ul>
+
+<p id="_199f003d-3783-09d7-8ef7-c9e6e1469801">This path would pass all validation rules.</p>
+</example>
+</clause>
+
+<clause id="_042ef909-845a-3aec-76c2-5d1e8ee14e91" inline-header="false" obligation="normative">
+<title id="_845d00d8-c669-3e87-db1f-594fdf9880fa">Invalid entity reference</title>
+<p id="_dd6715eb-1d5c-5e57-44ba-4c092a964b89">This example shows an error condition with an invalid entity reference.</p>
+
+<example id="_123e5d4b-963d-6f42-f50f-caeeeea5683f">
+<name id="_bc5fe756-1319-d28c-2fb0-988c0312d287">Invalid entity in path</name>
+<sourcecode id="_d7f2aa52-e3b0-2b48-8302-a624bcbe0366"><body>land &lt;=
+invalid_entity_name &lt;=
+laminate_component &lt;=
+assembly_component</body></sourcecode>
+
+
+<p id="_edb46703-2b34-28cb-41df-bea0a83876e0">Validation errors:</p>
+
+<ul id="_de357015-6cb1-84e1-1a5a-878482141725"><li><p id="_6cc2fb87-3b3b-7b7a-e6c5-7949af433c66">Entity ‘invalid_entity_name’ does not exist in the EXPRESS repository</p>
+</li>
+<li><p id="_e5bd5d63-d2e8-dabf-4228-0bca85c338c1">Subtype relationship cannot be validated</p>
+</li>
+<li><p id="_7e097b13-f25a-88e0-a932-0eb8944e7e86">Path is incomplete</p>
+</li>
+</ul>
+
+<p id="_515e73b7-02da-1c65-c626-ebd88205e89a">This path would fail entity existence validation.</p>
+</example>
+</clause>
+
+<clause id="_7ec49038-2ce7-52d5-c63a-0f3db60c249d" inline-header="false" obligation="normative">
+<title id="_6e8854c1-3280-d489-bc0c-ca067c923e51">Invalid attribute reference</title>
+<p id="_06157cf3-b29f-9668-5176-70ae990e8d62">This example shows an error condition with an invalid attribute reference.</p>
+
+<example id="_a8a14f3d-b853-c3b1-f1ad-6c5e1e65ec7e">
+<name id="_4c959a34-ad45-331a-95b0-e39e1c5854ae">Invalid attribute navigation</name>
+<sourcecode id="_23b45a52-203f-316e-3774-1fc88db789e3"><body>land &lt;=
+stratum_feature_template_component &lt;=
+laminate_component
+laminate_component.invalid_attribute -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_36ea9728-1d14-83a1-243b-f799ffd549b1">Validation errors:</p>
+
+<ul id="_d6a57b4a-30c6-8301-76ca-94d8aaebc03f"><li><p id="_398d457f-9f47-5c97-dc0a-0d1af8ee5dfe">Attribute ‘invalid_attribute’ does not exist on entity ‘laminate_component’</p>
+</li>
+<li><p id="_469c4f7f-95c8-7ead-f0bb-89c99691a317">Navigation cannot proceed</p>
+</li>
+<li><p id="_944572bb-c432-fab2-7750-5c507c941cd8">Path is broken</p>
+</li>
+</ul>
+
+<p id="_a4ab2da4-abc2-ce6d-0cd1-527eca169c99">This path would fail attribute existence validation.</p>
+</example>
+</clause>
+
+<clause id="_0fd93274-8536-6419-0621-ecb8e4b5a8d3" inline-header="false" obligation="normative">
+<title id="_0e90f5ae-80d3-d5c2-d3ed-1463425223f5">Constraint validation failure</title>
+<p id="_93ff3ed2-2609-1759-36a9-49ab26754164">This example shows a constraint that cannot be validated.</p>
+
+<example id="_78ac5335-20c7-b568-8cf9-51f1237af580">
+<name id="_aa5543d8-1005-6562-1bba-dffd8ec0445b">Invalid constraint syntax</name>
+<sourcecode id="_753174ee-cee7-efcc-b101-fc264b9676d7"><body>product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.invalid_attribute = 'value'}</body></sourcecode>
+
+
+<p id="_803793ad-6041-4352-cefb-fcb33a7f7e86">Validation errors:</p>
+
+<ul id="_ef58c296-78b5-3a9c-cf37-ed1965f37eee"><li><p id="_feb057ea-63fb-37e1-db6f-3090872bda8b">Attribute ‘invalid_attribute’ does not exist on ‘product_definition_relationship’</p>
+</li>
+<li><p id="_4a91e2b9-8119-35b8-83c8-606318c57b69">Constraint cannot be evaluated</p>
+</li>
+<li><p id="_8ab7b43f-fc76-d872-770f-ff75e4250510">Path may proceed but constraint is invalid</p>
+</li>
+</ul>
+
+<p id="_88e6a47e-1c7c-be75-e150-b0539b737a33">This path would generate a constraint validation warning.</p>
+</example>
+</clause>
+
+<clause id="_d9efe37f-4712-8c78-90dd-80a327e06b08" inline-header="false" obligation="normative">
+<title id="_a98d509d-4a45-4936-6a0e-4d65bb08ab0a">Type mismatch in navigation</title>
+<p id="_798380a1-3e7f-2b3c-bb7c-ae897d0d8f8d">This example shows a type mismatch error.</p>
+
+<example id="_6e6120be-21f9-53cf-a286-209cf1147791">
+<name id="_0e3c90b4-f3f7-7669-8fc4-02efddcdcb12">Type incompatibility</name>
+<sourcecode id="_7dab2af5-6557-eb76-890e-a16442593b9f"><body>shape_aspect
+shape_aspect.of_shape -&gt;
+product_definition</body></sourcecode>
+
+
+<p id="_df1e29fd-5fca-92cf-eda9-c6be5b817851">Validation errors:</p>
+
+<ul id="_f9543fcf-04be-49fb-c025-2ffcac124134"><li><p id="_8b29133b-ea2d-c149-c981-db15bd41fae7">Attribute ‘of_shape’ has type ‘product_definition_shape’</p>
+</li>
+<li><p id="_1fcc87bb-cc14-2b5c-2740-efe2862027cf">Expected target is ‘product_definition_shape’, not ‘product_definition’</p>
+</li>
+<li><p id="_dadf840c-9bad-e530-b0b5-9fec7543a881">Type mismatch in navigation</p>
+</li>
+</ul>
+
+<p id="_256bae36-3748-8cc4-8dc0-ac41e13f193f">This path would fail type compatibility validation.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_1a62a0a1-c5c3-cfae-6066-89860e0a6af7" anchor="examples-complex-patterns" inline-header="false" obligation="normative">
+<title id="_5fc90046-bc3c-8c94-62e3-3388553340cb">Complex combined patterns</title>
+<clause id="_4ec75d67-efdf-cb3f-0129-5e5612b702cc" inline-header="false" obligation="normative">
+<title id="_f52d7182-7b75-4c6a-26bc-8a6a81a2b000">General</title>
+<p id="_c24c9fed-7fd4-ad75-9077-aa473a9d84f3">These examples demonstrate combinations of multiple navigation patterns in a single reference path.</p>
+</clause>
+
+<clause id="_a2ffb3e0-8ee6-d9fd-6b97-98ac1b47070c" inline-header="false" obligation="normative">
+<title id="_fc6f37c8-743f-ea09-daf5-ad290cac017c">Multi-constraint round-trip with alternatives</title>
+<p id="_ac7b7be6-4750-7f34-ef53-d3d256169bb4">This hypothetical example combines multiple advanced patterns.</p>
+
+<example id="_a246bd77-9446-8c45-a957-b9d243189e9b">
+<name id="_1d17c063-4585-00bf-406f-0d2e7c5cc736">Complex combined navigation</name>
+<sourcecode id="_8bcf6bf0-4b19-7b87-4593-57b92d642b44"><body>specialized_component &lt;=
+[base_component_type_a &lt;=
+component_definition]
+[base_component_type_b &lt;=
+alternate_component_definition]
+{component_definition
+component_definition.description = 'specialized'}
+component_definition &lt;=
+product_definition &lt;-
+product_definition_relationship.related_product_definition
+product_definition_relationship
+{product_definition_relationship
+product_definition_relationship.name = 'usage'}
+product_definition_relationship.relating_product_definition -&gt;
+{product_definition
+product_definition.description = 'template'}
+product_definition =&gt;
+template_definition =&gt;
+specialized_template</body></sourcecode>
+
+
+<p id="_1bd0cb90-8e29-f1ab-02aa-3a1791225344">This path demonstrates:</p>
+
+<ul id="_2f329589-12e9-bc98-2f21-afacec0f3bc7"><li><p id="_dc91600d-7e32-be12-3430-1f0c7d075f01">Alternative paths for initial navigation</p>
+</li>
+<li><p id="_09d7f61b-a076-7bbb-8009-9e6e25d839ea">Constraints on both source and target entities</p>
+</li>
+<li><p id="_44a1c6df-baec-45d1-9f95-9ae4ca88b12a">Round-trip through relationship</p>
+</li>
+<li><p id="_d67b9bea-e56f-3a71-29d3-ced55d7965ef">Multiple constraint validations</p>
+</li>
+<li><p id="_c12f8dec-0175-3b77-c5f4-464cac133f00">Combined use of all major operators</p>
+</li>
+</ul>
+
+<p id="_29112370-2f3c-fef1-678f-2dc52cfec5f1">Such complex paths require careful validation at each step.</p>
+</example>
+</clause>
+</clause>
+
+<clause id="_d680c52f-c4e3-718d-4e92-90ade0cacfef" anchor="examples-summary" inline-header="false" obligation="normative">
+<title id="_271d275b-4bb7-9a61-8b00-cc1960f45009">Summary of example patterns</title>
+<p id="_8be26123-5aec-c8d1-9603-ac148b4d8b54">The examples in this annex demonstrate:</p>
+
+<ol id="_b99c9028-db62-1588-f6b8-50e0ec61db3c" type="arabic"><li><p id="_943d7eb1-2aeb-eec8-8fe4-934ef11949e3">Simple subtype and supertype chains establishing entity hierarchies</p>
+</li>
+<li><p id="_f14d2d9f-c40f-fdcb-ccd8-c65d3197e760">Round-trip navigation through forward and inverse attribute references</p>
+</li>
+<li><p id="_f7ea3759-21b0-1c88-4f10-e5df8a9bd139">Constrained paths validating attribute values at specific points</p>
+</li>
+<li><p id="_8b9e58c0-03c6-6d03-2ced-3e60a10b60f9">Alternative paths providing multiple valid navigation routes</p>
+</li>
+<li><p id="_ffe1b857-e930-7480-7520-2c49d110434e">Reference relationship patterns establishing named entity connections</p>
+</li>
+<li><p id="_ca23bc90-fb1d-b433-186b-70ff48baec77">Shape aspect navigation through feature and property hierarchies</p>
+</li>
+<li><p id="_6146df0e-1041-68f0-cca9-ebf809779e1a">Template reference patterns connecting physical components to abstract definitions</p>
+</li>
+<li><p id="_da2489d4-cc44-422b-62d3-34f504bb7be7">Complex combined patterns using multiple operators and constraints</p>
+</li>
+</ol>
+
+<p id="_7d2e48e4-ce31-abe2-4b4e-ef8874f70b32">Each pattern serves specific mapping requirements in the ISO 10303 modular architecture, enabling precise specification of how ARM entities and attributes correspond to MIM entity instances and values.</p>
+</clause>
+</annex><annex id="_fc7704bc-4b50-32a5-1895-ac1a3ea75944" obligation="" language="" script=""><references id="_31f995e3-2f8a-b1f1-e202-d6f5392d1e4e" normative="false" obligation="informative">
+<title id="_06abb18f-e097-0ef7-5f6e-cf338095df5d">Bibliography</title>
+</references></annex><bibliography><references id="_f59f25d0-9887-3671-168e-5416adb14a6f" normative="true" obligation="informative">
+<title id="_461cd77a-5cfe-f57e-70ab-04e5c4142c2b">Normative references</title><p id="_02b1c060-f2f9-4bc4-035d-e49887f749e3">The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
+<bibitem id="_6009187d-8929-a4ff-4b62-ad2e6f7ce447" type="standard" schema-version="v1.5.6" anchor="ISO10303-1">
+  <fetched>2026-12-23</fetched>
+  
+<title language="en" script="Latn" type="title-intro">Industrial automation systems and integration</title>
+
+  
+<title language="en" script="Latn" type="title-main">Product data representation and exchange</title>
+
+  
+<title language="en" script="Latn" type="title-part">Part 1: Overview and fundamental principles</title>
+
+  
+<title language="en" script="Latn" type="main">Industrial automation systems and integration — Product data representation and exchange — Part 1: Overview and fundamental principles</title>
+
+  
+<title language="fr" script="Latn" type="title-intro">Systèmes d’automatisation industrielle et intégration</title>
+
+  
+<title language="fr" script="Latn" type="title-main">Représentation et échange de données de produits</title>
+
+  
+<title language="fr" script="Latn" type="title-part">Partie 1: Aperçu et principes fondamentaux</title>
+
+  
+<title language="fr" script="Latn" type="main">Systèmes d’automatisation industrielle et intégration — Représentation et échange de données de produits — Partie 1: Aperçu et principes fondamentaux</title>
+
+  <uri type="src">https://www.iso.org/standard/83105.html</uri>
+  <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:83105:en</uri>
+  <uri type="rss">https://www.iso.org/contents/data/standard/08/31/83105.detail.rss</uri>
+  <docidentifier type="ISO" primary="true">ISO 10303-1:2024</docidentifier>
+  <docidentifier type="iso-undated">ISO 10303-1</docidentifier>
+  <docidentifier type="iso-reference">ISO 10303-1:2024(E)</docidentifier>
+  <docidentifier type="URN">urn:iso:std:iso:10303:-1:stage-90.92</docidentifier>
+  <docnumber>10303</docnumber>
+  <date type="published">
+    <on>2024-01-17</on>
+  </date>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      
+<name>International Organization for Standardization</name>
+
+      <abbreviation>ISO</abbreviation>
+      <uri>www.iso.org</uri>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      
+<name>International Organization for Standardization</name>
+
+      <subdivision type="technical-committee" subtype="TC">
+        
+<name>Industrial data</name>
+
+        <identifier>ISO/TC 184/SC 4</identifier>
+      </subdivision>
+      <abbreviation>ISO</abbreviation>
+    </organization>
+  </contributor>
+  <edition>3</edition>
+  <language>en</language>
+  <script>Latn</script>
+  <abstract language="en" script="Latn">This document provides an overview of the ISO 10303 series. This document defines the architectural principles of product information representation and exchange used in the ISO 10303 series. It specifies the characteristics of the various sets of parts in the ISO 10303 series and the relationships among them. The following are within the scope of this document: —     scope statement for the ISO 10303 series as a whole; —     overview of the ISO 10303 series; —     architectures of the ISO 10303 series; —     structure of the ISO 10303 series; —     overview of data specification methods used in the ISO 10303 series; NOTE            This includes the EXPRESS data specification language and graphical presentation of product information models. —     introduction to the ISO 10303 series: —     integrated resources (IRs); —     application interpreted constructs (AICs); —     application modules (AMs); —     application domain models (ADMs); —     Core model; —     business object models (deprecated); —     application protocols (APs); —     implementation methods; —     usage guides; —     conformance testing methodology and framework; —     abstract test suites (ATSs); —     scheme for identification of schemas and other information objects defined in the ISO 10303 series.</abstract>
+  <status>
+    <stage>90</stage>
+    <substage>92</substage>
+  </status>
+  <copyright>
+    <from>2024</from>
+    <owner>
+      <organization>
+        
+<name>ISO</name>
+
+      </organization>
+    </owner>
+  </copyright>
+  <relation type="obsoletes">
+    <bibitem>
+      <formattedref>ISO 10303-1:2021</formattedref>
+      <docidentifier type="ISO" primary="true">ISO 10303-1:2021</docidentifier>
+      <date type="published">
+        <on>2021-03-16</on>
+      </date>
+    </bibitem>
+
+  </relation>
+  <relation type="obsoletedBy">
+    <bibitem>
+      <formattedref>ISO/DIS 10303-1</formattedref>
+      <docidentifier type="ISO" primary="true">ISO/DIS 10303-1</docidentifier>
+    </bibitem>
+
+  </relation>
+  <place>
+    <city>Geneva</city>
+  </place>
+</bibitem>
+<bibitem id="_524ae317-0beb-3317-2abc-bde0a34405b8" type="standard" schema-version="v1.5.6" anchor="ISO10303-11">
+  <fetched>2026-12-23</fetched>
+  
+<title language="en" script="Latn" type="title-intro">Industrial automation systems and integration</title>
+
+  
+<title language="en" script="Latn" type="title-main">Product data representation and exchange</title>
+
+  
+<title language="en" script="Latn" type="title-part">Part 11: Description methods: The EXPRESS language reference manual</title>
+
+  
+<title language="en" script="Latn" type="main">Industrial automation systems and integration — Product data representation and exchange — Part 11: Description methods: The EXPRESS language reference manual</title>
+
+  
+<title language="fr" script="Latn" type="title-intro">Systèmes d’automatisation industrielle et intégration</title>
+
+  
+<title language="fr" script="Latn" type="title-main">Représentation et échange de données de produits</title>
+
+  
+<title language="fr" script="Latn" type="title-part">Partie 11: Méthodes de description: Manuel de référence du langage EXPRESS</title>
+
+  
+<title language="fr" script="Latn" type="main">Systèmes d’automatisation industrielle et intégration — Représentation et échange de données de produits — Partie 11: Méthodes de description: Manuel de référence du langage EXPRESS</title>
+
+  <uri type="src">https://www.iso.org/standard/38047.html</uri>
+  <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:38047:en</uri>
+  <uri type="rss">https://www.iso.org/contents/data/standard/03/80/38047.detail.rss</uri>
+  <docidentifier type="ISO" primary="true">ISO 10303-11:2004</docidentifier>
+  <docidentifier type="iso-undated">ISO 10303-11</docidentifier>
+  <docidentifier type="iso-reference">ISO 10303-11:2004(E)</docidentifier>
+  <docidentifier type="URN">urn:iso:std:iso:10303:-11:stage-90.93</docidentifier>
+  <docnumber>10303</docnumber>
+  <date type="published">
+    <on>2004-11-10</on>
+  </date>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      
+<name>International Organization for Standardization</name>
+
+      <abbreviation>ISO</abbreviation>
+      <uri>www.iso.org</uri>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      
+<name>International Organization for Standardization</name>
+
+      <subdivision type="technical-committee" subtype="TC">
+        
+<name>Industrial data</name>
+
+        <identifier>ISO/TC 184/SC 4</identifier>
+      </subdivision>
+      <abbreviation>ISO</abbreviation>
+    </organization>
+  </contributor>
+  <edition>2</edition>
+  <language>en</language>
+  <script>Latn</script>
+  <abstract language="en" script="Latn">ISO 10303 specifies a language by which aspects of product data can be defined. The language is called EXPRESS. ISO 10303-11:2004 also specifies a graphical representation for a subset of the constructs in the EXPRESS language. This graphical representation is called EXPRESS-G. EXPRESS is a data specification language as defined in ISO 10303-1. It consists of language elements that allow an unambiguous data definition and specification of constraints on the data defined. The following are within the scope of ISO 10303-11:2004: data types;constraints on instances of the data types. The following are outside the scope of this part of ISO 10303: definition of database formats;definition of file formats;definition of transfer formats;process control;information processing;exception handling. EXPRESS is not a programming language.</abstract>
+  <status>
+    <stage>90</stage>
+    <substage>93</substage>
+  </status>
+  <copyright>
+    <from>2004</from>
+    <owner>
+      <organization>
+        
+<name>ISO</name>
+
+      </organization>
+    </owner>
+  </copyright>
+  <relation type="obsoletes">
+    <bibitem>
+      <formattedref>ISO 10303-11:1994/Cor 1:1999</formattedref>
+      <docidentifier type="ISO" primary="true">ISO 10303-11:1994/Cor 1:1999</docidentifier>
+      <date type="published">
+        <on>1999-08-05</on>
+      </date>
+    </bibitem>
+
+  </relation>
+  <relation type="obsoletes">
+    <bibitem>
+      <formattedref>ISO 10303-11:1994</formattedref>
+      <docidentifier type="ISO" primary="true">ISO 10303-11:1994</docidentifier>
+      <date type="published">
+        <on>1994-12-22</on>
+      </date>
+    </bibitem>
+
+  </relation>
+  <place>
+    <city>Geneva</city>
+  </place>
+</bibitem>
+</references></bibliography>
+</metanorma>
