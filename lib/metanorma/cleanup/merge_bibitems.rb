@@ -41,8 +41,8 @@ module Metanorma
         end
 
         def merge1(old, new)
-          # The Relaton Bib model maps the XML <uri> element to :source.
-          %i(source docidentifier date title series note).each do |k|
+          merge_source(old, new)
+          %i(docidentifier date title series note).each do |k|
             merge_by_type(old, new, k, :type)
           end
           merge_extent(old, new)
@@ -51,6 +51,35 @@ module Metanorma
             merge_simple(old, new, k)
           end
           merge_relations(old, new)
+        end
+
+        # The Relaton Bib model maps the XML <uri> element to :source.
+        # An untyped span:uri[...] overrides the URI a renderer displays
+        # first (relaton-render picks citation > attachment > src > first),
+        # rather than sitting in its own nil slot while the fetched
+        # record's src keeps winning.
+        URI_PRIORITY = %w(citation attachment src).freeze
+
+        def merge_source(old, new)
+          new[:source].nil? || new[:source].empty? and return
+          old[:source].nil? || old[:source].empty? and
+            return old[:source] = new[:source]
+          retyped = retype_untyped_sources(old[:source], new[:source])
+          old[:source] = merge_by_type1(old, { source: retyped }, :source,
+                                        :type, {})
+        end
+
+        def retype_untyped_sources(old_sources, new_sources)
+          old_types = old_sources.filter_map { |s| s[:type] }
+          primary = URI_PRIORITY.find { |t| old_types.include?(t) } ||
+            old_types.first
+          new_sources.map do |s|
+            if s[:type] || primary.nil?
+              s
+            else
+              s.merge(type: primary)
+            end
+          end
         end
 
         def merge_simple(old, new, field)

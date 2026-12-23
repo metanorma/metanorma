@@ -195,6 +195,7 @@ RSpec.describe Metanorma::Standoc do
       :docfile: test.adoc
       :nodoc:
       :novalid:
+      :validation-warning: STANDOC_40
       :docnumber: 1000
       :partnumber: 1
       :edition: 2

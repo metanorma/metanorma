@@ -499,7 +499,7 @@ module Metanorma
       private
 
       def generate_dark_mode_block
-        css = "[data-theme=\"dark\"] {\n"
+        css = ":root[data-theme=\"dark\"] {\n"
         css += "  --color-text: #{dark_text};\n" if dark_text
         css += "  --color-text-light: #{dark_text_light};\n" if dark_text_light
         css += "  --color-text-muted: #{dark_text_muted};\n" if dark_text_muted
