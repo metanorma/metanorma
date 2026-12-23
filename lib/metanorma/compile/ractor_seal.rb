@@ -1,0 +1,792 @@
+# frozen_string_literal: true
+
+require "asciidoctor"
+require "htmlentities"
+
+module Metanorma
+  class Compile
+    # Prepares the process for compiling documents inside non-main
+    # Ractors (fractor workers).
+    #
+    # A Ractor may not read class variables, globals, or non-shareable
+    # constants / module instance variables of classes shared with the
+    # main Ractor. Asciidoctor keeps several of its registries in that
+    # state:
+    #
+    # * Asciidoctor::Converter::DefaultFactory — @@registry, @@catch_all,
+    #   @@mutex (converter.rb:291-338), read on every document through
+    #   Converter.for (Document#create_converter -> Converter.create);
+    # * Asciidoctor::InlineMacroProcessor — @@rx_cache (extensions.rb:628);
+    # * Asciidoctor::Extensions — the @groups module ivar holding the
+    #   registration Procs (extensions.rb:1480), read for every document
+    #   by Registry#activate (document.rb:498);
+    # * Asciidoctor::LoggerManager — @logger and the memoize_logger
+    #   singleton-class rewrite (logging.rb:94-118);
+    # * unfrozen data constants throughout the Asciidoctor namespace
+    #   (DEFAULT_ATTRIBUTES, BACKEND_ALIASES, Parser::AuthorKeys, ...);
+    # * the Metanorma::Registry / TasteRegister singletons, whose state
+    #   mutates during a compile.
+    #
+    # {.seal!} runs once in the main Ractor after every flavour has
+    # loaded. It snapshots those registries into frozen shareable
+    # tables, freezes the constants, and prepends lookup overrides that
+    # apply only in non-main Ractors — in the main Ractor every override
+    # delegates to +super+, so behaviour there is unchanged.
+    #
+    # Worker Ractors need no setup call: once {.seal!} has run, the
+    # installed overrides route themselves through the sealed tables.
+    module RactorSeal
+      SealError = Class.new(RuntimeError)
+
+      # Backend name used to read DefaultFactory's catch-all converter
+      # through the public +for+ API instead of reaching into its class
+      # variables from main.
+      CATCH_ALL_PROBE = "\x00metanorma-ractor-seal-probe"
+
+      # Registration of Asciidoctor extensions and converters is a
+      # load-time operation; it writes class variables / module ivars
+      # that a worker may not touch.
+      WORKER_REGISTRATION_ERROR =
+        "Asciidoctor converter/extension registration is a load-time " \
+        "operation and cannot run outside the main Ractor"
+
+      class << self
+        attr_reader :sealed_converters, :sealed_converter_catch_all,
+                    :sealed_extension_groups, :sealed_safe_mode_names,
+                    :sealed_processor_classes, :sealed_flavors,
+                    :sealed_configuration_logs, :sealed_generic_configuration,
+                    :liquid_strainer_class, :liquid_templates_root,
+                    :sealed_versioned_modules
+
+        # Snapshot Asciidoctor's global registries and install the
+        # worker overrides. Call once in the main Ractor, after all
+        # flavours and extensions are loaded.
+        def seal!
+          return true if @sealed
+
+          require "unicode_normalize/normalize"
+          seal_converters!
+          seal_asciidoctor_constants!
+          seal_other_constants!
+          seal_html_renderer_registries!
+          seal_html_theme_dirs!
+          seal_processor_configs!
+          seal_extension_groups!
+          seal_safe_mode!
+          seal_processor_classes!
+          seal_configuration!
+          seal_generic_configuration!
+          seal_liquid!
+          seal_mirror!
+          seal_versioned_modules!
+          ::Metanorma::Core::GemDirs.seal!
+          # The Ractor snapshot API and the shareable flavor renderer
+          # closures ship together in metanorma-taste; a bundle still on an
+          # older taste gem seals without the flavor table/taste register.
+          if ::Metanorma::TasteRegister.respond_to?(:publish_ractor_state!)
+            seal_flavor_table!
+            ::Metanorma::TasteRegister.publish_ractor_state!
+          end
+          # rhoella (the localization engine) publishes its resolved data
+          # directories and seeds its native core for worker Ractors; a
+          # bundle still on an older rhoella seals without it.
+          if defined?(::Rhoella) && ::Rhoella.respond_to?(:publish_ractor_state!)
+            ::Rhoella.publish_ractor_state!
+          end
+          install_prepends!
+          @sealed = true
+        end
+
+        def sealed?
+          @sealed == true
+        end
+
+        def converter_for(backend)
+          sealed_converters.fetch(backend) { sealed_converter_catch_all }
+        end
+
+        # String#unicode_normalize for a worker Ractor: Ruby's stdlib
+        # implementation leans on UnicodeNormalize's mutable regexps and memo
+        # hashes, which a worker may not read. Normalize through the module's
+        # frozen tables instead (block-form gsub); the compiled regexps
+        # memoize per Ractor.
+        def worker_unicode_normalize(string, form = :nfc)
+          encoding = string.encoding
+          return worker_normalize_utf8(string, form) if encoding == ::Encoding::UTF_8
+          return string if encoding == ::Encoding::US_ASCII
+
+          worker_normalize_utf8(string.encode(::Encoding::UTF_8), form)
+            .encode(encoding)
+        end
+
+        # A fresh Liquid Environment for a worker Ractor, with the same
+        # template file system the main Ractor configured at load.
+        def build_liquid_environment
+          env = ::Liquid::Environment.new
+          if liquid_templates_root
+            env.file_system = ::Liquid::LocalFileSystem.new(
+              liquid_templates_root, "_%s.html.liquid",
+            )
+          end
+          env
+        end
+
+        private
+
+        def worker_normalize_utf8(string, form)
+          case form
+          when :nfc
+            string.gsub(worker_normalize_regexp(:c)) { |m| ::UnicodeNormalize.nfc_one(m) }
+          when :nfd
+            string.gsub(worker_normalize_regexp(:d)) { |m| ::UnicodeNormalize.nfd_one(m) }
+          when :nfkc
+            string.gsub(worker_normalize_regexp(:k), ::UnicodeNormalize::KOMPATIBLE_TABLE)
+                  .gsub(worker_normalize_regexp(:c)) { |m| ::UnicodeNormalize.nfc_one(m) }
+          when :nfkd
+            string.gsub(worker_normalize_regexp(:k), ::UnicodeNormalize::KOMPATIBLE_TABLE)
+                  .gsub(worker_normalize_regexp(:d)) { |m| ::UnicodeNormalize.nfd_one(m) }
+          else
+            raise ArgumentError, "Invalid normalization form #{form}."
+          end
+        end
+
+        def worker_normalize_regexp(kind)
+          regexps = Thread.current[:metanorma_unicode_normalize_regexps] ||= {
+            d: Regexp.compile(::UnicodeNormalize::REGEXP_D_STRING, ::Regexp::EXTENDED),
+            c: Regexp.compile(::UnicodeNormalize::REGEXP_C_STRING, ::Regexp::EXTENDED),
+            k: Regexp.compile(::UnicodeNormalize::REGEXP_K_STRING, ::Regexp::EXTENDED),
+          }
+          regexps.fetch(kind)
+        end
+
+        private
+
+        # Asciidoctor keeps dozens of unfrozen hashes/arrays/sets/
+        # strings/procs as constants (DEFAULT_ATTRIBUTES, BACKEND_ALIASES,
+        # DELIMITED_BLOCKS, Parser::AuthorKeys, ...), and a worker Ractor
+        # may only read shareable constants. Freeze every non-shareable
+        # data constant in the Asciidoctor namespace tree.
+        def seal_asciidoctor_constants!
+          seal_namespace_constants!(::Asciidoctor)
+        end
+
+        def seal_namespace_constants!(root, tolerant: false)
+          queue = [root]
+          seen = {}
+          until queue.empty?
+            mod = queue.shift
+            next if seen[mod]
+
+            seen[mod] = true
+            mod.constants(false).each do |name|
+              next if mod.autoload?(name)
+
+              value = constant_value(mod, name) or next
+              if value.is_a?(Module)
+                queue << value if value.name&.start_with?("#{root.name}::")
+              elsif !Ractor.shareable?(value)
+                seal_constant_value(mod, name, value, tolerant: tolerant)
+              end
+            end
+          end
+        end
+
+        def constant_value(mod, name)
+          mod.const_get(name, false)
+        rescue NameError, LoadError
+          nil
+        end
+
+        # A tolerant walk skips constants that cannot be made shareable
+        # (e.g. a Mutex constant); a worker accessing such a constant will
+        # raise on its own.
+        def seal_constant_value(mod, name, value, tolerant: false)
+          Ractor.make_shareable(value)
+        rescue Ractor::Error => e
+          return if tolerant
+
+          raise SealError, "cannot seal constant #{mod.name}::#{name}: " \
+                           "#{e.message}"
+        end
+
+        # Constants outside the Asciidoctor namespace read from a
+        # worker: htmlentities' entity tables, and Metanorma's own
+        # message tables (shallow-frozen hashes whose nested values are
+        # still unfrozen).
+        def seal_other_constants!
+          seal_namespace_constants!(::HTMLEntities)
+          seal_html_entities!
+          seal_namespace_constants!(::Metanorma::Utils, tolerant: true) if
+            defined?(::Metanorma::Utils)
+          seal_namespace_constants!(::Metanorma::Standoc, tolerant: true) if
+            defined?(::Metanorma::Standoc)
+          seal_namespace_constants!(::UUIDTools, tolerant: true) if
+            defined?(::UUIDTools)
+          seal_namespace_constants!(::Liquid, tolerant: true) if
+            defined?(::Liquid)
+          seal_namespace_constants!(::Metanorma::Compile, tolerant: true)
+          seal_namespace_constants!(::Metanorma::Input, tolerant: true) if
+            defined?(::Metanorma::Input)
+          seal_namespace_constants!(::Metanorma::Processor, tolerant: true) if
+            defined?(::Metanorma::Processor)
+          seal_namespace_constants!(::Relaton::Render, tolerant: true) if
+            defined?(::Relaton::Render)
+          seal_namespace_constants!(::Metanorma::Generic) if
+            defined?(::Metanorma::Generic)
+          seal_namespace_constants!(::IsoDoc, tolerant: true) if
+            defined?(::IsoDoc)
+          if defined?(::Logger::Severity)
+            # Logger::Severity::LEVELS is a private, unfrozen Hash constant
+            # read by Logger::Severity.coerce in workers.
+            Ractor.make_shareable(::Logger::Severity.const_get(:LEVELS))
+          end
+          if defined?(::UnicodeNormalize)
+            # The stdlib regexp source strings are interpolated literals
+            # (unfrozen); a worker normalizes through them (see
+            # worker_unicode_normalize).
+            %i[REGEXP_D_STRING REGEXP_C_STRING REGEXP_K_STRING].each do |name|
+              Ractor.make_shareable(::UnicodeNormalize.const_get(name))
+            end
+          end
+          if defined?(::Metanorma::Standoc::Converter::STANDOC_LOG_MESSAGES)
+            Ractor.make_shareable(
+              ::Metanorma::Standoc::Converter::STANDOC_LOG_MESSAGES,
+            )
+          end
+          return unless defined?(::Metanorma::Generic::Converter::GENERIC_LOG_MESSAGES)
+
+          Ractor.make_shareable(
+            ::Metanorma::Generic::Converter::GENERIC_LOG_MESSAGES,
+          )
+        end
+
+        # Metanorma::Utils::HTML_ENTITIES is a shared HTMLEntities instance
+        # whose #decode memoises a Decoder on first use: warm the memo and
+        # freeze the instance in main, so a worker reads the shareable
+        # constant and decode does not write the frozen ivar.
+        def seal_html_entities!
+          return unless defined?(::Metanorma::Utils::HTML_ENTITIES)
+
+          entities = ::Metanorma::Utils::HTML_ENTITIES
+          entities.decode("&amp;")
+          Ractor.make_shareable(entities)
+        end
+
+        # Metanorma::Html::BaseRenderer's subclasses memoise their dispatch
+        # tables in class ivars (@render_registry / @inline_registry),
+        # filled by the register_render calls in their class bodies. Freeze
+        # them shareable so a worker's resolve_dispatch can read them.
+        def seal_html_renderer_registries!
+          return unless defined?(::Metanorma::Html)
+          return unless defined?(::Metanorma::Html::BaseRenderer)
+
+          queue = [::Metanorma::Html::BaseRenderer]
+          if ::Metanorma::Html.autoload?(:StandardRenderer) ||
+              defined?(::Metanorma::Html::StandardRenderer)
+            queue << ::Metanorma::Html::StandardRenderer
+          end
+          seen = {}
+          until queue.empty?
+            klass = queue.shift
+            next if seen[klass]
+
+            seen[klass] = true
+            queue.concat(klass.subclasses)
+            Ractor.make_shareable(klass.render_registry)
+            Ractor.make_shareable(klass.inline_registry)
+          end
+        end
+
+        # Metanorma::Html::Theme keeps the registered theme directories in
+        # class ivars (@extra_themes_dirs / @single_theme_dirs); freeze them
+        # shareable so a worker's theme lookup can read them.
+        def seal_html_theme_dirs!
+          return unless defined?(::Metanorma::Html::Theme)
+
+          Ractor.make_shareable(::Metanorma::Html::Theme.extra_themes_dirs)
+          Ractor.make_shareable(::Metanorma::Html::Theme.single_theme_dirs)
+          %i[THEMES_DIR TEMPLATES_ROOT LOGO_DIR].each do |name|
+            Ractor.make_shareable(::Metanorma::Html::Theme.const_get(name))
+          end
+        end
+
+        # Asciidoctor::Extensions::Processor.config memoises @config ||= {}
+        # per processor class (extensions.rb:44), and Processor#initialize
+        # reads it on every document. Pre-initialise and freeze every
+        # processor class's config in main so a worker never assigns the
+        # class ivar nor reads an unshareable one.
+        def seal_processor_configs!
+          queue = [::Asciidoctor::Extensions::Processor]
+          until queue.empty?
+            klass = queue.shift
+            queue.concat(klass.subclasses)
+            Ractor.make_shareable(klass.config)
+          end
+        end
+
+        def seal_converters!
+          table = {}
+          # PROVIDED converters are registered by a lazy require inside
+          # DefaultFactory#for, so force them into the snapshot first.
+          ::Asciidoctor::Converter::DefaultFactory::PROVIDED.each_key do |name|
+            table[name] = ::Asciidoctor::Converter.for(name)
+          end
+          ::Asciidoctor::Converter.converters.each do |name, converter|
+            table[name] = converter
+          end
+          ::Asciidoctor::BACKEND_ALIASES.each do |name, target|
+            table[name] = table[target] if table.key?(target)
+          end
+          @sealed_converter_catch_all =
+            ::Asciidoctor::Converter.for(CATCH_ALL_PROBE)
+          @sealed_converters = Ractor.make_shareable(table.freeze)
+        end
+
+        def seal_extension_groups!
+          table = {}
+          ::Asciidoctor::Extensions.groups.each do |name, group|
+            table[name] = seal_extension_group(name, group)
+          end
+          @sealed_extension_groups = Ractor.make_shareable(table.freeze)
+        end
+
+        def seal_extension_group(name, group)
+          return group unless group.is_a?(Proc)
+
+          Ractor.make_shareable(group)
+        rescue Ractor::IsolationError => e
+          raise SealError, "extension group #{name.inspect} cannot be shared " \
+                           "between Ractors (#{e.message}); define the " \
+                           "Asciidoctor::Extensions.register block in a " \
+                           "class/module body so its self is shareable"
+        end
+
+        def seal_safe_mode!
+          names = {}
+          ::Asciidoctor::SafeMode.constants(false).each do |const|
+            names[::Asciidoctor::SafeMode.const_get(const, false)] =
+              const.to_s.downcase
+          end
+          @sealed_safe_mode_names = Ractor.make_shareable(names.freeze)
+        end
+
+        public
+
+        # The processor classes registered in the main-process Registry;
+        # each worker rebuilds its own Registry from them (see RegistrySeal).
+        def seal_processor_classes!
+          classes = ::Metanorma::Registry.instance.processors
+            .values.map(&:class)
+          @sealed_processor_classes = Ractor.make_shareable(classes.freeze)
+        end
+
+        # Metanorma.configuration is a lazily created module ivar
+        # (Metanorma::Config#configuration) whose logs array PhaseTimer may
+        # extend; a worker gets its own Configuration seeded from the logs
+        # sealed here (see ConfigurationSeal).
+        def seal_configuration!
+          logs = ::Metanorma.configuration.logs
+          @sealed_configuration_logs = Ractor.make_shareable(logs.dup.freeze)
+        end
+
+        # Metanorma::Generic.configuration is a class-level attribute set
+        # of the generic flavor; a %customize% document updates it during
+        # conversion, so a worker gets its own mutable Configuration seeded
+        # from the attribute values sealed here (see
+        # GenericConfigurationSeal).
+        def seal_generic_configuration!
+          return unless defined?(::Metanorma::Generic::Configuration)
+
+          config = ::Metanorma::Generic.configuration
+          attrs = ::Metanorma::Generic::Configuration::CONFIG_ATTRS
+            .each_with_object({}) do |attr, acc|
+              acc[attr] = copy_value(config.public_send(attr))
+            end
+          @sealed_generic_configuration = Ractor.make_shareable(attrs)
+        end
+
+        # Metanorma.versioned walks every constant in the Metanorma
+        # namespace via all_modules (const_get on each, triggering
+        # autoloads) — a worker may not read most of those constants.
+        # Resolve the flavour -> module map in main and serve it in workers.
+        def seal_versioned_modules!
+          table = {}
+          ::Metanorma.all_modules(::Metanorma).each do |mod|
+            next unless defined?(mod::VERSION)
+
+            table[mod.name.sub(/\AMetanorma::/, "")] = mod
+          end
+          @sealed_versioned_modules = Ractor.make_shareable(table.freeze)
+        end
+
+        # Metanorma::Mirror keeps its load-time registries (class tables,
+        # the default hooks, the lazily built default registry) in module
+        # ivars; freeze them shareable so a worker reads them.
+        def seal_mirror!
+          return unless defined?(::Metanorma::Mirror)
+
+          registries = [
+            ::Metanorma::Mirror.default_hooks,
+            ::Metanorma::Mirror.mark_builders,
+            ::Metanorma::Mirror.rich_html_renderers,
+            ::Metanorma::Mirror.inline_text_substitutions,
+            ::Metanorma::Mirror.simple_inline_elements,
+            ::Metanorma::Mirror.semx_elements,
+            ::Metanorma::Mirror.default_registry,
+            ::Metanorma::Mirror.inline_content_iterator,
+          ].compact
+          registries.each do |registry|
+            Ractor.make_shareable(registry)
+          rescue Ractor::IsolationError => e
+            raise SealError, "cannot seal Metanorma::Mirror: #{e.message}"
+          rescue Ractor::Error
+            # Ruby 3.4 cannot make a Method object shareable (the mirror
+            # registries hold handler Methods); worker mirror support is
+            # Ruby-4-only, as before.
+            nil
+          end
+        end
+
+        # Liquid's Environment/StrainerTemplate build paths write class
+        # ivars (the inherited hook), which only the main Ractor may do:
+        # pre-build the worker strainer template class here, with every
+        # filter a worker registers already included (register_filter's
+        # add_filter early-returns on an included filter). filter_methods
+        # is pinned to a shareable frozen Set — the inherited hook's class
+        # ivar would not be readable from a worker.
+        def seal_liquid!
+          return unless defined?(::Liquid::Environment)
+
+          # The isodoc i18n filters are registered on the environment at
+          # I18n construction time (in a worker too): load the module now
+          # so it is already included, making that registration a no-op.
+          require "isodoc/i18n"
+          klass = Class.new(::Liquid::StrainerTemplate)
+          filters = [::Liquid::StandardFilters]
+          filters << ::IsoDoc::I18n::Liquid if defined?(::IsoDoc::I18n::Liquid)
+          filters.each { |filter| klass.include(filter) }
+          method_names = filters.each_with_object(::Set.new) do |filter, acc|
+            acc.merge(filter.public_instance_methods.map(&:to_s))
+          end.freeze
+          const_set(:LIQUID_FILTER_METHODS, method_names)
+          filter_methods = Ractor.make_shareable(proc do
+            Metanorma::Compile::RactorSeal::LIQUID_FILTER_METHODS
+          end)
+          klass.define_singleton_method(:filter_methods, &filter_methods)
+          @liquid_strainer_class = klass
+          return unless defined?(::Metanorma::Html::TEMPLATES_ROOT)
+
+          @liquid_templates_root = ::Metanorma::Html::TEMPLATES_ROOT.dup.freeze
+        end
+
+        # The flavor/taste table (Metanorma::Core::Flavors) is memoised in a
+        # module ivar and holds Flavor entries with renderer Procs. Seal
+        # each entry as a shareable descriptor; a worker builds its own
+        # FlavorRegistry from them (see FlavorsSeal).
+        def seal_flavor_table!
+          descriptors = ::Metanorma::Core::Flavors.table.to_a.map do |flavor|
+            flavor_descriptor(flavor)
+          rescue Ractor::IsolationError => e
+            raise SealError,
+                  "cannot seal flavor #{flavor.name.inspect}: #{e.message}"
+          end
+          @sealed_flavors = Ractor.make_shareable(descriptors.freeze)
+        end
+
+        # Worker-side reconstruction of the flavor table registry.
+        def build_flavor_table
+          registry = ::Metanorma::Core::FlavorRegistry.new
+          sealed_flavors.each do |attrs|
+            registry.register(::Metanorma::Core::Flavor.new(**attrs))
+          end
+          registry
+        end
+
+        # Worker-side reconstruction of the flavour Registry singleton: it
+        # carries mutable per-process state (memoised processors), so a
+        # worker builds its own instance from the sealed processor classes
+        # instead of reading the frozen-in-main singleton class variables.
+        # (TasteRegister builds its worker instance from the snapshot
+        # published by its own publish_ractor_state!.)
+        def build_registry
+          # Singleton makes new/allocate private; instance_eval calls them
+          # without a receiver, without touching @singleton__instance__.
+          registry = ::Metanorma::Registry.instance_eval { new }
+          sealed_processor_classes.each { |klass| registry.register(klass) }
+          registry
+        end
+
+        private
+
+        # Deep copy of plain configuration data (String/Array/Hash) so
+        # Ractor.make_shareable freezes the copies, not the main Ractor's
+        # live configuration values.
+        def copy_value(value)
+          case value
+          when ::Hash
+            value.each_with_object({}) do |(key, item), acc|
+              acc[copy_value(key)] = copy_value(item)
+            end
+          when ::Array
+            value.map { |item| copy_value(item) }
+          when ::String
+            value.dup
+          else
+            value
+          end
+        end
+
+        def flavor_descriptor(flavor)
+          {
+            name: flavor.name,
+            base_flavor: flavor.base_flavor,
+            gem: flavor.gem,
+            model_root: flavor.model_root,
+            processor: flavor.processor,
+            renderers: Ractor.make_shareable(flavor.renderers),
+            pubid_module: flavor.pubid_module,
+            branding_dir: flavor.branding_dir,
+            publisher_abbr: flavor.publisher_abbr,
+            doctype_map: Ractor.make_shareable(flavor.doctype_map),
+            semantic_input: flavor.semantic_input,
+            html_engine: flavor.html_engine,
+          }
+        end
+
+        def install_prepends!
+          ::Asciidoctor::Converter.singleton_class.prepend(ConverterFactorySeal)
+          ::Asciidoctor::Extensions.singleton_class.prepend(ExtensionsSeal)
+          ::Asciidoctor::Extensions::InlineMacroProcessor.prepend(InlineMacroProcessorSeal)
+          ::Asciidoctor::LoggerManager.singleton_class.prepend(LoggerManagerSeal)
+          ::Asciidoctor::SafeMode.singleton_class.prepend(SafeModeSeal)
+          ::String.prepend(StringUnicodeNormalizeSeal)
+          if defined?(::Liquid::Environment)
+            ::Liquid::Environment.prepend(LiquidEnvironmentSeal)
+            ::Liquid::Environment.singleton_class.prepend(LiquidEnvironmentSeal)
+          end
+          if defined?(::Relaton::Logger)
+            ::Relaton::Logger.singleton_class.prepend(RelatonLoggerSeal)
+          end
+          ::Metanorma.singleton_class.prepend(VersionedSeal)
+          ::Metanorma::Registry.singleton_class.prepend(RegistrySeal)
+          ::Metanorma.singleton_class.prepend(ConfigurationSeal)
+          if defined?(::Metanorma::Generic::Configuration)
+            ::Metanorma::Generic.singleton_class
+              .prepend(GenericConfigurationSeal)
+          end
+          if @sealed_flavors
+            ::Metanorma::Core::Flavors.singleton_class.prepend(FlavorsSeal)
+          end
+        end
+      end
+
+      # The flavor registry is a Singleton whose instance holds mutable
+      # state; a worker gets its own instance rebuilt from the sealed
+      # processor classes.
+      module RegistrySeal
+        def instance
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:metanorma_ractor_registry] ||=
+            Metanorma::Compile::RactorSeal.build_registry
+        end
+      end
+
+      # Ruby's String#unicode_normalize uses the stdlib UnicodeNormalize
+      # implementation whose mutable regexps and memo hashes a worker Ractor
+      # may not read; in a worker it normalizes through the frozen tables
+      # instead (see .worker_unicode_normalize).
+      module StringUnicodeNormalizeSeal
+        def unicode_normalize(form = :nfc)
+          return super if Ractor.current == Ractor.main
+
+          Metanorma::Compile::RactorSeal.worker_unicode_normalize(self, form)
+        end
+      end
+
+      # Liquid::Environment.default memoises a mutable Environment in a
+      # module ivar; a worker builds its own default. And a worker cannot
+      # create the strainer template class (the inherited hook writes a
+      # class ivar), so initialize uses the class the main Ractor sealed
+      # (see .seal_liquid!); register_filter is then a no-op (the filter is
+      # already included).
+      module LiquidEnvironmentSeal
+        def default
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:metanorma_liquid_environment] ||=
+            Metanorma::Compile::RactorSeal.build_liquid_environment
+        end
+
+        def initialize
+          if Ractor.current == Ractor.main
+            return super
+          end
+
+          @tags = ::Liquid::Tags::STANDARD_TAGS.dup
+          @error_mode = :lax
+          @strainer_template =
+            Metanorma::Compile::RactorSeal.liquid_strainer_class
+          @exception_renderer = ->(exception) { exception }
+          @file_system = ::Liquid::BlankFileSystem.new
+          @default_resource_limits = ::Liquid::Const::EMPTY_HASH
+          @strainer_template_class_cache = {}
+        end
+      end
+
+      # Worker-side Metanorma.configuration: the module ivar @configuration
+      # is not shareable, so a worker starts its own Configuration from the
+      # logs sealed in main (PhaseTimer may extend its logs array).
+      module ConfigurationSeal
+        def configuration
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:metanorma_configuration] ||=
+            ::Metanorma::Configuration.new.tap do |config|
+              config.logs = Metanorma::Compile::RactorSeal
+                .sealed_configuration_logs.dup
+            end
+        end
+      end
+
+      # Worker-side Metanorma.versioned: answers from the module map sealed
+      # in main instead of walking every constant (see
+      # .seal_versioned_modules!).
+      module VersionedSeal
+        def versioned(_mod, flavour)
+          return super if Ractor.current == Ractor.main
+
+          mod = Metanorma::Compile::RactorSeal
+            .sealed_versioned_modules[flavour.to_s]
+          mod ? [mod] : []
+        end
+      end
+
+      # relaton's logger configuration is a module-level singleton whose
+      # logger pool is per-document (metanorma installs a :my_logger
+      # StringIO log per compile); a worker gets its own configuration.
+      module RelatonLoggerSeal
+        def configuration
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:relaton_logger_configuration] ||=
+            ::Relaton::Logger::Configuration.new
+        end
+      end
+
+      # Worker-side Metanorma::Generic.configuration: the class ivar
+      # @configuration is not shareable and a %customize% document updates
+      # it during conversion, so a worker starts its own mutable
+      # Configuration seeded from the values sealed in main.
+      module GenericConfigurationSeal
+        def configuration
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:metanorma_generic_configuration] ||=
+            ::Metanorma::Generic::Configuration.new.tap do |config|
+              Metanorma::Compile::RactorSeal.sealed_generic_configuration
+                .each do |attr, value|
+                  config.public_send(:"#{attr}=", value)
+                end
+            end
+        end
+      end
+
+      # Metanorma::Core::Flavors.table memoises a FlavorRegistry in the
+      # module ivar @table; a worker builds its own registry from the
+      # sealed Flavor descriptors.
+      module FlavorsSeal
+        def table
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:metanorma_ractor_flavor_table] ||=
+            Metanorma::Compile::RactorSeal.build_flavor_table
+        end
+      end
+
+      # Worker-side converter lookup: reads the sealed table instead of
+      # DefaultFactory's @@registry / @@catch_all.
+      module ConverterFactorySeal
+        def for(backend)
+          return super if Ractor.current == Ractor.main
+
+          Metanorma::Compile::RactorSeal.converter_for(backend)
+        end
+
+        def register(converter, *backends)
+          Ractor.current == Ractor.main or
+            raise Metanorma::Compile::RactorSeal::SealError,
+                  Metanorma::Compile::RactorSeal::WORKER_REGISTRATION_ERROR
+          super
+        end
+
+        def unregister_all
+          Ractor.current == Ractor.main or
+            raise Metanorma::Compile::RactorSeal::SealError,
+                  Metanorma::Compile::RactorSeal::WORKER_REGISTRATION_ERROR
+          super
+        end
+      end
+
+      # Worker-side read of the extension groups: the module ivar @groups
+      # is unshareable because it holds registration Procs.
+      module ExtensionsSeal
+        def groups
+          return super if Ractor.current == Ractor.main
+
+          Metanorma::Compile::RactorSeal.sealed_extension_groups
+        end
+
+        def register(*args)
+          Ractor.current == Ractor.main or
+            raise Metanorma::Compile::RactorSeal::SealError,
+                  Metanorma::Compile::RactorSeal::WORKER_REGISTRATION_ERROR
+          super
+        end
+      end
+
+      # Asciidoctor memoises the inline-macro regexp in the class variable
+      # @@rx_cache (extensions.rb:628-639), which a worker may not read.
+      # Rebuild the regexp instead; the per-instance @config[:regexp]
+      # memo already keeps it once per processor configuration.
+      module InlineMacroProcessorSeal
+        def resolve_regexp(name, format)
+          return super if Ractor.current == Ractor.main
+
+          unless ::Asciidoctor::MacroNameRx.match?(name)
+            raise ::ArgumentError, %(invalid name for inline macro: #{name})
+          end
+
+          /\\?#{name}:#{format == :short ? '(){0}' : '(\S+?)'}\[(|#{::Asciidoctor::CC_ANY}*?[^\\])\]/
+        end
+      end
+
+      # LoggerManager memoises one Logger in @logger and rewrites its own
+      # singleton class on first call (logging.rb:94-118) — neither works
+      # from a worker. Give each worker thread its own Logger.
+      module LoggerManagerSeal
+        def logger(pipe = $stderr)
+          return super if Ractor.current == Ractor.main
+
+          Thread.current[:metanorma_asciidoctor_logger] ||= ::Logger.new(pipe)
+        end
+      end
+
+      # SafeMode.name_for_value / .names read the @names_by_value class
+      # ivar (asciidoctor.rb:90-102); read the sealed copy in a worker.
+      module SafeModeSeal
+        def name_for_value(value)
+          return super if Ractor.current == Ractor.main
+
+          Metanorma::Compile::RactorSeal.sealed_safe_mode_names[value]
+        end
+
+        def names
+          return super if Ractor.current == Ractor.main
+
+          Metanorma::Compile::RactorSeal.sealed_safe_mode_names.values
+        end
+      end
+    end
+  end
+end

@@ -36,6 +36,7 @@ require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
 require_relative "phase_timer"
+require_relative "ractor_seal"
 
 module Metanorma
   class Compile
@@ -68,7 +69,8 @@ module Metanorma
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       @diagnostics_basename = nil
       process_options!(filename, options)
-      @timer = PhaseTimer.new(PhaseTimer.enabled?(options))
+      @timer = PhaseTimer.new(PhaseTimer.mode(options),
+                              File.basename(filename))
       @processor = @registry.find_processor(options[:type].to_sym)
       remove_stale_json(filename, options)
 
