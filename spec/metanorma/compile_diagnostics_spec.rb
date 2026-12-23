@@ -101,6 +101,44 @@ RSpec.describe Metanorma::Compile do
     end
   end
 
+  # The .xml input is only read by generate_semantic_xml; the parse that
+  # raises on malformed XML is the one compile runs on the semantic XML.
+  context "when the input XML is malformed" do
+    def source
+      File.join(dir, "doc.xml").tap do |src|
+        File.write(src, "<metanorma><bibdata><title>x</title></bibdata>" \
+                        "<sections><clause")
+      end
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes an error-policy :parse Diagnostic" do
+      expect(stage_diagnostic("parse")).to have_attributes(
+        rule_id: "Moxml::ParseError", policy: "error", severity: 0
+      )
+    end
+
+    it "writes the parser's cause chain to diagnostics.json" do
+      expect(chain(stage_diagnostic("parse")).map(&:rule_id))
+        .to eq %w(Moxml::ParseError Leptris::XML::ParseError)
+    end
+
+    it "prints no Ruby backtrace on stdout" do
+      expect { exit_error }.not_to output(/\.rb:\d+:in /).to_stdout
+    end
+
+    context "with novalid" do
+      let(:options) { { novalid: true } }
+
+      it "re-raises the exception" do
+        expect { exit_error }.to raise_error(Moxml::ParseError)
+      end
+    end
+  end
+
   # The converter's own rescue (Standoc::Base#document) sees the error
   # first; the caller's log must still end with one diagnostic for it.
   context "when the converter's makexml raises" do

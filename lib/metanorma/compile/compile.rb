@@ -84,21 +84,14 @@ module Metanorma
         Metanorma::Plugin::Lutaml::CacheRegistry.clear_all
       end
 
-      # Step 2: Prepare output paths
-      xml = Moxml.parse(semantic_xml)
-      bibdata = extract_relaton_metadata(xml)
-      # bibdata is a Node of the full-document DOM: keeping it pins the
-      # whole DOM (gigabytes for large documents) for the entire output
-      # phase. Re-root the fragment into its own tiny document so the
-      # full DOM is collectable once this parse goes out of scope.
-      bibdata = reroot_bibdata(bibdata)
-      # bibdata is re-rooted and `semantic_xml` carries everything the
-      # output phase needs: the full parsed DOM is dead weight from here
-      # to the end of the method, and its live slots are what every GC
-      # marking pass walks (#748). Drop the reference explicitly -
-      # Ruby's method-scoped locals keep it alive through
-      # `generate_outputs` otherwise.
-      xml = nil
+      # Step 2: Prepare output paths. Parsing the semantic XML is part of
+      # the :parse stage: malformed XML input reaches its first parse
+      # here, not in generate_semantic_xml. The bibdata may be nil, so
+      # the guard answers it wrapped.
+      parsed = stage_guard(:parse, options) do
+        [semantic_bibdata(semantic_xml)]
+      end or return nil
+      bibdata = parsed.first
       retention_probe("bibdata-rerooted") if @retention_probe
       output_paths = prepare_output_paths(filename, bibdata, options)
 
@@ -259,6 +252,16 @@ module Metanorma
                  "is not supported.", :error)
         nil
       end
+    end
+
+    # The document's bibdata, re-rooted out of the full parsed DOM.
+    # bibdata is a Node of the full-document DOM: keeping it pins the
+    # whole DOM (gigabytes for large documents) for the entire output
+    # phase, and its live slots are what every GC marking pass walks
+    # (#748). Re-rooting it into its own tiny document, with the full
+    # DOM local to this method, leaves that DOM collectable on return.
+    def semantic_bibdata(semantic_xml)
+      reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
     end
 
     # Step 2: Prepare output paths for generated files
