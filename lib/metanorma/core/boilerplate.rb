@@ -245,6 +245,8 @@ module Metanorma
             attributes: (preserved[:attributes] || {}).merge(
               "novalid" => "",
             ),
+            syntax_highlighter_factory:
+              Metanorma::Core::NullSyntaxHighlighterFactory,
           )
           ::Asciidoctor.convert(content, isolated)
         ensure

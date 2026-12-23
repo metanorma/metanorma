@@ -53,9 +53,14 @@ module Metanorma
 
     def seed_flavors!
       return unless defined?(Metanorma::Core::Flavors)
-      return if @flavors_seeded
 
-      @flavors_seeded = true
+      if Ractor.current == Ractor.main
+        return if @flavors_seeded
+        @flavors_seeded = true
+      else
+        return if Thread.current[:metanorma_html_flavors_seeded]
+        Thread.current[:metanorma_html_flavors_seeded] = true
+      end
       Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
                                           name: :document,
                                           model_root: Metanorma::Document::Root,

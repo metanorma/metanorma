@@ -15,12 +15,23 @@ module IsoDoc
 
     module_function
 
+    # The Semalume catalog memo: the main Ractor keeps it in the module
+    # ivar; a non-main Ractor cannot, so it keeps its own in a Thread-local
+    # slot.
     def catalog
-      @catalog ||= Semalume::Catalog.new
+      if Ractor.current == Ractor.main
+        @catalog ||= Semalume::Catalog.new
+      else
+        Thread.current[:isodoc_semalume_catalog] ||= Semalume::Catalog.new
+      end
     end
 
     def reset_catalog!
-      @catalog = nil
+      if Ractor.current == Ractor.main
+        @catalog = nil
+      else
+        Thread.current[:isodoc_semalume_catalog] = nil
+      end
     end
 
     def theme_name(theme = nil)
