@@ -140,7 +140,7 @@ module Metanorma
       # don't reconvert
       def default_formats
         formats.is_a?(Hash) and return
-        self.formats ||= %w(html doc)
+        self.formats ||= %w(html doc docx)
         self.formats = self.formats.each_with_object({}) do |k, m|
           m[k.to_sym] = k
         end

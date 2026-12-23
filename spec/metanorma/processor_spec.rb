@@ -103,6 +103,14 @@ RSpec.describe Metanorma::Standoc::Processor do
       expect(IsoDoc::WordConvert).not_to have_received(:new)
     end
 
+    it "keeps :doc on the legacy converter, not a DOCX zip" do
+      FileUtils.rm_f "test.doc"
+      processor.output(presxml, "test.xml", "test.doc", :doc)
+      expect(File.binread("test.doc")).not_to start_with("PK")
+    ensure
+      FileUtils.rm_f "test.doc"
+    end
+
     it "treats :docx as downstream of presentation XML" do
       expect(processor.use_presentation_xml(:docx)).to be true
     end
