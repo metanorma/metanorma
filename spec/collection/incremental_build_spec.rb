@@ -17,11 +17,12 @@ RSpec.describe "incremental collection build" do
     ident.gsub(/[^A-Za-z0-9._-]+/, "-").gsub(/-{2,}/, "-").gsub(/\A-|-\z/, "")
   end
 
-  # The fixture, copied into the example's tmpdir once. A render writes run
-  # output (<basename>.diagnostics.json) beside its manifest and documents,
-  # so rendering in INC itself would leave it under spec/fixtures.
-  def work_copy
-    @work_copy ||= File.join(@dir, "src").tap { |d| FileUtils.cp_r(INC, d) }
+  # The fixture, copied once into the example's tmpdir (the parent of +store+).
+  # A render writes run output (<basename>.diagnostics.json) beside its
+  # manifest and documents, so rendering in INC itself would leave it under
+  # spec/fixtures.
+  let(:work_copy) do
+    File.join(File.dirname(store), "src").tap { |d| FileUtils.cp_r(INC, d) }
   end
 
   # Isolated compile of every member, preserving cross-doc stubs into +store+.
