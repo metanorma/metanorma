@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "tmpdir"
 require "spec_helper"
 require "metanorma/html"
 
@@ -8,16 +10,25 @@ require "metanorma/html"
 # attribute, and an inline SVG gets its declared size on the wrapper plus
 # an accessible name from the image's alt text.
 RSpec.describe "HTML renderer image dimensions and inline SVG" do
-  def render_figure(image)
+  def render_figure(image, localdir: nil)
+    render_figures(image, localdir: localdir)
+  end
+
+  def render_figures(*images, localdir: nil)
+    figures = images.each_with_index.map do |image, i|
+      %(<figure id="f#{i}">#{image}</figure>)
+    end.join("\n")
     root = Metanorma::Standoc::Document::Root.from_xml(<<~XML)
       <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
         <bibdata><title language="en" type="main">Doc</title><language>en</language></bibdata>
         <sections><clause id="c"><title>C</title>
-          <figure id="f">#{image}</figure>
+          #{figures}
         </clause></sections>
       </metanorma>
     XML
-    Metanorma::Html::StandardRenderer.new.generate_full_document(root)
+    Metanorma::Html::StandardRenderer.new.generate_full_document(
+      root, localdir: localdir,
+    )
   end
 
   def raster(attrs)
@@ -57,13 +68,37 @@ RSpec.describe "HTML renderer image dimensions and inline SVG" do
     end
   end
 
-  it "defers lazy image decoding off the main thread" do
-    tag = img_tag(render_figure(raster(%(width="37" height="37"))))
+  it "eager-loads the first image and defers lazy decoding for the rest" do
+    html = render_figures(raster(%(width="37" height="37")),
+                          raster(%(width="37" height="37")))
+    tags = html.scan(%r{<img[^>]*alt="A picture"[^>]*>})
 
     aggregate_failures do
-      expect(tag).to include(%(loading="lazy"))
-      expect(tag).to include(%(decoding="async"))
+      expect(tags[0]).to include(%(loading="eager"))
+      expect(tags[1]).to include(%(loading="lazy"))
+      expect(tags[1]).to include(%(decoding="async"))
     end
+  end
+
+  it "reserves the aspect ratio from a local image's intrinsic size" do
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "images"))
+      File.binwrite(File.join(dir, "images", "fig.png"), png_header(3, 2))
+      image = %(<image mimetype="image/png" src="images/fig.png" ) +
+        %(alt="A picture" width="77.2mm" height="auto"/>)
+      tag = img_tag(render_figure(image, localdir: dir))
+
+      aggregate_failures do
+        expect(tag).to include(%(width="3"))
+        expect(tag).to include(%(height="2"))
+        expect(tag).to include(%(style="width: 77.2mm"))
+      end
+    end
+  end
+
+  def png_header(width, height)
+    "\x89PNG\r\n\x1A\n".b + [13].pack("N") + "IHDR" +
+      [width, height].pack("NN") + "\x08\x06\x00\x00\x00".b
   end
 
   it "omits auto dimensions" do
