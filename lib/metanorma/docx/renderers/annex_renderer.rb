@@ -7,16 +7,24 @@ module Metanorma
       # annex zone flag (so descendants know they're inside an annex),
       # and uses the dedicated Annex paragraph style for the title.
       class AnnexRenderer < SectionRenderer
+        # Standoc parses an annex's subclauses as AnnexSection too. Only
+        # the annex itself starts a page; a subclause nests one level
+        # deeper, as a body clause does.
         def around_section(_section, doc, &)
-          doc.page_break
+          doc.page_break unless @context.in_annex
           @context.section_depth += 1
           @context.with_annex(&)
         ensure
           @context.section_depth -= 1
         end
 
+        # The annex heading for the annex, then annex_heading2, 3...
+        # by depth for its subclauses.
         def title_style_for(_section)
-          @resolver.paragraph_style(:annex)
+          depth = @context.section_depth
+          return @resolver.paragraph_style(:annex) if depth <= 1
+
+          @resolver.heading_style([depth, 6].min)
         end
 
         private

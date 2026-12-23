@@ -122,6 +122,63 @@ module BasicDocxFixture
   end
 end
 
+# An annex whose subclauses nest two levels deep. Standoc parses the
+# subclauses as AnnexSection, as it does the annex.
+module AnnexDocxFixture
+  XML = <<~XML
+    <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+    <bibdata type="standard"><title language="en" type="main">Annex probe</title></bibdata>
+    <sections><clause id="c1" displayorder="1"><fmt-title depth="1">1.<tab/>Body</fmt-title><p id="p0">Body text.</p></clause></sections>
+    <annex id="a1" obligation="normative" displayorder="2"><fmt-title>Annex A<br/>(normative)<br/>Ann</fmt-title>
+    <clause id="a1-1"><fmt-title depth="2">A.1.<tab/>First sub</fmt-title><p id="p1">First text.</p>
+    <clause id="a1-1-1"><fmt-title depth="3">A.1.1.<tab/>Deeper</fmt-title><p id="p2">Deeper text.</p></clause></clause>
+    <clause id="a1-2"><fmt-title depth="2">A.2.<tab/>Second sub</fmt-title><p id="p3">Second text.</p></clause>
+    </annex></metanorma>
+  XML
+
+  # Longest first, so "A.1.1." is not taken for "A.1.".
+  NUMBERS = ["A.1.1.", "Annex A", "A.1.", "A.2."].freeze
+  NS = { "w" => BasicDocxFixture::W }.freeze
+
+  module_function
+
+  # Heading number => [style, page break just before it?], for the body
+  # headings (not their ToC entries).
+  def headings
+    @headings ||= begin
+      paras = body_paragraphs
+      paras.each_with_index.with_object({}) do |(p, i), out|
+        number = heading_number(p)
+        out[number] ||= [style(p), page_break?(paras[i - 1])] if number
+      end
+    end
+  end
+
+  def heading_number(para)
+    return if style(para).start_with?("TOC")
+
+    text = para.xpath(".//w:t", NS).map(&:text).join
+    NUMBERS.find { |n| text.start_with?(n) }
+  end
+
+  def style(para)
+    para.at_xpath("w:pPr/w:pStyle/@w:val", NS)&.value.to_s
+  end
+
+  def page_break?(para)
+    !para&.at_xpath(".//w:br[@w:type='page']", NS).nil?
+  end
+
+  def body_paragraphs
+    Dir.mktmpdir("annex-docx") do |dir|
+      path = File.join(dir, "annex.docx")
+      Metanorma::Docx::Adapter.new.convert(XML, path)
+      Nokogiri::XML(Zip::File.open(path) { |z| z.read("word/document.xml") })
+        .xpath("//w:body/w:p", NS)
+    end
+  end
+end
+
 RSpec.describe Metanorma::Docx::Adapter do
   let(:fixture) { BasicDocxFixture }
 
@@ -224,6 +281,22 @@ RSpec.describe Metanorma::Docx::Adapter do
       report = DocxContentCheck.check(BasicDocxFixture::FIXTURE,
                                       fixture.docx_path)
       expect(report["ok"]).to be(true)
+    end
+  end
+
+  describe "annex subclauses" do
+    let(:headings) { AnnexDocxFixture.headings }
+
+    it "breaks the page before the annex only" do
+      expect(headings.transform_values(&:last))
+        .to eq("Annex A" => true, "A.1." => false, "A.1.1." => false,
+               "A.2." => false)
+    end
+
+    it "nests annex subclause headings by depth" do
+      expect(headings.transform_values(&:first))
+        .to eq("Annex A" => "Heading1", "A.1." => "Heading2",
+               "A.1.1." => "Heading3", "A.2." => "Heading2")
     end
   end
 end
