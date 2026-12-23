@@ -1,14 +1,13 @@
 MIME-Version: 1.0
-Content-Type: multipart/related; boundary="----=_NextPart_ae5ec6ebd621251575"
+Content-Type: multipart/related; boundary="----=_NextPart_e5a2a3a34514cff0cc"
 
-------=_NextPart_ae5ec6ebd621251575
+------=_NextPart_e5a2a3a34514cff0cc
 Content-ID: <det_run.htm>
 Content-Disposition: inline; filename="det_run.htm"
 Content-Type: text/html; charset="utf-8"
 
 <?xml version="1.0"?>
-<html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" xmlns="http://www.w3.org/TR/REC-html40" lang="en" xml:lang="en">
-  <head>
+<html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" xmlns="http://www.w3.org/TR/REC-html40" lang="en" xml:lang="en"><head>
 <xml>
 <w:WordDocument>
 <w:View>Print</w:View>
@@ -73,14 +72,14 @@ span.modified {
         text-decoration: underline dotted;
 }
 
-table.rouge-line-table {
+table.sourcecode-line-table {
   border:none;
   mso-border-alt:none;
   mso-border-insideh:none;
   mso-border-insidev:none;
 }
 
-td.rouge-code p.Sourcecode {
+td.sourcecode-code p.Sourcecode {
   margin: 0px;
 }
 
@@ -88,34 +87,10 @@ div.table_container {
   margin-bottom: 14pt;
 }
 
---></style></head>
-  <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US">
-    <div class="WordSection2">
-      <p class="MsoNormal">
-        <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-      </p>
-      <div>
-        <h1 class="ForewordTitle">Foreword</h1>
-        <p class="MsoNormal">Body text.</p>
-      </div>
-      <p class="MsoNormal">&#xA0;</p>
-    </div>
-    <p class="MsoNormal">
-      <br clear="all" class="section"/>
-    </p>
-    <div class="WordSection3">
-      <div>
-        <a name="A" id="A"></a>
-        <h1>Clause A</h1>
-        <p class="MsoNormal">Clause text.</p>
-      </div>
-    </div>
-    <div style="mso-element:footnote-list"/>
-  </body>
-</html>
+--></style></head><body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US"><div class="WordSection2"><p class="MsoNormal"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p><div><h1 class="ForewordTitle">Foreword</h1><p class="MsoNormal">Body text.</p></div><p class="MsoNormal">&#xA0;</p></div><p class="MsoNormal"><br clear="all" class="section"/></p><div class="WordSection3"><div><a name="A" id="A"></a><h1>Clause A</h1><p class="MsoNormal">Clause text.</p></div></div><div style="mso-element:footnote-list"/></body></html>
 
 
-------=_NextPart_ae5ec6ebd621251575
+------=_NextPart_e5a2a3a34514cff0cc
 Content-ID: <filelist.xml>
 Content-Disposition: inline; filename="filelist.xml"
 Content-Transfer-Encoding: base64
@@ -125,4 +100,4 @@ PHhtbCB4bWxuczpvPSJ1cm46c2NoZW1hcy1taWNyb3NvZnQtY29tOm9mZmljZTpvZmZpY2UiPgog
 ICAgICAgIDxvOk1haW5GaWxlIEhSZWY9Ii4uL2RldF9ydW4uaHRtIi8+ICA8bzpGaWxlIEhSZWY9
 ImZpbGVsaXN0LnhtbCIvPgo8L3htbD4K
 
-------=_NextPart_ae5ec6ebd621251575--
+------=_NextPart_e5a2a3a34514cff0cc--
