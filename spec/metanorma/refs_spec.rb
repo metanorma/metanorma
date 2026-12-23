@@ -1458,6 +1458,7 @@ RSpec.describe Metanorma::Standoc do
       "/*[local-name()='docidentifier'][@scope='biblio-tag']",
     )
     expect(tag&.text).to eq "ISO 123"
+    expect(tag&.next&.name).to eq "docnumber"
   end
 
   it "uses the label of a (label)code reference as biblio-tag when " \
