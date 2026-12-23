@@ -69,7 +69,8 @@ module Metanorma
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       @diagnostics_basename = nil
       process_options!(filename, options)
-      @timer = PhaseTimer.new(PhaseTimer.enabled?(options))
+      @timer = PhaseTimer.new(PhaseTimer.mode(options),
+                              File.basename(filename))
       @processor = @registry.find_processor(options[:type].to_sym)
       remove_stale_json(filename, options)
 

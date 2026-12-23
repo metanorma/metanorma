@@ -54,18 +54,40 @@ $ gem install metanorma-cli
 
 See the https://www.metanorma.org[Metanorma website] for details.
 
-=== Profiling compilation
+=== Compile stages and profiling
 
-Set `METANORMA_PROFILE` to log the wall-clock time of each compile phase. Any
-value other than empty, `0`, `false`, `no` or `off` turns it on; the `:profile`
-option to `Metanorma::Compile#compile` overrides the variable.
+By default, each compile phase logs one line when it ends, and the run logs a
+total when it ends. Each line names the source file:
+
+[source]
+----
+[metanorma] Info: Stage semantic (document.adoc): 12.3s
+[metanorma] Info: Stage relaton/extract (document.adoc): 0.2s
+[metanorma] Info: Stage font install (document.adoc): 0.0s
+[metanorma] Info: Stage presentation (document.adoc): 20.1s
+[metanorma] Info: Stage html (document.adoc): 3.5s
+[metanorma] Info: Compile total (document.adoc): 36.2s
+----
+
+A phase that raises an error logs `failed after` before its time, for example
+`Stage pdf (document.adoc): failed after 4.2s`. A collection compiles each
+member document separately, so each member logs its own lines.
+
+Set `METANORMA_PROFILE=0` to hide these lines. The lines use the `warning` log
+level, which the default `Metanorma.configuration.logs` prints. If you remove
+`:warning` from `Metanorma.configuration.logs`, all other warnings also stop.
+
+Set `METANORMA_PROFILE` to log the same phases with millisecond times instead.
+Any value other than empty, `0`, `false`, `no` or `off` turns profiling on.
+The `:profile` option to `Metanorma::Compile#compile` overrides the variable:
+`true` turns profiling on, and `false` turns all timing lines off.
 
 [source,sh]
 ----
 METANORMA_PROFILE=1 metanorma compile --type iso document.adoc
 ----
 
-Each phase logs one `info` line when it ends, and a total when the run ends:
+With profiling on, each phase logs one `info` line:
 
 [source]
 ----
