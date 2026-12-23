@@ -335,6 +335,14 @@ RSpec.describe Metanorma::Docx::Adapter do
         .to be(true), found.inspect
     end
 
+    it "keeps repeated identical id-less paragraphs and lists in a figure" do
+      lines = FigureIndexFixture.body_lines
+      caption = lines.index("Figure 2")
+      before = lines[0...caption]
+      expect([before.count("DUP_LINE"), before.count("DUP_ITEM")])
+        .to eq([3, 2]), lines.inspect
+    end
+
     it "writes the index title once, before its entries" do
       found = positions.call(%w[INDEX_TITLE INDEX_ENTRY])
       expect(found.values.all? && found.values == found.values.sort)

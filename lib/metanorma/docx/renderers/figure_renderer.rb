@@ -97,7 +97,10 @@ module Metanorma
         def document_order(figure, blocks)
           return blocks unless ordered?(figure)
 
-          pending = blocks.to_h { |b| [b, true] }.compare_by_identity
+          # Keyed by identity from the start: equal id-less blocks (two
+          # <p>X</p>) are value-equal and would otherwise merge into one.
+          pending = {}.compare_by_identity
+          blocks.each { |b| pending[b] = true }
           ordered = []
           each_ordered_element(figure) do |type, obj|
             ordered << obj if type == :element && pending.delete(obj)
