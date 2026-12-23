@@ -62,8 +62,11 @@ module Metanorma
       # diagnostic is filtered on the same value so the two agree.
       def record_entry(category, msg, stage)
         @log[category] << msg
-        store_diagnostic(Metanorma::Diagnostic.from_log_entry(msg, stage:),
-                         msg[:anchor] || msg[:id])
+        diagnostic = Metanorma::Diagnostic.from_log_entry(msg, stage:)
+        # message_ref (the @msg key, set by from_log_entry) is for i18n
+        # lookup; message keeps the interpolated text as the fallback.
+        diagnostic.policy = msg[:policy] if msg[:policy]
+        store_diagnostic(diagnostic, msg[:anchor] || msg[:id])
       end
 
       # Rejects a stage outside Diagnostic::STAGES before #add records
@@ -89,6 +92,7 @@ module Metanorma
           return false
         end
         action[:action] == :reclassify and msg[:severity] = action[:severity]
+        action[:action] == :escalate and msg[:policy] = "error"
         true
       end
 
@@ -175,6 +179,7 @@ module Metanorma
         end
         action[:action] == :reclassify and
           reclassify_diagnostic(diagnostic, action[:severity])
+        action[:action] == :escalate and diagnostic.policy = "error"
         true
       end
 

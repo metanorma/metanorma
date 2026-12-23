@@ -60,7 +60,7 @@
 [data-theme="dark"] .header-doc-title { border-left-color: rgba(255,255,255,0.15); }
 
 /* === Sepia Theme === */
-[data-theme="sepia"] {
+:root[data-theme="sepia"] {
   --color-text: #3e2c1a;
   --color-text-light: #5c4830;
   --color-text-muted: #8a7560;
@@ -120,7 +120,7 @@
 [data-theme="sepia"] .doc-content table caption { background: #ebe3cc; border-color: var(--color-border); color: var(--color-text); }
 
 /* === OLED Theme (pure black) === */
-[data-theme="oled"] {
+:root[data-theme="oled"] {
   --color-text: #e8e8e8;
   --color-text-light: #b0b0b0;
   --color-text-muted: #707070;

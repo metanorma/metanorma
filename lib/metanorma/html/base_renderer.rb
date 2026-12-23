@@ -677,9 +677,12 @@ module Metanorma
 
       def build_styles
         pipeline = AssetPipeline.new
-        css = pipeline.compile_css(flavor_css: flavor_css_module)
-        parts = [theme.to_css_root, sourcecode_highlight_styles, css,
-                 theme.to_css_extras]
+        css = pipeline.compile_css(flavor_css: flavor_css_module,
+                                   defaults: false)
+        # The runtime bridge is a fallback layer: emitting it first lets the
+        # theme's own :root and [data-theme] token blocks win the cascade.
+        parts = [pipeline.compile_defaults_css, theme.to_css_root,
+                 sourcecode_highlight_styles, css, theme.to_css_extras]
         custom_css_path = theme.theme_css_path
         parts << File.read(custom_css_path) if custom_css_path
         parts.join("\n")
