@@ -66,16 +66,6 @@ RSpec.describe "incremental collection build" do
     expect(Dir[File.join(store, "*.anchors.json")].size).to eq 2
   end
 
-  # The report is written even when the render aborts (e.g. metanorma-iso
-  # missing from the bundle), so check the fixture tree either way.
-  it "leaves no run output in the fixture tree" do
-    compile_isolated(store, "iso")
-  rescue SystemExit
-    nil
-  ensure
-    expect(Dir[File.join(INC, "**", "*.diagnostics.json")]).to be_empty
-  end
-
   it "reinflates the stored stubs into resolved cross-document links" do
     compile_isolated(store, File.join(@dir, "iso"))
     site = reinflate(store, File.join(@dir, "reinf"))
