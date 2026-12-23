@@ -9,6 +9,24 @@ RSpec.describe IsoDoc::Metadata do
     c.info(Nokogiri::XML(input), nil)
   end
 
+  let(:keyword_version_input) do
+    <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <bibdata type="standard">
+          <docnumber>1</docnumber>
+          <version>
+            <revision-date>2016-05-01</revision-date>
+            <draft>0.4</draft>
+          </version>
+          <language>en</language>
+          <keyword>kw2</keyword>
+          <keyword>kw1</keyword>
+          <status><stage>published</stage></status>
+        </bibdata>
+      </metanorma>
+    XML
+  end
+
   it "populates meta[:bibdata] preserving embedded MathML in a title" do
     input = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">
@@ -159,6 +177,83 @@ RSpec.describe IsoDoc::Metadata do
       </metanorma>
     XML
     expect(info(input)[:bibdata][:ext]).to be_nil
+  end
+
+  it "keeps plain-text keywords in meta[:bibdata][:keyword], in order" do
+    expect(info(keyword_version_input)[:bibdata][:keyword])
+      .to eq [{ vocab: [{ content: "kw2" }] }, { vocab: [{ content: "kw1" }] }]
+  end
+
+  it "keeps structured and plain keywords together, in document order" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <bibdata type="standard">
+          <docnumber>1</docnumber>
+          <keyword language="en">plain</keyword>
+          <keyword>
+            <vocab language="en">vocab</vocab>
+            <taxon>t1</taxon>
+            <taxon>t2</taxon>
+          </keyword>
+          <status><stage>published</stage></status>
+        </bibdata>
+      </metanorma>
+    XML
+    expect(info(input)[:bibdata][:keyword])
+      .to eq [{ vocab: [{ content: "plain", language: "en" }] },
+              { vocab: [{ content: "vocab", language: "en" }],
+                taxon: [{ content: "t1" }, { content: "t2" }] }]
+  end
+
+  it "keeps a keyword with inline markup as text and drops an empty one" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <bibdata type="standard"><docnumber>1</docnumber>
+        <keyword>foo <em>bar</em></keyword><keyword> </keyword>
+        <status><stage>published</stage></status></bibdata>
+      </metanorma>
+    XML
+    expect(info(input)[:bibdata][:keyword])
+      .to eq [{ vocab: [{ content: "foo bar" }] }]
+  end
+
+  it "keeps revision-date and draft in meta[:bibdata][:version]" do
+    expect(info(keyword_version_input)[:bibdata][:version])
+      .to eq [{ revision_date: "2016-05-01", draft: "0.4" }]
+  end
+
+  it "keeps a text-only version as content in meta[:bibdata][:version]" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <bibdata type="standard"><docnumber>1</docnumber>
+        <version type="draft">0.4</version>
+        <status><stage>published</stage></status></bibdata>
+      </metanorma>
+    XML
+    expect(info(input)[:bibdata][:version])
+      .to eq [{ type: "draft", content: "0.4" }]
+  end
+
+  it "keeps the Relaton default when there is no keyword or version" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <bibdata type="standard"><docnumber>1</docnumber>
+        <status><stage>published</stage></status></bibdata>
+      </metanorma>
+    XML
+    expect(info(input)[:bibdata].values_at(:keyword, :version))
+      .to all(be_nil.or(eq([])))
+  end
+
+  it "renders bibdata keyword and version paths through Liquid" do
+    c = IsoDoc::Convert.new({})
+    c.convert_init(keyword_version_input, "test", false)
+    c.info(Nokogiri::XML(keyword_version_input), nil)
+    template = <<~LIQUID.strip
+      {{ bibdata.keyword | map: "vocab" | map: "content" | join: ", " }}|{{ bibdata.keyword[1].vocab[0].content }}|{{ bibdata.version[0].revision_date }}|{{ bibdata.version[0].draft }}
+    LIQUID
+    expect(c.populate_template(template))
+      .to eq "kw2, kw1|kw1|2016-05-01|0.4"
   end
 
   word_input = <<~INPUT
