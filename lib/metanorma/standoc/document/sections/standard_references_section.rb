@@ -71,12 +71,6 @@ module Metanorma
         attribute :fmt_annotation_end,
                   Metanorma::Document::Components::Inline::FmtAnnotationEndElement,
                   collection: true
-        attribute :subsections,
-                  "Metanorma::Standoc::Document::Sections::StandardReferencesSection",
-                  collection: true
-        attribute :clauses,
-                  "Metanorma::Standoc::Document::Sections::ClauseSection",
-                  collection: true
 
         # Ordered: quoted entries sit between the sentences that introduce them.
         xml do # rubocop:disable Metrics/BlockLength
