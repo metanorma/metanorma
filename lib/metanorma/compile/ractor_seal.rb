@@ -435,9 +435,16 @@ module Metanorma
             ::Metanorma::Mirror.default_registry,
             ::Metanorma::Mirror.inline_content_iterator,
           ].compact
-          registries.each { |registry| Ractor.make_shareable(registry) }
-        rescue Ractor::IsolationError => e
-          raise SealError, "cannot seal Metanorma::Mirror: #{e.message}"
+          registries.each do |registry|
+            Ractor.make_shareable(registry)
+          rescue Ractor::IsolationError => e
+            raise SealError, "cannot seal Metanorma::Mirror: #{e.message}"
+          rescue Ractor::Error
+            # Ruby 3.4 cannot make a Method object shareable (the mirror
+            # registries hold handler Methods); worker mirror support is
+            # Ruby-4-only, as before.
+            nil
+          end
         end
 
         # Liquid's Environment/StrainerTemplate build paths write class
