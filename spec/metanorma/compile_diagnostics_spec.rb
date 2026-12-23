@@ -117,7 +117,7 @@ RSpec.describe Metanorma::Compile do
 
     it "writes an error-policy :parse Diagnostic" do
       expect(stage_diagnostic("parse")).to have_attributes(
-        rule_id: "Moxml::ParseError", policy: "error", severity: 0
+        rule_id: "Moxml::ParseError", policy: "error", severity: 0,
       )
     end
 
