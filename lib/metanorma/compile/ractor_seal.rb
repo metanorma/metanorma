@@ -69,6 +69,7 @@ module Metanorma
           seal_asciidoctor_constants!
           seal_other_constants!
           seal_html_renderer_registries!
+          seal_html_theme_dirs!
           seal_processor_configs!
           seal_extension_groups!
           seal_safe_mode!
@@ -293,6 +294,19 @@ module Metanorma
             queue.concat(klass.subclasses)
             Ractor.make_shareable(klass.render_registry)
             Ractor.make_shareable(klass.inline_registry)
+          end
+        end
+
+        # Metanorma::Html::Theme keeps the registered theme directories in
+        # class ivars (@extra_themes_dirs / @single_theme_dirs); freeze them
+        # shareable so a worker's theme lookup can read them.
+        def seal_html_theme_dirs!
+          return unless defined?(::Metanorma::Html::Theme)
+
+          Ractor.make_shareable(::Metanorma::Html::Theme.extra_themes_dirs)
+          Ractor.make_shareable(::Metanorma::Html::Theme.single_theme_dirs)
+          %i[THEMES_DIR TEMPLATES_ROOT LOGO_DIR].each do |name|
+            Ractor.make_shareable(::Metanorma::Html::Theme.const_get(name))
           end
         end
 
