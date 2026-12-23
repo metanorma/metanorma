@@ -3,12 +3,14 @@
 require "spec_helper"
 require "metanorma/core/document_html_converter"
 
-# Metanorma::Collection renders through the legacy IsoDoc surface (#info,
-# #docid_prefix, #populate_template), which the document HTML engine does
-# not implement. The flavor default is :document, so each collection entry
-# point must pin html_engine: :isodoc itself (metanorma/bipm-si-brochure#327).
-RSpec.describe "Metanorma::Collection engine pin" do # rubocop:disable RSpec/DescribeClass
+# Metanorma::Collection reads docids and metadata through the IsoDoc::Convert
+# surface (#info, #docid_prefix, #populate_template), which the document HTML
+# engine does not implement. The collection takes it from its own
+# presentation-layer converter, never from an HTML engine, so it no longer
+# needs the legacy IsoDoc::HtmlConvert (B6, metanorma/metanorma#1545).
+RSpec.describe "Metanorma::Collection converter selection" do # rubocop:disable RSpec/DescribeClass
   let(:flavor) { :standoc }
+  let(:metadata_converter) { Metanorma::Collection::Util::MetadataConverter }
 
   def manifest_isodoc(flavor)
     compile = instance_double(Metanorma::Compile, load_flavor: nil)
@@ -22,18 +24,20 @@ RSpec.describe "Metanorma::Collection engine pin" do # rubocop:disable RSpec/Des
     manifest.instance_variable_get(:@isodoc)
   end
 
-  it "has a flavor default of the document engine (the pin is not a no-op)" do
-    expect(Metanorma::Core::Flavors.table
-      .engine_for(flavor, kind: :html_engine)).to eq(:document)
-  end
-
   describe "Util.load_isodoc" do
     subject(:conv) do
       Metanorma::Collection::Util.load_isodoc(flavor, presxml: false)
     end
 
-    it { is_expected.to be_a(IsoDoc::HtmlConvert) }
+    it { is_expected.to be_a(metadata_converter) }
+    it { is_expected.not_to be_a(IsoDoc::HtmlConvert) }
     it { is_expected.not_to be_a(Metanorma::Core::DocumentHtmlConverter) }
+
+    it "returns the flavor's presentation XML converter for presxml" do
+      presxml = Metanorma::Collection::Util.load_isodoc(flavor, presxml: true)
+      expect([presxml.is_a?(IsoDoc::PresentationXMLConvert),
+              presxml.is_a?(metadata_converter)]).to eq([true, false])
+    end
   end
 
   describe "Util.isodoc_create" do
@@ -42,21 +46,20 @@ RSpec.describe "Metanorma::Collection engine pin" do # rubocop:disable RSpec/Des
         .isodoc_create(flavor, "en", "Latn", nil, presxml: false)
     end
 
-    it "asks Isodoc.create for the isodoc engine" do
-      allow(Metanorma::Core::Isodoc).to receive(:create).and_return(:conv)
-      Metanorma::Collection::Util.isodoc_create(flavor, "en", "Latn", nil,
-                                                presxml: false)
-      expect(Metanorma::Core::Isodoc).to have_received(:create)
-        .with(flavor, hash_including(html_engine: :isodoc))
+    it "does not ask for an HTML engine" do
+      allow(Metanorma::Core::Isodoc).to receive(:resolve_converter)
+        .and_call_original
+      conv
+      expect(Metanorma::Core::Isodoc).not_to have_received(:resolve_converter)
     end
 
-    it { is_expected.to be_a(IsoDoc::HtmlConvert) }
-    it { is_expected.not_to be_a(Metanorma::Core::DocumentHtmlConverter) }
+    it { is_expected.to be_a(metadata_converter) }
+    it { is_expected.not_to be_a(IsoDoc::HtmlConvert) }
   end
 
   describe "Manifest#load_isodoc" do
-    it "resolves to the IsoDoc converter" do
-      expect(manifest_isodoc(flavor)).to be_a(IsoDoc::HtmlConvert)
+    it "resolves to the metadata converter" do
+      expect(manifest_isodoc(flavor)).to be_a(metadata_converter)
     end
   end
 end
