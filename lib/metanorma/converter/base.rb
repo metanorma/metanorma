@@ -145,15 +145,19 @@ module Metanorma
         result = makexml1(node)
         ret1 = cleanup(result)
         Metanorma::Utils::GcBudget.gc_when_bloated!
-        unless @novalid || in_isolated_conversion?
+        if @novalid || in_isolated_conversion?
+          declare_document_namespace(ret1)
+        else
           validate_processor = validate_class.new(self)
           validate_processor.validate(ret1)
           Metanorma::Utils::GcBudget.gc_when_bloated!
           @files_to_delete = validate_processor.files_to_delete
-        else
-          ret1.root.add_namespace(nil, xml_namespace) unless @nocleanup
         end
         ret1
+      end
+
+      def declare_document_namespace(doc)
+        doc.root.add_namespace(nil, xml_namespace) unless @nocleanup
       end
 
       def validate_class
