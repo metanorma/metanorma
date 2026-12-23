@@ -34,6 +34,7 @@ paragraph_styles:
   introduction: Heading1
   bibliography: Heading1
   index: Heading1
+  boilerplate_title: BoilerplateHeading
   contents_title: TOCHeading
   body_text: BodyText
   body_text_indent: BodyTextIndent
@@ -125,6 +126,7 @@ numbering: {}
 styles:
   Title: { name: Title, size: 20, bold: true, align: center, spacing_after: 240 }
   TOCHeading: { name: TOC Heading, based_on: Heading1 }
+  BoilerplateHeading: { name: Boilerplate Heading, bold: true, keep_next: true, spacing_before: 240, spacing_after: 120 }
   BodyText: { name: Body Text, spacing_after: 120 }
   BodyTextIndent: { name: Body Text Indent, based_on: BodyText, indent_left: 400 }
   BoxBoundary: { name: Box Boundary, size: 2, spacing_after: 0 }
