@@ -8,8 +8,8 @@ Gem::Specification.new do |spec|
   spec.authors       = ["Ribose Inc."]
   spec.email         = ["open.source@ribose.com"]
 
-  spec.summary       = "The consolidated Metanorma toolchain: document model, " \
-                       "standoc processors and renderers"
+  spec.summary       = "The consolidated Metanorma toolchain: document " \
+                       "model, standoc processors and renderers"
   spec.description   = <<~DESCRIPTION
     The consolidated Metanorma gem: the document model (metanorma-document,
     metanorma-mirror, metanorma-mko), the Standoc and IsoDoc processors,

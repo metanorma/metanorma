@@ -70,7 +70,7 @@ module BasicDocxFixture
   end
 
   def xml(name)
-    Nokogiri::XML(parts.fetch(name)) { |c| c.strict }
+    Nokogiri::XML(parts.fetch(name), &:strict)
   end
 
   def document
@@ -175,12 +175,13 @@ RSpec.describe Metanorma::Docx::Adapter do
       expect(headings).to eq(BasicDocxFixture::HEADINGS)
     end
 
-    it "keeps the number of a clause that is untitled but not inline-header as a heading" do
+    it "keeps an untitled, not inline-header clause number as a heading" do
       expect(fixture.styled_lines("Heading2")).to eq(["3.1."])
     end
 
     it "writes the body title in place, not a second title from bibdata" do
-      expect(fixture.styled_lines("Title")).to eq(["Basic DOCX converter fixture"])
+      expect(fixture.styled_lines("Title"))
+        .to eq(["Basic DOCX converter fixture"])
     end
 
     it "writes each footnote once as a Word footnote" do

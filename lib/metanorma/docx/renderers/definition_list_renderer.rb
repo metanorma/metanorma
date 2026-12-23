@@ -153,7 +153,7 @@ module Metanorma
 
           children = ordered_children(definition)
           children.any? do |child|
-            block_child?(child) || embeds_blocks?(child) || fn_body?(child)
+            own_block?(child) || embeds_blocks?(child)
           end ||
             children.count { |child| paragraph?(child) } > 1
         end
@@ -179,6 +179,12 @@ module Metanorma
         # paragraphs are the definition.
         def fn_body?(child)
           child.is_a?(COMPONENTS::Inline::FmtFnBodyElement)
+        end
+
+        # A child that makes paragraphs of its own: a block, or a moved
+        # footnote body.
+        def own_block?(child)
+          block_child?(child) || fn_body?(child)
         end
 
         def stream_fn_body(fn_body, state)
@@ -256,33 +262,50 @@ module Metanorma
         def stream_children(node, state)
           each_ordered_element(node) do |type, child|
             if type == :text
-              unless child.strip.empty?
-                add_loose(state) do |para|
-                  @inline_renderer.add_text(para, child)
-                end
-              end
-            elsif paragraph?(child)
-              flush_loose(state)
-              state[:anchors] << child
-              stream_paragraph(child, state)
-              flush_loose(state)
-            elsif fn_body?(child)
-              flush_loose(state)
-              stream_fn_body(child, state)
-            elsif block_child?(child)
-              flush_loose(state)
-              if child.is_a?(Metanorma::Standoc::Document::Terms::TermNote)
-                term_note_renderer.render(child, state[:doc])
-              elsif child.is_a?(Metanorma::Standoc::Document::Terms::TermExample)
-                term_example_renderer.render_example(child, state[:doc])
-              else
-                state[:dispatch].call(child, state[:doc])
-              end
+              stream_text(child, state)
             else
-              add_loose(state) do |para|
-                @inline_renderer.dispatch_inline(child, para)
-              end
+              stream_element(child, state)
             end
+          end
+        end
+
+        def stream_text(text, state)
+          return if text.strip.empty?
+
+          add_loose(state) { |para| @inline_renderer.add_text(para, text) }
+        end
+
+        def stream_element(child, state)
+          unless paragraph?(child) || own_block?(child)
+            return add_loose(state) do |para|
+              @inline_renderer.dispatch_inline(child, para)
+            end
+          end
+
+          flush_loose(state)
+          stream_own_paragraphs(child, state)
+        end
+
+        def stream_own_paragraphs(child, state)
+          if paragraph?(child)
+            state[:anchors] << child
+            stream_paragraph(child, state)
+            flush_loose(state)
+          elsif fn_body?(child)
+            stream_fn_body(child, state)
+          else
+            stream_block(child, state)
+          end
+        end
+
+        def stream_block(child, state)
+          case child
+          when Metanorma::Standoc::Document::Terms::TermNote
+            term_note_renderer.render(child, state[:doc])
+          when Metanorma::Standoc::Document::Terms::TermExample
+            term_example_renderer.render_example(child, state[:doc])
+          else
+            state[:dispatch].call(child, state[:doc])
           end
         end
 
