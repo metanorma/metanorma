@@ -7,14 +7,13 @@ module Metanorma
       # (#docid_prefix), i18n, document metadata (#info, #meta) and the
       # Liquid cover (#populate_template), plus #parse for the prefatory
       # and final content snippets. The metadata surface lives on
-      # IsoDoc::Convert, which the presentation XML converter shares; none
-      # of it needs the legacy IsoDoc::HtmlConvert class (frozen, deleted
-      # under B6, metanorma/metanorma#1545).
+      # IsoDoc::Convert, which the presentation XML converter shares.
       #
       # The snippets are HTML, so #parse takes the HTML block overrides
-      # (IsoDoc::HtmlFunction::Html, the module IsoDoc::HtmlConvert
-      # includes): without them a sourcecode block renders as a <p> that
-      # loses its whitespace, and an image loses its <picture> wrapper.
+      # (IsoDoc::HtmlFunction::Html, kept for this class after B6 deleted
+      # the legacy HTML converter, metanorma/metanorma#1545): without them
+      # a sourcecode block renders as a <p> that loses its whitespace, and
+      # an image loses its <picture> wrapper.
       # This converter only parses snippets; it never converts a document,
       # so the module's document-level methods (#convert1, #postprocess)
       # are not reached.

@@ -65,12 +65,12 @@ RSpec.describe Metanorma::Core::Isodoc do
     expect(converter.document_fonts(nil)).to eq({})
   end
 
-  it "still initialises the legacy converter when fonts are given" do
+  it "still initialises an IsoDoc converter when fonts are given" do
     converter = described_class.create(
-      :standoc, lang: "en", script: "Latn", presxml: false,
-                html_engine: :isodoc, fonts: { body: "body-font" },
+      :standoc, lang: "en", script: "Latn", presxml: true,
+                fonts: { body: "body-font" }
     )
 
-    expect(converter).to be_a(IsoDoc::HtmlConvert)
+    expect(converter).to be_a(IsoDoc::PresentationXMLConvert)
   end
 end
