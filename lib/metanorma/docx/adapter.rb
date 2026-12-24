@@ -117,8 +117,11 @@ module Metanorma
       # @param root_class [Class] the flavor's document root model
       # @param style_mapping_config [String, nil] a YAML style mapping with
       #   the keys of style_mapping.yml (default: that file)
+      # @param base_dir [String, nil] the folder relative image paths start
+      #   from (default: that of the presentation XML file)
       def initialize(root_class: Metanorma::Standoc::Document::Root,
-                     style_mapping_config: nil)
+                     style_mapping_config: nil, base_dir: nil)
+        @base_dir = base_dir
         @root_class = root_class
         @style_mapping = StyleMapping.new(config_path: style_mapping_config)
         @context = Context.new
@@ -130,16 +133,19 @@ module Metanorma
         preparer = XmlPreparer.new
         xml = preparer.prepare(xml_input)
         convert_model(parse_xml(xml), output_path,
-                      xml: xml, toc_levels: preparer.toc_levels)
+                      xml: xml, toc_levels: preparer.toc_levels,
+                      source_dir: source_dir(xml_input))
       end
 
       # Convert an already-parsed model to DOCX. The cover is read from
       # +xml+, the XML the model was parsed from, which keeps the bibdata
       # elements the model does not map; +toc_levels+ is the depth of the
-      # table of contents.
-      def convert_model(model, output_path, xml: nil, toc_levels: nil)
+      # table of contents; +source_dir+ is the folder of the XML file.
+      def convert_model(model, output_path, xml: nil, toc_levels: nil,
+                        source_dir: nil)
         doc = create_document
         reset_state(doc)
+        @context.base_dir = @base_dir || source_dir
         @toc_builder.levels = toc_levels if toc_levels
         @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
         visit_root(model, doc)
@@ -159,6 +165,13 @@ module Metanorma
       def render_cover_logo(_doc); end
 
       private
+
+      # The folder of +xml_input+ when it is a file path, not XML.
+      def source_dir(xml_input)
+        return unless xml_input.is_a?(String) && File.exist?(xml_input)
+
+        File.dirname(File.absolute_path(xml_input))
+      end
 
       def parse_xml(xml)
         parse_model_with_ordering(@root_class, xml)

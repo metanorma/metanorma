@@ -256,4 +256,58 @@ RSpec.describe Metanorma::Docx do
         .to match(/note\..*footnote\./)
     end
   end
+
+  describe "image with a relative path" do
+    def svg
+      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">' \
+        '<rect width="10" height="10"/></svg>'
+    end
+
+    def xml_with_images
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+          <bibdata type="standard">#{doc_title}</bibdata>
+          <sections><clause id="c1" displayorder="1">
+            <figure id="f1"><image src="a.svg" mimetype="image/svg+xml"/></figure>
+            <p>Inline <image src="a.svg" mimetype="image/svg+xml"/> image.</p>
+          </clause></sections>
+        </metanorma>
+      XML
+    end
+
+    def write_sources(dir)
+      File.write(File.join(dir, "a.svg"), svg)
+      path = File.join(dir, "doc.presentation.xml")
+      File.write(path, xml_with_images)
+      path
+    end
+
+    def drawing_count(docx)
+      document = Zip::File.open(docx) { |z| z.read("word/document.xml") }
+      Nokogiri::XML(document).xpath("//w:drawing").size
+    end
+
+    # Converts from the repository root, away from the images' folder;
+    # an XML string names no folder, so it comes with one.
+    def drawings(input)
+      Dir.mktmpdir do |dir|
+        path = write_sources(dir)
+        out = File.join(dir, "out.docx")
+        if input == :path
+          described_class.convert(path, out)
+        else
+          described_class.convert(xml_with_images, out, base_dir: dir)
+        end
+        drawing_count(out)
+      end
+    end
+
+    it "is found beside the presentation XML file" do
+      expect(drawings(:path)).to eq 2
+    end
+
+    it "is found in the base directory given with an XML string" do
+      expect(drawings(:string)).to eq 2
+    end
+  end
 end
