@@ -6,6 +6,9 @@ require "zip"
 require "nokogiri"
 require "metanorma/docx"
 
+# The %{name} placeholders are the converter's own, not format strings.
+# rubocop:disable Style/FormatStringToken
+
 # Page header, footer, page numbers and logo of the basic converter
 # (metanorma/metanorma#1930).
 RSpec.describe Metanorma::Docx do
@@ -74,7 +77,9 @@ RSpec.describe Metanorma::Docx do
   def line(paragraph)
     paragraph.xpath("./r").map do |run|
       next "|" if run.at_xpath("ptab")
-      next "{#{run.at_xpath('instrText').text.strip}}" if run.at_xpath("instrText")
+
+      field = run.at_xpath("instrText")
+      next "{#{field.text.strip}}" if field
 
       run.xpath("t").map(&:text).join
     end.join
@@ -146,13 +151,16 @@ RSpec.describe Metanorma::Docx do
       sections(parts).first
     end
 
-    it "fills the placeholders from the bibdata" do
-      written = [%w[header default], %w[footer default], %w[header even],
-                 %w[footer even]].map do |kind, type|
-        furniture(parts, front, kind, type)
+    # Header and footer of odd pages, then of even pages.
+    def running_parts
+      kinds = %w[header footer]
+      %w[default even].flat_map do |type|
+        kinds.map { |kind| furniture(parts, front, kind, type) }
       end
+    end
 
-      expect(written).to eq [
+    it "fills the placeholders from the bibdata" do
+      expect(running_parts).to eq [
         ["|E X 9001:2026"], ["Doc title, Version 2|{PAGE}"], ["E X 9001"],
         ["{PAGE}|© EPL – Example Publishing Ltd – Example Holder"]
       ]
@@ -171,7 +179,7 @@ RSpec.describe Metanorma::Docx do
 
     it "drops an optional part whose value is missing" do
       written = convert(bib: bibdata.gsub(%r{<edition.*?</edition>}, ""),
-                      footer: "%{title}%[, Version %{edition}]")
+                        footer: "%{title}%[, Version %{edition}]")
 
       expect(furniture(written, sections(written).first, "footer"))
         .to eq ["Doc title"]
@@ -189,13 +197,15 @@ RSpec.describe Metanorma::Docx do
       expect(sections(written).map { |s| numbering(s) }).to eq [nil]
     end
 
+    def last_furniture(written)
+      %w[header footer].map do |kind|
+        furniture(written, sections(written).last, kind)
+      end
+    end
+
     it "closes with a page that has its own footer and no header" do
       written = convert(closing_footer: "See %{identifier}.")
-      last = sections(written).last
-
-      expect([sections(written).size,
-              furniture(written, last, "header"),
-              furniture(written, last, "footer")])
+      expect([sections(written).size, *last_furniture(written)])
         .to eq [3, [], ["See X 9001."]]
     end
 
@@ -218,6 +228,13 @@ RSpec.describe Metanorma::Docx do
       Dir.mktmpdir { |dir| convert(logo: png(dir), **options) }
     end
 
+    # Whether the drawing's image is in the package, and its size.
+    def logo_drawing(parts)
+      drawing = xml(parts, "word/document.xml").at_xpath("//drawing")
+      image = targets(parts)[drawing.at_xpath(".//blip")["embed"]]
+      [parts.key?(image), drawing.at_xpath(".//extent").to_h.values]
+    end
+
     def body_lines(parts)
       xml(parts, "word/document.xml").xpath("//body/p").map do |p|
         p.at_xpath(".//drawing") ? "[logo]" : p.xpath(".//t").map(&:text).join
@@ -226,11 +243,8 @@ RSpec.describe Metanorma::Docx do
 
     it "opens the cover with the image, at the width given" do
       parts = with_logo(logo_width: 100)
-      drawing = xml(parts, "word/document.xml").at_xpath("//drawing")
-      image = targets(parts)[drawing.at_xpath(".//blip")["embed"]]
 
-      expect([body_lines(parts).first, parts.key?(image),
-              drawing.at_xpath(".//extent").to_h.values])
+      expect([body_lines(parts).first, *logo_drawing(parts)])
         .to eq ["[logo]", true, %w[1270000 635000]]
     end
 
@@ -242,3 +256,4 @@ RSpec.describe Metanorma::Docx do
     end
   end
 end
+# rubocop:enable Style/FormatStringToken

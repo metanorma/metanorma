@@ -4,7 +4,7 @@ require "fileutils"
 require "tmpdir"
 
 # The %{name} placeholders are this class's own, not format strings.
-# rubocop:disable Style/FormatStringToken
+# rubocop:disable-next Style/FormatStringToken
 module Metanorma
   module Docx
     # Page header, footer, page numbers, sections and cover logo of one
@@ -64,16 +64,15 @@ module Metanorma
         @values = PageFields.new(xml).to_h
       end
 
-      # Draw the logo when +position+ is where the caller wants it; true
-      # when drawn.
+      # Draw the logo when +position+ is where the caller wants it; nil
+      # when not drawn.
       def draw_logo(doc, position)
         logo = @options[:logo]
-        return false unless logo && position == @options[:logo_position]
+        return unless logo && position == @options[:logo_position]
 
         para = Uniword::Builder::ParagraphBuilder.new
         para << logo_run(doc, logo)
         doc << para
-        true
       end
 
       # End the front matter with a section break when it is numbered
@@ -196,14 +195,19 @@ module Metanorma
       end
 
       def paragraph(line, style_key)
-        para = Uniword::Builder::ParagraphBuilder.new
-        style = @resolver.paragraph_style(style_key)
-        para.style = style if style
+        para = styled_paragraph(style_key)
         count = line.count("\t") + 1
         line.split("\t").each_with_index do |segment, index|
           para << tab(index, count) if index.positive?
           runs(segment).each { |run| para << run }
         end
+        para
+      end
+
+      def styled_paragraph(style_key)
+        para = Uniword::Builder::ParagraphBuilder.new
+        style = @resolver.paragraph_style(style_key)
+        para.style = style if style
         para
       end
 
@@ -270,4 +274,3 @@ module Metanorma
     end
   end
 end
-# rubocop:enable Style/FormatStringToken

@@ -167,7 +167,7 @@ module Metanorma
       def register_renderers(_registry); end
 
       # Hook for flavor subclasses: draw the flavor's logo at the head of
-      # the cover; true when drawn. By default, the logo the caller gave.
+      # the cover; truthy when drawn. By default, the logo the caller gave.
       def render_cover_logo(doc)
         @page.draw_logo(doc, :top)
       end

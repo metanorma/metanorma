@@ -30,7 +30,8 @@ module Metanorma
         ids = @bib.xpath("docidentifier").reject do |id|
           id["type"].to_s.match?(CoverRenderer::MACHINE_IDENTIFIERS)
         end
-        ids.partition { |id| id["primary"] == "true" }.flatten(1).map { |id| text(id) }
+        ids.partition { |id| id["primary"] == "true" }.flatten(1)
+          .map { |id| text(id) }
           .grep_v(CoverRenderer::UNNUMBERED_IDENTIFIER).first
       end
 
