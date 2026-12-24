@@ -97,7 +97,7 @@ module Metanorma
       end
 
       def format_ref(ref, type)
-        ret = Nokogiri::XML.fragment(ref)
+        ret = Moxml::DocumentFragment.parse(ref)
         ret.traverse { |x| x.remove if x.name == "fn" }
         ref = to_xml(ret)
         type != "metanorma" and return @isodoc.docid_prefix(type, ref)

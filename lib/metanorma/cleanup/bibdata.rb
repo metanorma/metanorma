@@ -123,7 +123,7 @@ module Metanorma
         xml = @conv.isolated_asciidoctor_convert(hdr[:text],
                                                  backend: hdr2bibitem_type(hdr),
                                                  header_footer: true)
-        b = Nokogiri::XML(xml).at("//xmlns:bibdata")
+        b = Moxml.parse(xml).at("//xmlns:bibdata")
         b.name = "bibitem"
         b.delete("type")
         embed_recurse(b, hdr)

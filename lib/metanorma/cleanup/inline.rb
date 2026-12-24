@@ -167,24 +167,14 @@ module Metanorma
             content = @c.decode(encoded)
             passthrough_injectable?(content) ? content : encoded
           end
-        doc.root = if doc.is_a?(Moxml::Document)
-                     @conv.moxml_context.parse(ret, strict: false).root
-                   else
-                     Nokogiri::XML(ret, &:huge).root
-                   end
+        doc.root = @conv.moxml_context.parse(ret, strict: false).root
       end
 
-      # Passthrough content is markup to splice into the document. Text
-      # that is malformed XML (an escaped literal such as
-      # "&lt;Date Approved&gt;", or a bare "&") must stay escaped:
-      # decoding it would corrupt the reparse. Tag-name mismatch alone
-      # is not disqualifying: markup legitimately split across
-      # consecutive passthroughs reports it until the pieces meet.
-      TAG_MISMATCH = 76 # XML_ERR_TAG_NAME_MISMATCH
-
       def passthrough_injectable?(content)
-        Nokogiri::XML::DocumentFragment.parse(content).errors
-          .all? { |e| e.code == TAG_MISMATCH }
+        Moxml::DocumentFragment.parse(content)
+        true
+      rescue Moxml::ParseError => e
+        e.message.downcase.include?("tag mismatch")
       end
 
       def link_cleanup(xmldoc)

@@ -21,7 +21,7 @@ module Metanorma
         end
 
         def load_bibitem(item)
-          xml = Nokogiri::XML(item)
+          xml = Moxml.parse(item)
           klass = xml.root&.name == "bibdata" ? Relaton::Bib::Bibdata : Relaton::Bib::Bibitem
           bib = klass.from_xml(item)
           YAML.safe_load(bib.to_yaml,
@@ -31,7 +31,7 @@ module Metanorma
 
         def to_noko
           yaml_str = deep_stringify_keys(@old).to_yaml
-          Nokogiri::XML(Relaton::Bib::Item.from_yaml(yaml_str).to_xml(bibdata: true)).root
+          Moxml.parse(Relaton::Bib::Item.from_yaml(yaml_str).to_xml(bibdata: true)).root
         end
 
         def merge

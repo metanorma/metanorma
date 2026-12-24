@@ -36,10 +36,10 @@ module Metanorma
 
       def process(parent, target, attributes)
         args = preprocess_attrs(attributes["text"])
-        out = Nokogiri::XML(
+        out = Moxml.parse(
           create_block(parent, :paragraph, [args[:text]], {},
                        subs: [:macros], content_model: :simple).convert,
-        ).root.children.to_xml # force recurse macros
+        ).root.children.map(&:to_xml).join # force recurse macros
         attrs = " value='#{target}'"
         x = args[:lang] and attrs += " lang='#{x}'"
         x = args[:script] and attrs += " script='#{x}'"

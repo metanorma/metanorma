@@ -83,13 +83,14 @@ module Metanorma
       end
 
       def to_xml(node)
+        return unless node
+
         if defined?(Moxml::Document) && node.is_a?(Moxml::Document)
           # indent: 0 and expand_empty: false — the compact, self-closing
           # output the Nokogiri AS_XML path emits.
           node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
         else
-          node.to_xml(encoding: "UTF-8", indent: 2,
-                      save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+          node.to_xml(encoding: "UTF-8", indent: 2)
         end
       end
 
@@ -117,7 +118,11 @@ module Metanorma
       end
 
       def link_unwrap(para)
-        elems = para.elements
+        elems = if para.is_a?(Moxml::DocumentFragment)
+                  para.children.select(&:element?)
+                else
+                  para.elements
+                end
         if elems.size == 1 && elems[0].name == "link"
           para.at("./link").replace(elems[0]["target"].strip)
         end
@@ -155,7 +160,7 @@ module Metanorma
       # in cleanup, header conversion in dochistory).
       def adoc2xml(text, flavour, flush_caches: false, localdir: nil)
         ret = super
-        ret.is_a?(Nokogiri::XML::Node) || ret.is_a?(Moxml::Node) ? separate_numbering_footnotes(ret) : ret
+        ret.is_a?(Moxml::Node) ? separate_numbering_footnotes(ret) : ret
       end
 
       # separate numbering of externally sourced footnotes

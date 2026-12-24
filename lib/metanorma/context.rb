@@ -88,12 +88,13 @@ module Metanorma
       end
     end
 
-    # A ::Logger that sends every record through a Ractor::Port instead of
-    # writing to an IO. The port is shareable, so one port created per
-    # document can receive the logs of every worker compiling it; records
-    # arrive as <tt>[:log, severity, message]</tt>:
+    # A ::Logger that sends every record through a side-channel port
+    # (Fractor::Port / Ractor::Port) instead of writing to an IO. The port
+    # is shareable, so one port created per document can receive the logs
+    # of every worker compiling it; records arrive as
+    # <tt>[:log, severity, message]</tt>:
     #
-    #   port = Ractor::Port.new
+    #   port = Fractor::Port.new
     #   logger = PortLogger.new(port)
     #   # in a worker:
     #   logger.warn("...")   # sends [:log, "WARN", "..."] to the port
@@ -109,7 +110,7 @@ module Metanorma
         return self if severity < level
 
         message = block_given? ? yield : progname if message.nil?
-        @port.send([:log, ::Logger::SEV_LABEL[severity], message.to_s])
+        @port << [:log, ::Logger::SEV_LABEL[severity], message.to_s]
         self
       end
     end

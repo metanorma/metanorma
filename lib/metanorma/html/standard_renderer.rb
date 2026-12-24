@@ -1760,11 +1760,11 @@ module Metanorma
 
         # Presentation XML can omit inline-header on a number-only clause.
         # Require a caption label so a formatted-only title stays a heading.
-        title = Nokogiri::HTML.fragment(title_content)
-        labels = title.css(".caption-label")
+        title = Moxml.new(:leptris).parse_html(title_content)
+        labels = title.xpath("//*[@class='caption-label']")
         return false if labels.empty?
 
-        labels.remove
+        labels.each(&:remove)
         title.text.tr("\u00a0", " ").strip.empty?
       end
 

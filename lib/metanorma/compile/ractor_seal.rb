@@ -179,6 +179,14 @@ module Metanorma
         # data constant in the Asciidoctor namespace tree.
         def seal_asciidoctor_constants!
           seal_namespace_constants!(::Asciidoctor)
+          # ROMAN_NUMERALS is a private constant read by Helpers.int_to_roman.
+          seal_private_constant!(::Asciidoctor::Helpers, :ROMAN_NUMERALS)
+        end
+
+        def seal_private_constant!(mod, name)
+          return unless defined?(mod) && mod.const_defined?(name, false)
+
+          Ractor.make_shareable(mod.const_get(name))
         end
 
         def seal_namespace_constants!(root, tolerant: false)
@@ -237,6 +245,7 @@ module Metanorma
           require "japanese_calendar"
           seal_japanese_calendar!
           seal_flavor_log_messages!
+          seal_faraday!
           seal_namespace_constants!(::Liquid, tolerant: true) if
             defined?(::Liquid)
           seal_namespace_constants!(::Metanorma::Compile, tolerant: true)
@@ -314,6 +323,109 @@ module Metanorma
           rescue Ractor::Error, NameError
             nil
           end
+        rescue StandardError, Ractor::Error
+          nil
+        end
+
+        # Faraday memoizes defaults and middleware tables in class/module
+        # ivars on first use; a worker can neither set nor read unshareable
+        # ones. Prime the defaults in main and freeze the registries.
+        def seal_faraday!
+          require "faraday"
+          return unless defined?(::Faraday)
+
+          if defined?(::Faraday::RackBuilder::NO_ARGUMENT)
+            Ractor.make_shareable(::Faraday::RackBuilder::NO_ARGUMENT)
+          end
+          if defined?(::Faraday::Connection::METHODS)
+            Ractor.make_shareable(::Faraday::Connection::METHODS)
+          end
+          ::Faraday.new(url: "http://localhost/") do |f|
+            f.options.open_timeout = 1
+          end
+          seal_faraday_module_state!
+          seal_faraday_options_classes!
+          seal_faraday_registries!
+          seal_faraday_utils!
+          seal_namespace_constants!(::Faraday, tolerant: true)
+          install_faraday_registry_seal!
+        rescue LoadError, StandardError, Ractor::Error
+          nil
+        end
+
+        def install_faraday_registry_seal!
+          seal_faraday_headers_key_map!
+          [::Faraday::Middleware, ::Faraday::Adapter,
+           ::Faraday::Request, ::Faraday::Response].each do |mod|
+            mod.singleton_class.prepend(FaradayRegistrySeal)
+          end
+          ::Faraday::RackBuilder::Handler.prepend(FaradayHandlerSeal)
+          ::Faraday::Utils.singleton_class.prepend(FaradayUtilsSeal)
+        end
+
+        # Faraday::Utils::Headers::KeyMap is a Hash whose default proc closes
+        # over a Mutex and mutates the hash; a worker cannot read it. A
+        # stateless frozen map computes the same names.
+        def seal_faraday_headers_key_map!
+          headers = ::Faraday::Utils::Headers
+          return unless headers.const_defined?(:KeyMap, false)
+
+          headers.module_eval { remove_const(:KeyMap) }
+          headers.const_set(:KeyMap, FaradayHeaderKeyMap.new.freeze)
+        end
+
+        def seal_faraday_module_state!
+          ::Faraday.instance_variables.each do |ivar|
+            value = ::Faraday.instance_variable_get(ivar)
+            next if value.nil? || Ractor.shareable?(value)
+
+            Ractor.make_shareable(value)
+          rescue StandardError, Ractor::Error
+            nil
+          end
+        end
+
+        def seal_faraday_options_classes!
+          ObjectSpace.each_object(Class) do |klass|
+            next unless klass < ::Faraday::BaseOptions
+
+            klass.member_ivars
+            klass.member_writers
+          end
+          ObjectSpace.each_object(Class) do |klass|
+            next unless klass < ::Faraday::Middleware
+            next unless klass.respond_to?(:default_options)
+
+            value = klass.default_options
+            Ractor.make_shareable(value) unless Ractor.shareable?(value)
+          rescue StandardError, Ractor::Error
+            nil
+          end
+        end
+
+        def seal_faraday_registries!
+          [::Faraday::Middleware, ::Faraday::Adapter].each do |mod|
+            next unless mod.respond_to?(:registered_middleware)
+
+            registry = mod.registered_middleware
+            registry.each_key do |key|
+              mod.lookup_middleware(key)
+            rescue StandardError, Ractor::Error
+              nil
+            end
+            mod.instance_variable_set(
+              :@__ractor_registered_middleware__,
+              Ractor.make_shareable(registry.dup),
+            )
+          rescue StandardError, Ractor::Error
+            nil
+          end
+        end
+
+        def seal_faraday_utils!
+          ::Faraday::Utils.default_space_encoding
+          ::Faraday::Utils.default_params_encoder
+          Ractor.make_shareable(::Faraday::Utils.default_space_encoding)
         rescue StandardError, Ractor::Error
           nil
         end
@@ -837,11 +949,208 @@ module Metanorma
           if defined?(::Relaton::Logger)
             ::Relaton::Logger.singleton_class.prepend(RelatonLoggerSeal)
           end
+          install_weakref_seal!
+          install_relaton_scraper_seal!
+          install_cgi_escape_seal!
           ::Metanorma.singleton_class.prepend(VersionedSeal)
           ::Metanorma::Registry.singleton_class.prepend(RegistrySeal)
           if @sealed_flavors
             ::Metanorma::Core::Flavors.singleton_class.prepend(FlavorsSeal)
           end
+        end
+
+        def install_weakref_seal!
+          require "weakref"
+          ::WeakRef.prepend(WeakRefSeal)
+        rescue LoadError
+          nil
+        end
+
+        def install_relaton_scraper_seal!
+          { "relaton/gb/gb_scraper" => :GbScraper,
+            "relaton/gb/t_scraper" => :TScraper }.each do |path, const_name|
+            require path
+            mod = ::Relaton::Gb.const_get(const_name)
+            mod.singleton_class.prepend(RelatonGbScraperSeal)
+          rescue LoadError, NameError
+            nil
+          end
+          seal_relaton_gb_prefixes!
+        end
+
+        def seal_relaton_gb_prefixes!
+          return unless defined?(::Relaton::Gb::GbScraper)
+
+          seal_namespace_constants!(::Relaton::Gb, tolerant: true)
+          ::Relaton::Gb::GbScraper.prefix(nil)
+          data = ::Relaton::Gb::GbScraper.instance_variable_get(:@prefixes)
+          Ractor.make_shareable(data)
+          unless const_defined?(:GB_PREFIXES, false)
+            const_set(:GB_PREFIXES, data)
+          end
+        rescue StandardError, Ractor::Error
+          nil
+        end
+
+        def install_cgi_escape_seal!
+          require "cgi"
+          ::CGI.prepend(CGIEscapeSeal)
+          ::CGI.singleton_class.prepend(CGIEscapeSeal)
+        rescue LoadError
+          nil
+        end
+      end
+
+      # CGI.unescape defaults its encoding argument to the class variable
+      # @@accept_charset, which a worker Ractor cannot read; pass the
+      # default explicitly.
+      module CGIEscapeSeal
+        def unescape(string, encoding = nil)
+          return super if Ractor.current == Ractor.main
+
+          super(string, encoding || ::Encoding::UTF_8)
+        end
+
+        def unescapeURIComponent(string, encoding = nil)
+          return super if Ractor.current == Ractor.main
+
+          super(string, encoding || ::Encoding::UTF_8)
+        end
+      end
+
+      # Ruby's WeakRef keeps its referents in a class variable (@@__map),
+      # which a worker Ractor cannot read or write. A worker WeakRef keeps
+      # a strong reference instead: the referent lives for one document
+      # compile in that worker, which is fine for its short lifetime.
+      module WeakRefSeal
+        def initialize(orig)
+          return super if Ractor.current == Ractor.main
+
+          if orig.equal?(true) || orig.equal?(false) || orig.nil?
+            @delegate_sd_obj = orig
+          else
+            @__worker_strong_ref__ = orig
+          end
+        end
+
+        def __getobj__(&block)
+          return super if Ractor.current == Ractor.main
+
+          return @__worker_strong_ref__ if defined?(@__worker_strong_ref__)
+          return @delegate_sd_obj if defined?(@delegate_sd_obj)
+
+          Kernel.raise(::WeakRef::RefError,
+                       "Invalid Reference - probably recycled",
+                       Kernel.caller(2))
+        end
+
+        def weakref_alive?
+          return super if Ractor.current == Ractor.main
+
+          defined?(@__worker_strong_ref__) || defined?(@delegate_sd_obj)
+        end
+      end
+
+      # Relaton scrapers memoize their HTTP agent in a module ivar; a
+      # worker cannot set it, so keep the agent in the Ractor's local slot.
+      module RelatonGbScraperSeal
+        def agent
+          return super if Ractor.current == Ractor.main
+
+          Ractor.current[:__metanorma_relaton_gb_agent__] ||=
+            ::Relaton::Core::HttpAgent.new
+        end
+
+        # Scraper#prefix memoizes the prefixes table in a module ivar
+        # (GbScraper and TScraper extend Scraper); a worker reads the
+        # shared frozen snapshot.
+        def prefix(pref)
+          return super if Ractor.current == Ractor.main
+
+          ::Metanorma::Compile::RactorSeal::GB_PREFIXES[pref]
+        end
+      end
+
+      # Faraday's middleware registries and mutexes live in module ivars
+      # that a worker may not write. A worker keeps its own mutable copy
+      # of each registry (seeded from the frozen main snapshot) and its
+      # own Mutex.
+      module FaradayRegistrySeal
+        def registered_middleware
+          return super if Ractor.current == Ractor.main
+
+          cache = (Ractor.current[:__faraday_registries__] ||= {})
+          cache[self] ||= begin
+            snapshot = instance_variable_get(:@__ractor_registered_middleware__)
+            (snapshot || {}).dup
+          end
+        end
+
+        def middleware_mutex(&block)
+          return super if Ractor.current == Ractor.main
+
+          mutex = (Ractor.current[:__faraday_middleware_mutex__] ||= ::Monitor.new)
+          mutex.synchronize(&block)
+        end
+      end
+
+      # Faraday::RackBuilder::Handler::REGISTRY is a process-wide
+      # AdapterRegistry (with a Monitor and mutable Hash) that a worker
+      # cannot read as a constant; a worker uses its own AdapterRegistry.
+      module FaradayHandlerSeal
+        def initialize(klass, *args, **kwargs, &block)
+          return super if Ractor.current == Ractor.main
+
+          @name = klass.to_s
+          worker_registry.set(klass) if klass.respond_to?(:name)
+          @args = args
+          @kwargs = kwargs
+          @block = block
+        end
+
+        def klass
+          return super if Ractor.current == Ractor.main
+
+          worker_registry.get(@name)
+        end
+
+        private
+
+        def worker_registry
+          Ractor.current[:__faraday_handler_registry__] ||=
+            ::Faraday::AdapterRegistry.new
+        end
+      end
+
+      # Faraday::Utils memoizes Kernel.method(:URI) in a module ivar,
+      # which a worker cannot read; the parser is per-Ractor.
+      module FaradayUtilsSeal
+        def default_uri_parser
+          return super if Ractor.current == Ractor.main
+
+          Ractor.current[:__faraday_uri_parser__] ||= ::Kernel.method(:URI)
+        end
+
+        def default_uri_parser=(parser)
+          return super if Ractor.current == Ractor.main
+
+          Ractor.current[:__faraday_uri_parser__] =
+            if parser.respond_to?(:call) || parser.nil?
+              parser
+            else
+              parser.method(:parse)
+            end
+        end
+      end
+
+      # Faraday::Utils::Headers memoizes symbol keys (under a Mutex) in a
+      # Hash default proc; this frozen stateless equivalent is shareable.
+      class FaradayHeaderKeyMap
+        def [](key)
+          return key if key.respond_to?(:to_str)
+          return "ETag" if key == :etag
+
+          key.to_s.split("_").each(&:capitalize!).join("-")
         end
       end
 

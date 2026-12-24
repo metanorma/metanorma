@@ -50,13 +50,7 @@ module IsoDoc
     def to_xml(node)
       return unless node
 
-      if node.is_a?(Nokogiri::XML::Node) ||
-          node.is_a?(Nokogiri::XML::NodeSet)
-        node.to_xml(encoding: "UTF-8", indent: 0,
-                    save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
-      else
-        node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
-      end
+      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
     end
 
     def case_with_markup(linkend, casing, script, firstonly: true)
