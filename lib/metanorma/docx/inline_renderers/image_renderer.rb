@@ -40,8 +40,8 @@ module Metanorma
         def resolve_path(src)
           if src.start_with?("data:")
             parent.extract_data_uri_to_tempfile(src)
-          elsif File.exist?(src)
-            src
+          else
+            parent.context.image_file(src)
           end
         end
       end

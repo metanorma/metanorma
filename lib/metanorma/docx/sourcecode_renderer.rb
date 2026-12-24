@@ -7,8 +7,9 @@ module Metanorma
     #
     # Each sourcecode block becomes one Code-styled paragraph with line
     # breaks (w:br) between lines. Callouts inside the code are rendered
-    # as superscript "(N)" runs. Callout annotations are emitted as
-    # separate paragraphs after the code paragraph.
+    # as superscript "(N)" runs. The callout key (the <dl> of
+    # fmt-sourcecode, with its title) follows the code; without one the
+    # callout annotations are emitted as separate paragraphs.
     #
     # The renderer prefers the structured `fmt_sourcecode` element over
     # `body` (which captures raw XML including callout markup as text).
@@ -23,18 +24,49 @@ module Metanorma
         Metanorma::Document::Components::Paragraphs::ParagraphBlock,
       ].freeze
 
-      def initialize(resolver, inline_renderer)
+      # +block_dispatcher+ renders a block, the callout key list, where
+      # this renderer draws: the body walker or the table cell handlers.
+      def initialize(resolver, inline_renderer, block_dispatcher:)
         @resolver = resolver
         @inline = inline_renderer
+        @block_dispatcher = block_dispatcher
       end
 
       def render(sourcecode, doc)
         render_code_paragraph(sourcecode, doc)
         render_caption(sourcecode, doc)
+        key = callout_key(sourcecode)
+        return render_callout_key(key, doc) if key
+
         render_callout_annotations(sourcecode, doc)
       end
 
       private
+
+      def callout_key(sourcecode)
+        attribute_value(attribute_value(sourcecode, :fmt_sourcecode), :dl)
+      end
+
+      # The dt carries the callout number, and the title ("Key") is the
+      # dl's own name, which the list renderers leave to their container.
+      def render_callout_key(key, doc)
+        Array(key).each do |list|
+          render_key_title(list, doc)
+          @block_dispatcher.call(list, doc)
+        end
+      end
+
+      def render_key_title(list, doc)
+        name = attribute_value(list, :fmt_name) ||
+          attribute_value(list, :name)
+        return unless name
+
+        para = Uniword::Builder::ParagraphBuilder.new
+        style = @resolver.paragraph_style(:key_title)
+        para.style = style if style
+        @inline.render(name, para)
+        doc << para
+      end
 
       # The block's caption (fmt-name, else name) sits below the code in
       # the figure-title style, like other captioned blocks. Every

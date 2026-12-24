@@ -15,7 +15,6 @@ module BasicDocxFixture
   # Body text of the fixture, in document order. Each string occurs once
   # (a Regexp matches a whole line).
   BODY = [
-    "Basic DOCX converter fixture",
     "Bare text of the scope clause", "the Metanorma site",
     "A second paragraph cites",
     /\Asample term\z/, "alternative term", "Definition of the sample term.",
@@ -335,9 +334,9 @@ RSpec.describe Metanorma::Docx::Adapter do
       expect(fixture.styled_lines("Heading2")).to eq(["3.1."])
     end
 
-    it "writes the body title in place, not a second title from bibdata" do
+    it "writes the title on the cover and the body title in place" do
       expect(fixture.styled_lines("Title"))
-        .to eq(["Basic DOCX converter fixture"])
+        .to eq(["Basic DOCX converter fixture"] * 2)
     end
 
     it "writes each footnote once as a Word footnote" do
