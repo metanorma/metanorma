@@ -14,8 +14,9 @@ module Metanorma
     # #register_renderers. A node with no renderer is walked, so its
     # children still render.
     #
-    # Layout (one section, A4):
-    #   document title (bibdata)
+    # Layout (A4; the front matter and the body are separate sections,
+    # and PageFurniture draws header, footer, page numbers and logo):
+    #   document title and cover lines (bibdata)
     #   boilerplate (copyright, license, legal, feedback statements)
     #   table of contents
     #   preface (abstract, foreword, introduction, preface clauses)
@@ -47,6 +48,12 @@ module Metanorma
          Renderers::UnorderedListRenderer],
         [Metanorma::Document::Components::Tables::TableBlock,
          Renderers::TableRenderer],
+        [Metanorma::Document::Components::Blocks::RequirementModel,
+         Renderers::ProvisionRenderer],
+        [Metanorma::Document::Components::Blocks::RecommendationModel,
+         Renderers::ProvisionRenderer],
+        [Metanorma::Document::Components::Blocks::PermissionModel,
+         Renderers::ProvisionRenderer],
       ].freeze
 
       SECTION_RENDERERS = [
@@ -96,6 +103,9 @@ module Metanorma
         Metanorma::Document::Components::Lists::OrderedList,
         Metanorma::Document::Components::Lists::UnorderedList,
         Metanorma::Document::Components::Lists::DefinitionList,
+        Metanorma::Document::Components::Blocks::RequirementModel,
+        Metanorma::Document::Components::Blocks::RecommendationModel,
+        Metanorma::Document::Components::Blocks::PermissionModel,
       ].freeze
 
       # A4 portrait with one-inch margins, in twips.
@@ -108,8 +118,15 @@ module Metanorma
       # @param root_class [Class] the flavor's document root model
       # @param style_mapping_config [String, nil] a YAML style mapping with
       #   the keys of style_mapping.yml (default: that file)
+      # @param base_dir [String, nil] the folder relative image paths start
+      #   from (default: that of the presentation XML file)
+      # @param page_options [Hash] header, footer, logo: the keywords of
+      #   PageFurniture
       def initialize(root_class: Metanorma::Standoc::Document::Root,
-                     style_mapping_config: nil)
+                     style_mapping_config: nil, base_dir: nil,
+                     **page_options)
+        @base_dir = base_dir
+        @page_options = page_options
         @root_class = root_class
         @style_mapping = StyleMapping.new(config_path: style_mapping_config)
         @context = Context.new
@@ -118,13 +135,25 @@ module Metanorma
 
       # Convert presentation XML (a string or a file path) to DOCX.
       def convert(xml_input, output_path)
-        convert_model(parse_xml(xml_input), output_path)
+        preparer = XmlPreparer.new
+        xml = preparer.prepare(xml_input)
+        convert_model(parse_xml(xml), output_path,
+                      xml: xml, toc_levels: preparer.toc_levels,
+                      source_dir: source_dir(xml_input))
       end
 
-      # Convert an already-parsed model to DOCX.
-      def convert_model(model, output_path)
+      # Convert an already-parsed model to DOCX. The cover is read from
+      # +xml+, the XML the model was parsed from, which keeps the bibdata
+      # elements the model does not map; +toc_levels+ is the depth of the
+      # table of contents; +source_dir+ is the folder of the XML file.
+      def convert_model(model, output_path, xml: nil, toc_levels: nil,
+                        source_dir: nil)
         doc = create_document
         reset_state(doc)
+        @context.base_dir = @base_dir || source_dir
+        @toc_builder.levels = toc_levels if toc_levels
+        @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
+        @page.read(@cover_xml)
         visit_root(model, doc)
         CoreProperties.new(model).apply(doc.model)
         save_document(doc.model, output_path)
@@ -137,10 +166,23 @@ module Metanorma
       # entry here wins for its class.
       def register_renderers(_registry); end
 
+      # Hook for flavor subclasses: draw the flavor's logo at the head of
+      # the cover; truthy when drawn. By default, the logo the caller gave.
+      def render_cover_logo(doc)
+        @page.draw_logo(doc, :top)
+      end
+
       private
 
-      def parse_xml(source)
-        parse_model_with_ordering(@root_class, XmlPreparer.new.prepare(source))
+      # The folder of +xml_input+ when it is a file path, not XML.
+      def source_dir(xml_input)
+        return unless xml_input.is_a?(String) && File.exist?(xml_input)
+
+        File.dirname(File.absolute_path(xml_input))
+      end
+
+      def parse_xml(xml)
+        parse_model_with_ordering(@root_class, xml)
       end
 
       def create_document
@@ -158,6 +200,7 @@ module Metanorma
         @context.text_width = TEXT_WIDTH
         @context.body_width = TEXT_WIDTH
         @resolver = StyleResolver.new(@style_mapping, @context)
+        @page = PageFurniture.new(@resolver, **@page_options)
         @inline_renderer = InlineRenderer.new(@context, @resolver, doc)
         build_renderers
         build_registry
@@ -176,7 +219,8 @@ module Metanorma
                                                 context: @context,
                                                 walker: @walker)
         @sourcecode_renderer =
-          SourcecodeRenderer.new(@resolver, @inline_renderer)
+          SourcecodeRenderer.new(@resolver, @inline_renderer,
+                                 block_dispatcher: @walker.method(:dispatch))
         @image_renderer = new_renderer(Renderers::ImageRenderer)
       end
 
@@ -186,6 +230,7 @@ module Metanorma
         @comment_renderer = CommentRenderer.new(@resolver, @inline_renderer)
         @preface_renderer = new_renderer(PrefaceRenderer)
         @boilerplate_renderer = new_renderer(BoilerplateRenderer)
+        @cover_renderer = CoverRenderer.new(resolver: @resolver)
         @indexsect_renderer = IndexsectRenderer.new(
           resolver: @resolver, inline_renderer: @inline_renderer,
           walker: @walker
@@ -246,23 +291,35 @@ module Metanorma
 
       def visit_root(model, doc)
         render_annotations(model, doc)
-        render_title(model, doc)
+        render_cover(model, doc)
         render_boilerplate(model, doc)
         render_toc(model, doc)
         visit_body(model, doc)
         render_back_matter(model, doc)
-        apply_page_layout(doc)
+        @page.finish(doc)
       end
 
       # Preface, sections, annexes and bibliography, in that order.
       def visit_body(model, doc)
-        preface = attribute_value(model, :preface)
-        @preface_renderer.render(preface, doc) if preface
+        render_preface(model, doc)
         sections = attribute_value(model, :sections)
         visit_sections(sections, doc) if sections
         attribute_collection(model, :annex).each { |a| dispatch(a, doc) }
         bibliography = attribute_value(model, :bibliography)
         visit_bibliography(bibliography, doc) if bibliography
+      end
+
+      # The preface starts a page after the contents, and the body one
+      # after the front matter.
+      def render_preface(model, doc)
+        preface = attribute_value(model, :preface)
+        if preface
+          doc.page_break
+          @preface_renderer.render(preface, doc)
+        end
+        return if @page.end_front_matter(doc)
+
+        doc.page_break unless preface
       end
 
       # Comments are collected before the body so the inline renderer
@@ -272,11 +329,9 @@ module Metanorma
         @comment_renderer.render(container, doc) if container
       end
 
-      # The bibdata title heads a document whose body has no title
-      # paragraph of its own (ParagraphRenderer renders that in place).
+      # The bibdata title heads the cover. A body title paragraph is
+      # still rendered in place (ParagraphRenderer).
       def render_title(model, doc)
-        return if body_title?(attribute_value(model, :sections))
-
         title = CoreProperties.new(model).title
         return unless title
 
@@ -287,14 +342,18 @@ module Metanorma
         doc << para
       end
 
-      def body_title?(sections)
-        attribute_collection(sections, :p).any? do |para|
-          Renderers::ParagraphRenderer.body_title?(para)
-        end
+      # The logo, title and bibdata lines, on a page of their own when
+      # there is more than the title.
+      def render_cover(model, doc)
+        top = render_cover_logo(doc)
+        render_title(model, doc)
+        lines = @cover_renderer.render(@cover_xml, doc)
+        bottom = @page.draw_logo(doc, :bottom)
+        doc.page_break if top || bottom || !lines.empty?
       end
 
       # Copyright, license, legal and feedback statements, on a page of
-      # their own between the title and the table of contents.
+      # their own between the cover and the table of contents.
       def render_boilerplate(model, doc)
         boilerplate = attribute_value(model, :boilerplate)
         return unless boilerplate
@@ -307,7 +366,6 @@ module Metanorma
 
       def render_toc(model, doc)
         @toc_builder.render(model, doc)
-        doc.page_break
       end
 
       def render_back_matter(model, doc)
@@ -315,15 +373,6 @@ module Metanorma
         @colophon_renderer.render(colophon, doc) if colophon
         indexsect = attribute_value(model, :indexsect)
         @indexsect_renderer.render(indexsect, doc) if indexsect
-      end
-
-      def apply_page_layout(doc)
-        sec = Uniword::Wordprocessingml::SectionProperties.new
-        sec.page_size = Uniword::Wordprocessingml::PageSize.new(
-          width: PAGE_WIDTH, height: PAGE_HEIGHT,
-        )
-        sec.page_margins = Uniword::Wordprocessingml::PageMargins.new(**PAGE_MARGINS)
-        doc.model.body.section_properties = sec
       end
 
       # Walk the children of <sections> in +displayorder+ order rather

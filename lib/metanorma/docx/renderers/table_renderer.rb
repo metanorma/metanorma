@@ -21,13 +21,15 @@ module Metanorma
             render_table_name(table, doc)
             build_table_sections(table, tbl)
           end
-          append_collected_footnotes(tbl, footnotes)
+          attached = has_table_attachments?(table)
+          append_collected_footnotes(tbl, footnotes) unless attached
           nested = doc.is_a?(TableCellElement::CellTarget)
           ensure_table_structure(tbl.model, table.width,
                                  colgroup_weights(table), nested: nested)
 
-          if has_table_attachments?(table)
-            render_wrapped_table(tbl.model, table, doc, nested: nested)
+          if attached
+            render_wrapped_table(tbl.model, table, doc,
+                                 nested: nested, footnotes: footnotes)
           else
             doc << tbl
           end
@@ -36,8 +38,10 @@ module Metanorma
         # Era C wraps a table and its note/example/key annotations in
         # an outer 2-row 1-column table so the annotations visually
         # belong to the table. Row 1 contains the actual table; row 2
-        # contains the rendered attachments as paragraphs.
-        def render_wrapped_table(inner_table_model, table, doc, nested: false)
+        # contains the rendered attachments as paragraphs, then the table
+        # footnotes, which follow the notes.
+        def render_wrapped_table(inner_table_model, table, doc, footnotes:,
+                                 nested: false)
           outer = Uniword::Builder::TableBuilder.new
 
           outer.row do |row|
@@ -48,7 +52,10 @@ module Metanorma
             end
           end
           outer.row do |row|
-            row.cell { |c| append_attachments_to_cell(c, table) }
+            row.cell do |c|
+              append_attachments_to_cell(c, table)
+              append_footnotes_to_cell(c, footnotes)
+            end
           end
 
           ensure_table_width(inner_table_model, nil, nested: true)
@@ -61,6 +68,13 @@ module Metanorma
           buffer = TableAttachmentBuffer.new(@walker, TABLE_ATTACHMENT_ATTRS)
           buffer.render(table)
           buffer.paragraphs.each { |p| cell_builder << p }
+        end
+
+        def append_footnotes_to_cell(cell_builder, footnotes)
+          footnotes.each_value do |label, paragraphs|
+            append_table_footnote(cell_builder, label, paragraphs,
+                                  :table_footnote)
+          end
         end
 
         def has_table_attachments?(table)

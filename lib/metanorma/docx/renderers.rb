@@ -10,6 +10,8 @@ module Metanorma
       autoload :Walker,                "metanorma/docx/renderers/walker"
       autoload :Registry,              "metanorma/docx/renderers/registry"
       autoload :NoteContent, "metanorma/docx/renderers/note_content"
+      autoload :ProvisionRenderer,
+               "metanorma/docx/renderers/provision_renderer"
       autoload :NoteRenderer, "metanorma/docx/renderers/note_renderer"
       autoload :ExampleRenderer,
                "metanorma/docx/renderers/example_renderer"
