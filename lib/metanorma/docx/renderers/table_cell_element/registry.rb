@@ -84,8 +84,10 @@ dispatcher: method(:dispatch))
           def register_sourcecode_handler
             register(
               Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
-              SourcecodeHandler.new(resolver: @resolver,
-                                    inline_renderer: @inline_renderer),
+              SourcecodeHandler.new(
+                resolver: @resolver, inline_renderer: @inline_renderer,
+                dispatcher: @dispatcher
+              ),
             )
           end
 

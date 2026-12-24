@@ -47,6 +47,12 @@ module Metanorma
          Renderers::UnorderedListRenderer],
         [Metanorma::Document::Components::Tables::TableBlock,
          Renderers::TableRenderer],
+        [Metanorma::Document::Components::Blocks::RequirementModel,
+         Renderers::ProvisionRenderer],
+        [Metanorma::Document::Components::Blocks::RecommendationModel,
+         Renderers::ProvisionRenderer],
+        [Metanorma::Document::Components::Blocks::PermissionModel,
+         Renderers::ProvisionRenderer],
       ].freeze
 
       SECTION_RENDERERS = [
@@ -96,6 +102,9 @@ module Metanorma
         Metanorma::Document::Components::Lists::OrderedList,
         Metanorma::Document::Components::Lists::UnorderedList,
         Metanorma::Document::Components::Lists::DefinitionList,
+        Metanorma::Document::Components::Blocks::RequirementModel,
+        Metanorma::Document::Components::Blocks::RecommendationModel,
+        Metanorma::Document::Components::Blocks::PermissionModel,
       ].freeze
 
       # A4 portrait with one-inch margins, in twips.
@@ -118,16 +127,20 @@ module Metanorma
 
       # Convert presentation XML (a string or a file path) to DOCX.
       def convert(xml_input, output_path)
-        xml = XmlPreparer.new.prepare(xml_input)
-        convert_model(parse_xml(xml), output_path, xml: xml)
+        preparer = XmlPreparer.new
+        xml = preparer.prepare(xml_input)
+        convert_model(parse_xml(xml), output_path,
+                      xml: xml, toc_levels: preparer.toc_levels)
       end
 
       # Convert an already-parsed model to DOCX. The cover is read from
       # +xml+, the XML the model was parsed from, which keeps the bibdata
-      # elements the model does not map.
-      def convert_model(model, output_path, xml: nil)
+      # elements the model does not map; +toc_levels+ is the depth of the
+      # table of contents.
+      def convert_model(model, output_path, xml: nil, toc_levels: nil)
         doc = create_document
         reset_state(doc)
+        @toc_builder.levels = toc_levels if toc_levels
         @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
         visit_root(model, doc)
         CoreProperties.new(model).apply(doc.model)
@@ -184,7 +197,8 @@ module Metanorma
                                                 context: @context,
                                                 walker: @walker)
         @sourcecode_renderer =
-          SourcecodeRenderer.new(@resolver, @inline_renderer)
+          SourcecodeRenderer.new(@resolver, @inline_renderer,
+                                 block_dispatcher: @walker.method(:dispatch))
         @image_renderer = new_renderer(Renderers::ImageRenderer)
       end
 
@@ -282,11 +296,9 @@ module Metanorma
         @comment_renderer.render(container, doc) if container
       end
 
-      # The bibdata title heads a document whose body has no title
-      # paragraph of its own (ParagraphRenderer renders that in place).
+      # The bibdata title heads the cover. A body title paragraph is
+      # still rendered in place (ParagraphRenderer).
       def render_title(model, doc)
-        return if body_title?(attribute_value(model, :sections))
-
         title = CoreProperties.new(model).title
         return unless title
 
@@ -295,12 +307,6 @@ module Metanorma
         para.style = style if style
         para << title
         doc << para
-      end
-
-      def body_title?(sections)
-        attribute_collection(sections, :p).any? do |para|
-          Renderers::ParagraphRenderer.body_title?(para)
-        end
       end
 
       # The bibdata lines below the title, on the title's page.

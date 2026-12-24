@@ -10,6 +10,7 @@ module Metanorma
     #
     # - PreParsePruner drops nodes the renderers would print twice;
     # - each semantic <stem> / <fmt-stem> twin pair collapses to one copy;
+    # - a semantic <xref> / <eref> with a formatted twin loses its text;
     # - rich <tt> content moves into a <semx>, which models it;
     # - a number-only stem outside a formula becomes plain text, so a
     #   numeric table cell renders as a number, not a MathML tree.
@@ -23,6 +24,18 @@ module Metanorma
       STEMS_OUTSIDE_FORMULAS =
         "//*[local-name()='stem' or local-name()='fmt-stem']" \
         "[not(ancestor::*[local-name()='formula'])]"
+
+      REFERENCE_TWINS =
+        "//*[local-name()='semx'][@element='xref' or @element='eref']"
+
+      TOC_LEVELS =
+        "/*/*[local-name()='metanorma-extension']" \
+        "/*[local-name()='presentation-metadata']" \
+        "/*[local-name()='doc-toc-heading-levels']"
+
+      # The document's doc-toc-heading-levels, or nil; set by #prepare,
+      # which drops the metadata that holds it.
+      attr_reader :toc_levels
 
       # The XML of +source+ (an XML string, a file path or an object
       # whose to_s is XML), prepared for the model parse.
@@ -45,13 +58,24 @@ module Metanorma
         document = Nokogiri::XML(xml, &:huge)
         return xml if document.errors.any? { |e| e.error? || e.fatal? }
 
-        PreParsePruner.prune(document)
-        prune_stem_twins(document)
-        wrap_rich_monospace(document)
+        read_toc_levels(document)
+        prune_and_wrap(document)
         document.xpath(STEMS_OUTSIDE_FORMULAS).each do |stem|
           flatten_number_stem(document, stem)
         end
         document.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+      end
+
+      def read_toc_levels(document)
+        levels = document.at_xpath(TOC_LEVELS)&.text.to_i
+        @toc_levels = levels if levels.positive?
+      end
+
+      def prune_and_wrap(document)
+        PreParsePruner.prune(document)
+        prune_stem_twins(document)
+        prune_reference_twins(document)
+        wrap_rich_monospace(document)
       end
 
       def flatten_number_stem(document, stem)
@@ -87,6 +111,33 @@ module Metanorma
           semx.children = tt.children
           tt.children = semx
         end
+      end
+
+      # A cross-reference given its own text carries it twice: in the
+      # semantic element and in the semx that points back to it. Both
+      # would be drawn, so the semantic element is emptied; it stays in
+      # place as the twin's source.
+      def prune_reference_twins(document)
+        document.xpath(REFERENCE_TWINS).each do |semx|
+          next if semx.text.strip.empty?
+
+          semantic_reference(semx)&.children&.unlink
+        end
+      end
+
+      # The <xref> / <eref> the semx points back to: a child of the
+      # semx's parent, or of an ancestor when the twin is wrapped (a
+      # superscript citation).
+      def semantic_reference(semx)
+        semx.ancestors.each do |ancestor|
+          break unless ancestor.element?
+
+          found = ancestor.element_children.find do |child|
+            child.name == semx["element"] && child["id"] == semx["source"]
+          end
+          return found if found
+        end
+        nil
       end
 
       # Collapses each semantic <stem> / <fmt-stem> twin pair (the

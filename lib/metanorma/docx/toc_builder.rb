@@ -30,20 +30,21 @@ module Metanorma
     class TocBuilder
       include ModelUtils
 
-      # The Word TOC field instruction. The static entries are emitted
-      # as the field RESULT (between the separate and the end), so a
-      # Word field refresh replaces them wholesale instead of
-      # duplicating them.
-      #
-      # \o "1-3" selects heading 1-3. The basic styles put the foreword,
-      # introduction, annex and bibliography titles in Heading1 too, so
-      # a refresh yields the entries cached here.
-      TOC_FIELD_INSTRUCTION = ' TOC \\o "1-3" \\h \\z '
+      # The heading depth of a document that sets none.
+      DEFAULT_LEVELS = 3
+
+      # The titled preface sections the ToC lists beside the clauses.
+      PREFACE_ATTRS = %i[abstract foreword introduction acknowledgements
+                         executivesummary].freeze
+
+      # The number of heading levels listed.
+      attr_writer :levels
 
       def initialize(resolver, inline_renderer, context)
         @resolver = resolver
         @inline = inline_renderer
         @context = context
+        @levels = DEFAULT_LEVELS
       end
 
       # Render the TOC heading and all entries.
@@ -86,6 +87,18 @@ module Metanorma
       end
 
       private
+
+      # The Word TOC field instruction. The static entries are emitted
+      # as the field RESULT (between the separate and the end), so a
+      # Word field refresh replaces them wholesale instead of
+      # duplicating them.
+      #
+      # \o "1-N" selects heading 1-N. The basic styles put the preface,
+      # annex and bibliography titles in Heading1 too, so a refresh
+      # yields the entries cached here.
+      def field_instruction
+        %( TOC \\o "1-#{@levels}" \\h \\z )
+      end
 
       def render_toc_heading(model, doc)
         para = Uniword::Builder::ParagraphBuilder.new
@@ -137,20 +150,16 @@ module Metanorma
         entries
       end
 
+      # In displayorder, as the body draws them.
       def add_preface_entries(entries, preface)
-        Array(preface.foreword).each do |foreword|
-          entries << build_entry(foreword, 1)
+        sections = PREFACE_ATTRS.flat_map do |attr|
+          attribute_collection(preface, attr)
         end
+        clauses = preface_clauses(preface).reject { |c| toc_clause?(c) }
 
-        if preface.introduction
-          entries << build_entry(
-            preface.introduction, 1
-          )
-        end
-
-        preface_clauses(preface).each do |clause|
-          add_clause_entries(entries, clause, 1) unless toc_clause?(clause)
-        end
+        (sections + clauses).sort_by.with_index do |node, index|
+          [display_order_of(node), index]
+        end.each { |node| add_clause_entries(entries, node, 1) }
       end
 
       # A flavor preface maps <clause> to :clause or (standoc) :content.
@@ -182,7 +191,7 @@ module Metanorma
       end
 
       def add_clause_entries(entries, clause, level)
-        return if level > 3
+        return if level > @levels
 
         title = section_heading(clause)
         if title && !@inline.heading_body_empty?(title)
@@ -318,7 +327,7 @@ module Metanorma
 
         if open_field
           para << field_char_run("begin")
-          para << instr_text_run(TOC_FIELD_INSTRUCTION)
+          para << instr_text_run(field_instruction)
           para << field_char_run("separate")
         end
 

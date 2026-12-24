@@ -22,6 +22,12 @@ module Metanorma
 
       DATE_PARTS = %w[on from to].freeze
 
+      # An identifier whose document number is missing (":2020").
+      UNNUMBERED_IDENTIFIER = /(\A|\s):/
+
+      # A stage or doctype with no display copy: a lower-case slug.
+      SLUG = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
+
       def initialize(resolver:)
         @resolver = resolver
       end
@@ -66,6 +72,7 @@ module Metanorma
           id["type"].to_s.match?(MACHINE_IDENTIFIERS)
         end
         localised(all).map { |id| text(id) }
+          .grep_v(UNNUMBERED_IDENTIFIER)
       end
 
       # A bare number takes the "Edition" label; presentation XML adds a
@@ -78,7 +85,7 @@ module Metanorma
       # <version> holds its parts as children, or is plain text.
       def version(bib)
         bib.xpath("version").flat_map do |node|
-          next text(node) if node.element_children.empty?
+          next plain_version(bib, node) if node.element_children.empty?
 
           [labelled("Revision date", text(node.at_xpath("revision-date"))),
            labelled("Draft", text(node.at_xpath("draft")), " "),
@@ -86,16 +93,35 @@ module Metanorma
         end
       end
 
+      # A plain-text version that is a timestamp of one of the dates adds
+      # nothing to the date lines.
+      def plain_version(bib, node)
+        value = without_time(text(node))
+        dates = bib.xpath("date/*").map { |date| without_time(text(date)) }
+        value unless dates.include?(value)
+      end
+
+      # A published document shows no stage.
       def status(bib)
-        [bib.xpath("status/stage"), bib.xpath("ext/doctype")].map do |nodes|
-          text(localised(nodes).first)
-        end
+        stage = display_value(bib.xpath("status/stage"))
+        stage = nil if stage&.casecmp?("published")
+        [stage, display_value(bib.xpath("ext/doctype"))]
+      end
+
+      # The localised copy, else the slug in words. A numeric code has no
+      # display form.
+      def display_value(nodes)
+        value = text(localised(nodes).first)
+        return if value&.match?(/\A[\d.]+\z/)
+        return value unless value&.match?(SLUG)
+
+        value.split("-").map(&:capitalize).join(" ")
       end
 
       def dates(bib)
         bib.xpath("date").map do |date|
           value = DATE_PARTS.filter_map do |name|
-            text(date.at_xpath(name))&.sub(/T[\d:.]+(Z|[+-][\d:]+)?\z/, "")
+            without_time(text(date.at_xpath(name)))
           end.join("–")
           value = text(date) if value.empty?
           labelled(capitalize(date["type"]), value)
@@ -184,6 +210,10 @@ module Metanorma
         return value if label.nil? || label.empty?
 
         "#{label}#{separator}#{value}"
+      end
+
+      def without_time(value)
+        value&.sub(/T[\d:.]+(Z|[+-][\d:]+)?\z/, "")
       end
 
       def capitalize(word)
