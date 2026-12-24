@@ -17,6 +17,7 @@
 
 paragraph_styles:
   title: Title
+  cover_line: CoverLine
   heading1: Heading1
   heading2: Heading2
   heading3: Heading3
@@ -125,6 +126,7 @@ numbering: {}
 
 styles:
   Title: { name: Title, size: 20, bold: true, align: center, spacing_after: 240 }
+  CoverLine: { name: Cover Line, align: center, spacing_after: 120 }
   TOCHeading: { name: TOC Heading, based_on: Heading1 }
   BoilerplateHeading: { name: Boilerplate Heading, bold: true, keep_next: true, spacing_before: 240, spacing_after: 120 }
   BodyText: { name: Body Text, spacing_after: 120 }

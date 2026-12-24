@@ -15,7 +15,7 @@ module Metanorma
     # children still render.
     #
     # Layout (one section, A4):
-    #   document title (bibdata)
+    #   document title and cover lines (bibdata)
     #   boilerplate (copyright, license, legal, feedback statements)
     #   table of contents
     #   preface (abstract, foreword, introduction, preface clauses)
@@ -118,13 +118,17 @@ module Metanorma
 
       # Convert presentation XML (a string or a file path) to DOCX.
       def convert(xml_input, output_path)
-        convert_model(parse_xml(xml_input), output_path)
+        xml = XmlPreparer.new.prepare(xml_input)
+        convert_model(parse_xml(xml), output_path, xml: xml)
       end
 
-      # Convert an already-parsed model to DOCX.
-      def convert_model(model, output_path)
+      # Convert an already-parsed model to DOCX. The cover is read from
+      # +xml+, the XML the model was parsed from, which keeps the bibdata
+      # elements the model does not map.
+      def convert_model(model, output_path, xml: nil)
         doc = create_document
         reset_state(doc)
+        @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
         visit_root(model, doc)
         CoreProperties.new(model).apply(doc.model)
         save_document(doc.model, output_path)
@@ -137,10 +141,14 @@ module Metanorma
       # entry here wins for its class.
       def register_renderers(_registry); end
 
+      # Hook for flavor subclasses: draw the flavor's logo at the head of
+      # the cover lines.
+      def render_cover_logo(_doc); end
+
       private
 
-      def parse_xml(source)
-        parse_model_with_ordering(@root_class, XmlPreparer.new.prepare(source))
+      def parse_xml(xml)
+        parse_model_with_ordering(@root_class, xml)
       end
 
       def create_document
@@ -186,6 +194,7 @@ module Metanorma
         @comment_renderer = CommentRenderer.new(@resolver, @inline_renderer)
         @preface_renderer = new_renderer(PrefaceRenderer)
         @boilerplate_renderer = new_renderer(BoilerplateRenderer)
+        @cover_renderer = CoverRenderer.new(resolver: @resolver)
         @indexsect_renderer = IndexsectRenderer.new(
           resolver: @resolver, inline_renderer: @inline_renderer,
           walker: @walker
@@ -247,6 +256,7 @@ module Metanorma
       def visit_root(model, doc)
         render_annotations(model, doc)
         render_title(model, doc)
+        render_cover(doc)
         render_boilerplate(model, doc)
         render_toc(model, doc)
         visit_body(model, doc)
@@ -293,8 +303,14 @@ module Metanorma
         end
       end
 
+      # The bibdata lines below the title, on the title's page.
+      def render_cover(doc)
+        render_cover_logo(doc)
+        doc.page_break unless @cover_renderer.render(@cover_xml, doc).empty?
+      end
+
       # Copyright, license, legal and feedback statements, on a page of
-      # their own between the title and the table of contents.
+      # their own between the cover and the table of contents.
       def render_boilerplate(model, doc)
         boilerplate = attribute_value(model, :boilerplate)
         return unless boilerplate

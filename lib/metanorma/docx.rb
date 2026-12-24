@@ -14,9 +14,10 @@ module Metanorma
   # Built from the generic part of metanorma-iso's DOCX adapter
   # (lib/isodoc/iso/docx): the renderers, the inline renderer, the
   # walker and registry. The ISO cover, boilerplate page layout,
-  # header/footer and template styling stay in metanorma-iso; the
-  # boilerplate statements render here as plain text after the title
-  # (BoilerplateRenderer). The styles here are defined
+  # header/footer and template styling stay in metanorma-iso; here the
+  # bibdata renders as plain cover lines after the title
+  # (CoverRenderer), and the boilerplate statements as plain text after
+  # them (BoilerplateRenderer). The styles here are defined
   # at conversion time from style_mapping.yml (StyleSheet).
   module Docx
     autoload :Adapter, "metanorma/docx/adapter"
@@ -27,6 +28,7 @@ module Metanorma
     autoload :Context, "metanorma/docx/context"
     autoload :Counter, "metanorma/docx/context"
     autoload :CoreProperties, "metanorma/docx/core_properties"
+    autoload :CoverRenderer, "metanorma/docx/cover_renderer"
     autoload :FormulaRenderer, "metanorma/docx/formula_renderer"
     autoload :IndexsectRenderer, "metanorma/docx/indexsect_renderer"
     autoload :InlineRenderer, "metanorma/docx/inline"
