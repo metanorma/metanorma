@@ -73,8 +73,8 @@ module IsoDoc
         private_method_defined?(name) || methods.include?(name)
     end
 
-    # Define the accessors of every shipped i18n pack. Runs in the main
-    # Ractor from RactorSeal before workers start.
+    # Define the accessors of every shipped i18n pack. Called at load time
+    # in the main Ractor so workers only read the defined methods.
     def self.define_pack_label_accessors!
       pack_tags.each do |tag|
         keys = YAML.load_file(pack_path(tag))
@@ -385,3 +385,5 @@ module IsoDoc
     Hash.include Metanorma::Utils::Hash
   end
 end
+
+IsoDoc::I18n.define_pack_label_accessors! if Ractor.main?

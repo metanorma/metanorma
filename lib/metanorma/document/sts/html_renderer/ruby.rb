@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
 require "liquid"
 require "sts"
 
@@ -1172,7 +1171,7 @@ module Metanorma
           end
 
           def escape(text)
-            CGI.escapeHTML(text.to_s)
+            Metanorma::Utils.escape_html(text)
           end
         end
       end

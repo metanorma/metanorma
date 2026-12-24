@@ -1,5 +1,4 @@
 require "base64"
-require "cgi"
 require "moxml"
 
 module Metanorma

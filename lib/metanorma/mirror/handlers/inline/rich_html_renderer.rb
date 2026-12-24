@@ -22,7 +22,7 @@ module Metanorma
             return "" unless element
 
             unless element.is_a?(Lutaml::Model::Serializable)
-              return CGI.escapeHTML(element.to_s)
+              return Metanorma::Utils.escape_html(element)
             end
 
             parts = []
@@ -34,7 +34,7 @@ module Metanorma
           def self.render_node(node)
             case node
             when String
-              CGI.escapeHTML(node)
+              Metanorma::Utils.escape_html(node)
             when Lutaml::Model::Serializable
               render_element(node)
             else

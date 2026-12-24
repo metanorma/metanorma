@@ -88,7 +88,7 @@ module Metanorma
 
       def version
         flavour = self.class.name.sub(/::Converter$/, "").sub(/^.+::/, "")
-        Metanorma.versioned(Metanorma, flavour)[-1]::VERSION
+        Metanorma.const_get(flavour)::VERSION
       end
 
       def schema_version

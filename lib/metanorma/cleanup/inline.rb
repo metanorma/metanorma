@@ -190,7 +190,7 @@ module Metanorma
       end
 
       def uri_component_encode(comp)
-        CGI.escape(comp).gsub("+", "%20")
+        Metanorma::Utils.uri_component_encode(comp)
       end
 
       def source_id_cleanup(xmldoc)

@@ -27,9 +27,6 @@ module Metanorma
     # The Metanorma::Generic::Configuration for this Ractor.
     attr_accessor :generic_configuration
 
-    # The Relaton::Logger::Configuration for this Ractor.
-    attr_accessor :relaton_logger_configuration
-
     # Optional callable observing compile stage boundaries:
     #   reporter.call(stage_name, :start)
     #   reporter.call(stage_name, :done, seconds, completed?)

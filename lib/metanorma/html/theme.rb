@@ -6,9 +6,9 @@ module Metanorma
   module Html
     class Theme < Lutaml::Model::Serializable
       THEMES_DIR = File.join(File.dirname(__FILE__), "..", "..", "..", "data",
-                             "themes")
-      TEMPLATES_ROOT = File.join(File.dirname(__FILE__), "templates")
-      LOGO_DIR = File.expand_path("../../../data/logos", __dir__)
+                             "themes").freeze
+      TEMPLATES_ROOT = File.join(File.dirname(__FILE__), "templates").freeze
+      LOGO_DIR = File.expand_path("../../../data/logos", __dir__).freeze
       BOOLEAN_VALUES = [true, false].freeze
 
       # Explicit composition: defaults belong to the selected parent, never to
@@ -182,20 +182,41 @@ module Metanorma
       # engine-hosted copy, which lets the asset-free-engine migration
       # (metanorma-document#219) move one home at a time.
       @single_theme_dirs = []
+      @ractor_extra_themes_dirs = [].freeze
+      @ractor_single_theme_dirs = [].freeze
 
       class << self
-        attr_reader :extra_themes_dirs, :single_theme_dirs
+        def extra_themes_dirs
+          Ractor.current == Ractor.main ? @extra_themes_dirs : @ractor_extra_themes_dirs
+        end
+
+        def single_theme_dirs
+          Ractor.current == Ractor.main ? @single_theme_dirs : @ractor_single_theme_dirs
+        end
 
         def register_themes_dir(dir)
           @extra_themes_dirs.unshift(File.expand_path(dir))
+          publish_ractor_state!
         end
 
         def register_theme_dir(dir)
           @single_theme_dirs.unshift(File.expand_path(dir))
+          publish_ractor_state!
+        end
+
+        def publish_ractor_state!
+          return unless Ractor.current == Ractor.main
+
+          @ractor_extra_themes_dirs =
+            Ractor.make_shareable(@extra_themes_dirs.dup.freeze)
+          @ractor_single_theme_dirs =
+            Ractor.make_shareable(@single_theme_dirs.dup.freeze)
+        rescue Ractor::Error
+          nil
         end
 
         def themes_dirs
-          @extra_themes_dirs + [THEMES_DIR]
+          extra_themes_dirs + [THEMES_DIR]
         end
       end
 

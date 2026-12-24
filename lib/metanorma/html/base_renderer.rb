@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "cgi"
 require_relative "../../isodoc-i18n"
 require_relative "template_resolver"
 
@@ -58,22 +57,43 @@ module Metanorma
       METANORMA_LOGO = "metanorma-logo.svg"
 
       class << self
+        EMPTY_REGISTRY = {}.freeze
+
         def render_registry
-          @render_registry ||= {}
+          if Ractor.current == Ractor.main
+            @render_registry ||= {}
+          else
+            @ractor_render_registry || EMPTY_REGISTRY
+          end
         end
 
         def register_render(type_class, method_name)
           resolved = resolve_type(type_class)
           render_registry[resolved] = method_name if resolved
+          publish_ractor_registries! if Ractor.current == Ractor.main
         end
 
         def inline_registry
-          @inline_registry ||= {}
+          if Ractor.current == Ractor.main
+            @inline_registry ||= {}
+          else
+            @ractor_inline_registry || EMPTY_REGISTRY
+          end
         end
 
         def register_inline_render(type_class, method_name)
           resolved = resolve_type(type_class)
           inline_registry[resolved] = method_name if resolved
+          publish_ractor_registries! if Ractor.current == Ractor.main
+        end
+
+        def publish_ractor_registries!
+          @ractor_render_registry =
+            Ractor.make_shareable((@render_registry || {}).dup.freeze)
+          @ractor_inline_registry =
+            Ractor.make_shareable((@inline_registry || {}).dup.freeze)
+        rescue Ractor::Error
+          nil
         end
 
         # type_class may be a Class or a String constant name. String form
@@ -1363,7 +1383,7 @@ level = 1)
       end
 
       def escape_html(text)
-        CGI.escapeHTML(text.to_s)
+        Metanorma::Utils.escape_html(text)
       end
 
       def skip_coverpage_node?(node)

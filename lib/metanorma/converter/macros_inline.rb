@@ -213,7 +213,6 @@ module Metanorma
 
       def process(_parent, target, attrs)
         require "qr"
-        require "cgi"
         code = Qr.make(target, **qr_make_opts(attrs))
         svg = code.svg(size_mm: qr_size_mm(attrs["width"]))
         %{<image src="data:image/svg+xml;base64,#{[svg].pack('m0')}" #{qr_image_attrs(attrs)}/>}
@@ -236,7 +235,7 @@ module Metanorma
       # image element (STANDOC_7 otherwise).
       def qr_image_attrs(attrs)
         alt = attrs["alt"] || "QR code"
-        %{mimetype="image/svg+xml" alt="#{CGI.escapeHTML(alt)}"}
+        %{mimetype="image/svg+xml" alt="#{Metanorma::Utils.escape_html(alt)}"}
       end
     end
 
