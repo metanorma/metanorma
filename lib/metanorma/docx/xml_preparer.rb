@@ -12,6 +12,7 @@ module Metanorma
     # - each semantic <stem> / <fmt-stem> twin pair collapses to one copy;
     # - a semantic <xref> / <eref> / <origin> with a formatted twin loses
     #   its text;
+    # - provision descriptions expose their blocks to the table cell;
     # - rich <tt> content moves into a <semx>, which models it;
     # - a number-only stem outside a formula becomes plain text, so a
     #   numeric table cell renders as a number, not a MathML tree.
@@ -29,6 +30,11 @@ module Metanorma
       REFERENCE_TWINS =
         "//*[local-name()='semx']" \
         "[@element='xref' or @element='eref' or @element='origin']"
+
+      CELL_DESCRIPTIONS =
+        "//*[local-name()='td' or local-name()='th']" \
+        "/*[local-name()='semx' and @element='description']"
+      DESCRIPTION_BLOCKS = %w[ol ul dl sourcecode].freeze
 
       TOC_LEVELS =
         "/*/*[local-name()='metanorma-extension']" \
@@ -77,7 +83,41 @@ module Metanorma
         PreParsePruner.prune(document)
         prune_stem_twins(document)
         prune_reference_twins(document)
+        unwrap_cell_descriptions(document)
         wrap_rich_monospace(document)
+      end
+
+      # A description semx normally renders inline. Lists and code need
+      # the cell's block handlers, with the inline runs between them kept
+      # together in paragraphs.
+      def unwrap_cell_descriptions(document)
+        document.xpath(CELL_DESCRIPTIONS).each do |description|
+          names = description.element_children.map(&:name)
+          next unless DESCRIPTION_BLOCKS.intersect?(names)
+
+          split_description(description)
+        end
+      end
+
+      def split_description(description)
+        blocks = Renderers::TableRenderer::CELL_BLOCK_ELEMENTS
+        groups = description.children.chunk { |n| blocks.include?(n.name) }
+        groups.each do |block, nodes|
+          if block
+            nodes.each { |node| description.add_previous_sibling(node) }
+          else
+            wrap_description_text(description, nodes)
+          end
+        end
+        description.unlink
+      end
+
+      def wrap_description_text(description, nodes)
+        return if nodes.all? { |node| node.text? && node.text.strip.empty? }
+
+        paragraph = Nokogiri::XML::Node.new("p", description.document)
+        description.add_previous_sibling(paragraph)
+        nodes.each { |node| paragraph.add_child(node) }
       end
 
       def flatten_number_stem(document, stem)
