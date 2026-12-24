@@ -269,4 +269,109 @@ RSpec.describe Metanorma::Compile do
       end
     end
   end
+
+  # An output converter that runs from the presentation XML (html here)
+  # raises inside @processor.output, where
+  # process_output_from_presentation_xml rescues it.
+  context "when the html converter raises" do
+    let(:extensions) { "xml,html" }
+
+    before do
+      error = chained_error
+      allow(processor).to receive(:output).and_wrap_original do |m, *args|
+        args[3] == :html and raise error
+        m.call(*args)
+      end
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+
+    it "writes an error-policy :presentation Diagnostic" do
+      expect(stage_diagnostic("presentation"))
+        .to have_attributes(rule_id: "RuntimeError", policy: "error")
+    end
+
+    it "writes the cause chain to diagnostics.json" do
+      expect(chain_summary(stage_diagnostic("presentation")))
+        .to eq expected_chain("presentation")
+    end
+
+    it "prints no Ruby backtrace on stdout" do
+      expect { exit_error }.not_to output(/\.rb:\d+:in /).to_stdout
+    end
+
+    it "still pools the failed artifact into Compile#errors" do
+      exit_error
+      expect(compiler.errors).to eq ["RuntimeError: parser blew up"]
+    end
+
+    context "with novalid" do
+      let(:options) { { novalid: true } }
+
+      it "prints the backtrace as before" do
+        expect { exit_error }.to output(/\.rb:\d+:in /).to_stdout
+      end
+
+      it "pools the error into Compile#errors as before" do
+        exit_error
+        expect(compiler.errors).to eq ["RuntimeError: parser blew up"]
+      end
+    end
+  end
+
+  # Both output rescues, driven directly with a converter whose #output
+  # raises: each must leave an error-policy Diagnostic the gate fails on.
+  context "when an output converter raises outside a full compile" do
+    let(:compiler) do
+      described_class.new(log: log).tap do |c|
+        c.instance_variable_set(:@processor, failing_converter)
+        c.instance_variable_set(:@diagnostics_basename, File.join(dir, "doc"))
+      end
+    end
+
+    def log
+      @log ||= Metanorma::Utils::Log.new
+    end
+
+    def failing_converter
+      Class.new { def output(*) = raise(ArgumentError, "boom in converter") }
+        .new
+    end
+
+    def gated_rules
+      log.gate_failures.map { |d| [d.stage, d.rule_id, d.policy] }
+    end
+
+    def from_presentation_xml
+      compiler.process_output_from_presentation_xml(
+        :html, { presentationxml: "in.xml", out: "out.html" }, {}, {}
+      )
+    end
+
+    def from_semantic_xml
+      compiler.process_from_semantic_xml(
+        :doc, { xml: "in.xml", out: "out.doc" }, "<x/>", {}, {}
+      )
+    end
+
+    it "gates on a converter run from the presentation XML" do
+      from_presentation_xml
+      expect(gated_rules).to eq [%w(presentation ArgumentError error)]
+    end
+
+    it "prints no backtrace for a converter run from the presentation XML" do
+      expect { from_presentation_xml }.not_to output(/\.rb:\d+:in /).to_stdout
+    end
+
+    it "gates on a non-presentation converter run from the semantic XML" do
+      from_semantic_xml
+      expect(gated_rules).to eq [%w(presentation ArgumentError error)]
+    end
+
+    it "prints no backtrace for a converter run from the semantic XML" do
+      expect { from_semantic_xml }.not_to output(/\.rb:\d+:in /).to_stdout
+    end
+  end
 end

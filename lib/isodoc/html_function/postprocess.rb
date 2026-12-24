@@ -119,7 +119,7 @@ module IsoDoc
       # default is store-relative: converters whose transient artifact
       # lives inside the compile's work root resolve the store beside
       # themselves. Converters publishing artifacts that outlive the work
-      # root override this (see HtmlConvert, HeadlessHtmlConvert).
+      # root override this.
       def rel_asset_path
         "assets"
       end

@@ -155,8 +155,8 @@ module Metanorma
         end
 
         def hide_refs(docxml)
-          p = "//xmlns:references[xmlns:bibitem]"\
-            "[not(./xmlns:bibitem[not(@hidden) or @hidden = 'false'])]"
+          p = "//xmlns:references[xmlns:bibitem]" \
+              "[not(./xmlns:bibitem[not(@hidden) or @hidden = 'false'])]"
           docxml.xpath(p).each do |f|
             f["hidden"] = "true"
           end
@@ -225,7 +225,7 @@ module Metanorma
         # replicates Vectory update_ids_css, but skips over svgs,
         # which are processed separately by Vectory::SvgDocument#suffix_ids
         def update_ids_css(document, ids, suffix)
-          suffix = suffix.is_a?(Integer) ? sprintf("%09d", suffix) : suffix
+          suffix = sprintf("%09d", suffix) if suffix.is_a?(Integer)
           document.xpath(".//m:style[not(ancestor::i:svg)]",
                          "m" => SVG_NS, "i" => SVG_NS).each do |s|
             s.children = update_ids_css_string(s.children.to_xml, ids, suffix)
@@ -269,27 +269,32 @@ module Metanorma
         #           style.gsub(%r{url\(#([^()]+)\)}, "url(#\\1_#{document_suffix})")
         #         end
 
-        # @deprecated Call Metanorma::Core::Isodoc.resolve_converter directly.
+        # The flavor's presentation XML converter (+presxml: true+), or the
+        # collection's metadata converter ({MetadataConverter}) otherwise.
+        # Neither goes through an HTML engine: the collection reads
+        # docids and metadata, it does not render HTML with the converter.
         def load_isodoc(flavor, presxml: false)
-          Metanorma::Core::Isodoc.resolve_converter(
-            flavor, presxml: presxml, html_engine: :isodoc,
-          )
+          presxml or return metadata_converter(flavor)
+
+          Metanorma::Core::Isodoc.resolve_converter(flavor, presxml: true)
         end
 
-        # @deprecated Call Metanorma::Core::Isodoc.create directly. Kept as
-        #   a back-compat shim so existing callers keep working unchanged
-        #   while the wrapper is retired.
+        # As {load_isodoc}, initialised for +lang+/+script+ and primed with
+        # the collection manifest's metadata (+xml+).
         #
-        # The collection renderer is the legacy render surface: it calls
-        # #info, #docid_prefix and #populate_template on the flavor's
-        # converter, which the document HTML engine does not implement.
-        # Pin the legacy engine per call (the flavor table's engine
-        # contract) so collection renders keep working for every flavor
-        # until each flavor's document engine covers the collection path.
+        # The collection renderer calls #info, #docid_prefix,
+        # #populate_template and #parse on the non-presxml converter. The
+        # document HTML engine does not implement them; they live on
+        # IsoDoc::Convert, so {MetadataConverter} serves them.
         def isodoc_create(flavor, lang, script, xml, presxml: false)
-          Metanorma::Core::Isodoc.create(flavor, lang: lang, script: script,
-                                                 xml: xml, presxml: presxml,
-                                                 html_engine: :isodoc)
+          Metanorma::Core::Isodoc.init(load_isodoc(flavor, presxml: presxml),
+                                       lang: lang, script: script, xml: xml)
+        end
+
+        def metadata_converter(flavor)
+          Metanorma::Core::FlavorLoader.load_flavor(flavor)
+          require_relative "metadata_converter"
+          MetadataConverter.new({})
         end
 
         # Dummy asciidoc header used by the prefatory-content parse so we

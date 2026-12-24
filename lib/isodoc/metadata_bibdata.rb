@@ -71,7 +71,7 @@ module IsoDoc
       ).bibdata or return nil
       hash = YAML.safe_load(bib.to_yaml, permitted_classes: [Date, Symbol],
                                          symbolize_names: true)
-      hash and fold_in_bibdata_ext(hash, stripped)
+      hash and fold_in_bibdata_xml(hash, stripped)
       hash
     rescue StandardError => e
       warn "Failed to parse bibdata for Liquid template use: #{e.message}"
@@ -106,6 +106,51 @@ module IsoDoc
              nodes.find { |n| n["language"].to_s.empty? } ||
              nodes.first
       nodes.each { |n| n.remove unless n.equal?(keep) }
+    end
+
+    def fold_in_bibdata_xml(hash, stripped)
+      fold_in_bibdata_ext(hash, stripped)
+      fold_in_bibdata_keyword(hash, stripped)
+      fold_in_bibdata_version(hash, stripped)
+    end
+
+    def fold_in_bibdata_keyword(hash, stripped)
+      keywords = stripped.xpath("/bibdata/keyword")
+      keywords.empty? and return
+      hash[:keyword] = keywords.filter_map { |k| bibdata_keyword_hash(k) }
+    end
+
+    def bibdata_keyword_hash(keyword)
+      keyword.at("./vocab | ./taxon | ./vocabid") and
+        return relaton_hash(::Relaton::Bib::Keyword.from_xml(keyword.to_xml))
+      plain_keyword_hash(keyword)
+    end
+
+    def plain_keyword_hash(keyword)
+      text = keyword.text.strip
+      text.empty? and return
+      vocab = keyword.attribute_nodes
+        .to_h { |a| [ext_hash_key(a.node_name), a.value] }
+      { vocab: [vocab.merge(content: text)] }
+    end
+
+    def relaton_hash(model)
+      YAML.safe_load(model.to_yaml, permitted_classes: [Date, Symbol],
+                                    symbolize_names: true)
+    end
+
+    def fold_in_bibdata_version(hash, stripped)
+      versions = stripped.xpath("/bibdata/version")
+      versions.empty? and return
+      hash[:version] = versions.map { |v| bibdata_version_hash(v) }
+    end
+
+    def bibdata_version_hash(version)
+      content = version.xpath("./text()").map(&:text).join.strip
+      { type: version["type"],
+        content: content.empty? ? nil : content,
+        revision_date: version.at("./revision-date")&.text,
+        draft: version.at("./draft")&.text }.compact
     end
 
     # The Liquid `bibdata` object is built by round-tripping //bibdata through

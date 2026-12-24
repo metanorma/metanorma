@@ -52,14 +52,24 @@ module IsoDoc
     #      the caller uses the regex fallback, which preserves the
     #      original string (1.x's ParseError path).
     def pubid_parse(string)
-      PUBID_PARSE_MEMO_LOCK.synchronize do
-        return PUBID_PARSE_MEMO[string] if PUBID_PARSE_MEMO.key?(string)
+      # The main Ractor shares the process-wide memo under the lock; a
+      # non-main Ractor cannot read the constant Hash nor the Mutex, so it
+      # keeps its own memo in a Thread-local slot.
+      if Ractor.current == Ractor.main
+        PUBID_PARSE_MEMO_LOCK.synchronize do
+          return PUBID_PARSE_MEMO[string] if PUBID_PARSE_MEMO.key?(string)
+        end
+        result = pubid_parse_uncached(string)
+        PUBID_PARSE_MEMO_LOCK.synchronize do
+          PUBID_PARSE_MEMO[string] = result if PUBID_PARSE_MEMO.size < PUBID_PARSE_MEMO_MAX
+        end
+        result
+      else
+        memo = Thread.current[:isodoc_pubid_parse_memo] ||= {}
+        return memo[string] if memo.key?(string)
+
+        memo[string] = pubid_parse_uncached(string)
       end
-      result = pubid_parse_uncached(string)
-      PUBID_PARSE_MEMO_LOCK.synchronize do
-        PUBID_PARSE_MEMO[string] = result if PUBID_PARSE_MEMO.size < PUBID_PARSE_MEMO_MAX
-      end
-      result
     end
 
     def pubid_parse_uncached(string)

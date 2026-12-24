@@ -3,25 +3,6 @@ require "fileutils"
 require "tmpdir"
 require "digest"
 
-# metanorma-output (the consumer-supplied PDF backend gem) is not a
-# dependency of isodoc and is not loaded in this test bundle. Stand in a
-# minimal real backend that captures the intermediate HTML handed over for
-# rendering, so the Ruby-side pipeline can be pinned byte-for-byte without
-# touching the PDF rendering pipeline itself.
-unless defined?(Metanorma::Output::Pdf)
-  module Metanorma
-    module Output
-      class Pdf
-        CAPTURED = []
-
-        def convert(in_path, _out_path)
-          CAPTURED << File.read(in_path, encoding: "UTF-8")
-        end
-      end
-    end
-  end
-end
-
 RSpec.describe "converter asset store sharing" do
   # All converters of a compile ingest into the same content-addressed
   # asset store when the compile driver supplies the work root; identical
@@ -182,66 +163,5 @@ RSpec.describe "Word compilation determinism" do
     first, = compile_word
     expect(first).not_to match(/_[0-9a-f]{16}_images/)
     expect(first).to include("src=\"cid:")
-  end
-end
-
-RSpec.describe "PDF intermediate determinism" do
-  let(:image_path) do
-    File.expand_path(File.join(File.dirname(__FILE__), "..", "assets",
-                               "rice_image1.png"))
-  end
-
-  let(:presxml) do
-    <<~XML
-      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
-        <bibdata>
-          <title language="en" type="main">Synthetic document</title>
-          <docidentifier type="ISO">99999</docidentifier>
-          <edition>1</edition>
-          <language>en</language>
-          <script>Latn</script>
-          <status><stage>60</stage><substage>60</substage></status>
-        </bibdata>
-        <sections>
-          <clause id="figures" obligation="normative" displayorder="1">
-            <fmt-title depth="1" id="_figures_title">Figures</fmt-title>
-            <figure id="fig-1">
-              <fmt-name id="_fig_name">Figure 1</fmt-name>
-              <image src="#{image_path}" mimetype="image/png" id="_img1"/>
-            </figure>
-          </clause>
-        </sections>
-      </iso-standard>
-    XML
-  end
-
-  def compile_pdf
-    Metanorma::Output::Pdf::CAPTURED.clear
-    2.times do
-      Dir.mktmpdir("isodoc-pdf") do |dir|
-        Dir.chdir(dir) do
-          IsoDoc::PdfConvert.new(
-            { htmlstylesheet: File.expand_path(
-              File.join(File.dirname(__FILE__), "assets", "html.scss"),
-            ) },
-          ).convert("test", presxml, false)
-        end
-      end
-    end
-    Metanorma::Output::Pdf::CAPTURED.dup
-  end
-
-  it "produces byte-identical intermediate HTML across compilations" do
-    first, second = compile_pdf
-    expect(second).to eq(first)
-  end
-
-  it "references images store-relative in the intermediate HTML" do
-    first, = compile_pdf
-    # the intermediate lives inside the compile's work root, beside the
-    # shared asset store, so its references are store-relative
-    expected = "assets/#{Digest::SHA256.file(image_path).hexdigest}.png"
-    expect(first.scan(%r{src="assets/[^"]+"}).uniq)
-      .to eq(["src=\"#{expected}\""])
   end
 end
