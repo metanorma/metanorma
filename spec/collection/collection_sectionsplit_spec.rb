@@ -593,7 +593,6 @@ RSpec.describe Metanorma::Collection do
 
   it "deals with footnotes and annotations in section split" do
     mock_uuid_increment
-    mock_annotation_body
     file = "#{INPATH}/footnotes.yml"
     of = File.join(FileUtils.pwd, OUTPATH)
     col = Metanorma::Collection.parse file
@@ -716,21 +715,6 @@ RSpec.describe Metanorma::Collection do
     subs = ids.each_with_index.to_h { |n, i| [n, "FN#{i + 1}"] }
     [xml.gsub(/footnote-(\d+)/) { "footnote-#{subs[Regexp.last_match[1]]}" },
      ids]
-  end
-
-  # Section split still renders HTML through the legacy isodoc engine
-  # (html_engine: :isodoc in collection/util/util.rb), whose annotation
-  # pane is empty unless the body is appended. Stub the mixin that defines
-  # #comments, which is what the legacy HTML converter includes.
-  def mock_annotation_body
-    # rubocop:disable-next RSpec/AnyInstance
-    allow_any_instance_of(IsoDoc::HtmlFunction::Html)
-      .to receive(:comments) do |_instance, docxml, out|
-        docxml.xpath("//xmlns:fmt-annotation-body").each do |c|
-          c["xmlns"] = nil
-          out.parent << c.to_xml
-        end
-      end
   end
 
   def mock_render
