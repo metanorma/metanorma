@@ -14,7 +14,8 @@ module Metanorma
     # #register_renderers. A node with no renderer is walked, so its
     # children still render.
     #
-    # Layout (one section, A4):
+    # Layout (A4; the front matter and the body are separate sections,
+    # and PageFurniture draws header, footer, page numbers and logo):
     #   document title and cover lines (bibdata)
     #   boilerplate (copyright, license, legal, feedback statements)
     #   table of contents
@@ -119,9 +120,13 @@ module Metanorma
       #   the keys of style_mapping.yml (default: that file)
       # @param base_dir [String, nil] the folder relative image paths start
       #   from (default: that of the presentation XML file)
+      # @param page_options [Hash] header, footer, logo: the keywords of
+      #   PageFurniture
       def initialize(root_class: Metanorma::Standoc::Document::Root,
-                     style_mapping_config: nil, base_dir: nil)
+                     style_mapping_config: nil, base_dir: nil,
+                     **page_options)
         @base_dir = base_dir
+        @page_options = page_options
         @root_class = root_class
         @style_mapping = StyleMapping.new(config_path: style_mapping_config)
         @context = Context.new
@@ -148,6 +153,7 @@ module Metanorma
         @context.base_dir = @base_dir || source_dir
         @toc_builder.levels = toc_levels if toc_levels
         @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
+        @page.read(@cover_xml)
         visit_root(model, doc)
         CoreProperties.new(model).apply(doc.model)
         save_document(doc.model, output_path)
@@ -161,8 +167,10 @@ module Metanorma
       def register_renderers(_registry); end
 
       # Hook for flavor subclasses: draw the flavor's logo at the head of
-      # the cover lines.
-      def render_cover_logo(_doc); end
+      # the cover; true when drawn. By default, the logo the caller gave.
+      def render_cover_logo(doc)
+        @page.draw_logo(doc, :top)
+      end
 
       private
 
@@ -192,6 +200,7 @@ module Metanorma
         @context.text_width = TEXT_WIDTH
         @context.body_width = TEXT_WIDTH
         @resolver = StyleResolver.new(@style_mapping, @context)
+        @page = PageFurniture.new(@resolver, **@page_options)
         @inline_renderer = InlineRenderer.new(@context, @resolver, doc)
         build_renderers
         build_registry
@@ -282,24 +291,35 @@ module Metanorma
 
       def visit_root(model, doc)
         render_annotations(model, doc)
-        render_title(model, doc)
-        render_cover(doc)
+        render_cover(model, doc)
         render_boilerplate(model, doc)
         render_toc(model, doc)
         visit_body(model, doc)
         render_back_matter(model, doc)
-        apply_page_layout(doc)
+        @page.finish(doc)
       end
 
       # Preface, sections, annexes and bibliography, in that order.
       def visit_body(model, doc)
-        preface = attribute_value(model, :preface)
-        @preface_renderer.render(preface, doc) if preface
+        render_preface(model, doc)
         sections = attribute_value(model, :sections)
         visit_sections(sections, doc) if sections
         attribute_collection(model, :annex).each { |a| dispatch(a, doc) }
         bibliography = attribute_value(model, :bibliography)
         visit_bibliography(bibliography, doc) if bibliography
+      end
+
+      # The preface starts a page after the contents, and the body one
+      # after the front matter.
+      def render_preface(model, doc)
+        preface = attribute_value(model, :preface)
+        if preface
+          doc.page_break
+          @preface_renderer.render(preface, doc)
+        end
+        return if @page.end_front_matter(doc)
+
+        doc.page_break unless preface
       end
 
       # Comments are collected before the body so the inline renderer
@@ -322,10 +342,14 @@ module Metanorma
         doc << para
       end
 
-      # The bibdata lines below the title, on the title's page.
-      def render_cover(doc)
-        render_cover_logo(doc)
-        doc.page_break unless @cover_renderer.render(@cover_xml, doc).empty?
+      # The logo, title and bibdata lines, on a page of their own when
+      # there is more than the title.
+      def render_cover(model, doc)
+        top = render_cover_logo(doc)
+        render_title(model, doc)
+        lines = @cover_renderer.render(@cover_xml, doc)
+        bottom = @page.draw_logo(doc, :bottom)
+        doc.page_break if top || bottom || !lines.empty?
       end
 
       # Copyright, license, legal and feedback statements, on a page of
@@ -342,7 +366,6 @@ module Metanorma
 
       def render_toc(model, doc)
         @toc_builder.render(model, doc)
-        doc.page_break
       end
 
       def render_back_matter(model, doc)
@@ -350,15 +373,6 @@ module Metanorma
         @colophon_renderer.render(colophon, doc) if colophon
         indexsect = attribute_value(model, :indexsect)
         @indexsect_renderer.render(indexsect, doc) if indexsect
-      end
-
-      def apply_page_layout(doc)
-        sec = Uniword::Wordprocessingml::SectionProperties.new
-        sec.page_size = Uniword::Wordprocessingml::PageSize.new(
-          width: PAGE_WIDTH, height: PAGE_HEIGHT,
-        )
-        sec.page_margins = Uniword::Wordprocessingml::PageMargins.new(**PAGE_MARGINS)
-        doc.model.body.section_properties = sec
       end
 
       # Walk the children of <sections> in +displayorder+ order rather

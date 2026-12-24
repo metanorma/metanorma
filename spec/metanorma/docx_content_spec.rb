@@ -115,7 +115,7 @@ RSpec.describe Metanorma::Docx do
       paragraphs = convert
 
       expect([lines(paragraphs).first(2), page_breaks(paragraphs)])
-        .to eq [["Doc title", "Contents"], 1]
+        .to eq [["Doc title", "Contents"], 0]
     end
   end
 
