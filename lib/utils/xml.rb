@@ -79,7 +79,7 @@ module Metanorma
       def noko_fragment(&block)
         builder = Moxml.fragment
         builder.build(&block)
-        builder.to_xml
+        builder.to_xml(expand_empty: false)
       end
 
       # block for processing XML document fragments as XHTML,
