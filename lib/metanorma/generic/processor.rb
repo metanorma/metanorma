@@ -47,12 +47,13 @@ module Metanorma
                     monospace: options[:monospacefont] }.compact
           Metanorma::Core::Isodoc.create(
             :generic, presxml: false, html_engine: :document,
-                  lang: options[:language] || "en",
-                  script: options[:script] || "Latn",
-                  fonts: fonts.empty? ? nil : fonts
+                      lang: options[:language] || "en",
+                      script: options[:script] || "Latn",
+                      fonts: fonts.empty? ? nil : fonts
           ).convert(inname, isodoc_node, nil, outname)
-        when :doc
-          IsoDoc::Generic::WordConvert.new(options)
+        when :doc, :docx
+          require_relative "../docx"
+          Metanorma::Docx::Converter.new(options)
             .convert(inname, isodoc_node, nil, outname)
         when :presentation
           IsoDoc::Generic::PresentationXMLConvert.new(options)

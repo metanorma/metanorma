@@ -1,6 +1,8 @@
 require "spec_helper"
 require "metanorma-core"
 require "fileutils"
+require "zip"
+require "metanorma/docx"
 
 RSpec.describe Metanorma::Standoc::Processor do
   registry = Metanorma::Registry.instance
@@ -59,21 +61,47 @@ RSpec.describe Metanorma::Standoc::Processor do
     expect(html).to include("Term2")
   end
 
-  it "generates DOC from IsoDoc XML" do
-    FileUtils.rm_f "test.doc"
-    processor.output(<<~INPUT, "test.xml", "test.doc", :doc)
-              <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <sections>
-      <terms id="H" obligation="normative" displayorder="1"><fmt-title>Terms, Definitions, Symbols and Abbreviated Terms</fmt-title>
-        <term id="J">
-        <preferred>Term2</preferred>
-      </term>
-       </terms>
-       </sections>
-       </iso-standard>
-    INPUT
-    expect(File.read("test.doc", encoding: "utf-8"))
-      .to include("Terms, Definitions, Symbols and Abbreviated Terms")
+  DOC_INPUT = <<~INPUT.freeze
+            <iso-standard xmlns="http://riboseinc.com/isoxml">
+    <sections>
+    <terms id="H" obligation="normative" displayorder="1"><fmt-title>Terms, Definitions, Symbols and Abbreviated Terms</fmt-title>
+      <term id="J">
+      <preferred>Term2</preferred>
+    </term>
+     </terms>
+     </sections>
+     </iso-standard>
+  INPUT
+
+  def docx_document_xml(path)
+    Zip::File.open(path) { |z| z.read("word/document.xml") }
+  end
+
+  # The legacy .doc (MHTML) converter is deleted (metanorma/metanorma#1545):
+  # :doc is another name for :docx, a DOCX package from the core Uniword
+  # converter, written under the .doc name.
+  %i[doc docx].each do |format|
+    it "generates #{format.upcase} as a DOCX package from IsoDoc XML" do
+      out = "test.#{format}"
+      FileUtils.rm_f out
+      processor.output(DOC_INPUT, "test.xml", out, format)
+      expect(File.binread(out, 2)).to eq "PK"
+      expect(docx_document_xml(out))
+        .to include("Terms, Definitions, Symbols and Abbreviated Terms")
+    ensure
+      FileUtils.rm_f out
+    end
+  end
+
+  it "sends :doc and :docx through the same core DOCX converter" do
+    converter = instance_double(Metanorma::Docx::Converter, convert: nil)
+    allow(Metanorma::Docx::Converter).to receive(:new).and_return(converter)
+    processor.output(DOC_INPUT, "test.xml", "test.doc", :doc)
+    processor.output(DOC_INPUT, "test.xml", "test.docx", :docx)
+    expect(converter).to have_received(:convert)
+      .with("test.xml", DOC_INPUT, nil, "test.doc")
+    expect(converter).to have_received(:convert)
+      .with("test.xml", DOC_INPUT, nil, "test.docx")
   end
 
   it "generates XML from IsoDoc XML" do
@@ -112,7 +140,10 @@ RSpec.describe Metanorma::Standoc::Processor do
   # emitted HTML carries none of them). The engine's own suites cover
   # its font and asset pipeline.
 
-  it "uses specified fonts and assets in Word" do
+  # The Asciidoctor outputs step writes test.doc through the core DOCX
+  # converter. The legacy MHTML options (Word stylesheets, cover and intro
+  # pages, header) belonged to the deleted converter.
+  it "writes Word output from Asciidoctor as a DOCX package" do
     FileUtils.rm_f "test.doc"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
@@ -120,16 +151,6 @@ RSpec.describe Metanorma::Standoc::Processor do
       :docfile: test.adoc
       :novalid:
       :no-pdf:
-      :script: Hans
-      :body-font: Zapf Chancery
-      :header-font: Comic Sans
-      :monospace-font: Andale Mono
-      :wordstylesheet: spec/assets/word.scss
-      :wordstylesheet-override: spec/assets/word-override.css
-      :wordcoverpage: spec/assets/wordcover.html
-      :wordintropage: spec/assets/wordintro.html
-      :header: spec/assets/header.html
-      :doctoclevels: 3
 
       == Level 1
 
@@ -137,22 +158,12 @@ RSpec.describe Metanorma::Standoc::Processor do
 
       ==== Level 3
     INPUT
-    html = File.read("test.doc", encoding: "utf-8")
-    expect(html).to match(%r[pre[^{]+\{[^{]+font-family: "?Andale Mono"?;]m)
-    expect(html).to match(%r[p[^{]+\{[^{]+font-family: "?Zapf Chancery"?;]m)
-    expect(html).to match(%r[h1[^{]+\{[^{]+font-family: "?Comic Sans"?;]m)
-    expect(html).to include("an empty word cover page")
-    expect(html).to include("an empty word intro page")
-    expect(html).to include("word-override")
-    expect(html).to include('\o "1-3"')
-    expect(html).to include(%[Content-ID: <header.html>
-Content-Disposition: inline; filename="header.html"
-Content-Transfer-Encoding: base64
-Content-Type: text/html; charset="utf-8"
-
-Ci8qIGFuIGVtcHR5IGhlYWRlciAqLwoKU1RBUlQgRE9DIElEOiA6IEVORCBET0MgSUQKCkZJTEVO
-QU1FOiB0ZXN0Cgo=
-])
+    expect(File.binread("test.doc", 2)).to eq "PK"
+    body = docx_document_xml("test.doc")
+    expect(body).to include("Level 1")
+    expect(body).to include("Level 3")
+  ensure
+    FileUtils.rm_f "test.doc"
   end
 
   # A document with every attribute that the html/doc/pdf attribute-extraction

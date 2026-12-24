@@ -180,92 +180,11 @@ RSpec.describe IsoDoc do
       </iso-standard>
     PRESXML
 
-    word = <<~OUTPUT
-      <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US">
-         <div class="WordSection2">
-            <p class="MsoNormal">
-               <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-            </p>
-            <p class="h1">
-               <a name="F1" id="F1"/>
-               A0
-            </p>
-            <div class="Section3">
-               <a name="B" id="B"/>
-               <h1 class="IntroTitle">Introduction</h1>
-               <p class="h1">
-                  <a name="F2" id="F2"/>
-                  A
-               </p>
-               <div>
-                  <a name="B1" id="B1"/>
-                  <h2>Introduction Subsection</h2>
-                  <p class="h2">
-                     <a name="F3" id="F3"/>
-                     B
-                  </p>
-                  <div>
-                     <a name="B2" id="B2"/>
-                     <h3>Introduction Sub-subsection</h3>
-                     <p class="h1">
-                        <a name="F4" id="F4"/>
-                        C
-                     </p>
-                  </div>
-               </div>
-            </div>
-            <p class="MsoNormal">\u00a0</p>
-         </div>
-         <p class="MsoNormal">
-            <br clear="all" class="section"/>
-         </p>
-         <div class="WordSection3">
-            <div>
-               <a name="C" id="C"/>
-               <h1>1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">\u00a0 </span>Introduction</h1>
-               <p class="h1">
-                  <a name="_" id="_"/>
-                  A
-               </p>
-               <div>
-                  <a name="C1" id="C1"/>
-                  <h2>1.1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">\u00a0 </span>Introduction Subsection</h2>
-                  <p class="h2">
-                     <a name="_" id="_"/>
-                     B
-                  </p>
-                  <div>
-                     <a name="C2" id="C2"/>
-                     <h3>1.1.1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">\u00a0 </span>Introduction Sub-subsection</h3>
-                     <p class="h1">
-                        <a name="_" id="_"/>
-                        C
-                     </p>
-                  </div>
-               </div>
-            </div>
-            <p class="h1">
-               <a name="_" id="_"/>
-               D
-            </p>
-            <div>
-               <a name="C4" id="C4"/>
-               <h1>2<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">\u00a0 </span>Clause 2</h1>
-            </div>
-         </div>
-         <div style="mso-element:footnote-list"/>
-      </body>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
-    expect(strip_guid(File.read("test.doc")
-    .sub(/^.*<body/m, "<body")
-    .sub(%r{</body>.*$}m, "")))
-      .to be_xml_equivalent_to word
   end
 
   it "leaves alone floating titles if preface sections already sorted" do

@@ -1,5 +1,6 @@
 require "spec_helper"
 require "fileutils"
+require "zip"
 require_relative "support/helpers"
 
 RSpec.describe Metanorma::Generic::Processor do
@@ -11,7 +12,7 @@ RSpec.describe Metanorma::Generic::Processor do
   end
 
   it "registers against metanorma" do
-    expect(processor).not_to be nil
+    expect(processor).not_to be_nil
   end
 
   context "configure processor" do
@@ -64,11 +65,11 @@ RSpec.describe Metanorma::Generic::Processor do
   end
 
   it "generates IsoDoc XML from a blank document" do
-    input = <<~"INPUT"
+    input = <<~INPUT
       #{GenericSpecHelpers::ASCIIDOC_BLANK_HDR}
     INPUT
 
-    output = <<~"OUTPUT"
+    output = <<~OUTPUT
           #{GenericSpecHelpers::BLANK_HDR}
           <sections> </sections>
       </metanorma>
@@ -79,4 +80,21 @@ RSpec.describe Metanorma::Generic::Processor do
       .to be_xml_equivalent_to strip_guid(output)
   end
 
+  # IsoDoc::Generic::WordConvert is deleted (metanorma/metanorma#1545):
+  # :doc is another name for :docx, a DOCX package from the core converter.
+  it "writes :doc as a DOCX package through the core DOCX converter" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+    out = "test_generic.doc"
+    FileUtils.rm_f out
+    processor.output(<<~INPUT, "test_generic.xml", out, :doc)
+      <generic-standard xmlns="https://www.metanorma.org/ns/generic">
+      <sections><clause id="A" displayorder="1"><fmt-title>Scope</fmt-title>
+      <p id="B">Generic body text.</p></clause></sections>
+      </generic-standard>
+    INPUT
+    expect(File.binread(out, 2)).to eq "PK"
+    body = Zip::File.open(out) { |z| z.read("word/document.xml") }
+    expect(body).to include("Generic body text.")
+  ensure
+    FileUtils.rm_f out
+  end
 end

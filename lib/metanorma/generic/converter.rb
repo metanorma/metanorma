@@ -81,8 +81,8 @@ module Metanorma
       def html_converter(node)
         Metanorma::Core::Isodoc.create(
           :generic, presxml: false, html_engine: :document,
-                lang: node&.attr("language") || "en",
-                script: (node && html_extract_attributes(node)[:script]) ||
+                    lang: node&.attr("language") || "en",
+                    script: (node && html_extract_attributes(node)[:script]) ||
                   "Latn"
         )
       end
@@ -99,7 +99,8 @@ module Metanorma
       alias_method :title_validate, :blank_method
 
       def doc_converter(node)
-        IsoDoc::Generic::WordConvert.new(doc_extract_attributes(node))
+        require_relative "../docx"
+        Metanorma::Docx::Converter.new(doc_extract_attributes(node))
       end
 
       def configuration

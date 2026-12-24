@@ -38,8 +38,9 @@ module Metanorma
                       script: options[:script] || "Latn",
                       fonts: fonts.empty? ? nil : fonts
           ).convert(inname, isodoc_node, nil, outname)
-        when :doc
-          IsoDoc::WordConvert.new(options)
+        when :doc, :docx
+          require_relative "../docx"
+          Metanorma::Docx::Converter.new(options)
             .convert(inname, isodoc_node, nil, outname)
         when :pdf
           IsoDoc::Standoc::PdfConvert.new(options)

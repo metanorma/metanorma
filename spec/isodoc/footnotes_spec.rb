@@ -220,90 +220,12 @@ RSpec.describe IsoDoc do
           </fmt-footnote-container>
         </iso-standard>
     INPUT
-    doc = <<~OUTPUT
-       <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US">
-         <div class="WordSection1">
-           <p> </p>
-         </div>
-         <p class="section-break">
-           <br clear="all" class="section"/>
-         </p>
-         <div class="WordSection2">
-           <div class="authority">
-             <div class="boilerplate-copyright">
-               <div id="_2">
-                 <h1>
-                   <span style="mso-bookmark:_Ref" class="MsoFootnoteReference">
-                     <a class="FootnoteRef" epub:type="footnote" href="#ftn_17">1</a>
-                   </span>
-                 </h1>
-               </div>
-             </div>
-           </div>
-           <p class="page-break">
-             <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-           </p>
-           <div id="_11" class="TOC">
-             <p class="zzContents">Table of contents</p>
-           </div>
-           <p class="page-break">
-             <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-           </p>
-           <div id="F">
-             <h1 class="ForewordTitle">Foreword</h1>
-             <p>A.<span style="mso-bookmark:_Ref" class="MsoFootnoteReference"><a class="FootnoteRef" epub:type="footnote" href="#ftn_18">2</a></span></p>
-             <p>B.<span class="MsoFootnoteReference"><span style="mso-element:field-begin"></span> NOTEREF _Ref \\f \\h<span style="mso-element:field-separator"></span>2<span style="mso-element:field-end"></span></span></p>
-             <p>C.<span style="mso-bookmark:_Ref" class="MsoFootnoteReference"><a class="FootnoteRef" epub:type="footnote" href="#ftn_19">3</a></span></p>
-           </div>
-           <p> </p>
-         </div>
-         <p class="section-break">
-           <br clear="all" class="section"/>
-         </p>
-         <div class="WordSection3">
-           <p>B.<span class="MsoFootnoteReference"><span style="mso-element:field-begin"></span> NOTEREF _Ref \\f \\h<span style="mso-element:field-separator"></span>2<span style="mso-element:field-end"></span></span><span class="MsoFootnoteReference"><span style="mso-element:field-begin"></span> NOTEREF _Ref \\f \\h<span style="mso-element:field-separator"></span>3<span style="mso-element:field-end"></span></span></p>
-           <div>
-             <h1>1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">  </span>Normative References</h1>
-             <p>The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
-             <p id="ISO712" class="NormRef">ISO 712, <i>Cereals and cereal products<span style="mso-bookmark:_Ref" class="MsoFootnoteReference"><a class="FootnoteRef" epub:type="footnote" href="#ftn_20">4</a></span></i>. International Organization for Standardization.</p>
-           </div>
-           <div id="A">
-             <h1>2<span class="fmt-clause-delim">.</span></h1>
-             <span style="mso-bookmark:_Ref" class="MsoFootnoteReference">
-               <a class="FootnoteRef" epub:type="footnote" href="#ftn_21">5</a>
-             </span>
-           </div>
-           <aside id="ftn_17">
-             <p>D</p>
-           </aside>
-           <aside id="ftn_18">
-             <p id="_">Formerly denoted as 15 % (m/m).</p>
-           </aside>
-           <aside id="ftn_19">
-             <p id="_">Hello! denoted as 15 % (m/m).</p>
-           </aside>
-           <aside id="ftn_20">
-             <p id="_">ISO is a standards organisation.</p>
-           </aside>
-           <aside id="ftn_21">
-             <p id="_">Third footnote.</p>
-           </aside>
-         </div>
-       </body>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true))
-      .at("//body").to_xhtml))
-      .to be_html4_equivalent_to strip_guid(doc)
-    FileUtils.rm_f("test.doc")
-    IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
-    expect(File.exist?("test.doc")).to be true
   end
 
   it "processes IsoXML annotations" do
@@ -473,10 +395,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    FileUtils.rm_f "test.doc"
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css",
-                              htmlstylesheet: "spec/isodoc/assets/html.scss" })
-      .convert("test", pres_output, false)
   end
 
   it "processes IsoXML annotations spanning list" do
@@ -583,10 +501,6 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    FileUtils.rm_f "test.doc"
-    IsoDoc::WordConvert.new({ wordstylesheet: "spec/isodoc/assets/word.css",
-                              htmlstylesheet: "spec/isodoc/assets/html.scss" })
-      .convert("test", pres_output, false)
   end
 
   it "outputs IsoXML annotations if draft or if instructed" do

@@ -89,104 +89,11 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     INPUT
-    word = <<~OUTPUT
-      <div id="fwd">
-         <h1 class="ForewordTitle">Foreword</h1>
-         <div class="ul_wrap">
-            <p class="ListTitle">Caption</p>
-            <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-               <li id="_">
-                  <p id="_">Level 1</p>
-               </li>
-               <li id="_">
-                  <p id="_">deletion of 4.3.</p>
-                  <div class="ul_wrap">
-                     <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                        <li id="_">
-                           <p id="_">Level 2</p>
-                           <div class="ul_wrap">
-                              <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                                 <li id="_">
-                                    <p id="_">Level 3</p>
-                                    <div class="ul_wrap">
-                                       <ul id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                                          <li id="_">
-                                             <p id="_">Level 4</p>
-                                          </li>
-                                       </ul>
-                                    </div>
-                                 </li>
-                              </ul>
-                           </div>
-                        </li>
-                     </ul>
-                  </div>
-               </li>
-            </ul>
-         </div>
-      </div>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    xml = Nokogiri::HTML5(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true))
-    xml = xml.at("//div[@id = 'fwd']")
-    expect(strip_guid(xml.to_xhtml))
-      .to be_html4_equivalent_to word
-  end
-
-  it "processes unordered checklists" do
-    input = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-          <preface><clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Table of contents</fmt-title> </clause>
-          <foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-          <ul id="_61961034-0fb1-436b-b281-828857a59ddb">
-        <li  checkedcheckbox="true" uncheckedcheckbox="false">
-          <p id="_cb370dd3-8463-4ec7-aa1a-96f644e2e9a2">updated normative references;</p>
-        </li>
-        <li checkedcheckbox="false" uncheckedcheckbox="true">
-          <p id="_60eb765c-1f6c-418a-8016-29efa06bf4f9">deletion of 4.3.</p>
-        </li>
-      </ul>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    word = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-                    <p class="page-break">
-                      <br clear='all' style='mso-special-character:line-break;page-break-before:always'/>
-                    </p>
-                    <div id="_">
-                      <h1 class='ForewordTitle'>Foreword</h1>
-                      <div class="ul_wrap">
-                      <ul id='_'>
-                        <li>
-                          <span class='zzMoveToFollowing'>&#9745; </span>
-                          <p id='_'>updated normative references;</p>
-                        </li>
-                        <li>
-                        <span class='zzMoveToFollowing'>&#9744; </span>
-                          <p id='_'>deletion of 4.3.</p>
-                        </li>
-                      </ul>
-                    </div>
-                    </div>
-                    <p>\u00a0</p>
-                  </div>
-                  <p class="section-break">
-                    <br clear='all' class='section'/>
-                  </p>
-                  <div class='WordSection3'>
-                  </div>
-                </body>
-              </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", input, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "processes ordered lists" do
@@ -300,70 +207,11 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
 
-    word = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-              <p class="page-break">
-                <br clear='all' style='mso-special-character:line-break;page-break-before:always'/>
-              </p>
-               <div id="_">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div class="ol_wrap">
-                      <p class="ListTitle">Caption</p>
-                      <ol type="a" id="_" style="page-break-after: avoid;page-break-inside: avoid;">
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                         </li>
-                      </ol>
-                   </div>
-                   <div class="ol_wrap">
-                      <ol type="a" id="A">
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                         </li>
-                         <li id="_">
-                            <p id="_">Level 1</p>
-                            <div class="ol_wrap">
-                               <ol type="1">
-                                  <li id="_">
-                                     <p id="_">Level 2</p>
-                                     <div class="ol_wrap">
-                                        <ol type="i" start="3">
-                                           <li id="_">
-                                              <p id="_">Level 3</p>
-                                              <div class="ol_wrap">
-                                                 <ol type="A">
-                                                    <li id="_">
-                                                       <p id="_">Level 4</p>
-                                                    </li>
-                                                 </ol>
-                                              </div>
-                                           </li>
-                                        </ol>
-                                     </div>
-                                  </li>
-                               </ol>
-                            </div>
-                         </li>
-                      </ol>
-                   </div>
-                </div>
-                <p>\u00a0</p>
-             </div>
-             <p class="section-break">
-                <br clear="all" class="section"/>
-             </p>
-             <div class="WordSection3"/>
-          </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "degrades gracefully on ol types outside the named-template set" do
@@ -547,168 +395,11 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    word = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-               <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
-               <div id="_">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div align="left">
-                      <p class="ListTitle">Caption</p>
-                      <table id="_" class="dl">
-                         <tr>
-                            <td valign="top" align="left">
-                               <p align="left" style="margin-left:0pt;text-align:left;">
-           W
-         </p>
-                            </td>
-                            <td valign="top">
-                               <p id="_">mass fraction of gelatinized kernels, expressed in per cent</p>
-                            </td>
-                         </tr>
-                         <tr>
-                            <td valign="top" align="left">
-                               <p align="left" style="margin-left:0pt;text-align:left;">
-                                  <span class="stem">(#(w)#)</span>
-                               </p>
-                            </td>
-                            <td valign="top">
-                               <p>??</p>
-                            </td>
-                         </tr>
-                         <tr>
-                            <td colspan="2">
-                               <div class="Note">
-                                  <p class="Note">
-                                     <span class="note_label">
-                                        NOTE
-                                        <span style="mso-tab-count:1">\u00a0 </span>
-                                     </span>
-                                     This is a note
-                                  </p>
-                               </div>
-                            </td>
-                         </tr>
-                      </table>
-                   </div>
-                </div>
-                <p>\u00a0</p>
-             </div>
-             <p class="section-break">
-                <br clear="all" class="section"/>
-             </p>
-             <div class="WordSection3"/>
-          </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to word
-  end
-
-  it "processes nested definition lists (Word)" do
-    input = <<~INPUT
-           <iso-standard xmlns="http://riboseinc.com/isoxml">
-           <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
-       <dl id="_732d3f57-4f88-40bf-9ae9-633891edc394">
-       <dt>A Deflist</dt>
-       <dd>
-         <dl id="_732d3f57-4f88-40bf-9ae9-633891edc395">
-         <dt>W</dt>
-         <dd><p id="_05d81174-3a41-44af-94d8-c78b8d2e175d">mass fraction of gelatinized kernels</p></dd>
-         </dl>
-       </dd>
-       </dl>
-       <table id="_732d3f57-4f88-40bf-9ae9-633891edc396">
-       <tbody>
-       <tr>
-       <td>
-         <dl id="_732d3f57-4f88-40bf-9ae9-633891edc397">
-         <dt>X</dt>
-         <dd><p id="_05d81174-3a41-44af-94d8-c78b8d2e175e">expressed in per cent</p></dd>
-         </dl>
-       </td>
-      </tr>
-       </tbody>
-       </table>
-       </foreword></preface>
-       </iso-standard>
-    INPUT
-    output = <<~OUTPUT
-      <html
-        xmlns:epub="http://www.idpf.org/2007/ops"
-        xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"
-        xmlns:w="urn:schemas-microsoft-com:office:word"
-        xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
-        lang="en">
-       <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/> <style> </style> </head>
-          <body lang="EN-US" link="blue" vlink="#954F72">
-             <div class="WordSection1">
-                <p>\u00a0</p>
-             </div>
-             <p class="section-break">
-                <br clear="all" class="section"/>
-             </p>
-             <div class="WordSection2">
-                <p class="page-break">
-                   <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-                </p>
-                <div>
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div align="left">
-                      <table id="_" class="dl">
-                         <tr>
-                            <td valign="top" align="left">
-                               <p align="left" style="margin-left:0pt;text-align:left;">A Deflist</p>
-                            </td>
-                            <td valign="top">
-                               <div class="figdl">
-                                  <a id="_"/>
-                                  <p style="text-indent: -2.0cm; margin-left: 2.0cm; tab-stops: 2.0cm;">
-                                     W
-                                     <span style="mso-tab-count:1">\u00a0 </span>
-                                     mass fraction of gelatinized kernels
-                                  </p>
-                               </div>
-                            </td>
-                         </tr>
-                      </table>
-                   </div>
-                   <div align="center" class="table_container">
-                      <table id="_" class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;">
-                         <tbody>
-                            <tr>
-                               <td style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:auto;">
-                                  <div class="figdl">
-                                     <a id="_"/>
-                                     <p style="text-indent: -2.0cm; margin-left: 2.0cm; tab-stops: 2.0cm;">
-                                        X
-                                        <span style="mso-tab-count:1">\u00a0 </span>
-                                        expressed in per cent
-                                     </p>
-                                  </div>
-                               </td>
-                            </tr>
-                         </tbody>
-                      </table>
-                   </div>
-                </div>
-                <p>\u00a0</p>
-             </div>
-             <p class="section-break">
-                <br clear="all" class="section"/>
-             </p>
-             <div class="WordSection3"/>
-          </body>
-       </html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", input, true)))
-      .to be_xml_equivalent_to output
   end
 
   it "converts simple lists to tables" do
@@ -1369,66 +1060,6 @@ RSpec.describe IsoDoc do
       .xpath("//*[local-name()='li']/*[local-name()='fmt-name']/*[local-name()='semx']")
       .map(&:text)
     expect(labels).to eq(%w[first second first])
-  end
-
-  it "escapes definition list terms containing ampersands and less-than signs (Word)" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
-      <dl id="_732d3f57-4f88-40bf-9ae9-633891edc395">
-      <dt>&amp;</dt>
-      <dd><p id="_1">bitwise AND</p></dd>
-      <dt>&amp;&amp;</dt>
-      <dd><p id="_2">logical AND</p></dd>
-      <dt>&lt;</dt>
-      <dd><p id="_3">less than</p></dd>
-      <dt>&lt;&lt;</dt>
-      <dd><p id="_4">left shift</p></dd>
-      </dl>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    expected_table = <<~TABLE
-      <table id="_" class="dl">
-        <tbody>
-         <tr>
-            <td valign="top" align="left">
-               <p align="left" style="margin-left:0pt;text-align:left;">&amp;</p>
-            </td>
-            <td valign="top">
-               <p id="_1">bitwise AND</p>
-            </td>
-         </tr>
-         <tr>
-            <td valign="top" align="left">
-               <p align="left" style="margin-left:0pt;text-align:left;">&amp;&amp;</p>
-            </td>
-            <td valign="top">
-               <p id="_2">logical AND</p>
-            </td>
-         </tr>
-         <tr>
-            <td valign="top" align="left">
-               <p align="left" style="margin-left:0pt;text-align:left;">&lt;</p>
-            </td>
-            <td valign="top">
-               <p id="_3">less than</p>
-            </td>
-         </tr>
-         <tr>
-            <td valign="top" align="left">
-               <p align="left" style="margin-left:0pt;text-align:left;">&lt;&lt;</p>
-            </td>
-            <td valign="top">
-               <p id="_4">left shift</p>
-            </td>
-         </tr>
-        </tbody>
-      </table>
-    TABLE
-    out = IsoDoc::WordConvert.new({}).convert("test", input, true)
-    table = Nokogiri::HTML5(out).at("table[@class = 'dl']").to_xml
-    expect(strip_guid(table)).to be_xml_equivalent_to expected_table
   end
 
   context "with boxed ordered lists" do

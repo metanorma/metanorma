@@ -17,7 +17,6 @@ require_relative "isodoc/metadata"
 # The HTML block overrides, kept for the collection's MetadataConverter.
 require_relative "isodoc/html_function/html"
 require_relative "isodoc/html_function/postprocess"
-require_relative "isodoc/word_convert"
 require_relative "isodoc/xslfo_convert"
 require_relative "isodoc/presentation_xml_convert"
 require_relative "isodoc/xref"

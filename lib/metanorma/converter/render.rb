@@ -198,8 +198,11 @@ module Metanorma
         end
       end
 
+      # Word output is a DOCX package from the core Uniword converter
+      # (metanorma/metanorma#1545); the .doc name is kept.
       def doc_converter(node)
-        IsoDoc::WordConvert.new(doc_extract_attributes(node))
+        require_relative "../docx"
+        Metanorma::Docx::Converter.new(doc_extract_attributes(node))
       end
 
       def presentation_xml_converter(node)

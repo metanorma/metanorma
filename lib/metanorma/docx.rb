@@ -52,5 +52,37 @@ module Metanorma
       Adapter.new(root_class: root_class, **)
         .convert(xml_input, output_path)
     end
+
+    # The Word output converter of standoc, generic and every flavor
+    # without a DOCX adapter of its own, for both the +doc+ and the +docx+
+    # format: the file it writes is always a DOCX package, whatever the
+    # output extension (the adapter saves with +format: :docx+).
+    #
+    # It answers the +convert+ call the processors and the Asciidoctor
+    # +outputs+ step make on their output converters.
+    class Converter
+      attr_reader :options
+
+      def initialize(options = {})
+        @options = options
+      end
+
+      # @param input_filename [String] presentation XML file path
+      # @param file [String, #to_s, nil] presentation XML; read from
+      #   +input_filename+ when nil
+      # @param _debug [Boolean] unused; kept for the converter signature
+      # @param output_filename [String, nil] destination; defaults to
+      #   +input_filename+ with a .docx extension
+      # rubocop:disable Style/OptionalBooleanParameter -- positional, the
+      # IsoDoc::Convert#convert signature callers already use
+      def convert(input_filename, file = nil, _debug = false,
+                  output_filename = nil)
+        output_filename ||=
+          "#{input_filename.sub(/(\.presentation)?\.xml\z/, '')}.docx"
+        Docx.convert(file || input_filename, output_filename)
+        output_filename
+      end
+      # rubocop:enable Style/OptionalBooleanParameter
+    end
   end
 end
