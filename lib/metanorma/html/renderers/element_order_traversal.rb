@@ -46,6 +46,25 @@ module Metanorma
           end
         end
 
+        # The node's child objects in document order; none when the parse
+        # recorded no order.
+        def children(node)
+          return [] unless node.is_a?(Lutaml::Model::Serializable)
+
+          mapping = node.class.mappings_for(:xml, node.lutaml_register)
+          return [] unless mapping
+
+          attrs = element_to_attr_map(mapping)
+          seen = Hash.new(0)
+          Array(node.element_order).filter_map do |el|
+            attr = el.element? && attrs[el.name] or next
+            value = node.public_send(attr)
+            next value unless value.is_a?(Array)
+
+            value[(seen[attr] += 1) - 1]
+          end
+        end
+
         # Presentation-layer wrappers (fmt-title, fmt-name,
         # fmt-xref-label and the fmt-* spans isodoc generates) are
         # written on one line. A pretty-printed serialization pads them

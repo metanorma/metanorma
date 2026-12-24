@@ -31,6 +31,7 @@ module Metanorma
         # Every block the note model reads; a block missing here is parsed
         # and then silently dropped from the page.
         NOTE_CHILDREN = {
+          content: :render_paragraph,
           paragraphs: :render_paragraph,
           semx: :render_note_semx_content,
           ul: :render_unordered_list,
@@ -59,7 +60,17 @@ module Metanorma
         }.freeze
 
         def render_admonition_children(model)
-          render_block_children(model, children: ADMONITION_CHILDREN)
+          render_admonition_text(model) +
+            render_block_children(model, children: ADMONITION_CHILDREN)
+        end
+
+        # Text written straight into the admonition, with no paragraph
+        # around it (the IEEE introduction's disclaimer).
+        def render_admonition_text(model)
+          return "" if Array(safe_attr(model, :text)).join.strip.empty?
+
+          render_label_paragraph(coordinator.render_mixed_inline(model),
+                                 label: nil, label_class: nil)
         end
 
         # Presentation notes whose body arrives wrapped in a semx slice.
@@ -371,10 +382,13 @@ module Metanorma
           labeled = ul.listitem&.any? { |li| list_label(li) } || false
           attrs = element_attrs(id: safe_attr(ul, :id),
                                 class: labeled ? "mn-labeled-list" : nil)
-          items = ul.listitem&.filter_map do |li|
-            render_list_item_content(li, labeled: labeled)
-          end || []
-          render_list_with_attached_notes(ul, items, "ul", attrs)
+          notes = notes_after_items(ul)
+          items = Array(ul.listitem).filter_map do |li|
+            render_list_item_content(li, labeled: labeled,
+                                         notes: notes.fetch(li.object_id, []))
+          end
+          render_list_with_attached_notes(ul, items, "ul", attrs,
+                                          notes.values.flatten)
         end
 
         def render_table_cell(cell, force_tag = nil)
@@ -420,23 +434,43 @@ module Metanorma
           attrs = element_attrs(id: safe_attr(ol, :id),
                                 class: labeled ? "mn-labeled-list" : nil,
                                 start: safe_attr(ol, :start), type: safe_attr(ol, :type_attr))
-          items = ol.listitem&.filter_map do |li|
-            render_list_item_content(li, labeled: labeled)
-          end || []
-          render_list_with_attached_notes(ol, items, "ol", attrs)
+          notes = notes_after_items(ol)
+          items = Array(ol.listitem).filter_map do |li|
+            render_list_item_content(li, labeled: labeled,
+                                         notes: notes.fetch(li.object_id, []))
+          end
+          render_list_with_attached_notes(ol, items, "ol", attrs,
+                                          notes.values.flatten)
         end
 
-        # Lists can carry attached notes (e.g. <note> siblings of the
-        # <li> children); render them after the list items so they are
-        # not dropped.
-        def render_list_with_attached_notes(list, items, list_tag, attrs)
+        # The notes written between two items, by the id of the item object
+        # they follow: they stay with it, inside its <li>.
+        def notes_after_items(list)
+          items, pending = {}, []
+          previous = nil
+          ElementOrderTraversal.children(list).each do |child|
+            if Array(list.listitem).any? { |li| li.equal?(child) }
+              items[previous.object_id] = pending if previous && pending.any?
+              previous = child
+              pending = []
+            elsif Array(safe_attr(list, :note)).any? { |n| n.equal?(child) }
+              pending << child if previous
+            end
+          end
+          items
+        end
+
+        # Notes after the last item belong to the list: they are rendered
+        # after it. `placed` are the ones already set inside an item.
+        def render_list_with_attached_notes(list, items, list_tag, attrs, placed)
           items_html = render_liquid("_list.html.liquid", {
                                        "list_tag" => list_tag,
                                        "attrs" => attrs,
                                        "items" => items,
                                      })
-          notes = safe_attr(list, :note)
-          note_parts = Array(notes).filter_map { |note| coordinator.render(note) || "" }
+          notes = Array(safe_attr(list, :note))
+            .reject { |note| placed.any? { |done| done.equal?(note) } }
+          note_parts = notes.filter_map { |note| coordinator.render(note) || "" }
           items_html = list_title_html(list) + items_html
           return items_html if note_parts.empty?
 
@@ -464,7 +498,7 @@ module Metanorma
                         })
         end
 
-        def render_list_item_content(li, labeled: false)
+        def render_list_item_content(li, labeled: false, notes: [])
           li_id = safe_attr(li, :id)
           attrs = li_id ? %( id="#{escape_html(li_id)}") : ""
           label = labeled ? list_label(li) : nil
@@ -478,7 +512,7 @@ module Metanorma
                   end
           render_liquid("_list_item.html.liquid", "attrs" => attrs,
                                                   "label" => label && escape_html(label),
-                                                  "content" => inner)
+                                                  "content" => inner.to_s + notes.map { |n| coordinator.render(n) }.join)
         end
 
         # Label glyph for a list item, taken from the presentation XML
@@ -1045,20 +1079,21 @@ module Metanorma
           parts = []
           label_applied = first_paragraph_label.nil?
 
-          children.each do |attr, render_method|
-            values = safe_attr(model, attr)
-            next if values.nil?
-
-            Array(values).each do |v|
-              if !label_applied && render_method == :render_paragraph
-                parts << (render_paragraph(v,
-                                           label: first_paragraph_label,
-                                           label_class: first_paragraph_label_class) || "")
-                label_applied = true
-              else
-                parts << (public_send(render_method, v) || "")
+          children_in_order(model, children.keys).each do |attr, v|
+            render_method = children[attr]
+            if !label_applied && render_method == :render_paragraph
+              parts << (render_paragraph(v,
+                                         label: first_paragraph_label,
+                                         label_class: first_paragraph_label_class) || "")
+            else
+              unless label_applied
+                parts << render_label_paragraph("",
+                                                label: first_paragraph_label,
+                                                label_class: first_paragraph_label_class)
               end
+              parts << (public_send(render_method, v) || "")
             end
+            label_applied = true
           end
 
           unless label_applied
@@ -1070,8 +1105,23 @@ module Metanorma
           parts.join
         end
 
-        def render_note_children(model)
-          render_block_children(model, children: NOTE_CHILDREN)
+        # [[attribute, child]] for the given attributes, in the order the
+        # document has them. A model built in code has no recorded order:
+        # its children come in the order of `attrs`.
+        def children_in_order(model, attrs)
+          declared = attrs.flat_map do |attr|
+            Array(safe_attr(model, attr)).map { |child| [attr, child] }
+          end
+          written = ElementOrderTraversal.children(model)
+          position = written.each_with_index
+            .to_h { |child, index| [child.object_id, index] }
+          return declared unless declared.all? { |_, c| position.key?(c.object_id) }
+
+          declared.sort_by { |_, child| position[child.object_id] }
+        end
+
+        def render_note_children(model, **)
+          render_block_children(model, children: NOTE_CHILDREN, **)
         end
 
         def render_simple_children(model)

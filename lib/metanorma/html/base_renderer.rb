@@ -1185,7 +1185,7 @@ children:, **)
         @block_renderer.render_block_children(model, children: children, **)
       end
 
-      def render_note_children(model) = @block_renderer.render_note_children(model)
+      def render_note_children(model, **) = @block_renderer.render_note_children(model, **)
       def render_simple_children(model) = @block_renderer.render_simple_children(model)
       def render_admonition_children(model) = @block_renderer.render_admonition_children(model)
 

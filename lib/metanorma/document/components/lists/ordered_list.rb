@@ -30,6 +30,7 @@ module Metanorma
 
           xml do
             element "ol"
+            ordered
             map_attribute "id", to: :id
             map_attribute "type", to: :type
             map_attribute "semx-id", to: :semx_id
