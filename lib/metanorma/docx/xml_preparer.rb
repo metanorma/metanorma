@@ -10,7 +10,8 @@ module Metanorma
     #
     # - PreParsePruner drops nodes the renderers would print twice;
     # - each semantic <stem> / <fmt-stem> twin pair collapses to one copy;
-    # - a semantic <xref> / <eref> with a formatted twin loses its text;
+    # - a semantic <xref> / <eref> / <origin> with a formatted twin loses
+    #   its text;
     # - rich <tt> content moves into a <semx>, which models it;
     # - a number-only stem outside a formula becomes plain text, so a
     #   numeric table cell renders as a number, not a MathML tree.
@@ -26,7 +27,8 @@ module Metanorma
         "[not(ancestor::*[local-name()='formula'])]"
 
       REFERENCE_TWINS =
-        "//*[local-name()='semx'][@element='xref' or @element='eref']"
+        "//*[local-name()='semx']" \
+        "[@element='xref' or @element='eref' or @element='origin']"
 
       TOC_LEVELS =
         "/*/*[local-name()='metanorma-extension']" \
@@ -125,7 +127,7 @@ module Metanorma
         end
       end
 
-      # The <xref> / <eref> the semx points back to: a child of the
+      # The <xref> / <eref> / <origin> the semx points back to: a child of the
       # semx's parent, or of an ancestor when the twin is wrapped (a
       # superscript citation).
       def semantic_reference(semx)

@@ -157,6 +157,22 @@ RSpec.describe Metanorma::Docx do
     end
   end
 
+  describe "term source with its own text" do
+    def term
+      <<~XML
+        <terms id="t9"><term id="term1"><fmt-preferred><p>word</p></fmt-preferred>
+          <fmt-termsource status="identical">[SOURCE: <semx element="source" source="s1"><origin bibitemid="R1" type="inline" citeas="ISO 1" id="o1">ISO 1 title</origin><semx element="origin" source="o1"><fmt-xref type="inline" target="R1">ISO 1 title</fmt-xref></semx></semx>]</fmt-termsource>
+        </term></terms>
+      XML
+    end
+
+    it "writes the origin text once" do
+      paragraphs = convert(body: term)
+
+      expect(lines(paragraphs).last).to eq "[SOURCE: ISO 1 title]"
+    end
+  end
+
   describe "sourcecode callout key" do
     def listing
       <<~XML
