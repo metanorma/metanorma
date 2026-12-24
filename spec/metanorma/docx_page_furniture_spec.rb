@@ -45,7 +45,7 @@ RSpec.describe Metanorma::Docx do
       path = File.join(dir, "out.docx")
       described_class.convert(document(bib), path, **options)
       Zip::File.open(path) do |zip|
-        zip.entries.to_h { |e| [e.name, e.get_input_stream.read] }
+        zip.entries.to_h { |e| [e.name, e.get_input_stream(&:read)] }
       end
     end
   end
