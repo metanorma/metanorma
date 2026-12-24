@@ -177,7 +177,7 @@ module Metanorma
           end
         end
         key.xpath(".//asciimath").each(&:remove)
-        Nokogiri::XML(key.to_xml)
+        key
       end
 
       def grkletters(text)

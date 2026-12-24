@@ -51,6 +51,7 @@ module Metanorma
         "operation and cannot run outside the main Ractor"
 
       class << self
+        attr_reader :sealed_gem_dirs, :sealed_gem_specs
         attr_reader :sealed_converters, :sealed_converter_catch_all,
                     :sealed_extension_groups, :sealed_safe_mode_names,
                     :sealed_processor_classes, :sealed_flavors,
@@ -66,22 +67,26 @@ module Metanorma
           return true if @sealed
 
           require "unicode_normalize/normalize"
+          seal_flavor_renderers!
           seal_converters!
           seal_asciidoctor_constants!
           seal_other_constants!
           seal_html_renderer_registries!
           seal_html_theme_dirs!
-          seal_processor_configs!
           seal_extension_groups!
           seal_safe_mode!
           seal_processor_classes!
+          seal_flavor_configurations!
           seal_liquid!
           seal_liquid_condition!
           seal_i18n_labels!
           seal_lutaml_models!
           seal_mirror!
           seal_versioned_modules!
+          seal_flavor_namespaces!
+          seal_liquid_drops!
           ::Metanorma::Core::GemDirs.seal!
+          seal_gem_specifications!
           # The Ractor snapshot API and the shareable flavor renderer
           # closures ship together in metanorma-taste; a bundle still on an
           # older taste gem seals without the flavor table/taste register.
@@ -95,6 +100,7 @@ module Metanorma
           if defined?(::Rhoella) && ::Rhoella.respond_to?(:publish_ractor_state!)
             ::Rhoella.publish_ractor_state!
           end
+          seal_processor_configs!
           install_prepends!
           @sealed = true
         end
@@ -228,6 +234,9 @@ module Metanorma
             defined?(::Metanorma::Standoc)
           seal_namespace_constants!(::UUIDTools, tolerant: true) if
             defined?(::UUIDTools)
+          require "japanese_calendar"
+          seal_japanese_calendar!
+          seal_flavor_log_messages!
           seal_namespace_constants!(::Liquid, tolerant: true) if
             defined?(::Liquid)
           seal_namespace_constants!(::Metanorma::Compile, tolerant: true)
@@ -243,10 +252,26 @@ module Metanorma
             defined?(::Metanorma::Html)
           seal_namespace_constants!(::IsoDoc, tolerant: true) if
             defined?(::IsoDoc)
+          if defined?(::Gem::Requirement::DefaultRequirement)
+            # Gem::Requirement matches versions against this unfrozen
+            # [operator, version] pair in workers.
+            Ractor.make_shareable(::Gem::Requirement::DefaultRequirement)
+          end
           if defined?(::Logger::Severity)
             # Logger::Severity::LEVELS is a private, unfrozen Hash constant
             # read by Logger::Severity.coerce in workers.
             Ractor.make_shareable(::Logger::Severity.const_get(:LEVELS))
+          end
+          begin
+            require "tokenizer"
+          rescue LoadError
+            nil
+          end
+          if defined?(::Tokenizer::WhitespaceTokenizer)
+            # FS is a private Regexp constant read by Tokenizer#tokenize.
+            Ractor.make_shareable(
+              ::Tokenizer::WhitespaceTokenizer.const_get(:FS),
+            )
           end
           if defined?(::UnicodeNormalize)
             # The stdlib regexp source strings are interpolated literals
@@ -266,6 +291,60 @@ module Metanorma
           Ractor.make_shareable(
             ::Metanorma::Generic::Converter::GENERIC_LOG_MESSAGES,
           )
+        end
+
+        # Flavor gems ship their log-message tables as unfrozen Hash
+        # constants (Metanorma::Iso::Converter::ISO_LOG_MESSAGES, ...);
+        # workers resolve message ids through them.
+        def seal_flavor_log_messages!
+          ObjectSpace.each_object(Module) do |mod|
+            seal_module_log_messages(mod)
+          end
+        end
+
+        def seal_module_log_messages(mod)
+          name = mod.name
+          name&.start_with?("Metanorma::") or return
+          mod.constants(false).each do |const_name|
+            const_name.to_s.end_with?("_LOG_MESSAGES") or next
+            value = mod.const_get(const_name, false)
+            next if value.is_a?(Module) || Ractor.shareable?(value)
+
+            Ractor.make_shareable(value)
+          rescue Ractor::Error, NameError
+            nil
+          end
+        rescue StandardError, Ractor::Error
+          nil
+        end
+
+        # JapaneseCalendar holds its era tables and date thresholds as
+        # private constants (Era::PERIODS, Calculations::MEIJI_6); private
+        # constants are invisible to constants(false), so make them
+        # shareable explicitly here (a worker's date formatting reads them).
+        def seal_japanese_calendar!
+          return unless defined?(::JapaneseCalendar)
+
+          seal_namespace_constants!(::JapaneseCalendar, tolerant: true)
+          japanese_calendar_private_constants.each do |mod, name|
+            value = mod.module_eval(name)
+            Ractor.make_shareable(value) unless value.is_a?(Module)
+          rescue NameError, Ractor::Error
+            nil
+          end
+        end
+
+        def japanese_calendar_private_constants
+          era = ::JapaneseCalendar::Era
+          weekday = ::JapaneseCalendar::Weekday
+          deprecation = ::JapaneseCalendar::Deprecation
+          [[era, "Period"], [era, "PERIODS"],
+           [era::Calculations, "MEIJI_6"], [weekday, "NAMES"],
+           [deprecation, "ERA_DIRECTIVES"], [deprecation, "ERA_PATTERN"],
+           [deprecation, "WEEKDAY_DIRECTIVES"],
+           [deprecation, "WEEKDAY_PATTERN"]]
+        rescue NameError
+          []
         end
 
         # Metanorma::Utils::HTML_ENTITIES is a shared HTMLEntities instance
@@ -388,18 +467,111 @@ module Metanorma
           @sealed_processor_classes = Ractor.make_shareable(classes.freeze)
         end
 
+        # Generic-derived flavors keep their configuration in a module ivar
+        # (Metanorma::Bipm.configuration) read when the processor is
+        # instantiated (Registry#register); freeze those shareable so a
+        # worker can build its own registry without touching mutable
+        # module state.
+        def seal_flavor_configurations!
+          Array(@sealed_processor_classes).each do |klass|
+            mod = module_for_name(klass.name)
+            next unless mod&.respond_to?(:configuration)
+
+            Ractor.make_shareable(mod.configuration)
+          rescue Ractor::IsolationError
+            nil
+          end
+        end
+
+        def module_for_name(name)
+          parent = name.to_s.rpartition("::").first
+          parent.empty? ? nil : Object.const_get(parent)
+        rescue NameError
+          nil
+        end
+
         # Metanorma.versioned walks every constant in the Metanorma
         # namespace via all_modules (const_get on each, triggering
         # autoloads) — a worker may not read most of those constants.
         # Resolve the flavour -> module map in main and serve it in workers.
+        # RubyGems 4 keeps the specification index in class ivars on
+        # Gem::Specification that a worker cannot read; flavor code in a
+        # worker asks for Gem::Specification.find_by_name(name).gem_dir.
+        # Snapshot the loaded specs' gem directories in main.
+        def seal_gem_specifications!
+          table = {}
+          specs = {}
+          ::Gem.loaded_specs.each do |name, spec|
+            table[name] = spec.gem_dir
+            specs[name] = SealedGemSpec.new(name, spec.gem_dir)
+          end
+          @sealed_gem_dirs = Ractor.make_shareable(table.freeze)
+          @sealed_gem_specs = Ractor.make_shareable(specs.freeze)
+        end
+
         def seal_versioned_modules!
           table = {}
           ::Metanorma.all_modules(::Metanorma).each do |mod|
             next unless defined?(mod::VERSION)
 
+            version = mod.const_get(:VERSION)
+            Ractor.make_shareable(version) unless version.is_a?(Module)
             table[mod.name.sub(/\AMetanorma::/, "")] = mod
           end
           @sealed_versioned_modules = Ractor.make_shareable(table.freeze)
+        end
+
+        # Flavor gems keep lookup tables, stage abbreviations and message
+        # maps in constants (Metanorma::Gb::Converter::STAGE_ABBRS_CN, ...);
+        # make the namespace constants of every loaded flavor module
+        # shareable for workers.
+        def seal_flavor_namespaces!
+          roots = gem_namespace_roots
+          seen = {}
+          ::Metanorma.all_modules(::Metanorma).each do |mod|
+            next if seen[mod]
+
+            seen[mod] = true
+            seal_namespace_constants!(mod, tolerant: true)
+          rescue StandardError, Ractor::Error
+            nil
+          end
+          Object.constants(false).each do |name|
+            value = begin
+              Object.const_get(name, false)
+            rescue StandardError, LoadError
+              nil
+            end
+            next unless value.is_a?(Module)
+            next unless gem_namespace?(name, roots)
+
+            seal_namespace_constants!(value, tolerant: true)
+          rescue StandardError, Ractor::Error
+            nil
+          end
+        end
+
+        FLAVOR_NAMESPACE_GEM_PREFIXES = %w[
+          metanorma isodoc relaton pubid lutaml rhoella leptris gb-
+          unitsml html2doc plurimath emf2svg vectory mnconvert xmi canon
+          fontist mn2pdf tokenizer
+        ].freeze
+
+        def gem_namespace_roots
+          ::Gem.loaded_specs.values.filter_map do |spec|
+            next if spec.respond_to?(:default_gem?) && spec.default_gem?
+            next if spec.respond_to?(:bundled_gem?) && spec.bundled_gem?
+            next unless FLAVOR_NAMESPACE_GEM_PREFIXES.any? { |p| spec.name.start_with?(p) }
+
+            spec.full_gem_path
+          end
+        end
+
+        def gem_namespace?(name, roots)
+          path = Object.const_source_location(name)&.first
+          return false unless path
+
+          roots.any? { |root| path.start_with?("#{root}/") }
         end
 
         # Metanorma::Mirror keeps its load-time registries (class tables,
@@ -508,6 +680,21 @@ module Metanorma
           end
         end
 
+        # Liquid::Drop.invokable_methods memoizes the whitelist Set on the
+        # drop class on first invocation; a worker may not set that class
+        # ivar (Liquid swallows the error and renders "Liquid error:
+        # internal"). Prime and freeze the whitelist for every loaded drop.
+        def seal_liquid_drops!
+          return unless defined?(::Liquid::Drop)
+
+          ObjectSpace.each_object(Class) do |klass|
+            next unless klass < ::Liquid::Drop
+            next unless klass.respond_to?(:invokable_methods)
+
+            Ractor.make_shareable(klass.invokable_methods)
+          end
+        end
+
         # Resolve every constant (autoloads included) under +root+ so the
         # seal sees lazily loaded model classes. Load failures are skipped.
         def force_load_namespace(root)
@@ -528,6 +715,27 @@ module Metanorma
               next unless value.name&.start_with?("#{root.name}::")
 
               queue << value
+            end
+          end
+        end
+
+        # Flavor gems register html renderer resolvers as top-level lambdas
+        # (their self is the main object, so they are not shareable): each
+        # requires the flavor's html module and returns its Renderer class.
+        # Resolve every resolver up front — before the seals that freeze the
+        # registries those modules write (theme dirs, renderer registries) —
+        # so sealing the flavor table later sees loaded modules and modules
+        # loaded later do not mutate a sealed registry.
+        def seal_flavor_renderers!
+          return unless defined?(::Metanorma::Core::Flavors)
+
+          ::Metanorma::Core::Flavors.table.to_a.each do |flavor|
+            flavor.renderers.each_value do |entry|
+              next unless entry.is_a?(Proc)
+
+              entry.call(nil)
+            rescue StandardError
+              nil
             end
           end
         end
@@ -578,7 +786,7 @@ module Metanorma
             gem: flavor.gem,
             model_root: flavor.model_root,
             processor: flavor.processor,
-            renderers: Ractor.make_shareable(flavor.renderers),
+            renderers: shareable_renderers(flavor),
             pubid_module: flavor.pubid_module,
             branding_dir: flavor.branding_dir,
             publisher_abbr: flavor.publisher_abbr,
@@ -586,6 +794,24 @@ module Metanorma
             semantic_input: flavor.semantic_input,
             html_engine: flavor.html_engine,
           }
+        end
+
+        # Flavor gems register html renderer resolvers as top-level lambdas
+        # whose self is the main object, so they cannot be made shareable.
+        # They are loader procs (require the flavor's html module and return
+        # its Renderer class); resolve them once here in the main Ractor.
+        def shareable_renderers(flavor)
+          Ractor.make_shareable(flavor.renderers)
+        rescue Ractor::IsolationError
+          resolvers = flavor.renderers.transform_values do |entry|
+            resolver = entry.is_a?(Proc) ? entry.call(nil) : entry
+            resolver.is_a?(Class) or
+              raise SealError,
+                    "cannot seal flavor #{flavor.name.inspect}: renderer " \
+                    "resolver does not resolve to a class"
+            resolver
+          end
+          Ractor.make_shareable(resolvers)
         end
 
         def install_prepends!
@@ -601,6 +827,12 @@ module Metanorma
           end
           if defined?(::Liquid::Condition)
             ::Liquid::Condition.singleton_class.prepend(LiquidConditionSeal)
+          end
+          if defined?(::Gem::Specification)
+            ::Gem::Specification.singleton_class.prepend(SpecificationSeal)
+          end
+          if defined?(::Gem)
+            ::Gem.singleton_class.prepend(GemLoadedSpecsSeal)
           end
           if defined?(::Relaton::Logger)
             ::Relaton::Logger.singleton_class.prepend(RelatonLoggerSeal)
@@ -783,6 +1015,44 @@ module Metanorma
           end
 
           /\\?#{name}:#{format == :short ? '(){0}' : '(\S+?)'}\[(|#{::Asciidoctor::CC_ANY}*?[^\\])\]/
+        end
+      end
+
+      # A worker's answer to Gem::Specification.find_by_name: only the gem
+      # directory is ever consulted by flavor code.
+      class SealedGemSpec
+        attr_reader :name, :gem_dir
+
+        def initialize(name, gem_dir)
+          @name = name
+          @gem_dir = gem_dir
+          freeze
+        end
+
+        def full_gem_path
+          gem_dir
+        end
+      end
+
+      # RubyGems 4 memoises the specification index on Gem::Specification
+      # class ivars, which a worker cannot read; a worker answers
+      # find_by_name from the sealed name -> gem_dir table and reads
+      # Gem.loaded_specs from the sealed snapshot.
+      module SpecificationSeal
+        def find_by_name(name, *_requirements)
+          return super if Ractor.current == Ractor.main
+
+          dir = Metanorma::Compile::RactorSeal.sealed_gem_dirs[name.to_s]
+          dir or raise ::Gem::MissingSpecError.new(name, ">= 0")
+          Metanorma::Compile::RactorSeal::SealedGemSpec.new(name.to_s, dir)
+        end
+      end
+
+      module GemLoadedSpecsSeal
+        def loaded_specs
+          return super if Ractor.current == Ractor.main
+
+          Metanorma::Compile::RactorSeal.sealed_gem_specs
         end
       end
 
