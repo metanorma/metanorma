@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Mirror
@@ -35,12 +35,15 @@ module Metanorma
 
           def html_boilerplate(title:, body_content:, head_extra: "",
                                script_data: nil, app_mount_id: nil)
-            Nokogiri::HTML5::Builder.new do |doc|
+            context = Moxml.new
+            document = Moxml::Builder.new(context).build do |doc|
+              doc.doctype_declaration("html")
               doc.html(lang: "en") do
-                build_head(doc, title:, head_extra:, script_data:)
-                build_body(doc, body_content:, app_mount_id:)
+                build_head(doc, context, title:, head_extra:, script_data:)
+                build_body(doc, context, body_content:, app_mount_id:)
               end
-            end.doc.to_html
+            end
+            document.to_html
           end
 
           def iife_bundle_path
@@ -57,7 +60,7 @@ module Metanorma
 
           private
 
-          def build_head(doc, title:, head_extra:, script_data:)
+          def build_head(doc, context, title:, head_extra:, script_data:)
             doc.head do
               doc.meta(charset: "UTF-8")
               doc.meta(name: "viewport",
@@ -68,19 +71,25 @@ module Metanorma
               end
               next unless head_extra && !head_extra.empty?
 
-              doc << Nokogiri::HTML5::DocumentFragment.parse(head_extra)
+              append_html_fragment(doc, context, head_extra)
             end
           end
 
-          def build_body(doc, body_content:, app_mount_id:)
+          def build_body(doc, context, body_content:, app_mount_id:)
             doc.body do
               if app_mount_id
                 doc.div(id: app_mount_id) do
-                  doc << Nokogiri::HTML5::DocumentFragment.parse(body_content.to_s)
+                  append_html_fragment(doc, context, body_content.to_s)
                 end
               else
-                doc << Nokogiri::HTML5::DocumentFragment.parse(body_content.to_s)
+                append_html_fragment(doc, context, body_content.to_s)
               end
+            end
+          end
+
+          def append_html_fragment(doc, context, html)
+            context.parse_html_fragment(html.to_s).children.each do |child|
+              doc.parent.add_child(child)
             end
           end
         end

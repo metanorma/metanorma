@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Mirror
@@ -8,8 +8,9 @@ module Metanorma
       module Inline
         # Renders inline Metanorma elements as HTML strings. Used when an HTML
         # representation of inline content is required (e.g., attribute values,
-        # fallback rendering). All HTML construction goes through
-        # Nokogiri::HTML5::Builder to guarantee well-formed, escaped output.
+        # fallback rendering). All HTML construction goes through the Moxml
+        # builder and HTML fragment parser to guarantee well-formed, escaped
+        # output.
         #
         # Simple-wrap elements (em, strong, sub, sup, code, u, s, smallcap,
         # bcp14, concept) take their tag-and-attrs mapping from the shared
@@ -55,11 +56,12 @@ module Metanorma
           def self.render_simple(mark_type, element)
             spec = Catalog::SIMPLE_WRAPS[mark_type]
             attrs = spec.except(:tag)
+            inner = extract(element)
             wrap do |d|
               if attrs.empty?
-                d.public_send(spec[:tag]) { d << raw(extract(element)) }
+                d.public_send(spec[:tag]) { append_html(d, inner) }
               else
-                d.public_send(spec[:tag], attrs) { d << raw(extract(element)) }
+                d.public_send(spec[:tag], attrs) { append_html(d, inner) }
               end
             end
           end
@@ -74,7 +76,9 @@ module Metanorma
               .strip
             spec = Catalog::SIMPLE_WRAPS["stem"]
             wrap do |d|
-              d.public_send(spec[:tag], spec.except(:tag)) { d << raw(mathml) }
+              d.public_send(spec[:tag], spec.except(:tag)) do
+                append_html(d, mathml)
+              end
             end
           end
 
@@ -111,19 +115,23 @@ module Metanorma
             inner = extract(element)
             wrap do |d|
               if cls
-                d.span(class: cls) { d << raw(inner) }
+                d.span(class: cls) { append_html(d, inner) }
               else
-                d.span { d << raw(inner) }
+                d.span { append_html(d, inner) }
               end
             end
           end
 
-          def self.wrap(&)
-            Nokogiri::HTML5::Builder.new(&).doc.root.to_html
+          def self.wrap(&block)
+            document = Moxml::Builder.new(Moxml.new).build(&block)
+            document.to_html
           end
 
-          def self.raw(html_string)
-            Nokogiri::HTML5::DocumentFragment.parse(html_string.to_s)
+          def self.append_html(builder, html_string)
+            context = builder.doc.context
+            context.parse_html_fragment(html_string.to_s).children.each do |child|
+              builder.parent.add_child(child)
+            end
           end
         end
       end

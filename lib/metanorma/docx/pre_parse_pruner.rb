@@ -28,7 +28,7 @@ module Metanorma
         root.element_children.each do |child|
           next unless child.namespace&.href == namespace
 
-          child.unlink if ROOT_ONLY.include?(child.name)
+          child.remove if ROOT_ONLY.include?(child.name)
         end
       end
     end
