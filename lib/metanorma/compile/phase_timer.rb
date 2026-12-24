@@ -29,9 +29,11 @@ module Metanorma
       end
 
       # Run the block, logging its duration as phase +name+. Safe to call
-      # from WorkersPool threads.
+      # from WorkersPool threads. Reports stage boundaries to the
+      # Context's stage_reporter when one is bound (progress monitors).
       def time(name)
-        enabled? or return yield
+        reporter = Metanorma::Context.current.stage_reporter
+        reporter&.call(name, :start)
         t0 = now
         completed = false
         begin
@@ -39,7 +41,9 @@ module Metanorma
           completed = true
           result
         ensure
-          log_phase(name, now - t0, completed)
+          secs = now - t0
+          reporter&.call(name, :done, secs, completed)
+          log_phase(name, secs, completed) if enabled?
         end
       end
 

@@ -30,13 +30,26 @@ module Metanorma
     # The Relaton::Logger::Configuration for this Ractor.
     attr_accessor :relaton_logger_configuration
 
+    # Optional callable observing compile stage boundaries:
+    #   reporter.call(stage_name, :start)
+    #   reporter.call(stage_name, :done, seconds, completed?)
+    # Used by CLI progress monitors; nil when nobody listens.
+    attr_accessor :stage_reporter
+
+    # Optional shareable Ractor::Port of the serialized PDF service:
+    # when bound, PDF rendering is delegated to that service instead of
+    # spawning a JVM inside this Ractor (see Output::XslfoPdf#convert).
+    attr_accessor :pdf_service
+
     attr_writer :configuration
 
     def initialize(configuration: nil, generic_configuration: nil,
-                   logger: nil)
+                   logger: nil, stage_reporter: nil, pdf_service: nil)
       @configuration = configuration
       @generic_configuration = generic_configuration
       @logger = logger
+      @stage_reporter = stage_reporter
+      @pdf_service = pdf_service
       @memo = {}
       @mutexes = {}
     end
