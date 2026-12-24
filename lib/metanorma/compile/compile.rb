@@ -3,7 +3,6 @@
 require "digest"
 require "fileutils"
 require "tmpdir"
-require "nokogiri"
 require "moxml"
 require "htmlentities"
 require "yaml"

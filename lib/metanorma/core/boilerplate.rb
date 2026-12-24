@@ -2,7 +2,6 @@
 
 require "asciidoctor"
 require "moxml"
-require "nokogiri"
 
 module Metanorma
   module Core

@@ -4,7 +4,6 @@ require_relative "section"
 require_relative "table"
 require_relative "term"
 require_relative "schema"
-require "nokogiri"
 # require "iev"
 
 module Metanorma
@@ -190,7 +189,7 @@ module Metanorma
                    params: [elem["id"], @doc_ids[elem["id"]][:line]])
         else
           @doc_ids[elem["id"]] =
-            { line: elem.line, anchor: elem["anchor"] }.compact
+            { line: elem.line_number, anchor: elem["anchor"] }.compact
         end
       end
 
@@ -200,7 +199,7 @@ module Metanorma
                    params: [elem["anchor"], @doc_anchors[elem["anchor"]][:line]])
         else
           @doc_anchors[elem["anchor"]] =
-            { line: elem.line, id: elem["id"] }
+            { line: elem.line_number, id: elem["id"] }
           @doc_anchor_seq << elem["anchor"]
         end
       end

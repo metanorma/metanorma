@@ -194,7 +194,7 @@ module Metanorma
         currdir = File.dirname(f)
         @collection.class.check_file_existence(f)
         entry.file = nil
-        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :leptris) do
           ::Metanorma::Collection::Config::Config
             .from_yaml(File.read(f)).manifest
         end
@@ -300,7 +300,7 @@ module Metanorma
 
       def to_xml(builder = nil)
         clean_manifest(@config)
-        xml = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+        xml = ::Lutaml::Model::Config.with_adapter(xml: :leptris) do
           @config.to_xml
         end
         if builder

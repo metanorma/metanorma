@@ -116,12 +116,9 @@ module Metanorma
       raise
     end
 
-    # Serialize under the Nokogiri XML adapter that Config pins at load.
-    # Other gems can replace lutaml-model's process-global adapter after
-    # that (uniword 1.7.10 re-asserts :leptris on every Uniword.load), and
-    # the leptris writer re-indents the raw prefatory/final content, which
-    # puts whitespace into the rendered titles. The scope is thread-local,
-    # so it does not touch other members rendering in the worker pool.
+    # Serialize the collection under the leptris XML adapter, scoped to
+    # this call so other members rendering in the worker pool are not
+    # affected.
     #
     # @return [String] XML
     def to_xml
@@ -130,7 +127,7 @@ module Metanorma
              manifest: @manifest.config, documents: doc_containers,
              prefatory_content: @prefatory, final_content: @final)
       c.collection = self
-      ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) { c.to_xml }
+      ::Lutaml::Model::Config.with_adapter(xml: :leptris) { c.to_xml }
     end
 
     # Populate the Config#documents collection with DocContainer wrappers.
@@ -150,7 +147,7 @@ module Metanorma
     # the document's <metanorma> presentation root (with its own xmlns) or
     # an attachment payload.
     def doccontainer1_inner(doc)
-      context = Moxml.new(:nokogiri)
+      context = Moxml.new
       document = context.build(&:wrapper)
       wrapper = document.root
       if doc.attachment
@@ -254,7 +251,7 @@ module Metanorma
       c1 = Util::isodoc_create(Util::taste2flavor(@flavor), @manifest.lang,
                                @manifest.script, x,
                                presxml: true).convert(filepath, nil, true)
-      presxml = Moxml.parse(c1, adapter: :nokogiri, strict: false).native
+      presxml = Moxml.parse(c1, strict: false).native
       prefatory_extract_xml(presxml)
     end
 
@@ -269,7 +266,7 @@ module Metanorma
     def prefatory_parse_semantic(cnt)
       c = Asciidoctor.convert(cnt, backend: Util::taste2flavor(flavor).to_sym,
                                    header_footer: true)
-      x = Moxml.parse(c, adapter: :nokogiri, strict: false).native
+      x = Moxml.parse(c, strict: false).native
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }
       b = x.at("//xmlns:bibdata")
       prefatory_parse_fix_bibdata(b)
@@ -279,10 +276,11 @@ module Metanorma
       # it in produced bibitems with two <edition> elements that abort
       # relaton re-parses (relaton/relaton-db#149).
       collection_bib = Moxml.parse(@bibdata.to_xml(bibdata: true),
-                                   adapter: :nokogiri, strict: false).native
+                                   strict: false).native
       collection_bib.xpath("//*[local-name()='edition']").each(&:remove)
-      b.children = ::Metanorma::Standoc::Cleanup::MergeBibitems
-        .new(b.to_xml, collection_bib.root.to_xml).merge.to_noko.children
+      merged = ::Metanorma::Standoc::Cleanup::MergeBibitems
+        .new(b.to_xml, collection_bib.root.to_xml).merge.to_noko
+      b.children = merged.children.map(&:to_xml).join
       x
     end
 

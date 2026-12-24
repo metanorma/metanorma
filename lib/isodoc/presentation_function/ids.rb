@@ -31,7 +31,7 @@ module IsoDoc
         @log&.add("STANDOC_36", elem,
                   params: [elem["id"], @doc_ids[elem["id"]]])
       end
-      @doc_ids[elem["id"]] = elem.line
+      @doc_ids[elem["id"]] = elem.line_number
     end
 
     def repeat_id_validate(doc)
@@ -48,9 +48,9 @@ module IsoDoc
         if !@doc_ids[x["original-id"]] && !x["id"]
           x["id"] = x["original-id"]
           x.delete("original-id")
-          @doc_ids[x["id"]] = x.line
+          @doc_ids[x["id"]] = x.line_number
         else
-          @doc_orig_ids[x["original-id"]] = x.line
+          @doc_orig_ids[x["original-id"]] = x.line_number
         end
       end
     end

@@ -1,5 +1,4 @@
 require "date"
-require "nokogiri"
 require "moxml"
 require "htmlentities"
 require "pathname"

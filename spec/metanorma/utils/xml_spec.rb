@@ -216,7 +216,7 @@ RSpec.describe Metanorma::Utils do
       <c><d/></c>
       </metanorma>
     INPUT
-    xml = Nokogiri::XML(input)
+    xml = Moxml.parse(input)
     xml.at("//a").add_first_child("<x>A</x>")
     xml.at("//b").add_first_child("<x>B</x>")
     xml.at("//c").add_first_child("<x>C</x>")

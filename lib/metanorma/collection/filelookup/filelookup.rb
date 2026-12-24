@@ -94,7 +94,7 @@ module Metanorma
             Metanorma::Collection::Document.attachment_bibitem(ident).root
         else
           file, _filename = targetfile(entry, read: true)
-          xml = Moxml.parse(file, adapter: :nokogiri, strict: false).native
+          xml = Moxml.parse(file, strict: false).native
           add_document_suffix(ident, xml)
           entry.merge!(bibdata_extract(xml))
         end

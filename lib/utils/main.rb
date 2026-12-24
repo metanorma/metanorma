@@ -2,7 +2,6 @@ require "asciidoctor"
 require "addressable/uri"
 require "tempfile"
 require "htmlentities"
-require "nokogiri"
 require "csv"
 require_relative "cjk"
 

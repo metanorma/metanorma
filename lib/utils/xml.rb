@@ -3,23 +3,7 @@ require "tempfile"
 require "uuidtools"
 require "htmlentities"
 require_relative "../metanorma/context"
-require "nokogiri"
 require "moxml"
-
-module Nokogiri
-  module XML
-    class Node
-      def add_first_child(content)
-        if children.empty?
-          add_child(content)
-        else
-          children.first.previous = content
-        end
-        self
-      end
-    end
-  end
-end
 
 # Nokogiri-parity helpers still called on Moxml nodes by the ported code.
 module Moxml
@@ -123,8 +107,7 @@ module Metanorma
       end
 
       def to_xhtml_fragment(xml)
-        doc = ::Nokogiri::XML.parse(NOKOHEAD)
-        doc.fragment(xml)
+        Moxml::DocumentFragment.parse(xml)
       end
 
       # The same few XPaths are rewritten millions of times in one build, so
@@ -194,10 +177,10 @@ module Metanorma
       end
 
       def case_transform_xml(xml, kase)
-        x = Nokogiri::XML("<root>#{xml}</root>")
+        x = Moxml.parse("<root>#{xml}</root>")
         x.traverse do |e|
           e.text? or next
-          e.replace(e.text.send(kase))
+          e.replace(e.text.public_send(kase))
         end
         x.root.children.to_xml
       end

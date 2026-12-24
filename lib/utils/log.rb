@@ -361,8 +361,8 @@ module Metanorma
               elsif node.respond_to?(:lineno) && !node.lineno.nil? &&
                   !node.lineno.empty?
                 "Asciidoctor Line #{'%06d' % node.lineno}"
-              elsif node.respond_to?(:line) && !node.line.nil?
-                "XML Line #{'%06d' % node.line}"
+              elsif node.respond_to?(:line_number) && !node.line_number.nil?
+                "XML Line #{'%06d' % node.line_number}"
               elsif node.respond_to?(:parent)
                 while !node.nil? &&
                     (!node.respond_to?(:level) || node.level.positive?) &&
@@ -389,8 +389,8 @@ module Metanorma
       end
 
       def line(node, msg)
-        if node.respond_to?(:line) && !node.line.nil?
-          "#{'%06d' % node.line}"
+        if node.respond_to?(:line_number) && !node.line_number.nil?
+          "#{'%06d' % node.line_number}"
         elsif /^XML Line /.match?(msg)
           msg.sub(/^XML Line /, "").sub(/(^[^:]+):.*$/, "\\1")
         else

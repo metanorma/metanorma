@@ -20,7 +20,7 @@ module Metanorma
         # old HTML builder did; the UTF-8 source matches the encoding
         # the IsoDoc builder explicitly requested.
         def document(utf8: false)
-          document = Moxml.new(:nokogiri)
+          document = Moxml.new
             .parse_html(utf8 ? "<html></html>" : "".b)
           document.root&.remove
           document
@@ -117,7 +117,7 @@ module Metanorma
         # in this renderer are Nokogiri-native (fileparse parses them
         # with it), so the facade is pinned to that engine at this
         # boundary; the pin disappears when #747 migrates the lane.
-        newbib = Moxml.parse(hidden_bibitem_xml(docid), adapter: :nokogiri)
+        newbib = Moxml.parse(hidden_bibitem_xml(docid), )
           .root
         newbib["id"] = bib["id"]
         bib["anchor"] and newbib["anchor"] = bib["anchor"]
@@ -333,8 +333,7 @@ module Metanorma
         end
         path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
         svg = svg_in_path?(path) or return
-        img.children = Moxml.parse(svg, adapter: :nokogiri,
-                                        strict: false).native.root
+        img.children = Moxml.parse(svg, strict: false).native.root
         img["src"] = nil
         true
       end

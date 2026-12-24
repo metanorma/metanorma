@@ -1,5 +1,4 @@
 require "date"
-require "nokogiri"
 require "htmlentities"
 require "json"
 require "pathname"
