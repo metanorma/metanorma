@@ -441,26 +441,14 @@ RSpec.describe IsoDoc do
       .to eq [img1uri, svg1uri]
     expect(metadata(c.info(Nokogiri::XML(input2), nil))[:copublisher_logos])
       .to eq [img1datauri, svg1datauri]
-    c = IsoDoc::WordConvert.new({})
-    c.convert_init(<<~INPUT, "test", false)
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-    INPUT
-    m = metadata(c.info(Nokogiri::XML(input1), nil))[:copublisher_logos]
-    expect(m[0]).to end_with ".png"
-    expect(m[1]).to end_with ".emf"
-    m = metadata(c.info(Nokogiri::XML(input2), nil))
-    expect(m[:copublisher_logos])
-      .not_to eq [img1datauri, svg1datauri]
-    expect(m[:copublisher_logos][0])
-      .to end_with ".gif"
-    expect(m[:copublisher_logos][1])
-      .to end_with ".emf"
-    expect(m[:copublisher_logo_attrs])
+    expect(metadata(c.info(Nokogiri::XML(input2),
+                           nil))[:copublisher_logo_attrs])
       .to eq [
         { "doc" => { "height" => "1" } },
         nil,
         { "doc" => { "height" => "2" }, "html" => { "width" => "3" } },
-        { "html" => { "width" => "4" } } ]
+        { "html" => { "width" => "4" } },
+      ]
   end
 
   it "processes IsoXML metadata language variants" do

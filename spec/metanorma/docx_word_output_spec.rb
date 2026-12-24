@@ -71,16 +71,10 @@ RSpec.describe "Word output of standoc and generic" do
     describe processor do
       %i[doc docx].each do |format|
         it "writes a DOCX package with the content for :#{format}" do
-          allow(IsoDoc::WordConvert).to receive(:new).and_call_original
-          allow(IsoDoc::Generic::WordConvert).to receive(:new)
-            .and_call_original
-
           path = write(processor, format)
 
           expect(File.binread(path, 2)).to eq "PK"
           expect(docx_body_text(path)).to include("Before.", "Scope text.")
-          expect(IsoDoc::WordConvert).not_to have_received(:new)
-          expect(IsoDoc::Generic::WordConvert).not_to have_received(:new)
         end
       end
 
@@ -210,20 +204,6 @@ RSpec.describe "Word output of standoc and generic" do
 
       expect(docx_images(path).size).to eq 1
     end
-  end
-
-  # the combined Word file of a collection needs the legacy converter
-  it "warns that a collection gets no combined Word document" do
-    renderer = Metanorma::Collection::Renderer.allocate
-    allow(renderer).to receive(:docconv)
-      .and_return(Metanorma::Standoc::Processor.new.docx_converter)
-    allow(Metanorma::Util).to receive(:log)
-
-    renderer.docconv_convert(file("collection.presentation.xml"))
-
-    expect(Metanorma::Util).to have_received(:log)
-      .with(/no combined Word document/, :warning)
-    expect(Dir.children(@dir)).to be_empty
   end
 
   describe "compile" do

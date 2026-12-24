@@ -13,7 +13,7 @@ module IsoDoc
     # The object Xref asks for clause XPaths, connectives and the
     # bibliography renderer. Those all live on the base Convert (through the
     # Common mixins), so the host is a plain Convert, not an output-format
-    # converter such as WordConvert.
+    # converter.
     def xref_host(lang, script)
       Convert.new(language: lang, script: script)
     end
