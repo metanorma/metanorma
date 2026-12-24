@@ -87,12 +87,24 @@ module Metanorma
         docs
       end
 
+      # The combined Word document is built by the legacy HTML Word pipeline;
+      # a flavour that writes DOCX has none, and keeps one DOCX per document.
       def docconv_convert(filename)
+        docconv.respond_to?(:convert1) or return warn_no_collection_word
+
         pref_file, docs = concat_extract_files(filename)
         body = docconv_convert1(docs)
         collection_conv = overall_docconv_converter(body)
         collection_coverpages(collection_conv, body)
         collection_conv.convert(filename, pref_file.to_xml, false)
+      end
+
+      def warn_no_collection_word
+        ::Metanorma::Util.log(
+          "[metanorma] Warning: no combined Word document is written for a " \
+          "collection of this flavor; each document has its own DOCX.",
+          :warning,
+        )
       end
 
       def overall_docconv_cover(collection_conv)

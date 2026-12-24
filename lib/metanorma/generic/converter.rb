@@ -99,7 +99,8 @@ module Metanorma
       alias_method :title_validate, :blank_method
 
       def doc_converter(node)
-        IsoDoc::Generic::WordConvert.new(doc_extract_attributes(node))
+        ::Metanorma::Generic::Processor.new
+          .docx_converter(doc_extract_attributes(node))
       end
 
       def configuration

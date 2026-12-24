@@ -60,7 +60,7 @@ RSpec.describe Metanorma::Standoc do
   let(:classic) { Asciidoctor.convert(SECTIONED_INPUT, *OPTIONS) }
   let(:converter) { Metanorma::Standoc::Converter.new(nil, nil) }
 
-  before { FileUtils.rm_f "test.doc" }
+  before { FileUtils.rm_f "test.docx" }
 
   it "engages the sectioned path when the attribute is set" do
     doc = Asciidoctor.load(SECTIONED_INPUT, *OPTIONS_SECTIONED)

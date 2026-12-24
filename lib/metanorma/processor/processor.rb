@@ -122,7 +122,7 @@ module Metanorma
     # @return [Boolean]
     def use_presentation_xml(ext)
       case ext
-      when :html, :doc, :pdf then true
+      when :html, :doc, :docx, :pdf then true
       else
         false
       end
