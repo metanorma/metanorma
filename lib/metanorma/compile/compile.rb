@@ -208,7 +208,7 @@ module Metanorma
     # stderr. A run that failed before its options were processed has no
     # basename, and writes nothing.
     def clean_exit(options)
-      options[:novalid] || @diagnostics_basename.nil? and return
+      no_valid?(options) || @diagnostics_basename.nil? and return
       @log.write_diagnostics(@diagnostics_basename)
     end
 
@@ -216,7 +216,7 @@ module Metanorma
     # diagnostic whose policy resolves to error stops the build with a
     # non-zero exit. novalid builds are not gated.
     def gate!(options)
-      options[:novalid] || @diagnostics_basename.nil? and return
+      no_valid?(options) || @diagnostics_basename.nil? and return
       failures = @log.gate_failures
       failures.empty? and return
       abort("\n\nFATAL ERRORS:\n\n" \
@@ -238,9 +238,13 @@ module Metanorma
     end
 
     def stage_failed?(err, stage, options)
-      options[:novalid] || @diagnostics_basename.nil? and return false
+      no_valid?(options) || @diagnostics_basename.nil? and return false
       diagnostic = Metanorma::Diagnostic.from_exception(err, stage:)
       @log.emit(diagnostic)&.policy == "error"
+    end
+
+    def no_valid?(options)
+      options[:novalid] || options[:no_valid] || options["novalid"]
     end
 
     # Step 1: Generate Semantic XML from input file
