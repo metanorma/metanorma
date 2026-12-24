@@ -274,7 +274,7 @@ module IsoDoc
     end
 
     def pack_path(lang)
-      File.join(File.dirname(__FILE__), "../isodoc-yaml/i18n-#{lang}.yaml")
+      self.class.pack_path(lang)
     end
 
     # locally defined in calling class. +base+ layers a complete pack under
@@ -295,10 +295,12 @@ module IsoDoc
 
     def set(key, val)
       @labels[key] = val
+      @label_keys = nil
     end
 
     def merge(new_labels)
       @labels = @labels.deep_merge(new_labels)
+      @label_keys = nil
     end
   end
 end

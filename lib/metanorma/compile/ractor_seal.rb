@@ -77,6 +77,7 @@ module Metanorma
           seal_processor_classes!
           seal_liquid!
           seal_liquid_condition!
+          seal_i18n_labels!
           seal_lutaml_models!
           seal_mirror!
           seal_versioned_modules!
@@ -459,6 +460,17 @@ module Metanorma
           return unless defined?(::Metanorma::Html::TEMPLATES_ROOT)
 
           @liquid_templates_root = ::Metanorma::Html::TEMPLATES_ROOT.dup.freeze
+        end
+
+        # IsoDoc::I18n lazily defines label accessor methods on its class
+        # (i18n.index, i18n.see, ...) when an instance first sees a label
+        # key. Two worker Ractors doing that concurrently mutate a shared
+        # class and crash the VM (Ruby 4.0 segfault in Object#methods), so
+        # every shipped pack's accessors are defined here in the main
+        # Ractor; workers only read them.
+        def seal_i18n_labels!
+          require "isodoc/i18n"
+          ::IsoDoc::I18n.define_pack_label_accessors!
         end
 
         # Liquid::Condition keeps its operator table and method-literal
