@@ -16,7 +16,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "processes root attributes" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
@@ -32,7 +32,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "processes named entities" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
@@ -54,7 +54,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "assigns default scripts to major languages" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
@@ -1553,7 +1553,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "test submitting-organizations with delimiter in end" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -1565,7 +1565,7 @@ RSpec.describe Metanorma::Standoc do
       :submitting-organizations: Organization One; Organization Two;
       :publisher: "Hanna Barbera", "Cartoon Network", "Ribose, Inc.",
     INPUT
-    expect(File.exist?("test.doc")).to be true
+    expect(File.exist?("test.docx")).to be true
   end
 
     it "processes asciidoc.log file which reflects all preprocessing, including embeds and includes" do

@@ -1,4 +1,5 @@
 require_relative "../processor"
+require_relative "../document"
 
 module Metanorma
   module Generic
@@ -15,7 +16,7 @@ module Metanorma
       end
 
       def output_formats
-        configuration.formats
+        word_formats(configuration.formats)
       end
 
       def fonts_manifest
@@ -51,9 +52,8 @@ module Metanorma
                   script: options[:script] || "Latn",
                   fonts: fonts.empty? ? nil : fonts
           ).convert(inname, isodoc_node, nil, outname)
-        when :doc
-          IsoDoc::Generic::WordConvert.new(options)
-            .convert(inname, isodoc_node, nil, outname)
+        when :doc, :docx
+          docx_converter(options).convert(inname, isodoc_node, nil, outname)
         when :presentation
           IsoDoc::Generic::PresentationXMLConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
@@ -62,6 +62,25 @@ module Metanorma
             .convert(inname, isodoc_node, nil, outname)
         else super
         end
+      end
+
+      # +options+ name the header and cover page of a document
+      def docx_converter(options = {})
+        require_relative "docx_converter"
+        DocxConverter.new(configuration, options)
+      end
+
+      private
+
+      # :doc is another name for :docx, and writes a .docx file. A flavour
+      # that subclasses this declares its own formats, so :docx is added
+      # here for the generic flavour only.
+      def word_formats(formats)
+        formats[:doc] or return formats
+
+        word = formats.merge(doc: "docx")
+        word[:docx] = "docx" if instance_of?(Processor)
+        word
       end
     end
   end

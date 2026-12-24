@@ -97,7 +97,7 @@ ext)
       def should_move_to_subdirectory?(ext, output_basename, explicit_custom)
         if explicit_custom
           # For explicit output-filename: move html, doc, pdf, presentation.xml
-          ext.end_with?("html") || ext == "doc" || ext == "pdf" ||
+          ext.end_with?("html") || %w(doc docx pdf).include?(ext) ||
             output_basename.end_with?(".presentation.xml")
         else
           # Default: only HTML and presentation files

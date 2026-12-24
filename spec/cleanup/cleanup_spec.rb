@@ -4,7 +4,7 @@ require "fileutils"
 
 RSpec.describe Metanorma::Standoc do
   it "integrates Asciidoc processing with Cleanup processing" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
