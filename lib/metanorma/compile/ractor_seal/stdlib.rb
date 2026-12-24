@@ -63,6 +63,13 @@ module Metanorma
             # read by Logger::Severity.coerce in workers.
             Ractor.make_shareable(::Logger::Severity.const_get(:LEVELS))
           end
+          begin
+            require "open-uri"
+            Ractor.make_shareable(::OpenURI::Options) if
+              defined?(::OpenURI::Options) && !Ractor.shareable?(::OpenURI::Options)
+          rescue LoadError
+            nil
+          end
           return unless defined?(::UnicodeNormalize)
 
           # The stdlib regexp source strings are interpolated literals

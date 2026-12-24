@@ -50,7 +50,7 @@ module IsoDoc
     def to_xml(node)
       return unless node
 
-      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      node.to_xml
     end
 
     def case_with_markup(linkend, casing, script, firstonly: true)

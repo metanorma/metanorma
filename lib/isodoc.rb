@@ -1,6 +1,6 @@
 require_relative "isodoc/version"
 
-require "nokogiri"
+require "moxml"
 require "uuidtools"
 require "base64"
 require "image_size"

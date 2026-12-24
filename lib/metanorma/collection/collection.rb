@@ -214,7 +214,10 @@ module Metanorma
           docidentifier: dummy_header_docidentifier,
         ) + cnt.strip,
       )
-      builder.create_tag("#{elm}-content").add_child(out)
+      tag = builder.doc.create_element("#{elm}-content")
+      tag.add_child(out)
+      builder.doc.root = tag
+      tag
     end
 
     # Pick a real docidentifier value for the prefatory dummy header so
@@ -247,7 +250,7 @@ module Metanorma
     # @return [String] XML
     def prefatory_parse(cnt)
       x = prefatory_parse_semantic(cnt)
-      _, filepath = Util::nokogiri_to_temp(x, "foo", ".presentation.xml")
+      _, filepath = Util::xml_to_temp(x, "foo", ".presentation.xml")
       c1 = Util::isodoc_create(Util::taste2flavor(@flavor), @manifest.lang,
                                @manifest.script, x,
                                presxml: true).convert(filepath, nil, true)
@@ -266,7 +269,7 @@ module Metanorma
     def prefatory_parse_semantic(cnt)
       c = Asciidoctor.convert(cnt, backend: Util::taste2flavor(flavor).to_sym,
                                    header_footer: true)
-      x = Moxml.parse(c, strict: false).native
+      x = Moxml.parse(c, strict: false)
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }
       b = x.at("//xmlns:bibdata")
       prefatory_parse_fix_bibdata(b)
@@ -276,7 +279,7 @@ module Metanorma
       # it in produced bibitems with two <edition> elements that abort
       # relaton re-parses (relaton/relaton-db#149).
       collection_bib = Moxml.parse(@bibdata.to_xml(bibdata: true),
-                                   strict: false).native
+                                   strict: false)
       collection_bib.xpath("//*[local-name()='edition']").each(&:remove)
       merged = ::Metanorma::Standoc::Cleanup::MergeBibitems
         .new(b.to_xml, collection_bib.root.to_xml).merge.to_noko

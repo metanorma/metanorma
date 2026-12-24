@@ -10,6 +10,8 @@
 #   }
 # end
 
+require "nokogiri"
+
 # Relaton::Db asks api.relaton.org before the flavor's own `get` (on by
 # default since relaton 3.1.5x), which bypasses the mocked
 # `Bibliography.get` and ties the specs to the network. Set before relaton
