@@ -32,7 +32,7 @@ module IsoDoc
 
         n = semx_fmt_dup(elem)
         n.xpath(ns("./target")).each(&:remove)
-        elem.next = n
+        elem.add_next_sibling(n.to_xml)
       end
     end
 
