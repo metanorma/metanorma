@@ -21,9 +21,7 @@ module IsoDoc
     # wordstylesheet_override: Override stylesheet for Word
     # standardsheet: Stylesheet specific to Standard
     # header: Header file for Word
-    # htmlcoverpage: Cover page for HTML
     # wordcoverpage: Cover page for Word
-    # htmlintropage: Introductory page for HTML
     # wordintropage: Introductory page for Word
     # normalfontsize: Font size for body text
     # smallerfontsize: Font size for smaller than body text
@@ -36,9 +34,6 @@ module IsoDoc
     # headerfont: font to use for header text
     # monospace: font to use for monospace text
     # suppressheadingnumbers: suppress heading numbers for clauses
-    # scripts: Scripts file for HTML
-    # scripts_override: Override scripts file for HTML
-    # scripts_pdf: Scripts file for PDF (not used in XSLT PDF)
     # datauriimage: Encode images in HTML output as data URIs
     # breakupurlsintables: whether to insert spaces in URLs in tables
     #   every 40-odd chars
