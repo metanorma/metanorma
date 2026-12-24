@@ -48,25 +48,52 @@ module Metanorma
 
       private
 
+      # The "where" paragraph introduces the symbol list, so the extras
+      # are drawn in source order, not grouped by element name.
       def walk_extras(formula, doc)
         return unless @walker
 
-        @walker.walk_attribute(formula, :dl, doc)
-        @walker.walk_attribute(formula, :p, doc)
-        walk_key(formula, doc)
-        @walker.walk_attribute(formula, :note, doc)
+        if ordered?(formula)
+          each_ordered_element(formula, allow_filter: EXTRAS) do |_, obj|
+            walk_extra(formula, obj, doc)
+          end
+        else
+          @walker.walk_attribute(formula, :dl, doc)
+          @walker.walk_attribute(formula, :p, doc)
+          walk_key(formula, doc)
+          @walker.walk_attribute(formula, :note, doc)
+        end
+      end
+
+      EXTRAS = %i[dl p key note].freeze
+      KEY_EXTRAS = %i[dl p].freeze
+      private_constant :EXTRAS, :KEY_EXTRAS
+
+      def walk_extra(formula, obj, doc)
+        if obj.equal?(attribute_value(formula, :key))
+          walk_key(formula, doc)
+        else
+          @walker.dispatch(obj, doc)
+        end
       end
 
       # Presentation XML wraps the formula's symbol list in <key>
       # (formula/key/dl); the semantic form keeps a bare <dl> sibling.
       # Without this walk the where-clause definitions silently
-      # disappear from the rendered document.
+      # disappear from the rendered document. The key's "where"
+      # paragraph comes before its list.
       def walk_key(formula, doc)
         key = attribute_value(formula, :key)
         return unless key
 
-        @walker.walk_attribute(key, :dl, doc)
-        @walker.walk_attribute(key, :p, doc)
+        if ordered?(key)
+          each_ordered_element(key, allow_filter: KEY_EXTRAS) do |_, obj|
+            @walker.dispatch(obj, doc)
+          end
+        else
+          @walker.walk_attribute(key, :dl, doc)
+          @walker.walk_attribute(key, :p, doc)
+        end
       end
 
       def render_body(formula, doc)
