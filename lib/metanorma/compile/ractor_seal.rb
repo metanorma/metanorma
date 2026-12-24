@@ -183,8 +183,9 @@ module Metanorma
 
             seen[mod] = true
             mod.constants(false).each do |name|
-              next if mod.autoload?(name)
-
+              # Resolve autoloads too: an autoloaded submodule's
+              # constants (e.g. Metanorma::Html::Concerns::TextExtraction
+              # RENDERED_TWIN_SIBLING) would otherwise never be sealed.
               value = constant_value(mod, name) or next
               if value.is_a?(Module)
                 queue << value if value.name&.start_with?("#{root.name}::")
