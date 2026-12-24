@@ -113,7 +113,7 @@ module Metanorma
       # converters each build their own DOMs of the semantic XML;
       # collect this phase's temporaries first so they stack on the
       # live set, not on the converter phase's high-water mark.
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
       stage_guard(:presentation, options) do
@@ -142,7 +142,7 @@ module Metanorma
     # count and RSS - the numbers that tell which stage pins how much
     # of the document graph the marking passes walk.
     def retention_probe(step)
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       rss = File.read("/proc/self/status")[/VmRSS:\s+(\d+)/, 1] rescue "?"
       warn format("[retention] %-22s live_slots=%-10d rss_kb=%s",
                   step, GC.stat[:heap_live_slots], rss)

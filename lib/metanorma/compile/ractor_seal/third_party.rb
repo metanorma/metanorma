@@ -163,7 +163,7 @@ module Metanorma
 
           seal_namespace_constants!(::Relaton::Gb, tolerant: true)
           ::Relaton::Gb::GbScraper.prefix(nil)
-          data = ::Relaton::Gb::GbScraper.instance_variable_get(:@prefixes)
+          data = ::Relaton::Context.current.fetch(:gb_scraper_prefixes)
           Ractor.make_shareable(data)
           unless const_defined?(:GB_PREFIXES, false)
             const_set(:GB_PREFIXES, data)
