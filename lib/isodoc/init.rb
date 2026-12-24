@@ -62,8 +62,6 @@ module IsoDoc
           "toc-heading-levels"
       n = docxml.at(ns(x.sub("toc", "doc-toc"))) and
         @wordToClevels = n.text.to_i
-      n = docxml.at(ns(x.sub("toc", "html-toc"))) and
-        @htmlToClevels = n.text.to_i
     end
 
     def options_preprocess(options)
@@ -177,16 +175,13 @@ module IsoDoc
       @fontlicenseagreement = options[:fontlicenseagreement]
     end
 
+    # The Word converter's page furniture. The HTML cover, HTML intro and
+    # the HTML/PDF script files are gone with the legacy IsoDoc HTML
+    # converter, which was their only reader.
     def init_covers(options)
       @header = options[:header]
-      @htmlcoverpage = options[:htmlcoverpage]
       @wordcoverpage = options[:wordcoverpage]
-      @htmlintropage = options[:htmlintropage]
       @wordintropage = options[:wordintropage]
-      @scripts = options[:scripts] ||
-        File.join(File.dirname(__FILE__), "base_style", "scripts.html")
-      @scripts_pdf = options[:scripts_pdf]
-      @scripts_override = options[:scripts_override]
     end
 
     def init_stylesheets(options)
@@ -198,7 +193,6 @@ module IsoDoc
     end
 
     def init_toc(options)
-      @htmlToClevels = 2
       @wordToClevels = 2
       @tocfigures = options[:tocfigures]
       @toctables = options[:toctables]
