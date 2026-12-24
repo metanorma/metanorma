@@ -24,6 +24,24 @@ RSpec.describe Metanorma::Compile do
     expect(compile.instance_variable_get(:@errors)).to be_empty
   end
 
+  it "schedules one DOCX write when both :doc and :docx are asked for" do
+    ext = compile.send(:extract_extensions, extension_keys: %i[doc docx html])
+    expect(ext).to eq %i[docx html]
+  end
+
+  it "passes the deduplicated list on to the compile run" do
+    options = { extension_keys: %i[docx doc] }
+    compile.send(:get_extensions, options)
+    expect(options[:extension_keys]).to eq %i[docx presentation]
+  end
+
+  it "keeps :doc and :docx apart when they write different files" do
+    allow(processor).to receive(:output_formats)
+      .and_return(doc: "doc", docx: "docx")
+    ext = compile.send(:extract_extensions, extension_keys: %i[doc docx])
+    expect(ext).to eq %i[doc docx]
+  end
+
   it "gives :docx the .docx suffix" do
     expect(compile.send(:effective_output_formats, {})[:docx]).to eq "docx"
   end

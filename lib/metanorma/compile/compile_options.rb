@@ -153,13 +153,23 @@ module Metanorma
         formats = effective_output_formats(options)
         options[:extension_keys] ||=
           default_output_formats(options).reduce([]) { |memo, (k, _)| memo << k }
-        options[:extension_keys].reduce([]) do |memo, e|
+        ret = options[:extension_keys].reduce([]) do |memo, e|
           if formats[e] then memo << e
           else
             unsupported_format_error(e)
             memo
           end
         end
+        dedupe_word_aliases(ret, formats)
+      end
+
+      # :doc and :docx write the same .docx file when both resolve to the
+      # same suffix (metanorma/metanorma#1545). Asking for both must not
+      # schedule two concurrent writes to one file: keep :docx only.
+      def dedupe_word_aliases(exts, formats)
+        same_file = exts.include?(:doc) && exts.include?(:docx) &&
+          formats[:doc] == formats[:docx]
+        same_file ? exts - [:doc] : exts
       end
 
       def font_install(opt)
