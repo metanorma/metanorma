@@ -77,7 +77,7 @@ module Metanorma
       def asciimath_node(document, stem, number)
         text = document.create_element("asciimath")
         text.namespace = stem.namespace
-        text.content = number
+        text.text = number
         text
       end
 
