@@ -142,7 +142,7 @@ module Metanorma
       def read_local_bibitem(uri)
         xml = read_local_bibitem_file(uri) or return nil
         ret = xml.at("//*[local-name() = 'bibdata']") or return nil
-        ret = Nokogiri::XML(ret.to_xml
+        ret = Moxml.parse(ret.to_xml
           .sub(%r{(<bibdata[^>]*?) xmlns=("[^"]+"|'[^']+')}, "\\1")).root
         ret.name = "bibitem"
         ins = ret.at("./*[local-name() = 'docidentifier']") or return nil
@@ -156,7 +156,7 @@ module Metanorma
         file = "#{@localdir}#{uri}.rxl"
         File.file?(file) or file = "#{@localdir}#{uri}.xml"
         File.file?(file) or return nil
-        Nokogiri::XML(File.read(file, encoding: "utf-8"))
+        Moxml.parse(File.read(file, encoding: "utf-8"))
       end
 
       # if citation uri points to local file, get bibitem from it

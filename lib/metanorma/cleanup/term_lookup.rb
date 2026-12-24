@@ -194,7 +194,7 @@ module Metanorma
             nil
           end
           return nil if cur.nil?
-          return cur if cur.name == "term"
+          return cur if cur.element? && cur.name == "term"
         end
       end
 

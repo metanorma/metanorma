@@ -23,8 +23,10 @@ end
 # Nokogiri-parity helpers still called on Moxml nodes by the ported code.
 module Moxml
   module Node
+    # Nokogiri::XML::Node#xml? answers true only for the document node
+    # (type == DOCUMENT_NODE); cleanup passes use it to stop parent walks.
     def xml?
-      true
+      document?
     end
 
     def unlink

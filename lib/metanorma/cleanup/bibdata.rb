@@ -183,7 +183,7 @@ module Metanorma
         yaml.is_a?(Array) and yaml = { "contributor" => yaml }
         yaml["contributor"].each { |c| c["role"] ||= { "type" => "author" } }
         r = yaml2relaton(yaml)
-        Nokogiri::XML(r).xpath("//contributor").reverse_each do |c|
+        Moxml.parse(r).xpath("//contributor").reverse_each do |c|
           ins.next = c
         end
       end
