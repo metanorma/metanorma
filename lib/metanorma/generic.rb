@@ -139,11 +139,15 @@ module Metanorma
       # convert array to hash; if already is hash (no override in customize),
       # don't reconvert
       def default_formats
-        formats.is_a?(Hash) and return
+        if formats.is_a?(Hash)
+          formats.key?(:doc) and
+            self.formats = formats.merge(doc: "docx")
+          return
+        end
         self.formats ||= %w(html doc)
         # :doc is another name for :docx; the file written is .docx.
         self.formats = self.formats.each_with_object({}) do |k, m|
-          m[k.to_sym] = k == "doc" ? "docx" : k
+          m[k.to_sym] = k.to_s == "doc" ? "docx" : k.to_s
         end
         self.formats.merge! DummyProcessor.new.output_formats
       end

@@ -114,9 +114,15 @@ module Metanorma
       end
 
       # The default formats merged with the harness formats, so those
-      # pass extension validation and get an output suffix.
+      # pass extension validation and get an output suffix. A flavor that
+      # offers :doc also accepts :docx: :doc is another name for :docx
+      # (metanorma/metanorma#1545), but :docx is not added to the defaults,
+      # so a default compile writes the DOCX once.
       def effective_output_formats(options)
-        default_output_formats(options).merge(HARNESS_OUTPUT_FORMATS)
+        formats = default_output_formats(options)
+        formats.key?(:doc) && !formats.key?(:docx) and
+          formats = formats.merge(docx: "docx")
+        formats.merge(HARNESS_OUTPUT_FORMATS)
       end
 
       # Whether +ext+ is generated from presentation XML, honouring both the

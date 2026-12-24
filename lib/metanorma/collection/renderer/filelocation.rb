@@ -96,8 +96,10 @@ ext)
       # Determine if file should be moved to subdirectory
       def should_move_to_subdirectory?(ext, output_basename, explicit_custom)
         if explicit_custom
-          # For explicit output-filename: move html, doc, pdf, presentation.xml
-          ext.end_with?("html") || ext == "doc" || ext == "pdf" ||
+          # For explicit output-filename: move html, Word (doc/docx), pdf,
+          # presentation.xml. Word output is .docx since the legacy .doc
+          # converter was deleted (metanorma/metanorma#1545).
+          ext.end_with?("html") || %w(doc docx pdf).include?(ext) ||
             output_basename.end_with?(".presentation.xml")
         else
           # Default: only HTML and presentation files
