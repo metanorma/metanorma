@@ -7,7 +7,6 @@ require_relative "../../../metanorma-core"
 require_relative "../filelookup/filelookup"
 require_relative "../multilingual/multilingual"
 require_relative "utils"
-require_relative "render_word"
 require_relative "navigation"
 require_relative "svg"
 require_relative "../log"
@@ -300,8 +299,20 @@ module Metanorma
           pdfconv(pdf_portfolio_mn2pdf_options)
             .convert(pres, nil, nil,
                      File.join(@outdir, "collection.portfolio.pdf"))
-        options[:format].include?(:doc) and docconv_convert(pres)
+        options[:format].include?(:doc) and collection_doc_unavailable
         bilingual_output(options, pres)
+      end
+
+      COLLECTION_DOC_UNAVAILABLE =
+        "[metanorma] Warning: collection-level Word output (:doc) is not " \
+        "available after the legacy Word converter was removed; skipping " \
+        "collection.doc. Single documents still get .doc/.docx.".freeze
+
+      # Collection-level Word output was built on the deleted legacy Word
+      # (MHTML) converter (metanorma/metanorma#1545). Warn and go on, so
+      # the other outputs of the run are still built.
+      def collection_doc_unavailable
+        ::Metanorma::Util.log(COLLECTION_DOC_UNAVAILABLE, :warning)
       end
 
       def concatenate_outputs_prep(_options)
