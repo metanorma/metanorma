@@ -11,9 +11,10 @@ module Metanorma
     # the autoloads above the metanorma-core require.
     require "liquid"
     require "lutaml/model"
+    require_relative "context"
 
     unless defined?(TEMPLATES_ROOT)
-      TEMPLATES_ROOT = File.join(__dir__, "html", "templates")
+      TEMPLATES_ROOT = File.join(__dir__, "html", "templates").freeze
 
       Liquid::Environment.default.file_system = Liquid::LocalFileSystem.new(
         TEMPLATES_ROOT, "_%s.html.liquid"
@@ -54,23 +55,19 @@ module Metanorma
     def seed_flavors!
       return unless defined?(Metanorma::Core::Flavors)
 
-      if Ractor.current == Ractor.main
-        return if @flavors_seeded
-        @flavors_seeded = true
-      else
-        return if Thread.current[:metanorma_html_flavors_seeded]
-        Thread.current[:metanorma_html_flavors_seeded] = true
+      Metanorma::Context.current.fetch(:metanorma_html_flavors_seeded) do
+        Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
+                                            name: :document,
+                                            model_root: Metanorma::Document::Root,
+                                            renderers: { html: BaseRenderer },
+                                          ))
+        Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
+                                            name: :standoc,
+                                            model_root: "Metanorma::Standoc::Document::Root",
+                                            renderers: { html: StandardRenderer },
+                                          ))
+        true
       end
-      Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
-                                          name: :document,
-                                          model_root: Metanorma::Document::Root,
-                                          renderers: { html: BaseRenderer },
-                                        ))
-      Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
-                                          name: :standoc,
-                                          model_root: "Metanorma::Standoc::Document::Root",
-                                          renderers: { html: StandardRenderer },
-                                        ))
     end
   end
 end

@@ -11,7 +11,7 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     script = <<~RUBY
       require "timeout"
       require "metanorma"
-      require "metanorma-generic"
+      require "metanorma/generic"
       #{body}
     RUBY
     Open3.capture2e(RbConfig.ruby, "-e", script)
@@ -66,5 +66,26 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     RUBY
     expect(status.success?).to be(true), out
     expect(out).to include("MAIN_OK")
+  end
+
+  it "republishes Lutaml model metadata for workers after imports" do
+    out, status = run_script(<<~'RUBY')
+      Metanorma::Compile::RactorSeal.seal!
+      xml = '<contributor><role type="author"/><person><name><completename>Foo</completename></name></person></contributor>'
+      probe = Ractor.new(xml) do |x|
+        begin
+          Relaton::Bib::Contributor.from_xml(x).person.name.completename.content
+        rescue Exception => e
+          [e.class.name, e.message]
+        end
+      end
+      got = Timeout.timeout(60) do
+        defined?(Ractor::Port) ? probe.value : probe.take
+      end
+      raise got.inspect unless got == "Foo"
+      puts "LUTAML_OK"
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("LUTAML_OK")
   end
 end

@@ -2,6 +2,7 @@ require "asciidoctor"
 require "tempfile"
 require "uuidtools"
 require "htmlentities"
+require_relative "../metanorma/context"
 require "nokogiri"
 require "moxml"
 
@@ -131,13 +132,7 @@ module Metanorma
       NS_CACHE_LIMIT = 10_000
 
       def ns(xpath)
-        # The main Ractor keeps the cache in the module ivar; a non-main
-        # Ractor cannot, so it keeps its own in a Thread-local slot.
-        cache = if Ractor.current == Ractor.main
-                  @ns_cache ||= {}
-                else
-                  Thread.current[:metanorma_ns_cache] ||= {}
-                end
+        cache = Metanorma::Context.current.fetch(:metanorma_ns_cache) { {} }
         cached = cache[xpath] and return cached.dup
 
         cache.clear if cache.size >= NS_CACHE_LIMIT

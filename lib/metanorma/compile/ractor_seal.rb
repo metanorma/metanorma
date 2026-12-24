@@ -54,9 +54,10 @@ module Metanorma
         attr_reader :sealed_converters, :sealed_converter_catch_all,
                     :sealed_extension_groups, :sealed_safe_mode_names,
                     :sealed_processor_classes, :sealed_flavors,
-                    :sealed_configuration_logs, :sealed_generic_configuration,
                     :liquid_strainer_class, :liquid_templates_root,
-                    :sealed_versioned_modules
+                    :sealed_versioned_modules,
+                    :sealed_liquid_condition_operators,
+                    :sealed_liquid_condition_literals
 
         # Snapshot Asciidoctor's global registries and install the
         # worker overrides. Call once in the main Ractor, after all
@@ -74,9 +75,9 @@ module Metanorma
           seal_extension_groups!
           seal_safe_mode!
           seal_processor_classes!
-          seal_configuration!
-          seal_generic_configuration!
           seal_liquid!
+          seal_liquid_condition!
+          seal_lutaml_models!
           seal_mirror!
           seal_versioned_modules!
           ::Metanorma::Core::GemDirs.seal!
@@ -151,11 +152,14 @@ module Metanorma
         end
 
         def worker_normalize_regexp(kind)
-          regexps = Thread.current[:metanorma_unicode_normalize_regexps] ||= {
-            d: Regexp.compile(::UnicodeNormalize::REGEXP_D_STRING, ::Regexp::EXTENDED),
-            c: Regexp.compile(::UnicodeNormalize::REGEXP_C_STRING, ::Regexp::EXTENDED),
-            k: Regexp.compile(::UnicodeNormalize::REGEXP_K_STRING, ::Regexp::EXTENDED),
-          }
+          regexps = ::Metanorma::Context.current
+            .fetch(:metanorma_unicode_normalize_regexps) do
+              {
+                d: Regexp.compile(::UnicodeNormalize::REGEXP_D_STRING, ::Regexp::EXTENDED),
+                c: Regexp.compile(::UnicodeNormalize::REGEXP_C_STRING, ::Regexp::EXTENDED),
+                k: Regexp.compile(::UnicodeNormalize::REGEXP_K_STRING, ::Regexp::EXTENDED),
+              }
+            end
           regexps.fetch(kind)
         end
 
@@ -233,6 +237,8 @@ module Metanorma
             defined?(::Relaton::Render)
           seal_namespace_constants!(::Metanorma::Generic) if
             defined?(::Metanorma::Generic)
+          seal_namespace_constants!(::Metanorma::Html, tolerant: true) if
+            defined?(::Metanorma::Html)
           seal_namespace_constants!(::IsoDoc, tolerant: true) if
             defined?(::IsoDoc)
           if defined?(::Logger::Severity)
@@ -380,31 +386,6 @@ module Metanorma
           @sealed_processor_classes = Ractor.make_shareable(classes.freeze)
         end
 
-        # Metanorma.configuration is a lazily created module ivar
-        # (Metanorma::Config#configuration) whose logs array PhaseTimer may
-        # extend; a worker gets its own Configuration seeded from the logs
-        # sealed here (see ConfigurationSeal).
-        def seal_configuration!
-          logs = ::Metanorma.configuration.logs
-          @sealed_configuration_logs = Ractor.make_shareable(logs.dup.freeze)
-        end
-
-        # Metanorma::Generic.configuration is a class-level attribute set
-        # of the generic flavor; a %customize% document updates it during
-        # conversion, so a worker gets its own mutable Configuration seeded
-        # from the attribute values sealed here (see
-        # GenericConfigurationSeal).
-        def seal_generic_configuration!
-          return unless defined?(::Metanorma::Generic::Configuration)
-
-          config = ::Metanorma::Generic.configuration
-          attrs = ::Metanorma::Generic::Configuration::CONFIG_ATTRS
-            .each_with_object({}) do |attr, acc|
-              acc[attr] = copy_value(config.public_send(attr))
-            end
-          @sealed_generic_configuration = Ractor.make_shareable(attrs)
-        end
-
         # Metanorma.versioned walks every constant in the Metanorma
         # namespace via all_modules (const_get on each, triggering
         # autoloads) — a worker may not read most of those constants.
@@ -479,6 +460,65 @@ module Metanorma
           @liquid_templates_root = ::Metanorma::Html::TEMPLATES_ROOT.dup.freeze
         end
 
+        # Liquid::Condition keeps its operator table and method-literal
+        # table in class variables (@@operators / @@method_literals), and a
+        # non-main Ractor cannot read any class variable. Snapshot both as
+        # shareable values; LiquidConditionSeal serves them in workers.
+        def seal_liquid_condition!
+          return unless defined?(::Liquid::Condition)
+
+          @sealed_liquid_condition_operators =
+            Ractor.make_shareable(::Liquid::Condition.operators)
+          @sealed_liquid_condition_literals =
+            Ractor.make_shareable(
+              ::Liquid::Condition.class_variable_get(:@@method_literals),
+            )
+        end
+
+        # Lutaml::Model serialisable classes serve worker Ractors from a
+        # shareable snapshot of their attribute and mapping metadata
+        # (publish_ractor_metadata!). The snapshot is refreshed on each
+        # `attribute` declaration, but not after import_model_attributes /
+        # import_model_mappings — Relaton::Bib::Contributor imports
+        # ContributionInfo after its own attributes, and a worker then sees
+        # the pre-import snapshot ("Attribute 'person' not found"). Load the
+        # Relaton models in main and republish every loaded model's snapshot.
+        def seal_lutaml_models!
+          return unless defined?(::Lutaml::Model::Serializable)
+
+          force_load_namespace(::Relaton) if defined?(::Relaton)
+          ObjectSpace.each_object(Class) do |klass|
+            next unless klass < ::Lutaml::Model::Serializable
+            next unless klass.respond_to?(:publish_ractor_metadata!)
+
+            klass.publish_ractor_metadata!
+          end
+        end
+
+        # Resolve every constant (autoloads included) under +root+ so the
+        # seal sees lazily loaded model classes. Load failures are skipped.
+        def force_load_namespace(root)
+          seen = {}
+          queue = [root]
+          until queue.empty?
+            mod = queue.shift
+            next if seen[mod]
+
+            seen[mod] = true
+            mod.constants(false).each do |name|
+              value = begin
+                mod.const_get(name, false)
+              rescue StandardError, LoadError
+                next
+              end
+              next unless value.is_a?(Module)
+              next unless value.name&.start_with?("#{root.name}::")
+
+              queue << value
+            end
+          end
+        end
+
         # The flavor/taste table (Metanorma::Core::Flavors) is memoised in a
         # module ivar and holds Flavor entries with renderer Procs. Seal
         # each entry as a shareable descriptor; a worker builds its own
@@ -518,24 +558,6 @@ module Metanorma
 
         private
 
-        # Deep copy of plain configuration data (String/Array/Hash) so
-        # Ractor.make_shareable freezes the copies, not the main Ractor's
-        # live configuration values.
-        def copy_value(value)
-          case value
-          when ::Hash
-            value.each_with_object({}) do |(key, item), acc|
-              acc[copy_value(key)] = copy_value(item)
-            end
-          when ::Array
-            value.map { |item| copy_value(item) }
-          when ::String
-            value.dup
-          else
-            value
-          end
-        end
-
         def flavor_descriptor(flavor)
           {
             name: flavor.name,
@@ -564,16 +586,14 @@ module Metanorma
             ::Liquid::Environment.prepend(LiquidEnvironmentSeal)
             ::Liquid::Environment.singleton_class.prepend(LiquidEnvironmentSeal)
           end
+          if defined?(::Liquid::Condition)
+            ::Liquid::Condition.singleton_class.prepend(LiquidConditionSeal)
+          end
           if defined?(::Relaton::Logger)
             ::Relaton::Logger.singleton_class.prepend(RelatonLoggerSeal)
           end
           ::Metanorma.singleton_class.prepend(VersionedSeal)
           ::Metanorma::Registry.singleton_class.prepend(RegistrySeal)
-          ::Metanorma.singleton_class.prepend(ConfigurationSeal)
-          if defined?(::Metanorma::Generic::Configuration)
-            ::Metanorma::Generic.singleton_class
-              .prepend(GenericConfigurationSeal)
-          end
           if @sealed_flavors
             ::Metanorma::Core::Flavors.singleton_class.prepend(FlavorsSeal)
           end
@@ -587,8 +607,9 @@ module Metanorma
         def instance
           return super if Ractor.current == Ractor.main
 
-          Thread.current[:metanorma_ractor_registry] ||=
+          ::Metanorma::Context.current.fetch(:metanorma_ractor_registry) do
             Metanorma::Compile::RactorSeal.build_registry
+          end
         end
       end
 
@@ -614,8 +635,9 @@ module Metanorma
         def default
           return super if Ractor.current == Ractor.main
 
-          Thread.current[:metanorma_liquid_environment] ||=
+          ::Metanorma::Context.current.fetch(:metanorma_liquid_environment) do
             Metanorma::Compile::RactorSeal.build_liquid_environment
+          end
         end
 
         def initialize
@@ -634,18 +656,24 @@ module Metanorma
         end
       end
 
-      # Worker-side Metanorma.configuration: the module ivar @configuration
-      # is not shareable, so a worker starts its own Configuration from the
-      # logs sealed in main (PhaseTimer may extend its logs array).
-      module ConfigurationSeal
-        def configuration
+      # Liquid::Condition reads two class variables: @@operators (the
+      # operator dispatch table) and @@method_literals (blank/empty
+      # literals). A non-main Ractor cannot read any class variable; serve
+      # both from the shareable copies sealed in main (see
+      # .seal_liquid_condition!).
+      module LiquidConditionSeal
+        def operators
           return super if Ractor.current == Ractor.main
 
-          Thread.current[:metanorma_configuration] ||=
-            ::Metanorma::Configuration.new.tap do |config|
-              config.logs = Metanorma::Compile::RactorSeal
-                .sealed_configuration_logs.dup
-            end
+          Metanorma::Compile::RactorSeal.sealed_liquid_condition_operators
+        end
+
+        def parse_expression(parse_context, markup, safe: false)
+          return super if Ractor.current == Ractor.main
+
+          literal = Metanorma::Compile::RactorSeal
+            .sealed_liquid_condition_literals[markup]
+          literal || parse_context.parse_expression(markup, safe: safe)
         end
       end
 
@@ -664,31 +692,14 @@ module Metanorma
 
       # relaton's logger configuration is a module-level singleton whose
       # logger pool is per-document (metanorma installs a :my_logger
-      # StringIO log per compile); a worker gets its own configuration.
+      # StringIO log per compile); a worker keeps its own configuration on
+      # its Metanorma::Context.
       module RelatonLoggerSeal
         def configuration
           return super if Ractor.current == Ractor.main
 
-          Thread.current[:relaton_logger_configuration] ||=
+          ::Metanorma::Context.current.relaton_logger_configuration ||=
             ::Relaton::Logger::Configuration.new
-        end
-      end
-
-      # Worker-side Metanorma::Generic.configuration: the class ivar
-      # @configuration is not shareable and a %customize% document updates
-      # it during conversion, so a worker starts its own mutable
-      # Configuration seeded from the values sealed in main.
-      module GenericConfigurationSeal
-        def configuration
-          return super if Ractor.current == Ractor.main
-
-          Thread.current[:metanorma_generic_configuration] ||=
-            ::Metanorma::Generic::Configuration.new.tap do |config|
-              Metanorma::Compile::RactorSeal.sealed_generic_configuration
-                .each do |attr, value|
-                  config.public_send(:"#{attr}=", value)
-                end
-            end
         end
       end
 
@@ -699,8 +710,9 @@ module Metanorma
         def table
           return super if Ractor.current == Ractor.main
 
-          Thread.current[:metanorma_ractor_flavor_table] ||=
+          ::Metanorma::Context.current.fetch(:metanorma_ractor_flavor_table) do
             Metanorma::Compile::RactorSeal.build_flavor_table
+          end
         end
       end
 
@@ -763,12 +775,15 @@ module Metanorma
 
       # LoggerManager memoises one Logger in @logger and rewrites its own
       # singleton class on first call (logging.rb:94-118) — neither works
-      # from a worker. Give each worker thread its own Logger.
+      # from a worker. A worker logs through its Metanorma::Context logger
+      # (the per-document sink), or a fresh Logger on +pipe+ when the
+      # Context has none bound.
       module LoggerManagerSeal
         def logger(pipe = $stderr)
           return super if Ractor.current == Ractor.main
 
-          Thread.current[:metanorma_asciidoctor_logger] ||= ::Logger.new(pipe)
+          context = ::Metanorma::Context.current
+          context.logger ||= ::Logger.new(pipe)
         end
       end
 

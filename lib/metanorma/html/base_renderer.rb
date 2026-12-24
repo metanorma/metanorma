@@ -441,9 +441,6 @@ module Metanorma
 
       # --- Document Assembly ---
 
-      TEMPLATE_CACHE = {} # rubocop:disable Style/MutableConstant
-      TEMPLATE_CACHE_MUTEX = Mutex.new
-
       # Flavor renderers supply gem-owned Liquid directories, most-specific
       # first. A taste can prepend its directory to super without registration
       # or changing the theme. Organization theme templates retain priority.
@@ -475,18 +472,16 @@ module Metanorma
         template.render(context)
       end
 
-      # Parsed Liquid template cache. The main Ractor shares TEMPLATE_CACHE
-      # under its mutex; a non-main Ractor cannot read the constant hash or
-      # the mutex, so it keeps its own cache in a Thread-local slot.
+      # Parsed Liquid template cache, per Ractor (the Context memo).
       def cached_template(template_path)
-        if Ractor.current == Ractor.main
-          TEMPLATE_CACHE_MUTEX.synchronize do
-            TEMPLATE_CACHE[template_path] ||= Liquid::Template.parse(File.read(template_path))
+        context = Metanorma::Context.current
+        cache = context.fetch(:metanorma_html_template_cache) { {} }
+        cache[template_path] ||
+          context.synchronize(:metanorma_html_template_cache) do
+            cache[template_path] ||= Liquid::Template.parse(
+              File.read(template_path),
+            )
           end
-        else
-          cache = Thread.current[:metanorma_html_template_cache] ||= {}
-          cache[template_path] ||= Liquid::Template.parse(File.read(template_path))
-        end
       end
 
       # Site-mode hooks. A site build mixes Html::SitePage into the renderer:
@@ -596,6 +591,7 @@ module Metanorma
                                   default: "or click" },
         "exit" => { key: "exit", default: "Exit" },
       }.freeze
+      Ractor.make_shareable(CHROME_I18N_KEYS)
 
       def chrome_labels
         @chrome_labels ||= CHROME_I18N_KEYS.each_with_object({}) do |(name, spec), out|
