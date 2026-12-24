@@ -314,6 +314,7 @@ RSpec.describe Metanorma::Collection do
         .to include "<h1>ISO Collection 1"
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.xml")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.presentation.xml")).to be true
@@ -325,6 +326,7 @@ RSpec.describe Metanorma::Collection do
         .to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-en.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.presentation.xml"))
@@ -337,6 +339,7 @@ RSpec.describe Metanorma::Collection do
         .to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice1-en.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.presentation.xml"))
@@ -554,11 +557,14 @@ RSpec.describe Metanorma::Collection do
       end.to output(/collection-level Word output \(:doc\) is not available/)
         .to_stdout
       expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
       expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
       FileUtils.rm_rf of
     end
 
@@ -577,12 +583,14 @@ RSpec.describe Metanorma::Collection do
       end.to output(/collection-level Word output \(:doc\) is not available/)
         .to_stdout
       expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
       expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/riceamd.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.html")).to be false

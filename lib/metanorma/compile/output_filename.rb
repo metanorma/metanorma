@@ -46,10 +46,7 @@ module Metanorma
       # @param format [Symbol] the format
       # @return [String, nil] the full file path name with the format extension
       def for_format(format)
-        formats = @processor&.output_formats || {}
-        ext = formats[format]
-        # :docx is accepted wherever :doc is offered (metanorma/metanorma#1545)
-        ext ||= "docx" if format == :docx && formats.key?(:doc)
+        ext = Metanorma::Processor.extension_for(@processor, format)
         ext ? with_extension(ext) : nil
       end
 

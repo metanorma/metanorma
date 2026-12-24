@@ -404,9 +404,8 @@ module Metanorma
     def output_format_mapping
       @extensions && @processor or return {}
       @extensions.each_with_object({}) do |ext, mapping|
-        if @processor.output_formats[ext]
-          mapping[ext] = @processor.output_formats[ext]
-        end
+        suffix = Metanorma::Processor.extension_for(@processor, ext)
+        suffix and mapping[ext] = suffix
       end
     end
 

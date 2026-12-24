@@ -113,6 +113,21 @@ module Metanorma
     #   raise "This is an abstract class!"
     # end
 
+    # The file extension +processor+ writes for +format+. :docx is accepted
+    # wherever :doc is offered (:doc is another name for :docx,
+    # metanorma/metanorma#1545), so it resolves to "docx" even when the
+    # processor's own output_formats list :doc only. Works on any object
+    # answering #output_formats, so flavor and stand-in processors share it.
+    #
+    # @param processor [#output_formats]
+    # @param format [Symbol]
+    # @return [String, nil]
+    def self.extension_for(processor, format)
+      formats = processor&.output_formats || {}
+      formats[format] ||
+        (format == :docx && formats.key?(:doc) ? "docx" : nil)
+    end
+
     # Whether the given output extension is downstream of the
     # presentation XML stage (and therefore needs presentation XML
     # generated first). Defaults to true for HTML/Word/PDF. Other formats

@@ -23,7 +23,7 @@ module Metanorma
 
       # Generate output filename with correct extension
       def output_filename_with_extension(fname, format, processor)
-        ext = processor.output_formats[format]
+        ext = Metanorma::Processor.extension_for(processor, format)
         fname_base = File.basename(fname)
         # ONLY replace .xml or .html extensions, NEVER remove section numbers
         if /\.(xml|html)$/.match?(fname_base)
@@ -76,7 +76,7 @@ ext)
       # carries the custom pdf filename (:new_output_fname) and the flavour
       # :processor resolving the format-to-extension mapping.
       def file_compile_format(fname, ident, format, outputs, opts)
-        ext = opts[:processor].output_formats[format]
+        ext = Metanorma::Processor.extension_for(opts[:processor], format)
         output_fname = output_filename_with_extension(fname, format,
                                                       opts[:processor])
         output_fname = handle_new_output_filename(output_fname,
@@ -95,6 +95,7 @@ ext)
 
       # Determine if file should be moved to subdirectory
       def should_move_to_subdirectory?(ext, output_basename, explicit_custom)
+        ext = ext.to_s # a format with no known extension resolves to nil
         if explicit_custom
           # For explicit output-filename: move html, Word (doc/docx), pdf,
           # presentation.xml. Word output is .docx since the legacy .doc

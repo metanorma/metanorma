@@ -120,8 +120,9 @@ module Metanorma
       # so a default compile writes the DOCX once.
       def effective_output_formats(options)
         formats = default_output_formats(options)
-        formats.key?(:doc) && !formats.key?(:docx) and
-          formats = formats.merge(docx: "docx")
+        docx = Metanorma::Processor.extension_for(@processor, :docx)
+        docx && !formats.key?(:docx) and
+          formats = formats.merge(docx: docx)
         formats.merge(HARNESS_OUTPUT_FORMATS)
       end
 
@@ -160,13 +161,14 @@ module Metanorma
             memo
           end
         end
-        dedupe_word_aliases(ret, formats)
+        dedupe_extensions(ret, formats)
       end
 
-      # :doc and :docx write the same .docx file when both resolve to the
-      # same suffix (metanorma/metanorma#1545). Asking for both must not
-      # schedule two concurrent writes to one file: keep :docx only.
-      def dedupe_word_aliases(exts, formats)
+      # A repeated extension key, or :doc next to :docx when both resolve to
+      # the same suffix (metanorma/metanorma#1545), would schedule concurrent
+      # writes to one file. Keep each key once, and :docx only of the pair.
+      def dedupe_extensions(exts, formats)
+        exts = exts.uniq
         same_file = exts.include?(:doc) && exts.include?(:docx) &&
           formats[:doc] == formats[:docx]
         same_file ? exts - [:doc] : exts

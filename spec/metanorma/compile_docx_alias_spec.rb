@@ -35,6 +35,32 @@ RSpec.describe Metanorma::Compile do
     expect(options[:extension_keys]).to eq %i[docx presentation]
   end
 
+  it "schedules one DOCX write for repeated :docx keys" do
+    ext = compile.send(:extract_extensions, extension_keys: %i[docx docx])
+    expect(ext).to eq %i[docx]
+  end
+
+  it "schedules one DOCX write for :doc with repeated :docx keys" do
+    ext = compile.send(:extract_extensions,
+                       extension_keys: %i[doc docx docx])
+    expect(ext).to eq %i[docx]
+  end
+
+  it "reports the .docx file in output_format_mapping after a :docx run" do
+    compile.instance_variable_set(:@extensions, %i[docx presentation])
+    expect(compile.output_format_mapping)
+      .to eq(docx: "docx", presentation: "presentation.xml")
+  end
+
+  it "resolves :docx to docx for a processor that lists :doc only" do
+    expect(Metanorma::Processor.extension_for(processor, :docx))
+      .to eq "docx"
+  end
+
+  it "resolves nothing for a format the processor does not offer" do
+    expect(Metanorma::Processor.extension_for(processor, :sts)).to be_nil
+  end
+
   it "keeps :doc and :docx apart when they write different files" do
     allow(processor).to receive(:output_formats)
       .and_return(doc: "doc", docx: "docx")

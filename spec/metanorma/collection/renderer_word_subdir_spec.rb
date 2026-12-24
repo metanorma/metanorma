@@ -35,4 +35,29 @@ RSpec.describe Metanorma::Collection::Renderer do
     move("docx")
     expect(File.exist?(File.join(outdir, "sub", "member.docx"))).to be true
   end
+
+  it "names a member's :docx output .docx for a :doc-only processor" do
+    name = renderer.send(:output_filename_with_extension, "member.xml",
+                         :docx, Metanorma::Standoc::Processor.new)
+    expect(name).to eq "member.docx"
+  end
+
+  it "registers the .docx path for a member that asks for :docx" do # rubocop:disable RSpec/ExampleLength
+    files = instance_double(Metanorma::Collection::FileLookup,
+                            preserve_directory_structure?: nil,
+                            get: nil)
+    renderer.instance_variable_set(:@files, files)
+    outputs = {}
+    renderer.send(:file_compile_format, "member.xml", "id1", :docx, outputs,
+                  processor: Metanorma::Standoc::Processor.new)
+    expect(outputs[:docx]).to eq File.join(outdir, "member.docx")
+  end
+
+  it "does not fail on a format with no known extension" do
+    File.write(File.join(outdir, "member.xyz"), "x")
+    expect do
+      renderer.send(:preserve_output_dir_structure, "sub/member.xml",
+                    "member.xyz", nil, explicit_custom: true)
+    end.not_to raise_error
+  end
 end
