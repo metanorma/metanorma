@@ -16,7 +16,8 @@ module Metanorma
       def output_formats
         super.merge(
           html: "html",
-          doc: "doc",
+          # :doc is another name for :docx; the file written is .docx.
+          doc: "docx",
           pdf: "pdf",
         )
       end

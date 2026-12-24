@@ -55,12 +55,18 @@ module Metanorma
 
     # The Word output converter of standoc, generic and every flavor
     # without a DOCX adapter of its own, for both the +doc+ and the +docx+
-    # format: the file it writes is always a DOCX package, whatever the
-    # output extension (the adapter saves with +format: :docx+).
+    # format. +doc+ is another name for +docx+: the file written is always
+    # a DOCX package with a .docx name. DOCX content is never written to a
+    # .doc file; a .doc target is renamed to .docx.
     #
     # It answers the +convert+ call the processors and the Asciidoctor
     # +outputs+ step make on their output converters.
     class Converter
+      # Output file name for +path+: a .doc name becomes .docx.
+      def self.docx_path(path)
+        path.sub(/\.doc\z/i, ".docx")
+      end
+
       attr_reader :options
 
       def initialize(options = {})
@@ -72,13 +78,17 @@ module Metanorma
       #   +input_filename+ when nil
       # @param _debug [Boolean] unused; kept for the converter signature
       # @param output_filename [String, nil] destination; defaults to
-      #   +input_filename+ with a .docx extension
+      #   +input_filename+ with a .docx extension. A .doc name is written
+      #   as .docx.
+      # @return [String] the path written
       # rubocop:disable Style/OptionalBooleanParameter -- positional, the
       # IsoDoc::Convert#convert signature callers already use
       def convert(input_filename, file = nil, _debug = false,
                   output_filename = nil)
-        output_filename ||=
-          "#{input_filename.sub(/(\.presentation)?\.xml\z/, '')}.docx"
+        output_filename = self.class.docx_path(
+          output_filename ||
+            "#{input_filename.sub(/(\.presentation)?\.xml\z/, '')}.docx",
+        )
         Docx.convert(file || input_filename, output_filename)
         output_filename
       end

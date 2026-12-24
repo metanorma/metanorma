@@ -578,7 +578,8 @@ RSpec.describe Metanorma::Collection do
         .to_stdout
       expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
       expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
-      expect(File.exist?("#{OUTPATH}/dummy.doc")).to be true
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
+      expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false

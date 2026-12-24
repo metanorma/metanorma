@@ -69,7 +69,7 @@ module Metanorma
         html_converter(node)&.convert("#{@filename}.presentation.xml",
                                       nil, false, "#{@filename}.html")
         doc_converter(node)&.convert("#{@filename}.presentation.xml",
-                                     nil, false, "#{@filename}.doc")
+                                     nil, false, "#{@filename}.docx")
         pdf_converter(node)&.convert("#{@filename}.presentation.xml",
                                      nil, false, "#{@filename}.pdf")
       end

@@ -26,7 +26,7 @@ RSpec.describe Metanorma::Generic::Processor do
 
     it "registers output formats against metanorma" do
       output = <<~OUTPUT
-        [[:doc, "doc"], [:html, "html"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+        [[:doc, "docx"], [:html, "html"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
       OUTPUT
 
       Metanorma::Generic.configuration = nil
@@ -81,20 +81,23 @@ RSpec.describe Metanorma::Generic::Processor do
   end
 
   # IsoDoc::Generic::WordConvert is deleted (metanorma/metanorma#1545):
-  # :doc is another name for :docx, a DOCX package from the core converter.
-  it "writes :doc as a DOCX package through the core DOCX converter" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
-    out = "test_generic.doc"
-    FileUtils.rm_f out
-    processor.output(<<~INPUT, "test_generic.xml", out, :doc)
+  # :doc is another name for :docx, a DOCX package from the core converter,
+  # always written as .docx (never as .doc).
+  it "writes :doc as a .docx package through the core DOCX converter" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+    outs = %w(test_generic.doc test_generic.docx)
+    FileUtils.rm_f outs
+    processor.output(<<~INPUT, "test_generic.xml", "test_generic.doc", :doc)
       <generic-standard xmlns="https://www.metanorma.org/ns/generic">
       <sections><clause id="A" displayorder="1"><fmt-title>Scope</fmt-title>
       <p id="B">Generic body text.</p></clause></sections>
       </generic-standard>
     INPUT
-    expect(File.binread(out, 2)).to eq "PK"
-    body = Zip::File.open(out) { |z| z.read("word/document.xml") }
+    expect(File.exist?("test_generic.doc")).to be false
+    body = Zip::File.open("test_generic.docx") do |z|
+      z.read("word/document.xml")
+    end
     expect(body).to include("Generic body text.")
   ensure
-    FileUtils.rm_f out
+    FileUtils.rm_f outs
   end
 end

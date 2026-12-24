@@ -16,7 +16,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "converts a blank document" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f %w(test.doc test.docx)
     input = <<~INPUT
       = Document title
       Author
@@ -30,7 +30,8 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to strip_guid(output)
-    expect(File.exist?("test.doc")).to be true
+    expect(File.exist?("test.docx")).to be true
+    expect(File.exist?("test.doc")).to be false
     expect(File.exist?("test.pdf")).to be true
     expect(File.exist?("htmlstyle.css")).to be false
   end

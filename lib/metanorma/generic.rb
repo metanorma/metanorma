@@ -141,8 +141,9 @@ module Metanorma
       def default_formats
         formats.is_a?(Hash) and return
         self.formats ||= %w(html doc)
+        # :doc is another name for :docx; the file written is .docx.
         self.formats = self.formats.each_with_object({}) do |k, m|
-          m[k.to_sym] = k
+          m[k.to_sym] = k == "doc" ? "docx" : k
         end
         self.formats.merge! DummyProcessor.new.output_formats
       end

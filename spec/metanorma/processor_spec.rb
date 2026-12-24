@@ -15,7 +15,7 @@ RSpec.describe Metanorma::Standoc::Processor do
 
   it "registers output formats against metanorma" do
     output = <<~OUTPUT
-      [[:doc, "doc"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+      [[:doc, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
     OUTPUT
     expect(processor.output_formats.sort.to_s).to be_xml_equivalent_to output.strip
   end
@@ -79,29 +79,39 @@ RSpec.describe Metanorma::Standoc::Processor do
 
   # The legacy .doc (MHTML) converter is deleted (metanorma/metanorma#1545):
   # :doc is another name for :docx, a DOCX package from the core Uniword
-  # converter, written under the .doc name.
+  # converter. The file written is always .docx, never .doc.
   %i[doc docx].each do |format|
-    it "generates #{format.upcase} as a DOCX package from IsoDoc XML" do
-      out = "test.#{format}"
-      FileUtils.rm_f out
-      processor.output(DOC_INPUT, "test.xml", out, format)
-      expect(File.binread(out, 2)).to eq "PK"
-      expect(docx_document_xml(out))
+    it "generates #{format.upcase} as a .docx package from IsoDoc XML" do
+      FileUtils.rm_f %w(test.doc test.docx)
+      processor.output(DOC_INPUT, "test.xml", "test.docx", format)
+      expect(File.binread("test.docx", 2)).to eq "PK"
+      expect(docx_document_xml("test.docx"))
         .to include("Terms, Definitions, Symbols and Abbreviated Terms")
     ensure
-      FileUtils.rm_f out
+      FileUtils.rm_f %w(test.doc test.docx)
     end
+  end
+
+  it "writes a .docx file, not a .doc file, when asked for a .doc name" do
+    FileUtils.rm_f %w(test.doc test.docx)
+    processor.output(DOC_INPUT, "test.xml", "test.doc", :doc)
+    expect(File.exist?("test.doc")).to be false
+    expect(File.binread("test.docx", 2)).to eq "PK"
+  ensure
+    FileUtils.rm_f %w(test.doc test.docx)
+  end
+
+  it "maps :doc to the .docx extension" do
+    expect(processor.output_formats[:doc]).to eq "docx"
   end
 
   it "sends :doc and :docx through the same core DOCX converter" do
     converter = instance_double(Metanorma::Docx::Converter, convert: nil)
     allow(Metanorma::Docx::Converter).to receive(:new).and_return(converter)
-    processor.output(DOC_INPUT, "test.xml", "test.doc", :doc)
+    processor.output(DOC_INPUT, "test.xml", "test.docx", :doc)
     processor.output(DOC_INPUT, "test.xml", "test.docx", :docx)
     expect(converter).to have_received(:convert)
-      .with("test.xml", DOC_INPUT, nil, "test.doc")
-    expect(converter).to have_received(:convert)
-      .with("test.xml", DOC_INPUT, nil, "test.docx")
+      .with("test.xml", DOC_INPUT, nil, "test.docx").twice
   end
 
   it "generates XML from IsoDoc XML" do
@@ -140,11 +150,11 @@ RSpec.describe Metanorma::Standoc::Processor do
   # emitted HTML carries none of them). The engine's own suites cover
   # its font and asset pipeline.
 
-  # The Asciidoctor outputs step writes test.doc through the core DOCX
+  # The Asciidoctor outputs step writes test.docx through the core DOCX
   # converter. The legacy MHTML options (Word stylesheets, cover and intro
   # pages, header) belonged to the deleted converter.
-  it "writes Word output from Asciidoctor as a DOCX package" do
-    FileUtils.rm_f "test.doc"
+  it "writes Word output from Asciidoctor as a .docx package" do
+    FileUtils.rm_f %w(test.doc test.docx)
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -158,12 +168,12 @@ RSpec.describe Metanorma::Standoc::Processor do
 
       ==== Level 3
     INPUT
-    expect(File.binread("test.doc", 2)).to eq "PK"
-    body = docx_document_xml("test.doc")
+    expect(File.exist?("test.doc")).to be false
+    body = docx_document_xml("test.docx")
     expect(body).to include("Level 1")
     expect(body).to include("Level 3")
   ensure
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f %w(test.doc test.docx)
   end
 
   # A document with every attribute that the html/doc/pdf attribute-extraction
