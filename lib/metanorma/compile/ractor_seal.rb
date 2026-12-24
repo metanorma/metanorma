@@ -951,6 +951,7 @@ module Metanorma
           end
           install_weakref_seal!
           install_relaton_scraper_seal!
+          install_relaton_db_seal!
           install_cgi_escape_seal!
           ::Metanorma.singleton_class.prepend(VersionedSeal)
           ::Metanorma::Registry.singleton_class.prepend(RegistrySeal)
@@ -976,6 +977,13 @@ module Metanorma
             nil
           end
           seal_relaton_gb_prefixes!
+        end
+
+        def install_relaton_db_seal!
+          require "relaton/db"
+          ::Relaton::Db.prepend(RelatonDbFetchSeal)
+        rescue LoadError
+          nil
         end
 
         def seal_relaton_gb_prefixes!
@@ -1068,6 +1076,39 @@ module Metanorma
           return super if Ractor.current == Ractor.main
 
           ::Metanorma::Compile::RactorSeal::GB_PREFIXES[pref]
+        end
+      end
+
+      # Relaton::Db#fetch_async spawns a thread pool inside the calling
+      # Ractor; a Thread doing OpenSSL certificate verification inside a
+      # worker Ractor segfaults on Ruby 4.0.10. A worker fetches inline
+      # and delivers the same result to the completion block.
+      module RelatonDbFetchSeal
+        def fetch_async(ref, year = nil, opts = {}, &block)
+          return super if Ractor.current == Ractor.main
+
+          stdclass = async_route(ref)
+          unless stdclass
+            block&.call(nil)
+            return nil
+          end
+          result = begin
+            fetch(ref, year, opts)
+          rescue ::Relaton::RequestError, ::Relaton::NotInLocalStoreError => e
+            e
+          rescue StandardError => e
+            if unreadable_reference?(e)
+              ::Relaton::Db::Util.info "`#{ref}` -- #{e.message}"
+            else
+              ::Relaton::Db::Util.error "`#{ref}` -- #{e.message}"
+            end
+            nil
+          rescue Exception => e
+            ::Relaton::Db::Util.error "`#{ref}` -- #{e.class}: #{e.message}"
+            nil
+          end
+          block&.call(result)
+          nil
         end
       end
 
