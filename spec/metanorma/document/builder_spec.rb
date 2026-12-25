@@ -60,4 +60,26 @@ RSpec.describe Metanorma::Document::Builder do
       described_class.build(document(core::PassBlock.new(content: "<raw/>")))
     end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /PassBlock/)
   end
+
+  it "builds each stem in the notation its source declared" do
+    stem_block = core::StemBlock.new(language: "asciimath", content: "x^2")
+    latex_block = core::StemBlock.new(language: "latex", content: "\\frac{1}{2}")
+    root = described_class.build(document(stem_block, latex_block))
+    stems = root.sections.clause.first.formulas.map(&:stem)
+
+    expect(stems.map(&:stem_type)).to eq(%w[AsciiMath LaTeX])
+    expect(stems.map(&:text)).to eq([["x^2"], ["\\frac{1}{2}"]])
+  end
+
+  it "rejects a stem its notation does not parse" do
+    expect do
+      described_class.build(document(core::StemBlock.new(language: "latex", content: "\\frac{1}")))
+    end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /LaTeX math/)
+  end
+
+  it "rejects a stem notation it does not know" do
+    expect do
+      described_class.build(document(core::StemBlock.new(language: "mathml", content: "<math/>")))
+    end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /math notation "mathml"/)
+  end
 end

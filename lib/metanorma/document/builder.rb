@@ -3,6 +3,7 @@
 require "ceradoc"
 require "metanorma/document"
 require "metanorma/standoc/document"
+require "plurimath"
 
 module Metanorma
   module Document
@@ -28,8 +29,6 @@ module Metanorma
       # A source construct the builder has no document-model counterpart for.
       class UnsupportedNode < ArgumentError; end
 
-      autoload :AsciiDocInput, "#{__dir__}/builder/ascii_doc_input"
-      autoload :AsciiDocReplacements, "#{__dir__}/builder/ascii_doc_replacements"
       autoload :Attributes, "#{__dir__}/builder/attributes"
       autoload :Bibliography, "#{__dir__}/builder/bibliography"
       autoload :Blocks, "#{__dir__}/builder/blocks"
@@ -481,23 +480,36 @@ module Metanorma
         element
       end
 
-      # CoreModel records the AsciiMath stem styles (stem:[], asciimath:[],
-      # [stem]) as these format types; Ceradoc files the unqualified `[stem]`
-      # block under "latex", so that name stands for the AsciiDoc default.
-      ASCIIMATH_TYPES = [nil, "", "stem", "asciimath", "AsciiMath", "latex"].freeze
+      # The math notations a source stem declares — the CoreModel labels the
+      # input formats write (the AsciiDoc stem macros and block styles,
+      # Markdown and LaTeX math) — as the stem type the document model
+      # records and the notation Plurimath parses the expression in.
+      MATH_NOTATIONS = {
+        "stem" => %w[AsciiMath asciimath],
+        "asciimath" => %w[AsciiMath asciimath],
+        "latex" => %w[LaTeX latex],
+        "latexmath" => %w[LaTeX latex],
+      }.freeze
 
-      # Math as the Asciidoctor front end emits it: the AsciiMath source in
-      # the stem, which the math cleanup renders to MathML.
+      # The stem in its declared notation: Plurimath, the Metanorma math
+      # ecosystem, reads the expression, so a stem its notation does not
+      # parse is rejected here; the presentation stage renders the stem to
+      # MathML from the notation the model records.
       def stem_element(node, block, path)
-        type = node.respond_to?(:stem_type) ? node.stem_type.to_s : node.language.to_s
-        unsupported(node, path, "math type #{type.inspect}") unless ASCIIMATH_TYPES.include?(type)
+        label = node.is_a?(CORE::StemElement) ? node.stem_type.to_s.downcase : node.language.to_s.downcase
+        stem_type, notation = MATH_NOTATIONS[label]
+        unsupported(node, path, "math notation #{label.inspect}") unless notation
 
-        text = if node.respond_to?(:content) && !node.content.to_s.empty?
-                 node.content.to_s
-               else
-                 Array(node.lines).join("\n")
-               end
-        C::Inline::StemInlineElement.new(block: block, stem_type: "AsciiMath",
+        text = node.content.to_s
+        if text.empty? && node.is_a?(CORE::StemBlock) && !Array(node.lines).empty?
+          text = Array(node.lines).join("\n")
+        end
+        begin
+          ::Plurimath::Math.parse(text, notation)
+        rescue ::Plurimath::Math::ParseError
+          unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+        end
+        C::Inline::StemInlineElement.new(block: block, stem_type: stem_type,
                                          text: [text])
       end
 
@@ -514,15 +526,16 @@ module Metanorma
         p
       end
 
-      # An AsciiDoc attribute reference substitutes the document attribute it
-      # names. An undefined attribute is left as written (Asciidoctor's
-      # default attribute-missing: skip). The value enters the text before
-      # the typographic substitutions, as in AsciiDoc.
+      # A source attribute reference (the AsciiDoc {name} syntax)
+      # substitutes the document attribute it names. An undefined attribute
+      # is left as written (Asciidoctor's default attribute-missing: skip).
+      # The value enters the text before the typographic substitutions, as
+      # in AsciiDoc.
       def attribute_reference(node)
         name = node.target.to_s
         return node.content.to_s unless @node&.attr?(name)
 
-        AsciiDocReplacements.apply(@node.attr(name).to_s)
+        Source::AsciiDoc.replacements(@node.attr(name).to_s)
       end
 
       # A bibliography entry's anchor is a target cross-references cite; the
