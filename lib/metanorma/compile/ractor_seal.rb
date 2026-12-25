@@ -246,6 +246,26 @@ module Metanorma
           if defined?(::Liquid::Drop)
             ::Liquid::Drop.singleton_class.prepend(LiquidDropSeal)
           end
+          begin
+            require "fontist/ractor_support"
+          rescue LoadError
+            nil
+          end
+          # Fontist's worker TransformationBuilder bypasses Lutaml's
+          # TransformationRegistry to avoid its old mutable singleton. The
+          # registry is per-Ractor now, and bypassing it also bypasses its
+          # cycle detection: a self-referential model recursion overflows
+          # the stack. Keep the registry path in workers.
+          if defined?(::Lutaml::Model::Serialize::TransformationBuilder) &&
+              ::Lutaml::Model::Serialize::TransformationBuilder
+                .method_defined?(:__fontist_original_transformation_for)
+            ::Lutaml::Model::Serialize::TransformationBuilder.class_eval do
+              def transformation_for(format, register = nil, mapping: nil)
+                __fontist_original_transformation_for(format, register,
+                                                      mapping: mapping)
+              end
+            end
+          end
           ::Asciidoctor::Extensions::Processor
             .singleton_class.prepend(ProcessorConfigSeal)
           install_weakref_seal!
