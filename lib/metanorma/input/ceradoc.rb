@@ -18,7 +18,25 @@ module Metanorma
             File.dirname(File.expand_path(filename || ".")),
           resolve_includes: options.fetch(:resolve_includes, true),
         )
-        document.to_xml
+        "#{xml_declaration}\n#{compact_xml(document.to_xml)}"
+      end
+
+      private
+
+      def xml_declaration
+        '<?xml version="1.0" encoding="UTF-8"?>'
+      end
+
+      def compact_xml(xml)
+        document = Nokogiri::XML(xml)
+        document.xpath("//text()").each do |node|
+          next unless node.content.strip.empty?
+          next unless node.previous_sibling && node.next_sibling
+          next unless node.previous_sibling.element? && node.next_sibling.element?
+
+          node.remove
+        end
+        document.to_xml(encoding: "UTF-8", indent: 0)
       end
     end
   end
