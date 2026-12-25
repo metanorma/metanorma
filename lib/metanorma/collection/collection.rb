@@ -41,6 +41,7 @@ module Metanorma
       @file = args[:file]
       @dirname = File.expand_path(File.dirname(@file)) # feeds @manifest
       @change_set = ChangeSet.for(args[:changed_since], @dirname) # feeds @manifest
+      @novalid = args[:novalid] || args[:no_valid] # feeds @manifest
       @documents = args[:documents] || {} # feeds initialize_directives, initialize_docs
       @bibdatas = args[:documents] || {}
       initialize_vars
@@ -78,7 +79,8 @@ module Metanorma
       @prefatory = config.prefatory_content
       @final = config.final_content
       @manifest = ::Metanorma::Collection::Manifest
-        .new(config.manifest, self, @dirname) # feeds initialize_directives
+        .new(config.manifest, self, @dirname,
+             novalid: @novalid) # feeds initialize_directives
       @format = config.format.map(&:to_sym)
       @format&.empty? and @format = nil
     end
