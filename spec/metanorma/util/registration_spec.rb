@@ -20,11 +20,22 @@ RSpec.describe "Util member registration" do
   # and the git-sourced moxml behind it, and the bundle cannot be inherited
   # from `bundle exec` on every Ruby (#2031).
   def fontist_helper_name_through(*requires, rubyopt: nil)
-    program = "#{requires.map { |r| "require #{r.inspect}" }.join("; ")}; " \
-              "print Metanorma::Util::FontistHelper.name"
-    stdout, _, status = Open3.capture3({ "RUBYOPT" => rubyopt }.compact,
-                                       Gem.ruby, "-rbundler/setup", "-e", program)
+    program = requires.map { |r| format("require %s", r.inspect) }.join("; ")
+    program += "; print Metanorma::Util::FontistHelper.name"
+    env = { "RUBYOPT" => rubyopt }.compact
+    stdout, _, status =
+      Open3.capture3(env, Gem.ruby, "-rbundler/setup", "-e", program)
     [status.success?, stdout]
+  end
+
+  # A file that reports on stderr at require time, as leptris does when its
+  # compiled read layer is missing for the running Ruby. The Tempfile is
+  # returned so it outlives the child process that requires it.
+  def stderr_warning_stub
+    stub = Tempfile.new(["loaded_library_warning", ".rb"])
+    stub.write(%(warn "native acceleration unavailable (stub)\n"))
+    stub.close
+    stub
   end
 
   it "follows the compile legs when the entry file is not loaded" do
@@ -43,13 +54,7 @@ RSpec.describe "Util member registration" do
   end
 
   it "is unaffected by a library reporting on stderr as it loads" do
-    # The Ruby 4.1 install of leptris 1.10.11.0 warns on stderr at require
-    # time; preload a stub that does the same, so the comparison is proven
-    # to read stdout only.
-    stub = Tempfile.new(["loaded_library_warning", ".rb"])
-    stub.write(%(warn "leptris: native acceleration unavailable (stub); " \
-                     "using the FFI surface\n"))
-    stub.close
+    stub = stderr_warning_stub
     expect(fontist_helper_name_through("metanorma/core", "metanorma",
                                        rubyopt: "-r#{stub.path}"))
       .to eq([true, "Metanorma::Util::FontistHelper"])
