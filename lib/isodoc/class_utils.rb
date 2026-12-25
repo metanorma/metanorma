@@ -50,6 +50,9 @@ module IsoDoc
     def to_xml(node)
       return unless node
 
+      # a collection's metadata comes as a Leptris node list, whose to_xml
+      # takes no options
+      node.method(:to_xml).arity.zero? and return node.to_xml
       # code matches empty elements as "<br/>", so do not write "<br></br>"
       node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
     end
