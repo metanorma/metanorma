@@ -58,6 +58,7 @@ module Metanorma
 
           xml do
             element "table"
+            ordered
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "deviation", to: :deviation

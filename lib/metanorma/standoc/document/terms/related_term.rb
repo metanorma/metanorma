@@ -17,6 +17,7 @@ module Metanorma
 
         xml do
           element "related"
+          ordered
           map_attribute "type", to: :type
           map_element "preferred", to: :preferred
           map_element "xref", to: :xref

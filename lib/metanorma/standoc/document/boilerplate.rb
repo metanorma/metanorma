@@ -27,6 +27,7 @@ module Metanorma
 
       xml do
         element "boilerplate"
+        ordered
         map_element "copyright-statement", to: :copyright_statement
         map_element "license-statement", to: :license_statement
         map_element "legal-statement", to: :legal_statement

@@ -197,9 +197,9 @@ module Metanorma
         @preface_element = {}.compare_by_identity
         @unnamed = 0
         content = project(root, depth: 0, annex: false)
+        # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
-        # Clause 0 itself prints its title alone.
-        @labels_by_id.delete(@zero_id)
+          .except(@zero_id)
       end
 
       # Any flavor document root: the class-name convention is that the

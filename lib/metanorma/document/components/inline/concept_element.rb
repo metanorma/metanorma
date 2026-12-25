@@ -21,6 +21,7 @@ module Metanorma
 
           xml do
             element "concept"
+            ordered
             map_attribute "id", to: :id
             map_attribute "bold", to: :bold
             map_attribute "ital", to: :ital
