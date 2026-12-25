@@ -50,7 +50,8 @@ module IsoDoc
     def to_xml(node)
       return unless node
 
-      node.to_xml
+      # code matches empty elements as "<br/>", so do not write "<br></br>"
+      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
     end
 
     def case_with_markup(linkend, casing, script, firstonly: true)
