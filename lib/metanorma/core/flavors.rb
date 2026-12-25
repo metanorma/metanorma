@@ -33,7 +33,6 @@ module Metanorma
         end
 
         def register(flavor)
-          flavor.resolve_renderers!
           table.register(flavor)
         end
 

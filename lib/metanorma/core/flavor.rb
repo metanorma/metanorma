@@ -57,23 +57,6 @@ module Metanorma
         @html_engine = self.class.engine_choice(:html_engine, html_engine)
       end
 
-      # Resolve renderer loader lambdas at registration: the flavor gems
-      # register top-level lambdas that require the flavor's html module
-      # and return its renderer class. Resolving them here leaves a
-      # shareable class in the table; a document-dependent taste resolver
-      # (which answers nil without a document) is kept as a lambda.
-      def resolve_renderers!
-        @renderers = @renderers.transform_values do |entry|
-          next entry unless entry.is_a?(Proc)
-
-          resolved = entry.call(nil)
-          resolved.is_a?(Class) ? resolved : entry
-        rescue StandardError, LoadError
-          entry
-        end
-        self
-      end
-
       def taste? = !!base_flavor
 
       def renderer_for(format, document, **options)
