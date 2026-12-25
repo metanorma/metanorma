@@ -37,6 +37,7 @@ module Metanorma
           node.remove
         end
         document.to_xml(encoding: "UTF-8", indent: 0)
+               .sub(/\A<\?xml[^>]*\?>\n?/, "")
       end
     end
   end
