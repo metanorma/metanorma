@@ -234,6 +234,12 @@ module Metanorma
     class << self
       extend Forwardable
 
+      # Publish this namespace's own constants as shareable data for
+      # worker Ractors; called from the main Ractor's seal step.
+      def publish_ractor_state!
+        Metanorma::Core::RactorPublication.publish_constants!(self)
+      end
+
       def configuration
         Metanorma::Context.current.generic_configuration ||=
           Configuration.new

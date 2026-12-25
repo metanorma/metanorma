@@ -27,6 +27,12 @@ module Metanorma
       /&(apos|amp|quot|gt|lt|#[0-9]+|#[xX][0-9A-Fa-f]+);/.freeze
 
     class << self
+      # Publish this namespace's own constants as shareable data for
+      # worker Ractors; called from the main Ractor's seal step.
+      def publish_ractor_state!
+        Metanorma::Core::RactorPublication.publish_constants!(self,
+                                                               tolerant: true)
+      end
       def escape_html(text)
         text.to_s.gsub(/[&<>"']/, HTML_ESCAPE_MAP)
       end

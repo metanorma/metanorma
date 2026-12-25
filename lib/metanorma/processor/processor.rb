@@ -26,6 +26,13 @@ module Metanorma
     #   +nil+ for non-Asciidoc inputs.
     attr_reader :asciidoctor_backend
 
+    # Publish this class's own constants as shareable data for worker
+    # Ractors; called from the main Ractor's seal step.
+    def self.publish_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self,
+                                                             tolerant: true)
+    end
+
     # @raise [RuntimeError] always — concrete flavors must override.
     def initialize
       raise "This is an abstract class!"

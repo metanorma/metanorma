@@ -336,6 +336,50 @@ module Metanorma
           end
         end
 
+        # Lutaml::Model serialisable classes serve worker Ractors from a
+        # shareable snapshot of their attribute and mapping metadata
+        # (publish_ractor_metadata!). The snapshot is refreshed on each
+        # `attribute` declaration, but not after import_model_attributes /
+        # import_model_mappings — Relaton::Bib::Contributor imports
+        # ContributionInfo after its own attributes, and a worker then sees
+        # the pre-import snapshot ("Attribute 'person' not found"). Load the
+        # Relaton models in main and republish every loaded model's snapshot.
+        def seal_lutaml_models!
+          return unless defined?(::Lutaml::Model::Serializable)
+
+          force_load_namespace(::Relaton) if defined?(::Relaton)
+          ObjectSpace.each_object(Class) do |klass|
+            next unless klass < ::Lutaml::Model::Serializable
+            next unless klass.respond_to?(:publish_ractor_metadata!)
+
+            klass.publish_ractor_metadata!
+          end
+        end
+
+        # Resolve every constant (autoloads included) under +root+ so the
+        # seal sees lazily loaded model classes. Load failures are skipped.
+        def force_load_namespace(root)
+          seen = {}
+          queue = [root]
+          until queue.empty?
+            mod = queue.shift
+            next if seen[mod]
+
+            seen[mod] = true
+            mod.constants(false).each do |name|
+              value = begin
+                mod.const_get(name, false)
+              rescue StandardError, LoadError
+                next
+              end
+              next unless value.is_a?(Module)
+              next unless value.name&.start_with?("#{root.name}::")
+
+              queue << value
+            end
+          end
+        end
+
         def seal_third_party_constants!
           seal_namespace_constants!(::HTMLEntities)
           seal_html_entities!

@@ -44,8 +44,13 @@ module Metanorma
     include Flavor
     include Writeable
 
-
     DEFAULT_NUM_WORKERS = 3
+
+    # Publish this class's own constants as shareable data for worker
+    # Ractors; called from the main Ractor's seal step.
+    def self.publish_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self, tolerant: true)
+    end
 
     # @return [Array<String>]
     attr_reader :errors

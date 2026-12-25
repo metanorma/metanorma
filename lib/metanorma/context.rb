@@ -27,6 +27,9 @@ module Metanorma
     # The Metanorma::Generic::Configuration for this Ractor.
     attr_accessor :generic_configuration
 
+    # The Relaton::Logger::Configuration for this Ractor.
+    attr_accessor :relaton_logger_configuration
+
     # Optional callable observing compile stage boundaries:
     #   reporter.call(stage_name, :start)
     #   reporter.call(stage_name, :done, seconds, completed?)
@@ -41,9 +44,11 @@ module Metanorma
     attr_writer :configuration
 
     def initialize(configuration: nil, generic_configuration: nil,
-                   logger: nil, stage_reporter: nil, pdf_service: nil)
+                   relaton_logger_configuration: nil, logger: nil,
+                   stage_reporter: nil, pdf_service: nil)
       @configuration = configuration
       @generic_configuration = generic_configuration
+      @relaton_logger_configuration = relaton_logger_configuration
       @logger = logger
       @stage_reporter = stage_reporter
       @pdf_service = pdf_service
@@ -107,7 +112,7 @@ module Metanorma
         return self if severity < level
 
         message = block_given? ? yield : progname if message.nil?
-        @port << [:log, ::Logger::SEV_LABEL[severity], message.to_s]
+        @port.send([:log, ::Logger::SEV_LABEL[severity], message.to_s])
         self
       end
     end

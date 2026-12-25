@@ -52,6 +52,13 @@ module Metanorma
     # seeds on first render, no-op without it.
     module_function
 
+    # Publish this namespace's own constants as shareable data for
+    # worker Ractors; called from the main Ractor's seal step.
+    def publish_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self,
+                                                             tolerant: true)
+    end
+
     def seed_flavors!
       return unless defined?(Metanorma::Core::Flavors)
 

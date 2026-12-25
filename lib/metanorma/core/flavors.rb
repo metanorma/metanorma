@@ -9,7 +9,9 @@ module Metanorma
     module Flavors
       class << self
         def table
-          @table ||= begin
+          if Ractor.current == Ractor.main
+            return @table if @table
+
             # Pull the metanorma-taste registrations when the table is
             # first consulted: this gem depends on metanorma-taste, but
             # the taste's own boot may have run before Core::Flavors
@@ -23,11 +25,30 @@ module Metanorma
             defined?(Metanorma::Taste::FlavorRegistration) &&
               Metanorma::Taste::FlavorRegistration.register!
             @table
+          else
+            Metanorma::Context.current.fetch(:metanorma_flavor_table) do
+              build_ractor_table
+            end
           end
         end
 
         def register(flavor)
+          flavor.resolve_renderers!
           table.register(flavor)
+        end
+
+        # Publish the main Ractor's flavor table as a shareable snapshot;
+        # a worker builds its own FlavorRegistry from it (see {table}).
+        def publish_ractor_state!
+          unless Ractor.current == Ractor.main
+            raise Ractor::IsolationError,
+                  "Metanorma::Core::Flavors.publish_ractor_state! must run " \
+                  "in the main Ractor"
+          end
+
+          @ractor_flavors = Ractor.make_shareable(
+            table.map { |flavor| flavor_descriptor(flavor) }.freeze,
+          )
         end
 
         # Compile-time: canonical flavor entry for a stdtype name
@@ -73,6 +94,55 @@ module Metanorma
         end
 
         private
+
+        def build_ractor_table
+          registry = FlavorRegistry.new
+          Array(@ractor_flavors).each do |attrs|
+            registry.register(Flavor.new(**attrs))
+          end
+          registry
+        end
+
+        def flavor_descriptor(flavor)
+          Ractor.make_shareable(
+            {
+              name: flavor.name,
+              base_flavor: flavor.base_flavor,
+              gem: flavor.gem,
+              model_root: flavor.model_root,
+              processor: flavor.processor,
+              renderers: shareable_renderers(flavor),
+              pubid_module: flavor.pubid_module,
+              branding_dir: flavor.branding_dir,
+              publisher_abbr: flavor.publisher_abbr,
+              doctype_map: Ractor.make_shareable(flavor.doctype_map),
+              semantic_input: flavor.semantic_input,
+              html_engine: flavor.html_engine,
+            },
+          )
+        rescue Ractor::IsolationError => e
+          raise Ractor::IsolationError,
+                "cannot publish flavor #{flavor.name.inspect}: #{e.message}"
+        end
+
+        # A renderer entry is either a class or a resolver lambda. The
+        # flavor gems' resolver lambdas have the main object as self, so
+        # they are not shareable; resolve them to the class they load.
+        # A taste resolver keeps its document-dependent lambda (it returns
+        # nil for a missing document, and its captured publisher string is
+        # frozen so the lambda itself is shareable).
+        def shareable_renderers(flavor)
+          Ractor.make_shareable(flavor.renderers)
+        rescue Ractor::IsolationError
+          resolved = flavor.renderers.transform_values do |entry|
+            value = entry.is_a?(Proc) ? entry.call(nil) : entry
+            next value if value.is_a?(Class)
+
+            raise Ractor::IsolationError,
+                  "renderer resolver does not resolve to a class"
+          end
+          Ractor.make_shareable(resolved)
+        end
 
         def backends
           Metanorma::Registry.instance.supported_backends

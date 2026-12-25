@@ -47,7 +47,8 @@ module IsoDoc
 
       def to_word_xhtml_fragment(xml)
         doc = Moxml.parse(WORD_NOKOHEAD.sub("<body> </body>",
-                                            "<body>#{xml}</body>"))
+                                            "<body>#{xml}</body>"),
+                          strict: false)
         body = doc.root.children.find { |child| child.name == "body" }
         Moxml::DocumentFragment.new(body, doc.context)
       end
