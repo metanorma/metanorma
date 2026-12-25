@@ -8,7 +8,9 @@ module IsoDoc
 
     def add_id(elem)
       elem["id"] and return
-      elem["id"] = minted_id(Metanorma::Utils.contenthash(elem), shaped: true)
+      hash = Metanorma::Utils.contenthash(elem)
+      # an element whose id moved to its copy must not get the same id again
+      elem["id"] = minted_id(hash, shaped: hash != elem["original-id"])
     end
 
     def id_validate(docxml)
@@ -27,13 +29,14 @@ module IsoDoc
     end
 
     def repeat_id_validate1(elem)
-      if @doc_ids[elem["id"]]
+      if @doc_ids.key?(elem["id"])
         @log&.add("STANDOC_36", elem,
                   params: [elem["id"], @doc_ids[elem["id"]]])
       end
       @doc_ids[elem["id"]] = elem.line_number
     end
 
+    # Every id, with its line, which is nil for an element the conversion added.
     def repeat_id_validate(doc)
       @doc_ids = {}
       doc.xpath("//*[@id]").each do |x|
@@ -45,7 +48,7 @@ module IsoDoc
     def orig_id_cleanup(docxml)
       @doc_orig_ids = {}
       docxml.xpath("//*[@original-id]").each do |x|
-        if !@doc_ids[x["original-id"]] && !x["id"]
+        if !@doc_ids.key?(x["original-id"]) && !x["id"]
           x["id"] = x["original-id"]
           x.delete("original-id")
           @doc_ids[x["id"]] = x.line_number
@@ -66,8 +69,8 @@ module IsoDoc
 
     def idref_validate1(node, attr)
       node[attr].strip.empty? and return
-      @doc_ids[node[attr]] and return
-      @doc_orig_ids[node[attr]] and return
+      @doc_ids.key?(node[attr]) and return
+      @doc_orig_ids.key?(node[attr]) and return
       @log.add("ISODOC_1", node, params: [node[attr], node.name])
     end
 

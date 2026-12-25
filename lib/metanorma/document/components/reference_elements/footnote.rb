@@ -10,6 +10,7 @@ module Metanorma
 
           xml do
             element "footnote"
+            ordered
             map_element "type", to: :type
           end
         end

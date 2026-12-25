@@ -122,7 +122,8 @@ module Metanorma
       def wrap_description_text(description, nodes)
         return if nodes.all? { |node| node.text? && node.text.strip.empty? }
 
-        paragraph = Nokogiri::XML::Node.new("p", description.document)
+        paragraph = description.document.create_element("p")
+        paragraph.namespace = description.namespace
         description.add_previous_sibling(paragraph)
         nodes.each { |node| paragraph.add_child(node) }
       end
@@ -170,7 +171,7 @@ module Metanorma
         document.xpath(REFERENCE_TWINS).each do |semx|
           next if semx.text.strip.empty?
 
-          semantic_reference(semx)&.children&.unlink
+          semantic_reference(semx)&.children&.remove
         end
       end
 

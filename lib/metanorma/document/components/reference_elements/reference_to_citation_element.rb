@@ -18,6 +18,7 @@ module Metanorma
 
           xml do
             element "reference-to-citation-element"
+            ordered
             map_attribute "id", to: :id
             map_attribute "normative", to: :normative
             map_element "cite-as", to: :cite_as

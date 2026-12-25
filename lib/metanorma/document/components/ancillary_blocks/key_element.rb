@@ -14,6 +14,7 @@ module Metanorma
 
           xml do
             element "key"
+            ordered
             map_attribute "class", to: :class_attr
             map_element "name", to: :name
             map_element "dl", to: :dl
