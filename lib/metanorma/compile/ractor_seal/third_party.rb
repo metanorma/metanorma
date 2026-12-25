@@ -263,8 +263,9 @@ module Metanorma
         # Asciidoctor::Extensions::Processor.config memoises @config ||= {}
         # per processor class (extensions.rb:44), and Processor#initialize
         # reads it on every document. Pre-initialise and freeze every
-        # processor class's config in main so a worker never assigns the
-        # class ivar nor reads an unshareable one.
+        # loaded processor class's config in main so a worker never assigns
+        # the class ivar nor reads an unshareable one. A processor class that
+        # was not loaded when this runs is served by ProcessorConfigSeal.
         def seal_processor_configs!
           queue = [::Asciidoctor::Extensions::Processor]
           until queue.empty?
@@ -272,6 +273,22 @@ module Metanorma
             queue.concat(klass.subclasses)
             Ractor.make_shareable(klass.config)
           end
+        end
+
+        # A worker reads a processor config that never became shareable (its
+        # class first asked for its config after sealing, see
+        # ProcessorConfigSeal); say so instead of dropping the option
+        # defaults silently.
+        def warn_unshareable_processor_config(klass)
+          logger = ::Metanorma::Context.current.logger
+          return unless logger
+
+          logger.warn(
+            "Asciidoctor extension processor #{klass} config is not " \
+            "shareable with worker Ractors; its option defaults are " \
+            "unavailable there (call Metanorma::Compile::RactorSeal.seal! " \
+            "after the processor class is loaded)",
+          )
         end
 
         # Liquid's Environment/StrainerTemplate build paths write class
@@ -324,7 +341,9 @@ module Metanorma
         # Liquid::Drop.invokable_methods memoizes the whitelist Set on the
         # drop class on first invocation; a worker may not set that class
         # ivar (Liquid swallows the error and renders "Liquid error:
-        # internal"). Prime and freeze the whitelist for every loaded drop.
+        # internal"). Prime and freeze the whitelist for every loaded drop;
+        # a drop first loaded in a worker computes its whitelist per Ractor
+        # (see LiquidDropSeal).
         def seal_liquid_drops!
           return unless defined?(::Liquid::Drop)
 
@@ -334,6 +353,19 @@ module Metanorma
 
             Ractor.make_shareable(klass.invokable_methods)
           end
+        end
+
+        # The whitelist Liquid::Drop#invokable_methods would compute for
+        # +klass+ (drop.rb:70-80), without memoising it on the class — the
+        # memo write is what a worker Ractor may not do.
+        def build_liquid_invokable_methods(klass)
+          blacklist = ::Liquid::Drop.public_instance_methods + [:each]
+          if klass.include?(::Enumerable)
+            blacklist += ::Enumerable.public_instance_methods
+            blacklist -= %i(sort count first min max)
+          end
+          whitelist = [:to_liquid] + (klass.public_instance_methods - blacklist)
+          ::Set.new(whitelist.map(&:to_s))
         end
 
         # Lutaml::Model serialisable classes serve worker Ractors from a
@@ -636,6 +668,45 @@ module Metanorma
         end
       end
 
+      # Liquid::Drop.invokable_methods memoises the whitelist Set on the drop
+      # class (drop.rb:70-80); a worker may not write that class ivar, and
+      # Liquid turns the IsolationError into "Liquid error: internal". A
+      # worker reads the whitelist .seal_liquid_drops! froze in main and
+      # computes its own for a drop class that was not loaded when sealing
+      # ran.
+      module LiquidDropSeal
+        def invokable_methods
+          return super if Ractor.current == Ractor.main
+
+          sealed_whitelist || worker_whitelist
+        end
+
+        private
+
+        # The whitelist .seal_liquid_drops! froze for this class, or nil when
+        # the class has none a worker may read.
+        def sealed_whitelist
+          return unless instance_variable_defined?(:@invokable_methods)
+
+          instance_variable_get(:@invokable_methods)
+        rescue Ractor::IsolationError
+          nil
+        end
+
+        # Recomputing the whitelist is equivalent to reading the memo: it is
+        # derived from the class's public instance methods, so nothing is
+        # lost when the class was not primed in main.
+        def worker_whitelist
+          ::Metanorma::Context.current
+            .fetch([:liquid_invokable_methods, self]) do
+              Ractor.make_shareable(
+                Metanorma::Compile::RactorSeal
+                  .build_liquid_invokable_methods(self),
+              )
+            end
+        end
+      end
+
       # Worker-side converter lookup: reads the sealed table instead of
       # DefaultFactory's @@registry / @@catch_all.
       module ConverterFactorySeal
@@ -669,11 +740,58 @@ module Metanorma
           Metanorma::Compile::RactorSeal.sealed_extension_groups
         end
 
+        # Asciidoctor::Extensions.next_auto_id counts the unnamed extension
+        # groups in the @auto_id module ivar (extensions.rb:1475), which a
+        # worker may neither read nor write; a worker counts in its own
+        # Context instead. Main-Ractor numbering is untouched.
+        def next_auto_id
+          return super if Ractor.current == Ractor.main
+
+          ::Metanorma::Context.current
+            .next_counter(:asciidoctor_extension_auto_id)
+        end
+
         def register(*args)
           Ractor.current == Ractor.main or
             raise Metanorma::Compile::RactorSeal::SealError,
                   Metanorma::Compile::RactorSeal::WORKER_REGISTRATION_ERROR
           super
+        end
+      end
+
+      # Asciidoctor::Extensions::Processor.config memoises @config ||= {} on
+      # the processor class (extensions.rb:44) and Processor#initialize reads
+      # it for every extension instance — including the unnamed processors a
+      # Registry builds from a registration block. A worker may not write a
+      # class ivar, so it returns the config .seal_processor_configs! froze in
+      # main and, for a processor class that was not loaded when sealing ran,
+      # keeps a config of its own.
+      module ProcessorConfigSeal
+        def config
+          return super if Ractor.current == Ractor.main
+
+          sealed_config || worker_config
+        end
+
+        private
+
+        # The config the main Ractor froze for this class, or nil when the
+        # class has none a worker may read.
+        def sealed_config
+          return unless instance_variable_defined?(:@config)
+
+          instance_variable_get(:@config)
+        rescue Ractor::IsolationError
+          # The class first asked for its config in main after sealing, so it
+          # never became shareable: this Ractor starts from an empty config,
+          # without the option defaults declared in main.
+          Metanorma::Compile::RactorSeal.warn_unshareable_processor_config(self)
+          nil
+        end
+
+        def worker_config
+          ::Metanorma::Context.current
+            .fetch([:asciidoctor_processor_config, self]) { {} }
         end
       end
 

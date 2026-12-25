@@ -54,6 +54,7 @@ module Metanorma
       @pdf_service = pdf_service
       @memo = {}
       @mutexes = {}
+      @counters = {}
     end
 
     def configuration
@@ -71,6 +72,18 @@ module Metanorma
     def reset!(key)
       @memo.delete(key)
       nil
+    end
+
+    # Next value of the named counter: 0 the first time it is asked for,
+    # then 1, 2, ... Threads of the same Ractor share the Context, so the
+    # increment runs under the counter's mutex.
+    #
+    # A library that keeps a counter in a class or module ivar cannot
+    # increment it in a worker Ractor (only the main Ractor may write one);
+    # its RactorSeal override keeps the counter here instead — see
+    # Metanorma::Compile::RactorSeal::ExtensionsSeal#next_auto_id.
+    def next_counter(key)
+      synchronize(key) { @counters[key] = (@counters[key] || -1) + 1 }
     end
 
     # Run the block holding the Context's mutex for +key+. Threads of the
