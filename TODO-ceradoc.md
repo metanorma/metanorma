@@ -15,6 +15,22 @@ Rules in force:
 - Library sources are read from `~/src/relaton/relaton`, `~/src/pubid/pubid`,
   `~/src/lutaml/lutaml`, `~/src/ceradoc/ceradoc` — never installed gems.
 
+## Done (2026-12-26)
+- [x] Format-agnostic source front end: `Builder::Source` dispatches to
+      per-format adapters (`Source::Format` base = generic Ceradoc parse +
+      include resolution for every Ceradoc input: latex, cham, html, docx,
+      odt, oscal; `Source::AsciiDoc`, `Source::Markdown` declare their
+      format names and register on load). The AsciiDoc source rules
+      (authored section ids, bare cross references, typographic
+      replacements, the stem notation the block style or the document's
+      `stem` attribute selects) live in `Source::AsciiDoc`; the old
+      `AsciiDocInput`/`AsciiDocReplacements` builder modules are gone.
+- [x] Stems through Plurimath: the stem's declared notation (AsciiMath,
+      LaTeX) selects the stem type the model records, and an expression
+      the notation cannot parse is rejected as unsupported.
+- [x] Specs: `spec/metanorma/document/builder/source_spec.rb` (adapter
+      registry, stem block notation, Markdown adapter), builder stem specs.
+
 ## Done (2026-12-25)
 - [x] Namespace: `lib/metanorma/ceradoc*` → `lib/metanorma/document/builder.rb`
       + `lib/metanorma/document/builder/{blocks,source,ascii_doc_input,
