@@ -196,7 +196,7 @@ module Metanorma
       def resolve_boilerplate_statement(built_in, user_add, statement)
         b = user_add.at("./#{statement}-statement") or return
         if a = built_in.at("./#{statement}-statement")
-          b.text.strip.empty? and a.remove or a.replace(b)
+          b.text.strip.empty? ? a.remove : a.replace(b)
         else
           built_in << b
         end
@@ -232,7 +232,9 @@ module Metanorma
 
       def boilerplate_file_restructure(file)
         ret = adoc2xml(file, @conv.backend&.to_sym)
-        boilerplate_xml_cleanup(ret)
+        # a document of its own: once an element is removed, Moxml no longer
+        # finds the others whose namespace was taken off
+        ret = Moxml.parse(to_xml(boilerplate_xml_cleanup(ret))).root
         ret.name = "boilerplate"
         boilerplate_top_elements(ret)
         ret
