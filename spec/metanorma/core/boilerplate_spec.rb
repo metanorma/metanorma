@@ -206,7 +206,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
         SECTIONS_XML
       end
       node = described_class.adoc2xml("Hello", :html5)
-      expect(node).to be_a(Nokogiri::XML::Node)
+      expect(node).to be_a(Moxml::Node)
       expect(node.name).to eq("sections")
       expect(seen).to include("= X")
       expect(seen).to include(":semantic-metadata-headless: true")
