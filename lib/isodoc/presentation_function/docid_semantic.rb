@@ -1,3 +1,5 @@
+require_relative "../../metanorma/context"
+
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
     # pubid_parse is a pure function of its input (the flavor registry is
@@ -5,9 +7,7 @@ module IsoDoc
     # document's references. Each miss runs every registered pubid flavor
     # - and the IEEE-family parses re-register their parsanol grammar per
     # call (profiled at ~54% of a warm smol collection build). Results
-    # memoize process-wide; the cap bounds memory on adversarial input.
-    PUBID_PARSE_MEMO = {}
-    PUBID_PARSE_MEMO_LOCK = Mutex.new
+    # memoize per Ractor; the cap bounds memory on adversarial input.
     PUBID_PARSE_MEMO_MAX = 100_000
 
     # Wrap token sub-spans of a standard docidentifier (publisher, document
@@ -52,24 +52,15 @@ module IsoDoc
     #      the caller uses the regex fallback, which preserves the
     #      original string (1.x's ParseError path).
     def pubid_parse(string)
-      # The main Ractor shares the process-wide memo under the lock; a
-      # non-main Ractor cannot read the constant Hash nor the Mutex, so it
-      # keeps its own memo in a Thread-local slot.
-      if Ractor.current == Ractor.main
-        PUBID_PARSE_MEMO_LOCK.synchronize do
-          return PUBID_PARSE_MEMO[string] if PUBID_PARSE_MEMO.key?(string)
-        end
-        result = pubid_parse_uncached(string)
-        PUBID_PARSE_MEMO_LOCK.synchronize do
-          PUBID_PARSE_MEMO[string] = result if PUBID_PARSE_MEMO.size < PUBID_PARSE_MEMO_MAX
-        end
-        result
-      else
-        memo = Thread.current[:isodoc_pubid_parse_memo] ||= {}
+      memo = Metanorma::Context.current.fetch(:isodoc_pubid_parse_memo) { {} }
+      Metanorma::Context.current.synchronize(:isodoc_pubid_parse_memo) do
         return memo[string] if memo.key?(string)
-
-        memo[string] = pubid_parse_uncached(string)
       end
+      result = pubid_parse_uncached(string)
+      Metanorma::Context.current.synchronize(:isodoc_pubid_parse_memo) do
+        memo[string] = result if memo.size < PUBID_PARSE_MEMO_MAX
+      end
+      result
     end
 
     def pubid_parse_uncached(string)
@@ -138,12 +129,17 @@ module IsoDoc
     end
 
     def std_docid_semantic_restore_format(id, nbsp, bracket)
-      nbsp and Nokogiri::XML(id).traverse do |n|
-        n.text? or next
-        n.replace(n.text.gsub(" ", "\u00a0"))
+      if nbsp
+        # The annotated identifier is a fragment, not a document; wrap it
+        # for the Moxml parser and rebuild the fragment from the children.
+        doc = Moxml.parse("<root>#{id}</root>", strict: false)
+        doc.traverse do |n|
+          n.text? or next
+          n.replace(n.text.gsub(" ", "\u00a0"))
+        end
+        id = doc.root.children.map(&:to_xml).join
       end
-      bracket and id = "[#{id}]"
-      id
+      bracket ? "[#{id}]" : id
     end
 
     # Flavors opt in by overriding to return true. Default is off so that

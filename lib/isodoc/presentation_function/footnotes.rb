@@ -8,22 +8,21 @@ module IsoDoc
         x["target"] = seen[x["reference"]]
         ref = x["hiddenref"] == "true" ? "" : fn_ref_label(x)
         x << <<~FNOTE.strip
-          <fmt-fn-label><span class='fmt-caption-label'>#{ref}</span</fmt-fn-label>
+          <fmt-fn-label><span class='fmt-caption-label'>#{ref}</span></fmt-fn-label>
         FNOTE
       end
     end
 
     def footnote_container(fnotes, fnbodies)
       fnbodies.empty? and return
-      ctr = Nokogiri::XML::Node.new("fmt-footnote-container",
-                                    fnotes.first.document)
+      ctr = fnotes.first.document.create_element("fmt-footnote-container")
       fnbodies.each { |x| ctr << x }
       ctr
     end
 
     def fnbody(fnote, seen)
       add_fnbody?(fnote, seen) or return nil
-      body = Nokogiri::XML::Node.new("fmt-fn-body", fnote.document)
+      body = fnote.document.create_element("fmt-fn-body")
       add_id(body)
       body["target"] = fnote["id"]
       body["reference"] = fnote["reference"]
@@ -156,8 +155,9 @@ module IsoDoc
     end
 
     def figure_fn_to_dt_dd(fnote)
-      label = fnote.at(ns(".//fmt-fn-label")).remove
+      label = fnote.at(ns(".//fmt-fn-label"))
       label.at(ns(".//span[@class = 'fmt-caption-delim']"))&.remove
+      label.remove
       [label, fnote]
     end
 
@@ -185,7 +185,10 @@ module IsoDoc
 
     def comment_body(elem)
       c1 = elem.after("<fmt-annotation-body/>").next
-      elem.attributes.each_key { |k| k == "id" or c1[k] = elem[k] }
+      elem.attributes.each do |a|
+        name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+        name == "id" or c1[name] = value
+      end
       add_id(c1)
       c1 << semx_fmt_dup(elem)
     end

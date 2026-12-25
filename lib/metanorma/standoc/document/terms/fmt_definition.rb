@@ -35,6 +35,7 @@ module Metanorma
 
           xml do
             element "fmt-definition"
+            ordered
             map_attribute "id", to: :id
             map_element "p", to: :p
             map_element "termnote", to: :termnote

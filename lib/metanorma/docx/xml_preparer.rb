@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -12,6 +12,7 @@ module Metanorma
     # - each semantic <stem> / <fmt-stem> twin pair collapses to one copy;
     # - a semantic <xref> / <eref> / <origin> with a formatted twin loses
     #   its text;
+    # - provision descriptions expose their blocks to the table cell;
     # - rich <tt> content moves into a <semx>, which models it;
     # - a number-only stem outside a formula becomes plain text, so a
     #   numeric table cell renders as a number, not a MathML tree.
@@ -29,6 +30,11 @@ module Metanorma
       REFERENCE_TWINS =
         "//*[local-name()='semx']" \
         "[@element='xref' or @element='eref' or @element='origin']"
+
+      CELL_DESCRIPTIONS =
+        "//*[local-name()='td' or local-name()='th']" \
+        "/*[local-name()='semx' and @element='description']"
+      DESCRIPTION_BLOCKS = %w[ol ul dl sourcecode].freeze
 
       TOC_LEVELS =
         "/*/*[local-name()='metanorma-extension']" \
@@ -57,15 +63,22 @@ module Metanorma
       # Numeric table cells need a Stem run, not a tree of MathML models.
       # Keep block formulas intact: their renderer emits OMML, not text.
       def flatten_number_stems(xml)
-        document = Nokogiri::XML(xml, &:huge)
-        return xml if document.errors.any? { |e| e.error? || e.fatal? }
+        document = parse_document(xml)
+        return xml unless document
 
         read_toc_levels(document)
         prune_and_wrap(document)
         document.xpath(STEMS_OUTSIDE_FORMULAS).each do |stem|
           flatten_number_stem(document, stem)
         end
-        document.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        document.to_xml
+      end
+
+      # Malformed input is left unchanged for the model parse to reject.
+      def parse_document(xml)
+        Moxml.parse(xml)
+      rescue Moxml::ParseError
+        nil
       end
 
       def read_toc_levels(document)
@@ -77,7 +90,42 @@ module Metanorma
         PreParsePruner.prune(document)
         prune_stem_twins(document)
         prune_reference_twins(document)
+        unwrap_cell_descriptions(document)
         wrap_rich_monospace(document)
+      end
+
+      # A description semx normally renders inline. Lists and code need
+      # the cell's block handlers, with the inline runs between them kept
+      # together in paragraphs.
+      def unwrap_cell_descriptions(document)
+        document.xpath(CELL_DESCRIPTIONS).each do |description|
+          names = description.element_children.map(&:name)
+          next unless DESCRIPTION_BLOCKS.intersect?(names)
+
+          split_description(description)
+        end
+      end
+
+      def split_description(description)
+        blocks = Renderers::TableRenderer::CELL_BLOCK_ELEMENTS
+        groups = description.children.chunk { |n| blocks.include?(n.name) }
+        groups.each do |block, nodes|
+          if block
+            nodes.each { |node| description.add_previous_sibling(node) }
+          else
+            wrap_description_text(description, nodes)
+          end
+        end
+        description.unlink
+      end
+
+      def wrap_description_text(description, nodes)
+        return if nodes.all? { |node| node.text? && node.text.strip.empty? }
+
+        paragraph = description.document.create_element("p")
+        paragraph.namespace = description.namespace
+        description.add_previous_sibling(paragraph)
+        nodes.each { |node| paragraph.add_child(node) }
       end
 
       def flatten_number_stem(document, stem)
@@ -94,9 +142,9 @@ module Metanorma
 
       # The stem renderer reads a semx's asciimath, not its text.
       def asciimath_node(document, stem, number)
-        text = Nokogiri::XML::Node.new("asciimath", document)
+        text = document.create_element("asciimath")
         text.namespace = stem.namespace
-        text.content = number
+        text.text = number
         text
       end
 
@@ -107,7 +155,7 @@ module Metanorma
       def wrap_rich_monospace(document)
         document.xpath("//*[local-name()='tt']" \
                        "[*[not(local-name()='semx')]]").each do |tt|
-          semx = Nokogiri::XML::Node.new("semx", document)
+          semx = document.create_element("semx")
           semx.namespace = tt.namespace
           semx["element"] = "tt"
           semx.children = tt.children
@@ -123,7 +171,7 @@ module Metanorma
         document.xpath(REFERENCE_TWINS).each do |semx|
           next if semx.text.strip.empty?
 
-          semantic_reference(semx)&.children&.unlink
+          semantic_reference(semx)&.children&.remove
         end
       end
 
@@ -168,7 +216,7 @@ module Metanorma
         if parent.name == "semx"
           adopt_fmt_content(stem, fmt, twin)
         else
-          stem.unlink
+          stem.remove
         end
       end
 
@@ -192,7 +240,7 @@ module Metanorma
       # comma, digit grouping); its own MathML holds the raw number.
       def adopt_fmt_content(stem, fmt, twin)
         stem.children = twin.children
-        fmt.unlink
+        fmt.remove
         sync_number_copies(stem)
       end
 

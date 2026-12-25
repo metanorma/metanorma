@@ -2,7 +2,7 @@ require "digest"
 require_relative "../../../isodoc"
 require "moxml"
 require "htmlentities"
-require_relative "../../../metanorma-utils"
+require_relative "../../../metanorma/utils"
 require "marcel"
 require_relative "filelookup_sectionsplit"
 require_relative "utils"
@@ -94,7 +94,7 @@ module Metanorma
             Metanorma::Collection::Document.attachment_bibitem(ident).root
         else
           file, _filename = targetfile(entry, read: true)
-          xml = Moxml.parse(file, adapter: :nokogiri, strict: false).native
+          xml = Moxml.parse(file, strict: false)
           add_document_suffix(ident, xml)
           entry.merge!(bibdata_extract(xml))
         end

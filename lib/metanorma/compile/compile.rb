@@ -3,7 +3,6 @@
 require "digest"
 require "fileutils"
 require "tmpdir"
-require "nokogiri"
 require "moxml"
 require "htmlentities"
 require "yaml"
@@ -26,7 +25,7 @@ require_relative "validator"
 # registered on every path that compiles.
 require_relative "../util"
 require_relative "compile_options"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 require_relative "extract"
 require_relative "../collection/sectionsplit/sectionsplit"
 require_relative "../util/worker_pool"
@@ -45,8 +44,13 @@ module Metanorma
     include Flavor
     include Writeable
 
-
     DEFAULT_NUM_WORKERS = 3
+
+    # Publish this class's own constants as shareable data for worker
+    # Ractors; called from the main Ractor's seal step.
+    def self.publish_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self, tolerant: true)
+    end
 
     # @return [Array<String>]
     attr_reader :errors
@@ -114,7 +118,7 @@ module Metanorma
       # converters each build their own DOMs of the semantic XML;
       # collect this phase's temporaries first so they stack on the
       # live set, not on the converter phase's high-water mark.
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
       stage_guard(:presentation, options) do
@@ -143,7 +147,7 @@ module Metanorma
     # count and RSS - the numbers that tell which stage pins how much
     # of the document graph the marking passes walk.
     def retention_probe(step)
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       rss = File.read("/proc/self/status")[/VmRSS:\s+(\d+)/, 1] rescue "?"
       warn format("[retention] %-22s live_slots=%-10d rss_kb=%s",
                   step, GC.stat[:heap_live_slots], rss)
@@ -209,7 +213,7 @@ module Metanorma
     # stderr. A run that failed before its options were processed has no
     # basename, and writes nothing.
     def clean_exit(options)
-      options[:novalid] || @diagnostics_basename.nil? and return
+      no_valid?(options) || @diagnostics_basename.nil? and return
       @log.write_diagnostics(@diagnostics_basename)
     end
 
@@ -217,7 +221,7 @@ module Metanorma
     # diagnostic whose policy resolves to error stops the build with a
     # non-zero exit. novalid builds are not gated.
     def gate!(options)
-      options[:novalid] || @diagnostics_basename.nil? and return
+      no_valid?(options) || @diagnostics_basename.nil? and return
       failures = @log.gate_failures
       failures.empty? and return
       abort("\n\nFATAL ERRORS:\n\n" \
@@ -239,9 +243,13 @@ module Metanorma
     end
 
     def stage_failed?(err, stage, options)
-      options[:novalid] || @diagnostics_basename.nil? and return false
+      no_valid?(options) || @diagnostics_basename.nil? and return false
       diagnostic = Metanorma::Diagnostic.from_exception(err, stage:)
       @log.emit(diagnostic)&.policy == "error"
+    end
+
+    def no_valid?(options)
+      options[:novalid] || options[:no_valid] || options["novalid"]
     end
 
     # Step 1: Generate Semantic XML from input file
@@ -335,6 +343,10 @@ module Metanorma
       hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
+      # The converter decides whether to validate from the document
+      # attribute, not from the compile options: carry the caller's
+      # no-valid request into the header so member compiles honour it.
+      no_valid?(options) and attrs << ":novalid:"
       process_input_adoc_overrides(attrs, options)
       "#{attrs.join("\n")}\n\n#{rest}"
     end

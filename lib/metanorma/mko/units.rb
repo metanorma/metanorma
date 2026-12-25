@@ -28,10 +28,8 @@ module Metanorma
         # unitsml_xml: the <UnitsML> container XML (or the inner
         # <UnitSet>). Returns [Entry].
         def parse(unitsml_xml)
-          require "nokogiri"
-          doc = Nokogiri::XML(unitsml_xml)
-          units = doc.remove_namespaces!
-                     .xpath("//UnitSet/Unit").map do |node|
+          doc = Moxml.parse(unitsml_xml).remove_namespaces!
+          units = doc.xpath("//UnitSet/Unit").map do |node|
             wrap_unit(node)
           end
           dimensions = parse_dimensions(doc)

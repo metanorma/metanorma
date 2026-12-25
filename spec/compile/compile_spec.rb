@@ -636,7 +636,7 @@ RSpec.describe Metanorma::Compile do
                                    type: "iso",
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be true
     expect(File.exist?("spec/assets/test.alt.html")).to be true
   end
@@ -649,7 +649,7 @@ RSpec.describe Metanorma::Compile do
                                    extension_keys: [:all],
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be true
     expect(File.exist?("spec/assets/test.alt.html")).to be true
   end
@@ -662,7 +662,7 @@ RSpec.describe Metanorma::Compile do
                                    extension_keys: %i(xml doc),
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be false
     expect(File.exist?("spec/assets/test.alt.html")).to be false
     xml = File.read("spec/assets/test.xml", encoding: "utf-8")
@@ -929,7 +929,7 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "pools a non-Fatal exception raised by a pooled output stage (#601)" do
-    require "metanorma-standoc"
+    require "metanorma/standoc"
     # A real processor whose PDF output stage fails the way #601
     # reports it: Mn2pdf's spawn dies with Errno::ENOENT inside the
     # worker-pool thread. No stubbing: the raise crosses the pool for
@@ -1012,7 +1012,7 @@ RSpec.describe Metanorma::Compile do
                                    type: "iso",
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be true
     expect(File.exist?("spec/assets/test.alt.html")).to be true
     # this isn't really testing threads

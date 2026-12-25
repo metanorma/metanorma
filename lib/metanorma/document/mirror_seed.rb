@@ -150,6 +150,7 @@ module Metanorma
           register_tables
           register_iterator
           register_positional_categories
+          Mirror.publish_ractor_state!
         end
 
         private

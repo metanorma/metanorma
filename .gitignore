@@ -30,6 +30,7 @@ Gemfile.lock
 /spec/fixtures/**/*.diagnostics.json
 /test.diagnostics.json
 /test.doc
+/test.docx
 /test.err
 /test.html
 /test.pdf

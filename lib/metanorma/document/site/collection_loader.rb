@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "delegate"
+require "moxml"
+require "leptris"
 require "yaml"
 require_relative "stream_builder"
 require_relative "checker"
@@ -102,18 +104,20 @@ module Metanorma
         # Streamed, and only up to the embedded documents.
         def lists_presentation_files?(path)
           File.open(path) do |io|
-            Nokogiri::XML::Reader(io).each do |node|
-              next unless node.node_type == Nokogiri::XML::Reader::TYPE_ELEMENT
-              break if node.local_name == "doc-container"
+            reader = Moxml::Reader.new(io)
+            while reader.read
+              next unless reader.node_type == Moxml::Reader::TYPE_ELEMENT
+              name = reader.name.to_s.split(":").last
+              break if name == "doc-container"
 
-              file = node.local_name == "entry" && node.attribute("fileref")
-              next if !file || node.attribute("attachment") == "true"
+              file = name == "entry" && reader["fileref"]
+              next if !file || reader["attachment"] == "true"
 
               return file.end_with?(".presentation.xml")
             end
           end
           true
-        rescue Nokogiri::XML::SyntaxError
+        rescue Moxml::ParseError, Leptris::XML::ParseError
           true
         end
 

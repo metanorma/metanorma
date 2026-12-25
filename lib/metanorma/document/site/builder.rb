@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require "cgi"
 require "json"
 require "pathname"
 require_relative "graph"
@@ -314,7 +313,7 @@ module Metanorma
         def fragment_missing?(link)
           return false unless link.target_node && link.fragment
 
-          !@page_ids.fetch(@addresses.file(link.target_node), Set.new).include?(CGI.escapeHTML(link.fragment))
+          !@page_ids.fetch(@addresses.file(link.target_node), Set.new).include?(Metanorma::Utils.escape_html(link.fragment))
         end
 
         # Counts per document of the collection, by key.

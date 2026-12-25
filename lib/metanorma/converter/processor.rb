@@ -1,4 +1,5 @@
 require_relative "../processor"
+require_relative "../document"
 
 module Metanorma
   module Standoc
@@ -6,6 +7,9 @@ module Metanorma
       class << self
         attr_reader :asciidoctor_backend
       end
+
+      # The legacy .doc showed no header, footer or page number.
+      DOCX_PAGE = { header: "", footer: "" }.freeze
 
       def initialize # rubocop:disable Lint/MissingSuper
         @short = :standoc
@@ -16,7 +20,9 @@ module Metanorma
       def output_formats
         super.merge(
           html: "html",
-          doc: "doc",
+          # :doc is another name for :docx, and writes a .docx file
+          doc: "docx",
+          docx: "docx",
           pdf: "pdf",
         )
       end
@@ -38,9 +44,8 @@ module Metanorma
                       script: options[:script] || "Latn",
                       fonts: fonts.empty? ? nil : fonts
           ).convert(inname, isodoc_node, nil, outname)
-        when :doc
-          IsoDoc::WordConvert.new(options)
-            .convert(inname, isodoc_node, nil, outname)
+        when :doc, :docx
+          docx_converter.convert(inname, isodoc_node, nil, outname)
         when :pdf
           IsoDoc::Standoc::PdfConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
@@ -50,6 +55,10 @@ module Metanorma
         else
           super
         end
+      end
+
+      def docx_converter
+        Metanorma::Docx::Converter.new(DOCX_PAGE)
       end
     end
   end

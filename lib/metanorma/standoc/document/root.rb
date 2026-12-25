@@ -19,6 +19,7 @@ module Metanorma
       # standoc documents parseable instead of type-only.
       xml do
         element "metanorma"
+        ordered
         namespace Metanorma::Standoc::Document::Namespace
         Metanorma::Standoc::Document::RootXmlMapping.apply(self)
       end

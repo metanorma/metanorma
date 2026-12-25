@@ -51,7 +51,7 @@ module Metanorma
           (text.text.strip.empty? &&
            !text.at(".//xref | .//eref | .//link | .//origin"))
 
-        t = Nokogiri::XML::Element.new("description", reqt.document)
+        t = reqt.document.create_element("description")
         text.before(t)
         t.children = text.remove
       end

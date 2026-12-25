@@ -212,26 +212,6 @@ RSpec.describe IsoDoc do
          </sections>
       </iso-standard>
     OUTPUT
-    word = <<~OUTPUT
-       #{IsoDoc::SpecHelpers::WORD_HDR}
-               <p>\u00a0</p>
-      </div>
-      <p class="section-break">
-         <br clear="all" class="section"/>
-      </p>
-      <div class="WordSection3">
-              <div id="_">
-                <h1>1<span class="fmt-clause-delim">.</span></h1>
-                <div id="_">
-                  <div class="formula">
-                  <p><span class="stem"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstyle displaystyle="true"><mi>x</mi><mo>=</mo><mo linebreak="newline"/><mi>y</mi></mstyle></math></span><span style="mso-tab-count:1">\u00a0 </span>(1)</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </body>
-        </html>
-    OUTPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
@@ -239,9 +219,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", output, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "processes AsciiMath and MathML" do

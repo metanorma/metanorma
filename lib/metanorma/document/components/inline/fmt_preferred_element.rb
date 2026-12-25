@@ -18,6 +18,7 @@ module Metanorma
 
           xml do
             element "fmt-preferred"
+            ordered
             map_element "p", to: :p
             map_element "semx", to: :semx
             map_element "fmt-termsource", to: :fmt_termsource

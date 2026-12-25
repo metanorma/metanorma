@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require "moxml"
 
 module Metanorma
@@ -20,9 +20,10 @@ module Metanorma
       # @param title [String, nil]
       # @param docref [Array<Hash{String=>String}>]
       # @param manifest [Array<Metanorma::Collection::Manifest>]
-      def initialize(config, collection, dir)
+      def initialize(config, collection, dir, novalid: false)
         @collection = collection
         @dir = dir
+        @novalid = novalid
         @disambig = ::Metanorma::Collection::Util::DisambigFiles.new
         @identifier_aliases = {}
         @config = manifest_postprocess(config)
@@ -194,7 +195,7 @@ module Metanorma
         currdir = File.dirname(f)
         @collection.class.check_file_existence(f)
         entry.file = nil
-        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :leptris) do
           ::Metanorma::Collection::Config::Config
             .from_yaml(File.read(f)).manifest
         end
@@ -249,9 +250,10 @@ module Metanorma
         File.exist?(f) or raise AdocFileNotFoundException.new "#{f} not found!"
         compile_adoc_file?(file) or return
         ::Metanorma::Util.log("[metanorma] Info: Compiling #{f}...", :warning)
-        ::Metanorma::Compile.new
-          .compile(f, { agree_to_terms: true, install_fonts: false,
-                        extension_keys: [:xml] }.merge(base_dir_options))
+        options = { agree_to_terms: true, install_fonts: false,
+                    extension_keys: [:xml] }.merge(base_dir_options)
+        options[:novalid] = true if @novalid
+        ::Metanorma::Compile.new.compile(f, options)
         ::Metanorma::Util.log("[metanorma] Info: Compiling #{f}...done!",
                               :warning)
       end
@@ -300,7 +302,7 @@ module Metanorma
 
       def to_xml(builder = nil)
         clean_manifest(@config)
-        xml = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+        xml = ::Lutaml::Model::Config.with_adapter(xml: :leptris) do
           @config.to_xml
         end
         if builder

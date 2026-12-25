@@ -147,6 +147,10 @@ module Metanorma
         formats = effective_output_formats(options)
         options[:extension_keys] ||=
           default_output_formats(options).reduce([]) { |memo, (k, _)| memo << k }
+        one_word_format(supported_extensions(options, formats), formats)
+      end
+
+      def supported_extensions(options, formats)
         options[:extension_keys].reduce([]) do |memo, e|
           if formats[e] then memo << e
           else
@@ -154,6 +158,14 @@ module Metanorma
             memo
           end
         end
+      end
+
+      # Where :doc and :docx name one file, write it once.
+      def one_word_format(extensions, formats)
+        return extensions unless extensions.include?(:doc) &&
+          formats[:doc] == formats[:docx]
+
+        extensions - [:docx]
       end
 
       def font_install(opt)

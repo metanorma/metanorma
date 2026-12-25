@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
 require "pathname"
 require_relative "url_safety"
 
@@ -47,7 +46,7 @@ module Metanorma
           path = target.to_s.split("#", 2).first.to_s.split("?", 2).first.to_s
           return if path.empty? || !UrlSafety.relative?(path)
 
-          full = File.expand_path(CGI.unescape(path), from_dir)
+          full = File.expand_path(Metanorma::Utils.uri_component_decode(path), from_dir)
           return unless full.start_with?("#{@root}#{File::SEPARATOR}")
           return :missing unless File.file?(full)
 
@@ -80,7 +79,7 @@ module Metanorma
         end
 
         def references(html)
-          html.scan(REFERENCE).map { |double, single| CGI.unescapeHTML(double || single) }
+          html.scan(REFERENCE).map { |double, single| Metanorma::Utils.unescape_html(double || single) }
             .reject { |target| target.empty? || target.start_with?("#") || target.match?(NOT_A_URL) }
         end
 

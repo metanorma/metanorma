@@ -48,13 +48,18 @@ module IsoDoc
     end
 
     def to_xml(node)
-      node&.to_xml(encoding: "UTF-8", indent: 0,
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+      return unless node
+
+      # a collection's metadata comes as a Leptris node list, whose to_xml
+      # takes no options
+      node.method(:to_xml).arity.zero? and return node.to_xml
+      # code matches empty elements as "<br/>", so do not write "<br></br>"
+      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
     end
 
     def case_with_markup(linkend, casing, script, firstonly: true)
       seen = false
-      xml = Nokogiri::XML("<root>#{linkend}</root>")
+      xml = Moxml.parse("<root>#{linkend}</root>")
       xml.traverse do |b|
         next unless b.text? && !seen
 

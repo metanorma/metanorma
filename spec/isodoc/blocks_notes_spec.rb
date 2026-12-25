@@ -39,70 +39,6 @@ RSpec.describe IsoDoc do
         n.at(".//semx[@element='autonum']").text
       end).to eq %w(1 1)
     end
-
-    # HTML rendering moved out of isodoc with the converter strip
-    # (step16); the document engine carries that coverage. WordConvert
-    # is isodoc's remaining renderer and keeps the bilingual coverage.
-    [IsoDoc::WordConvert].each do |converter|
-      context "with #{converter}" do
-        let(:paragraphs) do
-          output = converter.new({}).convert("test", pres_output, true)
-          Nokogiri::HTML(output).xpath("//div[@id='A']/p")
-        end
-
-        it "sets each paragraph's language" do
-          expect(paragraphs.map { |p| p["lang"] }).to eq %w(zh en en)
-        end
-
-        it "labels each translated paragraph" do
-          expect(paragraphs.map do |p|
-            p.at("span[@class='note_label']").text.sub(/[[:space:]]+\z/, "")
-          end).to eq ["注1", "NOTE 1", "NOTE 1"]
-        end
-
-        it "preserves the paragraph content" do
-          expect(paragraphs.map(&:text)).to include(
-            include("中文说明。"), include("English explanation."),
-            include("Further explanation.")
-          )
-        end
-      end
-
-      context "when the English paragraph comes first in #{converter}" do
-        let(:input) do
-          zh = '(<p language="zh">.*</p>)'
-          en = '(<p language="en">.*</p>)'
-          super().sub(/#{zh}(\s+)#{en}/, '\3\2\1')
-        end
-
-        let(:paragraphs) do
-          output = converter.new({}).convert("test", pres_output, true)
-          Nokogiri::HTML(output).xpath("//div[@id='A']/p")
-        end
-
-        it "labels the English and Chinese paragraphs in order" do
-          expect(paragraphs.map do |p|
-            label = p.at("span.note_label")&.text
-            [p["lang"], label&.sub(/[[:space:]]+\z/, "")]
-          end).to eq [["en", "NOTE 1"], ["zh", "注1"], ["en", "NOTE 1"]]
-        end
-      end
-
-      context "when a Chinese continuation follows English in #{converter}" do
-        let(:input) do
-          super().sub('<p language="en">Further explanation.</p>',
-                      '<p language="zh">补充说明。</p>')
-        end
-
-        it "omits the label on the Chinese continuation" do
-          output = converter.new({}).convert("test", pres_output, true)
-          paragraphs = Nokogiri::HTML(output).xpath("//div[@id='A']/p")
-          labels = paragraphs.map { |p| p.at("span.note_label")&.text }
-          expect(labels.map { |l| l&.sub(/[[:space:]]+\z/, "") })
-            .to eq ["注1", "NOTE 1", nil]
-        end
-      end
-    end
   end
 
   it "processes unlabelled notes" do
@@ -160,44 +96,11 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    doc = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-                    <p class="page-break">
-          <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-        </p>
-              <div id="fwd">
-                <h1 class="ForewordTitle">Foreword</h1>
-                               <div id='A' class='type1 Note' style='page-break-after: avoid;page-break-inside: avoid;'>
-                   <p class='Note'>
-                     <span class='note_label'>NOTE 1
-                     <span style='mso-tab-count:1'>\u00a0 </span></span>
-                      These results are based on a study carried out on three different
-                     types of kernel.
-                   </p>
-                 </div>
-                 <div id='B' class='type1 type2 Note' style='page-break-after: avoid;page-break-inside: avoid;'>
-                   <p class='Note'>
-                      These results are based on a study carried out on three different
-                     types of kernel.
-                   </p>
-                 </div>
-              </div>
-              <p>\u00a0</p>
-            </div>
-            <p class="section-break"><br clear="all" class="section"/></p>
-            <div class="WordSection3">
-            </div>
-          </body>
-        </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to doc
   end
 
   it "processes sequences of notes" do
@@ -284,157 +187,6 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
   end
 
-  it "processes non-para notes" do
-    input = <<~INPUT
-          <iso-standard xmlns="http://riboseinc.com/isoxml">
-          <preface><clause type="toc" id="_" displayorder="1">
-              <fmt-title id="_" depth="1">Table of contents</fmt-title>
-            </clause><foreword displayorder="2" id="fwd"><fmt-title id="_">Foreword</fmt-title>
-          <note id="A"><fmt-name id="_">NOTE<span class="fmt-label-delim"><tab/></span></fmt-name>
-          <dl>
-          <dt>A</dt>
-          <dd><p>B</p></dd>
-          </dl>
-          <ul>
-          <li>C</li></ul>
-      </note>
-          </foreword></preface>
-          </iso-standard>
-    INPUT
-    doc = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-            <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
-                <div id="fwd">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div id="A" class="Note">
-                      <p class="Note">
-                         <span class="note_label">
-                            NOTE
-                            <span style="mso-tab-count:1">\u00a0 </span>
-                         </span>
-                      </p>
-                      <div align="left">
-                         <table class="dl">
-                            <tr>
-                               <td valign="top" align="left">
-                                  <p align="left" style="margin-left:0pt;text-align:left;">A</p>
-                               </td>
-                               <td valign="top">
-                                  <p class="Note">B</p>
-                               </td>
-                            </tr>
-                         </table>
-                      </div>
-                      <div class="ul_wrap">
-                         <ul>
-                            <li id="_">C</li>
-                         </ul>
-                      </div>
-                   </div>
-                </div>
-                <p>\u00a0</p>
-             </div>
-             <p class="section-break">
-                <br clear="all" class="section"/>
-             </p>
-             <div class="WordSection3"/>
-          </body>
-       </html>
-    OUTPUT
-
-    pres_output = IsoDoc::PresentationXMLConvert
-      .new(presxml_options)
-      .convert("test", input, true)
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to doc
-  end
-
-  it "processes paragraphs containing notes" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-            <preface>    <clause type="toc" id="_" displayorder="1">
-        <fmt-title id="_" depth="1">Table of contents</fmt-title>
-      </clause>
-        <foreword displayorder="2" id="fwd"><fmt-title id="_">Foreword</fmt-title>
-            <p id="A">ABC <note id="B"><fmt-name id="_">NOTE 1<span class="fmt-label-delim"><tab/></span></fmt-name>
-          <p id="C">XYZ</p></note>
-        <note id="B1"><fmt-name id="_">NOTE 2<span class="fmt-label-delim"><tab/></span></fmt-name>
-        <p id="C1">XYZ1</p></note></p>
-        </foreword></preface>
-            </iso-standard>
-    INPUT
-
-    doc = <<~OUTPUT
-      <html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><style><!--
-
-      ol
-              {margin-bottom:0cm;}
-      ul
-              {margin-bottom:0cm;}
-
-      table.MsoISOTable tr
-          {page-break-inside:avoid;}
-
-      td { page-break-inside:avoid; }
-      tr { page-break-after:avoid; }
-
-      table.MsoISOTableBig tr
-          {page-break-inside:auto;}
-
-      table.MsoISOTableBig td
-          {page-break-inside:auto;}
-
-      span.stem
-          {font-family:"Cambria Math",serif;
-          mso-ascii-font-family:"Cambria Math";
-          font-style:italic;}
-
-      dt
-          {page-break-inside:avoid;
-          page-break-after:avoid}
-
-      br.section
-          {page-break-before:always;
-          mso-break-type:section-break;}
-      br.pagebreak
-          {page-break-before:always;
-          mso-special-character:line-break;}
-
-      span.addition {
-              color: blue;
-      }
-      span.deletion {
-              color: red;
-              text-decoration: line-through;
-      }
-
-      table.sourcecode-line-table {
-        border:none;
-        mso-border-alt:none;
-        mso-border-insideh:none;
-        mso-border-insidev:none;
-      }
-
-      td.sourcecode-code p.Sourcecode {
-        margin: 0px;
-      }
-
-      div.table_container {
-        margin-bottom: 14pt;
-      }
-
-      --></style></head><body lang="EN-US" link="blue" vlink="#954F72"><div class="WordSection1"><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection2"><p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p><div id="fwd"><h1 class="ForewordTitle">Foreword</h1><p id="A">ABC
-        </p><div id="B" class="Note"><p class="Note"><span class="note_label">NOTE 1<span style="mso-tab-count:1">  </span></span>XYZ</p></div><div id="B1" class="Note"><p class="Note"><span class="note_label">NOTE 2<span style="mso-tab-count:1">  </span></span>XYZ1</p></div></div><p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p><div id="_" class="TOC"><p class="zzContents">Table of contents</p></div><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection3"></div></body></html>
-    OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
-      .new(presxml_options)
-      .convert("test", input, true)
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to doc
-  end
-
   it "converts notes and admonitions intended for coverpage" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -470,41 +222,11 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    doc = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-      <p class="page-break">
-        <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-      </p>
-      <div id="fwd">
-              <h1 class='ForewordTitle'>Foreword</h1>
-                <div id='FB' class='Note' coverpage='true'>
-                 <p class='Note'>
-                   XYZ
-                 </p>
-               </div>
-               <div id='FC' class='Admonition' coverpage='true'>
-                 <p class='AdmonitionTitle' style='text-align:center;'>WARNING</p>
-                 <p>XYZ</p>
-               </div>
-            </div>
-            <p>\u00a0</p>
-          </div>
-          <p class="section-break">
-            <br clear='all' class='section'/>
-          </p>
-          <div class='WordSection3'>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to doc
   end
 
   it "numbers notes in tables and figures separately from notes outside them" do

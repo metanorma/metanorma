@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
 require_relative "../document/site/url_safety"
 
 module Metanorma
@@ -102,7 +101,7 @@ module Metanorma
       end
 
       def attribute(match, href)
-        "#{match[:space]}#{match[:name]}#{match[:eq]}\"#{CGI.escapeHTML(href)}\""
+        "#{match[:space]}#{match[:name]}#{match[:eq]}\"#{Metanorma::Utils.escape_html(href)}\""
       end
 
       # The svgmap's replacements, by the SVG href they overwrite.

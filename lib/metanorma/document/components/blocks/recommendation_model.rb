@@ -7,6 +7,7 @@ module Metanorma
         class RecommendationModel < RequirementBase
           xml do
             element "recommendation"
+            ordered
             map_attribute "id", to: :id
             map_attribute "model", to: :model
             map_attribute "obligation", to: :obligation

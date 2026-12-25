@@ -121,7 +121,6 @@ RSpec.describe IsoDoc::Generic do
           config.wordstylesheet = wordstylesheet
           config.pdf_stylesheet = pdf_stylesheet
         end
-        pcsdc = IsoDoc::Generic::PresentationXMLConvert.new({})
         Metanorma::Generic.configure do |config|
           config.logo_path = logo_path
           config.logo_paths = logo_paths
@@ -150,7 +149,9 @@ RSpec.describe IsoDoc::Generic do
           config.pdf_stylesheet = pdf_stylesheet
         end
 
-        wcsdc = IsoDoc::Generic::WordConvert.new({})
+        # The Generic converter behaviour (BaseConvert#info) without an
+        # output-format stack.
+        mcsdc = IsoDoc::Generic::XrefHost.new({})
         input = <<~"INPUT"
               <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
               <bibdata type="standard">
@@ -269,21 +270,8 @@ RSpec.describe IsoDoc::Generic do
             vote_endeddate: "XXX",
             vote_starteddate: "XXX" }
 
-        docxml, = wcsdc.convert_init(input, "test", true)
-        expect(metadata(wcsdc.info(docxml, nil))).to eq output
-
-        FileUtils.rm_f "test.doc"
-        presxml = pcsdc.convert("test", input, true)
-        wcsdc.convert("test", presxml, false)
-        doc = File.read("test.doc", encoding: "utf-8")
-        expect(doc).to match(/p \{[^}]*?font-family: "?Zapf"?/m)
-        expect(doc).to match(/code \{[^}]*?font-family: "?Consolas"?/m)
-        expect(doc).to match(/h1 \{[^}]*?font-family: "?Comic Sans"?/m)
-        expect(doc).to match(/p \{[^}]*?font-size: 30pt/m)
-        expect(doc).to match(/code \{[^}]*?font-size: 29pt/m)
-        expect(doc).to match(/p\.note \{[^}]*?font-size: 28pt/m)
-        expect(doc).to match(/aside \{[^}]*?font-size: 27pt/m)
-        expect(doc).to match(/Word stylesheet/)
+        docxml, = mcsdc.convert_init(input, "test", true)
+        expect(metadata(mcsdc.info(docxml, nil))).to eq output
       end
 
       it "configure XSLT stylesheet" do

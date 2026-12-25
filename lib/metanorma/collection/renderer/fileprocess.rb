@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../isodoc"
-require_relative "../../../metanorma-utils"
+require_relative "../../../metanorma/utils"
 require "concurrent-ruby"
 require "moxml"
 require_relative "fileparse"
@@ -436,10 +436,9 @@ module Metanorma
         # attachment uri goes first. metanorma/iso-10303#208.
         attachment and prepend_uri(dest, "attachment", url)
         prepend_uri(dest, "citation", url)
-        # The member trees in this renderer are Nokogiri-native, so the
-        # graft takes the facade's native node for that engine (pinned in
-        # dup_bibitem) — the facade boundary, not a lane choice.
-        bib.replace(newbib.native)
+        # The member tree and the replacement bibitem both live on the
+        # Moxml facade; graft the node itself.
+        bib.replace(newbib)
       end
 
       def prepend_uri(dest, type, url)

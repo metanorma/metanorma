@@ -68,6 +68,7 @@ module Metanorma
   autoload :BasicDocument, "#{__dir__}/basic_document"
   autoload :DocumentCollection, "metanorma/document_collection"
   autoload :Html, "metanorma/html"
+  autoload :Docx, "metanorma/docx"
 end
 
 require_relative "mirror"

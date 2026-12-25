@@ -16,7 +16,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "processes root attributes" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
@@ -32,7 +32,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "processes named entities" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
@@ -54,7 +54,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "assigns default scripts to major languages" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     input = <<~INPUT
       = Document title
       Author
@@ -1553,7 +1553,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "test submitting-organizations with delimiter in end" do
-    FileUtils.rm_f "test.doc"
+    FileUtils.rm_f "test.docx"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -1565,12 +1565,12 @@ RSpec.describe Metanorma::Standoc do
       :submitting-organizations: Organization One; Organization Two;
       :publisher: "Hanna Barbera", "Cartoon Network", "Ribose, Inc.",
     INPUT
-    expect(File.exist?("test.doc")).to be true
+    expect(File.exist?("test.docx")).to be true
   end
 
     it "processes asciidoc.log file which reflects all preprocessing, including embeds and includes" do
     FileUtils.rm_rf("spec/examples/test.asciidoc.log.txt")
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/examples/test.adoc"
+    system "bundle exec asciidoctor -b standoc -r metanorma/standoc spec/examples/test.adoc"
     expect(File.exist?("spec/examples/test.asciidoc.log.txt")).to be true
     log = File.read("spec/examples/test.asciidoc.log.txt")
     source = File.read("spec/examples/test.adoc")
@@ -1578,7 +1578,7 @@ RSpec.describe Metanorma::Standoc do
     FileUtils.rm_rf("spec/examples/test.asciidoc.log.txt")
 
     FileUtils.rm_rf("spec/assets/a1.asciidoc.log.txt")
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/assets/a1.adoc"
+    system "bundle exec asciidoctor -b standoc -r metanorma/standoc spec/assets/a1.adoc"
     expect(File.exist?("spec/assets/a1.asciidoc.log.txt")).to be true
     log = File.read("spec/assets/a1.asciidoc.log.txt")
     adoc = <<~ADOC

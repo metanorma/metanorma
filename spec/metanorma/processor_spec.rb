@@ -1,5 +1,5 @@
 require "spec_helper"
-require "metanorma-core"
+require "metanorma/core"
 require "fileutils"
 
 RSpec.describe Metanorma::Standoc::Processor do
@@ -13,7 +13,7 @@ RSpec.describe Metanorma::Standoc::Processor do
 
   it "registers output formats against metanorma" do
     output = <<~OUTPUT
-      [[:doc, "doc"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+      [[:doc, "docx"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
     OUTPUT
     expect(processor.output_formats.sort.to_s).to be_xml_equivalent_to output.strip
   end
@@ -59,23 +59,6 @@ RSpec.describe Metanorma::Standoc::Processor do
     expect(html).to include("Term2")
   end
 
-  it "generates DOC from IsoDoc XML" do
-    FileUtils.rm_f "test.doc"
-    processor.output(<<~INPUT, "test.xml", "test.doc", :doc)
-              <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <sections>
-      <terms id="H" obligation="normative" displayorder="1"><fmt-title>Terms, Definitions, Symbols and Abbreviated Terms</fmt-title>
-        <term id="J">
-        <preferred>Term2</preferred>
-      </term>
-       </terms>
-       </sections>
-       </iso-standard>
-    INPUT
-    expect(File.read("test.doc", encoding: "utf-8"))
-      .to include("Terms, Definitions, Symbols and Abbreviated Terms")
-  end
-
   it "generates XML from IsoDoc XML" do
     FileUtils.rm_f "test.xml"
     processor.output(<<~INPUT, "test.xml", "test.xml", :xml)
@@ -111,49 +94,6 @@ RSpec.describe Metanorma::Standoc::Processor do
   # attributes are not honored by the remaining renderer (verified: the
   # emitted HTML carries none of them). The engine's own suites cover
   # its font and asset pipeline.
-
-  it "uses specified fonts and assets in Word" do
-    FileUtils.rm_f "test.doc"
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-      :script: Hans
-      :body-font: Zapf Chancery
-      :header-font: Comic Sans
-      :monospace-font: Andale Mono
-      :wordstylesheet: spec/assets/word.scss
-      :wordstylesheet-override: spec/assets/word-override.css
-      :wordcoverpage: spec/assets/wordcover.html
-      :wordintropage: spec/assets/wordintro.html
-      :header: spec/assets/header.html
-      :doctoclevels: 3
-
-      == Level 1
-
-      === Level 2
-
-      ==== Level 3
-    INPUT
-    html = File.read("test.doc", encoding: "utf-8")
-    expect(html).to match(%r[pre[^{]+\{[^{]+font-family: "?Andale Mono"?;]m)
-    expect(html).to match(%r[p[^{]+\{[^{]+font-family: "?Zapf Chancery"?;]m)
-    expect(html).to match(%r[h1[^{]+\{[^{]+font-family: "?Comic Sans"?;]m)
-    expect(html).to include("an empty word cover page")
-    expect(html).to include("an empty word intro page")
-    expect(html).to include("word-override")
-    expect(html).to include('\o "1-3"')
-    expect(html).to include(%[Content-ID: <header.html>
-Content-Disposition: inline; filename="header.html"
-Content-Transfer-Encoding: base64
-Content-Type: text/html; charset="utf-8"
-
-Ci8qIGFuIGVtcHR5IGhlYWRlciAqLwoKU1RBUlQgRE9DIElEOiA6IEVORCBET0MgSUQKCkZJTEVO
-QU1FOiB0ZXN0Cgo=
-])
-  end
 
   # A document with every attribute that the html/doc/pdf attribute-extraction
   # routines read, so we can assert each routine returns a fully and correctly

@@ -31,7 +31,7 @@ module Metanorma
 end
 
 # OCP adoption: ONE registration in the metanorma-core flavor table
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 
 Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
   name: :generic,

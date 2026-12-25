@@ -108,11 +108,11 @@ module IsoDoc
 
       private
 
-      # Build a lightweight header-only Nokogiri document for @meta lookups so
+      # Build a lightweight header-only Moxml document for @meta lookups so
       # descendant //bibdata/... and //metanorma-extension/... XPaths do not
       # walk the entire document body 100+ times per compile.
       def metadata_only_xml(isoxml)
-        return isoxml unless isoxml.is_a?(Nokogiri::XML::Document) && isoxml.root
+        return isoxml unless isoxml.is_a?(Moxml::Document) && isoxml.root
 
         root = isoxml.root
         has_body = root.children.any? do |el|
@@ -120,18 +120,18 @@ module IsoDoc
         end
         return isoxml unless has_body
 
-        shell = Nokogiri::XML::Document.new
-        new_root = Nokogiri::XML::Node.new(root.name, shell)
+        shell = isoxml.context.create_document
+        new_root = shell.create_element(root.name)
         root.namespace_definitions.each do |ns_def|
           new_root.add_namespace_definition(ns_def.prefix, ns_def.href)
         end
-        root.attributes.each { |name, attr| new_root[name] = attr.value }
+        root.attribute_nodes.each { |attr| new_root[attr.name] = attr.value }
         shell.root = new_root
         root.children.each do |el|
           next unless el.element?
           next if INFO_EXCLUDED_SECTIONS.include?(el.name)
 
-          new_root.add_child(el.dup(1))
+          new_root.add_child(el.dup)
         end
         shell.root.default_namespace = root.namespace.href if root.namespace
         shell

@@ -172,7 +172,7 @@ module IsoDoc
 
       def para_class(node)
         classtype = nil
-        classtype = "MsoCommentText" if in_comment
+        classtype = "MsoCommentText" if @in_comment
         node["type"] == "floating-title" and
           classtype = "h#{node['depth'] || '1'}"
         merge_html_class(classtype, node)

@@ -194,6 +194,45 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
     end
   end
 
+  describe "stage reporter" do
+    around do |example|
+      context = Metanorma::Context.current
+      saved = context.stage_reporter
+      example.run
+    ensure
+      context.stage_reporter = saved
+    end
+
+    it "reports stage start and completion with the elapsed time",
+       :aggregate_failures do
+      calls = []
+      Metanorma::Context.current.stage_reporter = ->(*args) { calls << args }
+      timer = described_class.new(:off)
+      expect(timer.time("semantic") { :ok }).to eq :ok
+      expect(calls.map(&:first)).to eq %w[semantic semantic]
+      expect(calls[0][1..]).to eq [:start]
+      expect(calls[1][1]).to eq :done
+      expect(calls[1][2]).to be_a(Numeric)
+      expect(calls[1][3]).to be(true)
+    end
+
+    it "reports the stage as not completed when the block raises",
+       :aggregate_failures do
+      calls = []
+      Metanorma::Context.current.stage_reporter = ->(*args) { calls << args }
+      timer = described_class.new(:off)
+      expect { timer.time("pdf") { raise "boom" } }.to raise_error("boom")
+      expect(calls.last[1]).to eq :done
+      expect(calls.last[3]).to be(false)
+    end
+
+    it "does nothing without a reporter" do
+      Metanorma::Context.current.stage_reporter = nil
+      expect { described_class.new(:off).time("semantic") { :ok } }
+        .not_to raise_error
+    end
+  end
+
   describe "Compile with a minimal document" do
     let(:dir) { Dir.mktmpdir }
     let(:input) do

@@ -204,10 +204,8 @@ module Metanorma
       end
 
       def safe_noko(text, doc)
-        Nokogiri::XML::Text.new(text, doc).to_xml(
-          encoding: "US-ASCII",
-          save_with: Nokogiri::XML::Node::SaveOptions::NO_DECLARATION,
-        )
+        doc.create_text(text).to_xml
+          .gsub(/[^\x00-\x7F]/) { |c| "&##{c.ord};" }
       end
 
       # @return [Boolean] whether a {{{ span is still open after this node
