@@ -73,7 +73,7 @@ module Metanorma
         parts << (render(doc.preface) || "") if doc.preface
         parts << (render_doc_title(doc) || "")
         Array(doc.sections).each { |section| parts << (render(section) || "") }
-        doc.annex&.each { |annex| parts << (render(annex) || "") }
+        sort_by_displayorder(Array(doc.annex)).each { |annex| parts << (render(annex) || "") }
         parts << (render(doc.bibliography) || "") if doc.bibliography
         if doc.respond_to?(:colophon) && doc.colophon
           @colophon_rendered = true
