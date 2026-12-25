@@ -127,7 +127,7 @@ module IsoDoc
 
       def insert_comment_cont(from, upto, target)
         while !from.nil? && from["id"] != upto
-          following = from.xpath("./following::*")
+          following = from.xpath("./following::*").to_a
           (from = following.shift) && incl_to = from.at(".//*[@id='#{upto}']")
           while !incl_to.nil? && !from.nil? && skip_comment_wrap(from)
             (from = following.shift) && incl_to = from.at(".//*[@id='#{upto}']")
