@@ -2,15 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## ABSOLUTE RULE: the legacy isodoc HTML and Word (DOC/MHTML) stacks are FROZEN
+## ABSOLUTE RULE: the remaining legacy isodoc HTML mixins and Word (DOC/MHTML) stack are FROZEN
 
 `html_engine: :document` is the HTML engine (default — `lib/metanorma/core/flavor_registry.rb`; the standoc/generic/iso processors pass it). New HTML work goes to the metanorma-document HTML renderer (`lib/metanorma/html/`) or the flavor's HTML renderer — never to isodoc.
 
-The legacy isodoc HTML generation (`lib/isodoc/html_convert.rb`, `lib/isodoc/html_function.rb`, `lib/isodoc/html_function/*`, the `lib/isodoc/function/*` mixins included by `IsoDoc::Common`) and the legacy Word generation (`lib/isodoc/word_convert.rb`, `lib/isodoc/word_function.rb`, `lib/isodoc/word_function/*`) are kept ONLY as the reference side of the old-vs-new parity comparison (B5, metanorma/ci#507). They are FROZEN: no feature, no behaviour fix, no spec change. They are deleted under B6 (metanorma/metanorma#1545) after the parity sign-off.
+The legacy isodoc HTML converter has been removed. The mixins included by `IsoDoc::Common` and the legacy Word stack remain ONLY as the reference for the parity comparison (B5, metanorma/ci#507). Do not add features, fix behaviour or change specs for these files. B6 (metanorma/metanorma#1545) removes them after parity sign-off.
 
 Frozen (do not edit):
-- `lib/isodoc/html_convert.rb`
-- `lib/isodoc/html_function.rb`, `lib/isodoc/html_function/*`
 - `lib/isodoc/function/*`
 - `lib/isodoc/word_convert.rb`, `lib/isodoc/word_function.rb`, `lib/isodoc/word_function/*`
 
