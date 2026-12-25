@@ -21,12 +21,12 @@ module Metanorma
       end
     end
 
-    # Lazily-instantiated singleton {Metanorma::Configuration} for the
-    # +Metanorma+ module.
+    # The {Metanorma::Configuration} of the current Ractor's
+    # {Metanorma::Context}.
     #
     # @return [Metanorma::Configuration]
     def configuration
-      @configuration ||= Configuration.new
+      Metanorma::Context.current.configuration
     end
   end
 

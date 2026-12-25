@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -11,10 +11,10 @@ module Metanorma
     # It reads the XML, not the model, for the reason CoverRenderer does.
     class PageFields
       def initialize(xml)
-        document = Nokogiri::XML(xml.to_s, &:huge)
+        document = Moxml.parse(xml.to_s)
         document.remove_namespaces!
         @bib = document.at_xpath("/*/bibdata") ||
-          Nokogiri::XML::Node.new("bibdata", document)
+          document.create_element("bibdata")
       end
 
       def to_h

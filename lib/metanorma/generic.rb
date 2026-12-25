@@ -1,6 +1,7 @@
 require_relative "generic/committee"
 require_relative "generic/processor"
 require_relative "generic/version"
+require_relative "context"
 require "forwardable"
 require "yaml"
 
@@ -233,14 +234,26 @@ module Metanorma
     class << self
       extend Forwardable
 
-      attr_accessor :configuration
+      # Publish this namespace's own constants as shareable data for
+      # worker Ractors; called from the main Ractor's seal step.
+      def publish_ractor_state!
+        Metanorma::Core::RactorPublication.publish_constants!(self)
+      end
+
+      def configuration
+        Metanorma::Context.current.generic_configuration ||=
+          Configuration.new
+      end
+
+      def configuration=(config)
+        Metanorma::Context.current.generic_configuration = config
+      end
 
       Configuration::CONFIG_ATTRS.each do |attr_name|
-        def_delegator :@configuration, attr_name
+        def_delegator :configuration, attr_name
       end
 
       def configure
-        self.configuration ||= Configuration.new
         yield(configuration)
       end
     end
@@ -250,4 +263,15 @@ module Metanorma
     # at load time so the document HTML engine resolves :generic.
     require_relative "generic/document"
   end
+end
+
+require "asciidoctor"
+require_relative "generic/converter"
+require_relative "generic/validate"
+require_relative "generic/cleanup"
+require_relative "../isodoc/generic"
+require_relative "core"
+
+if defined?(Metanorma::Registry)
+  Metanorma::Registry.instance.register(Metanorma::Generic::Processor)
 end

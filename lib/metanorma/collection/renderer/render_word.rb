@@ -14,9 +14,9 @@ module Metanorma
 
       def concat_extract_files(filename)
         xml = Moxml.parse(File.read(filename, encoding: "UTF-8"),
-                          adapter: :nokogiri, strict: false).native
+                          strict: false).native
         docs = xml.xpath(ns("//doc-container")).each_with_object([]) do |x, m|
-          n = Moxml.new(:nokogiri).create_document.native
+          n = Moxml.new.create_document.native
           n.add_child(x.elements.first.remove)
           m << n
         end
@@ -67,8 +67,7 @@ module Metanorma
           conv.convert_init(d.to_xml(encoding: "UTF-8"), "xxxx", false)
           html = conv.postprocess_cleanup(conv.convert1(d, "xxx", "."))
           @tempfile_cache += conv.tempfile_cache # hold on to the temp img files
-          b = Moxml.parse(html, adapter: :nokogiri,
-                                strict: false).native.at("//body")
+          b = Moxml.parse(html, strict: false).native.at("//body")
           i == docs.size - 1 or
             b << '<p class="MsoNormal"><br clear="all" class="section"/></p>'
           m << b.children
@@ -77,12 +76,10 @@ module Metanorma
 
       def collection_coverpages(conv, docs)
         conv.wordintropage and [DIV2, SECTION_BREAK].reverse_each do |s|
-          docs.unshift(Moxml.parse(s, adapter: :nokogiri,
-                                      strict: false).native.root)
+          docs.unshift(Moxml.parse(s, strict: false).native.root)
         end
         conv.wordcoverpage and [DIV1, SECTION_BREAK].reverse_each do |s|
-          docs.unshift(Moxml.parse(s, adapter: :nokogiri,
-                                      strict: false).native.root)
+          docs.unshift(Moxml.parse(s, strict: false).native.root)
         end
         docs
       end

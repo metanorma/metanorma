@@ -94,7 +94,7 @@ module Metanorma
       ## carries and therefore which passes in update_xrefs run.
       def update_xrefs_prep(file, docid)
         docxml = if file.is_a?(String)
-                   Moxml.parse(file, adapter: :nokogiri, strict: false).native
+                   Moxml.parse(file, strict: false).native
                  else
                    file
                  end

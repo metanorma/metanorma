@@ -48,13 +48,14 @@ module IsoDoc
     end
 
     def to_xml(node)
-      node&.to_xml(encoding: "UTF-8", indent: 0,
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+      return unless node
+
+      node.to_xml
     end
 
     def case_with_markup(linkend, casing, script, firstonly: true)
       seen = false
-      xml = Nokogiri::XML("<root>#{linkend}</root>")
+      xml = Moxml.parse("<root>#{linkend}</root>")
       xml.traverse do |b|
         next unless b.text? && !seen
 

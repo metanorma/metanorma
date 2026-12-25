@@ -28,17 +28,18 @@ module Metanorma
       # Resolves optional model classes lazily: the standoc and flavor
       # document models are present whenever a flavor document is being
       # labeled.
-      # Class lookup by name, remembered once found: a miss is not cached
-      # (the flavour's classes may load later).
-      MODEL_CLASSES = {}
-      MODEL_CLASSES_LOCK = Mutex.new
-
+      # Class lookup by name, remembered once found (the Context memo); a
+      # miss is not cached (the flavour's classes may load later).
       def self.model_class(name)
-        MODEL_CLASSES[name] || begin
+        context = Metanorma::Context.current
+        classes = context.fetch(:metanorma_labeller_model_classes) { {} }
+        classes[name] || begin
           return nil unless Object.const_defined?(name, false)
 
           klass = Object.const_get(name, false)
-          MODEL_CLASSES_LOCK.synchronize { MODEL_CLASSES[name] = klass }
+          context.synchronize(:metanorma_labeller_model_classes) do
+            classes[name] = klass
+          end
         end
       end
 

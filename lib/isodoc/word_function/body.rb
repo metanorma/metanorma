@@ -144,7 +144,7 @@ module IsoDoc
       def datauri_word(uri)
         ret = %r{^data:}.match?(uri) ? save_dataimage(uri) : uri
         if ret.end_with?(".svg")
-          v = Vectory::Svg.from_node(Nokogiri::XML(File.read(ret))).to_emf
+          v = Vectory::Svg.from_content(File.read(ret)).to_emf
           target_path = imgfile_suffix(ret, "emf")
           v.write(target_path).to_uri.content
           ret = target_path

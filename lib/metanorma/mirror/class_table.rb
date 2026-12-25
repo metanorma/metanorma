@@ -29,6 +29,12 @@ module Metanorma
         @entries.empty?
       end
 
+      def ractor_snapshot
+        copy = self.class.new
+        @entries.each { |klass, payload| copy.register(klass, payload) }
+        Ractor.make_shareable(copy)
+      end
+
       private
 
       def entry_for(klass)

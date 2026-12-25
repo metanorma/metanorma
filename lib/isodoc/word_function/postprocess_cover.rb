@@ -46,8 +46,11 @@ module IsoDoc
       HERE
 
       def to_word_xhtml_fragment(xml)
-        doc = ::Nokogiri::XML.parse(WORD_NOKOHEAD)
-        ::Nokogiri::XML::DocumentFragment.new(doc, xml, doc.root)
+        doc = Moxml.parse(WORD_NOKOHEAD.sub("<body> </body>",
+                                            "<body>#{xml}</body>"),
+                          strict: false)
+        body = doc.root.children.find { |child| child.name == "body" }
+        Moxml::DocumentFragment.new(body, doc.context)
       end
 
       def wordstylesheet_update

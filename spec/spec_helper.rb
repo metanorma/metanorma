@@ -10,6 +10,8 @@
 #   }
 # end
 
+require "nokogiri"
+
 # Relaton::Db asks api.relaton.org before the flavor's own `get` (on by
 # default since relaton 3.1.5x), which bypasses the mocked
 # `Bibliography.get` and ties the specs to the network. Set before relaton
@@ -29,12 +31,12 @@ require "asciidoctor"
 require "rspec/matchers"
 require "canon/rspec_matchers"
 require "isodoc/spec_helpers/canon_html_input_guard"
-require_relative "../lib/metanorma-standoc"
+require_relative "../lib/metanorma/standoc"
 # the compile and collection layer's entry file (spec/collection,
 # spec/compile): its constants are referenced while the specs load
 require "metanorma"
 # this gem's own generic flavour, which registers :generic
-require "metanorma-generic"
+require "metanorma/generic"
 require "canon"
 require_relative "support/uuid_mock"
 

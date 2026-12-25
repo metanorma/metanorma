@@ -139,7 +139,7 @@ module Metanorma
 
           key, anchor = found
           ids = @page_ids.fetch(key).fetch(anchor.file, nil)
-          @broken << "#{from}: #{target}" unless ids&.include?(CGI.escapeHTML(anchor.fragment))
+          @broken << "#{from}: #{target}" unless ids&.include?(Metanorma::Utils.escape_html(anchor.fragment))
         end
 
         def anchors_of(key)

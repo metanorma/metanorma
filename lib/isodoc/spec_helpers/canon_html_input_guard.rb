@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "canon"
-require "nokogiri"
+require "moxml"
 
 # Guards Canon's serialization matchers against input shapes that
 # Canon's XML pretty-printer (preprocessing: :format in the metanorma
@@ -128,7 +128,7 @@ module IsoDoc
       # harmless when the input is already broken, both destructive
       # when it is not.
       def recover_wrap(wrapped)
-        Nokogiri::XML(wrapped).to_xml
+        Moxml.new.parse(wrapped, strict: false).to_xml
       rescue StandardError
         wrapped
       end

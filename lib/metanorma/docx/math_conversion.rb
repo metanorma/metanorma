@@ -2,6 +2,7 @@
 
 require "plurimath"
 require "omml"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -95,7 +96,7 @@ module Metanorma
         mathml = stem_mathml(stem)
         return nil unless mathml.to_s.include?("<mn")
 
-        node = Nokogiri::XML(mathml).root
+        node = Moxml.parse(mathml, strict: false).root
         node = visible_children(node).first while number_wrapper?(node)
         return nil unless node&.name == "mn" && node.element_children.empty?
 
@@ -110,7 +111,7 @@ module Metanorma
       # MathML with no text content (an empty <mi/>) would convert to
       # an empty oMath and drop the stem; callers fall back to text.
       def visibly_blank_mathml?(mathml)
-        Nokogiri::XML.fragment(mathml).text.strip.empty?
+        Moxml::DocumentFragment.parse(mathml).text.strip.empty?
       end
 
       # Children that draw something: <mspace/> is spacing only.

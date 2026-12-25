@@ -1,14 +1,6 @@
 # frozen_string_literal: true
 
-begin
-  # Nokogiri serves the parity tooling's HTML parsing; the conversion
-  # path does not use it. metanorma-document does not declare nokogiri
-  # — flavors exercising the parity validator carry it themselves.
-  require "nokogiri" # soft-require: LoadError-guarded optional integration
-rescue LoadError
-  # ParityValidator stays unusable without Nokogiri; conversion is
-  # unaffected.
-end
+require "moxml"
 
 module Metanorma
   module Document

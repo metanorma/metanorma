@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -40,7 +40,7 @@ module Metanorma
       private
 
       def lines(xml)
-        document = Nokogiri::XML(xml.to_s, &:huge)
+        document = Moxml.parse(xml.to_s)
         document.remove_namespaces!
         bib = document.at_xpath("/*/bibdata")
         return [] unless bib

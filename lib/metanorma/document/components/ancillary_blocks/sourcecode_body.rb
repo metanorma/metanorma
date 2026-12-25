@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
-
 module Metanorma
   module Document
     module Components
@@ -50,7 +48,7 @@ module Metanorma
           # The listing text, XML-escaped, under the name the raw capture
           # had: released callers unescape `body.content`.
           def content
-            CGI.escapeHTML(decoded_content)
+            Metanorma::Utils.escape_html(decoded_content)
           end
 
           # The listing as plain text, built from the text runs. Callouts

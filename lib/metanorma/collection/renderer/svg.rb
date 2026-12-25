@@ -1,5 +1,4 @@
 require "base64"
-require "cgi"
 require "moxml"
 
 module Metanorma
@@ -84,8 +83,7 @@ module Metanorma
         # result must be adopted here or none of its work reaches the tree.
         doc_suffix = @files.get(docid, :document_suffix)
         mapped = Vectory::SvgMapping.new(docxml, "", id_suffix: doc_suffix).call
-        docxml = Moxml.parse(mapped.to_xml, adapter: :nokogiri,
-                                             strict: false).native
+        docxml = Moxml.parse(mapped.to_xml, strict: false).native
 
         # Stage 4: Extract processed SVG content
         extract_svgmap_content(docxml, isodoc)

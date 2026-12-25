@@ -1638,7 +1638,7 @@ RSpec.describe Metanorma::Standoc do
       .to include('<image id="_" src="data:image/png;base64')
 
     FileUtils.rm_rf "spec/examples/test.xml"
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/examples/test.adoc"
+    system "bundle exec asciidoctor -b standoc -r metanorma/standoc spec/examples/test.adoc"
     expect(strip_guid(File.read("spec/examples/test.xml")))
       .to include('<image id="_" src="data:image/png;base64')
   end

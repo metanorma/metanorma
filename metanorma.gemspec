@@ -53,7 +53,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mml", "~> 2.4"
   spec.add_dependency "mn2pdf", ">= 2.13"
   spec.add_dependency "moxml", "~> 0.6.55"
-  spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "pubid", "~> 2.0.3"
@@ -71,6 +70,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "uri"
   spec.add_dependency "uuidtools"
   spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
+
+  spec.add_development_dependency "nokogiri", "~> 1.19"
 
   spec.metadata["rubygems_mfa_required"] = "true"
 end

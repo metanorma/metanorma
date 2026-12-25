@@ -3,7 +3,7 @@
 require "optparse"
 require "json"
 require "fileutils"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 
 module Metanorma
   module Document
@@ -570,7 +570,7 @@ module Metanorma
       def self.canonical_flavor(flavor)
         return flavor unless flavor
 
-        require_relative "../../metanorma-core"
+        require_relative "../../metanorma/core"
         begin
           # Taste entries live in metanorma-taste; without it the table
           # has no taste rows and taste2flavor cannot resolve.
