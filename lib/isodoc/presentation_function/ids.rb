@@ -8,7 +8,9 @@ module IsoDoc
 
     def add_id(elem)
       elem["id"] and return
-      elem["id"] = minted_id(Metanorma::Utils.contenthash(elem), shaped: true)
+      hash = Metanorma::Utils.contenthash(elem)
+      # an element whose id moved to its copy must not get the same id again
+      elem["id"] = minted_id(hash, shaped: hash != elem["original-id"])
     end
 
     def id_validate(docxml)
