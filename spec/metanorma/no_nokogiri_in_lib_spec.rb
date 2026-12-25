@@ -2,16 +2,16 @@
 
 require "spec_helper"
 
-# Nokogiri is a development dependency only: code in lib that needs it works
-# here, where the specs load it, and fails in an installed gem.
+# lib/metanorma.rb loads Nokogiri for the flavor gems alone, until they are
+# ported to Moxml. Core code that needs it would break when that line goes.
 RSpec.describe Metanorma do
   # The spec helpers are loaded by spec suites and name it in messages.
   def lib_files
     Dir[File.expand_path("../../lib/**/*.rb", __dir__)]
-      .grep_v(%r{/isodoc/spec_helpers/})
+      .grep_v(%r{/isodoc/spec_helpers/|/lib/metanorma\.rb\z})
   end
 
-  it "does not use Nokogiri, which the gem does not install" do
+  it "does not use Nokogiri itself" do
     use = /^[^#\n]*(?:require ["']nokogiri|\bNokogiri::)/
     expect(lib_files
       .select { |file| File.read(file, encoding: "UTF-8").match?(use) })
