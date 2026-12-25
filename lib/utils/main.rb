@@ -1,7 +1,7 @@
 require "asciidoctor"
+require "addressable/uri"
 require "tempfile"
 require "htmlentities"
-require "nokogiri"
 require "csv"
 require_relative "cjk"
 
@@ -19,7 +19,54 @@ module Metanorma
     ENTITY_DECODE_TRIGGER = /&/
     ENTITY_ENCODE_TRIGGER = /[&<>"']/
 
+    HTML_ESCAPE_MAP = {
+      "&" => "&amp;".freeze, "<" => "&lt;".freeze, ">" => "&gt;".freeze,
+      '"' => "&quot;".freeze, "'" => "&#39;".freeze
+    }.freeze
+    HTML_UNESCAPE_PATTERN =
+      /&(apos|amp|quot|gt|lt|#[0-9]+|#[xX][0-9A-Fa-f]+);/.freeze
+
     class << self
+      # Publish this namespace's own constants as shareable data for
+      # worker Ractors; called from the main Ractor's seal step.
+      def publish_ractor_state!
+        Metanorma::Core::RactorPublication.publish_constants!(self,
+                                                               tolerant: true)
+      end
+      def escape_html(text)
+        text.to_s.gsub(/[&<>"']/, HTML_ESCAPE_MAP)
+      end
+
+      def unescape_html(text)
+        text.to_s.gsub(HTML_UNESCAPE_PATTERN) do |full|
+          name = Regexp.last_match(1)
+          case name
+          when "apos" then "'"
+          when "amp" then "&"
+          when "quot" then '"'
+          when "gt" then ">"
+          when "lt" then "<"
+          else
+            code = name.start_with?("#x", "#X") ? name[2..].hex : name[1..].to_i
+            if code <= 0x10ffff && !(0xd800..0xdfff).cover?(code)
+              code.chr(Encoding::UTF_8)
+            else
+              full
+            end
+          end
+        end
+      end
+
+      def uri_component_encode(text)
+        Addressable::URI.encode_component(
+          text.to_s, Addressable::URI::CharacterClasses::UNRESERVED,
+        )
+      end
+
+      def uri_component_decode(text)
+        Addressable::URI.unencode(text.to_s.tr("+", " "))
+      end
+
       # , " => ," : CSV definition does not deal with space followed by quote
       # at start of field
       def csv_split(text, delim = ";")

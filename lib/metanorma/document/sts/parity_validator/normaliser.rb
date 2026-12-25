@@ -27,12 +27,13 @@ module Metanorma
                ul ol dl dt dd].freeze
 
           def self.strip_chrome(html, selectors: CHROME_SELECTORS)
-            doc = Nokogiri::HTML(html)
+            doc = Moxml.new.parse_html(html)
             UNWRAP_SELECTORS.each do |sel|
               doc.css(sel).each { |node| node.replace(node.children) }
             end
             selectors.each { |sel| doc.css(sel).remove }
-            doc.css("body").first&.to_html || doc.to_html
+            body = doc.css("body").first
+            body ? body.to_xml : doc.to_html
           end
 
           def self.normalise(text)

@@ -76,10 +76,7 @@ module IsoDoc
 
       def back_names(clause)
         unnumbered_names(clause)
-        sequential_asset_names(
-          Nokogiri::XML::NodeSet.new(clause.document, [clause]),
-          container: true,
-        )
+        sequential_asset_names(clause, container: true)
       end
 
       def amend_subclause_names(xml)

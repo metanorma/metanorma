@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
-
 module Metanorma
   module Document
     module Sts
@@ -219,7 +217,7 @@ module Metanorma
             raw = source_code.content
             return nil if raw.nil?
 
-            text = CGI.unescapeHTML(Array(raw).join)
+            text = Metanorma::Utils.unescape_html(Array(raw).join)
             text.empty? ? nil : text
           end
 

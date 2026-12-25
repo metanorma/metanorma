@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "cgi"
 require_relative "../../isodoc-i18n"
 require_relative "template_resolver"
 
@@ -58,22 +57,43 @@ module Metanorma
       METANORMA_LOGO = "metanorma-logo.svg"
 
       class << self
+        EMPTY_REGISTRY = {}.freeze
+
         def render_registry
-          @render_registry ||= {}
+          if Ractor.current == Ractor.main
+            @render_registry ||= {}
+          else
+            @ractor_render_registry || EMPTY_REGISTRY
+          end
         end
 
         def register_render(type_class, method_name)
           resolved = resolve_type(type_class)
           render_registry[resolved] = method_name if resolved
+          publish_ractor_registries! if Ractor.current == Ractor.main
         end
 
         def inline_registry
-          @inline_registry ||= {}
+          if Ractor.current == Ractor.main
+            @inline_registry ||= {}
+          else
+            @ractor_inline_registry || EMPTY_REGISTRY
+          end
         end
 
         def register_inline_render(type_class, method_name)
           resolved = resolve_type(type_class)
           inline_registry[resolved] = method_name if resolved
+          publish_ractor_registries! if Ractor.current == Ractor.main
+        end
+
+        def publish_ractor_registries!
+          @ractor_render_registry =
+            Ractor.make_shareable((@render_registry || {}).dup.freeze)
+          @ractor_inline_registry =
+            Ractor.make_shareable((@inline_registry || {}).dup.freeze)
+        rescue Ractor::Error
+          nil
         end
 
         # type_class may be a Class or a String constant name. String form
@@ -441,9 +461,6 @@ module Metanorma
 
       # --- Document Assembly ---
 
-      TEMPLATE_CACHE = {} # rubocop:disable Style/MutableConstant
-      TEMPLATE_CACHE_MUTEX = Mutex.new
-
       # Flavor renderers supply gem-owned Liquid directories, most-specific
       # first. A taste can prepend its directory to super without registration
       # or changing the theme. Organization theme templates retain priority.
@@ -475,18 +492,16 @@ module Metanorma
         template.render(context)
       end
 
-      # Parsed Liquid template cache. The main Ractor shares TEMPLATE_CACHE
-      # under its mutex; a non-main Ractor cannot read the constant hash or
-      # the mutex, so it keeps its own cache in a Thread-local slot.
+      # Parsed Liquid template cache, per Ractor (the Context memo).
       def cached_template(template_path)
-        if Ractor.current == Ractor.main
-          TEMPLATE_CACHE_MUTEX.synchronize do
-            TEMPLATE_CACHE[template_path] ||= Liquid::Template.parse(File.read(template_path))
+        context = Metanorma::Context.current
+        cache = context.fetch(:metanorma_html_template_cache) { {} }
+        cache[template_path] ||
+          context.synchronize(:metanorma_html_template_cache) do
+            cache[template_path] ||= Liquid::Template.parse(
+              File.read(template_path),
+            )
           end
-        else
-          cache = Thread.current[:metanorma_html_template_cache] ||= {}
-          cache[template_path] ||= Liquid::Template.parse(File.read(template_path))
-        end
       end
 
       # Site-mode hooks. A site build mixes Html::SitePage into the renderer:
@@ -596,6 +611,7 @@ module Metanorma
                                   default: "or click" },
         "exit" => { key: "exit", default: "Exit" },
       }.freeze
+      Ractor.make_shareable(CHROME_I18N_KEYS)
 
       def chrome_labels
         @chrome_labels ||= CHROME_I18N_KEYS.each_with_object({}) do |(name, spec), out|
@@ -1185,7 +1201,7 @@ children:, **)
         @block_renderer.render_block_children(model, children: children, **)
       end
 
-      def render_note_children(model) = @block_renderer.render_note_children(model)
+      def render_note_children(model, **) = @block_renderer.render_note_children(model, **)
       def render_simple_children(model) = @block_renderer.render_simple_children(model)
       def render_admonition_children(model) = @block_renderer.render_admonition_children(model)
 
@@ -1367,7 +1383,7 @@ level = 1)
       end
 
       def escape_html(text)
-        CGI.escapeHTML(text.to_s)
+        Metanorma::Utils.escape_html(text)
       end
 
       def skip_coverpage_node?(node)

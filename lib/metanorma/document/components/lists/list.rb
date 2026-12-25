@@ -19,6 +19,7 @@ module Metanorma
 
           xml do
             element "list"
+            ordered
             map_attribute "id", to: :id
             map_element "name", to: :name
             map_element "fmt-name", to: :fmt_name

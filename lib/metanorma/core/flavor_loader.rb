@@ -103,8 +103,13 @@ module Metanorma
 
       def gem_installed?(gem_name)
         # Folded-in flavors (metanorma-generic, metanorma-standoc) ship inside
-        # the consolidated metanorma gem on $LOAD_PATH without their own gemspec.
-        return true if $LOAD_PATH.any? { |d| File.file?(File.join(d, "#{gem_name}.rb")) }
+        # the consolidated metanorma gem on $LOAD_PATH (lib/metanorma/<name>.rb)
+        # without their own gemspec.
+        folded = gem_name.delete_prefix("metanorma-")
+        return true if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "#{gem_name}.rb")) ||
+            File.file?(File.join(d, "metanorma", "#{folded}.rb"))
+        end
 
         Gem::Specification.find_by_name(gem_name)
       rescue Gem::LoadError
@@ -123,7 +128,7 @@ module Metanorma
       def require_flavor_gem(gem_name, stdtype, log = nil)
         Metanorma::Util.log("[metanorma] Info: Loading `#{gem_name}` gem " \
                             "for standard type `#{stdtype}`.", :info)
-        require gem_name
+        require flavor_require_path(gem_name, stdtype)
         Metanorma::Util.log("[metanorma] Info: gem `#{gem_name}` loaded.",
                             :info)
       rescue LoadError => e
@@ -131,6 +136,21 @@ module Metanorma
       end
 
       FLAVOR_LOAD_RULE = "METANORMA_FLAVOR_LOAD"
+
+      # The require path of a flavor: the flavor gem's own entry file
+      # (+metanorma-iso+), or for a folded-in flavor (metanorma-generic,
+      # metanorma-standoc) that ships inside the consolidated gem, its
+      # root under metanorma/.
+      def flavor_require_path(gem_name, stdtype)
+        return gem_name if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "#{gem_name}.rb"))
+        end
+        return "metanorma/#{stdtype}" if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "metanorma", "#{stdtype}.rb"))
+        end
+
+        gem_name
+      end
 
       # The Diagnostic for a flavor gem that failed to load: stage
       # :parse (nothing of the document can be read without its

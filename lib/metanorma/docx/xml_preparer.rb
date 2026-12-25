@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -63,15 +63,22 @@ module Metanorma
       # Numeric table cells need a Stem run, not a tree of MathML models.
       # Keep block formulas intact: their renderer emits OMML, not text.
       def flatten_number_stems(xml)
-        document = Nokogiri::XML(xml, &:huge)
-        return xml if document.errors.any? { |e| e.error? || e.fatal? }
+        document = parse_document(xml)
+        return xml unless document
 
         read_toc_levels(document)
         prune_and_wrap(document)
         document.xpath(STEMS_OUTSIDE_FORMULAS).each do |stem|
           flatten_number_stem(document, stem)
         end
-        document.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        document.to_xml
+      end
+
+      # Malformed input is left unchanged for the model parse to reject.
+      def parse_document(xml)
+        Moxml.parse(xml)
+      rescue Moxml::ParseError
+        nil
       end
 
       def read_toc_levels(document)
@@ -134,9 +141,9 @@ module Metanorma
 
       # The stem renderer reads a semx's asciimath, not its text.
       def asciimath_node(document, stem, number)
-        text = Nokogiri::XML::Node.new("asciimath", document)
+        text = document.create_element("asciimath")
         text.namespace = stem.namespace
-        text.content = number
+        text.text = number
         text
       end
 
@@ -147,7 +154,7 @@ module Metanorma
       def wrap_rich_monospace(document)
         document.xpath("//*[local-name()='tt']" \
                        "[*[not(local-name()='semx')]]").each do |tt|
-          semx = Nokogiri::XML::Node.new("semx", document)
+          semx = document.create_element("semx")
           semx.namespace = tt.namespace
           semx["element"] = "tt"
           semx.children = tt.children
@@ -208,7 +215,7 @@ module Metanorma
         if parent.name == "semx"
           adopt_fmt_content(stem, fmt, twin)
         else
-          stem.unlink
+          stem.remove
         end
       end
 
@@ -232,7 +239,7 @@ module Metanorma
       # comma, digit grouping); its own MathML holds the raw number.
       def adopt_fmt_content(stem, fmt, twin)
         stem.children = twin.children
-        fmt.unlink
+        fmt.remove
         sync_number_copies(stem)
       end
 

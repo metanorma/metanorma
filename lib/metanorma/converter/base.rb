@@ -1,12 +1,11 @@
 require "date"
-require "nokogiri"
 require "moxml"
 require "htmlentities"
 require "pathname"
 require_relative "../../isodoc"
 require "relaton"
 require "fileutils"
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 require_relative "render"
 require_relative "localbib"
 require_relative "init"
@@ -88,7 +87,7 @@ module Metanorma
 
       def version
         flavour = self.class.name.sub(/::Converter$/, "").sub(/^.+::/, "")
-        Metanorma.versioned(Metanorma, flavour)[-1]::VERSION
+        Metanorma.const_get(flavour)::VERSION
       end
 
       def schema_version
@@ -145,13 +144,19 @@ module Metanorma
         result = makexml1(node)
         ret1 = cleanup(result)
         Metanorma::Utils::GcBudget.gc_when_bloated!
-        unless @novalid || in_isolated_conversion?
+        if @novalid || in_isolated_conversion?
+          declare_document_namespace(ret1)
+        else
           validate_processor = validate_class.new(self)
           validate_processor.validate(ret1)
           Metanorma::Utils::GcBudget.gc_when_bloated!
           @files_to_delete = validate_processor.files_to_delete
         end
         ret1
+      end
+
+      def declare_document_namespace(doc)
+        doc.root.add_namespace(nil, xml_namespace) unless @nocleanup
       end
 
       def validate_class
@@ -165,17 +170,12 @@ module Metanorma
       end
 
       def cleanup(result)
-        ret1 = if @sectioned_semantic
-                 moxml_context.parse(result)
-               else
-                 Nokogiri::XML(result)
-               end
+        ret1 = moxml_context.parse(result)
         @nocleanup and return ret1
         cleanup_processor = cleanup_class.new(self)
         ret1 = cleanup_processor.cleanup(ret1)
         @log = cleanup_processor.log # Sync log back from cleanup
         @files_to_delete = cleanup_processor.files_to_delete
-        ret1.root.add_namespace(nil, xml_namespace)
         ret1
       end
 

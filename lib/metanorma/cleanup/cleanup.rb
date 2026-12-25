@@ -1,4 +1,3 @@
-require "nokogiri"
 require "pathname"
 require "forwardable"
 require_relative "attachment"

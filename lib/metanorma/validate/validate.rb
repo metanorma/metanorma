@@ -4,7 +4,6 @@ require_relative "section"
 require_relative "table"
 require_relative "term"
 require_relative "schema"
-require "nokogiri"
 # require "iev"
 
 module Metanorma
@@ -165,8 +164,21 @@ module Metanorma
       def validate(doc)
         @log.add_error_ranges(doc)
         content_validate(doc)
-        schema_validate(formattedstr_strip(doc.dup), schema_location)
+        stripped = formattedstr_strip(doc.dup)
+        add_validation_namespace(doc)
+        add_validation_namespace(stripped)
+        schema_validate(stripped, schema_location)
         gate(doc)
+      end
+
+      # Content checks address the unqualified tree the cleanup passes
+      # produced; the document namespace is declared for schema
+      # validation (which reads the serialized form) and the result.
+      def add_validation_namespace(doc)
+        root = doc.root or return
+        return if root.namespace&.href == @conv.xml_namespace
+
+        root.add_namespace(nil, @conv.xml_namespace)
       end
 
       # Check should never happen with content ids, but will check it anyway
@@ -177,7 +189,7 @@ module Metanorma
                    params: [elem["id"], @doc_ids[elem["id"]][:line]])
         else
           @doc_ids[elem["id"]] =
-            { line: elem.line, anchor: elem["anchor"] }.compact
+            { line: elem.line_number, anchor: elem["anchor"] }.compact
         end
       end
 
@@ -187,7 +199,7 @@ module Metanorma
                    params: [elem["anchor"], @doc_anchors[elem["anchor"]][:line]])
         else
           @doc_anchors[elem["anchor"]] =
-            { line: elem.line, id: elem["id"] }
+            { line: elem.line_number, id: elem["id"] }
           @doc_anchor_seq << elem["anchor"]
         end
       end

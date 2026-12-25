@@ -47,7 +47,7 @@ module Metanorma
         def span_preprocess1(span, ret)
           case span[:key]
           when "uri", "docid", "classification", "keyword"
-            val = link_unwrap(Nokogiri::XML.fragment(span[:val])).to_xml
+            val = link_unwrap(Moxml::DocumentFragment.parse(span[:val])).to_xml
             ret[span[:key].to_sym] << { type: span[:type], scope: span[:scope],
                                         val: }
           when "date"

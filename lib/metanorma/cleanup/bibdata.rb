@@ -123,7 +123,7 @@ module Metanorma
         xml = @conv.isolated_asciidoctor_convert(hdr[:text],
                                                  backend: hdr2bibitem_type(hdr),
                                                  header_footer: true)
-        b = Nokogiri::XML(xml).at("//xmlns:bibdata")
+        b = Moxml.parse(xml).at("//xmlns:bibdata")
         b.name = "bibitem"
         b.delete("type")
         embed_recurse(b, hdr)
@@ -183,7 +183,7 @@ module Metanorma
         yaml.is_a?(Array) and yaml = { "contributor" => yaml }
         yaml["contributor"].each { |c| c["role"] ||= { "type" => "author" } }
         r = yaml2relaton(yaml)
-        Nokogiri::XML(r).xpath("//contributor").reverse_each do |c|
+        Moxml.parse(r).xpath("//contributor").reverse_each do |c|
           ins.next = c
         end
       end

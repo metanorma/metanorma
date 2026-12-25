@@ -13,7 +13,7 @@ RSpec.describe Metanorma::Util do
     it "aborts with the message on stderr when type is :fatal, " \
        "even unconfigured" do
       out = IO.popen(
-        [Gem.ruby, "-Ilib", "-rmetanorma-core", "-e",
+        [Gem.ruby, "-Ilib", "-rmetanorma/core", "-e",
          "Metanorma.configuration.logs = []; " \
          "Metanorma::Util.log('boom', :fatal)"],
         err: [:child, :out], &:read

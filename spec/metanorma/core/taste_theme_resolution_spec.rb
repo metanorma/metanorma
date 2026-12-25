@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "cgi"
 require "metanorma/html"
 require "metanorma/core/document_html_converter"
 
@@ -93,7 +92,7 @@ RSpec.describe "taste and flavor HTML theme resolution" do # rubocop:disable RSp
     it "renders the theme's publisher name with no theme option" do
       skip "#{name}: theme names no publisher" unless theme.publisher_name
 
-      expect(html).to include(CGI.escapeHTML(theme.publisher_name))
+      expect(html).to include(Metanorma::Utils.escape_html(theme.publisher_name))
     end
   end
 

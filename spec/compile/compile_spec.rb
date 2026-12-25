@@ -929,7 +929,7 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "pools a non-Fatal exception raised by a pooled output stage (#601)" do
-    require "metanorma-standoc"
+    require "metanorma/standoc"
     # A real processor whose PDF output stage fails the way #601
     # reports it: Mn2pdf's spawn dies with Errno::ENOENT inside the
     # worker-pool thread. No stubbing: the raise crosses the pool for

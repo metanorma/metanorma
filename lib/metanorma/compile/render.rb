@@ -267,7 +267,7 @@ module Metanorma
       wrap_html(options, output_paths[:ext], output_paths[:out])
       # Each extension converter leaves a full DOM of the presentation XML
       # behind; collect it before the next extension stacks its own.
-      GC.start
+      GC.start if Ractor.current == Ractor.main
     rescue StandardError => e
       output_error(e, options)
     end
@@ -278,7 +278,7 @@ module Metanorma
                                   options = {})
       @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       true # Return as Thread equivalent
     rescue StandardError => e
       output_error(e, options)

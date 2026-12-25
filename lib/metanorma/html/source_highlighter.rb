@@ -13,17 +13,20 @@ module Metanorma
       THEME_FILE = File.expand_path(
         "../../../data/semalume/themes/document.dark.smlt.json", __dir__
       )
+      Ractor.make_shareable(THEME_FILE)
       HTML_ESCAPE = { "&" => "&amp;", "<" => "&lt;", ">" => "&gt;",
                       "\r" => "" }.freeze
 
       module_function
 
       def catalog
-        @catalog ||= Semalume::Catalog.new
+        Metanorma::Context.current.fetch(:metanorma_html_semalume_catalog) do
+          Semalume::Catalog.new
+        end
       end
 
       def reset_catalog!
-        @catalog = nil
+        Metanorma::Context.current.reset!(:metanorma_html_semalume_catalog)
       end
 
       def theme_name(theme = nil)

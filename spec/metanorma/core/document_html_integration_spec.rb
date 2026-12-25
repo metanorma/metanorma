@@ -2,7 +2,7 @@
 
 require "spec_helper"
 require "tmpdir"
-require "metanorma-standoc"
+require "metanorma/standoc"
 require "metanorma/standoc/document"
 require "metanorma/html"
 

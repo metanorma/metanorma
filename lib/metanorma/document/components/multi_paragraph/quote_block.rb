@@ -41,6 +41,7 @@ module Metanorma
 
           xml do
             element "quote"
+            ordered
             map_attribute "id", to: :id
             map_element "source", to: :source
             map_element "author", to: :author

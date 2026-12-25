@@ -630,7 +630,7 @@ module Metanorma
       end
 
       def to_bilingual(input)
-        ctx = Moxml.new(:nokogiri)
+        ctx = Moxml.new
         presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))
         doc_first_step1 =

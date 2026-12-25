@@ -224,8 +224,15 @@ module Metanorma
           node.delete("id")
         end
         if preserve
-          n = Nokogiri::XML::Node.new(node.name, node.document)
-          node.attributes.each { |k, v| n[k] = v }
+          n = node.document.create_element(node.name)
+          node.attributes.each do |a|
+            name, value = if a.is_a?(Array)
+                            [a[0], a[1].value]
+                          else
+                            [a.name, a.value]
+                          end
+            n[name] = value
+          end
           node.children.empty? or n << ret
           ret = n
         end

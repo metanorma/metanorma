@@ -1,3 +1,4 @@
+require "moxml"
 require "leptris"
 require "leptris/xml/relaxng"
 require "tempfile"
@@ -149,13 +150,13 @@ module Metanorma
         end
 
         def add_ns_to_fragment(xml_fragment)
-          f = Nokogiri::XML(xml_fragment, &:strict)
-          f.errors.any? || f.root.nil? and return nil
+          f = Moxml.parse(xml_fragment, strict: true)
+          f.root.nil? and return nil
           root_tag = f.root.name
           f.root.namespace or
-            f = Nokogiri::XML(xml_fragment
-            .sub(/<#{root_tag}([^>]*)>/,
-                 "<#{root_tag}\\1 xmlns='#{@conv.xml_namespace}'>"))
+            f = Moxml.parse(xml_fragment
+              .sub(/<#{root_tag}([^>]*)>/,
+                   "<#{root_tag}\\1 xmlns='#{@conv.xml_namespace}'>"), strict: true)
           f
         rescue StandardError
           nil
@@ -173,7 +174,7 @@ module Metanorma
                     </grammar>
           SCHEMA
           temp_schema.close
-          [temp_schema, Nokogiri::XML::RelaxNG(File.open(temp_schema.path))]
+          [temp_schema, Moxml.new(:leptris).relaxng_file(temp_schema.path)]
         rescue StandardError # error because root_element is not in schema
           [temp_schema, nil]
         end

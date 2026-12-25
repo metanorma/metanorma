@@ -3,7 +3,7 @@ require "htmlentities"
 require "mime/types"
 require "moxml"
 require_relative "fileprocess"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require_relative "../filelookup/filelookup"
 require_relative "../multilingual/multilingual"
 require_relative "utils"
@@ -64,8 +64,7 @@ module Metanorma
       # collection metadata
       def initialize(collection, folder, options = {}) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
         check_options options
-        @xml = Moxml.parse(collection.to_xml, adapter: :nokogiri,
-                                               strict: false).native # @xml is the collection manifest
+        @xml = Moxml.parse(collection.to_xml, strict: false).native # @xml is the collection manifest
         @lang = Array(collection.bibdata.language).first || "en"
         @script = Array(collection.bibdata.script).first || "Latn"
         @locale = @xml.at("//xmlns:bibdata/xmlns:locale")&.text

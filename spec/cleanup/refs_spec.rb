@@ -860,7 +860,7 @@ RSpec.describe Metanorma::Standoc do
       .gsub("iso.xml_", "iso.xml")
 
     FileUtils.rm_rf "spec/assets/attach.xml"
-    system "bundle exec asciidoctor -b standoc -r metanorma-standoc spec/assets/attach.adoc"
+    system "bundle exec asciidoctor -b standoc -r metanorma/standoc spec/assets/attach.adoc"
     expect(strip_guid(File.read("spec/assets/attach.xml")
       .gsub(/iso.xml_[a-f0-9-]+/, "iso.xml_")
       .gsub(/ICAgIC[^<]+/, "ICAgIC...")))

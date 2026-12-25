@@ -82,10 +82,15 @@ RSpec.describe Metanorma::Standoc::Image do
       it "mutates the original document object" do
         before = doc.root
         harness.svg_cleanup(doc)
-        expect(doc.root).to equal before
-        expect(doc.xpath("//m:svg[@id='s3']//m:linearGradient/@id",
-                         "m" => "http://www.w3.org/2000/svg").first.text)
-          .to eq "g_inject_2"
+        # read back through the root held from before the cleanup: it shows the
+        # change only if the tree was mutated in place. Not `equal before`:
+        # Moxml may hand out a new wrapper of the same node, and RSpec then
+        # spends many minutes printing both documents.
+        [before, doc].each do |xml|
+          expect(xml.xpath("//m:svg[@id='s3']//m:linearGradient/@id",
+                           "m" => "http://www.w3.org/2000/svg").first.text)
+            .to eq "g_inject_2"
+        end
         expect(doc.xpath("//p").map { |p| p["id"] }).to eq %w(g tail)
       end
 

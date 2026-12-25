@@ -79,14 +79,10 @@ module Metanorma
         # per type for nonstandard locations.
         def conform_profile_dir(type, own: true)
           if own
-            base = Gem::Specification.find_by_name(
-              "metanorma-#{validation_flavor}"
-            )
-            return File.join(base.gem_dir, "lib", "metanorma",
-                             validation_flavor, "#{type}_conform_profile")
+            dir = Metanorma::Core::GemDirs.dir("metanorma-#{validation_flavor}")
+            return File.join(dir, "lib", "metanorma",
+                             validation_flavor, "#{type}_conform_profile") if dir
           end
-          File.expand_path("../standoc/#{type}_conform_profile", __dir__)
-        rescue Gem::LoadError
           File.expand_path("../standoc/#{type}_conform_profile", __dir__)
         end
 

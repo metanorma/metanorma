@@ -131,8 +131,7 @@ module Metanorma
         xml_basename = File.basename(file[:url])
         presfile = File.join(File.dirname(@files[key][:ref]), xml_basename)
         newkey = entry_key("#{key.strip} #{file[:title]}")
-        xml = Moxml.parse(File.read(presfile), adapter: :nokogiri,
-                                                strict: false).native
+        xml = Moxml.parse(File.read(presfile), strict: false).native
         [presfile, newkey, xml]
       end
 
