@@ -91,13 +91,13 @@ module IsoDoc
 
       def unnumbered_names(clause)
         clause.nil? and return
-        title = clause_title(clause, use_elem_name: true)
+        title = text_node_xml(clause_title(clause, use_elem_name: true))
         preface_name_anchors(clause, 1, title)
         clause.xpath(ns(subclauses)).each_with_index do |c, i|
           t = c.at(ns("./title"))
           tt = "#{semx(clause, title, clause.name)}" \
                "<span class='fmt-comma'>,</span> #{semx(c, i + 1)}"
-          preface_names1(c, t ? semx(c, t.text, c.name) : nil, tt, 2)
+          preface_names1(c, t ? semx(c, text_node_xml(t.text), c.name) : nil, tt, 2)
         end
       end
 
@@ -106,7 +106,7 @@ module IsoDoc
         preface_name_anchors(clause, level, title || parent_title)
         clause.xpath(ns(subclauses)).each_with_index do |c, i|
           t = c.at(ns("./title"))
-          preface_names1(c, t ? semx(c, t.text, c.name) : nil,
+          preface_names1(c, t ? semx(c, text_node_xml(t.text), c.name) : nil,
                          "#{label} #{semx(c, i + 1)}", level + 1)
         end
       end
@@ -167,7 +167,8 @@ module IsoDoc
       def section_name_anchors(clause, num, level)
         xref = labelled_autonum(@labels["clause"], num)
         label = num
-        c = clause_title(clause) and title = semx(clause, c, "title")
+        c = clause_title(clause) and
+          title = semx(clause, text_node_xml(c), "title")
         @anchors[clause["id"]] =
           { label:, xref:, title:, level:, type: "clause",
             elem: @labels["clause"] }
@@ -189,7 +190,8 @@ module IsoDoc
         (level == 1 && clause.name == "annex") ||
           clause["type"] == "annex" and
           label = annex_name_lbl(clause, label)
-        c = clause_title(clause) and title = semx(clause, c, "title")
+        c = clause_title(clause) and
+          title = semx(clause, text_node_xml(c), "title")
         @anchors[clause["id"]] =
           { label:, xref: labelled_autonum(@labels["annex"], num), title:,
             elem: @labels["annex"], type: "clause",

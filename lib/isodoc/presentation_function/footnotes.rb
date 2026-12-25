@@ -155,8 +155,9 @@ module IsoDoc
     end
 
     def figure_fn_to_dt_dd(fnote)
-      label = fnote.at(ns(".//fmt-fn-label")).remove
+      label = fnote.at(ns(".//fmt-fn-label"))
       label.at(ns(".//span[@class = 'fmt-caption-delim']"))&.remove
+      label.remove
       [label, fnote]
     end
 

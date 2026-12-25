@@ -260,6 +260,42 @@ module Metanorma
           Ractor.make_shareable(entities)
         end
 
+        # Extension groups are evaluated lazily when a document activates
+        # them, so the plugin processor classes named inside them are not
+        # loaded yet when seal! runs. A class first loaded in a worker
+        # cannot have its option defaults sealed there; resolve the
+        # plugins' autoloads in main before seal_processor_configs! so
+        # every processor class an extension group will name is loaded
+        # here and its config frozen.
+        def seal_plugin_autoloads!
+          return unless defined?(::Metanorma::Plugin)
+
+          root = ::Metanorma::Plugin
+          queue = [root]
+          seen = {}
+          until queue.empty?
+            mod = queue.shift
+            next if seen[mod]
+
+            seen[mod] = true
+            mod.constants(false).each do |name|
+              value = plugin_constant(mod, name)
+              value.is_a?(Module) and
+                value.name&.start_with?("#{root.name}::") and
+                queue << value
+            end
+          end
+        end
+
+        # Resolving an autoload loads its file in the main Ractor. Some
+        # optional plugin dependencies may be absent; leave those
+        # constants unresolved rather than failing the seal.
+        def plugin_constant(mod, name)
+          mod.const_get(name, false)
+        rescue NameError, LoadError
+          nil
+        end
+
         # Asciidoctor::Extensions::Processor.config memoises @config ||= {}
         # per processor class (extensions.rb:44), and Processor#initialize
         # reads it on every document. Pre-initialise and freeze every
@@ -424,6 +460,12 @@ module Metanorma
             defined?(::Liquid)
           seal_namespace_constants!(::Relaton::Render, tolerant: true) if
             defined?(::Relaton::Render)
+          # gb-agencies keeps its agency tables in class-level constants
+          # (GbAgencies::Agencies::NATIONAL, SECTOR, LOCAL), read by the
+          # Relaton GB scraper from a worker. Seal the namespace so those
+          # tables reach workers as shareable data.
+          defined?(::GbAgencies) and
+            seal_namespace_constants!(::GbAgencies, tolerant: true)
           begin
             require "tokenizer"
           rescue LoadError

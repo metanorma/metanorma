@@ -28,7 +28,8 @@ module Metanorma
         out = ret.map do |b|
           b.nil? ? nil : noko { |xml| reference1out(b, xml) }
         end
-        out.map { |x| x.nil? ? nil : Moxml.parse(x).root }
+        # an entry that is not a reference is empty: it has been warned about
+        out.map { |x| x.to_s.strip.empty? ? nil : Moxml.parse(x).root }
       end
 
       def references_fetch(refs)

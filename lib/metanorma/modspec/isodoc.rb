@@ -158,10 +158,11 @@ module Metanorma
 
       def recommendation_steps(node, ret)
         ret.elements.each_with_index do |e, i|
-          e1 = nil
-          e.name == "component" && e["class"] == "step" and
-            e1 = e.replace(semx_fmt_dup(node.elements[i]))
-          recommendation_steps(node.elements[i], e1 || e)
+          if e.name == "component" && e["class"] == "step"
+            e.replace(semx_fmt_dup(node.elements[i]))
+            e = ret.elements[i] # the copy in this document, not the original
+          end
+          recommendation_steps(node.elements[i], e)
         end
         node.name == "component" && node["class"] == "step" and
           ret["inlist"] = "true"

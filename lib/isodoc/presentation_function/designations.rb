@@ -126,8 +126,10 @@ module IsoDoc
       name = d1.at(ns("./expression/name | ./letter-symbol/name | " \
                          "./graphical-symbol")) or return
       designation_annotate(d1, name, desgn)
+      # taken out first: adding d1 to this document copies it
+      src = s && "<fmt-termsource>#{to_xml(s.remove)}</fmt-termsource>"
       out << d1
-      s and out << s.wrap("<fmt-termsource></fmt-termsource>").parent
+      src and out << src
     end
 
     def designation_annotate(desgn, name, orig)

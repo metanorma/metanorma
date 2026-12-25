@@ -95,6 +95,7 @@ module Metanorma
           if defined?(::Rhoella) && ::Rhoella.respond_to?(:publish_ractor_state!)
             ::Rhoella.publish_ractor_state!
           end
+          seal_plugin_autoloads!
           seal_processor_configs!
           install_prepends!
           @sealed = true
@@ -181,6 +182,34 @@ module Metanorma
           ::Metanorma::Html.publish_ractor_state! if
             defined?(::Metanorma::Html)
           ::IsoDoc.publish_ractor_state! if defined?(::IsoDoc)
+          seal_flavor_namespaces!
+        end
+
+        # A flavor gem keeps read-only tables and VERSION strings in its
+        # own Metanorma::<Flavor> namespace, read by workers during
+        # conversion (e.g. Metanorma::Gb::VERSION). Seal every loaded
+        # flavor module reachable through the registered flavor table's
+        # model roots so none of those constants reaches a worker
+        # unshareable.
+        def seal_flavor_namespaces!
+          return unless defined?(::Metanorma::Core::Flavors)
+
+          roots = {}
+          ::Metanorma::Core::Flavors.table.each do |flavor|
+            klass = flavor.model_root_class
+            klass.is_a?(Class) or next
+            parts = klass.name.to_s.split("::")
+            parts.length >= 2 or next
+            mod = begin
+              Object.const_get(parts[0, 2].join("::"))
+            rescue NameError
+              next
+            end
+            roots[mod] = true
+          end
+          roots.each_key { |mod| seal_namespace_constants!(mod, tolerant: true) }
+        rescue Ractor::Error
+          nil
         end
 
 

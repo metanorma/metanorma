@@ -23,9 +23,10 @@ module Metanorma
         @suppression = nil
         @suppress_log = { severity: 4, category: [], error_ids: [],
                           error_regexes: [], locations: [] }
-        @msg = messages.each_value do |v|
-          v[:error] = v[:error]
-            .encode("UTF-8", invalid: :replace, undef: :replace)
+        # copies: the message tables are frozen for the worker Ractors
+        @msg = messages.transform_values do |v|
+          v.merge(error: v[:error]
+            .encode("UTF-8", invalid: :replace, undef: :replace))
         end
       end
 
