@@ -360,8 +360,8 @@ module Metanorma
     end
 
     def process_input_adoc(filename, options)
-      if ceradoc_frontend?(options)
-        return process_input_ceradoc(filename, options)
+      if model_frontend?(options)
+        return process_input_document(filename, options)
       end
 
       Util.log("[metanorma] Processing: AsciiDoc input.", :info)
@@ -372,17 +372,17 @@ module Metanorma
       [file, @processor.input_to_isodoc(file, filename, options)]
     end
 
-    def ceradoc_frontend?(options)
+    def model_frontend?(options)
       options[:frontend].to_s == "ceradoc" ||
         options[:input_format].to_s == "ceradoc"
     end
 
-    def process_input_ceradoc(filename, options)
-      Util.log("[metanorma] Processing: Ceradoc input.", :info)
+    def process_input_document(filename, options)
+      Util.log("[metanorma] Processing: document model input.", :info)
       file = read_file(filename)
       file = process_input_adoc_hdr(file, options)
       update_options_after_preprocessing(file, options)
-      semantic = Metanorma::Input::Ceradoc.new.process(
+      semantic = Metanorma::Input::Document.new.process(
         file, filename, @processor.asciidoctor_backend, options
       )
       [file, semantic]

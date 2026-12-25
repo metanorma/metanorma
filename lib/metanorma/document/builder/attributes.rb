@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 
 module Metanorma
-  module Ceradoc
+  module Document
+    class Builder
     # The attribute surface the flavor converter reads in place of an
     # Asciidoctor document: the source header attributes as Ceradoc parsed
     # them, plus the compile-context attributes the Asciidoctor input
     # path used to set (docfile, docdir, docname, output_dir, ...). The
     # converter's init and metadata front end read attributes only, never
     # blocks.
-    class AttributeNode
+    class Attributes
       attr_reader :attributes
 
       # +context+ carries the compile-level attributes: +:filename+ (the
@@ -82,6 +83,7 @@ module Metanorma
       def attr_named(name)
         attr(name)
       end
+    end
     end
   end
 end

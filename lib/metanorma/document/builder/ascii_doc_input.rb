@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 module Metanorma
-  module Ceradoc
+  module Document
+    class Builder
     # Normalises Ceradoc's AsciiDoc CoreModel for semantic document output:
     # clears frontend-generated section IDs when the authored source carries
-    # none, and drops the display text of bare cross references. Source and
-    # CoreModel shapes can diverge after include resolution; in that case the
-    # normalisation is skipped rather than rejecting the document.
+    # none, drops the display text of bare cross references, and applies the
+    # typographic substitutions to the text runs. Source and CoreModel shapes
+    # can diverge after include resolution; in that case the pairing-based
+    # normalisations are skipped rather than rejecting the document.
     module AsciiDocInput
       module_function
 
@@ -14,6 +16,7 @@ module Metanorma
         core ||= ::Ceradoc::AsciiDoc::Transform::ToCoreModel.transform(document)
         sections(document, core)
         cross_references(document, core)
+        replacements(core)
         core
       end
 
@@ -38,6 +41,15 @@ module Metanorma
         end
       end
 
+      # The typographic substitutions on the text runs of the source (the
+      # formatted spans, titles, verbatim and stem content are substituted
+      # differently in AsciiDoc and are left alone).
+      def replacements(core)
+        collect_nodes(core, ::Ceradoc::CoreModel::TextContent).each do |node|
+          node.text = AsciiDocReplacements.apply(node.text)
+        end
+      end
+
       def collect_nodes(node, klass, seen = {}.compare_by_identity)
         return [] if seen[node]
 
@@ -54,7 +66,9 @@ module Metanorma
         end
         out
       end
-      private_class_method :sections, :cross_references, :collect_nodes
+      private_class_method :sections, :cross_references, :replacements,
+                           :collect_nodes
+    end
     end
   end
 end

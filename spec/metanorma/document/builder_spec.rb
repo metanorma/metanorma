@@ -2,25 +2,27 @@
 
 require_relative "../../spec_helper"
 require "fileutils"
-require "nokogiri"
 
-RSpec.describe Metanorma::Ceradoc::Builder do
+RSpec.describe Metanorma::Document::Builder do
   let(:core) { Ceradoc::CoreModel }
 
   def document(*children)
     core::DocumentElement.new(title: "Example", children: children)
   end
 
-  def xml(model)
-    Nokogiri::XML(model.to_xml).remove_namespaces!
+  def paragraph_text(paragraph)
+    paragraph.text.join
   end
 
-  it "builds the Standoc semantic root directly from CoreModel" do
+  it "builds the Standoc document root directly from the CoreModel" do
     root = described_class.build(document(core::ParagraphBlock.new(content: "Text")))
 
     expect(root).to be_a(Metanorma::Standoc::Document::Root)
     expect(root.type).to eq("semantic")
-    expect(xml(root).at_xpath("//p").text).to eq("Text")
+    expect(root.bibdata).to be_a(Relaton::Bib::ItemData)
+    expect(root.bibdata.title.first.content).to eq("Example")
+    clause = root.sections.clause.first
+    expect(paragraph_text(clause.paragraphs.first)).to eq("Text")
   end
 
   it "preserves mixed inline order" do
@@ -29,12 +31,15 @@ RSpec.describe Metanorma::Ceradoc::Builder do
       core::BoldElement.new(children: [core::TextContent.new(text: "bold ")]),
       core::TextContent.new(text: " Z"),
     ]
-    out = xml(described_class.build(document(core::ParagraphBlock.new(children: children))))
-    expect(out.at_xpath("//p").inner_html).to eq("A <strong>bold </strong> Z")
+    root = described_class.build(document(core::ParagraphBlock.new(children: children)))
+    paragraph = root.sections.clause.first.paragraphs.first
+
+    expect(paragraph.text).to eq(["A ", " Z"])
+    expect(paragraph.strong.first.text).to eq(["bold "])
   end
 
   it "parses AsciiDoc and resolves includes against the source directory" do
-    dir = Dir.mktmpdir("ceradoc-include")
+    dir = Dir.mktmpdir("model-include")
     begin
       File.write(File.join(dir, "part.adoc"), "Included paragraph.\n")
       File.write(File.join(dir, "main.adoc"), "= Example\n\n== Scope\n\ninclude::part.adoc[]\n")
@@ -43,7 +48,8 @@ RSpec.describe Metanorma::Ceradoc::Builder do
         base_dir: dir,
         resolve_includes: true,
       )
-      expect(xml(root).at_xpath("//p").text).to eq("Included paragraph.")
+      expect(paragraph_text(root.sections.clause.first.paragraphs.first))
+        .to eq("Included paragraph.")
     ensure
       FileUtils.rm_rf(dir)
     end
@@ -52,6 +58,6 @@ RSpec.describe Metanorma::Ceradoc::Builder do
   it "fails closed on unsupported CoreModel content" do
     expect do
       described_class.build(document(core::PassBlock.new(content: "<raw/>")))
-    end.to raise_error(Metanorma::Ceradoc::UnsupportedNode, /PassBlock/)
+    end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /PassBlock/)
   end
 end

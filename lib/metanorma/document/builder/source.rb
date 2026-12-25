@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Metanorma
-  module Ceradoc
+  module Document
+    class Builder
     # The Ceradoc front-end parse: AsciiDoc (or Markdown) source to the
     # CoreModel document, with includes resolved and the AsciiDoc
     # normalization applied. This is the step that replaces Asciidoctor.
@@ -55,6 +56,7 @@ module Metanorma
         end
         core
       end
+    end
     end
   end
 end

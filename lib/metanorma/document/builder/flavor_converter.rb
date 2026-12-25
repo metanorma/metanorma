@@ -3,7 +3,8 @@
 require "asciidoctor"
 
 module Metanorma
-  module Ceradoc
+  module Document
+    class Builder
     # The flavor's semantic converter (Metanorma::<Flavor>::Converter) is
     # the context its metadata front end and cleanup passes read: the
     # cleanup processor is instantiated with it, and every pass reads the
@@ -11,7 +12,7 @@ module Metanorma
     # Asciidoctor document to hand it, so the converter is located by the
     # flavor's registered backend and initialized from the attribute
     # surface alone.
-    class SemanticConverter
+    class FlavorConverter
       def self.for(backend, node)
         converter_class = ::Asciidoctor::Converter.for(backend.to_s) or
           raise ArgumentError,
@@ -20,6 +21,7 @@ module Metanorma
         converter.init(node)
         converter
       end
+    end
     end
   end
 end

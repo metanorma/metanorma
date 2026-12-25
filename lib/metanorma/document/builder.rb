@@ -1,13 +1,19 @@
 # frozen_string_literal: true
 
+require "ceradoc"
+require "metanorma/document"
+require "metanorma/standoc/document"
+
 module Metanorma
-  module Ceradoc
-    # Constructs the SDK semantic graph directly from the shared CoreModel.
-    # There is deliberately no intermediate XML representation.
+  module Document
+    # Builds the Metanorma document model from a parsed source document
+    # (the Ceradoc CoreModel): sections, blocks, inlines, bibliography and
+    # the bibliographic record as Relaton models. There is no intermediate
+    # serialization; the model is the single source of truth.
     class Builder
       C = ::Metanorma::Document::Components
       S = ::Metanorma::Standoc::Document::Sections
-      CORE = ::Metanorma::Ceradoc::CORE
+      CORE = ::Ceradoc::CoreModel
       INLINE = {
         "bold" => ["strong", C::Inline::StrongRawElement],
         "italic" => ["em", C::Inline::EmRawElement],
@@ -17,11 +23,26 @@ module Metanorma
         "subscript" => ["sub", C::Inline::SubElement],
         "superscript" => ["sup", C::Inline::SupElement],
         "link" => ["link", C::Inline::LinkElement],
-        "xref" => ["xref", C::Inline::XrefElement],
       }.freeze
 
-      autoload :BlockBuilder, "#{__dir__}/block_builder"
-      include BlockBuilder
+      # A source construct the builder has no document-model counterpart for.
+      class UnsupportedNode < ArgumentError; end
+
+      autoload :AsciiDocInput, "#{__dir__}/builder/ascii_doc_input"
+      autoload :AsciiDocReplacements, "#{__dir__}/builder/ascii_doc_replacements"
+      autoload :Attributes, "#{__dir__}/builder/attributes"
+      autoload :Bibliography, "#{__dir__}/builder/bibliography"
+      autoload :Blocks, "#{__dir__}/builder/blocks"
+      autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
+      autoload :Source, "#{__dir__}/builder/source"
+      include Blocks
+
+      # The flavor's model root, or the shared Standoc root when the flavor
+      # table has no model for the type.
+      def self.root_class_for(type)
+        flavor = type && Metanorma::Core::Flavors.resolve(type.to_sym)
+        flavor&.model_root_class || ::Metanorma::Standoc::Document::Root
+      end
 
       # +converter+ is the flavor's semantic converter and +node+ the
       # attribute node it was initialized with; together they stand in for
@@ -48,22 +69,23 @@ module Metanorma
         root_class < Lutaml::Model::Serializable && %i[bibdata sections].all? { |a| root_class.attributes.key?(a) }
       end
 
-      # Type of the root's sections attribute, which selects the vocabulary
-      # (ISO sections for ISO and IEC, Standoc sections otherwise).
-      def self.sections_type(root_class)
-        return nil unless root_class.is_a?(Class) && root_class < Lutaml::Model::Serializable
-
-        root_class.attributes[:sections]&.type
-      end
-
+      # The flavor's own builder (Metanorma::<Flavor>::Document::Builder),
+      # which specializes this builder for the flavor's root model; the
+      # shared builder serves the Standoc root.
       def self.builder_class(root_class)
         return self unless root_class.is_a?(Class)
 
-        iso = defined?(::Metanorma::Iso::Document::Sections::IsoSections) && ::Metanorma::Iso::Document::Sections::IsoSections
-        iso_root = defined?(::Metanorma::Iso::Document::Root) && root_class <= ::Metanorma::Iso::Document::Root
-        return self unless iso_root || (iso && sections_type(root_class) == iso)
+        root_class.ancestors.filter_map do |klass|
+          FLAVOR_ROOT_NAME.match?(klass.name.to_s) &&
+            flavor_builder(klass.name.delete_suffix("::Root"))
+        end.find { |builder| builder.is_a?(Class) } || self
+      end
 
-        IsoBuilder
+      def self.flavor_builder(document_namespace)
+        name = "#{document_namespace}::Builder"
+        return unless Object.const_defined?(name)
+
+        Object.const_get(name)
       end
 
       def self.parse(source, format: :asciidoc, base_dir: nil,
@@ -173,7 +195,7 @@ module Metanorma
           end
           return
         end
-        unless node.id.to_s.empty?
+        unless node.id.to_s.empty? || @generated_section_ids.include?(node.id)
           if @ids.key?(node.id)
             raise ArgumentError,
                   "Duplicate authored ID #{node.id.inspect} at #{path}"
@@ -212,45 +234,15 @@ module Metanorma
               "#{node.class} at #{path}#{": #{detail}" if detail}"
       end
 
-      # Resolve the SDK's XML vocabulary to its actual declared typed attribute.
-      # Section/list/note classes use different Ruby names for the same XML tag.
-      def append(parent, tag, value)
-        mapping = parent.class.mappings_for(:xml)
-        rule = if tag == "#text"
-                 mapping.content_mapping
-               else
-                 mapping.elements.find do |r|
-                   r.name.to_s == tag
-                 end
-               end
-        unless rule
-          raise UnsupportedNode,
-                "#{parent.class} cannot contain #{tag}"
-        end
-
-        name = rule.to
-        definition = parent.class.attributes[name]
-        if definition.collection?
-          parent.public_send("#{name}=",
-                             Array(parent.public_send(name)) + [value])
+      # Attach a child model to its container, in document order.
+      def append(parent, element_name, value)
+        if element_name == "#text"
+          OrderedChildren.attach_text(parent, value.to_s)
         else
-          if parent.public_send(name)
-            raise UnsupportedNode,
-                  "Repeated singular #{tag} in #{parent.class}"
-          end
-
-          parent.public_send("#{name}=", value)
+          OrderedChildren.attach(parent, element_name, value)
         end
-        order = if tag == "#text"
-                  Lutaml::Xml::Element.new("Text", "text",
-                                           node_type: :text, text_content: value.to_s)
-                else
-                  Lutaml::Xml::Element.new(
-                    "Element", tag, node_type: :element
-                  )
-                end
-        parent.element_order = Array(parent.element_order) + [order]
-        value
+      rescue ArgumentError => e
+        raise UnsupportedNode, e.message
       end
 
       def native_root_class?
@@ -311,23 +303,29 @@ module Metanorma
           unsupported(document, "document/attributes",
                       "copyright requires copyright-year and copyright-holder")
         end
-        relaton = ::Metanorma::Document::Relaton
-        organization = relaton::Organization.new(name: [relaton::LocalizedName.new(content: [values["copyright-holder"].to_s])])
-        owner = relaton::CopyrightOwner.new(organization: organization)
-        [relaton::CopyrightAssociation.new(
-          from: relaton::DateTime.new(content: values["copyright-year"].to_s), owner: [owner],
+        organization = ::Relaton::Bib::Organization.new(
+          name: [::Relaton::Bib::TypedLocalizedString.new(content: values["copyright-holder"].to_s)],
+        )
+        [::Relaton::Bib::Copyright.new(
+          from: values["copyright-year"].to_s,
+          owner: [::Relaton::Bib::ContributionInfo.new(organization: organization)],
         )]
       end
 
       def bibliography_data(document)
         title, values = document_metadata(document)
-        bib = C::BibData::BibliographicItem.new(id: document.id)
-        bib.title = [::Metanorma::Document::Relaton::TypedTitleString.new(content: [title])] if title
-        bib.copyright = copyright_data(document, values)
-        bib.docnumber = values["docnumber"].to_s if values["docnumber"]
-        bib.language = [C::DataTypes::Iso639Code.new(value: values["language"])] if values["language"]
-        bib.docidentifier = [::Metanorma::Document::Relaton::DocumentIdentifier.new(id: values["docidentifier"])] if values["docidentifier"]
-        bib
+        ::Relaton::Bib::ItemData.new(
+          type: "standard",
+          title: (title ? [::Relaton::Bib::Title.new(type: "main", content: title)] : []),
+          docnumber: values["docnumber"],
+          docidentifier: values["docidentifier"] ? [bibliography_identifier(values["docidentifier"])] : [],
+          language: values["language"] ? [values["language"]] : [],
+          copyright: copyright_data(document, values) || [],
+        )
+      end
+
+      def bibliography_identifier(code, type: "ISO")
+        ::Relaton::Bib::Docidentifier.new(type: type, content: code.to_s, primary: true)
       end
 
       def populate_sections(container, nodes, path)
@@ -385,20 +383,21 @@ module Metanorma
         section
       end
 
-      def inline_content(target, node, path)
+      def inline_content(target, node, path, children: nil)
         if node.is_a?(CORE::TextContent)
           append(target, "#text", node.text.to_s) unless node.text.nil?
           return
         end
 
-        children = Array(node.children)
-        if node.is_a?(CORE::InlineElement) && !Array(node.nested_elements).empty?
-          unless children.empty?
+        if children.nil? && node.is_a?(CORE::InlineElement) &&
+           !Array(node.nested_elements).empty?
+          unless Array(node.children).empty?
             unsupported(node, path,
                         "ambiguous children and nested_elements")
           end
           children = Array(node.nested_elements)
         end
+        children ||= Array(node.children)
         if children.empty?
           text = node.content
           text ||= Array(node.lines).join("\n") if node.is_a?(CORE::Block) && !Array(node.lines).empty?
@@ -433,6 +432,8 @@ module Metanorma
           format = node.resolve_format_type
           if format == "text"
             inline_content(parent, node, path)
+          elsif format == "attribute_reference"
+            append(parent, "#text", attribute_reference(node))
           elsif format == "footnote"
             fn = C::Inline::FnElement.new(id: id(node, path),
                                           reference: id(
@@ -442,16 +443,10 @@ module Metanorma
             append(parent, "fn", fn)
           elsif %w[hard_line_break line_break].include?(format)
             append(parent, "br", C::Inline::BrElement.new)
+          elsif format == "xref"
+            append(parent, "xref", inline_xref(node))
           elsif format == "stem"
-            unsupported(node, path, "math type #{node.stem_type}") unless [nil,
-                                                                           "stem", "asciimath", "AsciiMath", "latexmath", "latex", "LaTeX"].include?(node.stem_type)
-            stem = C::Inline::StemInlineElement.new(stem_type: node.stem_type || "AsciiMath")
-            if node.stem_type.to_s.downcase.include?("latex")
-              stem.latexmath = [C::TextElements::LatexmathElement.new(value: node.content)]
-            else
-              stem.asciimath = [C::Inline::AsciimathElement.new(text: node.content)]
-            end
-            append(parent, "stem", stem)
+            append(parent, "stem", stem_element(node, "false", path))
           elsif (mapping = INLINE[format])
             tag, klass = mapping
             element = klass.new
@@ -461,7 +456,7 @@ module Metanorma
               unsupported(node, path,
                           "inline ID cannot be represented")
             end
-            element.target = node.target if %w[link xref].include?(format)
+            element.target = node.target if format == "link"
             inline_content(element, node, path)
             append(parent, tag, element)
           else
@@ -472,7 +467,41 @@ module Metanorma
         end
       end
 
-      def paragraph(node, path, authored: true)
+      # A cross-reference as the Asciidoctor front end emits it: the display
+      # text only when the source wrote one (a bare reference is rendered
+      # from its target), and the target registered so the reference queue
+      # can tell cross-reference targets from bibliographic citations.
+      def inline_xref(node)
+        element = C::Inline::XrefElement.new
+        element.target = node.target.to_s
+        element.type = "inline"
+        @converter&.track_xref_target(element.target)
+        inline_content(element, node, "document/xref") unless element.target.empty? ||
+          node.content.to_s == element.target
+        element
+      end
+
+      # CoreModel records the AsciiMath stem styles (stem:[], asciimath:[],
+      # [stem]) as these format types; Ceradoc files the unqualified `[stem]`
+      # block under "latex", so that name stands for the AsciiDoc default.
+      ASCIIMATH_TYPES = [nil, "", "stem", "asciimath", "AsciiMath", "latex"].freeze
+
+      # Math as the Asciidoctor front end emits it: the AsciiMath source in
+      # the stem, which the math cleanup renders to MathML.
+      def stem_element(node, block, path)
+        type = node.respond_to?(:stem_type) ? node.stem_type.to_s : node.language.to_s
+        unsupported(node, path, "math type #{type.inspect}") unless ASCIIMATH_TYPES.include?(type)
+
+        text = if node.respond_to?(:content) && !node.content.to_s.empty?
+                 node.content.to_s
+               else
+                 Array(node.lines).join("\n")
+               end
+        C::Inline::StemInlineElement.new(block: block, stem_type: "AsciiMath",
+                                         text: [text])
+      end
+
+      def paragraph(node, path, authored: true, children: nil)
         p = C::Paragraphs::ParagraphBlock.new(id: if authored
                                                     id(node,
                                                        path)
@@ -481,8 +510,25 @@ module Metanorma
                                                       CORE::ParagraphBlock.new, path
                                                     )
                                                   end)
-        inline_content(p, node, path)
+        inline_content(p, node, path, children: children)
         p
+      end
+
+      # An AsciiDoc attribute reference substitutes the document attribute it
+      # names. An undefined attribute is left as written (Asciidoctor's
+      # default attribute-missing: skip). The value enters the text before
+      # the typographic substitutions, as in AsciiDoc.
+      def attribute_reference(node)
+        name = node.target.to_s
+        return node.content.to_s unless @node&.attr?(name)
+
+        AsciiDocReplacements.apply(@node.attr(name).to_s)
+      end
+
+      # A bibliography entry's anchor is a target cross-references cite; the
+      # cleanup resolves those into bibliographic references.
+      def track_refid(anchor)
+        @converter&.track_refid(anchor.to_s)
       end
 
       def bibliography(node, path)
@@ -490,13 +536,14 @@ module Metanorma
                                                    normative: false)
         section.title = C::Inline::TitleWithAnnotationElement.new(text: [node.title]) if node.title
         section.references = Array(node.entries).each_with_index.map do |entry, i|
-          item = C::BibData::BibliographicItem.new(id: entry.anchor_name || id(
-            entry, "#{path}/#{i}"
-          ))
-          item.docidentifier = [::Metanorma::Document::Relaton::DocumentIdentifier.new(id: entry.document_id)] if entry.document_id
-          item.formatted_ref = C::DataTypes::FormattedString.new(value: [entry.ref_text]) if entry.ref_text
+          track_refid(entry.anchor_name)
           unsupported(entry, path, "bibliographic URL") if entry.url
-          item
+          ::Relaton::Bib::ItemData.new(
+            id: entry.anchor_name || id(entry, "#{path}/#{i}"),
+            type: "standard",
+            docidentifier: (entry.document_id ? [bibliography_identifier(entry.document_id)] : []),
+            formattedref: (entry.ref_text ? ::Relaton::Bib::Formattedref.new(content: entry.ref_text.to_s) : nil),
+          )
         end
         @root.bibliography ||= S::BibliographySection.new
         append(@root.bibliography, "references", section)

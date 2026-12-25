@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module Metanorma
-  module Ceradoc
+  module Document
     class Builder
       # Typed block construction, shared by source frontends and CoreModel callers.
-      module BlockBuilder
+      module Blocks
         private
 
         def block(parent, node, path)
@@ -26,6 +26,12 @@ module Metanorma
             image_block(parent, node, path)
           when CORE::SourceBlock, CORE::ListingBlock
             sourcecode_block(parent, node, path)
+          when CORE::OpenBlock
+            # An open block without a rendering role is transparent: its
+            # blocks stand in its place.
+            Array(node.children).each_with_index do |child, i|
+              block(parent, child, "#{path}/open/#{i}")
+            end
           when CORE::AnnotationBlock
             note_block(parent, node, path)
           when CORE::Block
@@ -41,15 +47,7 @@ module Metanorma
         end
 
         def formula_block(parent, node, path)
-          stem = C::TextElements::StemElement.new(stem_type: node.language)
-          text = node.content || Array(node.lines).join("\n")
-          if node.language.to_s.downcase.include?("latex")
-            stem.latexmath = C::TextElements::LatexmathElement.new(value: text)
-          elsif node.language.to_s.downcase == "asciimath"
-            stem.asciimath = C::TextElements::Asciiml.new(value: text)
-          else
-            unsupported(node, path, "math language #{node.language}")
-          end
+          stem = stem_element(node, "true", path)
           append(parent, "formula",
                  C::AncillaryBlocks::FormulaBlock.new(id: id(node, path), stem: stem))
         end
@@ -108,11 +106,24 @@ module Metanorma
           Array(node.items).each_with_index do |item, i|
             at = "#{path}/items/#{i}"
             li = C::Lists::ListItem.new
-            append(li, "p", paragraph(item, "#{at}/p", authored: false))
+            inlines, blocks = Array(item.children).partition do |child|
+              inline_child?(child)
+            end
+            unless inlines.empty?
+              append(li, "p",
+                     paragraph(item, "#{at}/p", authored: false,
+                                                children: inlines))
+            end
+            blocks.each_with_index { |child, j| block(li, child, "#{at}/blocks/#{j}") }
             block(li, item.nested_list, "#{at}/nested") if item.nested_list
             append(list, "li", li)
           end
           append(parent, ordered ? "ol" : "ul", list)
+        end
+
+        def inline_child?(node)
+          node.is_a?(CORE::TextContent) || node.is_a?(CORE::InlineElement) ||
+            node.is_a?(CORE::Image)
         end
 
         def image_block(parent, node, path)
@@ -168,7 +179,15 @@ module Metanorma
           end
           note = C::Blocks::NoteBlock.new(id: id(node, path))
           note.name = [C::Inline::NameWithIdElement.new(text: node.title)] if node.title
-          append(note, "p", paragraph(node, "#{path}/p", authored: false))
+          inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
+          unless inlines.empty?
+            append(note, "p",
+                   paragraph(node, "#{path}/p", authored: false,
+                                                children: inlines))
+          end
+          blocks.each_with_index do |child, i|
+            block(note, child, "#{path}/blocks/#{i}")
+          end
           append(parent, "note", note)
         end
       end
