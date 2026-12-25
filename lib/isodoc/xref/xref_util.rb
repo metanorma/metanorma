@@ -91,6 +91,18 @@ module IsoDoc
         CHILD_SECTIONS
       end
 
+      # Visit +sections+ and their child sections in document order without
+      # growing the Ruby call stack: deeply nested documents (the ISO 10303
+      # schema corpora) otherwise overflow the recursive anchor passes.
+      def each_section(sections)
+        stack = Array(sections).reverse
+        until stack.empty?
+          section = stack.pop
+          yield section
+          stack.concat(section.xpath(ns(child_sections)).to_a.reverse)
+        end
+      end
+
       SUBCLAUSES =
         "./clause | ./references | ./term  | ./terms | ./definitions".freeze
 
