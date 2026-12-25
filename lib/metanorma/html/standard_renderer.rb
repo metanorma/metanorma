@@ -173,17 +173,7 @@ module Metanorma
           bands << %(<span class="coverpage-stage" id="#{escape_html(cover_doctype_id(bibdata))}">#{escape_html(doctype)}</span>)
         end
         status = safe_attr(bibdata, :status)
-        # status.stage is an Array of mixed-content StageElement;
-        # extract the text value (stringifying can hit self-reference).
-        stage_el = Array(safe_attr(status, :stage)).first
-        stage = if stage_el.nil?
-                  nil
-                elsif stage_el.is_a?(String)
-                  stage_el
-                elsif stage_el.respond_to?(:value)
-                  Array(stage_el.value).join.strip
-                end
-        stage = nil if stage.respond_to?(:empty?) && stage.empty?
+        stage = cover_date_text(Array(safe_attr(status, :stage)).first)
         if stage
           # Both maturity vocabularies name the published state: IHO's
           # "in-force" and standoc's "published".
@@ -195,7 +185,7 @@ module Metanorma
           dates = Array(safe_attr(bibdata, :date))
           pub = dates.find { |d| safe_attr(d, :type) == "published" } ||
             dates.find { |d| safe_attr(d, :type) == "updated" }
-          on = cover_date_text(pub && safe_attr(pub, :on))
+          on = cover_date_text(pub && (safe_attr(pub, :on) || safe_attr(pub, :at) || safe_attr(pub, :from)))
           text = on ? "#{label} #{on}" : label
           bands << %(<p><span class="coverpage-maturity" id="#{escape_html(stage)}">#{escape_html(text)}</span></p>)
         end
@@ -251,6 +241,7 @@ module Metanorma
         return nil if value.nil?
         return value if value.is_a?(String)
         return Array(value.value).join.strip if value.respond_to?(:value)
+        return value.to_s if value.is_a?(::Relaton::Bib::StringDate::Value)
 
         # Relaton DateTime maps <on>YYYY-MM</on> to content.
         return value.content if value.respond_to?(:content) && value.content.is_a?(String)
@@ -283,7 +274,8 @@ module Metanorma
       def cover_dates_html(bibdata)
         items = Array(safe_attr(bibdata, :date)).filter_map do |d|
           type = cover_date_text(safe_attr(d, :type)) || safe_attr(d, :type)
-          on = cover_date_text(safe_attr(d, :on)) || cover_date_text(safe_attr(d, :from))
+          on = cover_date_text(safe_attr(d, :on)) || cover_date_text(safe_attr(d, :at)) ||
+            cover_date_text(safe_attr(d, :from))
           next unless type && on
 
           label = chrome_string(type, type.capitalize)
