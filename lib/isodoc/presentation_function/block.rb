@@ -294,9 +294,10 @@ module IsoDoc
       p + to_xml(quote_source(source, elem))
     end
 
-    def quote_source(source, elem)
+    def quote_source(source, _elem)
       s = semx_fmt_dup(source)
-      e = elem.document.create_element("eref")
+      # in the document of s: an element of another one would be copied
+      e = s.document.create_element("eref")
       e << s.children
       s << e
       source.attributes.each do |a|
