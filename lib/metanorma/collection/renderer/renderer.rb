@@ -7,7 +7,6 @@ require_relative "../../../metanorma/core"
 require_relative "../filelookup/filelookup"
 require_relative "../multilingual/multilingual"
 require_relative "utils"
-require_relative "render_word"
 require_relative "navigation"
 require_relative "svg"
 require_relative "../log"
@@ -299,8 +298,18 @@ module Metanorma
           pdfconv(pdf_portfolio_mn2pdf_options)
             .convert(pres, nil, nil,
                      File.join(@outdir, "collection.portfolio.pdf"))
-        options[:format].include?(:doc) and docconv_convert(pres)
+        options[:format].include?(:doc) and warn_no_collection_word
         bilingual_output(options, pres)
+      end
+
+      NO_COLLECTION_WORD =
+        "[metanorma] Warning: no combined Word document is written for a " \
+        "collection; each document has its own DOCX.".freeze
+
+      # The combined Word document was built by the old HTML Word pipeline.
+      # Warn, and go on with the other outputs.
+      def warn_no_collection_word
+        ::Metanorma::Util.log(NO_COLLECTION_WORD, :warning)
       end
 
       def concatenate_outputs_prep(_options)

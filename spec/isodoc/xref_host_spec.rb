@@ -1,8 +1,8 @@
 require "spec_helper"
 
 # Xref asks its host (Xref#klass) for clause XPaths, connectives and the
-# bibliography renderer. The host must not be the legacy Word (MHTML)
-# converter, so that stack can be deleted once every flavor is on Uniword.
+# bibliography renderer. The host is a plain Convert; the legacy Word (MHTML)
+# converter it used to be is deleted.
 # spec/isodoc/ mirrors lib/isodoc/, not the IsoDoc -> iso_doc path the cop wants
 RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
   let(:input) do
@@ -58,10 +58,6 @@ RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
 
       it "uses a plain Convert as the host" do
         expect(host).to be_a(IsoDoc::Convert)
-      end
-
-      it "does not use a WordConvert as the host" do
-        expect(host).not_to be_a(IsoDoc::WordConvert)
       end
 
       it "keeps the xref labels" do

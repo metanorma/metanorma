@@ -314,6 +314,7 @@ RSpec.describe Metanorma::Collection do
         .to include "<h1>ISO Collection 1"
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.xml")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.presentation.xml")).to be true
@@ -325,6 +326,7 @@ RSpec.describe Metanorma::Collection do
         .to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-en.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.presentation.xml"))
@@ -337,6 +339,7 @@ RSpec.describe Metanorma::Collection do
         .to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice1-en.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.presentation.xml"))
@@ -535,67 +538,59 @@ RSpec.describe Metanorma::Collection do
     end
   end
 
+  # Collection-level Word output was built on the deleted legacy Word
+  # (MHTML) converter (metanorma/metanorma#1545): a :doc collection run
+  # warns, writes no collection.doc, and still builds the other outputs.
   context "Word collection" do
-    it "builds Word collection, no coverpages" do
+    it "skips collection.doc with a warning, no coverpages" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
-      col.render(
-        format: %i[presentation doc pdf],
-        output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
-      )
-      output = File.read("#{OUTPATH}/collection.doc")
-      expected = File.read("#{INPATH}/collection.doc")
-      # the two images made it into the document
-      expect(output).to include "iVBORw0KGgoAAAANSUhEUgAAAaQAAAJnCAYAAADY2CeyAAAAAXNSR0IArs4c6QAAAARnQU1BAACx"
-      expect(output).to include "CCQAQAoEEgAgBQIJAJACgQQASIFAAgCkQCABAFIgkAAAKRBIAIAUCCQAQAoEEgAgBQIJAJACgQQA"
-      expect(output).to include "mIAkDAAAYAKSMAAAgAlIwgAAACYgCQMAAJiAJAwAAGACkjAAAIAJSMIAAAAmIAkDAACYgCQMAABg"
-      expect(output).to include "Content-Type: image/png"
-      output.sub!(%r{</html>.*$}m, "</html>").sub!(%r{^.*<html }m, "<html ")
-        .sub!(%r{<style>.+</style>}m, "<style/>")
-        # the Word head is MS markup, not XML; compare the body
-        output.sub!(%r{<head>.*?</head>}m, "<head/>")
-        expected.sub!(%r{<head>.*?</head>}m, "<head/>")
-      # the Word head is MS markup (undeclared prefixes, unquoted
-      # attributes), not XML; the comparison's content is the body
-      output.sub!(%r{<head>.*?</head>}m, "<head/>")
-      expected.sub!(%r{<head>.*?</head>}m, "<head/>")
-      expect(cleanup_guid(cleanup_id(output)))
-        .to be_xml_equivalent_to cleanup_guid(expected)
+      expect do
+        col.render(
+          format: %i[presentation doc pdf],
+          output_folder: of,
+          compile: {
+            install_fonts: false,
+          },
+        )
+      end.to output(/no combined Word document is written/)
+        .to_stdout
+      expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
       FileUtils.rm_rf of
     end
 
-    it "builds Word collection, coverpage; format overrides in manifest; pdf-file name override" do
+    it "skips collection.doc with a warning, coverpage; format overrides in manifest; pdf-file name override" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection_cover.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
-      col.render(
-        format: %i[presentation doc pdf],
-        output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
-      )
-      output = File.read("#{OUTPATH}/collection.doc")
-      expected = File.read("#{INPATH}/collection1.doc")
-      output.sub!(%r{</html>.*$}m, "</html>").sub!(%r{^.*<html }m, "<html ")
-        .sub!(%r{<style>.+</style>}m, "<style/>")
-        # the Word head is MS markup, not XML; compare the body
-        output.sub!(%r{<head>.*?</head>}m, "<head/>")
-        expected.sub!(%r{<head>.*?</head>}m, "<head/>")
-      expect(cleanup_guid(cleanup_id(output)))
-        .to be_xml_equivalent_to cleanup_guid(expected)
-      expect(File.exist?("#{OUTPATH}/dummy.doc")).to be true
+      expect do
+        col.render(
+          format: %i[presentation doc pdf],
+          output_folder: of,
+          compile: {
+            install_fonts: false,
+          },
+        )
+      end.to output(/no combined Word document is written/)
+        .to_stdout
+      expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
+      expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/riceamd.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.html")).to be false

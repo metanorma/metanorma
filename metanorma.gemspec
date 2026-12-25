@@ -37,7 +37,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "csv"
   spec.add_dependency "fontist", "~> 3.0", ">= 3.0.48"
   spec.add_dependency "glossarist", "~> 2.14"
-  spec.add_dependency "html2doc", "~> 1.12.6"
   spec.add_dependency "htmlentities", "~> 4.3.4"
   spec.add_dependency "image_size"
   spec.add_dependency "isoics"
