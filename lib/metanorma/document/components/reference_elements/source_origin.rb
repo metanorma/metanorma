@@ -15,6 +15,7 @@ module Metanorma
 
           xml do
             element "origin"
+            ordered
             map_attribute "bibitemid", to: :bibitemid
             map_attribute "type", to: :type
             map_attribute "citeas", to: :citeas

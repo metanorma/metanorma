@@ -2,7 +2,7 @@
 
 require "base64"
 require "tmpdir"
-require "nokogiri"
+require "moxml"
 
 # The %{name} placeholders are PageFurniture's, not format strings.
 # rubocop:disable-next Style/FormatStringToken
@@ -89,7 +89,7 @@ module Metanorma
       end
 
       def header_options(html)
-        parts = Nokogiri::HTML4(word_fields(html))
+        parts = Moxml.new.parse_html(word_fields(html))
         options = PARTS.to_h { |slot, id| [slot, part_lines(parts, id)] }
         # even pages of their own only when the template words them
         %i[even_header even_footer].each do |slot|
@@ -129,7 +129,7 @@ module Metanorma
       # The logo the configured cover page shows, if it shows one
       def logo_options(cover, metadata, dir)
         html = render(cover, metadata)
-        image = Nokogiri::HTML4(html).at_xpath("//img[@src != '']") or
+        image = Moxml.new.parse_html(html).at_xpath("//img[@src != '']") or
           return {}
         path = image_file(image["src"], File.dirname(cover), dir) or return {}
         width = image["width"].to_i
