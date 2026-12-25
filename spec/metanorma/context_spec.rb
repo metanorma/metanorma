@@ -35,6 +35,35 @@ RSpec.describe Metanorma::Context do
     end
   end
 
+  describe "#next_counter" do
+    let(:context) { described_class.new }
+
+    it "counts from zero, once per key" do
+      expect(context.next_counter(:auto_id)).to eq(0)
+      expect(context.next_counter(:auto_id)).to eq(1)
+      expect(context.next_counter(:auto_id)).to eq(2)
+      expect(context.next_counter(:other)).to eq(0)
+    end
+
+    it "keeps one sequence per Context" do
+      context.next_counter(:auto_id)
+
+      expect(described_class.new.next_counter(:auto_id)).to eq(0)
+    end
+
+    it "does not share a counter between Ractors" do
+      skip "Ractor::Port requires Ruby 4.0" unless defined?(Ractor::Port)
+
+      context.next_counter(:auto_id)
+      worker = Ractor.new do
+        Metanorma::Context.current.next_counter(:auto_id)
+      end
+
+      expect(worker.value).to eq(0)
+      expect(context.next_counter(:auto_id)).to eq(1)
+    end
+  end
+
   describe "Metanorma.configuration" do
     let(:configuration) { Metanorma::Configuration.new }
 

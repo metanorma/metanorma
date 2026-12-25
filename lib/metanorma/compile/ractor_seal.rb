@@ -19,7 +19,11 @@ module Metanorma
     # * Asciidoctor::InlineMacroProcessor — @@rx_cache (extensions.rb:628);
     # * Asciidoctor::Extensions — the @groups module ivar holding the
     #   registration Procs (extensions.rb:1480), read for every document
-    #   by Registry#activate (document.rb:498);
+    #   by Registry#activate (document.rb:498), and the @auto_id counter
+    #   (extensions.rb:1475) behind every unnamed extension group;
+    # * Asciidoctor::Extensions::Processor — the @config class ivar
+    #   (extensions.rb:44), read by Processor#initialize for every
+    #   extension instance a registry builds;
     # * Asciidoctor::LoggerManager — @logger and the memoize_logger
     #   singleton-class rewrite (logging.rb:94-118);
     # * unfrozen data constants throughout the Asciidoctor namespace
@@ -440,6 +444,11 @@ module Metanorma
           if defined?(::Liquid::Condition)
             ::Liquid::Condition.singleton_class.prepend(LiquidConditionSeal)
           end
+          if defined?(::Liquid::Drop)
+            ::Liquid::Drop.singleton_class.prepend(LiquidDropSeal)
+          end
+          ::Asciidoctor::Extensions::Processor
+            .singleton_class.prepend(ProcessorConfigSeal)
           install_weakref_seal!
           install_relaton_scraper_seal!
           install_relaton_db_seal!
