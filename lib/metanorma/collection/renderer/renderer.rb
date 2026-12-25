@@ -18,7 +18,11 @@ module Metanorma
       FORMATS = %i[html xml doc pdf pdf-portfolio].freeze
 
       # Worker count for the member render pool (metanorma#705).
-      DEFAULT_MEMBER_POOL_SIZE = 4
+      # Member renders compile XPath through Moxml's per-Ractor context,
+      # whose shared Binding aborts Prism under concurrent threads
+      # (moxml/moxml-ruby#788, metanorma#2028). Stay sequential until the
+      # Moxml fix ships; an explicit member_pool_size opts into the pool.
+      DEFAULT_MEMBER_POOL_SIZE = 1
 
       attr_accessor :isodoc, :isodoc_presxml
       attr_reader :xml, :compile, :compile_options, :documents, :outdir,
