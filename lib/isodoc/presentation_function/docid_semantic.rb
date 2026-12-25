@@ -129,12 +129,17 @@ module IsoDoc
     end
 
     def std_docid_semantic_restore_format(id, nbsp, bracket)
-      nbsp and Moxml.parse(id).traverse do |n|
-        n.text? or next
-        n.replace(n.text.gsub(" ", "\u00a0"))
+      if nbsp
+        # The annotated identifier is a fragment, not a document; wrap it
+        # for the Moxml parser and rebuild the fragment from the children.
+        doc = Moxml.parse("<root>#{id}</root>", strict: false)
+        doc.traverse do |n|
+          n.text? or next
+          n.replace(n.text.gsub(" ", "\u00a0"))
+        end
+        id = doc.root.children.map(&:to_xml).join
       end
-      bracket and id = "[#{id}]"
-      id
+      bracket ? "[#{id}]" : id
     end
 
     # Flavors opt in by overriding to return true. Default is off so that

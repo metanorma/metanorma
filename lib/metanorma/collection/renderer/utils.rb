@@ -14,16 +14,18 @@ module Metanorma
       module HtmlTree
         module_function
 
-        # An empty HTML document. The binary (empty) source leaves the
-        # engine document's encoding unset, the state in which its HTML
-        # serializer emits named character references (&nbsp;) as the
-        # old HTML builder did; the UTF-8 source matches the encoding
-        # the IsoDoc builder explicitly requested.
-        def document(utf8: false)
-          document = Moxml.new
-            .parse_html(utf8 ? "<html></html>" : "".b)
-          document.root&.remove
-          document
+        # An empty document for HTML fragment construction. The Moxml
+        # element serializer writes the fragment; the HTML parser is not
+        # involved, so there is no implicit html/body root to remove.
+        def document(_utf8: false)
+          Moxml.new.create_document
+        end
+
+        # Serialize a constructed fragment through the Moxml facade.
+        # Moxml's element serializer writes U+00A0 literally; the HTML
+        # serializer this replaces emitted the named reference.
+        def serialize(node)
+          node.to_xml.gsub("\u00a0", "&nbsp;")
         end
 
         def append_element(parent, name, attrs = {})
@@ -113,10 +115,8 @@ module Metanorma
       end
 
       def dup_bibitem(docid, bib)
-        # XML handling goes through the Moxml facade. The member trees
-        # in this renderer are Nokogiri-native (fileparse parses them
-        # with it), so the facade is pinned to that engine at this
-        # boundary; the pin disappears when #747 migrates the lane.
+        # XML handling goes through the Moxml facade; the member tree is
+        # parsed on it too, so the replacement grafts as a Moxml node.
         newbib = Moxml.parse(hidden_bibitem_xml(docid), )
           .root
         newbib["id"] = bib["id"]
@@ -333,7 +333,7 @@ module Metanorma
         end
         path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
         svg = svg_in_path?(path) or return
-        img.children = Moxml.parse(svg, strict: false).native.root
+        img.children = Moxml.parse(svg, strict: false).root
         img["src"] = nil
         true
       end
@@ -393,7 +393,7 @@ module Metanorma
         builder.div do |div|
           node.children.each { |n| @isodoc.parse(n, div) }
         end
-        document.root.native.to_html
+        HtmlTree.serialize(document.root)
       end
 
       def eref2link(docxml, _presxml)
