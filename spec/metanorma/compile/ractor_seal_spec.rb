@@ -281,6 +281,68 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     expect(out).to include("LIQUID_DROPS_OK")
   end
 
+  it "loads plugin autoloads in main so extension processor configs seal" do
+    out, status = run_script(<<~'RUBY')
+      require "tmpdir"
+
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "late_processor.rb")
+        File.write(path, <<~'CLASS')
+          module Metanorma
+            module Plugin
+              module Probe
+                class LateProcessor < Asciidoctor::Extensions::BlockProcessor
+                  use_dsl
+                  named :probe
+
+                  def process(parent, reader, attrs)
+                    parent
+                  end
+                end
+              end
+            end
+          end
+        CLASS
+
+        module Metanorma
+          module Plugin
+            module Probe; end
+          end
+        end
+        Metanorma::Plugin::Probe.autoload(:LateProcessor, path)
+
+        Metanorma::Compile::RactorSeal.seal!
+        raise "autoload still pending" if Metanorma::Plugin::Probe.autoload?(:LateProcessor)
+
+        main_config = Metanorma::Plugin::Probe::LateProcessor.config
+        raise "main config #{main_config.inspect}" unless main_config[:name] == :probe
+        raise "config not shareable" unless Ractor.shareable?(main_config)
+
+        probe = proc do
+          out = {}
+          begin
+            klass = Metanorma::Plugin::Probe::LateProcessor
+            out[:config] = klass.config[:name]
+            out[:instance] = klass.new(nil, {}).config[:name]
+          rescue Exception => e
+            out[:error] = [e.class.name, e.message]
+          end
+          out
+        end
+        ractor = Ractor.new(&probe)
+        got = Timeout.timeout(60) do
+          defined?(Ractor::Port) ? ractor.value : ractor.take
+        end
+        raise got.inspect unless got[:error].nil?
+        raise "worker config #{got.inspect}" unless
+          got[:config] == :probe && got[:instance] == :probe
+        puts "PLUGIN_AUTOLOAD_CONFIG_OK"
+      end
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("PLUGIN_AUTOLOAD_CONFIG_OK")
+  end
+
   it "renders an IsoDoc I18n Liquid template in a worker as in main" do
     out, status = run_script(<<~'RUBY')
       require "isodoc/i18n"
