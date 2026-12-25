@@ -4,8 +4,6 @@ class Array
   alias orig_filter filter
 end
 
-# The flavor gems still use Nokogiri without requiring it; core does not.
-require "nokogiri"
 require_relative "metanorma/version"
 require_relative "metanorma/core"
 require_relative "metanorma/util"
