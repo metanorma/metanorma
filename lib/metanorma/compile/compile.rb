@@ -343,6 +343,10 @@ module Metanorma
       hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
+      # The converter decides whether to validate from the document
+      # attribute, not from the compile options: carry the caller's
+      # no-valid request into the header so member compiles honour it.
+      no_valid?(options) and attrs << ":novalid:"
       process_input_adoc_overrides(attrs, options)
       "#{attrs.join("\n")}\n\n#{rest}"
     end
