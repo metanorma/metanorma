@@ -383,7 +383,7 @@ module Metanorma
       file = process_input_adoc_hdr(file, options)
       update_options_after_preprocessing(file, options)
       semantic = Metanorma::Input::Ceradoc.new.process(
-        file, filename, options[:type], options
+        file, filename, @processor.asciidoctor_backend, options
       )
       [file, semantic]
     end

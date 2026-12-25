@@ -72,9 +72,9 @@ module Metanorma
             map_attribute "suppress_identifier", to: :suppress_identifier
             map_attribute "suppress_status_note", to: :suppress_status_note
             map_attribute "type", to: :type_attr
-            map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "schema-version", to: :schema_version
+            map_attribute "anchor", to: :anchor
             map_element "biblio-tag", to: :biblio_tag
             map_element "type", to: :type
             map_element "fetched", to: :fetched

@@ -79,12 +79,11 @@ module Metanorma
           Array(node.items).each_with_index do |item, i|
             terms = Array(item.terms)
             terms = [item.term] if terms.empty?
-            terms.each_with_index do |term, j|
-              dt = C::Lists::DtElement.new(content: [term],
-                                           id: j.zero? ? item.id : nil)
+            terms.each_with_index do |term, _j|
+              dt = C::Lists::DtElement.new(content: [term])
               append(list, "dt", dt)
             end
-            dd = C::Lists::DdElement.new
+            dd = C::Lists::DdElement.new(id: id(item, "#{path}/#{i}/dd"))
             Array(item.definitions).each_with_index do |text, j|
               append(dd, "p",
                      paragraph(CORE::ParagraphBlock.new(content: text), "#{path}/#{i}/#{j}"))
@@ -108,7 +107,7 @@ module Metanorma
           list.start = node.start.to_s if ordered && node.start
           Array(node.items).each_with_index do |item, i|
             at = "#{path}/items/#{i}"
-            li = C::Lists::ListItem.new(id: id(item, at))
+            li = C::Lists::ListItem.new
             append(li, "p", paragraph(item, "#{at}/p", authored: false))
             block(li, item.nested_list, "#{at}/nested") if item.nested_list
             append(list, "li", li)
@@ -121,12 +120,33 @@ module Metanorma
             unsupported(node, path,
                         "linked, floating or styled image")
           end
-          image = C::IdElements::Image.new(source: node.src, alt: node.alt,
-                                           width: node.width, height: node.height)
+          source = image_source(node)
+          image = C::IdElements::Image.new(id: id(node, path), source: source,
+                                           type: image_type(source),
+                                           filename: source, alt: node.alt,
+                                           width: node.width || "auto",
+                                           height: node.height || "auto")
           figure = C::AncillaryBlocks::FigureBlock.new(id: id(node, path),
                                                        image: image)
           figure.name = C::Inline::NameWithIdElement.new(text: node.caption || node.title) if node.caption || node.title
           append(parent, "figure", figure)
+        end
+
+        # A relative image target resolves under +imagesdir+, as
+        # Asciidoctor does; the image cleanup that inlines the data URI
+        # reads the file from the resolved path.
+        def image_source(node)
+          target = node.src.to_s
+          imagesdir = @node&.attr("imagesdir")
+          return target if target.empty? || imagesdir.nil? || imagesdir.empty?
+          return target if target.start_with?("/", "data:") ||
+            target.match?(/\A[a-z][a-z0-9+.-]*:/i)
+
+          File.join(imagesdir, target)
+        end
+
+        def image_type(source)
+          MIME::Types.type_for(source).first.to_s
         end
 
         def sourcecode_block(parent, node, path)

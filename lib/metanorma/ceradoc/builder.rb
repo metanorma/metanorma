@@ -2,14 +2,12 @@
 
 module Metanorma
   module Ceradoc
-    class UnsupportedNode < ArgumentError; end
-
     # Constructs the SDK semantic graph directly from the shared CoreModel.
     # There is deliberately no intermediate XML representation.
     class Builder
       C = ::Metanorma::Document::Components
       S = ::Metanorma::Standoc::Document::Sections
-      CORE = ::Ceradoc::CoreModel
+      CORE = ::Metanorma::Ceradoc::CORE
       INLINE = {
         "bold" => ["strong", C::Inline::StrongRawElement],
         "italic" => ["em", C::Inline::EmRawElement],
@@ -25,8 +23,13 @@ module Metanorma
       autoload :BlockBuilder, "#{__dir__}/block_builder"
       include BlockBuilder
 
-      def self.build(document, root_class: ::Metanorma::Standoc::Document::Root)
-        builder_class(root_class).new(root_class).build(document)
+      # +converter+ is the flavor's semantic converter and +node+ the
+      # attribute node it was initialized with; together they stand in for
+      # the Asciidoctor document the legacy front end read.
+      def self.build(document, root_class: ::Metanorma::Standoc::Document::Root,
+                     converter: nil, node: nil)
+        builder_class(root_class).new(root_class, converter: converter, node: node)
+          .build(document)
       end
 
       FLAVOR_ROOT_NAME = /\AMetanorma::\w+::Document::Root\z/
@@ -65,57 +68,21 @@ module Metanorma
 
       def self.parse(source, format: :asciidoc, base_dir: nil,
                      resolve_includes: false, **)
-        frontend = case format.to_sym
-                   when :asciidoc, :adoc
-                     ::Ceradoc.const_get(:AsciiDoc)
-                   when :markdown
-                     ::Ceradoc.const_get(:Markdown)
-                   else
-                     raise ArgumentError, "Unsupported source format: #{format}"
-                   end
-        parsed = frontend.parse(source)
-        core = if format.to_sym == :markdown
-                 ::Ceradoc::Markdown::MetanormaInput.transform(parsed)
-               else
-                 ::Ceradoc::AsciiDoc.parse_to_core(source)
-               end
-        if resolve_includes && base_dir
-          core = ::Ceradoc.resolve_includes(
-            core, base_dir: File.expand_path(base_dir)
-          )
-        end
-        if format.to_sym != :markdown
-          core = AsciiDocInput.transform(parsed, core: core)
-        end
-        if parsed.frontmatter && !parsed.frontmatter.strip.empty?
-          frontmatter = Array(core.children).grep(CORE::FrontmatterBlock).first
-          if !frontmatter || (Array(frontmatter.entries).empty? && frontmatter.schema.nil?)
-            raise UnsupportedNode,
-                  "Empty or malformed source frontmatter at document/frontmatter"
-          end
-        end
-        if format.to_sym == :markdown
-          children = Array(core.children)
-          title_index = children.index { |node| !node.is_a?(CORE::FrontmatterBlock) }
-          first = title_index && children[title_index]
-          if first.is_a?(CORE::SectionElement) && first.level == 1 && first.title == core.title
-            core.id ||= first.id
-            core.children = children.each_with_index.filter_map do |node, i|
-              node unless i == title_index
-            end
-          end
-        end
-        build(core, **)
+        build(Source.parse(source, format: format, base_dir: base_dir,
+                                      resolve_includes: resolve_includes), **)
       end
 
-      def initialize(root_class)
+      def initialize(root_class, converter: nil, node: nil)
         @root_class = root_class
+        @converter = converter
+        @node = node
       end
 
       def build(document)
         @ids = {}
         @sequence = Hash.new(0)
         @generated = {}
+        @generated_section_ids = generated_section_ids(document)
         unless document.is_a?(CORE::DocumentElement)
           raise ArgumentError,
                 "Expected CoreModel::DocumentElement"
@@ -133,6 +100,11 @@ module Metanorma
         reserve_ids(document, "document")
         root = @root_class.new
         root.type = "semantic" if @root_class.attributes.key?(:type)
+        if @converter
+          root.flavor = @converter.backend.to_s if @root_class.attributes.key?(:flavor)
+          root.version = @converter.version
+          root.schema_version = @converter.schema_version
+        end
         root.bibdata = bibliography_data(document)
         sections = sections_class.new
         root.sections = root_sections_collection? ? [sections] : sections
@@ -150,6 +122,33 @@ module Metanorma
 
       def comment?(node)
         node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
+      end
+
+      # Ceradoc's parser gives every section a generated id (the title
+      # slug, nested under the parent's id; include resolution restarts
+      # the chain at the included file's top level). Only ids the source
+      # authored become anchors in the semantic XML, as in the legacy
+      # front end, where Asciidoctor section ids were switched off.
+      def generated_section_ids(document)
+        walk = lambda do |node, parent_id|
+          Array(node.children).grep(CORE::SectionElement).each_with_object([]) do |section, ids|
+            auto = ::Ceradoc::CoreModel::IdGenerator.generate_from_title(
+              section.title, parent_id: parent_id
+            )
+            ids << section.id if section.id && section.id == auto
+            ids.concat(walk.call(section, section.id))
+          end
+        end
+        walk.call(document, nil)
+      end
+
+      # The authored anchor of a section, or nil when its id is the
+      # parser's generated one.
+      def authored_anchor(node)
+        return unless node.id && !node.id.to_s.empty?
+        return if @generated_section_ids.include?(node.id)
+
+        node.id
       end
 
       def slug(text)
@@ -424,10 +423,10 @@ module Metanorma
           append(parent, "#text", node.text.to_s)
         when CORE::TermElement
           refterm, renderterm = node.content.to_s.split(",", 2)
+          renderterm = refterm if renderterm.to_s.strip.empty?
           concept = C::Inline::ConceptElement.new(
             refterm: [refterm.to_s.strip],
             renderterm: [renderterm.to_s.strip],
-            xref: [C::Inline::XrefElement.new(target: "term-#{slug(refterm)}")],
           )
           append(parent, "concept", concept)
         when CORE::InlineElement

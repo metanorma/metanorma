@@ -2,42 +2,35 @@
 
 module Metanorma
   module Input
-    # Ceradoc input processor: builds the flavor's Metanorma document
-    # model directly from AsciiDoc through Ceradoc, then serializes the
-    # model to semantic XML for the existing output pipeline. This
-    # replaces the Asciidoctor front end without changing the document
-    # model contract downstream.
+    # Ceradoc input processor: parses the source through Ceradoc, builds
+    # the flavor's Metanorma document model from the CoreModel, and
+    # assembles the semantic XML through the flavor's cleanup passes, for
+    # the existing output pipeline. This replaces the Asciidoctor front
+    # end without changing the document model contract downstream.
     class Ceradoc < Base
+      # +type+ is the flavor's Asciidoctor backend name, as for
+      # {Metanorma::Input::Asciidoc#process}; the model root comes from
+      # +options[:type]+.
       def process(file, filename, type, options = {})
-        root_class = Metanorma::Ceradoc.root_class_for(type)
-        document = Metanorma::Ceradoc::Builder.parse(
+        core = Metanorma::Ceradoc::Source.parse(
           file,
-          format: :asciidoc,
-          root_class: root_class,
           base_dir: options[:base_dir] ||
             File.dirname(File.expand_path(filename || ".")),
           resolve_includes: options.fetch(:resolve_includes, true),
         )
-        "#{xml_declaration}\n#{compact_xml(document.to_xml)}"
-      end
-
-      private
-
-      def xml_declaration
-        '<?xml version="1.0" encoding="UTF-8"?>'
-      end
-
-      def compact_xml(xml)
-        document = Nokogiri::XML(xml)
-        document.xpath("//text()").each do |node|
-          next unless node.content.strip.empty?
-          next unless node.previous_sibling && node.next_sibling
-          next unless node.previous_sibling.element? && node.next_sibling.element?
-
-          node.remove
-        end
-        document.to_xml(encoding: "UTF-8", indent: 0)
-               .sub(/\A<\?xml[^>]*\?>\n?/, "")
+        node = Metanorma::Ceradoc::AttributeNode.from_document(
+          core, filename:, backend: type, output_dir: options[:output_dir],
+                    novalid: options[:novalid], log: options[:log],
+        )
+        converter = Metanorma::Ceradoc::SemanticConverter.for(type, node)
+        root = Metanorma::Ceradoc::Builder.build(
+          core,
+          root_class: Metanorma::Ceradoc.root_class_for(options[:type]),
+          converter: converter,
+          node: node,
+        )
+        Metanorma::Ceradoc::SemanticXml.build(root, converter,
+                                              validate: !options[:novalid])
       end
     end
   end

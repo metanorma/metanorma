@@ -7,17 +7,8 @@ module Metanorma
     class IsoBuilder < Builder
       ISO = defined?(::Metanorma::Iso::Document) ? ::Metanorma::Iso::Document : nil
 
-      def build(document)
-        root = super
-        root.flavor = flavor_name if @root_class.attributes.key?(:flavor)
-        root.version = ::Metanorma::Iso::VERSION
-        root.schema_version = ::Metanorma::Standoc::Converter.new(:iso, {}).schema_version
-        root
-      end
-
       def build_body(root, body)
         @iso_root = root
-        @citeas_by_anchor = bibliography_map(body)
         root.preface ||= ISO::Sections::IsoPreface.new
         root.preface.foreword ||= []
         root.sections.clause ||= []
@@ -47,11 +38,6 @@ module Metanorma
 
       private
 
-      def flavor_name
-        @root_class.name.to_s[/\AMetanorma::(\w+)::Document::Root\z/,
-                              1]&.downcase || "iso"
-      end
-
       def native_root_class?
         self.class.native_root?(@root_class)
       end
@@ -69,11 +55,9 @@ module Metanorma
       end
 
       def bibliography_data(document)
-        xml = Metanorma::Ceradoc::Bibdata.build(
-          document,
-          converter_class: ::Metanorma::Iso::Converter,
-          backend: :iso,
-        )
+        raise ArgumentError, "The ISO document model needs the flavor converter" unless @converter
+
+        xml = Metanorma::Ceradoc::Bibdata.build(@node, @converter)
         ISO::Metadata::IsoBibliographicItem.from_xml(xml.to_xml)
       end
 
@@ -132,12 +116,14 @@ module Metanorma
       def add_references(root, node, normative:)
         references = ::Metanorma::Standoc::Document::Sections::StandardReferencesSection.new
         section_identity(references, node, obligation: "informative")
+        # The semantic XML writes the normative flag ahead of the obligation.
+        references.attribute_order = %w[id normative obligation]
         references.normative = normative
         references.references = []
         references.title = title_element(node.title)
         if node.is_a?(CORE::Bibliography)
-          Array(node.entries).each_with_index do |entry, index|
-            references.references << build_bibitem(entry, index)
+          Array(node.entries).each do |entry|
+            references.references << BibitemResolver.new(@converter, @node).resolve(entry)
           end
         else
           add_section_content(references, node)
@@ -150,6 +136,8 @@ module Metanorma
         clause.terms = []
         clause.clause = []
         section_identity(clause, node, type: "terms", obligation: obligation)
+        # The semantic XML writes the obligation ahead of the terms type.
+        clause.attribute_order = %w[id obligation type]
         clause.title = title_element(node.title)
         Array(node.children).each_with_index do |child, index|
           if child.is_a?(CORE::SectionElement)
@@ -217,7 +205,6 @@ module Metanorma
 
       def build_term(node)
         term = ISO::Terms::IsoTerm.new(id: "_#{Metanorma::Utils.random_uuid}")
-        term.anchor = "term-#{slug(node.title)}"
         term.preferred = []
         term.admitted = []
         term.definition = []
@@ -254,59 +241,33 @@ module Metanorma
         definition
       end
 
+      # The term source as the source wrote it: the origin carries the
+      # cross-reference's citation text (the origin cleanup resolves it
+      # into the citation form and locality), and the modification is the
+      # sentence after the reference, without the separating comma.
       def build_term_source(paragraph)
         reference = Array(paragraph.children).find do |child|
           child.is_a?(CORE::CrossReferenceElement)
         end
-        text = Array(paragraph.children).grep(CORE::TextContent).map(&:text).join
-        citation = ::Metanorma::Document::Components::ReferenceElements::Citation.new(
+        text = Array(paragraph.children).grep(CORE::TextContent).map(&:text).join.strip
+        text = text.delete_prefix(",").lstrip if text.start_with?(",")
+        origin = ::Metanorma::Document::Components::ReferenceElements::Citation.new(
           bibitemid: reference.target,
           type: "inline",
-          citeas: @citeas_by_anchor[reference.target],
-          locality_stack: [
-            ::Metanorma::Document::Relaton::LocalityStack.new(
-              locality: [
-                ::Metanorma::Document::Relaton::BibItemLocality.new(
-                  type: "clause",
-                  reference_from: reference.content.to_s.sub(/\Aclause\s*/i, ""),
-                ),
-              ],
-            ),
-          ],
+          content: [reference.content.to_s.strip],
         )
         source = ISO::Terms::TermSource.new(
-          status: text.strip.empty? ? "identical" : "modified",
+          status: text.empty? ? "identical" : "modified",
           type: "authoritative",
-          origin: citation,
+          origin: origin,
         )
-        unless text.strip.empty?
+        unless text.empty?
           source.modification = ::Metanorma::Document::Components::ReferenceElements::SourceModification.new(
-            p: [paragraph_block(CORE::ParagraphBlock.new(content: text.strip),
+            p: [paragraph_block(CORE::ParagraphBlock.new(content: text),
                                 "document/term/source")],
           )
         end
         source
-      end
-
-      def build_bibitem(entry, index)
-        item = ::Metanorma::Document::Components::BibData::BibliographicItem.new(
-          id: entry.anchor_name || "_#{Metanorma::Utils.random_uuid}",
-        )
-        if entry.document_id.to_s.strip.empty?
-          item.formatted_ref = ::Metanorma::Document::Components::DataTypes::FormattedString.new(
-            value: [entry.ref_text],
-          ) if entry.ref_text
-        else
-          item.docidentifier = [
-            ::Metanorma::Document::Relaton::DocumentIdentifier.new(
-              id: entry.document_id.to_s.strip,
-            ),
-          ]
-          item.formatted_ref = ::Metanorma::Document::Components::DataTypes::FormattedString.new(
-            value: [entry.ref_text],
-          ) if entry.ref_text
-        end
-        item
       end
 
       def term_designation(text)
@@ -324,8 +285,8 @@ module Metanorma
 
       def section_identity(section, node, type: nil, obligation: nil, inline_header: false)
         section.id = "_#{Metanorma::Utils.random_uuid}"
-        if node.id && !node.id.to_s.empty? && !node.id.to_s.start_with?("_")
-          section.anchor = node.id
+        if (anchor = authored_anchor(node))
+          section.anchor = anchor
         end
         section.type = type if type
         section.obligation = obligation.to_s.delete('"') if obligation
@@ -346,19 +307,6 @@ module Metanorma
 
         entry = Array(node.attributes.entries).find { |item| item.key.to_s == name.to_s }
         entry&.value&.to_s
-      end
-
-      def bibliography_map(body)
-        body.each_with_object({}) do |node, map|
-          next unless node.is_a?(CORE::Bibliography)
-          Array(node.entries).each do |entry|
-            map[entry.anchor_name] = entry.document_id.to_s.strip if entry.anchor_name
-          end
-        end
-      end
-
-      def slug(text)
-        text.to_s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-|-\z/, "")
       end
     end
   end
