@@ -563,7 +563,7 @@ module Metanorma
             inner = render_children(node)
             label_text = label_node ? plain_text(label_node).strip : "NOTE"
             label_html = %(<span class="note-label">#{escape(label_text)}</span> )
-            inner = inner.sub(/<p(?:\s[^>]*)?>/, "\\0#{label_html}")
+            inner = inner.sub(/\A<p(?:\s[^>]*)?>/, "\\0#{label_html}")
             render_element("div", inner, css: "note")
           end
 
@@ -573,7 +573,7 @@ module Metanorma
             inner = render_children(node)
             if label_node
               label_html = %(<span class="example-label">#{escape(plain_text(label_node).strip)}</span> )
-              inner = inner.sub(/<p(?:\s[^>]*)?>/, "\\0#{label_html}")
+              inner = inner.sub(/\A<p(?:\s[^>]*)?>/, "\\0#{label_html}")
             else
               inner = kind_label("EXAMPLE") + inner
             end

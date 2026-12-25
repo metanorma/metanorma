@@ -86,7 +86,8 @@ module Metanorma
             .gsub(/[\u0300-\u036f]/, "")
             .downcase
             .gsub(/[^a-z0-9]+/, "-")
-            .gsub(/\A-+|-+\z/, "")
+            .sub(/\A-/, "")
+            .sub(/-\z/, "")
           value.empty? ? "section" : value
         end
 
