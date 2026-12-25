@@ -95,6 +95,7 @@ module Metanorma
           if defined?(::Rhoella) && ::Rhoella.respond_to?(:publish_ractor_state!)
             ::Rhoella.publish_ractor_state!
           end
+          seal_plugin_autoloads!
           seal_processor_configs!
           install_prepends!
           @sealed = true
