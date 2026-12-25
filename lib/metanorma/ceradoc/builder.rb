@@ -138,16 +138,22 @@ module Metanorma
         root.sections = root_sections_collection? ? [sections] : sections
         @root = root
         body = Array(document.children).reject { |node| comment?(node) }
-        # Both formats can express headings as flat siblings. Normalize them
-        # without changing the input graph, preserving explicitly nested sections.
-        populate_sections(sections, body, "document")
+        build_body(root, body)
         root
+      end
+
+      def build_body(root, body)
+        populate_sections(root.sections, body, "document")
       end
 
       private
 
       def comment?(node)
         node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
+      end
+
+      def slug(text)
+        text.to_s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-|-\z/, "")
       end
 
       def reserve_ids(node, path)
@@ -416,6 +422,14 @@ module Metanorma
                  C::IdElements::Image.new(source: node.src, alt: node.alt, width: node.width, height: node.height))
         when CORE::TextContent
           append(parent, "#text", node.text.to_s)
+        when CORE::TermElement
+          refterm, renderterm = node.content.to_s.split(",", 2)
+          concept = C::Inline::ConceptElement.new(
+            refterm: [refterm.to_s.strip],
+            renderterm: [renderterm.to_s.strip],
+            xref: [C::Inline::XrefElement.new(target: "term-#{slug(refterm)}")],
+          )
+          append(parent, "concept", concept)
         when CORE::InlineElement
           format = node.resolve_format_type
           if format == "text"
