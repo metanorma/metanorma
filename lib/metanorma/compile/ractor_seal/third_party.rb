@@ -460,6 +460,12 @@ module Metanorma
             defined?(::Liquid)
           seal_namespace_constants!(::Relaton::Render, tolerant: true) if
             defined?(::Relaton::Render)
+          # gb-agencies keeps its agency tables in class-level constants
+          # (GbAgencies::Agencies::NATIONAL, SECTOR, LOCAL), read by the
+          # Relaton GB scraper from a worker. Seal the namespace so those
+          # tables reach workers as shareable data.
+          defined?(::GbAgencies) and
+            seal_namespace_constants!(::GbAgencies, tolerant: true)
           begin
             require "tokenizer"
           rescue LoadError
