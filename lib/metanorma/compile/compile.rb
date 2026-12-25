@@ -431,7 +431,10 @@ module Metanorma
 
       OUTPUT
       file.close
-      compile(file.path, agree_to_terms: true)
+      # The probe only enumerates messages; validation failures of the
+      # synthetic document must not abort the listing (stricter flavors
+      # otherwise exit before the messages are displayed).
+      compile(file.path, agree_to_terms: true, no_valid: true)
     end
 
     def extract_log_messages(flavor)
