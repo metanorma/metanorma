@@ -4,9 +4,9 @@ require_relative "../spec_helper"
 require "fileutils"
 require "tmpdir"
 
-RSpec.describe Metanorma::Compile, "Ceradoc front end" do
-  it "compiles AsciiDoc through Ceradoc and the document model to HTML" do
-    dir = Dir.mktmpdir("ceradoc-compile")
+RSpec.describe Metanorma::Compile, "model front end" do
+  it "compiles AsciiDoc through the document model builder to HTML" do
+    dir = Dir.mktmpdir("model-compile")
     source = File.join(dir, "document.adoc")
     File.write(source, <<~ADOC)
       = Ceradoc Test
@@ -26,7 +26,7 @@ RSpec.describe Metanorma::Compile, "Ceradoc front end" do
       compile.compile(
         source,
         type: :standoc,
-        frontend: :ceradoc,
+        frontend: :model,
         extension_keys: [:html],
         agree_to_terms: true,
         install_fonts: false,

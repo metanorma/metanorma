@@ -385,8 +385,8 @@ module Metanorma
     end
 
     def model_frontend?(options)
-      options[:frontend].to_s == "ceradoc" ||
-        options[:input_format].to_s == "ceradoc"
+      options[:frontend].to_s == "model" ||
+        options[:input_format].to_s == "model"
     end
 
     def process_input_document(filename, options)
