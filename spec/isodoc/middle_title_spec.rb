@@ -26,5 +26,6 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
 
   it "writes no middle title that has no text" do
     expect(titles(convert("<p/><p/>"))).to be_empty
+    expect(titles(convert("<p/><p>&#xa0;</p>"))).to be_empty
   end
 end

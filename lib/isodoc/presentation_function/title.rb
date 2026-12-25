@@ -9,7 +9,7 @@ module IsoDoc
       title.strip.empty? and return
       # a title can be several paragraphs, with no single root
       Moxml.parse("<title>#{title}</title>", strict: false)
-        .root.text.strip.empty? and return
+        .root.text.match?(/[^[:space:]]/) or return
       sections.add_first_child title
     end
 
