@@ -43,35 +43,12 @@ module Metanorma
       end
 
       def bibliography_data(document)
-        title, values = document_metadata(document)
-        if document.id
-          unsupported(document, "document/id",
-                      "ISO bibdata cannot represent a document anchor")
-        end
-        if values["mn-document-class"] && values["mn-document-class"] != "iso"
-          unsupported(document, "document/attributes",
-                      "mn-document-class does not match ISO root")
-        end
-        metadata = ISO::Metadata
-        bib = metadata::IsoBibliographicItem.new
-        if title
-          bib.titles = [metadata::TitleFull.new(_type: "main", content: [title],
-                                                language: values["language"])]
-        end
-        bib.docnumber = values["docnumber"].to_s if values["docnumber"]
-        bib.doc_identifier = [metadata::DocIdentifier.new(value: values["docidentifier"])] if values["docidentifier"]
-        if values["language"]
-          bib.language = [metadata::LanguageElement.new(
-            value: values["language"], current: "true",
-          )]
-        end
-        bib.copyright = copyright_data(document, values)
-        if values["doctype"]
-          bib.ext = metadata::IsoBibDataExtensionType.new(
-            doctype_element: [metadata::DoctypeElement.new(value: values["doctype"])],
-          )
-        end
-        bib
+        xml = Metanorma::Ceradoc::Bibdata.build(
+          document,
+          converter_class: ::Metanorma::Iso::Converter,
+          backend: :iso,
+        )
+        ISO::Metadata::IsoBibliographicItem.from_xml(xml.to_xml)
       end
     end
   end

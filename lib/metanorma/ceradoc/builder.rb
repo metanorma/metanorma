@@ -77,14 +77,15 @@ module Metanorma
         core = if format.to_sym == :markdown
                  ::Ceradoc::Markdown::MetanormaInput.transform(parsed)
                else
-                 ::Ceradoc::AsciiDoc::MetanormaInput.transform(
-                   parsed, core: ::Ceradoc::AsciiDoc.parse_to_core(source)
-                 )
+                 ::Ceradoc::AsciiDoc.parse_to_core(source)
                end
         if resolve_includes && base_dir
           core = ::Ceradoc.resolve_includes(
             core, base_dir: File.expand_path(base_dir)
           )
+        end
+        if format.to_sym != :markdown
+          core = AsciiDocInput.transform(parsed, core: core)
         end
         if parsed.frontmatter && !parsed.frontmatter.strip.empty?
           frontmatter = Array(core.children).grep(CORE::FrontmatterBlock).first
@@ -136,7 +137,7 @@ module Metanorma
         sections = sections_class.new
         root.sections = root_sections_collection? ? [sections] : sections
         @root = root
-        body = Array(document.children)
+        body = Array(document.children).reject { |node| comment?(node) }
         # Both formats can express headings as flat siblings. Normalize them
         # without changing the input graph, preserving explicitly nested sections.
         populate_sections(sections, body, "document")
@@ -144,6 +145,10 @@ module Metanorma
       end
 
       private
+
+      def comment?(node)
+        node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
+      end
 
       def reserve_ids(node, path)
         return unless node.is_a?(CORE::Base)
@@ -192,10 +197,7 @@ module Metanorma
         return node.id unless node.id.to_s.empty?
         return @generated[path] if @generated.key?(path)
 
-        kind = node.class.name.split("::").last
-        @sequence[kind] += 1
-        candidate = "_ceradoc_#{kind.downcase}_#{@sequence[kind]}"
-        candidate += "_" while @ids.key?(candidate) && @ids[candidate] != path
+        candidate = "_#{Metanorma::Utils.random_uuid}"
         @ids[candidate] = path
         @generated[path] = candidate
       end
@@ -327,6 +329,8 @@ module Metanorma
         stack = []
         loose = nil
         nodes.each_with_index do |node, index|
+          next if comment?(node)
+
           at = "#{path}/#{index}"
           if node.is_a?(CORE::FrontmatterBlock)
             next
@@ -340,7 +344,8 @@ module Metanorma
             parent = stack.last&.last || (container if container.is_a?(clause_class))
             section = section_model(node, at, parent)
             append(stack.empty? ? container : stack.last[1], "clause", section)
-            populate_sections(section, Array(node.children), "#{at}/children")
+            populate_sections(section, Array(node.children).reject { |child| comment?(child) },
+                              "#{at}/children")
             stack << [level, section]
           elsif node.is_a?(CORE::PreambleElement)
             children = Array(node.children)
@@ -363,17 +368,12 @@ module Metanorma
       end
 
       def section_model(node, at, parent)
-        section_id = node.id || CORE::IdGenerator.generate_from_title(
-          node.title, parent_id: parent&.id
-        )
-        if node.id.nil? && section_id
-          section_id += "_" while @ids.key?(section_id)
-          @ids[section_id] = at
-        end
-        section = clause_class.new(id: section_id || id(node, at))
-        if node.attributes && !Array(node.attributes.entries).empty?
-          unsupported(node, at,
-                      "section attributes")
+        section = clause_class.new(id: "_#{Metanorma::Utils.random_uuid}")
+        section.anchor = node.id if node.id && !node.id.to_s.empty?
+        if node.respond_to?(:attributes) && node.attributes
+          values = Array(node.attributes.entries).to_h { |entry| [entry.key.to_s, entry.value.to_s] }
+          section.type = values["type"] if values["type"]
+          section.obligation = values["obligation"] if values["obligation"]
         end
         section.title = C::Inline::TitleWithAnnotationElement.new
         append(section.title, "#text", node.title || node.content || "")

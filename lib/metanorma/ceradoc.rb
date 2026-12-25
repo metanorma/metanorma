@@ -8,6 +8,8 @@ module Metanorma
   # The Ceradoc → Metanorma document-model bridge: builds the typed
   # Metanorma document model directly from Ceradoc's CoreModel.
   module Ceradoc
+    autoload :AsciiDocInput, "metanorma/ceradoc/asciidoc_input"
+    autoload :Bibdata, "metanorma/ceradoc/bibdata"
     autoload :Builder, "metanorma/ceradoc/builder"
     autoload :IsoBuilder, "metanorma/ceradoc/iso_builder"
 
