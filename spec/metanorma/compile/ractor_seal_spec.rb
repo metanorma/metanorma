@@ -343,6 +343,23 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     expect(out).to include("PLUGIN_AUTOLOAD_CONFIG_OK")
   end
 
+  it "seals loaded flavor namespace constants for workers" do
+    out, status = run_script(<<~'RUBY')
+      Metanorma::Generic.const_set(:WORKER_PROBE, +"mutable")
+      Metanorma::Compile::RactorSeal.seal!
+
+      probe = proc { Metanorma::Generic::WORKER_PROBE.frozen? && Metanorma::Generic::WORKER_PROBE == "mutable" }
+      ractor = Ractor.new(&probe)
+      got = Timeout.timeout(60) do
+        defined?(Ractor::Port) ? ractor.value : ractor.take
+      end
+      raise "worker probe #{got.inspect}" unless got == true
+      puts "FLAVOR_NAMESPACE_OK"
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("FLAVOR_NAMESPACE_OK")
+  end
+
   it "renders an IsoDoc I18n Liquid template in a worker as in main" do
     out, status = run_script(<<~'RUBY')
       require "isodoc/i18n"
