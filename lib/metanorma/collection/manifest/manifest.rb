@@ -20,9 +20,10 @@ module Metanorma
       # @param title [String, nil]
       # @param docref [Array<Hash{String=>String}>]
       # @param manifest [Array<Metanorma::Collection::Manifest>]
-      def initialize(config, collection, dir)
+      def initialize(config, collection, dir, novalid: false)
         @collection = collection
         @dir = dir
+        @novalid = novalid
         @disambig = ::Metanorma::Collection::Util::DisambigFiles.new
         @identifier_aliases = {}
         @config = manifest_postprocess(config)
@@ -249,9 +250,10 @@ module Metanorma
         File.exist?(f) or raise AdocFileNotFoundException.new "#{f} not found!"
         compile_adoc_file?(file) or return
         ::Metanorma::Util.log("[metanorma] Info: Compiling #{f}...", :warning)
-        ::Metanorma::Compile.new
-          .compile(f, { agree_to_terms: true, install_fonts: false,
-                        extension_keys: [:xml] }.merge(base_dir_options))
+        options = { agree_to_terms: true, install_fonts: false,
+                    extension_keys: [:xml] }.merge(base_dir_options)
+        options[:novalid] = true if @novalid
+        ::Metanorma::Compile.new.compile(f, options)
         ::Metanorma::Util.log("[metanorma] Info: Compiling #{f}...done!",
                               :warning)
       end
