@@ -1081,6 +1081,55 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  # metanorma#2035: a bibliographic entry that matches no reference pattern
+  # renders nothing; it is reported (STANDOC_43) and dropped, not parsed.
+  it "drops a bibliography entry that renders nothing without a parse error" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+      [bibliography]
+      == Bibliography
+
+      * [[[iso216,ISO 216:2001]]], _Reference_
+
+      * [[[(hidden)ISO_80000-3,ISO 80000-3]]]
+
+      * [[[(hidden)ISO_80000,ISO 80000 (all parts)]]]
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    anchors = xml.xpath("//xmlns:bibliography//xmlns:bibitem/@anchor").map(&:text)
+    expect(anchors).to eq ["iso216"]
+  end
+
+  it "compiles an RXL-only document whose references render nothing (#2035)" do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "doc.adoc")
+      File.write(file, <<~ADOC)
+        = Document title
+        Author
+        :docfile: doc.adoc
+        :nodoc:
+        :novalid:
+        :no-isobib:
+        :mn-output-extensions: rxl
+
+        [bibliography]
+        == Bibliography
+
+        * [[[Met_52_1_155,BIPM Metrologia 52 1 155]]]
+
+        * [[[(hidden)ISO_80000-3,ISO 80000-3]]]
+
+        * [[[(hidden)ISO_80000,ISO 80000 (all parts)]]]
+      ADOC
+      compile = Metanorma::Compile.new
+      compile.compile(file, type: "generic", extension_keys: [:rxl],
+                            agree_to_terms: true)
+      rxl = File.join(dir, "doc.rxl")
+      expect(File.exist?(rxl)).to be true
+      expect(File.read(rxl, encoding: "utf-8")).to include("<bibdata")
+    end
+  end
+
   private
 
     def mock_absolute_localdir(times)
