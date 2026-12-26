@@ -17,7 +17,7 @@ module Metanorma
         # An empty document for HTML fragment construction. The Moxml
         # element serializer writes the fragment; the HTML parser is not
         # involved, so there is no implicit html/body root to remove.
-        def document(_utf8: false)
+        def document
           Moxml.new.create_document
         end
 
@@ -388,7 +388,7 @@ module Metanorma
       def isodoc_builder(node)
         node or return
 
-        document = HtmlTree.document(utf8: true)
+        document = HtmlTree.document
         builder = IsodocHtmlBuilder.new(document)
         builder.div do |div|
           node.children.each { |n| @isodoc.parse(n, div) }
