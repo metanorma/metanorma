@@ -131,10 +131,19 @@ module Metanorma
         nested_note_validate(doc)
       end
 
+      # The outer set counts notes, the inner set does not: an asset inside a
+      # note is reported here, note-in-note by nested_note_validate. The inner
+      # expression is the outer one relative to a node — it used to be rebuilt
+      # with a gsub per outer node.
+      NESTED_ASSET_XPATH = "//example | //figure | //termnote | " \
+                           "//termexample | //table".freeze
+      NESTED_ASSET_OUTER_XPATH = "#{NESTED_ASSET_XPATH} | //note".freeze
+      NESTED_ASSET_INNER_XPATH = ".//example | .//figure | .//termnote | " \
+                                 ".//termexample | .//table".freeze
+
       def nested_asset_validate_basic(doc)
-        a = "//example | //figure | //termnote | //termexample | //table"
-        doc.xpath("#{a} | //note").each do |m|
-          m.xpath(a.gsub(%r{//}, ".//")).each do |n|
+        doc.xpath(NESTED_ASSET_OUTER_XPATH).each do |m|
+          m.xpath(NESTED_ASSET_INNER_XPATH).each do |n|
             nested_asset_report(m, n, doc)
           end
         end
@@ -317,10 +326,10 @@ module Metanorma
       def empty_block?(block)
         block.nil? and return
         content = block.children.reject { |n| n.name == "name" }
-        content.map do |n|
-          %w(image xref eref).include?(n.name) ? n.name : n
-        end
-        content.map(&:to_s).join.strip.empty?
+        # A non-text child always serializes to a non-empty string, so the
+        # text children alone decide emptiness; reading them replaces a
+        # serialization of every child.
+        content.reject { |n| n.text? && n.text.strip.empty? }.empty?
       end
     end
   end
