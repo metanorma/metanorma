@@ -45,7 +45,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "leptris", "~> 1.10.1"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "logger"
-  spec.add_dependency "lutaml", "~> 0.12.20"
+  spec.add_dependency "lutaml", "~> 0.12.48"
   spec.add_dependency "marcel"
   spec.add_dependency "metanorma-taste", "~> 1.1.0"
   spec.add_dependency "mime-types"
