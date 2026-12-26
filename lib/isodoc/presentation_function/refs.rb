@@ -1,13 +1,23 @@
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
     def references_render(docxml)
-      d = docxml.clone
-      d.remove_namespaces!
-      refs = d.xpath("//references/bibitem").each_with_object([]) do |b, m|
-        prep_for_rendering(b)
-        m << to_xml(b)
+      items = docxml.xpath(ns("//references/bibitem"))
+      refs = items.each_with_object([]) do |b, m|
+        m << to_xml(reference_render_copy(b))
       end.join
       @bibrender.render_all("<references>#{refs}</references>")
+    end
+
+    # The renderer takes namespace-free XML, and preparing a bibitem for it
+    # edits the node: each bibitem is copied on its own — never the whole
+    # document, which on large documents doubled the tree for the sake of
+    # its references — and the namespaces are stripped on that copy.
+    def reference_render_copy(bib)
+      copy = Moxml.parse(to_xml(bib))
+      copy.remove_namespaces!
+      root = copy.root
+      prep_for_rendering(root)
+      root
     end
 
     def prep_for_rendering(bib)
