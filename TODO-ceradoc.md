@@ -63,11 +63,12 @@ Rules in force:
       is re-parsed. Verified against the old `MetanormaInput` output on a
       document exercising every shape (identical apart from newline text
       splitting) and the builder source specs under ceradoc 3.0.32.
-- [ ] Nokogiri: `spec/metanorma/utils/noko_parity_harness_spec.rb` still
-      deliberately uses Nokogiri as the reference side of the noko seam
-      parity check (the port is done; the harness is obsolete — delete or
-      re-baseline to a golden), and `metanorma.gemspec` still carries the
-      `nokogiri` dependency until that spec is resolved.
+- [x] Nokogiri nowhere in core: `noko_parity_harness_spec.rb` is
+      re-baselined on golden canonical trees from the Moxml fragment seam
+      (its nokogiri reference side, and its literal `\#{…}` interpolation
+      that had made the comparison vacuous, are gone);
+      `spec/metanorma/no_nokogiri_in_lib_spec.rb` now guards lib/ AND
+      spec/, and the `nokogiri` dependency is out of metanorma.gemspec.
 
 ## Done (2026-12-25)
 - [x] Namespace: `lib/metanorma/ceradoc*` → `lib/metanorma/document/builder.rb`

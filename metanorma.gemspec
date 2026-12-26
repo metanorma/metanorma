@@ -54,8 +54,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mml", "~> 2.4"
   spec.add_dependency "mn2pdf", ">= 2.13"
   spec.add_dependency "moxml", "~> 0.6.55"
-  # Not used here: the flavor gems still use Nokogiri without declaring it.
-  spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
   spec.add_dependency "pubid", "~> 2.0.3"
