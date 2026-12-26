@@ -40,10 +40,22 @@ Rules in force:
       `element_order`/`text`); the HTML renderer's number-only-title check
       splits the fmt-title model's caption-label spans
       (`caption_label_split`) instead of parsing the rendered HTML.
-- [ ] `spec/metanorma/document/committee/transformer_spec.rb` (6 examples)
-      fails on `Relaton::Org::Unit::UnitRef at:` (nil for the register
-      date) in the default bundle — a Relaton register-version drift in
-      code this branch does not touch.
+- [x] Relaton-shaped bibdata readers (the earlier reads were the pre-Relaton
+      model shapes and broke taste and committee resolution):
+      `Flavor#publisher_matches?` reads the organization abbreviation's
+      content (`Relaton::Bib::LocalizedString`, was `abbrev.to_s`) — the
+      kaleidl taste numbering resolved to the base flavor before; the
+      committee transformer reads the Relaton date (`at`, else
+      `from`/`to`/`text`, was `on.content`) and subdivision identifier
+      content through `PlainText` (was `.value`) — unit references got no
+      date and the IETF/ISO notation matching raised.
+- [ ] ceradoc is split per format: ceradoc 3.0.32 no longer ships
+      `Ceradoc::Markdown::MetanormaInput` / `Ceradoc::AsciiDoc::MetanormaInput`
+      (they live in the `ceradoc-markdown` / `ceradoc-adoc` gems), so
+      `Builder::Source::Markdown` raises `uninitialized constant` under it
+      while the gemspec's `ceradoc ~> 3.0.20` spans both layouts. Decide:
+      depend on `ceradoc-markdown`/`ceradoc-adoc`, or carry the Markdown
+      semantic transform in metanorma.
 
 ## Done (2026-12-25)
 - [x] Namespace: `lib/metanorma/ceradoc*` → `lib/metanorma/document/builder.rb`
@@ -89,9 +101,6 @@ Rules in force:
       (`Mml::V3::Math`, `TableBlock`, provision models) and move the
       namespace declarations / `xml:lang` / processing-meta onto the
       sts-ruby models (metanorma/sts-ruby), so `convert` is `to_xml`.
-- [ ] `spec/metanorma/html/renderer/kaleidl_numbering_spec.rb:131,[1:21]`
-      (swf / JCGM flavor profile resolution) fail in the default bundle on
-      code this branch does not touch.
 - [ ] Model builders own the complete document: boilerplate text, prescribed
       titles, anchors/ids from the model, citations/citeas, xref → eref,
       bibliography sorting, MathML, data-URI images (no cleanup passes).
