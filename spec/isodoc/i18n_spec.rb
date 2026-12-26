@@ -2003,7 +2003,7 @@ RSpec.describe IsoDoc do
         </admonition>
       </foreword>
     INPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -2060,7 +2060,7 @@ RSpec.describe IsoDoc do
          </semx>
       </p>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -2282,7 +2282,7 @@ RSpec.describe IsoDoc do
       </bibdata>
       </iso-standard>
     INPUT
-    xml = Nokogiri(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options).convert("test", input, true))
     expect(xml.at("//xmlns:localized-string[@language = 'ja']")).not_to be nil
     expect(xml.at("//xmlns:localized-string[@language = 'en']")).to be nil
@@ -2297,7 +2297,7 @@ RSpec.describe IsoDoc do
       </bibdata>
       </iso-standard>
     INPUT
-    xml = Nokogiri(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options).convert("test", input, true))
     expect(xml.at("//xmlns:localized-string[@language = 'ja']")).not_to be nil
     expect(xml.at("//xmlns:localized-string[@language = 'en']")).not_to be nil
@@ -2323,7 +2323,7 @@ RSpec.describe IsoDoc do
           <title>范围</title><p id="E">Text</p></clause></sections>
       </iso-standard>
     INPUT
-    presxml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new({})
+    presxml = moxml_tree(IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true))
     presxml.remove_namespaces!
     expect(presxml.at("//bibdata/title").text).to eq("棉短绒")

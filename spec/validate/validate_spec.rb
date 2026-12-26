@@ -433,7 +433,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   # bundle, so we guard the fix directly: mathml_sanitise must strip the
   # pretty-print whitespace before validation.
   it "mathml_sanitise strips inter-element pretty-print whitespace" do
-    node = Nokogiri::XML(<<~MML).root
+    node = moxml_tree(<<~MML).root
       <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true">
         <msup>
           <mi>y</mi>
@@ -704,7 +704,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
     it "writes the marker and drops the heading" do
       xml = Asciidoctor.convert(marked, *OPTIONS)
-      doc = Nokogiri::XML(xml).remove_namespaces!
+      doc = moxml_tree(xml).remove_namespaces!
       clause = doc.at_xpath("//sections/clause[@untitled='true'][not(title)]")
       expect(clause).not_to be_nil
     end
@@ -739,7 +739,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       xml = nil
       expect { xml = Asciidoctor.convert(input, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
-      doc = Nokogiri::XML(xml).remove_namespaces!
+      doc = moxml_tree(xml).remove_namespaces!
       path = "//sections/clause[p]/clause[@untitled='true'][not(title)]"
       expect(doc.at_xpath(path)).not_to be_nil
     end
@@ -748,7 +748,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       xml = nil
       expect { xml = Asciidoctor.convert(marked_annex, *OPTIONS) }
         .to output(/Syntax Valid!/).to_stderr
-      doc = Nokogiri::XML(xml).remove_namespaces!
+      doc = moxml_tree(xml).remove_namespaces!
       expect(doc.at_xpath("//annex[@untitled='true'][not(title)]"))
         .not_to be_nil
     end

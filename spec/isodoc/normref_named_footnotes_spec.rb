@@ -13,7 +13,7 @@ RSpec.describe "Named footnotes on normative reference entries" do
       * [[[adobe_tiff,Adobe TIFF]]], Adobe footnote:norm_refs_1[]
     INPUT
     semantic = Asciidoctor.convert(input, *OPTIONS)
-    pres = Nokogiri::XML(
+    pres = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({}).convert("test", semantic, true),
     )
     refs = pres.xpath("//*[local-name()='bibitem']")

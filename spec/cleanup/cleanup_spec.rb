@@ -324,7 +324,7 @@ RSpec.describe Metanorma::Standoc do
            </ext>
          </bibdata>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibdata")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -339,7 +339,7 @@ RSpec.describe Metanorma::Standoc do
       :title-en: Document title footnote:[ABC] footnote:[DEF]
 
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibdata")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output

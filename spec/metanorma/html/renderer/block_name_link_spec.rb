@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 
@@ -22,7 +21,7 @@ RSpec.describe "HTML renderer links in block names" do
 
   def render(klass, xml)
     renderer = Metanorma::Html::StandardRenderer.new
-    Nokogiri::HTML.fragment(renderer.render(klass.from_xml(xml)))
+    moxml_html(renderer.render(klass.from_xml(xml)))
   end
 
   def expect_link(html)
@@ -61,7 +60,7 @@ RSpec.describe "HTML renderer links in block names" do
       "<termexample id='e'>#{fmt_name('EXAMPLE')}#{body}</termexample>",
     )
     renderer = Metanorma::Html::StandardRenderer.new
-    html = Nokogiri::HTML.fragment(renderer.render_term_example(example))
+    html = moxml_html(renderer.render_term_example(example))
     expect_link(html.at_css(".example-label"))
   end
 

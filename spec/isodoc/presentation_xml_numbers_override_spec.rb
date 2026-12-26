@@ -741,7 +741,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
       .convert("test", input, true))
@@ -1182,7 +1182,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
             .convert("test", input, true))
@@ -1624,7 +1624,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
         .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
         .convert("test", input, true))
@@ -2068,7 +2068,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
       .convert("test", input, true))
@@ -2208,7 +2208,7 @@ RSpec.describe IsoDoc do
             </formula>
          </p>
       OUTPUT
-      expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
         .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
         .convert("test", input, true))

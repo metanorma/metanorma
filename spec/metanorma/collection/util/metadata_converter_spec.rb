@@ -16,11 +16,13 @@ RSpec.describe "Metanorma::Collection::Util::MetadataConverter" do
   end
 
   def render_snippet(conv, xml)
-    node = Nokogiri::XML(<<~XML).root
+    node = moxml_tree(<<~XML).root
       <prefatory-content xmlns="https://www.metanorma.org/ns/standoc">#{xml}</prefatory-content>
     XML
-    html = Nokogiri::HTML::DocumentFragment.parse("")
-    Nokogiri::HTML::Builder.with(html) do |b|
+    # IsoDoc's parse helpers write through a builder-shaped +out+; the
+    # Moxml builder builds into a scratch document the same way.
+    html = Moxml.new(:leptris).create_document
+    Moxml::Builder.with(html) do |b|
       b.div do |div|
         node.children.each { |n| conv.parse(n, div) }
       end

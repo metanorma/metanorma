@@ -1922,7 +1922,7 @@ RSpec.describe IsoDoc do
     PRESXML
     pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    xml = Nokogiri::XML(pres_output)
+    xml = moxml_tree(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
@@ -2071,7 +2071,7 @@ RSpec.describe IsoDoc do
     INPUT
     pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    tag = Nokogiri::XML(pres).at("//*[local-name()='biblio-tag']")
+    tag = moxml_tree(pres).at("//*[local-name()='biblio-tag']")
     expect(tag.text.gsub("\u00a0", " ").strip).to eq "[Adobe PDF 1.2]"
   end
 
@@ -2099,7 +2099,7 @@ RSpec.describe IsoDoc do
       </references></bibliography>
       </iso-standard>
     INPUT
-    pres = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true))
     expect(pres.xpath(
       "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \

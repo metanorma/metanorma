@@ -295,7 +295,7 @@ RSpec.describe Metanorma::Generic do
           config.docid_template = docid_template_bibdata
           config.boilerplate = bp
         end
-        out = Nokogiri::XML(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS))
+        out = moxml_tree(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS))
         expect(out.at("//*[@id = 'docid-check']").text)
           .to include("[working-draft elephant 1000]")
       ensure

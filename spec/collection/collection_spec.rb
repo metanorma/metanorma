@@ -266,7 +266,7 @@ RSpec.describe Metanorma::Collection do
       let(:yaml_file) { "#{INPATH}/collection_new.yml" }
       let(:ccm) do
         Metanorma::Collection.parse(yaml_file).manifest
-          .to_xml(Nokogiri::XML::Builder.new).to_xml
+          .to_xml(Moxml.fragment(:leptris)).to_xml
       end
 
       describe "when constructing collection manifest" do
@@ -346,7 +346,7 @@ RSpec.describe Metanorma::Collection do
             next identifier
           end
           Metanorma::Collection.set_identifier_resolver(&my_identifier_proc)
-          xml = Nokogiri::XML(ccm)
+          xml = moxml_tree(ccm)
           id = xml.at("//entry[@fileref = 'document-1/img/" \
                       "action_schemaexpg2.svg']/identifier")
           expect(id.text).to eq "freedom"
@@ -367,7 +367,7 @@ RSpec.describe Metanorma::Collection do
             next fileref
           end
           Metanorma::Collection.set_fileref_resolver(&my_fileref_proc)
-          xml = Nokogiri::XML(ccm)
+          xml = moxml_tree(ccm)
           id = xml.at("//entry[@target = 'doc000000001']/@fileref")
           expect(id.text).to eq "document-1/image/action_schemaexpg2.svg"
         end
@@ -695,7 +695,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: { install_fonts: false },
     )
-    pres = Nokogiri::XML(File.read("#{OUTPATH}/collection.presentation.xml"))
+    pres = moxml_tree(File.read("#{OUTPATH}/collection.presentation.xml"))
     inner = pres.xpath("//*[local-name()='doc-container']" \
                        "/*[local-name()='metanorma']")
     expect(inner).not_to be_empty
@@ -873,7 +873,7 @@ RSpec.describe Metanorma::Collection do
           )
         expect(File.binread(directive.value)).to eq File.binread(pdf)
         # the presentation XML is what mn2pdf XPath-reads the directive from
-        pres = Nokogiri::XML(
+        pres = moxml_tree(
           File.read("#{OUTPATH}/collection.presentation.xml")
         )
         xval = pres.at_xpath("//*[local-name()='directive']" \

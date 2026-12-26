@@ -6,7 +6,7 @@ RSpec.describe Metanorma::Standoc::Block do
   let(:harness) { Object.new.extend(described_class) }
 
   def cleaned(xml)
-    doc = Nokogiri::XML(xml)
+    doc = moxml_tree(xml)
     harness.key_cleanup(doc)
     doc
   end

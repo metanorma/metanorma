@@ -55,7 +55,7 @@ RSpec.describe IsoDoc do
 
     presxml = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    pres_doc = Nokogiri::XML(presxml)
+    pres_doc = moxml_tree(presxml)
 
     # no footnote reference is spliced into cross-reference text
     expect(pres_doc.xpath("//xmlns:fmt-xref//xmlns:fn")).to be_empty

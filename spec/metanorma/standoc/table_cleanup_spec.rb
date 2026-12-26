@@ -3,7 +3,7 @@ require "spec_helper"
 RSpec.describe Metanorma::Standoc::Table do
   subject(:cleanup) { Object.new.extend(described_class) }
 
-  let(:xml) { Nokogiri::XML(input) }
+  let(:xml) { moxml_tree(input) }
 
   def clean_styles(xml)
     cleanup.tr_style_cleanup(xml)
@@ -29,7 +29,7 @@ RSpec.describe Metanorma::Standoc::Table do
           "<th style='text-align: left'>#{index}</th>" \
           "<td style='color: green;border: 0'><p>Value #{index}</p></td></tr>"
       end.join
-      Nokogiri::XML("<table><tbody>#{rows}</tbody></table>").to_xml
+      moxml_tree("<table><tbody>#{rows}</tbody></table>").to_xml
     end
 
     it "preserves exact XML" do
@@ -55,7 +55,7 @@ RSpec.describe Metanorma::Standoc::Table do
     end
 
     it "applies styles to every containing row and cell in document order" do
-      expect(clean_styles(xml)).to eq(Nokogiri::XML(expected).to_xml)
+      expect(clean_styles(xml)).to eq(moxml_tree(expected).to_xml)
     end
   end
 
@@ -72,7 +72,7 @@ RSpec.describe Metanorma::Standoc::Table do
     end
 
     it "removes orphan markers and preserves existing styles" do
-      expect(clean_styles(xml)).to eq(Nokogiri::XML(expected).to_xml)
+      expect(clean_styles(xml)).to eq(moxml_tree(expected).to_xml)
     end
   end
 
@@ -110,7 +110,7 @@ RSpec.describe Metanorma::Standoc::Table do
         "<root><table/>#{sources}#{separate}</root>"
       end
       let(:expected) do
-        Nokogiri::XML("<root><table>#{sources}#{notes}</table></root>").to_xml
+        moxml_tree("<root><table>#{sources}#{notes}</table></root>").to_xml
       end
 
       it "preserves exact XML" do
@@ -135,7 +135,7 @@ RSpec.describe Metanorma::Standoc::Table do
       end
 
       it "preserves exact XML and stops at intervening elements" do
-        expect(xml.to_xml).to eq(Nokogiri::XML(expected).to_xml)
+        expect(xml.to_xml).to eq(moxml_tree(expected).to_xml)
       end
     end
 
@@ -152,7 +152,7 @@ RSpec.describe Metanorma::Standoc::Table do
       end
 
       it "stops at separate notes and preserves the source-before-note order" do
-        expect(xml.to_xml).to eq(Nokogiri::XML(expected).to_xml)
+        expect(xml.to_xml).to eq(moxml_tree(expected).to_xml)
       end
     end
 
@@ -169,7 +169,7 @@ RSpec.describe Metanorma::Standoc::Table do
       end
 
       it "preserves the namespace filtering of the original XPath" do
-        expect(xml.to_xml).to eq(Nokogiri::XML(expected).to_xml)
+        expect(xml.to_xml).to eq(moxml_tree(expected).to_xml)
       end
     end
 
@@ -186,7 +186,7 @@ RSpec.describe Metanorma::Standoc::Table do
       end
 
       it "collects nested siblings in the same order" do
-        expect(xml.to_xml).to eq(Nokogiri::XML(expected).to_xml)
+        expect(xml.to_xml).to eq(moxml_tree(expected).to_xml)
       end
     end
   end

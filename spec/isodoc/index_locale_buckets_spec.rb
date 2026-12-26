@@ -23,7 +23,7 @@ RSpec.describe "Index letter buckets under the locale collation" do
   end
 
   def headwords(output)
-    Nokogiri::XML(output)
+    moxml_tree(output)
       .xpath("//*[local-name() = 'indexsect']/*[local-name() = 'ul']" \
              "/*[local-name() = 'li']")
       .map { |li| li.xpath("./text()").map(&:text).join[/\A[^,]+/].to_s.strip }

@@ -13,7 +13,7 @@ RSpec.describe IsoDoc do
     XML
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    xml = Nokogiri::XML(output)
+    xml = moxml_tree(output)
     clause = xml.at("//xmlns:clause[@id='clause']")
     expect(strip_guid(clause.at("./xmlns:p[@id='before']").to_xml))
       .to be_xml_equivalent_to '<p id="before" type="noindent">Before</p>'
@@ -44,7 +44,7 @@ RSpec.describe IsoDoc do
     XML
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    note = Nokogiri::XML(output).at("//xmlns:figure/xmlns:note[@type='units']")
+    note = moxml_tree(output).at("//xmlns:figure/xmlns:note[@type='units']")
     expect(note).not_to be_nil
     expect(note.at("./xmlns:fmt-name")).to be_nil
     expect(note.at("./xmlns:fmt-xref-label")).to be_nil
@@ -466,7 +466,7 @@ RSpec.describe IsoDoc do
     output = IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", rfc: "rfc" }))
       .convert("test", input, true)
-    xml = Nokogiri::XML(output)
+    xml = moxml_tree(output)
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
@@ -474,7 +474,7 @@ RSpec.describe IsoDoc do
     output = IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", rfc: "rfc" }))
       .convert("test", input.sub("html,rfc", "all"), true)
-    xml = Nokogiri::XML(output)
+    xml = moxml_tree(output)
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml

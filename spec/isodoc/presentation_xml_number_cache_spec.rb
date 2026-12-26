@@ -23,7 +23,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
     opts = +"group_digits='3',decimal=',',group=' ',notation='general'"
     original_opts = opts.dup
 
-    doc = Nokogiri::XML(<<~XML)
+    doc = moxml_tree(<<~XML)
       <root xmlns:m="http://www.w3.org/1998/Math/MathML">
         <m:mn>12345.67</m:mn>
         <m:mn>9876543.21</m:mn>
@@ -38,7 +38,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
   it "does not leak large_notation overrides between numbers sharing a cached config" do
     conv = build_converter
     opts = "group_digits='3',decimal=',',group=' ',notation='general',large_notation='scientific'"
-    doc = Nokogiri::XML(<<~XML)
+    doc = moxml_tree(<<~XML)
       <root xmlns:m="http://www.w3.org/1998/Math/MathML">
         <m:mn>12345678</m:mn>
         <m:mn>1234.5</m:mn>
@@ -67,7 +67,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
       </iso-standard>
     XML
     pres = described_class.new({}).convert("test", input, true)
-    doc = Nokogiri::XML(pres)
+    doc = moxml_tree(pres)
     fmt_stems = doc.xpath("//*[local-name()='fmt-stem']")
     expect(fmt_stems[0].text.strip).to eq("12 345")
     expect(fmt_stems[1].at(".//*[local-name()='sup']")&.text).to eq("6")

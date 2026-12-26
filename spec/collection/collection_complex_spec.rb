@@ -45,9 +45,9 @@ RSpec.describe Metanorma::Collection do
         .to be_xml_equivalent_to cleanup_guid(concat_text.gsub("><", ">\n<"))
           .sub(%r{xlink:href=['"]data:image/gif;base64[^"']*['"]},
                "xlink:href='data:image/gif;base64,_'")
-      conact_file_doc_xml = Nokogiri::XML(concat_file)
+      conact_file_doc_xml = moxml_tree(concat_file)
       concat_text_doc_xml = File.open("#{INPATH}/rice-en.final.xml") do |f|
-        Nokogiri::XML(f)
+        moxml_tree(f.read)
       end
 
       %w[
@@ -453,9 +453,9 @@ RSpec.describe Metanorma::Collection do
         .to be_xml_equivalent_to cleanup_guid(concat_text.gsub("><", ">\n<"))
           .sub(%r{xlink:href=['"]data:image/gif;base64[^"']*['"]},
                "xlink:href='data:image/gif;base64,_'")
-      conact_file_doc_xml = Nokogiri::XML(concat_file)
+      conact_file_doc_xml = moxml_tree(concat_file)
       concat_text_doc_xml = File.open("#{INPATH}/rice-en.final.xml") do |f|
-        Nokogiri::XML(f)
+        moxml_tree(f.read)
       end
 
       expect(File.exist?("#{OUTPATH}/collection.presentation.xml")).to be true
@@ -614,7 +614,7 @@ RSpec.describe Metanorma::Collection do
       expect(File.exist?("#{OUTPATH}/collection.presentation.xml")).to be true
       concat_text = cleanup_guid(read_and_cleanup("#{INPATH}/bilingual.presentation.xml"))
       concat_file = cleanup_guid(read_and_cleanup("#{OUTPATH}/collection.presentation.xml"))
-      x = Nokogiri::XML(concat_file).at(".//xmlns:doc-container")
+      x = moxml_tree(concat_file).at(".//xmlns:doc-container")
       # remember to strip these from bilingual.presentation.xml when saving new version of file
       x.at(".//*[local-name() = 'metanorma-extension']")&.remove
       x.at(".//*[local-name() = 'localized-strings']")&.remove

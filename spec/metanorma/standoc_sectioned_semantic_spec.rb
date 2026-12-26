@@ -77,14 +77,14 @@ RSpec.describe Metanorma::Standoc do
   end
 
   it "keeps the same top-level sections" do
-    sectioned_names = Nokogiri::XML(sectioned).xpath("//sections/*").map(&:name)
-    classic_names = Nokogiri::XML(classic).xpath("//sections/*").map(&:name)
+    sectioned_names = moxml_tree(sectioned).xpath("//sections/*").map(&:name)
+    classic_names = moxml_tree(classic).xpath("//sections/*").map(&:name)
     expect(sectioned_names).to eq classic_names
   end
 
   it "keeps the same <sections> text content" do
-    sectioned_text = Nokogiri::XML(sectioned).xpath("//sections").text
-    classic_text = Nokogiri::XML(classic).xpath("//sections").text
+    sectioned_text = moxml_tree(sectioned).xpath("//sections").text
+    classic_text = moxml_tree(classic).xpath("//sections").text
     expect(sectioned_text).to eq classic_text
   end
 end

@@ -181,7 +181,7 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
         { E: { category: "C", error: "Unresolved xref", severity: 1 } },
       )
       allow(log).to receive(:warn)
-      xml = Nokogiri::XML(<<~XML)
+      xml = moxml_tree(<<~XML)
         <root><clause id="_c1" anchor="sec-intro"><p>x</p></clause></root>
       XML
       log.add("E", xml.at("//p"))

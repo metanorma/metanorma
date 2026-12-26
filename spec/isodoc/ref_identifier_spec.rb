@@ -52,7 +52,7 @@ RSpec.describe IsoDoc do
         </p>
       </foreword>
     PRESXML
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
@@ -85,7 +85,7 @@ RSpec.describe IsoDoc do
     input = input.sub("</bibitem>", <<~XML)
       <uri type="citation" language="en" script="Latn">https://www.bipm.org/en/committees/ci/cipm/43-1950</uri></bibitem>
     XML
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
@@ -130,7 +130,7 @@ RSpec.describe IsoDoc do
         </bibliography>
       </iso-standard>
     INPUT
-    output = Nokogiri::XML(
+    output = moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
@@ -185,7 +185,7 @@ RSpec.describe IsoDoc do
         </p>
       </foreword>
     PRESXML
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
@@ -248,7 +248,7 @@ RSpec.describe IsoDoc do
         </p>
       </foreword>
     PRESXML
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
@@ -353,7 +353,7 @@ RSpec.describe IsoDoc do
            </bibliography>
          </iso-standard>
     PRESXML
-    xml = Nokogiri::XML(
+    xml = moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
@@ -464,7 +464,7 @@ presxml = <<~OUTPUT
           </bibliography>
         </iso-standard>
 OUTPUT
- xml = Nokogiri::XML(
+ xml = moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
@@ -474,7 +474,7 @@ OUTPUT
 
     input.sub!('<docidentifier type="title" primary="true">Cereals or cereal products</docidentifier>',
                '<docidentifier type="author-date" primary="true">Cereals or cereal products</docidentifier>')
-     xml = Nokogiri::XML(
+     xml = moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
@@ -631,7 +631,7 @@ OUTPUT
            </bibliography>
         </iso-standard>
     PRESXML
-    xml = Nokogiri::XML(
+    xml = moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
@@ -702,7 +702,7 @@ OUTPUT
          </references>
       </bibliography>
     PRESXML
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:bibliography").to_xml))
@@ -779,7 +779,7 @@ OUTPUT
          </references>
       </bibliography>
     PRESXML
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:bibliography").to_xml))
@@ -853,7 +853,7 @@ OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:references").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -998,7 +998,7 @@ OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:references").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -1031,7 +1031,7 @@ OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
   end

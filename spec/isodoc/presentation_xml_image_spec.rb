@@ -65,7 +65,7 @@ RSpec.describe IsoDoc do
          </image>
       </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -119,7 +119,7 @@ RSpec.describe IsoDoc do
              </image>
            </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(output_formats: { html: "html" }))
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -359,7 +359,7 @@ RSpec.describe IsoDoc do
          <image mimetype="image/svg+xml" alt="3" src="_.svg"/>
       </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -397,7 +397,7 @@ RSpec.describe IsoDoc do
          <image mimetype="image/svg+xml" alt="3" src="_.svg"/>
       </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -544,7 +544,7 @@ RSpec.describe IsoDoc do
          </figure>
       </clause>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'A']").to_xml))
@@ -640,7 +640,7 @@ RSpec.describe IsoDoc do
     INPUT
     xml = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    images = Nokogiri::XML(xml).xpath("//xmlns:image")
+    images = moxml_tree(xml).xpath("//xmlns:image")
     expect(images.map { |i| i["fonts"] }).to eq ["embedded", "document"]
   end
 end

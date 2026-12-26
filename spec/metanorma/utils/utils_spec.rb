@@ -46,7 +46,7 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "applies en-dash normalisation" do
-    a = Nokogiri::XML(<<~INPUT)
+    a = moxml_tree(<<~INPUT)
       <container>
       <a>A -- B A - B</a>
       <b>A--B</b>
@@ -106,7 +106,7 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "parses attributes from definition list" do
-    xml = Nokogiri::XML(<<~INPUT)
+    xml = moxml_tree(<<~INPUT)
       <xml>
       <dummy/>
       <dl>
@@ -128,7 +128,7 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "parses attributes from definition list" do
-    xml = Nokogiri::XML(<<~INPUT)
+    xml = moxml_tree(<<~INPUT)
       <xml>
       <dummy/>
       <dl>
@@ -150,7 +150,7 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "parses elements from definition list" do
-    xml = Nokogiri::XML(<<~INPUT)
+    xml = moxml_tree(<<~INPUT)
       <xml>
       <dummy>
         <attr2>A</attr2>

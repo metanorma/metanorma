@@ -28,7 +28,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do # rubocop:disable RSpec/SpecFil
     XML
   end
   let(:xml) do
-    Nokogiri::XML(converter.convert("test", input, true))
+    moxml_tree(converter.convert("test", input, true))
   end
 
   let(:expected_passages) do
@@ -51,7 +51,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do # rubocop:disable RSpec/SpecFil
   it "lists passages in two clauses and an annex in document order" do
     passages = converter.modified_passages(xml).map do |passage|
       passage.merge(clause_label:
-        Nokogiri::XML.fragment(passage[:clause_label]).text)
+        Moxml.new(:leptris).parse_document_fragment(passage[:clause_label]).text)
     end
     expect(passages).to eq(expected_passages)
   end
@@ -85,7 +85,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do # rubocop:disable RSpec/SpecFil
     input_with_similar_classes = input.gsub(/class="[^"]*modified[^"]*"/,
                                             'class="unmodified modified-only"')
     output = converter.convert("test", input_with_similar_classes, true)
-    expect(converter.modified_passages(Nokogiri::XML(output))).to eq([])
+    expect(converter.modified_passages(moxml_tree(output))).to eq([])
   end
 
   it "keeps passages without an enclosing clause" do

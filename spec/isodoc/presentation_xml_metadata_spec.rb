@@ -62,7 +62,7 @@ RSpec.describe IsoDoc do
          </metanorma-extension>
        </iso-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ tocfigures: true,
              toctables: true,
              tocrecommendations: true,
@@ -101,7 +101,7 @@ RSpec.describe IsoDoc do
         </metanorma-extension>
       </iso-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ fonts: "font1; font2;", fontlicenseagreement: "no-install-fonts" }
       .merge(presxml_options))
       .convert("test", input, true))

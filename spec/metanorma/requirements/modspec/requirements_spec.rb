@@ -402,7 +402,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -684,7 +684,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
       OUTPUT
 
-      out = Nokogiri::XML(
+      out = moxml_tree(
         IsoDoc::PresentationXMLConvert.new({})
         .convert("test", input, true),
       ).at("//xmlns:foreword")
@@ -965,7 +965,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1189,7 +1189,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
         </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1537,7 +1537,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
         </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1884,7 +1884,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
            </permission>
         </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -2139,7 +2139,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
         </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -2301,7 +2301,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
         </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -2310,7 +2310,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
   end
 
   it "sorts nested provision tables by numeric components of autonum" do
-    table = Nokogiri::XML(<<~XML).root
+    table = moxml_tree(<<~XML).root
       <table xmlns="https://standards.opengeospatial.org/document">
         <tbody>
           <tr><td><div><fmt-provision><table id="B">
@@ -2566,7 +2566,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword> 
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -2799,7 +2799,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -2978,7 +2978,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
           </recommendation>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input
       .sub("<language>en</language>", "<language>fr</language>"), true),
@@ -3158,7 +3158,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
           </recommendation>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input
       .sub("<recommendation ", "<recommendation class='Provision' "), true),

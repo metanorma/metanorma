@@ -4,7 +4,6 @@ require_relative "../spec_helper"
 require "fileutils"
 require "tmpdir"
 require "yaml"
-require "nokogiri"
 
 INPATH = "spec/fixtures/collection"
 
@@ -111,14 +110,14 @@ RSpec.describe "reinflate svgmap figures and hotspots" do
 
   def svg_hotspot_hrefs
     rice_pages.each_with_object([]) do |f, m|
-      doc = Nokogiri::HTML(File.read(f))
+      doc = moxml_html(File.read(f))
       doc.xpath("//*[local-name()='svg']//*[local-name()='a'][@href]")
         .each { |a| m << [f, a["href"]] }
     end
   end
 
   def fragment_ids(page)
-    Nokogiri::HTML(File.read(page)).xpath("//*[@id or @name]")
+    moxml_html(File.read(page)).xpath("//*[@id or @name]")
       .map { |n| n["id"] || n["name"] }
   end
 
@@ -136,7 +135,7 @@ RSpec.describe "reinflate svgmap figures and hotspots" do
 
     # (1) the svgmap figure renders, exactly once across the split pages
     svg_figures = parts.sum do |f|
-      doc = Nokogiri::HTML(File.read(f))
+      doc = moxml_html(File.read(f))
       doc.xpath("//*[local-name()='figure']")
         .count { |fig| !fig.xpath(".//*[local-name()='svg']").empty? }
     end
@@ -195,7 +194,7 @@ RSpec.describe "reinflate svgmap figures and hotspots" do
     rice_page_ids = rice_pages.flat_map { |f| fragment_ids(f) }
     checked = 0
     rice2_pages.each do |f|
-      doc = Nokogiri::HTML(File.read(f))
+      doc = moxml_html(File.read(f))
       doc.xpath("//*[local-name()='svg']//*[local-name()='a'][@href]")
         .each do |a|
         href = a["href"]

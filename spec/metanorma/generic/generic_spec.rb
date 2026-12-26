@@ -196,7 +196,7 @@ RSpec.describe Metanorma::Generic do
             <sections/>
           </metanorma>
         OUTPUT
-        xml = Nokogiri::XML(Asciidoctor.convert(input, backend: :generic,
+        xml = moxml_tree(Asciidoctor.convert(input, backend: :generic,
                                                        header_footer: true))
         xml.at("//xmlns:metanorma-extension").remove
         xml.at("//xmlns:metanorma/@version").remove

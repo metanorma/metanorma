@@ -24,7 +24,7 @@ RSpec.describe Metanorma::Standoc do
       :novalid:
       :no-pdf:
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.root["version"]).to be_xml_equivalent_to Metanorma::Standoc::VERSION
     expect(xml.root["schema-version"])
       .to be_xml_equivalent_to Metanorma::Standoc::Converter.new(nil, nil)
@@ -83,7 +83,7 @@ RSpec.describe Metanorma::Standoc do
            <sections> </sections>
          </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -182,7 +182,7 @@ RSpec.describe Metanorma::Standoc do
         <sections> </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -632,7 +632,7 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     input.sub!(":novalid:",
                "novalid:\n:committee-types: subcommittee, workgroup")
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.xpath("//xmlns:contributor[xmlns:role/@type = 'author'][./xmlns:organization]")
     xml = "<bibdata>#{xml.to_xml}</bibdata>"
     expect(strip_guid(xml))
@@ -1219,7 +1219,7 @@ RSpec.describe Metanorma::Standoc do
          <sections/>
        </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1407,7 +1407,7 @@ RSpec.describe Metanorma::Standoc do
         <sections/>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1451,7 +1451,7 @@ RSpec.describe Metanorma::Standoc do
       <sections> </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1500,7 +1500,7 @@ RSpec.describe Metanorma::Standoc do
              </presentation-metadata>
       </metanorma-extension>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(Asciidoctor
+    expect(strip_guid(moxml_tree(Asciidoctor
       .convert(input, *OPTIONS))
       .at("//xmlns:metanorma-extension").to_xml))
       .to be_xml_equivalent_to output
@@ -1546,7 +1546,7 @@ RSpec.describe Metanorma::Standoc do
              </presentation-metadata>
       </metanorma-extension>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(Asciidoctor
+    expect(strip_guid(moxml_tree(Asciidoctor
       .convert(input, *OPTIONS))
       .at("//xmlns:metanorma-extension").to_xml))
       .to be_xml_equivalent_to output
@@ -1649,11 +1649,11 @@ RSpec.describe Metanorma::Standoc do
 
       == Clause
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       .remove_namespaces!
     expect(xml.at("//metanorma-extension/presentation-metadata/" \
                   "index-case-sensitive")&.text).to eq "true"
-    xml = Nokogiri::XML(Asciidoctor
+    xml = moxml_tree(Asciidoctor
       .convert(ASCIIDOC_BLANK_HDR + "\n== Clause", *OPTIONS))
       .remove_namespaces!
     expect(xml.at("//metanorma-extension/presentation-metadata/" \
@@ -1671,17 +1671,17 @@ RSpec.describe Metanorma::Standoc do
       :no-isobib:
     INPUT
     path = "//metanorma-extension/presentation-metadata/output-extensions"
-    xml = Nokogiri::XML(Asciidoctor.convert(
+    xml = moxml_tree(Asciidoctor.convert(
                           "#{hdr}:mn-output-extensions: xml, html ,pdf\n\n" \
                           "== Clause", *OPTIONS
                         )).remove_namespaces!
     expect(xml.xpath(path).map(&:text)).to eq ["xml,html,pdf"]
-    xml = Nokogiri::XML(Asciidoctor.convert(
+    xml = moxml_tree(Asciidoctor.convert(
                           "#{hdr}:mn-output-extensions: all\n\n== Clause",
                           *OPTIONS
                         )).remove_namespaces!
     expect(xml.at(path)&.text).to eq "all"
-    xml = Nokogiri::XML(Asciidoctor
+    xml = moxml_tree(Asciidoctor
       .convert(ASCIIDOC_BLANK_HDR + "\n== Clause", *OPTIONS))
       .remove_namespaces!
     expect(xml.at(path)).to be_nil

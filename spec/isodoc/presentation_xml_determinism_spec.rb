@@ -64,7 +64,7 @@ RSpec.describe "Presentation XML id determinism" do
   # contenthash cleanup converges them unchanged, so every uuid-shaped id
   # in the output addresses its element
   it "emits only content-derived uuid-shaped ids" do
-    xml = Nokogiri::XML(compile)
+    xml = moxml_tree(compile)
     ids = uuid_shaped_ids(xml)
     expect(ids).not_to be_empty
     ids.each do |x|
@@ -78,7 +78,7 @@ RSpec.describe "Presentation XML id determinism" do
   end
 
   it "mints distinct ids for identically named index and TOC elements" do
-    xml = Nokogiri::XML(compile)
+    xml = moxml_tree(compile)
     ids = uuid_shaped_ids(xml).map { |x| x["id"] }
 
     expect(ids.uniq.length).to eq(ids.length)
@@ -89,7 +89,7 @@ RSpec.describe "Presentation XML id determinism" do
   # #sectionfile_fn_filter): the ref-to-body pairing is the contract that
   # footnotes survive a split, under any id derivation
   it "pairs every fn target with a fmt-fn-body id" do
-    xml = Nokogiri::XML(compile)
+    xml = moxml_tree(compile)
     body_ids = xml.xpath("//*[local-name() = 'fmt-fn-body']")
       .map { |x| x["id"] }
     targets = xml.xpath("//*[local-name() = 'fn' and @target]")
@@ -100,7 +100,7 @@ RSpec.describe "Presentation XML id determinism" do
   end
 
   it "derives bibitem date-note fn ids from the note content" do
-    xml = Nokogiri::XML(compile)
+    xml = moxml_tree(compile)
     fn = xml.at_xpath("//*[local-name() = 'fn']")
 
     expect(fn).not_to be_nil

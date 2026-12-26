@@ -594,7 +594,7 @@ RSpec.describe IsoDoc do
          </annotation-container>
       </iso-standard>
     INPUT
-    pres_output = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "false"), true))
     pres_output.xpath("//xmlns:localized-strings | " \
@@ -602,7 +602,7 @@ RSpec.describe IsoDoc do
       .each(&:remove)
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml_annotated
-    pres_output = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "true"), true))
     pres_output.xpath("//xmlns:localized-strings | " \
@@ -610,7 +610,7 @@ RSpec.describe IsoDoc do
       .each(&:remove)
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml_unannotated
-    pres_output = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "true")
       .sub("</bibdata>", "</bibdata>#{directive}")
@@ -620,7 +620,7 @@ RSpec.describe IsoDoc do
       .each(&:remove)
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml_annotated
-    pres_output = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "false")
       .sub("</bibdata>", "</bibdata>#{directive}")

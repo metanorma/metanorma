@@ -20,7 +20,7 @@ RSpec.describe IsoDoc do
     end
 
     it "preserves the marker in presentation XML" do
-      span = Nokogiri::XML(presentation)
+      span = moxml_tree(presentation)
         .at("//xmlns:p[@id='modified-text']/xmlns:span")
       expect(span.to_xml).to be_xml_equivalent_to(
         '<span class="modified modified-technical">Changed <em>text</em></span>',
@@ -51,7 +51,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -76,7 +76,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -439,7 +439,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:ul[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -641,7 +641,7 @@ RSpec.describe IsoDoc do
       .new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end

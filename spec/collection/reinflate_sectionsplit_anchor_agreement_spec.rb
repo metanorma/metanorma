@@ -4,7 +4,6 @@ require_relative "../spec_helper"
 require "fileutils"
 require "tmpdir"
 require "yaml"
-require "nokogiri"
 
 INPATH = "spec/fixtures/collection"
 
@@ -88,7 +87,7 @@ RSpec.describe "reinflate sectionsplit anchor agreement" do
   end
 
   def fragment_ids(page)
-    Nokogiri::HTML(File.read(page)).xpath("//*[@id]").map { |n| n["id"] }
+    moxml_html(File.read(page)).xpath("//*[@id]").map { |n| n["id"] }
   end
 
   # Every same-tree fragment link between rendered pages must resolve to
@@ -133,7 +132,7 @@ RSpec.describe "reinflate sectionsplit anchor agreement" do
     # self-consistent and reader-invisible; this pins anchor hrefs only.
     # This was green upstream of metanorma#656 only because the figures
     # were absent.
-    anchors = Nokogiri::HTML(rice_html).xpath("//a[@href]").map { |a| a["href"] }
+    anchors = moxml_html(rice_html).xpath("//a[@href]").map { |a| a["href"] }
     expect(anchors.grep(/rice-stage/)).to be_empty
   ensure
     FileUtils.rm_rf(@site)

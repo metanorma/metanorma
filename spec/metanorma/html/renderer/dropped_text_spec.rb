@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 require "metanorma/html/standard_renderer"
@@ -20,7 +19,7 @@ RSpec.describe "HTML renderer text that used to be dropped" do
   end
 
   def page(xml)
-    Nokogiri::HTML(Metanorma::Html::Generator.generate(
+    moxml_html(Metanorma::Html::Generator.generate(
                      Metanorma::Iso::Document::Root.from_xml(xml),
                    ))
   end

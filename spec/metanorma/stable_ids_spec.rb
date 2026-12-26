@@ -36,7 +36,7 @@ RSpec.describe "deterministic anchor-less ids" do
   end
 
   def heading_ids
-    Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       .xpath("//*[@id]").map { |n| n["id"] }.select { |i| i =~ /\A_/ }
   end
 

@@ -9,9 +9,12 @@ module MoxmlTrees
   module_function
 
   # Parse an XML string into a Moxml tree. +strict+ refuses malformed XML
-  # (the default recovers, as the specs' fixtures expect).
-  def parse_tree(xml, strict: false)
-    Moxml.new(:leptris).parse(xml.to_s, strict: strict)
+  # (the default recovers, as the specs' fixtures expect); +noblanks+
+  # drops whitespace-only text nodes.
+  def parse_tree(xml, strict: false, noblanks: false)
+    options = { strict: strict }
+    options[:noblanks] = true if noblanks
+    Moxml.new(:leptris).parse(xml.to_s, **options)
   end
 
   # Parse an HTML string into a Moxml tree.
@@ -21,8 +24,8 @@ module MoxmlTrees
 end
 
 # Top-level shortcuts available in examples and spec helpers.
-def moxml_tree(xml, strict: false)
-  MoxmlTrees.parse_tree(xml, strict: strict)
+def moxml_tree(xml, strict: false, noblanks: false)
+  MoxmlTrees.parse_tree(xml, strict: strict, noblanks: noblanks)
 end
 
 def moxml_html(html)

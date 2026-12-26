@@ -4,7 +4,6 @@ require_relative "../spec_helper"
 require "fileutils"
 require "tmpdir"
 require "yaml"
-require "nokogiri"
 
 # iso-10303#875: a flavor's reference-anchor resolver binds svgmap
 # hotspots at EVERY stage - including the preserve-mode isolated render.
@@ -162,7 +161,7 @@ RSpec.describe "svgmap hotspot rekey across isolate and reinflate" do
     # produces.
     anchor = html[/id="(target_declaration_express_fastener[^"]*)"/, 1]
     expect(anchor).to be_a(String)
-    svg_hrefs = Nokogiri::HTML(html)
+    svg_hrefs = moxml_html(html)
       .xpath("//*[local-name()='svg']//*[local-name()='a'][@href]")
       .map { |a| a["href"] }
     expect(svg_hrefs).to eq(["##{anchor}"])
