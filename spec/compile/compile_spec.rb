@@ -116,25 +116,84 @@ RSpec.describe Metanorma::Compile do
     )
   end
 
-  it "generates error file" do
-      FileUtils.rm_f "xref_error.err.html"
-      File.write("xref_error.adoc", <<~CONTENT)
-        = X
-        A
+  describe "diagnostics report" do
+    let(:dir) { Dir.mktmpdir("compile-diagnostics") }
+    let(:report_path) { File.join(dir, "xref_error.diagnostics.json") }
+    let(:input) do
+      File.join(dir, "xref_error.adoc").tap do |path|
+        File.write(path, <<~CONTENT)
+          = X
+          A
+          :docnumber: 1
+          :no-isobib:
 
-        == Clause
+          == Clause
 
-        <<a,b>>
-      CONTENT
-
-      expect do
-        mock_pdf
-        Metanorma::Compile
-          .new
-          .compile("xref_error.adoc", type: "iso", install_fonts: false)
-      end.to(change { File.exist?("xref_error.err.html") }
-              .from(false).to(true))
+          <<a,b>>
+        CONTENT
+      end
     end
+
+    after { FileUtils.rm_rf(dir) }
+
+    # The broken xref is an error-policy diagnostic: the build gate stops
+    # the compile (SystemExit) after the report is written. The exit is
+    # caught here so the report can be inspected: returns the exit status,
+    # nil when the compile completes.
+    def compile_input(**options)
+      Metanorma::Compile.new.compile(
+        input, type: :generic, extension_keys: [:xml],
+               no_install_fonts: true, **options
+      )
+      nil
+    rescue SystemExit => e
+      e.status
+    end
+
+    context "with a validation error" do
+      let(:report) { JSON.parse(File.read(report_path)) }
+      let!(:exit_status) { compile_input }
+
+      it "fails the build" do
+        expect(exit_status).to be_a(Integer).and be_positive
+      end
+
+      it "writes <doc>.diagnostics.json named after the document" do
+        expect(report["document"]).to eq "xref_error"
+      end
+
+      it "holds the validation error in the report" do
+        expect(report["diagnostics"]).to include(
+          a_hash_including("rule_id" => "STANDOC_38", "policy" => "error",
+                           "stage" => "validation",
+                           "message" => "Crossreference target a is undefined"),
+        )
+      end
+
+      it "writes no err.html" do
+        expect(Dir[File.join(dir, "*.err.html")]).to be_empty
+      end
+    end
+
+    it "writes the report to the output directory", :aggregate_failures do
+      FileUtils.mkdir_p(out = File.join(dir, "out"))
+      compile_input(output_dir: out)
+      expect(File).to exist(File.join(out, "xref_error.diagnostics.json"))
+      expect(File).not_to exist(report_path)
+    end
+
+    it "prints the diagnostics to stderr" do
+      expect { compile_input }
+        .to output(/\[error\] STANDOC_38 .*Crossreference target a is undef/)
+        .to_stderr
+    end
+
+    it "writes no report and does not gate under novalid",
+       :aggregate_failures do
+      expect(compile_input(novalid: true)).to be_nil
+      expect(File).not_to exist(report_path)
+    end
+  end
 
   it "overrides asciidoc options in icc" do
     skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
@@ -577,7 +636,7 @@ RSpec.describe Metanorma::Compile do
                                    type: "iso",
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be true
     expect(File.exist?("spec/assets/test.alt.html")).to be true
   end
@@ -590,7 +649,7 @@ RSpec.describe Metanorma::Compile do
                                    extension_keys: [:all],
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be true
     expect(File.exist?("spec/assets/test.alt.html")).to be true
   end
@@ -603,7 +662,7 @@ RSpec.describe Metanorma::Compile do
                                    extension_keys: %i(xml doc),
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be false
     expect(File.exist?("spec/assets/test.alt.html")).to be false
     xml = File.read("spec/assets/test.xml", encoding: "utf-8")
@@ -870,7 +929,7 @@ RSpec.describe Metanorma::Compile do
   end
 
   it "pools a non-Fatal exception raised by a pooled output stage (#601)" do
-    require "metanorma-standoc"
+    require "metanorma/standoc"
     # A real processor whose PDF output stage fails the way #601
     # reports it: Mn2pdf's spawn dies with Errno::ENOENT inside the
     # worker-pool thread. No stubbing: the raise crosses the pool for
@@ -933,14 +992,6 @@ RSpec.describe Metanorma::Compile do
       LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
     require "metanorma-iso"
-    allow_any_instance_of(IsoDoc::Iso::HtmlConvert).to receive(:convert)
-      .and_raise("Something")
-    c = Metanorma::Compile.new
-    c.compile("spec/assets/test2.adoc", type: "iso", extension_keys: [:html],
-                                        strict: true)
-    expect(c.errors).not_to include("RuntimeError: Anything")
-    expect(c.errors).to include("RuntimeError: Something")
-
     allow_any_instance_of(IsoDoc::Iso::PresentationXMLConvert)
       .to receive(:convert)
       .and_raise("Anything")
@@ -948,8 +999,6 @@ RSpec.describe Metanorma::Compile do
     c.compile("spec/assets/test2.adoc", type: "iso", extension_keys: [:html],
                                         strict: true)
     expect(c.errors).to include("RuntimeError: Anything")
-    # never runs HTML
-    expect(c.errors).not_to include("RuntimeError: Something")
   end
 
   it "use threads number from METANORMA_PARALLEL" do
@@ -963,7 +1012,7 @@ RSpec.describe Metanorma::Compile do
                                    type: "iso",
                                    agree_to_terms: true)
     expect(File.exist?("spec/assets/test.xml")).to be true
-    expect(File.exist?("spec/assets/test.doc")).to be true
+    expect(File.exist?("spec/assets/test.docx")).to be true
     expect(File.exist?("spec/assets/test.html")).to be true
     expect(File.exist?("spec/assets/test.alt.html")).to be true
     # this isn't really testing threads
@@ -1247,8 +1296,6 @@ RSpec.describe Metanorma::Compile do
 
       # Mock file operations
       allow(File).to receive(:read).and_return("= Test Document\n\nContent")
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:save_to)
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:write)
 
       compile.compile("test.adoc", type: "iso", agree_to_terms: true,
                                    novalid: true)
@@ -1289,8 +1336,6 @@ RSpec.describe Metanorma::Compile do
 
       # Mock file operations
       allow(File).to receive(:read).and_return("= Test Document\n\nContent")
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:save_to)
-      allow_any_instance_of(Metanorma::Utils::Log).to receive(:write)
 
       # Compile with specific extension override
       compile.compile("test.adoc",

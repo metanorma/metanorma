@@ -28,10 +28,19 @@ module Metanorma
       # Resolves optional model classes lazily: the standoc and flavor
       # document models are present whenever a flavor document is being
       # labeled.
+      # Class lookup by name, remembered once found (the Context memo); a
+      # miss is not cached (the flavour's classes may load later).
       def self.model_class(name)
-        return nil unless Object.const_defined?(name, false)
+        context = Metanorma::Context.current
+        classes = context.fetch(:metanorma_labeller_model_classes) { {} }
+        classes[name] || begin
+          return nil unless Object.const_defined?(name, false)
 
-        Object.const_get(name, false)
+          klass = Object.const_get(name, false)
+          context.synchronize(:metanorma_labeller_model_classes) do
+            classes[name] = klass
+          end
+        end
       end
 
       # kaleidl 0.1.22 replaced the native-backed hash-profile API
@@ -94,6 +103,12 @@ module Metanorma
       # (isodoc/xref/xref_gen_seq.rb FIGURE_NO_CLASS).
       SOURCECODE_NAME =
         "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock"
+
+      # A semx wrapper carries a rendered copy of a referenced element:
+      # its block children (for example a figure inside a term
+      # definition) restate content already present in the document, so
+      # numbering must not descend into it.
+      SEMX_NAME = "Metanorma::Document::Components::Inline::SemxElement"
 
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
@@ -182,9 +197,9 @@ module Metanorma
         @preface_element = {}.compare_by_identity
         @unnamed = 0
         content = project(root, depth: 0, annex: false)
+        # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
-        # Clause 0 itself prints its title alone.
-        @labels_by_id.delete(@zero_id)
+          .except(@zero_id)
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -853,8 +868,27 @@ module Metanorma
       # document order.
       def section_children(element)
         ordered_members(element).flat_map do |child|
-          relevant?(child) ? [child] : section_children(child)
+          next [] if semx_element?(child)
+
+          if relevant?(child) && !provision_layout?(element, child)
+            [child]
+          else
+            section_children(child)
+          end
         end
+      end
+
+      # The table a requirement is laid out in (a Modspec box). isodoc makes
+      # it after numbering, so it takes no number from the document's own
+      # tables.
+      def provision_layout?(parent, child)
+        parent.is_a?(Metanorma::Document::Components::Blocks::FmtProvision) &&
+          child.is_a?(Metanorma::Document::Components::Tables::TableBlock)
+      end
+
+      def semx_element?(element)
+        klass = self.class.model_class(SEMX_NAME)
+        klass && element.is_a?(klass)
       end
 
       # A node's model children in document order. Paragraphs, list

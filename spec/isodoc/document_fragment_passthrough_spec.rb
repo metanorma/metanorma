@@ -6,29 +6,26 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   # parse for verbatim character data.
   def parsed_docid_l10n(text)
     text.sub!(%r{\p{Zs}\(all\p{Zs}parts\)}, "")
-    x = Nokogiri::XML::DocumentFragment.parse(text)
+    x = Moxml.parse("<doc>#{text}</doc>").root
     (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
       n.replace(n.text.gsub(/ /, "&#xa0;"))
     end
-    x.to_xml(encoding: "UTF-8", indent: 0,
-             save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+    x.children.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
   end
 
   def parsed_stripsemx(elem)
-    xml = Nokogiri::XML::DocumentFragment.parse(elem)
-    xml.traverse do |x|
-      x.name == "semx" ||
-        (x.name == "span" && /^fmt-/.match?(x["class"])) and
-        x.replace(x.children)
+    xml = Moxml::DocumentFragment.parse(elem)
+    while (t = xml.at("//*[self::semx or (self::span and " \
+                      "starts-with(@class, 'fmt-'))]"))
+      t.replace(t.children)
     end
-    xml.to_xml(indent: 0, encoding: "UTF-8",
-               save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+    xml.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
   end
 
   def parsed_empty_xml?(str)
     return true if str.blank?
 
-    Nokogiri::XML::DocumentFragment.parse(str).to_str.strip.empty?
+    Moxml::DocumentFragment.parse(str).to_str.strip.empty?
   end
 
   let(:convert) do

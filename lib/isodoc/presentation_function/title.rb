@@ -7,7 +7,9 @@ module IsoDoc
       template = middle_title_get_template(docxml) or return
       title = populate_template(template, nil) or return
       title.strip.empty? and return
-      Nokogiri::XML(title).root.text.strip.empty? and return
+      # a title can be several paragraphs, with no single root
+      Moxml.parse("<title>#{title}</title>", strict: false)
+        .root.text.match?(/[^[:space:]]/) or return
       sections.add_first_child title
     end
 

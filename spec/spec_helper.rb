@@ -10,6 +10,8 @@
 #   }
 # end
 
+require "nokogiri"
+
 # Relaton::Db asks api.relaton.org before the flavor's own `get` (on by
 # default since relaton 3.1.5x), which bypasses the mocked
 # `Bibliography.get` and ties the specs to the network. Set before relaton
@@ -29,12 +31,12 @@ require "asciidoctor"
 require "rspec/matchers"
 require "canon/rspec_matchers"
 require "isodoc/spec_helpers/canon_html_input_guard"
-require_relative "../lib/metanorma-standoc"
+require_relative "../lib/metanorma/standoc"
 # the compile and collection layer's entry file (spec/collection,
 # spec/compile): its constants are referenced while the specs load
 require "metanorma"
 # this gem's own generic flavour, which registers :generic
-require "metanorma-generic"
+require "metanorma/generic"
 require "canon"
 require_relative "support/uuid_mock"
 
@@ -364,24 +366,48 @@ def escape_zs_chars(str)
   end
 end
 
+# The diagnostics of a <basename>.diagnostics.json report as plain text,
+# one diagnostic per block: "<rule_id> <message>", then its context. A
+# diagnostic with a message_ref (the schema channel's rng:* findings,
+# under STANDOC_7) reads "<rule_id> (<message_ref>) <message>". The
+# message is the log message as raised (backticks, quotes and angle
+# brackets unescaped). "" when the report does not exist.
+def diagnostics_text(file = "test.diagnostics.json")
+  File.exist?(file) or return ""
+  JSON.parse(File.read(file, encoding: "utf-8"))["diagnostics"].map do |d|
+    ref = d["message_ref"].to_s.empty? ? "" : "(#{d['message_ref']}) "
+    ["#{d['rule_id']} #{ref}#{d['message']}", d["context"]].compact.join("\n")
+  end.join("\n")
+end
+
 # Helper module for in-memory error capture in validation tests
 module ValidationTestHelpers
+  # VALIDATING_BLANK_HDR with the given severity-1 codes reclassified to
+  # warning (:validation-warning:), for examples that check only the
+  # message text, not the build gate (which stops on error-policy
+  # diagnostics).
+  def validating_hdr_warning(*codes)
+    VALIDATING_BLANK_HDR.sub(
+      ":no-isobib:\n",
+      ":no-isobib:\n:validation-warning: #{codes.join(', ')}\n",
+    )
+  end
+
   # Convert document and return errors without excessive file I/O
   def convert_and_capture_errors(input, options = OPTIONS)
-    error_file = "test.err.html"
+    error_file = "test.diagnostics.json"
     FileUtils.rm_rf(error_file)
 
     # Perform conversion
     Asciidoctor.convert(input, *options)
 
-    # Read and return errors if file exists
-    File.exist?(error_file) ? File.read(error_file) : ""
+    diagnostics_text(error_file)
   end
 
   # Convert document expecting SystemExit/abort and capture state
   # Returns hash with :errors and :xml_exists keys
   def convert_and_expect_abort(input, options = OPTIONS)
-    error_file = "test.err.html"
+    error_file = "test.diagnostics.json"
     xml_file = "test.xml"
     FileUtils.rm_rf([error_file, xml_file])
 
@@ -394,7 +420,7 @@ module ValidationTestHelpers
     end
 
     {
-      errors: File.exist?(error_file) ? File.read(error_file) : "",
+      errors: diagnostics_text(error_file),
       xml_exists: File.exist?(xml_file),
     }
   end

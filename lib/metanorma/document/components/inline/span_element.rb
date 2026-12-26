@@ -13,9 +13,6 @@ module Metanorma
           attribute :class_attr, :string
           attribute :style, :string
           attribute :anchor, :string
-          attribute :callout,
-                    Metanorma::Document::Components::ReferenceElements::Callout,
-                    collection: true
 
           xml do
             element "span"
@@ -24,7 +21,6 @@ module Metanorma
             map_attribute "style", to: :style
             map_attribute "anchor", to: :anchor
             map_content to: :text
-            map_element "callout", to: :callout
             Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)
           end
         end

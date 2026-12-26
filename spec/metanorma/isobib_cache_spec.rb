@@ -6,6 +6,8 @@ require "tmpdir"
 require "relaton/ietf"
 require "relaton/iec"
 
+TODAY = Date.today.freeze
+
 IETF_123_SHORT = <<~XML.freeze
   <bibitem type="standard" id="IETF123">
     <title language="en" script="Latn">Rubber latex -- Sampling</title>
@@ -24,20 +26,9 @@ ISO_123_SHORT = <<~XML.freeze
   </bibitem>
 XML
 
-IEC_60050_103 = <<~XML.freeze
-  <bibitem type="standard" id="IEC60050-103">
-    <fetched>#{Date.today}</fetched>
-    <title language="en" script="Latn">International Electrotechnical Vocabulary (IEV) - Part 103: Mathematics - Functions</title>
-    <docidentifier type="IEC" primary="true">IEC 60050-103:2009</docidentifier>
-    <date type="published"><on>2009-12-14</on></date>
-    <contributor>    <role type="publisher"/>    <organization>      <name>International Electrotechnical Commission</name>      <abbreviation>IEC</abbreviation>      <uri>www.iec.ch</uri>    </organization>  </contributor>
-    <status><stage>PUBLISHED</stage></status>
-  </bibitem>
-XML
-
 ISO_124_SHORT = <<~XML.freeze
   <bibitem type="standard" id="ISO124">
-    <fetched>#{Date.today}</fetched>
+    <fetched>#{TODAY}</fetched>
     <title language="en" script="Latn">Latex, rubber -- Determination of total solids content</title>
     <docidentifier type="ISO">ISO 124</docidentifier>
     <contributor>    <role type="publisher"/>    <organization>      <name>International Organization for Standardization</name>      <abbreviation>ISO</abbreviation>      <uri>www.iso.org</uri>    </organization>  </contributor>
@@ -47,7 +38,7 @@ XML
 
 ISO_124_SHORT_ALT = <<~XML.freeze
   <bibitem type="standard" id="ISO124">
-    <fetched>#{Date.today}</fetched>
+    <fetched>#{TODAY}</fetched>
     <title language="en" script="Latn">Latex, rubber -- Replacement</title>
     <docidentifier type="ISO">ISO 124</docidentifier>
     <contributor>    <role type="publisher"/>    <organization>      <name>International Organization for Standardization</name>      <abbreviation>ISO</abbreviation>      <uri>www.iso.org</uri>    </organization>  </contributor>
@@ -57,7 +48,7 @@ XML
 
 ISO_124_DATED = <<~XML.freeze
   <bibdata type="standard">
-         <fetched>#{Date.today}</fetched>
+         <fetched>#{TODAY}</fetched>
            <title language="en" script="Latn" type="title-intro">Latex, rubber</title>
            <title language="en" script="Latn" type="title-main">Determination of total solids content</title>
            <title language="en" script="Latn" type="main">Latex, rubber - Determination of total solids content</title>
@@ -141,7 +132,7 @@ XML
 
 ISO_123_UNDATED = <<~XML.freeze
   <bibdata type="standard">
-        <fetched>#{Date.today}</fetched>
+        <fetched>#{TODAY}</fetched>
         <title type="title-intro" language="en" script="Latn">Rubber latex</title>
         <title type="title-main" language="en" script="Latn">Sampling</title>
         <title type="main" language="en" script="Latn">Rubber latex – Sampling</title>
@@ -180,7 +171,7 @@ ISO_123_UNDATED = <<~XML.freeze
         </relation>
         <relation type="instance">
           <bibitem type="standard">
-            <fetched>#{Date.today}</fetched>
+            <fetched>#{TODAY}</fetched>
             <title type="title-main" format="text/plain" language="en" script="Latn">Rubber latex – Sampling</title>
             <title type="main" format="text/plain" language="en" script="Latn">Rubber latex – Sampling</title>
             <uri type="src">https://www.iso.org/standard/23281.html</uri>
@@ -239,7 +230,7 @@ XML
 
 ISO_123_DATED = <<~XML.freeze
     <bibdata type="standard">
-           <fetched>#{Date.today}</fetched>
+           <fetched>#{TODAY}</fetched>
         <title language="en" script="Latn" type="title-intro">Rubber latex</title>
          <title language="en" script="Latn" type="title-main">Sampling</title>
          <title language="en" script="Latn" type="main">Rubber latex - Sampling</title>
@@ -394,26 +385,10 @@ RSpec.describe Metanorma::Standoc do
       * [[[iso123,ISO 123:2001]]] _Standard_
     INPUT
     expect(File.exist?("#{Dir.home}/.relaton/cache")).to be true
-    # We have disabled iev fetching, so will not test this
-    # expect(File.exist?("#{Dir.home}/.iev/cache")).to be false
-
-    mock_iecbib_get_60050_103
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
-      [bibliography]
-      == Normative References
-      * [[[iev,IEV]]], _iev_
-
-      == Terms and definitions
-      === Automation
-
-      [.source]
-      <<iev,clause="103-01-02">>
-    INPUT
-    # expect(File.exist?("#{Dir.home}/.iev/cache")).to be true
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     entry = db.load_entry("ISO(ISO 123:2001)")
-    expect(entry).to include("<fetched>#{Date.today}</fetched>")
+    expect(entry).to include("<fetched>#{TODAY}</fetched>")
     expect(strip_guid(entry))
       .to be_xml_equivalent_to(strip_guid(ISO_123_DATED))
   end
@@ -572,11 +547,11 @@ RSpec.describe Metanorma::Standoc do
   it "fetches uncached references" do
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_DATED
-    bibitem.instance_variable_set :@fetched, (Date.today - 2)
+    bibitem.instance_variable_set :@fetched, (TODAY - 2)
 
     db.save_entry("ISO(ISO 123:2001)", bibitem.to_xml)
     # {
-    # "fetched" => (Date.today - 2).to_s,
+    # "fetched" => (TODAY - 2).to_s,
     # "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_DATED)
     # }
     # )
@@ -592,12 +567,12 @@ RSpec.describe Metanorma::Standoc do
     INPUT
 
     entry = db.load_entry("ISO(ISO 123:2001)")
-    # expect(db.fetched("ISO(ISO 123:2001)")).to eq(Date.today.to_s)
-    expect(entry).to include("<fetched>#{Date.today - 2}</fetched>")
+    # expect(db.fetched("ISO(ISO 123:2001)")).to eq(TODAY.to_s)
+    expect(entry).to include("<fetched>#{TODAY - 2}</fetched>")
     # expect(entry).to be_xml_equivalent_to(ISO_123_DATED)
     entry = db.load_entry("ISO(ISO 124:2014)")
-    # expect(db.fetched("ISO(ISO 124:2014)")).to eq(Date.today.to_s)
-    expect(entry).to include("<fetched>#{Date.today}</fetched>")
+    # expect(db.fetched("ISO(ISO 124:2014)")).to eq(TODAY.to_s)
+    expect(entry).to include("<fetched>#{TODAY}</fetched>")
     expect(strip_guid(entry))
       .to be_xml_equivalent_to(strip_guid(ISO_124_DATED))
   end
@@ -605,10 +580,10 @@ RSpec.describe Metanorma::Standoc do
   it "expires stale undated references" do
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_SHORT
-    bibitem.instance_variable_set :@fetched, (Date.today - 90)
+    bibitem.instance_variable_set :@fetched, (TODAY - 90)
     db.save_entry("ISO 123", bibitem.to_xml)
     # {
-    # "fetched" => (Date.today - 90),
+    # "fetched" => (TODAY - 90),
     # "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_SHORT)
     # }
     # )
@@ -623,19 +598,19 @@ RSpec.describe Metanorma::Standoc do
     INPUT
 
     entry = db.load_entry("ISO(ISO 123)")
-    # expect(db.fetched("ISO(ISO 123)")).to eq(Date.today.to_s)
-    expect(entry).to include("<fetched>#{Date.today}</fetched>")
+    # expect(db.fetched("ISO(ISO 123)")).to eq(TODAY.to_s)
+    expect(entry).to include("<fetched>#{TODAY}</fetched>")
     # expect(entry).to be_xml_equivalent_to(ISO_123_UNDATED)  # NN TEMP
   end
 
   it "does not expire stale dated references" do
     bibitem = Relaton::Bib::Bibitem.from_xml ISO_123_DATED
-    bibitem.instance_variable_set :@fetched, (Date.today - 90)
+    bibitem.instance_variable_set :@fetched, (TODAY - 90)
 
     db = Relaton::Db.new "#{Dir.home}/.relaton/cache", nil
     db.save_entry("ISO(ISO 123:2001)", bibitem.to_xml)
     #   {
-    #     "fetched" => (Date.today - 90),
+    #     "fetched" => (TODAY - 90),
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_DATED)
     #   }
     # )
@@ -649,8 +624,8 @@ RSpec.describe Metanorma::Standoc do
     INPUT
 
     entry = db.load_entry("ISO(ISO 123:2001)")
-    # expect(db.fetched("ISO(ISO 123:2001)")).to eq((Date.today - 90).to_s)
-    expect(entry).to include("<fetched>#{Date.today - 90}</fetched>")
+    # expect(db.fetched("ISO(ISO 123:2001)")).to eq((TODAY - 90).to_s)
+    expect(entry).to include("<fetched>#{TODAY - 90}</fetched>")
     # expect(entry).to be_xml_equivalent_to(ISO_123_DATED)
     # It can't be true since fetched date is changed
   end
@@ -662,14 +637,14 @@ RSpec.describe Metanorma::Standoc do
     db.save_entry("ISO(ISO 123:2001)",
                   Relaton::Bib::Bibitem.from_xml(ISO_123_DATED).to_xml)
     #   {
-    #     "fetched" => Date.today,
+    #     "fetched" => TODAY,
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_123_DATED)
     #   }
     # )
     db.save_entry("ISO(ISO 124)",
                   Relaton::Bib::Bibitem.from_xml(ISO_124_SHORT).to_xml)
     #   {
-    #     "fetched" => Date.today,
+    #     "fetched" => TODAY,
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_124_SHORT)
     #   }
     # )
@@ -679,7 +654,7 @@ RSpec.describe Metanorma::Standoc do
                        Relaton::Bib::Bibitem
       .from_xml(ISO_124_SHORT_ALT).to_xml)
     #   {
-    #     "fetched" => Date.today,
+    #     "fetched" => TODAY,
     #     "bib" => Relaton::Bib::Bibitem.from_xml(ISO_124_SHORT_ALT)
     #   }
     # )
@@ -930,15 +905,6 @@ RSpec.describe Metanorma::Standoc do
     expect(Relaton::Iso::Bibliography).to receive(:get)
       .with(pubid_or_string("ISO 124"), "2014", anything)
       .and_return(Relaton::Bib::Bibitem.from_xml(ISO_124_DATED))
-  end
-
-  # RelatonIev expands the IEV reference into IEC 60050-<part> and fetches
-  # that part; the generic IEV item is built locally, so let it through.
-  def mock_iecbib_get_60050_103
-    allow(Relaton::Iec::Bibliography).to receive(:get).and_call_original
-    expect(Relaton::Iec::Bibliography).to receive(:get)
-      .with(pubid_or_string("IEC 60050-103"), nil, anything)
-      .and_return(Relaton::Bib::Bibitem.from_xml(IEC_60050_103))
   end
 
   def mock_ietfbib_get_123

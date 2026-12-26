@@ -69,8 +69,10 @@ RSpec.describe Metanorma::Standoc do
 
   it "reads the register named by the document attribute" do
     with_register(register) do |path|
+      # checks that STANDOC_70 is logged, not the build gate: the code is
+      # reclassified to warning
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR.sub(":nodoc:\n", ":nodoc:\n:update-records: #{path}\n")}
+        #{validating_hdr_warning('STANDOC_70').sub(":nodoc:\n", ":nodoc:\n:update-records: #{path}\n")}
         [#B-400,update-unit=B-400]
         == Section 400
 
@@ -81,14 +83,14 @@ RSpec.describe Metanorma::Standoc do
 
         Text
       INPUT
-      FileUtils.rm_f("test.err.html")
+      FileUtils.rm_f("test.diagnostics.json")
       xml = Asciidoctor.convert(input, *OPTIONS)
       expect(clause(xml, "B-400").xpath(".//xmlns:amendment-record").size)
         .to eq 2
       b500 = clause(xml, "B-500").at("./xmlns:update-unit")
       expect(b500["unit"]).to eq "B-500"
       expect(b500.elements).to be_empty
-      expect(File.read("test.err.html")).to include("STANDOC_70")
+      expect(diagnostics_text).to include("STANDOC_70")
     end
   end
 

@@ -1460,6 +1460,24 @@ RSpec.describe Metanorma::Standoc do
     expect(tag&.text).to eq "ISO 123"
   end
 
+  it "uses the label of a (label)code reference as biblio-tag when " \
+     "biblio-tag-display is set" do
+    mock_isobib_get_123_no_docid_lbl(1)
+    hdr = ISOBIB_BLANK_HDR.sub(":no-isobib-cache:\n",
+                               ":no-isobib-cache:\n:biblio-tag-display: true\n")
+    input = <<~"INPUT"
+      #{hdr}
+      [bibliography]
+      == Normative References
+
+      * [[[iso124,(1)ISO 123]]] _Standard_
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    bid = "//*[local-name()='bibitem'][@anchor='iso124']"
+    tag = xml.at("#{bid}/*[local-name()='docidentifier'][@scope='biblio-tag']")
+    expect(tag&.text).to eq "[1]"
+  end
+
   it "leaves the resolved biblio-tag alone without biblio-tag-display" do
     mock_isobib_get_123_no_docid(1)
     input = <<~"INPUT"
@@ -1474,6 +1492,31 @@ RSpec.describe Metanorma::Standoc do
       "//*[local-name()='bibitem'][@anchor='iso123']" \
       "/*[local-name()='docidentifier'][@scope='biblio-tag']",
     )).to be_nil
+  end
+
+  it "uses author display text as biblio-tag for manual entries too" do
+    hdr = VALIDATING_BLANK_HDR.sub(":no-isobib:\n",
+                                   ":no-isobib:\n:biblio-tag-display: true\n")
+    input = <<~"INPUT"
+      #{hdr}
+      [bibliography]
+      == Bibliography
+
+      * [[[aho,ISBN 0201000237]]]
+
+      * [[[green,doi:10.1002/9780470688106]]]
+
+      * [[[bare,Some Bare Label]]]
+      span:title[Span title]
+      span:type[standard]
+    INPUT
+    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    tags = xml.xpath(
+      "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \
+      "[@scope='biblio-tag'][@type='biblio-tag-display']",
+    ).map(&:text)
+    expect(tags).to eq ["ISBN 0201000237", "doi:10.1002/9780470688106",
+                        "Some Bare Label"]
   end
 
   private

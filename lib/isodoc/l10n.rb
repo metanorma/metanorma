@@ -1,4 +1,5 @@
-require_relative "../metanorma-utils"
+require "moxml"
+require_relative "../metanorma/utils"
 require_relative "l10n_cjk"
 
 module IsoDoc
@@ -40,7 +41,7 @@ module IsoDoc
     end
 
     def l10n_prep(text, options)
-      xml = Nokogiri::XML::DocumentFragment.parse(text)
+      xml = Moxml::DocumentFragment.parse(text)
       wrap_tt_children_in_esc(xml)
       t = xml.xpath(".//text()").reject { |node| node.text.empty? }
       text_cache = build_text_cache(t, options[:prev], options[:foll])
@@ -61,7 +62,7 @@ module IsoDoc
         next if tt.children.empty?
         next if tt.children.all? { |c| c.element? && c.name == "esc" }
 
-        tt.inner_html = "<esc>#{tt.inner_html}</esc>"
+        tt.inner_xml = "<esc>#{tt.inner_xml}</esc>"
       end
     end
 
@@ -183,8 +184,9 @@ module IsoDoc
     end
 
     def to_xml(node)
-      node&.to_xml(encoding: "UTF-8", indent: 0,
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+      return unless node
+
+      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
     end
   end
 end

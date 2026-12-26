@@ -49,40 +49,42 @@ module Metanorma
       # Load the flavor gem for +stdtype+ if its processor is not yet
       # registered, and return the canonical flavor symbol.
       #
-      # On a fatal LoadError, an error log file is written and
-      # +abort+ is called via {Metanorma::Util#log} (severity +:fatal+).
-      # If the gem loads but does not register a processor under the
-      # expected canonical name, the same fatal-abort path runs.
+      # On a fatal LoadError, a :parse Diagnostic is emitted to +log+
+      # (when given) and +abort+ is called via {Metanorma::Util#log}
+      # (severity +:fatal+); no error file is written. If the gem loads
+      # but does not register a processor under the expected canonical
+      # name, the same fatal-abort path runs.
       #
       # @param stdtype [Symbol, String] standard type or taste name.
+      # @param log [Metanorma::Utils::Log, nil] log a load failure goes to.
       # @return [Symbol] canonical flavor symbol.
-      def load_flavor(stdtype)
+      def load_flavor(stdtype, log: nil)
         canonical = taste2flavor(stdtype)
+        registered?(canonical) and return canonical
         gem_name = stdtype2flavor_gem(canonical)
-        registry = Metanorma::Registry.instance
-        return canonical if registry.supported_backends.include?(canonical)
-
-        return flavor_unknown(gem_name, stdtype) unless gem_installed?(gem_name)
-
-        require_flavor_gem(gem_name, stdtype)
-
-        # A flavor gem that owns a taste configuration (e.g.
-        # metanorma-pdfa) registers the taste at load; the taste then
-        # resolves to its base flavor, whose gem supplies the processor.
-        resolved = taste2flavor(stdtype)
-        if resolved != canonical
-          canonical = resolved
-          base_gem = stdtype2flavor_gem(canonical)
-          unless registry.supported_backends.include?(canonical)
-            return flavor_unknown(base_gem, stdtype) unless gem_installed?(base_gem)
-
-            require_flavor_gem(base_gem, stdtype) unless base_gem == gem_name
-          end
-        end
-
-        registry.supported_backends.include?(canonical) or
-          flavor_unsupported(gem_name, stdtype)
+        gem_installed?(gem_name) or return flavor_unknown(gem_name, stdtype)
+        require_flavor_gem(gem_name, stdtype, log)
+        canonical = load_taste_base(stdtype, canonical, gem_name, log) or
+          return
+        registered?(canonical) or flavor_unsupported(gem_name, stdtype)
         canonical
+      end
+
+      # A flavor gem that owns a taste configuration (e.g.
+      # metanorma-pdfa) registers the taste at load; the taste then
+      # resolves to its base flavor, whose gem supplies the processor.
+      # Returns the resolved flavor, or nil when its gem is unknown.
+      def load_taste_base(stdtype, canonical, gem_name, log)
+        resolved = taste2flavor(stdtype)
+        resolved == canonical || registered?(resolved) and return resolved
+        base_gem = stdtype2flavor_gem(resolved)
+        gem_installed?(base_gem) or return flavor_unknown(base_gem, stdtype)
+        base_gem == gem_name or require_flavor_gem(base_gem, stdtype, log)
+        resolved
+      end
+
+      def registered?(flavor)
+        Metanorma::Registry.instance.supported_backends.include?(flavor)
       end
 
       # An unknown standard type resolves to a gem name nothing installed
@@ -101,8 +103,13 @@ module Metanorma
 
       def gem_installed?(gem_name)
         # Folded-in flavors (metanorma-generic, metanorma-standoc) ship inside
-        # the consolidated metanorma gem on $LOAD_PATH without their own gemspec.
-        return true if $LOAD_PATH.any? { |d| File.file?(File.join(d, "#{gem_name}.rb")) }
+        # the consolidated metanorma gem on $LOAD_PATH (lib/metanorma/<name>.rb)
+        # without their own gemspec.
+        folded = gem_name.delete_prefix("metanorma-")
+        return true if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "#{gem_name}.rb")) ||
+            File.file?(File.join(d, "metanorma", "#{folded}.rb"))
+        end
 
         Gem::Specification.find_by_name(gem_name)
       rescue Gem::LoadError
@@ -110,32 +117,70 @@ module Metanorma
       end
 
       # Require the flavor gem and log success / failure. On +LoadError+,
-      # delegates to {.write_flavor_error_log} which produces a fatal
-      # abort. Used internally by {.load_flavor}.
+      # delegates to {.flavor_load_failure} which records a :parse
+      # Diagnostic and produces a fatal abort. Used internally by
+      # {.load_flavor}.
       #
       # @param gem_name [String] gem name (e.g. +"metanorma-iso"+).
       # @param stdtype [Symbol, String] standard type for the user-facing
       #   info log line.
-      def require_flavor_gem(gem_name, stdtype)
+      # @param log [Metanorma::Utils::Log, nil] log the failure goes to.
+      def require_flavor_gem(gem_name, stdtype, log = nil)
         Metanorma::Util.log("[metanorma] Info: Loading `#{gem_name}` gem " \
                             "for standard type `#{stdtype}`.", :info)
-        require gem_name
+        require flavor_require_path(gem_name, stdtype)
         Metanorma::Util.log("[metanorma] Info: gem `#{gem_name}` loaded.",
                             :info)
       rescue LoadError => e
-        write_flavor_error_log(e, gem_name)
+        flavor_load_failure(e, gem_name, log)
       end
 
-      # Write a dated error-log file capturing a failed gem load and
-      # abort with a user-facing fatal message that points the user at
-      # the metanorma issue tracker.
+      FLAVOR_LOAD_RULE = "METANORMA_FLAVOR_LOAD"
+
+      # The require path of a flavor: the flavor gem's own entry file
+      # (+metanorma-iso+), or for a folded-in flavor (metanorma-generic,
+      # metanorma-standoc) that ships inside the consolidated gem, its
+      # root under metanorma/.
+      def flavor_require_path(gem_name, stdtype)
+        return gem_name if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "#{gem_name}.rb"))
+        end
+        return "metanorma/#{stdtype}" if $LOAD_PATH.any? do |d|
+          File.file?(File.join(d, "metanorma", "#{stdtype}.rb"))
+        end
+
+        gem_name
+      end
+
+      # The Diagnostic for a flavor gem that failed to load: stage
+      # :parse (nothing of the document can be read without its
+      # flavor), severity 0 (abort). The backtrace goes in context, in
+      # place of the dated error file the loader used to write.
       #
       # @param err [Exception] the LoadError raised by +require+.
       # @param gem_name [String] gem name that failed to load.
+      # @return [Metanorma::Diagnostic]
+      def flavor_load_diagnostic(err, gem_name)
+        Metanorma::Diagnostic.new(
+          rule_id: FLAVOR_LOAD_RULE, stage: "parse", severity: 0,
+          policy: "error", message_ref: FLAVOR_LOAD_RULE,
+          message: "the `#{gem_name}` gem failed to load: #{err.message}",
+          context: Array(err.backtrace).join("\n")
+        )
+      end
+
+      # Record a failed gem load as a :parse Diagnostic in +log+ (when
+      # one is given) and abort with a user-facing fatal message that
+      # points the user at the metanorma issue tracker. No file is
+      # written here: Compile#compile writes the log, this Diagnostic
+      # included, to <basename>.diagnostics.json as it unwinds.
+      #
+      # @param err [Exception] the LoadError raised by +require+.
+      # @param gem_name [String] gem name that failed to load.
+      # @param log [Metanorma::Utils::Log, nil] log the diagnostic goes to.
       # @return [void] (calls +abort+ via {Metanorma::Util#log}).
-      def write_flavor_error_log(err, gem_name)
-        error_log = "#{Date.today}-error.log"
-        File.write(error_log, err)
+      def flavor_load_failure(err, gem_name, log = nil)
+        log&.emit(flavor_load_diagnostic(err, gem_name))
         msg = <<~MSG
           Error: #{err.message}
           Metanorma has encountered an exception.
@@ -144,7 +189,6 @@ module Metanorma
 
           * https://github.com/metanorma/metanorma/issues/new
 
-          Please attach the #{error_log} file.
           Your valuable feedback is very much appreciated!
 
           - The Metanorma team

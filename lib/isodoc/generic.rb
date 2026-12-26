@@ -1,5 +1,6 @@
 require_relative "generic/metadata"
-require_relative "generic/word_convert"
+# the converters below include Init
+require_relative "generic/init"
 require_relative "generic/pdf_convert"
 require_relative "generic/presentation_xml_convert"
 

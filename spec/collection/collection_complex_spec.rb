@@ -21,8 +21,8 @@ RSpec.describe Metanorma::Collection do
         LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
       mock_pdf
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection1.yml"
@@ -72,9 +72,10 @@ RSpec.describe Metanorma::Collection do
       # expect(conact_file_doc_xml.at("//i:svg//i:style", "i" => "http://www.w3.org/2000/svg").text)
       # .to include "url(#clippath_inject_2)"
 
-      expect(File.exist?("#{INPATH}/collection1.err.html")).to be true
-      expect(File.read("#{INPATH}/collection1.err.html", encoding: "utf-8"))
-        .to include "Missing:​express-schema:​E0"
+      expect(File.exist?("#{INPATH}/collection1.diagnostics.json")).to be true
+      expect(File.exist?("#{INPATH}/collection1.err.html")).to be false
+      expect(diagnostics_text("#{INPATH}/collection1.diagnostics.json"))
+        .to include "Missing:express-schema:E0"
       expect(File.exist?("#{OUTPATH}/collection.rxl")).to be true
       expect(File.read("#{OUTPATH}/collection.rxl", encoding: "utf-8"))
         .to include '<docidentifier type="iso" primary="true">ISO 12345</docidentifier>'
@@ -125,7 +126,7 @@ RSpec.describe Metanorma::Collection do
     end
 
     it "extracts metadata from collection for Liquid" do
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection1.yml"
@@ -236,7 +237,7 @@ RSpec.describe Metanorma::Collection do
       skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
         LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection2.yml"
@@ -262,8 +263,8 @@ RSpec.describe Metanorma::Collection do
 
     it "invokes PDF portfolios" do
       mock_pdf_portfolio
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection1.yml"
@@ -274,9 +275,9 @@ RSpec.describe Metanorma::Collection do
       col.render(
         format: formats,
         output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(pdf_portfolio_used?).to be false
       formats = %i[presentation pdf-portfolio xml]
@@ -284,9 +285,9 @@ RSpec.describe Metanorma::Collection do
       col.render(
         format: formats,
         output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(pdf_portfolio_used?).to be true
     end
@@ -302,9 +303,9 @@ RSpec.describe Metanorma::Collection do
         format: %i[presentation html pdf doc xml],
         output_folder: of,
         coverpage: "collection_cover.html",
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(File.exist?("#{OUTPATH}/collection.xml")).to be true
       expect(File.exist?("#{OUTPATH}/collection.presentation.xml")).to be true
@@ -313,6 +314,7 @@ RSpec.describe Metanorma::Collection do
         .to include "<h1>ISO Collection 1"
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.xml")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.presentation.xml")).to be true
@@ -324,6 +326,7 @@ RSpec.describe Metanorma::Collection do
         .to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-en.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.presentation.xml"))
@@ -336,6 +339,7 @@ RSpec.describe Metanorma::Collection do
         .to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice1-en.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.presentation.xml"))
@@ -346,8 +350,8 @@ RSpec.describe Metanorma::Collection do
     it "YAML collection with nested YAMLs, directory changes, attachments " \
     "with absolute paths, attachments with paths outside working directory, " \
     "implicit identifier for files, svg links outside current file" do
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.rm_f "#{INPATH}/document-1/document-1.xml"
       FileUtils.rm_f "#{INPATH}/document-2/document-2.xml"
       file = "#{INPATH}/collection_new.yml"
@@ -425,8 +429,8 @@ RSpec.describe Metanorma::Collection do
         LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
       mock_pdf
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       FileUtils.cp "#{INPATH}/action_schemaexpg1.svg",
                    "action_schemaexpg1.svg"
       file = "#{INPATH}/collection.rename.yml"
@@ -534,67 +538,59 @@ RSpec.describe Metanorma::Collection do
     end
   end
 
+  # Collection-level Word output was built on the deleted legacy Word
+  # (MHTML) converter (metanorma/metanorma#1545): a :doc collection run
+  # warns, writes no collection.doc, and still builds the other outputs.
   context "Word collection" do
-    it "builds Word collection, no coverpages" do
+    it "skips collection.doc with a warning, no coverpages" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
-      col.render(
-        format: %i[presentation doc pdf],
-        output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
-      )
-      output = File.read("#{OUTPATH}/collection.doc")
-      expected = File.read("#{INPATH}/collection.doc")
-      # the two images made it into the document
-      expect(output).to include "iVBORw0KGgoAAAANSUhEUgAAAaQAAAJnCAYAAADY2CeyAAAAAXNSR0IArs4c6QAAAARnQU1BAACx"
-      expect(output).to include "CCQAQAoEEgAgBQIJAJACgQQASIFAAgCkQCABAFIgkAAAKRBIAIAUCCQAQAoEEgAgBQIJAJACgQQA"
-      expect(output).to include "mIAkDAAAYAKSMAAAgAlIwgAAACYgCQMAAJiAJAwAAGACkjAAAIAJSMIAAAAmIAkDAACYgCQMAABg"
-      expect(output).to include "Content-Type: image/png"
-      output.sub!(%r{</html>.*$}m, "</html>").sub!(%r{^.*<html }m, "<html ")
-        .sub!(%r{<style>.+</style>}m, "<style/>")
-        # the Word head is MS markup, not XML; compare the body
-        output.sub!(%r{<head>.*?</head>}m, "<head/>")
-        expected.sub!(%r{<head>.*?</head>}m, "<head/>")
-      # the Word head is MS markup (undeclared prefixes, unquoted
-      # attributes), not XML; the comparison's content is the body
-      output.sub!(%r{<head>.*?</head>}m, "<head/>")
-      expected.sub!(%r{<head>.*?</head>}m, "<head/>")
-      expect(cleanup_guid(cleanup_id(output)))
-        .to be_xml_equivalent_to cleanup_guid(expected)
+      expect do
+        col.render(
+          format: %i[presentation doc pdf],
+          output_folder: of,
+          compile: {
+            install_fonts: false,
+          },
+        )
+      end.to output(/no combined Word document is written/)
+        .to_stdout
+      expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
       FileUtils.rm_rf of
     end
 
-    it "builds Word collection, coverpage; format overrides in manifest; pdf-file name override" do
+    it "skips collection.doc with a warning, coverpage; format overrides in manifest; pdf-file name override" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection_cover.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
-      col.render(
-        format: %i[presentation doc pdf],
-        output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
-      )
-      output = File.read("#{OUTPATH}/collection.doc")
-      expected = File.read("#{INPATH}/collection1.doc")
-      output.sub!(%r{</html>.*$}m, "</html>").sub!(%r{^.*<html }m, "<html ")
-        .sub!(%r{<style>.+</style>}m, "<style/>")
-        # the Word head is MS markup, not XML; compare the body
-        output.sub!(%r{<head>.*?</head>}m, "<head/>")
-        expected.sub!(%r{<head>.*?</head>}m, "<head/>")
-      expect(cleanup_guid(cleanup_id(output)))
-        .to be_xml_equivalent_to cleanup_guid(expected)
-      expect(File.exist?("#{OUTPATH}/dummy.doc")).to be true
+      expect do
+        col.render(
+          format: %i[presentation doc pdf],
+          output_folder: of,
+          compile: {
+            install_fonts: false,
+          },
+        )
+      end.to output(/no combined Word document is written/)
+        .to_stdout
+      expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
+      expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/riceamd.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.html")).to be false
@@ -604,16 +600,16 @@ RSpec.describe Metanorma::Collection do
 
   context "bilingual document" do
     it "YAML collection" do
-      FileUtils.rm_f "#{OUTPATH}/collection.err.html"
-      FileUtils.rm_f "#{OUTPATH}/collection1.err.html"
+      FileUtils.rm_f "#{OUTPATH}/collection.diagnostics.json"
+      FileUtils.rm_f "#{OUTPATH}/collection1.diagnostics.json"
       file = "#{INPATH}/bilingual.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
       col.render(
         output_folder: of,
-        compile: {
-          install_fonts: false,
-        },
+        # members have broken anchors on purpose; this tests rendering,
+        # not the gate
+        compile: { install_fonts: false, novalid: true },
       )
       expect(File.exist?("#{OUTPATH}/collection.presentation.xml")).to be true
       concat_text = cleanup_guid(read_and_cleanup("#{INPATH}/bilingual.presentation.xml"))

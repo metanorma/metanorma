@@ -1,19 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "metanorma/core/version"
-require "asciidoctor"
-require_relative "metanorma/config/config"
-require_relative "metanorma/util/util"
-require_relative "metanorma/input"
-require_relative "metanorma/processor/processor"
-require_relative "metanorma/registry/registry"
-require_relative "metanorma/asciidoctor_extensions"
-require_relative "metanorma/core/flavor"
-require_relative "metanorma/core/flavor_registry"
-require_relative "metanorma/core/flavors"
-require_relative "metanorma/core/flavor_loader"
-require_relative "metanorma/core/isodoc"
-require_relative "metanorma/core/boilerplate"
-
-module Metanorma
-end
+# The consolidated metanorma gem replaces the former metanorma-core gem.
+# Downstream gems (metanorma-taste among them) still require
+# "metanorma-core"; keep that entry point resolving to the core namespace.
+require_relative "metanorma/core"

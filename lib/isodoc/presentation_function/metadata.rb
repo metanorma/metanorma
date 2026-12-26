@@ -51,7 +51,7 @@ module IsoDoc
 
     def localized_strings_prep(docxml)
       ins = docxml.at(ns("//bibdata")) or return
-      langs = docxml.xpath(ns("//bibdata/title/@language")).map(&:to_s)
+      langs = docxml.xpath(ns("//bibdata/title/@language")).map(&:value)
       langs << @lang
       langs.uniq!
       i18n_cache = @i18n

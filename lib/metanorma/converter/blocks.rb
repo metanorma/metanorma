@@ -91,7 +91,7 @@ module Metanorma
       def key_block(node)
         ret = open1(node)
         ret = ret.map do |b|
-          ret = Nokogiri::XML(b)
+          ret = moxml_context.parse(b)
           ret.root["key"] = true
           to_xml(ret.root)
         end
@@ -223,7 +223,7 @@ module Metanorma
       end
 
       def listing(node)
-        fragment = ::Nokogiri::XML::Builder.new do |xml|
+        noko do |xml|
           xml.sourcecode **listing_attrs(node) do |s|
             block_title(node, s)
             s.body do |b|
@@ -231,8 +231,6 @@ module Metanorma
             end
           end
         end
-        fragment.to_xml(encoding: "US-ASCII", save_with:
-                        Nokogiri::XML::Node::SaveOptions::NO_DECLARATION)
       end
 
       def pass(node)

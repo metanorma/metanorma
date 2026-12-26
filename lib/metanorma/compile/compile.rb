@@ -3,7 +3,6 @@
 require "digest"
 require "fileutils"
 require "tmpdir"
-require "nokogiri"
 require "moxml"
 require "htmlentities"
 require "yaml"
@@ -26,7 +25,7 @@ require_relative "validator"
 # registered on every path that compiles.
 require_relative "../util"
 require_relative "compile_options"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 require_relative "extract"
 require_relative "../collection/sectionsplit/sectionsplit"
 require_relative "../util/worker_pool"
@@ -36,6 +35,7 @@ require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
 require_relative "phase_timer"
+require_relative "ractor_seal"
 
 module Metanorma
   class Compile
@@ -44,18 +44,26 @@ module Metanorma
     include Flavor
     include Writeable
 
-
     DEFAULT_NUM_WORKERS = 3
+
+    # Publish this class's own constants as shareable data for worker
+    # Ractors; called from the main Ractor's seal step.
+    def self.publish_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self, tolerant: true)
+    end
 
     # @return [Array<String>]
     attr_reader :errors
     attr_reader :processor
 
-    def initialize
+    # @param log [Metanorma::Utils::Log, nil] the log this compile reports
+    #   to, e.g. a collection's, so a flavor load that aborts lands in the
+    #   caller's diagnostics; a fresh log when nil.
+    def initialize(log: nil)
       @registry = Metanorma::Registry.instance
       @errors = []
       @fontist_installed = false
-      @log = Metanorma::Utils::Log.new
+      @log = log || Metanorma::Utils::Log.new
     end
 
     # Main compile method that orchestrates the document conversion process
@@ -63,14 +71,18 @@ module Metanorma
     # @param options [Hash] compilation options
     def compile(filename, options = {})
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
+      @diagnostics_basename = nil
       process_options!(filename, options)
-      @timer = PhaseTimer.new(PhaseTimer.enabled?(options))
+      @timer = PhaseTimer.new(PhaseTimer.mode(options),
+                              File.basename(filename))
       @processor = @registry.find_processor(options[:type].to_sym)
       remove_stale_json(filename, options)
 
       # Step 1: Generate Semantic XML
       semantic_result = @timer.time("semantic") do
-        generate_semantic_xml(filename, options)
+        stage_guard(:parse, options) do
+          generate_semantic_xml(filename, options)
+        end
       end or return nil
       source_file, semantic_xml = semantic_result
       retention_probe("semantic-generated") if @retention_probe
@@ -81,21 +93,14 @@ module Metanorma
         Metanorma::Plugin::Lutaml::CacheRegistry.clear_all
       end
 
-      # Step 2: Prepare output paths
-      xml = Moxml.parse(semantic_xml)
-      bibdata = extract_relaton_metadata(xml)
-      # bibdata is a Node of the full-document DOM: keeping it pins the
-      # whole DOM (gigabytes for large documents) for the entire output
-      # phase. Re-root the fragment into its own tiny document so the
-      # full DOM is collectable once this parse goes out of scope.
-      bibdata = reroot_bibdata(bibdata)
-      # bibdata is re-rooted and `semantic_xml` carries everything the
-      # output phase needs: the full parsed DOM is dead weight from here
-      # to the end of the method, and its live slots are what every GC
-      # marking pass walks (#748). Drop the reference explicitly -
-      # Ruby's method-scoped locals keep it alive through
-      # `generate_outputs` otherwise.
-      xml = nil
+      # Step 2: Prepare output paths. Parsing the semantic XML is part of
+      # the :parse stage: malformed XML input reaches its first parse
+      # here, not in generate_semantic_xml. The bibdata may be nil, so
+      # the guard answers it wrapped.
+      parsed = stage_guard(:parse, options) do
+        [semantic_bibdata(semantic_xml)]
+      end or return nil
+      bibdata = parsed.first
       retention_probe("bibdata-rerooted") if @retention_probe
       output_paths = prepare_output_paths(filename, bibdata, options)
 
@@ -113,18 +118,28 @@ module Metanorma
       # converters each build their own DOMs of the semantic XML;
       # collect this phase's temporaries first so they stack on the
       # live set, not on the converter phase's high-water mark.
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
-      generate_outputs(
-        source_file, semantic_xml, bibdata, extensions, output_paths,
-        options
-      )
+      stage_guard(:presentation, options) do
+        generate_outputs(
+          source_file, semantic_xml, bibdata, extensions, output_paths,
+          options
+        )
+        true
+      end or return nil
       retention_probe("outputs-written") if @retention_probe
+    rescue Exception # rubocop:disable Lint/RescueException
+      # an error (e.g. a validation abort) propagates out of this call:
+      # the gate never masks it. $! would also hold an exception the
+      # caller has already rescued, so it cannot tell the two apart.
+      failed = true
+      raise
     ensure
       teardown_work_root(options)
       @timer&.report
       clean_exit(options)
+      failed or gate!(options)
     end
 
     # Stage-boundary retention probe (metanorma#748), enabled with
@@ -132,7 +147,7 @@ module Metanorma
     # count and RSS - the numbers that tell which stage pins how much
     # of the document graph the marking passes walk.
     def retention_probe(step)
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       rss = File.read("/proc/self/status")[/VmRSS:\s+(\d+)/, 1] rescue "?"
       warn format("[retention] %-22s live_slots=%-10d rss_kb=%s",
                   step, GC.stat[:heap_live_slots], rss)
@@ -168,8 +183,11 @@ module Metanorma
     def process_options!(filename, options)
       require_libraries(options)
       options = extract_options(filename, options)
+      # Named before validation loads the flavor: a flavor gem that fails
+      # to load aborts there, and clean_exit (ensure) then writes its
+      # :parse Diagnostic, backtrace included, to diagnostics.json.
+      @diagnostics_basename = diagnostics_basename(filename, options)
       validate_options!(options)
-      @log.save_to(filename, options[:output_dir])
       options[:log] = @log
     end
 
@@ -184,9 +202,54 @@ module Metanorma
       FileUtils.rm_f(output.with_extension("json"))
     end
 
+    # <output_dir, else the source's dir>/<source basename>: the
+    # diagnostics report is named after the source document.
+    def diagnostics_basename(filename, options)
+      dir = options[:output_dir] || File.dirname(filename)
+      File.join(dir, File.basename(filename, ".*"))
+    end
+
+    # Writes <basename>.diagnostics.json and prints the diagnostics to
+    # stderr. A run that failed before its options were processed has no
+    # basename, and writes nothing.
     def clean_exit(options)
-      options[:novalid] and return
-      @log.write
+      no_valid?(options) || @diagnostics_basename.nil? and return
+      @log.write_diagnostics(@diagnostics_basename)
+    end
+
+    # The build gate, run after clean_exit has written the report: a
+    # diagnostic whose policy resolves to error stops the build with a
+    # non-zero exit. novalid builds are not gated.
+    def gate!(options)
+      no_valid?(options) || @diagnostics_basename.nil? and return
+      failures = @log.gate_failures
+      failures.empty? and return
+      abort("\n\nFATAL ERRORS:\n\n" \
+            "#{failures.map(&:message).join("\n\n")}")
+    end
+
+    # Runs one compile stage. A StandardError it raises becomes an
+    # error-policy Diagnostic of +stage+ in the log, and the stage answers
+    # nil: compile returns, the ensure path writes the report, and the
+    # gate fails the build with a non-zero exit and no backtrace. The
+    # error is re-raised whenever the gate would not fail on it (a
+    # novalid build, a run without a report, or a diagnostic the log's
+    # suppression rules drop or downgrade), so it is never swallowed.
+    def stage_guard(stage, options)
+      yield
+    rescue StandardError => e
+      stage_failed?(e, stage, options) or raise
+      nil
+    end
+
+    def stage_failed?(err, stage, options)
+      no_valid?(options) || @diagnostics_basename.nil? and return false
+      diagnostic = Metanorma::Diagnostic.from_exception(err, stage:)
+      @log.emit(diagnostic)&.policy == "error"
+    end
+
+    def no_valid?(options)
+      options[:novalid] || options[:no_valid] || options["novalid"]
     end
 
     # Step 1: Generate Semantic XML from input file
@@ -202,6 +265,16 @@ module Metanorma
                  "is not supported.", :error)
         nil
       end
+    end
+
+    # The document's bibdata, re-rooted out of the full parsed DOM.
+    # bibdata is a Node of the full-document DOM: keeping it pins the
+    # whole DOM (gigabytes for large documents) for the entire output
+    # phase, and its live slots are what every GC marking pass walks
+    # (#748). Re-rooting it into its own tiny document, with the full
+    # DOM local to this method, leaves that DOM collectable on return.
+    def semantic_bibdata(semantic_xml)
+      reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
     end
 
     # Step 2: Prepare output paths for generated files
@@ -270,6 +343,10 @@ module Metanorma
       hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
+      # The converter decides whether to validate from the document
+      # attribute, not from the compile options: carry the caller's
+      # no-valid request into the header so member compiles honour it.
+      no_valid?(options) and attrs << ":novalid:"
       process_input_adoc_overrides(attrs, options)
       "#{attrs.join("\n")}\n\n#{rest}"
     end
@@ -354,7 +431,10 @@ module Metanorma
 
       OUTPUT
       file.close
-      compile(file.path, agree_to_terms: true)
+      # The probe only enumerates messages; validation failures of the
+      # synthetic document must not abort the listing (stricter flavors
+      # otherwise exit before the messages are displayed).
+      compile(file.path, agree_to_terms: true, no_valid: true)
     end
 
     def extract_log_messages(flavor)

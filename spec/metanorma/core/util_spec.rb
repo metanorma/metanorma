@@ -10,10 +10,17 @@ RSpec.describe Metanorma::Util do
         .to output("boom\n").to_stdout
     end
 
+    # metanorma/core reaches metanorma-taste, canon and moxml, and this
+    # Gemfile takes moxml from git: only Bundler puts it on the load path.
+    # The bundle cannot be inherited from `bundle exec` here - CRuby runs
+    # the command line's own -I/-r options before the RUBYOPT it exports,
+    # and the RubyGems startup hook (BUNDLER_SETUP) that closes that gap
+    # until Ruby 4.0 does not fire on 4.1 (#2031) - so the child sets the
+    # bundle up itself, as its first require.
     it "aborts with the message on stderr when type is :fatal, " \
        "even unconfigured" do
       out = IO.popen(
-        [Gem.ruby, "-Ilib", "-rmetanorma-core", "-e",
+        [Gem.ruby, "-rbundler/setup", "-Ilib", "-rmetanorma/core", "-e",
          "Metanorma.configuration.logs = []; " \
          "Metanorma::Util.log('boom', :fatal)"],
         err: [:child, :out], &:read

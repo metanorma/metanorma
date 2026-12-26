@@ -79,42 +79,11 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    doc = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-               <p class="page-break">
-                  <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-               </p>
-               <div id="fwd">
-                  <h1 class="ForewordTitle">Foreword</h1>
-                  <p id="samplecode" class="Sourcecode">puts x</p>
-                  <p class="SourceTitle" style="text-align:center;">
-                     Figure 1\u00a0— Ruby
-                     <i>code</i>
-                  </p>
-                  <p id="_" class="Sourcecode">
-                     Hey
-                     <br/>
-                     Que?
-                     <br/>
-                  </p>
-               </div>
-               <p>\u00a0</p>
-            </div>
-            <p class="section-break">
-               <br clear="all" class="section"/>
-            </p>
-            <div class="WordSection3"/>
-         </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to doc
   end
 
   it "processes sourcecode with sourcecode highlighting" do
@@ -138,21 +107,9 @@ RSpec.describe IsoDoc do
     fmt = xml.at("//sourcecode[@id='samplecode']/fmt-sourcecode")
     expect(fmt.text).to include("puts x")
     expect(fmt.at(".//span | .//table")).to be_nil
-    doc = IsoDoc::WordConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(doc).to include(%(<span style="color:#C34E00">puts</span>))
-    expect(doc).to include("sourcecode-line-table")
-    expect(doc).to include("sourcecode-code")
-    expect(doc).not_to include("rouge-")
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(html).to include(%(<span class="sl-entity-name-builtin">puts</span>))
-    expect(html).to include("sourcecode-line-table")
-    expect(html).not_to include("<pre><table")
-    expect(html).not_to include("rouge-")
   end
 
-  it "does not embed CSS in presentation XML and injects theme CSS in HTML" do
+  it "does not embed CSS in presentation XML" do # rubocop:disable RSpec/ExampleLength
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
       <bibdata/>
@@ -168,13 +125,6 @@ RSpec.describe IsoDoc do
     pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("source-highlighter-css")
-    out = File.join(Dir.tmpdir, "sourcecode-theme.html")
-    IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, false, out)
-    page = File.read(out)
-    expect(page).to include("pre.sourcecode{color:#444444}")
-    expect(page).to include("pre.sourcecode .sl-entity-name-builtin")
-    FileUtils.rm_f(out)
   end
 
   it "processes sourcecode with escapes preserved, and XML sourcecode highlighting" do
@@ -193,11 +143,6 @@ RSpec.describe IsoDoc do
     fmt = xml.at("//sourcecode[@id='samplecode']/fmt-sourcecode")
     expect(fmt.text).to eq("<xml>A<b>C</b></xml>")
     expect(fmt.at(".//span | .//table")).to be_nil
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(html).to include("sl-entity-name-tag")
-    expect(html).to include("&lt;xml")
-    expect(html).to include("sourcecode-line-table")
   end
 
   it "processes sourcecode with annotations" do
@@ -224,12 +169,6 @@ RSpec.describe IsoDoc do
     fmt = xml.at("//fmt-sourcecode")
     expect(fmt.at(".//callout[@target='A']")).not_to be_nil
     expect(fmt.at("./span")).to be_nil
-    doc = IsoDoc::WordConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(doc).to include(%(<span style="color:#FF0000" class="sl-comment"> &lt;1&gt;</span>))
-    expect(doc).to include(%(<span style="color:#FF0000" class="sl-comment"> &lt;3&gt;</span>))
-    expect(doc).to include("This is")
-    expect(doc).not_to include("rouge-")
   end
 
   it "processes sourcecode with annotations and line numbering" do
@@ -249,13 +188,6 @@ RSpec.describe IsoDoc do
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("sourcecode-line-table")
     expect(pres).to include("<callout target=\"A\">1</callout>")
-    doc = IsoDoc::WordConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(doc).to include("sourcecode-line-table")
-    expect(doc).to include("sourcecode-gutter")
-    expect(doc).to include("sourcecode-code")
-    expect(doc).to include(%(<span style="color:#FF0000" class="sl-comment"> &lt;1&gt;</span>))
-    expect(doc).not_to include("rouge-")
   end
 
   it "processes sourcecode with xml formatting" do
@@ -273,11 +205,6 @@ RSpec.describe IsoDoc do
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("sl-")
     expect(pres).not_to include("sourcecode-line-table")
-    doc = IsoDoc::WordConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    expect(doc).to include("sourcecode-line-table")
-    expect(doc).to include("sl-entity-name-tag") if doc.include?("class=\"sl-")
-    expect(doc).to include("color:#0000FF") # tag colour from metanorma theme
   end
 
   it "processes pseudocode" do
@@ -350,7 +277,6 @@ RSpec.describe IsoDoc do
       </itu-standard>
     OUTPUT
 
-    #  FileUtils.rm_f "test.doc"
     pres_output = IsoDoc::PresentationXMLConvert
       .new({ sourcehighlighter: true }
       .merge(presxml_options))
@@ -359,40 +285,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
-    IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
-    expect(strip_guid(File.read("test.doc")
-      .gsub(%r{^.*<h1 class="ForewordTitle">Foreword</h1>}m, "")
-      .gsub(%r{</div>.*}m, "</div>")))
-      .to be_html4_equivalent_to <<~OUTPUT
-             <div class="pseudocode"  style='page-break-after: avoid;page-break-inside: avoid;'><a name="fig" id="fig"></a><p class="pseudocode"><a name="_" id="_"></a>\u00a0\u00a0<b>A</b><br/>
-        \u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0<span style="font-variant:small-caps;">B</span></p>
-        <p class="pseudocode" style="page-break-after:avoid;"><a name="_" id="_"></a>\u00a0\u00a0<i>C</i></p><p class="SourceTitle" style="text-align:center;">Figure 1\u00a0&#x2014; Label</p></div>
-      OUTPUT
-  end
-
-  it "keeps multi-line embedded markup on one line under line numbering" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <bibdata/>
-      <preface><foreword id="F">
-      <sourcecode id="A" linenums="true" lang="xml"><body>line one
-      <em>
-        <strong>
-          marked up
-        </strong>
-      </em> tail
-      line three
-      </body></sourcecode>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
-      .merge(presxml_options)).convert("test", input, true)
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    doc = Nokogiri::HTML(html)
-    expect(doc.xpath("//td//tr")).to be_empty
-    expect(doc.at("//tr[td//b]")).not_to be_nil
   end
 
   it "emits theme CSS covering the semantic classes used by the backends" do
@@ -403,25 +295,4 @@ RSpec.describe IsoDoc do
     expect(css).to include("pre.sourcecode .sl-comment-line{color:#FF0000}")
     expect(css).to include("pre.sourcecode .sl-whitespace{color:#444444}")
   end
-
-  it "keeps a callout marker in the highlighted HTML" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <bibdata/>
-      <preface><foreword id="F">
-      <sourcecode id="A" lang="ruby"><body>puts "hi" <callout target="c1">1</callout></body>
-      <callout-annotation id="c1"><p>note</p></callout-annotation>
-      </sourcecode>
-      </foreword></preface>
-      </iso-standard>
-    INPUT
-    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
-      .convert("test", input, true)
-    html = IsoDoc::HtmlConvert.new({ sourcehighlighter: true })
-      .convert("test", pres, true)
-    callout = Moxml.new.parse_html(html)
-      .xpath("//pre//span[@class='sl-comment']")
-    expect(callout.map(&:text)).to eq([" <1>"])
-  end
-
 end

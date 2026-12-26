@@ -520,101 +520,6 @@ RSpec.describe IsoDoc do
                      </aside>
                    </div>
     OUTPUT
-
-    doc = <<~OUTPUT
-   <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US">
-     <div class="WordSection2">
-       <p class="MsoNormal">
-         <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-       </p>
-       <div>
-         <a name="_1" id="_1"/>
-         <h1 class="ForewordTitle">Foreword</h1>
-         <p class="MsoNormal">
-           <a name="_" id="_"/>
-           <a href="#ISO712">ISO 712</a>
-           <a href="#ISBN">[3]</a>
-           <a href="#ISSN">[4]</a>
-           <a href="#ISO16634">ISO 16634:--</a>
-           <a href="#ref1">ICC/167</a>
-           <a href="#ref10">[6]</a>
-           <a href="#ref12">[Citn]</a>
-           <a href="#zip_ffs">[2]</a>
-         </p>
-       </div>
-       <p class="MsoNormal"> </p>
-     </div>
-     <p class="MsoNormal">
-       <br clear="all" class="section"/>
-     </p>
-     <div class="WordSection3">
-       <div>
-         <h1>1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">  </span>Normative References</h1>
-         <p class="MsoNormal">The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
-         <p class="NormRef"><a name="ISO712" id="ISO712"/>[1], ISO 712, <i>Cereals and cereal products</i>. International Organization for Standardization.</p>
-         <p class="NormRef"><a name="ISO16634" id="ISO16634"/>ISO 16634:-- (all parts)<span style="mso-bookmark:_Ref" class="MsoFootnoteReference"><a class="FootnoteRef" type="footnote" href="#_ftn1" style="mso-footnote-id:ftn1" name="_ftnref1" title="" id="_ftnref1"><span class="MsoFootnoteReference"><span style="mso-special-character:footnote"/></span>
- </a>
- </span>
- , <i>Cereals, pulses, milled cereal products, oilseeds and animal feeding stuffs</i>.</p>
-         <p class="NormRef"><a name="ISO20483" id="ISO20483"/>ISO 20483:2013-2014, <i>Cereals and pulses</i>. International Organization for Standardization, 2013–2014.</p>
-         <p class="NormRef"><a name="ref1" id="ref1"/>ICC/167, <span style="font-variant:small-caps;">Standard No I.C.C 167</span>. <i>Determination of the protein content in cereal and cereal products for food and animal feeding stuffs according to the Dumas combustion method</i> (see <a href="http://www.icc.or.at">http://www.icc.or.at</a>)
- </p>
-         <div class="display Note NormRef">
-           <a name="_2" id="_2"/>
-           <p class="Note"><span class="note_label">NOTE<span style="mso-tab-count:1">  </span></span>This is an annotation of ISO 20483:2013-2014</p>
-         </div>
-         <p class="NormRef"><a name="zip_ffs" id="zip_ffs"/>[2] Title 5</p>
-       </div>
-       <p class="MsoNormal">
-         <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-       </p>
-       <div>
-         <h1 class="Section3">Bibliography</h1>
-         <p class="Biblio"><a name="ISBN" id="ISBN"/>[3]<span style="mso-tab-count:1">  </span><i>Chemicals for analytical laboratory use</i>.</p>
-         <p class="Biblio"><a name="ISSN" id="ISSN"/>[4]<span style="mso-tab-count:1">  </span><i>Instruments for analytical laboratory use</i>.
-
- </p>
-         <div class="display Note Biblio">
-           <a name="_4" id="_4"/>
-           <p class="Note"><span class="note_label">NOTE 1<span style="mso-tab-count:1">  </span></span>This is an annotation of document ISSN.</p>
-         </div>
-         <div class="display Note Biblio">
-           <a name="_5" id="_5"/>
-           <p class="Note"><span class="note_label">NOTE 2<span style="mso-tab-count:1">  </span></span>This is another annotation of document ISSN.</p>
-         </div>
-         <p class="Biblio"><a name="ISO3696" id="ISO3696"/>[5]<span style="mso-bookmark:_Ref" class="MsoFootnoteReference"><a class="FootnoteRef" type="footnote" href="#_ftn2" style="mso-footnote-id:ftn2" name="_ftnref2" title="" id="_ftnref2"><span class="MsoFootnoteReference"><span style="mso-special-character:footnote"/></span>
- </a>
- </span>
- <span style="mso-tab-count:1">  </span>ISO 3696, <i>Water for analytical laboratory use</i>.</p>
-         <p class="Biblio"><a name="ref10" id="ref10"/>[6]<span style="mso-tab-count:1">  </span><span style="font-variant:small-caps;">Standard No I.C.C 167</span>. <i>Determination of the protein content in cereal and cereal products for food and animal feeding stuffs according to the Dumas combustion method</i> (see <a href="http://www.icc.or.at">http://www.icc.or.at</a>)</p>
-         <p class="Biblio"><a name="ref11" id="ref11"/>[7]<span style="mso-tab-count:1">  </span>IETF RFC 10, <i>Internet Calendaring and Scheduling Core Object Specification (iCalendar)</i>.</p>
-         <p class="Biblio"><a name="ref12" id="ref12"/>[Citn]<span style="mso-tab-count:1">  </span>IETF RFC 20, CitationWorks. 2019. <i>How to cite a reference</i>.</p>
-         <p class="Biblio"><a name="ref10b" id="ref10b"/>[8]<span style="mso-tab-count:1">  </span>IETF RFC 20, <i>Internet Calendaring and Scheduling Core Object Specification (iCalendar)</i>.</p>
-         <p class="Biblio"><a name="ref10c" id="ref10c"/>[9]<span style="mso-tab-count:1">  </span><i>Internet Calendaring &amp; Scheduling Core Object Specification (iCalendar)</i>.</p>
-         <p class="Biblio"><a name="ref10d" id="ref10d"/>[10]<span style="mso-bookmark:_Ref" class="MsoFootnoteReference"><a class="FootnoteRef" type="footnote" href="#_ftn3" style="mso-footnote-id:ftn3" name="_ftnref3" title="" id="_ftnref3"><span class="MsoFootnoteReference"><span style="mso-special-character:footnote"/></span>
- </a>
- </span>
- <span style="mso-tab-count:1">  </span><i>Forthcoming standard with no display docidentifier</i>.</p>
-       </div>
-     </div>
-     <div style="mso-element:footnote-list">
-       <div style="mso-element:footnote" id="ftn1">
-         <p class="MsoFootnoteText"><a style="mso-footnote-id:ftn1" href="#_ftn1" name="_ftnref1" title="" id="_ftnref1"><span class="MsoFootnoteReference"><span style="mso-special-character:footnote"/></span>
- </a>Under preparation. (Stage at the time of publication ISO/DIS 16634)</p>
-       </div>
-       <div style="mso-element:footnote" id="ftn2">
-         <p class="MsoFootnoteText"><a style="mso-footnote-id:ftn2" href="#_ftn2" name="_ftnref2" title="" id="_ftnref2"><span class="MsoFootnoteReference"><span style="mso-special-character:footnote"/></span>
- </a>Under preparation. (Stage at the time of publication ISO/DIS 3696)</p>
-       </div>
-       <div style="mso-element:footnote" id="ftn3">
-         <p class="MsoFootnoteText"><a style="mso-footnote-id:ftn3" href="#_ftn3" name="_ftnref3" title="" id="_ftnref3"><span class="MsoFootnoteReference"><span style="mso-special-character:footnote"/></span>
- </a>Under preparation.</p>
-       </div>
-     </div>
-   </body>
-    OUTPUT
-
-    FileUtils.rm_rf("test.doc")
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
@@ -622,17 +527,6 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{<fn reference="[^"]+"}m, "<fn reference=\"_\""))
       .to be_xml_equivalent_to presxml
-    IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, false)
-    expect(File.exist?("test.doc")).to be true
-    html = File.read("test.doc")
-      .sub(/^.*<body/m, "<body")
-      .sub(%r{</body>.*$}m, "</body>")
-      .gsub("epub:", "")
-      .gsub(/mso-bookmark:_Ref\d+/, "mso-bookmark:_Ref")
-      .gsub(/NOTEREF _Ref\d+/, "NOTEREF _Ref")
-    expect(strip_guid(html))
-      .to be_xml_equivalent_to doc
   end
 
   it "processes Relaton bibliographies with references on the same date" do
@@ -2155,5 +2049,66 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
+  end
+
+  it "does not repeat a biblio-tag label that is the identifier text" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata><language>en</language></bibdata>
+      <bibliography><references id="_normative_references" obligation="informative" normative="true"><title>Normative References</title>
+      <bibitem id="pdf12" type="standard">
+        <title type="main" format="text/plain">PDF Reference: Adobe Portable Document Format, Version 1.2</title>
+        <docidentifier type="ADOBE" primary="true">Adobe Publication pdf-reference-1.2</docidentifier>
+        <docidentifier type="metanorma">[Adobe PDF 1.2]</docidentifier>
+        <docidentifier scope="biblio-tag">[Adobe PDF 1.2]</docidentifier>
+        <date type="published"><from>1996</from></date>
+        <contributor><role type="publisher"/><organization><name>Adobe Systems Incorporated</name><abbreviation>Adobe</abbreviation></organization></contributor>
+        <language>eng</language>
+        <script>Latn</script>
+      </bibitem>
+      </references></bibliography>
+      </iso-standard>
+    INPUT
+    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    tag = Nokogiri::XML(pres).at("//*[local-name()='biblio-tag']")
+    expect(tag.text.gsub("\u00a0", " ").strip).to eq "[Adobe PDF 1.2]"
+  end
+
+  it "uses authored display tags as bibliography labels without " \
+     "numeric ordinals" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata><language>en</language></bibdata>
+      <bibliography><references id="_bibliography" obligation="informative" normative="false"><title>Bibliography</title>
+      <bibitem id="aho" type="standard">
+        <formattedref>Book.</formattedref>
+        <docidentifier>ISBN 0201000237</docidentifier>
+        <docidentifier scope="biblio-tag" type="biblio-tag-display">ISBN 0201000237</docidentifier>
+      </bibitem>
+      <bibitem id="SomeSpec" type="standard">
+        <formattedref>A fake title.</formattedref>
+        <docidentifier type="metanorma">[SomeSpec]</docidentifier>
+      </bibitem>
+      <bibitem id="ISO32Ka" type="standard">
+        <formattedref>ISO 32000-1:2008.</formattedref>
+        <docidentifier>ISO 32000-1:2008</docidentifier>
+        <docidentifier type="metanorma">[ISO 32000-1:2008]</docidentifier>
+        <docidentifier scope="biblio-tag" type="biblio-tag-display">[ISO 32000-1:2008]</docidentifier>
+      </bibitem>
+      </references></bibliography>
+      </iso-standard>
+    INPUT
+    pres = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true))
+    expect(pres.xpath(
+      "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \
+      "[@type='metanorma-ordinal']",
+    )).to be_empty
+    tags = pres.xpath(
+      "//*[local-name()='bibitem']/*[local-name()='biblio-tag']",
+    ).map { |t| t.text.gsub("\u00a0", " ") }
+    expect(tags).to eq ["ISBN 0201000237", "[SomeSpec]",
+                        "[ISO 32000-1:2008]"]
   end
 end

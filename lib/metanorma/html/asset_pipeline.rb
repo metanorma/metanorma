@@ -27,8 +27,12 @@ module Metanorma
         components/mn-scroll-regions
       ].freeze
 
+      # The bridge defaults are emitted by the document assembler ahead of
+      # the theme's own token block, so they stay available to the
+      # standalone pipeline but never override a flavor theme.
+      DEFAULTS_CSS = %w[base/_defaults].freeze
+
       BASE_CSS = %w[
-        base/_defaults
         base/_reset
         base/_typography
         base/_layout
@@ -77,14 +81,21 @@ module Metanorma
         js_parts.join("\n")
       end
 
-      def compile_css(flavor_css: nil, components_only: false)
-        modules = if components_only
-                    %w[base/_defaults] + COMPONENT_CSS
-                  else
-                    BASE_CSS + COMPONENT_CSS
-                  end
+      def compile_defaults_css
+        load_css(DEFAULTS_CSS)
+      end
+
+      def compile_css(flavor_css: nil, components_only: false, defaults: true)
+        modules = components_only ? COMPONENT_CSS.dup : BASE_CSS.dup
+        modules.unshift(*DEFAULTS_CSS) if defaults
         modules << "flavors/#{flavor_css}" if flavor_css
 
+        load_css(modules)
+      end
+
+      private
+
+      def load_css(modules)
         css_parts = modules.filter_map do |mod|
           path = File.join(CSS_DIR, "#{mod}.css")
           File.exist?(path) ? File.read(path) : nil
@@ -92,8 +103,6 @@ module Metanorma
 
         css_parts.join("\n")
       end
-
-      private
 
       def wrap_iife(source, module_name)
         <<~JS

@@ -82,10 +82,15 @@ RSpec.describe Metanorma::Standoc::Image do
       it "mutates the original document object" do
         before = doc.root
         harness.svg_cleanup(doc)
-        expect(doc.root).to equal before
-        expect(doc.xpath("//m:svg[@id='s3']//m:linearGradient/@id",
-                         "m" => "http://www.w3.org/2000/svg").first.text)
-          .to eq "g_inject_2"
+        # read back through the root held from before the cleanup: it shows the
+        # change only if the tree was mutated in place. Not `equal before`:
+        # Moxml may hand out a new wrapper of the same node, and RSpec then
+        # spends many minutes printing both documents.
+        [before, doc].each do |xml|
+          expect(xml.xpath("//m:svg[@id='s3']//m:linearGradient/@id",
+                           "m" => "http://www.w3.org/2000/svg").first.text)
+            .to eq "g_inject_2"
+        end
         expect(doc.xpath("//p").map { |p| p["id"] }).to eq %w(g tail)
       end
 
@@ -176,6 +181,16 @@ RSpec.describe Metanorma::Standoc::Image do
       expect(out).to include("<svg")
       expect(out).to include("<rect")
       expect(out).not_to include("<?xml")
+    end
+
+    it "does not embed the SVG again when the image already carries it" do
+      doc = Moxml.parse(format('<root><image src="%s" id="i"/></root>',
+                               File.basename(svg_path)))
+      img = doc.at_xpath("//image")
+      harness.read_in_if_svg?(img, Dir.tmpdir + "/")
+      harness.read_in_if_svg?(img, Dir.tmpdir + "/")
+      svgs = doc.xpath("//m:svg", "m" => "http://www.w3.org/2000/svg")
+      expect(svgs.length).to eq(1)
     end
   end
 end

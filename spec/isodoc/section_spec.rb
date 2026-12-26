@@ -129,55 +129,6 @@ RSpec.describe IsoDoc do
       end
     end
 
-    { html: IsoDoc::HtmlConvert,
-      doc: IsoDoc::WordConvert }.each do |format, converter|
-      context "with #{format} output" do
-        let(:input) do
-          super().gsub(/<clause id="(level[1-5])"(?! untitled)/,
-                       '<clause untitled="true" id="\1"')
-        end
-
-        let(:output) do
-          Dir.mktmpdir do |dir|
-            filename = File.join(dir, "untitled")
-            converter.new({ htmlintropage: "spec/isodoc/assets/htmlintro.html",
-                            wordintropage: "spec/assets/wordintro.html" })
-              .convert(filename, presentation, false)
-            Nokogiri::HTML5(File.read("#{filename}.#{format}"))
-          end
-        end
-
-        let(:toc_entries) do
-          toc = output.at_css(format == :html ? "#toc" : ".WordSection2")
-          toc.css(".MsoTocTextSpan").each(&:remove)
-          links = toc.css(format == :html ? "li > a[href]" : "a[href]")
-          links.map do |link|
-            link.text.tr("\u00a0", " ").split.join(" ")
-          end
-        end
-
-        let(:inline_headings) do
-          output.css("span.zzMoveToFollowing.inline-header").map do |header|
-            paragraph = header.next_element
-            [header.at_css("b").text.tr("\u00a0", " ").strip,
-             paragraph.name, paragraph.text.strip]
-          end
-        end
-
-        it "places each inline number before the first paragraph" do
-          numbers = %w(1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.)
-          expected = numbers.map.with_index(2) do |n, level|
-            [n, "p", "Text for level #{level}."]
-          end
-          expect(inline_headings).to eq(expected)
-        end
-
-        it "omits all untitled clauses from the table of contents" do
-          expect(toc_entries).to eq(["1.1.1.1.2. Titled clause"])
-        end
-      end
-    end
-
     it "retains the untitled marker in presentation XML" do
       source = input.sub('<clause id="level1">',
                          '<clause id="level1" untitled="true">')
@@ -186,115 +137,6 @@ RSpec.describe IsoDoc do
       expect(xml.at("//xmlns:clause[@id = 'level1']")["untitled"])
         .to eq("true")
     end
-
-    it "renders bare numbers for untitled clauses in HTML" do
-      Dir.mktmpdir do |dir|
-        filename = File.join(dir, "untitled")
-        IsoDoc::HtmlConvert.new(
-          htmlintropage: "spec/isodoc/assets/htmlintro.html",
-        ).convert(filename, presentation, false)
-        html = Nokogiri::HTML5(File.read("#{filename}.html"))
-        heading = html.at_css("div#level1 > h1")
-        expect(heading.text.tr(" ", " ").strip).to eq("1.")
-        toc = html.css("#toc a").map { |a| a.text.strip }
-        expect(toc).to include(match(/Titled clause/))
-        expect(toc).not_to include("1.")
-        inline = html.css("span.inline-header b").map do |b|
-          b.text.tr(" ", " ").strip
-        end
-        expect(inline).to eq(%w(1.1. 1.1.1. 1.1.1.1. 1.1.1.1.1.))
-      end
-    end
-  end
-
-  it "processes prefatory blocks" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <preface>
-      <abstract id="A" displayorder="1"><fmt-title id="_">abstract</fmt-title></abstract>
-      <introduction id="B" displayorder="2"><fmt-title id="_">introduction</fmt-title></introduction>
-      <note id="C" displayorder="3">note</note>
-      </preface>
-      <sections>
-       <clause id="M" inline-header="false" obligation="normative" displayorder="4">
-        <fmt-title id="_">Clause 4</fmt-title><clause id="N" inline-header="false" obligation="normative">
-         <fmt-title id="_">Introduction</fmt-title>
-       </clause>
-       <clause id="O" inline-header="true" obligation="normative" displayorder="5">
-         <fmt-title id="_">Clause 4.2</fmt-title>
-       </clause></clause>
-       <admonition id="L" type="caution" displayorder="6"><p>admonition</p></admonition>
-       </sections>
-      </iso-standard>
-    INPUT
-    word = <<~OUTPUT
-      <html xmlns:epub="http://www.idpf.org/2007/ops" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><style><!--
-
-      ol
-              {margin-bottom:0cm;}
-      ul
-              {margin-bottom:0cm;}
-
-      table.MsoISOTable tr
-          {page-break-inside:avoid;}
-
-      td { page-break-inside:avoid; }
-      tr { page-break-after:avoid; }
-
-      table.MsoISOTableBig tr
-          {page-break-inside:auto;}
-
-      table.MsoISOTableBig td
-          {page-break-inside:auto;}
-
-      span.stem
-          {font-family:"Cambria Math",serif;
-          mso-ascii-font-family:"Cambria Math";
-          font-style:italic;}
-
-      dt
-          {page-break-inside:avoid;
-          page-break-after:avoid}
-
-      br.section
-          {page-break-before:always;
-          mso-break-type:section-break;}
-      br.pagebreak
-          {page-break-before:always;
-          mso-special-character:line-break;}
-
-      span.addition {
-              color: blue;
-      }
-      span.deletion {
-              color: red;
-              text-decoration: line-through;
-      }
-
-      table.sourcecode-line-table {
-        border:none;
-        mso-border-alt:none;
-        mso-border-insideh:none;
-        mso-border-insidev:none;
-      }
-
-      td.sourcecode-code p.Sourcecode {
-        margin: 0px;
-      }
-
-      div.table_container {
-        margin-bottom: 14pt;
-      }
-
-      --></style></head><body lang="EN-US" link="blue" vlink="#954F72"><div class="WordSection1"><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection2"><p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p><div id="A"><h1 class="AbstractTitle">abstract</h1></div><p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p><div class="Section3" id="B"><h1 class="IntroTitle">introduction</h1></div><div id="C" class="Note">note</div><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection3"><div id="M"><h1>Clause 4</h1><div id="N"><h2>Introduction</h2>
-
-       </div><div id="O"><span class="zzMoveToFollowing inline-header"><b>Clause 4.2<span style="mso-tab-count:1">  </span></b></span>
-
-       </div></div><div id="L" class="Admonition"><p>admonition</p></div></div></body></html>
-    OUTPUT
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", input, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "processes middle title" do
@@ -899,67 +741,12 @@ RSpec.describe IsoDoc do
         </sections>
       <indexsect id="_" displayorder="3"><fmt-title id="_">Index</fmt-title><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Dasein</em>, see <em>Eman</em>cipation, &#xEA;tre</li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE9;long&#xE9;,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Eman</em>cipation,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx>, <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans la France,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE0; Paris,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en Bretagne,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans les &#xC9;tats-Unis,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xEA;tre<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>Husserl, see zebra, see also <em>Eman</em>cipation, zebra<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en allemand,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>zebra,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></indexsect></iso-standard>
     OUTPUT
-    doc = <<~DOC
-      <div class="WordSection3">
-            <div>
-              <a name="A" id="A"></a>
-              <h1>1<span class="fmt-clause-delim">.</span></h1>
-              <p class="MsoNormal">A</p>
-              <a>
-                </a><a name="_" id="_"></a>
-              
-              <a>
-                </a><a name="_" id="_"></a>
-              
-              <a>
-                </a><a name="_" id="_"></a>
-              
-              <a>
-                </a><a name="_" id="_"></a>
-              
-              <a>
-                </a><a name="_" id="_"></a>
-              
-              <div><a name="B" id="B"></a><span class="zzMoveToFollowing inline-header"><b>1.1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">\u00a0 </span></b></span>
-              <p class="MsoNormal">B</p>
-              <a></a><a name="_" id="_"></a>
-              <a></a><a name="_" id="_"></a>
-              <a></a><a name="_" id="_"></a>
-              <a></a><a name="_" id="_"></a>
-      
-      
-      
-      
-      
-            </div>
-            </div>
-            <div>
-              <a name="_" id="_"></a>
-              <h1>Index</h1>
-              <div class="ul_wrap">
-                <p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a><i>Dasein</i>, see <i>Eman</i>cipation, être</p>
-                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a>élongé,  <a href="#_">Clause 1</a></p>
-                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a><i>Eman</i>cipation,  <a href="#_">Clause 1</a>, <a href="#_">Clause 1.1</a></p><div class="ul_wrap"><p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>dans la France,  <a href="#_">Clause 1</a></p><div class="ul_wrap"><p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>à Paris,  <a href="#_">Clause 1.1</a></p><p class="MsoListParagraphCxSpLast"><a name="_" id="_"></a>en Bretagne,  <a href="#_">Clause 1</a></p></div><p></p><p class="MsoListParagraphCxSpLast"><a name="_" id="_"></a>dans les États-Unis,  <a href="#_">Clause 1.1</a></p></div><p></p>
-                <p class="MsoListParagraphCxSpMiddle"><a name="_" id="_"></a>être</p><div class="ul_wrap"><p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>Husserl, see zebra, see also <i>Eman</i>cipation, zebra</p><div class="ul_wrap"><p class="MsoListParagraphCxSpFirst"><a name="_" id="_"></a>en allemand,  <a href="#_">Clause 1</a></p></div><p></p></div><p></p>
-                <p class="MsoListParagraphCxSpLast"><a name="_" id="_"></a>zebra,  <a href="#_">Clause 1.1</a></p>
-              </div>
-            </div>
-          </div>
-    DOC
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub(%r{<localized-strings>.*</localized-strings>}m, "")))
       .to be_xml_equivalent_to presxml
-    FileUtils.rm_f("test.doc")
-    IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
-    expect(File.exist?("test.doc")).to be true
-    word = File.read("test.doc", encoding: "UTF-8")
-      .sub(/^.*<html /m, "<html ").sub(%r{</html>.*$}m, "</html>")
-    wordxml = Nokogiri::HTML5(word)
-    expect(strip_guid(wordxml.at("//div[@class = 'WordSection3']").to_xhtml))
-      .to be_xml_equivalent_to doc
   end
 
   # metanorma/metanorma#298

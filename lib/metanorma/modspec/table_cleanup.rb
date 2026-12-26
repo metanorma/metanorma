@@ -63,9 +63,11 @@ module Metanorma
         hdr
       end
 
+      # Walks the rows: a following-sibling XPath finds none in Moxml once the
+      # content of a cell has been replaced.
       def gather_consec_table_rows(trow, hdr)
         ret = []
-        trow.xpath("./following-sibling::xmlns:tr").each do |r|
+        while (r = trow.next_element)
           r.at(ns("./th"))&.text&.strip == hdr or break
           td = r.remove.at(ns("./td"))
           id = td["id"] ? "<bookmark id='#{td['id']}'/>" : ""

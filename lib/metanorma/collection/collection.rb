@@ -1,6 +1,6 @@
 require "relaton"
 require "relaton/bib"
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 require "moxml"
 require_relative "util/util"
 require_relative "change_set"
@@ -41,10 +41,17 @@ module Metanorma
       @file = args[:file]
       @dirname = File.expand_path(File.dirname(@file)) # feeds @manifest
       @change_set = ChangeSet.for(args[:changed_since], @dirname) # feeds @manifest
+      @novalid = args[:novalid] || args[:no_valid] # feeds @manifest
       @documents = args[:documents] || {} # feeds initialize_directives, initialize_docs
       @bibdatas = args[:documents] || {}
       initialize_vars
-      initialize_config(args[:config])
+      diagnostics_on_abort { initialize_collection(args[:config]) }
+    end
+
+    # The steps that can load the flavor gem (Manifest, validate_flavor),
+    # run under diagnostics_on_abort by initialize.
+    def initialize_collection(config)
+      initialize_config(config)
       initialize_directives
       initialize_docs
       validate_flavor(flavor)
@@ -58,10 +65,10 @@ module Metanorma
     end
 
     def initialize_vars
-      @compile = Metanorma::Compile.new # feeds @manifest
       @log = Metanorma::Utils::Log.new
       @log.suppress_log = { severity: 4, category: [], error_ids: [],
                             locations: [] }
+      @compile = Metanorma::Compile.new(log: @log) # feeds @manifest
       @disambig = Util::DisambigFiles.new
     end
 
@@ -72,7 +79,8 @@ module Metanorma
       @prefatory = config.prefatory_content
       @final = config.final_content
       @manifest = ::Metanorma::Collection::Manifest
-        .new(config.manifest, self, @dirname) # feeds initialize_directives
+        .new(config.manifest, self, @dirname,
+             novalid: @novalid) # feeds initialize_directives
       @format = config.format.map(&:to_sym)
       @format&.empty? and @format = nil
     end
@@ -91,20 +99,28 @@ module Metanorma
     end
 
     def validate_flavor(flavor)
-      ::Metanorma::Compile.new.load_flavor(flavor)
+      @compile.load_flavor(flavor)
     end
 
+    # Writes <collection dir>/<manifest basename>.diagnostics.json.
     def clean_exit
-      @log.write(File.join(@dirname,
-                           "#{File.basename(@file, '.*')}.err.html"))
+      @log.write_diagnostics(File.join(@dirname, File.basename(@file, ".*")))
     end
 
-    # Serialize under the Nokogiri XML adapter that Config pins at load.
-    # Other gems can replace lutaml-model's process-global adapter after
-    # that (uniword 1.7.10 re-asserts :leptris on every Uniword.load), and
-    # the leptris writer re-indents the raw prefatory/final content, which
-    # puts whitespace into the rendered titles. The scope is thread-local,
-    # so it does not touch other members rendering in the worker pool.
+    # A flavor gem that fails to load emits its :parse Diagnostic to
+    # @log (through @compile, or the Renderer's Compile) and aborts;
+    # write the log before the abort unwinds, so the Diagnostic and its
+    # backtrace reach <manifest>.diagnostics.json.
+    def diagnostics_on_abort
+      yield
+    rescue SystemExit
+      clean_exit
+      raise
+    end
+
+    # Serialize the collection under the leptris XML adapter, scoped to
+    # this call so other members rendering in the worker pool are not
+    # affected.
     #
     # @return [String] XML
     def to_xml
@@ -113,7 +129,7 @@ module Metanorma
              manifest: @manifest.config, documents: doc_containers,
              prefatory_content: @prefatory, final_content: @final)
       c.collection = self
-      ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) { c.to_xml }
+      ::Lutaml::Model::Config.with_adapter(xml: :leptris) { c.to_xml }
     end
 
     # Populate the Config#documents collection with DocContainer wrappers.
@@ -133,7 +149,7 @@ module Metanorma
     # the document's <metanorma> presentation root (with its own xmlns) or
     # an attachment payload.
     def doccontainer1_inner(doc)
-      context = Moxml.new(:nokogiri)
+      context = Moxml.new
       document = context.build(&:wrapper)
       wrapper = document.root
       if doc.attachment
@@ -151,16 +167,22 @@ module Metanorma
     end
 
     def render(opts)
+      render_opts(opts)
+      cr = diagnostics_on_abort do
+        ::Metanorma::Collection::Renderer.render self, opts
+      end
+      clean_exit
+      render_failures_abort(cr)
+      cr
+    end
+
+    def render_opts(opts)
       opts[:format].nil? || opts[:format].empty? and
         opts[:format] = @format || [:html]
       opts[:log] = @log
       opts[:flavor] = @flavor
       opts.key?(:changed_since) or opts[:changed_since] = @change_set
       output_folder(opts)
-      cr = ::Metanorma::Collection::Renderer.render self, opts
-      clean_exit
-      render_failures_abort(cr)
-      cr
     end
 
     # A member whose rendering fails no longer lets the collection
@@ -194,7 +216,10 @@ module Metanorma
           docidentifier: dummy_header_docidentifier,
         ) + cnt.strip,
       )
-      builder.create_tag("#{elm}-content").add_child(out)
+      tag = builder.doc.create_element("#{elm}-content")
+      tag.add_child(out)
+      builder.doc.root = tag
+      tag
     end
 
     # Pick a real docidentifier value for the prefatory dummy header so
@@ -227,11 +252,11 @@ module Metanorma
     # @return [String] XML
     def prefatory_parse(cnt)
       x = prefatory_parse_semantic(cnt)
-      _, filepath = Util::nokogiri_to_temp(x, "foo", ".presentation.xml")
+      _, filepath = Util::xml_to_temp(x, "foo", ".presentation.xml")
       c1 = Util::isodoc_create(Util::taste2flavor(@flavor), @manifest.lang,
                                @manifest.script, x,
                                presxml: true).convert(filepath, nil, true)
-      presxml = Moxml.parse(c1, adapter: :nokogiri, strict: false).native
+      presxml = Moxml.parse(c1, strict: false).native
       prefatory_extract_xml(presxml)
     end
 
@@ -246,7 +271,7 @@ module Metanorma
     def prefatory_parse_semantic(cnt)
       c = Asciidoctor.convert(cnt, backend: Util::taste2flavor(flavor).to_sym,
                                    header_footer: true)
-      x = Moxml.parse(c, adapter: :nokogiri, strict: false).native
+      x = Moxml.parse(c, strict: false)
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }
       b = x.at("//xmlns:bibdata")
       prefatory_parse_fix_bibdata(b)
@@ -256,10 +281,11 @@ module Metanorma
       # it in produced bibitems with two <edition> elements that abort
       # relaton re-parses (relaton/relaton-db#149).
       collection_bib = Moxml.parse(@bibdata.to_xml(bibdata: true),
-                                   adapter: :nokogiri, strict: false).native
+                                   strict: false)
       collection_bib.xpath("//*[local-name()='edition']").each(&:remove)
-      b.children = ::Metanorma::Standoc::Cleanup::MergeBibitems
-        .new(b.to_xml, collection_bib.root.to_xml).merge.to_noko.children
+      merged = ::Metanorma::Standoc::Cleanup::MergeBibitems
+        .new(b.to_xml, collection_bib.root.to_xml).merge.to_noko
+      b.children = merged.children.map(&:to_xml).join
       x
     end
 

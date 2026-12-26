@@ -59,9 +59,9 @@ module IsoDoc
 
       def nodeSet(clauses)
         case clauses
-        when Nokogiri::XML::Node
+        when Moxml::Node
           [clauses]
-        when Nokogiri::XML::NodeSet
+        when Moxml::NodeSet
           clauses
         end
       end
@@ -89,6 +89,18 @@ module IsoDoc
 
       def child_sections
         CHILD_SECTIONS
+      end
+
+      # Visit +sections+ and their child sections in document order without
+      # growing the Ruby call stack: deeply nested documents (the ISO 10303
+      # schema corpora) otherwise overflow the recursive anchor passes.
+      def each_section(sections)
+        stack = Array(sections).reverse
+        until stack.empty?
+          section = stack.pop
+          yield section
+          stack.concat(section.xpath(ns(child_sections)).to_a.reverse)
+        end
       end
 
       SUBCLAUSES =
@@ -139,17 +151,18 @@ module IsoDoc
         "<span class='#{klass}'><esc>#{delim}</esc></span>"
       end
 
+      SEMX_STRIP_XPATH =
+        "//*[self::semx or (self::span and starts-with(@class, 'fmt-'))]"
+          .freeze
+
       def stripsemx(elem)
         elem.nil? and return elem
         fragment_verbatim_text?(elem) and return text_node_xml(elem)
-        xml = Nokogiri::XML::DocumentFragment.parse(elem)
-        xml.traverse do |x|
-          x.name == "semx" ||
-            (x.name == "span" && /^fmt-/.match?(x["class"])) and
-            x.replace(x.children)
+        xml = Moxml::DocumentFragment.parse(elem)
+        while (target = xml.at(SEMX_STRIP_XPATH))
+          target.replace(target.children)
         end
-        xml.to_xml(indent: 0, encoding: "UTF-8",
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        xml.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
       end
 
       def labelled_autonum(label, autonum)

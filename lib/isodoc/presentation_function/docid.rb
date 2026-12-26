@@ -59,7 +59,7 @@ module IsoDoc
 
     def no_identifier(bib)
       @i18n.no_identifier or return nil
-      id = Nokogiri::XML::Node.new("docidentifier", bib.document)
+      id = bib.document.create_element("docidentifier")
       id << @i18n.no_identifier
       id
     end
@@ -97,11 +97,19 @@ module IsoDoc
     end
 
     def render_identifier(ident)
-      { metanorma: bracket(ident[0]),
-        sdo: unbracket(ident[1]),
-        doi: unbracket(ident[2]),
-        ordinal: bracket(ident[3]),
-        content: unbracket(ident[4]) }
+      metanorma = bracket(ident[0])
+      sdo = unbracket(ident[1])
+      # A display identifier that is the bracketed label itself (the
+      # author's display label, biblio-tag-display): the label is the
+      # whole biblio-tag, so the identifier is not repeated after it
+      sdo = nil if display_tag?(ident[1], metanorma)
+      { metanorma: metanorma, sdo: sdo, doi: unbracket(ident[2]),
+        ordinal: bracket(ident[3]), content: unbracket(ident[4]) }
+    end
+
+    def display_tag?(idents, metanorma)
+      metanorma && idents.is_a?(Array) &&
+        idents.map { |x| x.to_s.strip } == [metanorma.to_s.strip]
     end
   end
 end

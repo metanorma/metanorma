@@ -67,14 +67,69 @@ RSpec.describe Metanorma::Core::FlavorLoader do
           .and_raise(LoadError.new("no such gem"))
       end
 
-      it "writes an error log file and aborts" do
+      let(:log) { Metanorma::Utils::Log.new }
+      let(:parse_failure) do
+        { rule_id: "METANORMA_FLAVOR_LOAD", stage: "parse", severity: 0,
+          policy: "error",
+          message: a_string_including("metanorma-missing", "no such gem") }
+      end
+
+      # The files left in an empty working directory once the load
+      # aborts; the load's return value when it does not abort.
+      def files_after_abort
         Dir.mktmpdir do |dir|
           Dir.chdir(dir) do
-            expect { described_class.load_flavor(:missing) }
-              .to raise_error(SystemExit)
-            expect(File.exist?("#{Date.today}-error.log")).to be true
+            yield
+          rescue SystemExit
+            Dir.children(dir)
           end
         end
+      end
+
+      it "aborts and writes no error file" do
+        expect(files_after_abort { described_class.load_flavor(:missing) })
+          .to eq []
+      end
+
+      it "aborts and writes no error file when given a log" do
+        expect(files_after_abort do
+          described_class.load_flavor(:missing, log: log)
+        end).to eq []
+      end
+
+      it "emits a :parse Diagnostic for the failed load to the log" do
+        files_after_abort { described_class.load_flavor(:missing, log: log) }
+        expect(log.diagnostics.last).to have_attributes(parse_failure)
+      end
+
+      it "emits to the Compile log through Compile#load_flavor" do
+        compile = Metanorma::Compile.new
+        files_after_abort { compile.load_flavor(:missing) }
+        expect(compile.instance_variable_get(:@log).diagnostics.map(&:stage))
+          .to eq ["parse"]
+      end
+
+      # Compiles a document whose flavor gem fails to load; returns the
+      # diagnostics.json report the aborted run leaves behind.
+      def report_after_compile_abort
+        Dir.mktmpdir do |dir|
+          src = File.join(dir, "doc.adoc")
+          File.write(src, "= Title\n:mn-output-extensions: xml\n\nText.\n")
+          begin
+            Metanorma::Compile.new.compile(src, type: "missing")
+          rescue SystemExit
+            nil
+          end
+          Metanorma::Diagnostic::Report
+            .from_json(File.read(File.join(dir, "doc.diagnostics.json")))
+        end
+      end
+
+      it "writes the Diagnostic and its backtrace to diagnostics.json " \
+         "when Compile#compile aborts on the load" do
+        expect(report_after_compile_abort.diagnostics.last).to have_attributes(
+          parse_failure.merge(context: a_string_including(__FILE__)),
+        )
       end
     end
 

@@ -3,7 +3,7 @@ require_relative "cleanup"
 require_relative "utils"
 require_relative "isodoc"
 require_relative "xrefs"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 
 module Metanorma
   class Requirements
@@ -76,10 +76,10 @@ module Metanorma
       def requirement_elems(node, out)
         node.title and out.title { |t| t << node.title }
         a = node.attr("identifier") and out.identifier do |l|
-          l << out.text(a)
+          l.text(a)
         end
         a = node.attr("subject") and csv_split(a)&.each do |subj|
-          out.subject { |s| s << out.text(subj) }
+          out.subject { |s| s.text(subj) }
         end
         a = @c.decode(node.attr("inherit")) and
           csv_split(a)&.each do |i|

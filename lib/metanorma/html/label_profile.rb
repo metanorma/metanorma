@@ -99,10 +99,7 @@ module Metanorma
       end
 
       def gem_dir(gem_name)
-        Gem.loaded_specs[gem_name]&.gem_dir ||
-          Gem::Specification.find_by_name(gem_name).gem_dir
-      rescue Gem::MissingSpecError
-        nil
+        Metanorma::Core::GemDirs.dir(gem_name)
       end
     end
   end

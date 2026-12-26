@@ -16,16 +16,11 @@ module Metanorma
           label_rendered = label.nil?
 
           if note.content && !note.content.empty?
-            note.content.each do |para|
-              if label_rendered
-                content_parts << (renderer.render_paragraph(para) || "")
-              else
-                content_parts << (renderer.render_paragraph(para,
-                                                            label: label,
-                                                            label_class: LABEL_CLASS) || "")
-                label_rendered = true
-              end
-            end
+            content_parts << renderer.render_note_children(
+              note, first_paragraph_label: label,
+                    first_paragraph_label_class: LABEL_CLASS
+            )
+            label_rendered = true
           elsif Array(renderer.safe_attr(note, :semx)).empty?
             # A semx-wrapped body comes through render_note_children;
             # the mixed content here would repeat it, label metadata too.
@@ -41,8 +36,9 @@ module Metanorma
               end
             end
           end
-
-          content_parts << (renderer.render_note_children(note) || "")
+          if Array(note.content).empty?
+            content_parts << (renderer.render_note_children(note) || "")
+          end
 
           if !label_rendered
             content_parts.unshift(renderer.render_label_paragraph("",

@@ -1,14 +1,6 @@
 # frozen_string_literal: true
 
-begin
-  # The provision index streams the sibling presentation XML with
-  # Nokogiri's Reader; without it the index is unavailable and
-  # requirements fall back to their semantic components. Flavors
-  # wiring a presentation XML (the ISO profile) carry nokogiri.
-  require "nokogiri" # soft-require: LoadError-guarded optional integration
-rescue LoadError
-  nil
-end
+require "moxml"
 
 module Metanorma
   module Document
@@ -22,7 +14,7 @@ module Metanorma
         # +anchor+ identifies the requirement on both the semantic and the
         # presentation tree.
         #
-        # The scan is a streaming Nokogiri::XML::Reader pass: it never
+        # The scan is a streaming Moxml::Reader pass: it never
         # builds a DOM of the (multi-megabyte) presentation file, and it
         # retains only the provision <table> fragments, parsed as typed
         # TableBlocks. Keyed by requirement anchor; RequirementTransformer
@@ -66,21 +58,20 @@ module Metanorma
               anchor_stack = []
               capture_anchor = nil
 
-              reader = Nokogiri::XML::Reader(xml)
-              reader.each do |node|
-                type = node.node_type
-                if type == Nokogiri::XML::Reader::TYPE_ELEMENT
-                  name = node.local_name
+              reader = Moxml::Reader.new(xml)
+              while reader.read
+                type = reader.node_type
+                name = reader.name.to_s.split(":").last
+                if type == Moxml::Reader::TYPE_ELEMENT
                   if REQ_ELEMENTS.include?(name)
-                    anchor = node.attribute("anchor")
+                    anchor = reader["anchor"]
                     anchor_stack.push(anchor) if anchor && !anchor.empty?
                   elsif name == "fmt-provision"
                     capture_anchor = current_anchor(anchor_stack)
-                    table = parse_provision_table(node.outer_xml)
+                    table = parse_provision_table(reader.outer_xml)
                     tables[capture_anchor] = table if capture_anchor && table
                   end
-                elsif type == Nokogiri::XML::Reader::TYPE_END_ELEMENT
-                  name = node.local_name
+                elsif type == Moxml::Reader::TYPE_END_ELEMENT
                   anchor_stack.pop if REQ_ELEMENTS.include?(name)
                   capture_anchor = nil if name == "fmt-provision"
                 end

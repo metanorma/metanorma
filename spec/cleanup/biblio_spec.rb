@@ -1298,14 +1298,14 @@ RSpec.describe Metanorma::Standoc do
       doi: span:uri.doi[10.1016/j.cities.2022.103905].
     INPUT
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       expect do
         Asciidoctor.convert(input, *OPTIONS)
       end.to raise_error(SystemExit)
     rescue SystemExit, RuntimeError
     end
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .to include("Missing surname: issue with bibliographic markup in " \
                   "\"The adoption of urban digital twins\"")
     expect(File.exist?("test.xml")).to be false
@@ -1328,14 +1328,14 @@ RSpec.describe Metanorma::Standoc do
       doi: span:uri.doi[10.1016/j.cities.2022.103905].
     INPUT
     FileUtils.rm_f "test.xml"
-    FileUtils.rm_f "test.err.html"
+    FileUtils.rm_f "test.diagnostics.json"
     begin
       expect do
         Asciidoctor.convert(input, *OPTIONS)
       end.to raise_error(SystemExit)
     rescue SystemExit, RuntimeError
     end
-    expect(File.read("test.err.html"))
+    expect(diagnostics_text)
       .to include("Missing surname: issue with bibliographic markup in " \
                   "\"The adoption of urban digital twins\"")
     expect(File.exist?("test.xml")).to be false
@@ -1670,5 +1670,37 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     expect(strip_guid(Asciidoctor.convert(input, *OPTIONS)))
       .to be_xml_equivalent_to output
+  end
+
+  it "merges uri span overrides into a fetched reference" do
+    input = <<~INPUT
+      #{LOCAL_ONLY_CACHED_ISOBIB_BLANK_HDR}
+      == Section
+
+      [bibliography]
+      == Bibliography
+
+      * [[[ref2,amend(doi:10.1515/9783110889406.257)]]] span:uri.src[https://example.org/override]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    expect(xml.xpath("//s:bibitem/s:uri[@type = 'src']", ns).map(&:text))
+      .to eq(["https://example.org/override"])
+  end
+
+  it "merges an untyped uri span override into a fetched reference" do
+    input = <<~INPUT
+      #{LOCAL_ONLY_CACHED_ISOBIB_BLANK_HDR}
+      == Section
+
+      [bibliography]
+      == Bibliography
+
+      * [[[ref2,amend(doi:10.1515/9783110889406.257)]]] span:uri[https://example.org/override]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    expect(xml.xpath("//s:bibitem/s:uri[@type = 'src']", ns).map(&:text))
+      .to eq(["https://example.org/override"])
   end
 end

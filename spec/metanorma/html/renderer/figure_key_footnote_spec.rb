@@ -6,7 +6,7 @@ require "metanorma/html/generator"
 
 # A figure's footnotes are defined in its key: the <dd> holds an
 # <fmt-fn-body>. The definitions rendered empty, and the text only showed
-# among the document's endnotes.
+# among the document's endnotes. They show in the key and stay in the list.
 RSpec.describe "HTML renderer footnote defined in a figure key" do
   before do
     skip "metanorma-iso is not in this bundle: the flavour is consumer-declared" unless
@@ -55,9 +55,24 @@ RSpec.describe "HTML renderer footnote defined in a figure key" do
     expect(definitions).to eq(["Body 11", "Body 12"])
   end
 
-  it "prints each footnote text once" do
-    expect(page.text.scan("Body 11").size).to eq(1)
-    expect(page.text.scan("Body 12").size).to eq(1)
+  # The legacy output prints a figure key's footnote in the key and again
+  # in the footnote list; the list copy must not be dropped.
+  def list_entry
+    page.css(".footnotes .footnote").find { |f| f.text.include?("Body 11") }
+  end
+
+  it "also lists each footnote in the footnote list" do
+    expect(list_entry).not_to be_nil
+  end
+
+  it "prints each footnote text in the key and in the list" do
+    expect(page.text.scan("Body 11").size).to eq(2)
+  end
+
+  it "links the footnote list entry back to the marker in the figure" do
+    back = list_entry.at_css("a.footnote-backref")["href"].delete_prefix("#")
+
+    expect(page.at_css("a.fn-link[id='#{back}']")).not_to be_nil
   end
 
   it "links the marker in the figure to its key definition" do

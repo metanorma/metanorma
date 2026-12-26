@@ -16,14 +16,11 @@ module Metanorma
         # so the cleanup pipeline (which threads xmldoc by reference
         # through every step) keeps working. With vectory 0.12 the document
         # is already mutated and the graft is a no-op.
-        new_doc = if defined?(Moxml) && xmldoc.is_a?(Moxml::Node)
-                    Moxml.new.parse(processed)
-                  elsif defined?(Nokogiri) && xmldoc.is_a?(Nokogiri::XML::Node)
-                    Nokogiri::XML(processed)
-                  else
-                    raise ArgumentError,
-                          "unsupported xmldoc type: #{xmldoc.class}"
-                  end
+        unless xmldoc.is_a?(Moxml::Node)
+          raise ArgumentError, "unsupported xmldoc type: #{xmldoc.class}"
+        end
+
+        new_doc = Moxml.new.parse(processed)
         old_root = xmldoc.root
         new_root = new_doc.root
         old_root.children.each(&:remove)
@@ -156,6 +153,7 @@ module Metanorma
 
       def read_in_if_svg?(img, localdir)
         img["src"] or return false
+        img.elements.map(&:name).include?("svg") and return true
         path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
         File.file?(path) or return false
         types = MIME::Types.type_for(path) or return false

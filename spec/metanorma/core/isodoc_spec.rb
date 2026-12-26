@@ -96,7 +96,7 @@ RSpec.describe Metanorma::Core::Isodoc do
 
     before do
       allow(Metanorma::Core::FlavorLoader).to receive(:load_flavor)
-        .with(:demo).and_return(:demo)
+        .with(:demo, log: nil).and_return(:demo)
       allow(::Asciidoctor::Converter).to receive(:for).and_return(nil)
       allow(::Asciidoctor::Converter).to receive(:for).with("demo")
         .and_return(converter_class)
@@ -109,10 +109,16 @@ RSpec.describe Metanorma::Core::Isodoc do
         .with(instance_of(Metanorma::Core::Isodoc::EmptyNode))
     end
 
-    it "returns the legacy html converter when isodoc is chosen and presxml is false" do
-      expect(described_class.resolve_converter(:demo, presxml: false,
-                                                      html_engine: :isodoc))
-        .to be_a(::IsoDoc::HtmlConvert)
+    it "returns the document HTML converter when presxml is false" do
+      expect(described_class.resolve_converter(:demo, presxml: false))
+        .to be_a(Metanorma::Core::DocumentHtmlConverter)
+    end
+
+    it "rejects the removed isodoc HTML engine" do
+      expect do
+        described_class.resolve_converter(:demo, presxml: false,
+                                                 html_engine: :isodoc)
+      end.to raise_error(ArgumentError, /Unknown html_engine :isodoc/)
     end
 
     it "raises when no Asciidoctor converter is registered" do
@@ -129,6 +135,43 @@ RSpec.describe Metanorma::Core::Isodoc do
         .with(:presentation_xml_converter).and_return(false)
       expect { described_class.resolve_converter(:demo, presxml: true) }
         .to raise_error(/does not support presentation XML/)
+    end
+
+    context "when the flavor gem cannot be loaded" do
+      let(:log) { Metanorma::Utils::Log.new }
+      let(:parse_failure) do
+        { rule_id: "METANORMA_FLAVOR_LOAD", stage: "parse",
+          message: a_string_including("metanorma-missing", "no such gem") }
+      end
+
+      before do
+        allow(Metanorma::Core::FlavorLoader).to receive(:load_flavor)
+          .and_call_original
+        allow(Metanorma::Registry.instance).to receive(:supported_backends)
+          .and_return([])
+        allow(Metanorma::Core::FlavorLoader).to receive(:gem_installed?)
+          .and_return(true)
+        allow(Metanorma::Core::FlavorLoader).to receive(:require)
+          .and_raise(LoadError.new("no such gem"))
+        allow(Metanorma::TasteRegister.instance).to receive(:aliases)
+          .and_return({})
+      end
+
+      it "aborts" do
+        expect { described_class.resolve_converter(:missing, log: log) }
+          .to raise_error(SystemExit)
+      end
+
+      def resolve_until_abort
+        described_class.resolve_converter(:missing, log: log)
+      rescue SystemExit
+        nil
+      end
+
+      it "records the failed load as a :parse Diagnostic in the given log" do
+        resolve_until_abort
+        expect(log.diagnostics.last).to have_attributes(parse_failure)
+      end
     end
   end
 
@@ -182,6 +225,14 @@ RSpec.describe Metanorma::Core::Isodoc do
                                     presxml: false)
       expect(described_class).to have_received(:resolve_converter)
         .with(:demo, presxml: false)
+    end
+
+    it "forwards log to resolve_converter" do
+      log = Metanorma::Utils::Log.new
+      allow(described_class).to receive(:resolve_converter) { converter }
+      described_class.create(:demo, lang: "en", script: "Latn", log: log)
+      expect(described_class).to have_received(:resolve_converter)
+        .with(:demo, presxml: true, log: log)
     end
   end
 end

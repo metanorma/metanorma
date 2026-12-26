@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "cgi"
 require "json"
 require_relative "../../isodoc-i18n"
 require_relative "template_resolver"
@@ -59,22 +58,43 @@ module Metanorma
       METANORMA_LOGO = "metanorma-logo.svg"
 
       class << self
+        EMPTY_REGISTRY = {}.freeze
+
         def render_registry
-          @render_registry ||= {}
+          if Ractor.current == Ractor.main
+            @render_registry ||= {}
+          else
+            @ractor_render_registry || EMPTY_REGISTRY
+          end
         end
 
         def register_render(type_class, method_name)
           resolved = resolve_type(type_class)
           render_registry[resolved] = method_name if resolved
+          publish_ractor_registries! if Ractor.current == Ractor.main
         end
 
         def inline_registry
-          @inline_registry ||= {}
+          if Ractor.current == Ractor.main
+            @inline_registry ||= {}
+          else
+            @ractor_inline_registry || EMPTY_REGISTRY
+          end
         end
 
         def register_inline_render(type_class, method_name)
           resolved = resolve_type(type_class)
           inline_registry[resolved] = method_name if resolved
+          publish_ractor_registries! if Ractor.current == Ractor.main
+        end
+
+        def publish_ractor_registries!
+          @ractor_render_registry =
+            Ractor.make_shareable((@render_registry || {}).dup.freeze)
+          @ractor_inline_registry =
+            Ractor.make_shareable((@inline_registry || {}).dup.freeze)
+        rescue Ractor::Error
+          nil
         end
 
         # type_class may be a Class or a String constant name. String form
@@ -134,7 +154,8 @@ module Metanorma
         def render_formula(...)     = @renderer.render_formula(...)
         def render_note(...)        = @renderer.render_note(...)
         def render_key(...)         = @renderer.render_key(...)
-        def render_image(...)       = @renderer.render_image(...)
+        def record_render_warning(...) = @renderer.record_render_warning(...)
+        def render_image(...) = @renderer.render_image(...)
         def render_stem_content(...) = @renderer.render_stem_content(...)
         def register_figure_entry(...) = @renderer.register_figure_entry(...)
         def render_note_children(...) = @renderer.render_note_children(...)
@@ -441,9 +462,6 @@ module Metanorma
 
       # --- Document Assembly ---
 
-      TEMPLATE_CACHE = {} # rubocop:disable Style/MutableConstant
-      TEMPLATE_CACHE_MUTEX = Mutex.new
-
       # Flavor renderers supply gem-owned Liquid directories, most-specific
       # first. A taste can prepend its directory to super without registration
       # or changing the theme. Organization theme templates retain priority.
@@ -451,20 +469,40 @@ module Metanorma
         []
       end
 
-      def render_liquid(template_name, assigns)
-        resolver = TemplateResolver.new(
-          [*theme.theme_template_directories, *template_directories, TEMPLATES_ROOT],
-        )
-        template_path = resolver.resolve(template_name)
-        template = TEMPLATE_CACHE_MUTEX.synchronize do
-          TEMPLATE_CACHE[template_path] ||= Liquid::Template.parse(File.read(template_path))
+      # One resolver per search path: it remembers where each template was
+      # found, so a render does not hit the filesystem for every element.
+      def template_resolver
+        directories = [*theme.theme_template_directories, *template_directories,
+                       TEMPLATES_ROOT]
+        unless @template_resolver_directories == directories
+          @template_resolver_directories = directories
+          @template_resolver = TemplateResolver.new(directories)
         end
+        @template_resolver
+      end
+
+      def render_liquid(template_name, assigns)
+        resolver = template_resolver
+        template_path = resolver.resolve(template_name)
+        template = cached_template(template_path)
         assigns = assigns.transform_keys(&:to_s) if assigns.is_a?(Hash)
         context = Liquid::Context.build(
           environments: assigns,
           registers: { file_system: resolver },
         )
         template.render(context)
+      end
+
+      # Parsed Liquid template cache, per Ractor (the Context memo).
+      def cached_template(template_path)
+        context = Metanorma::Context.current
+        cache = context.fetch(:metanorma_html_template_cache) { {} }
+        cache[template_path] ||
+          context.synchronize(:metanorma_html_template_cache) do
+            cache[template_path] ||= Liquid::Template.parse(
+              File.read(template_path),
+            )
+          end
       end
 
       # Site-mode hooks. A site build mixes Html::SitePage into the renderer:
@@ -538,17 +576,15 @@ module Metanorma
                                       default: "Open table of contents" },
         "back_to_top" => { key: "back_to_top", default: "Back to top" },
         "published" => { key: "published", default: "Published" },
-        # Reader header controls and settings menu.
         "search_document" => { key: "search_document",
                                default: "Search document" },
-        "search_document_title" => { key: "search_document_title",
-                                     default: "Search (/)" },
         "reader_settings" => { key: "reader_settings",
                                default: "Reader settings" },
         "settings" => { key: "settings", default: "Settings" },
         "decrease_font_size" => { key: "decrease_font_size",
                                   default: "Decrease font size" },
-        "smaller_text" => { key: "smaller_text", default: "Smaller text" },
+        "smaller_text" => { key: "smaller_text",
+                            default: "Smaller text" },
         "smaller" => { key: "smaller", default: "Smaller" },
         "increase_font_size" => { key: "increase_font_size",
                                   default: "Increase font size" },
@@ -558,21 +594,23 @@ module Metanorma
         "serif" => { key: "serif", default: "Serif" },
         "cycle_theme" => { key: "cycle_theme", default: "Cycle theme" },
         "theme" => { key: "theme", default: "Theme" },
-        "reading_mode" => { key: "reading_mode", default: "Reading mode" },
+        "reading_mode" => { key: "reading_mode",
+                            default: "Reading mode" },
         "reading_mode_title" => { key: "reading_mode_title",
                                   default: "Reading mode (r)" },
         "reading" => { key: "reading", default: "Reading" },
         "glossary" => { key: "glossary", default: "Glossary" },
-        "glossary_title" => { key: "glossary_title", default: "Glossary (g)" },
+        "glossary_title" => { key: "glossary_title",
+                              default: "Glossary (g)" },
         "keyboard_shortcuts" => { key: "keyboard_shortcuts",
                                   default: "Keyboard shortcuts" },
         "shortcuts_title" => { key: "shortcuts_title",
                                default: "Shortcuts (?)" },
         "shortcuts" => { key: "shortcuts", default: "Shortcuts" },
-        "reading_mode_banner" => {
-          key: "reading_mode_banner",
-          default: "Reader mode — press <kbd>R</kbd> or click"
-        },
+        "reader_mode_prefix" => { key: "reader_mode_prefix",
+                                  default: "Reader mode — press" },
+        "reader_mode_suffix" => { key: "reader_mode_suffix",
+                                  default: "or click" },
         "exit" => { key: "exit", default: "Exit" },
         # Footer credit.
         "generated_by" => {
@@ -631,6 +669,7 @@ module Metanorma
         "scrollable_code" => { key: "scrollable_code",
                                default: "Scrollable code" },
       }.freeze
+      Ractor.make_shareable(CHROME_I18N_KEYS)
 
       def chrome_labels
         @chrome_labels ||= CHROME_I18N_KEYS.each_with_object({}) do |(name, spec), out|
@@ -737,9 +776,12 @@ module Metanorma
 
       def build_styles
         pipeline = AssetPipeline.new
-        css = pipeline.compile_css(flavor_css: flavor_css_module)
-        parts = [theme.to_css_root, sourcecode_highlight_styles, css,
-                 theme.to_css_extras]
+        css = pipeline.compile_css(flavor_css: flavor_css_module,
+                                   defaults: false)
+        # The runtime bridge is a fallback layer: emitting it first lets the
+        # theme's own :root and [data-theme] token blocks win the cascade.
+        parts = [pipeline.compile_defaults_css, theme.to_css_root,
+                 sourcecode_highlight_styles, css, theme.to_css_extras]
         custom_css_path = theme.theme_css_path
         parts << File.read(custom_css_path) if custom_css_path
         parts.join("\n")
@@ -1115,7 +1157,7 @@ module Metanorma
       def render_link(link) = @inline_renderer.render_link(link)
       def render_xref(xref) = @inline_renderer.render_xref(xref)
       def render_eref(eref) = @inline_renderer.render_eref(eref)
-      def render_fn(fn) = @inline_renderer.render_fn(fn)
+      def render_fn(fn, **) = @inline_renderer.render_fn(fn, **)
       def render_concept(concept) = @inline_renderer.render_concept(concept)
       def render_fmt_stem(fmt_stem) = @inline_renderer.render_fmt_stem(fmt_stem)
       def render_mixed_content_in_order(node, **) = @inline_renderer.render_mixed_content_in_order(node, **)
@@ -1191,8 +1233,8 @@ module Metanorma
         @block_renderer.render_sourcecode(sc, **)
       end
 
-      def render_code_body_html(raw, lang: nil)
-        @block_renderer.render_code_body_html(raw, lang: lang)
+      def render_code_body_html(body, lang: nil)
+        @block_renderer.render_code_body_html(body, lang: lang)
       end
 
       def render_formula(formula,
@@ -1230,7 +1272,7 @@ children:, **)
         @block_renderer.render_block_children(model, children: children, **)
       end
 
-      def render_note_children(model) = @block_renderer.render_note_children(model)
+      def render_note_children(model, **) = @block_renderer.render_note_children(model, **)
       def render_simple_children(model) = @block_renderer.render_simple_children(model)
       def render_admonition_children(model) = @block_renderer.render_admonition_children(model)
 
@@ -1412,7 +1454,7 @@ level = 1)
       end
 
       def escape_html(text)
-        CGI.escapeHTML(text.to_s)
+        Metanorma::Utils.escape_html(text)
       end
 
       def skip_coverpage_node?(node)

@@ -1,5 +1,5 @@
 require "yaml"
-require_relative "../metanorma-utils"
+require_relative "../metanorma/utils"
 require "rhoella"
 
 module IsoDoc
@@ -62,9 +62,16 @@ module IsoDoc
       labels.deep_merge("punct" => punctuation_marks(data))
     end
 
+    # The available i18n pack tags, memoised per Ractor.
     def self.pack_tags
-      @pack_tags ||= Dir.glob(File.join(File.dirname(__FILE__),
-                                        "../isodoc-yaml/i18n-*.yaml"))
+      Metanorma::Context.current.fetch(:isodoc_i18n_pack_tags) do
+        pack_tags_data
+      end
+    end
+
+    def self.pack_tags_data
+      Dir.glob(File.join(File.dirname(__FILE__),
+                         "../isodoc-yaml/i18n-*.yaml"))
         .map { |f| File.basename(f, ".yaml").delete_prefix("i18n-") }
         .freeze
     end
@@ -267,7 +274,7 @@ module IsoDoc
     end
 
     def pack_path(lang)
-      File.join(File.dirname(__FILE__), "../isodoc-yaml/i18n-#{lang}.yaml")
+      self.class.pack_path(lang)
     end
 
     # locally defined in calling class. +base+ layers a complete pack under
@@ -288,10 +295,12 @@ module IsoDoc
 
     def set(key, val)
       @labels[key] = val
+      @label_keys = nil
     end
 
     def merge(new_labels)
       @labels = @labels.deep_merge(new_labels)
+      @label_keys = nil
     end
   end
 end

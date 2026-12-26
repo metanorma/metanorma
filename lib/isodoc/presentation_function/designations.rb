@@ -77,7 +77,7 @@ module IsoDoc
       # per term, so walk parents directly.
       in_fmt_related = false
       parent = term.parent
-      while parent.is_a?(Nokogiri::XML::Element)
+      while parent.is_a?(Moxml::Element)
         if parent.name == "fmt-related"
           in_fmt_related = true
           break
@@ -105,7 +105,7 @@ module IsoDoc
     # Directives, Part 2 term-entry layout; it never merges into the
     # term's line with the synonym separator.
     def abbreviated?(expression)
-      expression.is_a?(Nokogiri::XML::Element) &&
+      expression.is_a?(Moxml::Element) &&
         !expression.at(ns("./abbreviation-type")).nil?
     end
 
@@ -126,8 +126,10 @@ module IsoDoc
       name = d1.at(ns("./expression/name | ./letter-symbol/name | " \
                          "./graphical-symbol")) or return
       designation_annotate(d1, name, desgn)
+      # taken out first: adding d1 to this document copies it
+      src = s && "<fmt-termsource>#{to_xml(s.remove)}</fmt-termsource>"
       out << d1
-      s and out << s.wrap("<fmt-termsource></fmt-termsource>").parent
+      src and out << src
     end
 
     def designation_annotate(desgn, name, orig)

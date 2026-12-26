@@ -67,14 +67,13 @@ module Metanorma
       def isodoc_bibdata_parse(xmldoc)
         # initialise @isodoc.xrefs, for @isodoc.xrefs.info without
         # deep-copying, serializing, and re-parsing the whole body tree.
-        xml = Nokogiri::XML(metadata_shell_xml(xmldoc))
+        xml = Moxml.parse(metadata_shell_xml(xmldoc))
         @isodoc.bibdata(xml) # do i18n
       end
 
       def metadata_shell_xml(xmldoc)
         root = xmldoc.root
-        ns = @conv.xml_namespace ||
-          (root.is_a?(Nokogiri::XML::Node) ? root.namespace&.href : nil)
+        ns = @conv.xml_namespace || root.namespace&.href
         has_xmlns = false
         attrs = root.attributes.map do |entry|
           name, val = entry.is_a?(Array) ? [entry[0], entry[1].value] : [entry.name, entry.value]
@@ -197,7 +196,7 @@ module Metanorma
       def resolve_boilerplate_statement(built_in, user_add, statement)
         b = user_add.at("./#{statement}-statement") or return
         if a = built_in.at("./#{statement}-statement")
-          b.text.strip.empty? and a.remove or a.replace(b)
+          b.text.strip.empty? ? a.remove : a.replace(b)
         else
           built_in << b
         end
@@ -227,13 +226,15 @@ module Metanorma
 
       # If Asciidoctor, convert top clauses to tags and wrap in <boilerplate>
       def boilerplate_file_convert(file)
-        ret = Nokogiri::XML(file).root and return ret
+        ret = Moxml.parse(file, strict: false).root and return ret
         boilerplate_file_restructure(file)
       end
 
       def boilerplate_file_restructure(file)
         ret = adoc2xml(file, @conv.backend&.to_sym)
-        boilerplate_xml_cleanup(ret)
+        # a document of its own: once an element is removed, Moxml no longer
+        # finds the others whose namespace was taken off
+        ret = Moxml.parse(to_xml(boilerplate_xml_cleanup(ret))).root
         ret.name = "boilerplate"
         boilerplate_top_elements(ret)
         ret
@@ -270,7 +271,7 @@ module Metanorma
         ns = xml.namespace.href
         xml.traverse do |n|
           n.element? or next
-          n.namespace.href == ns and n.namespace = nil
+          n.namespace&.href == ns and n.namespace = nil
           /^_\d+$/.match?(n["id"]) and add_id(n)
         end
         xml

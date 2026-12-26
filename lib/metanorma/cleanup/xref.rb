@@ -198,6 +198,11 @@ module Metanorma
       # targets to the converter so the bibliography pass does not escalate
       # them into relaton fetches.
       def unresolved_xref_cleanup(xmldoc)
+        # Headless conversions are snippets (e.g. the terms-source
+        # boilerplate holding <<source>>) spliced into the main document;
+        # their cross-references resolve there, against the bibliography
+        # the snippet does not carry.
+        @conv.semantic_headless? and return
         @unresolved_xrefs_reported and return
         targets = unresolved_xref_targets(xmldoc)
         targets.empty? and return

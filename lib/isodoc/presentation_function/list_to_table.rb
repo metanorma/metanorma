@@ -35,7 +35,7 @@ module IsoDoc
       xml += list_table_header(elem, cellcount)
       xml += list_table_body(elem, cellcount)
       xml += "</table>"
-      Nokogiri::XML(xml).root
+      Moxml.parse(xml).root
     end
 
     # global table title if there are no nested titled in the list:

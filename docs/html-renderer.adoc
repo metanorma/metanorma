@@ -227,6 +227,12 @@ The HTML renderer expects **presentation XML** (not source XML). Presentation XM
 
 The renderer prioritizes `fmt-*` elements for rendering, falling back to semantic elements when display elements are absent.
 
+== Numbering labels and footnotes
+
+Structural numbers (clauses, annexes, figures, tables, notes, examples, formulas, lists) are driven by the flavor's LADL label style profile (`label_style.lml`), resolved through `Metanorma::Html::LabelProfile` and projected onto the document by `Metanorma::Html::Labeller`. Flavors listed in `LabelProfile::KALEIDL_FLAVORS` print kaleidl's numbers; other flavors keep isodoc's baked presentation-XML numbers. Elements inside a `<semx>` wrapper restate referenced content and are not numbered again.
+
+Footnotes are outside the LADL/MN 112 profile vocabulary. Footnote references and bodies are numbered and labelled in isodoc presentation XML (`fn_ref_label` → `<fmt-fn-label>`), and the HTML renderer prints those labels unchanged. A flavor that needs different footnote markup customizes its `PresentationXMLConvert#fn_ref_label`; the label style profile has no footnote labeller.
+
 == Asset Pipeline
 
 The `AssetPipeline` compiles CSS and JavaScript from modular source files into inline `<style>` and `<script>` blocks for self-contained output.

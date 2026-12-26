@@ -17,16 +17,52 @@ module Metanorma
 
         # The map depends only on the model class's xml mapping, which is
         # immutable after class definition — cache one map per mapping
-        # object instead of rebuilding it for every rendered node.
+        # object instead of rebuilding it for every rendered node. The
+        # main Ractor keeps the cache in the module ivar; a non-main
+        # Ractor cannot read it, so it keeps its own in a Thread-local
+        # slot.
         @cache = {}.compare_by_identity
 
         def element_to_attr_map(xml_mapping)
-          @cache[xml_mapping] ||= build_map(xml_mapping)
+          element_order_cache[xml_mapping] ||= build_map(xml_mapping)
+        end
+
+        def element_order_cache
+          if Ractor.current == Ractor.main
+            @cache
+          else
+            Thread.current[:metanorma_html_element_order_cache] ||=
+              {}.compare_by_identity
+          end
         end
 
         # Test/benchmark hook: drop all memoized maps.
         def reset_cache!
           @cache.clear
+          if Ractor.current == Ractor.main
+            @cache
+          else
+            Thread.current[:metanorma_html_element_order_cache] = nil
+          end
+        end
+
+        # The node's child objects in document order; none when the parse
+        # recorded no order.
+        def children(node)
+          return [] unless node.is_a?(Lutaml::Model::Serializable)
+
+          mapping = node.class.mappings_for(:xml, node.lutaml_register)
+          return [] unless mapping
+
+          attrs = element_to_attr_map(mapping)
+          seen = Hash.new(0)
+          Array(node.element_order).filter_map do |el|
+            attr = el.element? && attrs[el.name] or next
+            value = node.public_send(attr)
+            next value unless value.is_a?(Array)
+
+            value[(seen[attr] += 1) - 1]
+          end
         end
 
         # Presentation-layer wrappers (fmt-title, fmt-name,

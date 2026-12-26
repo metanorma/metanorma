@@ -1,6 +1,7 @@
 module IsoDoc
   class PresentationXMLConvert < ::IsoDoc::Convert
     def references(docxml)
+      @authored_display_tags = authored_display_tags(docxml)
       @ref_renderings = references_render(docxml)
       docxml.xpath(ns("//references/bibitem")).each do |x|
         bibitem(x, @ref_renderings)
@@ -9,6 +10,14 @@ module IsoDoc
       bibliography_bibitem_number(docxml)
       hidden_items(docxml)
       move_norm_ref_to_sections(docxml)
+    end
+
+    def authored_display_tags(docxml)
+      xpath = "//references/bibitem/docidentifier" \
+              "[@scope = 'biblio-tag'][@type = 'biblio-tag-display']"
+      docxml.xpath(ns(xpath)).each_with_object({}) do |d, m|
+        m[d.parent["id"]] ||= to_xml(d.children)
+      end
     end
 
     def reference_names(docxml)

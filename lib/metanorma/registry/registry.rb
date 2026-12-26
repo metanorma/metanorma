@@ -1,6 +1,5 @@
 # Registry of all Metanorma types and entry points
 
-require "singleton"
 require "metanorma-taste"
 
 class Error < StandardError
@@ -9,10 +8,10 @@ end
 module Metanorma
   # Central registry for managing Metanorma processors, flavors, and their aliases
   #
-  # This singleton class provides a centralized registry for:
-  # - Metanorma processors (document format processors)
-  # - Flavor aliases registered at runtime (processor short names, tastes)
-  # - Taste configurations (via TasteRegister integration)
+  # The registry is scoped to the current Ractor's {Metanorma::Context}:
+  # the main Ractor keeps one instance, and a worker builds its own from
+  # the processor classes registered in main. A worker never reads the
+  # main registry's mutable processor table.
   #
   # Each flavor carries exactly one canonical name; the former
   # legacy-alias table (csd, m3d, mpfd, csand) is deleted — an unknown
@@ -35,9 +34,61 @@ module Metanorma
   #   formats = registry.output_formats
   #   backends = registry.supported_backends
   class Registry
-    include Singleton
-
     attr_reader :processors, :tastes
+
+    # The current Ractor's registry. The main Ractor records the processor
+    # classes and custom aliases registered on it; a worker rebuilds its
+    # own registry from those shareable snapshots.
+    def self.instance
+      Metanorma::Context.current.fetch(:registry) do
+        new.tap do |registry|
+          registered_processor_classes.each { |klass| registry.register(klass) }
+          registered_alias_map.each do |name, target|
+            registry.register_alias(name, target)
+          end
+        end
+      end
+    end
+
+    # Processor classes registered in the main Ractor. Workers read this
+    # shareable snapshot; an empty registry in a worker is not written back.
+    def self.registered_processor_classes
+      classes = @registered_processor_classes
+      return classes if classes
+      return Ractor.make_shareable([]) unless Ractor.current == Ractor.main
+
+      @registered_processor_classes = Ractor.make_shareable([])
+    end
+
+    def self.register_processor_class(processor)
+      return unless Ractor.current == Ractor.main
+      return if registered_processor_classes.include?(processor)
+
+      @registered_processor_classes = Ractor.make_shareable(
+        (registered_processor_classes + [processor]).freeze,
+      )
+    end
+
+    # Custom aliases registered in the main Ractor (register_alias).
+    def self.registered_alias_map
+      aliases = @registered_alias_map
+      return aliases if aliases
+      return Ractor.make_shareable({}) unless Ractor.current == Ractor.main
+
+      @registered_alias_map = Ractor.make_shareable({})
+    end
+
+    def self.register_processor_alias(alias_name, target_flavor)
+      return unless Ractor.current == Ractor.main
+
+      name = alias_name.to_sym
+      target = target_flavor.to_sym
+      return if registered_alias_map[name] == target
+
+      @registered_alias_map = Ractor.make_shareable(
+        registered_alias_map.merge(name => target),
+      )
+    end
 
     # Initialize the registry with processors, tastes, and aliases
     #
@@ -94,6 +145,7 @@ module Metanorma
     #   registry.register_alias(:icc, :custom_iso)
     def register_alias(alias_name, target_flavor)
       @custom_aliases[alias_name.to_sym] = target_flavor.to_sym
+      self.class.register_processor_alias(alias_name, target_flavor)
     end
 
     # Register a Metanorma processor
@@ -123,6 +175,7 @@ module Metanorma
 
       # Create aliases for all short names pointing to canonical name
       short_names.each { |name| @custom_aliases[name] = canonical_name }
+      self.class.register_processor_class(processor)
 
       Util.log("[metanorma] processor \"#{short_names.first}\" registered", :info)
       short_names

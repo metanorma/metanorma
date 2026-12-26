@@ -9,7 +9,7 @@ require "fileutils"
 # them. The mint is now a UUIDv5 over the document identity, the
 # element's text, and the occurrence ordinal of that text.
 RSpec.describe "deterministic anchor-less ids" do
-  before { FileUtils.rm_f "test.doc" }
+  before { FileUtils.rm_f "test.docx" }
 
   let(:input) do
     <<~INPUT

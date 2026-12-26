@@ -5,9 +5,17 @@ module IsoDoc
     end
 
     def xref_init(lang, script, _klass, i18n, options)
-      html = WordConvert.new(language: @lang, script: @script)
-      @xrefs = Xref.new(lang, script, html, i18n, options)
+      @xrefs = Xref.new(lang, script, xref_host(@lang, @script), i18n,
+                        options)
       @xrefs
+    end
+
+    # The object Xref asks for clause XPaths, connectives and the
+    # bibliography renderer. Those all live on the base Convert (through the
+    # Common mixins), so the host is a plain Convert, not an output-format
+    # converter.
+    def xref_host(lang, script)
+      Convert.new(language: lang, script: script)
     end
 
     def i18n_init(lang, script, locale, i18nyaml = nil)
@@ -99,9 +107,14 @@ module IsoDoc
         STANDOC_36: { category: "Anchors",
                       error: "ID %s has already been used at line %s",
                       severity: 0 },
+        # the presentation stage's restatement of the STANDOC_38 broken
+        # xref check: a suppression rule for STANDOC_38 applies to it too
         ISODOC_1: { category: "Crossreferences",
                     error: "Anchor %s pointed to by %s " \
-                           "is not defined in the document", severity: 1 },
+                           "is not defined in the document", severity: 1,
+                    answers_to: %w(STANDOC_38) },
+        ISODOC_2: { category: "Maths",
+                    error: "Number formatting failed: %s", severity: 1 },
       }
       # rubocop:enable Naming/VariableNumber
     end
@@ -209,11 +222,11 @@ module IsoDoc
       docid_all_parts(text, citation)
       fragment_verbatim_text?(text) and
         return text_node_xml(text.gsub(/ /, "\u00a0"))
-      x = Nokogiri::XML::DocumentFragment.parse(text)
+      x = Moxml.parse("<doc>#{text}</doc>").root
       (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
         n.replace(n.text.gsub(/ /, "&#xa0;"))
       end
-      to_xml(x)
+      to_xml(x.children)
     end
 
     def docid_all_parts(text, citation)
@@ -242,7 +255,8 @@ module IsoDoc
     def omit_docid_prefix(prefix)
       prefix.nil? || prefix.empty? and return true
       %w(ISO IEC IEV ITU W3C BIPM NIST BSI CEN EASC csd metanorma
-         repository metanorma-ordinal author-date title).include? prefix
+         repository metanorma-ordinal author-date title
+         biblio-tag-display).include? prefix
     end
 
     def connectives_spans(text)

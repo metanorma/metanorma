@@ -61,6 +61,27 @@ RSpec.describe Metanorma::Standoc, type: :validation do
      warning.scan("unresolved cross-reference").size]
   end
 
+  def term_source_boilerplate_verdict
+    input = <<~ADOC
+      #{ASCIIDOC_BLANK_HDR}
+      == Terms and definitions
+
+      [source=iso216]
+      === Terms and definitions
+
+      ==== Term
+      Definition.
+
+      [bibliography]
+      == Bibliography
+
+      * [[[iso216,ISO 216]]]
+    ADOC
+    _xml, messages, warning = convert_capturing(input)
+    [warning.include?("unresolved cross-reference target(s): iso216"),
+     unresolved_message?(messages, "iso216")]
+  end
+
   def pubid_parses
     require "pubid"
     parsed = []
@@ -118,5 +139,9 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "reports a mangled-URN target as a target, not a docid" do
     expect(mangled_urn_verdict).to eq([true, false, true, 1])
+  end
+
+  it "does not report the generated term-source boilerplate xref" do
+    expect(term_source_boilerplate_verdict).to eq([false, false])
   end
 end

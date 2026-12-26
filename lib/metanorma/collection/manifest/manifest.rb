@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require "moxml"
 
 module Metanorma
@@ -20,9 +20,10 @@ module Metanorma
       # @param title [String, nil]
       # @param docref [Array<Hash{String=>String}>]
       # @param manifest [Array<Metanorma::Collection::Manifest>]
-      def initialize(config, collection, dir)
+      def initialize(config, collection, dir, novalid: false)
         @collection = collection
         @dir = dir
+        @novalid = novalid
         @disambig = ::Metanorma::Collection::Util::DisambigFiles.new
         @identifier_aliases = {}
         @config = manifest_postprocess(config)
@@ -121,7 +122,7 @@ module Metanorma
           config.id, config.title, config.type, config.url,
           Array(config.entry).map do |e|
             [e.id, e.title, e.type, e.url, e.file]
-          end,
+          end
         ].flatten.join(" ")
       end
 
@@ -149,11 +150,9 @@ module Metanorma
       def load_isodoc
         @isodoc and return
         @collection.compile.load_flavor(@flavor)
-        # The docid surface (#docid_prefix, #i18n_init) is legacy IsoDoc
-        # only; the document HTML engine does not implement it.
-        @isodoc = Metanorma::Core::Isodoc.resolve_converter(
-          @flavor, presxml: false, html_engine: :isodoc,
-        )
+        # The docid surface (#docid_prefix, #i18n_init) is on IsoDoc::Convert;
+        # the metadata converter serves it without an HTML engine.
+        @isodoc = Util.load_isodoc(@flavor)
         @isodoc.i18n_init(@lang, @script, nil) # for @i18n.all_parts in docid
       end
 
@@ -196,7 +195,7 @@ module Metanorma
         currdir = File.dirname(f)
         @collection.class.check_file_existence(f)
         entry.file = nil
-        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+        entry.entry = ::Lutaml::Model::Config.with_adapter(xml: :leptris) do
           ::Metanorma::Collection::Config::Config
             .from_yaml(File.read(f)).manifest
         end
@@ -251,9 +250,10 @@ module Metanorma
         File.exist?(f) or raise AdocFileNotFoundException.new "#{f} not found!"
         compile_adoc_file?(file) or return
         ::Metanorma::Util.log("[metanorma] Info: Compiling #{f}...", :warning)
-        ::Metanorma::Compile.new
-          .compile(f, { agree_to_terms: true, install_fonts: false,
-                        extension_keys: [:xml] }.merge(base_dir_options))
+        options = { agree_to_terms: true, install_fonts: false,
+                    extension_keys: [:xml] }.merge(base_dir_options)
+        options[:novalid] = true if @novalid
+        ::Metanorma::Compile.new.compile(f, options)
         ::Metanorma::Util.log("[metanorma] Info: Compiling #{f}...done!",
                               :warning)
       end
@@ -302,7 +302,7 @@ module Metanorma
 
       def to_xml(builder = nil)
         clean_manifest(@config)
-        xml = ::Lutaml::Model::Config.with_adapter(xml: :nokogiri) do
+        xml = ::Lutaml::Model::Config.with_adapter(xml: :leptris) do
           @config.to_xml
         end
         if builder

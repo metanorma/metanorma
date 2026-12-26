@@ -2,8 +2,8 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Standoc do
   describe "schema validation" do
-    it "validates a metadata-complete document against the compile schema" do
-      input = <<~INPUT
+    let(:valid_input) do
+      <<~INPUT
         = Document title
         Author
         :docfile: test.adoc
@@ -15,34 +15,50 @@ RSpec.describe Metanorma::Standoc do
         == Clause
         Para
       INPUT
-
-      expect { Asciidoctor.convert(input, *OPTIONS) }
-        .to output(/Syntax Valid!/).to_stderr
     end
 
-    it "reports schema violations with line and column in the error log" do
-      input = <<~INPUT
-        = Document title
-        Author
-        :docfile: test.adoc
-        :nodoc:
-        :docnumber: 1000
-        :copyright-year: 2026
-        :publisher: Ribose
+    # The repository tracks test.err.html and test.xml in its root, so
+    # these conversions run in a throwaway directory: written in the root,
+    # their output would rewrite the tracked files. Returns the text of the
+    # run's diagnostics report.
+    def convert_in_tmpdir(input)
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          Asciidoctor.convert(input, *OPTIONS)
+          diagnostics_text("test.diagnostics.json")
+        end
+      end
+    end
 
-        == Clause
-
-        === Subclause
-
-        Para
-      INPUT
+    def injected_violation_log
       allow_any_instance_of(Metanorma::Standoc::Validate::Schema)
         .to receive(:schema_validate_errors)
         .and_return([{ line: 1, column: 1, message: "injected violation" }])
+      convert_in_tmpdir(valid_input)
+    end
 
-      File.delete("test.err.html") if File.exist?("test.err.html")
-      Asciidoctor.convert(input, *OPTIONS)
-      expect(File.read("test.err.html")).to include("injected violation")
+    def tracked_outputs
+      %w(test.err.html test.xml).to_h do |f|
+        [f, File.exist?(f) ? File.binread(f) : nil]
+      end
+    end
+
+    it "validates a metadata-complete document against the compile schema" do
+      expect { convert_in_tmpdir(valid_input) }
+        .to output(/Syntax Valid!/).to_stderr
+    end
+
+    it "leaves the repository's tracked test.err.html and test.xml alone" do
+      before = tracked_outputs
+      expect { convert_in_tmpdir(valid_input) }.to output.to_stderr
+      injected_violation_log
+
+      expect(tracked_outputs).to eq before
+    end
+
+    it "reports schema violations with line and column in the diagnostics " \
+       "report" do
+      expect(injected_violation_log).to include("injected violation")
     end
 
     it "aborts cleanly when the schema itself fails to parse" do
@@ -65,6 +81,117 @@ RSpec.describe Metanorma::Standoc do
         .not_to raise_error
       expect(conv).to have_received(:clean_abort)
         .with(/Schema validation failed with error/, {})
+    end
+  end
+
+  describe "schema channel diagnostics" do
+    let(:validator_class) do
+      Class.new do
+        include Metanorma::Standoc::Validate::Schema
+        attr_reader :log
+
+        def initialize(xml)
+          @conv = Metanorma::Standoc::Converter.new(:standoc, {})
+          @xml = xml
+          @log = Metanorma::Utils::Log.new
+          @log.add_msg(Metanorma::Standoc::Converter::STANDOC_LOG_MESSAGES)
+        end
+
+        def to_xml(_doc)
+          @xml
+        end
+      end
+    end
+
+    let(:schema) do
+      File.expand_path("../../lib/metanorma/validate/standoc-compile.rng",
+                       __dir__)
+    end
+
+    # The <p> start tag ends at column 26 of line 5: the column is the
+    # one after the tag's ">", as Jing reports it.
+    let(:rng_xml) do
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic">
+          <bibdata type="standard"><title>x</title></bibdata>
+          <sections>
+            <clause id="a">
+              <p id="b" bogus="1">x</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
+    end
+
+    it "emits an RNG violation as a Diagnostic with line, column and " \
+       "rule_id" do
+      validator = validator_class.new(rng_xml)
+      validator.schema_validate(nil, schema)
+      d = validator.log.diagnostics
+        .find { |x| x.message == 'attribute "bogus" not allowed' }
+
+      expect(d).to be_a(Metanorma::Diagnostic)
+      expect(d.rule_id).to eq "rng:attr-not-allowed"
+      expect(d.stage).to eq "validation"
+      expect([d.source_span.line, d.source_span.column]).to eq [5, 27]
+      expect(d.message_ref).to eq "STANDOC_7"
+      expect([d.severity, d.policy]).to eq [2, "warning"]
+    end
+
+    # The schematron channel waits for #1381: this card ships the RNG
+    # channel only, so the Schema mixin defines no schematron methods
+    # and loads no schematron engine.
+    it "offers no schematron channel yet" do
+      mixin = Metanorma::Standoc::Validate::Schema
+      schematron = %i(schematron_validate schematron_diagnostics
+                      schematron_diagnostic claim_assert_id squash
+                      schematron_assert_ids rule_assert_ids
+                      rule_context_paths node_paths)
+      defined = schematron.select do |m|
+        mixin.method_defined?(m) || mixin.private_method_defined?(m)
+      end
+
+      expect(defined).to be_empty
+      expect($LOADED_FEATURES.grep(%r{leptris/xml/schematron})).to be_empty
+    end
+
+    it "lists each emitted finding once in the err.html store, under " \
+       "STANDOC_7 at its XML line and column" do
+      validator = validator_class.new(rng_xml)
+      validator.schema_validate(nil, schema)
+      entry = validator.log.messages
+        .find { |m| m[:error] == 'attribute "bogus" not allowed' }
+
+      expect(validator.log.messages.size)
+        .to eq validator.log.diagnostics.size
+      expect(entry).to include(error_id: "STANDOC_7",
+                               location: "XML Line 000005:27",
+                               line: "000005", severity: 2)
+    end
+
+    it "keeps STANDOC_7 error-id filtering for the RNG channel" do
+      validator = validator_class.new(rng_xml)
+      validator.log.suppress_log[:error_ids] << "STANDOC_7"
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics).to be_empty
+      expect(validator.log.messages).to be_empty
+    end
+
+    it "applies a STANDOC_7 suppression rule to the RNG channel" do
+      validator = validator_class.new(rng_xml)
+      hook = Object.new
+      def hook.action_for(id:, message:, **)
+        (id == "STANDOC_7" && message.include?("bogus")) or return nil
+        { action: :exclude, reason: "bogus attribute" }
+      end
+      validator.log.suppression = hook
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics.map(&:message).join)
+        .not_to include("bogus")
+      expect(validator.log.suppressed_messages.map { |m| m[:error_id] })
+        .to eq ["STANDOC_7"]
     end
   end
 end

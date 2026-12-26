@@ -5,11 +5,7 @@ class Array
 end
 
 require_relative "metanorma/version"
-require_relative "metanorma-core"
-# metanorma-core ships a file at the same path, so a load-path require of
-# metanorma/util loads only whichever gem comes first on $LOAD_PATH. Loading
-# this file by relative path registers this gem's own Util members
-# (FontistHelper, FontWeights) whatever the order.
+require_relative "metanorma/core"
 require_relative "metanorma/util"
 require_relative "metanorma/compile/compile"
 require_relative "metanorma/collection/collection"

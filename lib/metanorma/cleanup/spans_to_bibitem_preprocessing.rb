@@ -27,7 +27,8 @@ module Metanorma
 
         def extract_docid(bib)
           bib.xpath("./docidentifier").each_with_object([]) do |d, m|
-            m << { key: "docid", type: d["type"], val: d.text }
+            m << { key: "docid", type: d["type"], scope: d["scope"],
+                   val: d.text }
             d.remove unless bib.at("./title")
           end
         end
@@ -46,8 +47,9 @@ module Metanorma
         def span_preprocess1(span, ret)
           case span[:key]
           when "uri", "docid", "classification", "keyword"
-            val = link_unwrap(Nokogiri::XML.fragment(span[:val])).to_xml
-            ret[span[:key].to_sym] << { type: span[:type], val: }
+            val = link_unwrap(Moxml::DocumentFragment.parse(span[:val])).to_xml
+            ret[span[:key].to_sym] << { type: span[:type], scope: span[:scope],
+                                        val: }
           when "date"
             ret[span[:key].to_sym] << { type: span[:type] || "published",
                                         val: span[:val] }

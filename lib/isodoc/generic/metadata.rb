@@ -1,31 +1,5 @@
 require_relative "../../isodoc"
-require "nokogiri"
 require_relative "utils"
-
-class Nokogiri::XML::Node
-  TYPENAMES = { 1 => "element", 2 => "attribute", 3 => "text",
-                4 => "cdata", 8 => "comment" }.freeze
-  def to_hash
-    { kind: TYPENAMES[node_type], name: name }.tap do |h|
-      h[:text] = text&.strip
-      a = attribute_nodes.map(&:to_hash)
-      if element? && !a.empty?
-        h[:attr] = a.inject({}) do |m, v|
-          m[v[:name]] = v[:text]
-          m
-        end
-      end
-      c = children.map(&:to_hash)
-      if element? && !(c&.size == 1 && c[0][:kind] == "text")
-        h.merge! kids: c.delete_if { |n| n[:kind] == "text" && n[:text].empty? }
-      end
-    end
-  end
-end
-
-class Nokogiri::XML::Document
-  def to_hash; root.to_hash; end
-end
 
 module IsoDoc
   module Generic
@@ -71,6 +45,33 @@ module IsoDoc
         a = b["abbreviation"] and set(:doctype_abbr, a)
       end
 
+      NODE_KINDS = { element: "element", attribute: "attribute",
+                     text: "text", cdata: "cdata", comment: "comment" }.freeze
+
+      # The metadata-extension hash shape of a node: kind/name/text, the
+      # attributes of an element, and (unless the element holds a single
+      # text node) its children.
+      def node_hash(node)
+        { kind: NODE_KINDS[node.node_type], name: node.name }.tap do |h|
+          h[:text] = node.text&.strip
+          if node.element?
+            a = node.attribute_nodes.map do |v|
+              { kind: "attribute", name: v.name, text: v.value&.strip }
+            end
+            h[:attr] = a.inject({}) do |m, v|
+              m[v[:name]] = v[:text]
+              m
+            end unless a.empty?
+          end
+          c = node.children.map { |n| node_hash(n) }
+          if node.element? && !(c.size == 1 && c[0][:kind] == "text")
+            h[:kids] = c.delete_if do |n|
+              n[:kind] == "text" && n[:text].empty?
+            end
+          end
+        end
+      end
+
       def xmlhash2hash(hash)
         ret = {}
         hash.nil? || hash[:kind] != "element" and return ret
@@ -97,7 +98,7 @@ module IsoDoc
       # existing flavour templates.
       def ext(isoxml, _out)
         b = isoxml&.at(ns("//bibdata/ext")) or return
-        set(:metadata_extensions, xmlhash2hash(b.to_hash)["ext"])
+        set(:metadata_extensions, xmlhash2hash(node_hash(b))["ext"])
       end
 
       include Utils

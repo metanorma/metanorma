@@ -95,8 +95,9 @@ module Metanorma
 
       def recommendation_base(node, klass)
         out = node.document.create_element(klass)
-        node.attributes.each do |k, v|
-          out[k] = v
+        node.attributes.each do |a|
+          name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+          out[name] = value
         end
         out
       end

@@ -31,6 +31,7 @@ module Metanorma
         # Every block the note model reads; a block missing here is parsed
         # and then silently dropped from the page.
         NOTE_CHILDREN = {
+          content: :render_paragraph,
           paragraphs: :render_paragraph,
           semx: :render_note_semx_content,
           ul: :render_unordered_list,
@@ -59,7 +60,17 @@ module Metanorma
         }.freeze
 
         def render_admonition_children(model)
-          render_block_children(model, children: ADMONITION_CHILDREN)
+          render_admonition_text(model) +
+            render_block_children(model, children: ADMONITION_CHILDREN)
+        end
+
+        # Text written straight into the admonition, with no paragraph
+        # around it (the IEEE introduction's disclaimer).
+        def render_admonition_text(model)
+          return "" if Array(safe_attr(model, :text)).join.strip.empty?
+
+          render_label_paragraph(coordinator.render_mixed_inline(model),
+                                 label: nil, label_class: nil)
         end
 
         # Presentation notes whose body arrives wrapped in a semx slice.
@@ -371,10 +382,13 @@ module Metanorma
           labeled = ul.listitem&.any? { |li| list_label(li) } || false
           attrs = element_attrs(id: safe_attr(ul, :id),
                                 class: labeled ? "mn-labeled-list" : nil)
-          items = ul.listitem&.filter_map do |li|
-            render_list_item_content(li, labeled: labeled)
-          end || []
-          render_list_with_attached_notes(ul, items, "ul", attrs)
+          notes = notes_after_items(ul)
+          items = Array(ul.listitem).filter_map do |li|
+            render_list_item_content(li, labeled: labeled,
+                                         notes: notes.fetch(li.object_id, []))
+          end
+          render_list_with_attached_notes(ul, items, "ul", attrs,
+                                          notes.values.flatten)
         end
 
         def render_table_cell(cell, force_tag = nil)
@@ -420,23 +434,43 @@ module Metanorma
           attrs = element_attrs(id: safe_attr(ol, :id),
                                 class: labeled ? "mn-labeled-list" : nil,
                                 start: safe_attr(ol, :start), type: safe_attr(ol, :type_attr))
-          items = ol.listitem&.filter_map do |li|
-            render_list_item_content(li, labeled: labeled)
-          end || []
-          render_list_with_attached_notes(ol, items, "ol", attrs)
+          notes = notes_after_items(ol)
+          items = Array(ol.listitem).filter_map do |li|
+            render_list_item_content(li, labeled: labeled,
+                                         notes: notes.fetch(li.object_id, []))
+          end
+          render_list_with_attached_notes(ol, items, "ol", attrs,
+                                          notes.values.flatten)
         end
 
-        # Lists can carry attached notes (e.g. <note> siblings of the
-        # <li> children); render them after the list items so they are
-        # not dropped.
-        def render_list_with_attached_notes(list, items, list_tag, attrs)
+        # The notes written between two items, by the id of the item object
+        # they follow: they stay with it, inside its <li>.
+        def notes_after_items(list)
+          items, pending = {}, []
+          previous = nil
+          ElementOrderTraversal.children(list).each do |child|
+            if Array(list.listitem).any? { |li| li.equal?(child) }
+              items[previous.object_id] = pending if previous && pending.any?
+              previous = child
+              pending = []
+            elsif Array(safe_attr(list, :note)).any? { |n| n.equal?(child) }
+              pending << child if previous
+            end
+          end
+          items
+        end
+
+        # Notes after the last item belong to the list: they are rendered
+        # after it. `placed` are the ones already set inside an item.
+        def render_list_with_attached_notes(list, items, list_tag, attrs, placed)
           items_html = render_liquid("_list.html.liquid", {
                                        "list_tag" => list_tag,
                                        "attrs" => attrs,
                                        "items" => items,
                                      })
-          notes = safe_attr(list, :note)
-          note_parts = Array(notes).filter_map { |note| coordinator.render(note) || "" }
+          notes = Array(safe_attr(list, :note))
+            .reject { |note| placed.any? { |done| done.equal?(note) } }
+          note_parts = notes.filter_map { |note| coordinator.render(note) || "" }
           items_html = list_title_html(list) + items_html
           return items_html if note_parts.empty?
 
@@ -464,7 +498,7 @@ module Metanorma
                         })
         end
 
-        def render_list_item_content(li, labeled: false)
+        def render_list_item_content(li, labeled: false, notes: [])
           li_id = safe_attr(li, :id)
           attrs = li_id ? %( id="#{escape_html(li_id)}") : ""
           label = labeled ? list_label(li) : nil
@@ -478,7 +512,7 @@ module Metanorma
                   end
           render_liquid("_list_item.html.liquid", "attrs" => attrs,
                                                   "label" => label && escape_html(label),
-                                                  "content" => inner)
+                                                  "content" => inner.to_s + notes.map { |n| coordinator.render(n) }.join)
         end
 
         # Label glyph for a list item, taken from the presentation XML
@@ -587,8 +621,7 @@ module Metanorma
             return render_liquid("_element.html.liquid", {
                                    "tag" => "span",
                                    "extra_attrs" => element_attrs(
-                                     id: safe_attr(image, :id),
-                                     class: "figure-svg",
+                                     **inline_svg_image_attrs(image, svg_xml),
                                    ),
                                    "content" => clean_inline_svg(svg_xml),
                                  })
@@ -601,10 +634,82 @@ module Metanorma
             src: src,
             alt: safe_attr(image, :alt),
             loading: "lazy",
-            height: raster ? safe_attr(image, :height) : nil,
-            width: raster ? safe_attr(image, :width) : nil,
+            decoding: "async",
+            **(raster ? image_dimension_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        CSS_DIMENSION = /
+          \A(\d+(?:\.\d+)?)
+          (mm|cm|in|pt|pc|px|%|em|rem|ex|ch|vw|vh|vmin|vmax)?
+          \z
+        /ix
+
+        # Non-auto width/height pairs declared on the image.
+        def image_dimensions(image)
+          %i[width height].filter_map do |dim|
+            value = safe_attr(image, dim).to_s.strip
+            next if value.empty? || value.casecmp?("auto")
+
+            [dim, value]
+          end
+        end
+
+        # HTML width/height attributes accept non-negative integers only;
+        # document dimensions in CSS units (mm, %, ...) move to the style
+        # attribute.
+        def image_dimension_attrs(image)
+          attrs = {}
+          style = []
+          image_dimensions(image).each do |dim, value|
+            if value.match?(/\A\d+\z/)
+              attrs[dim] = value
+            elsif (css = css_dimension(value))
+              style << "#{dim}: #{css}"
+            end
+          end
+          attrs[:style] = style.join("; ") unless style.empty?
+          attrs
+        end
+
+        # Inline SVG images get the declared dimensions on the wrapper (the
+        # SVG itself is stripped of fixed sizing), plus an accessible name
+        # from the image's alt text. Without dimensions on the image, the
+        # SVG root's own width/height supply the size.
+        def inline_svg_image_attrs(image, svg_xml)
+          attrs = { id: safe_attr(image, :id), class: "figure-svg" }
+          dims = image_dimensions(image)
+          dims = svg_root_dimensions(svg_xml) if dims.empty?
+          style = dims.filter_map do |dim, value|
+            css = css_dimension(value)
+            "#{dim}: #{css}" if css
+          end
+          attrs[:style] = style.join("; ") unless style.empty?
+          alt = safe_attr(image, :alt).to_s.strip
+          unless alt.empty?
+            attrs[:role] = "img"
+            attrs[:"aria-label"] = alt
+          end
+          attrs
+        end
+
+        def svg_root_dimensions(svg_xml)
+          tag = svg_xml.to_s[/<svg\b[^>]*>/m].to_s
+          %i[width height].filter_map do |dim|
+            value = tag[/\s#{dim}="([^"]*)"/i, 1].to_s.strip
+            next if value.empty? || value.casecmp?("auto")
+
+            [dim, value]
+          end
+        end
+
+        # A CSS length for a document dimension: integers are CSS pixels,
+        # CSS units stay as written; anything else yields nil.
+        def css_dimension(value)
+          m = CSS_DIMENSION.match(value) or return nil
+
+          m[2] ? value : "#{value}px"
         end
 
         # postMN parity: browser-native lazy loading; SVGs stay responsive
@@ -619,7 +724,7 @@ module Metanorma
         def clean_inline_svg(svg_xml)
           svg_xml.to_s.sub(/<svg\b[^>]*>/m) do |tag|
             cleaned = tag.gsub(
-              /\s(?:preserveAspectRatio|width|height)="[^"]*"/,
+              /\s(?:preserveAspectRatio|width|height)="[^"]*"/i,
               "",
             )
             style = cleaned.match(/\sstyle="([^"]*)"/)
@@ -750,52 +855,91 @@ module Metanorma
           render_liquid("_sourcecode.html.liquid", { "block" => drop })
         end
 
-        # A <sourcecode> body may carry embedded document elements —
+        # A <sourcecode> body may carry embedded document elements:
         # semx/xref cross-references into the listing (hyperlinked
-        # schemas), bookmarks. Text runs render highlighted as usual;
-        # elements render as their inline HTML inside the code, as the
-        # legacy IsoDoc engine did (it walked the listing's children and
-        # parsed each). The raw content is markup-encoded: real elements
-        # are literal tags, code angle brackets are entities, so the
-        # fragment parses as XML.
-        def render_code_body_html(raw, lang: nil)
-          require "moxml"
-          frag = Moxml.parse("<z>#{raw}</z>").root
-          render_code_node(frag, lang: lang)
+        # schemas), bookmarks, footnotes. Text runs render highlighted as
+        # usual; elements render as their inline HTML inside the code, as
+        # the legacy IsoDoc engine did (it walked the listing's children).
+        # The body is a typed mixed-content model, walked in order with
+        # SourcecodeBody#each_body_node, which also yields the listing's
+        # XML comments (each_mixed_content drops them); a comment stays
+        # literal code text.
+        def render_code_body_html(body, lang: nil)
+          parts = []
+          body.each_body_node do |child|
+            parts << if child.is_a?(Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody::Comment)
+                       SourceHighlighter.highlight("<!--#{child.text}-->",
+                                                   lang: lang)
+                     else
+                       render_code_child(child, lang: lang)
+                     end
+          end
+          parts.join
         end
 
+        # An element without mixed children (xref, concept, ...) keeps
+        # its plain text, as the listing's decoded text does.
         def render_code_node(node, lang: nil)
-          node.children.map do |child|
-            if child.text?
-              SourceHighlighter.highlight(child.text, lang: lang)
-            else
-              render_code_element(child, lang: lang)
-            end
-          end.join
+          parts = []
+          node.each_mixed_content do |child|
+            parts << render_code_child(child, lang: lang)
+          end
+          html = parts.join
+          return html unless html.empty?
+
+          SourceHighlighter.highlight(
+            coordinator.extract_plain_text(node, strip: false).to_s,
+            lang: lang,
+          )
+        end
+
+        def render_code_child(child, lang: nil)
+          return SourceHighlighter.highlight(child, lang: lang) if child.is_a?(String)
+
+          render_code_element(child, lang: lang)
         end
 
         def render_code_element(el, lang: nil)
-          case el.name
-          when "callout"
-            escape_html("<#{el.text}>")
-          when "bookmark"
-            id = el["anchor"] || el["id"]
+          case el
+          when Metanorma::Document::Components::ReferenceElements::Callout
+            escape_html("<#{Array(el.text).join}>")
+          when Metanorma::Document::Components::Inline::FnElement
+            # A footnote in the listing is a footnote: a marker in the
+            # code, its text in the footnote list (not inside the <pre>).
+            # The marker template ends in a newline; inside <pre> that
+            # would break the code line, so it is trimmed.
+            marker = coordinator.render_fn(el, popup: false).to_s.strip
+            # A footnote without a reference has no marker: its text stays
+            # in place rather than vanishing.
+            return marker unless marker.empty?
+
+            SourceHighlighter.highlight(
+              Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody
+                .footnote_text(el), lang: lang
+            )
+          when Metanorma::Document::Components::IdElements::Bookmark
+            id = safe_attr(el, :anchor) || safe_attr(el, :id)
             %(<a id="#{escape_html(id.to_s)}"></a>)
-          when "fmt-xref", "xref"
-            inner = render_code_node(el, lang: lang)
-            target = el["target"] || el["to"]
-            if target
-              href = coordinator.internal_href(target.to_s) || "##{target}"
-              %(<a class="xref" href="#{escape_html(href)}">#{inner}</a>)
-            else
-              inner
-            end
-          else
-            # Presentation wrappers (semx et al) and anything unknown:
-            # tags drop, content keeps, matching the listing's decoded
-            # text semantics.
+          when Metanorma::Document::Components::Inline::FmtXrefElement,
+               Metanorma::Document::Components::Inline::XrefElement
+            code_xref_html(el, lang: lang)
+          when Lutaml::Model::Serializable
+            # Presentation wrappers (semx, highlight spans) and anything
+            # else: the wrapper drops, its content keeps, matching the
+            # listing's decoded text.
             render_code_node(el, lang: lang)
+          else
+            SourceHighlighter.highlight(el.to_s, lang: lang)
           end
+        end
+
+        def code_xref_html(xref, lang: nil)
+          inner = render_code_node(xref, lang: lang)
+          target = safe_attr(xref, :target)
+          return inner unless target
+
+          href = coordinator.internal_href(target.to_s) || "##{target}"
+          %(<a class="xref" href="#{escape_html(href)}">#{inner}</a>)
         end
 
         def render_formula(formula, **_opts)
@@ -935,20 +1079,21 @@ module Metanorma
           parts = []
           label_applied = first_paragraph_label.nil?
 
-          children.each do |attr, render_method|
-            values = safe_attr(model, attr)
-            next if values.nil?
-
-            Array(values).each do |v|
-              if !label_applied && render_method == :render_paragraph
-                parts << (render_paragraph(v,
-                                           label: first_paragraph_label,
-                                           label_class: first_paragraph_label_class) || "")
-                label_applied = true
-              else
-                parts << (public_send(render_method, v) || "")
+          children_in_order(model, children.keys).each do |attr, v|
+            render_method = children[attr]
+            if !label_applied && render_method == :render_paragraph
+              parts << (render_paragraph(v,
+                                         label: first_paragraph_label,
+                                         label_class: first_paragraph_label_class) || "")
+            else
+              unless label_applied
+                parts << render_label_paragraph("",
+                                                label: first_paragraph_label,
+                                                label_class: first_paragraph_label_class)
               end
+              parts << (public_send(render_method, v) || "")
             end
+            label_applied = true
           end
 
           unless label_applied
@@ -960,8 +1105,23 @@ module Metanorma
           parts.join
         end
 
-        def render_note_children(model)
-          render_block_children(model, children: NOTE_CHILDREN)
+        # [[attribute, child]] for the given attributes, in the order the
+        # document has them. A model built in code has no recorded order:
+        # its children come in the order of `attrs`.
+        def children_in_order(model, attrs)
+          declared = attrs.flat_map do |attr|
+            Array(safe_attr(model, attr)).map { |child| [attr, child] }
+          end
+          written = ElementOrderTraversal.children(model)
+          position = written.each_with_index
+            .to_h { |child, index| [child.object_id, index] }
+          return declared unless declared.all? { |_, c| position.key?(c.object_id) }
+
+          declared.sort_by { |_, child| position[child.object_id] }
+        end
+
+        def render_note_children(model, **)
+          render_block_children(model, children: NOTE_CHILDREN, **)
         end
 
         def render_simple_children(model)

@@ -210,4 +210,51 @@ RSpec.describe Metanorma::Diagnostic do
         .to raise_error(ArgumentError, /render/)
     end
   end
+
+  describe ".from_exception" do
+    def raised(err)
+      raise err
+    rescue StandardError => e
+      e
+    end
+
+    context "with an exception of an anonymous class" do
+      let(:diagnostic) do
+        described_class.from_exception(
+          raised(Class.new(ArgumentError).new("anon boom")), stage: :parse
+        )
+      end
+
+      it "names the rule after the nearest named ancestor class" do
+        expect(diagnostic).to have_attributes(rule_id: "ArgumentError",
+                                              message_ref: "ArgumentError")
+      end
+    end
+
+    context "with a message that is not valid UTF-8" do
+      let(:diagnostic) do
+        message = (+"bad \xFF bytes").force_encoding("UTF-8")
+        described_class.from_exception(raised(RuntimeError.new(message)),
+                                       stage: :presentation)
+      end
+
+      it "keeps the message, with the bad bytes replaced" do
+        expect(diagnostic.message).to eq "bad � bytes"
+      end
+
+      it "serializes to JSON" do
+        expect(JSON.parse(diagnostic.to_json)["message"])
+          .to eq "bad � bytes"
+      end
+    end
+
+    context "with a binary-encoded message" do
+      it "keeps the message as UTF-8" do
+        message = (+"bad \xFF bytes").force_encoding("BINARY")
+        d = described_class.from_exception(raised(RuntimeError.new(message)),
+                                           stage: :parse)
+        expect(JSON.parse(d.to_json)["message"]).to eq "bad � bytes"
+      end
+    end
+  end
 end

@@ -7,6 +7,7 @@ module Metanorma
         class PermissionModel < RequirementBase
           xml do
             element "permission"
+            ordered
             map_attribute "id", to: :id
             map_attribute "model", to: :model
             map_attribute "obligation", to: :obligation

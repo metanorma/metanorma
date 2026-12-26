@@ -7,6 +7,7 @@ module Metanorma
         class RequirementSpecification < RequirementDescription
           xml do
             element "specification"
+            ordered
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol

@@ -1,6 +1,6 @@
 require "yaml"
 require "relaton/render"
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 
 module Relaton
   module Render

@@ -8,27 +8,27 @@
   {% endif %}
   <span class="header-doc-title" id="header-doc-title">{{ doc_title | escape }}</span>
   <div class="header-actions">
-    <button class="reader-btn search-trigger" id="search-trigger" aria-label="{{ labels.search_document }}" title="{{ labels.search_document_title }}">
+    <button class="reader-btn search-trigger" id="search-trigger" aria-label="{{ labels.search_document | escape }}" title="{{ labels.search_document | escape }} (/)">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="5"/><line x1="10.2" y1="10.2" x2="14.5" y2="14.5"/></svg>
     </button>
     <div class="header-settings">
-      <button class="reader-btn settings-toggle" id="settings-toggle" aria-label="{{ labels.reader_settings }}" title="{{ labels.settings }}">
+      <button class="reader-btn settings-toggle" id="settings-toggle" aria-label="{{ labels.reader_settings | escape }}" title="{{ labels.settings | escape }}">
         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.84 1.804A1 1 0 0 1 8.82 1h2.36a1 1 0 0 1 .98.804l.331 1.652a6.994 6.994 0 0 1 1.929 1.115l1.598-.54a1 1 0 0 1 1.186.447l1.18 2.044a1 1 0 0 1-.205 1.251l-1.267 1.113a7.047 7.047 0 0 1 0 2.228l1.267 1.113a1 1 0 0 1 .206 1.25l-1.18 2.045a1 1 0 0 1-1.187.447l-1.598-.54a6.994 6.994 0 0 1-1.929 1.115l-.33 1.652a1 1 0 0 1-.98.804H8.82a1 1 0 0 1-.98-.804l-.331-1.652a6.994 6.994 0 0 1-1.929-1.115l-1.598.54a1 1 0 0 1-1.186-.447l-1.18-2.044a1 1 0 0 1 .205-1.251l1.267-1.114a7.05 7.05 0 0 1 0-2.227L1.821 7.773a1 1 0 0 1-.206-1.25l1.18-2.045a1 1 0 0 1 1.187-.447l1.598.54A6.994 6.994 0 0 1 7.51 3.456l.33-1.652ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd"/></svg>
       </button>
       <div class="settings-dropdown" id="settings-dropdown">
-        <button class="reader-btn font-decrease" id="font-decrease" aria-label="{{ labels.decrease_font_size }}" title="{{ labels.smaller_text }}">
+        <button class="reader-btn font-decrease" id="font-decrease" aria-label="{{ labels.decrease_font_size | escape }}" title="{{ labels.smaller_text | escape }}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12h12"/><path d="M6 4h4"/></svg>
-          <span class="settings-label">{{ labels.smaller }}</span>
+          <span class="settings-label">{{ labels.smaller | escape }}</span>
         </button>
-        <button class="reader-btn font-increase" id="font-increase" aria-label="{{ labels.increase_font_size }}" title="{{ labels.larger_text }}">
+        <button class="reader-btn font-increase" id="font-increase" aria-label="{{ labels.increase_font_size | escape }}" title="{{ labels.larger_text | escape }}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12h12"/><path d="M6 4h4"/><path d="M8 1v3"/><path d="M8 12v3"/></svg>
-          <span class="settings-label">{{ labels.larger }}</span>
+          <span class="settings-label">{{ labels.larger | escape }}</span>
         </button>
-        <button class="reader-btn serif-toggle" id="serif-toggle" aria-label="{{ labels.toggle_serif }}" title="{{ labels.toggle_serif }}">
+        <button class="reader-btn serif-toggle" id="serif-toggle" aria-label="{{ labels.toggle_serif | escape }}" title="{{ labels.toggle_serif | escape }}">
           <svg viewBox="0 0 16 16" fill="currentColor"><text x="2" y="13" font-size="13" font-family="serif" font-weight="700">T</text></svg>
-          <span class="settings-label">{{ labels.serif }}</span>
+          <span class="settings-label">{{ labels.serif | escape }}</span>
         </button>
-        <button class="reader-btn theme-toggle" id="theme-toggle" aria-label="{{ labels.cycle_theme }}" title="{{ labels.theme }}">
+        <button class="reader-btn theme-toggle" id="theme-toggle" aria-label="{{ labels.cycle_theme | escape }}" title="{{ labels.theme | escape }}">
           <svg class="icon-light" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
             <circle cx="8" cy="8" r="3"/><line x1="8" y1="1" x2="8" y2="3"/><line x1="8" y1="13" x2="8" y2="15"/><line x1="1" y1="8" x2="3" y2="8"/><line x1="13" y1="8" x2="15" y2="8"/><line x1="3.05" y1="3.05" x2="4.46" y2="4.46"/><line x1="11.54" y1="11.54" x2="12.95" y2="12.95"/><line x1="3.05" y1="12.95" x2="4.46" y2="11.54"/><line x1="11.54" y1="4.46" x2="12.95" y2="3.05"/>
           </svg>
@@ -42,25 +42,25 @@
             <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
             <circle cx="8" cy="8" r="2"/>
           </svg>
-          <span class="settings-label">{{ labels.theme }}</span>
+          <span class="settings-label">{{ labels.theme | escape }}</span>
         </button>
-        <button class="reader-btn reading-mode-btn" id="reading-mode-btn" aria-label="{{ labels.reading_mode }}" title="{{ labels.reading_mode_title }}">
+        <button class="reader-btn reading-mode-btn" id="reading-mode-btn" aria-label="{{ labels.reading_mode | escape }}" title="{{ labels.reading_mode_title | escape }}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="1" width="12" height="14" rx="1.5"/><line x1="5" y1="5" x2="11" y2="5"/><line x1="5" y1="8" x2="9" y2="8"/></svg>
-          <span class="settings-label">{{ labels.reading }}</span>
+          <span class="settings-label">{{ labels.reading | escape }}</span>
         </button>
-        <button class="reader-btn glossary-btn" id="glossary-btn" aria-label="{{ labels.glossary }}" title="{{ labels.glossary_title }}">
+        <button class="reader-btn glossary-btn" id="glossary-btn" aria-label="{{ labels.glossary | escape }}" title="{{ labels.glossary_title | escape }}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="1" width="8" height="14" rx="1"/><path d="M10 3h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3"/><line x1="4" y1="5" x2="8" y2="5"/><line x1="4" y1="8" x2="8" y2="8"/></svg>
-          <span class="settings-label">{{ labels.glossary }}</span>
+          <span class="settings-label">{{ labels.glossary | escape }}</span>
         </button>
         <div class="settings-divider"></div>
-        <button class="reader-btn shortcuts-btn" id="shortcuts-btn" aria-label="{{ labels.keyboard_shortcuts }}" title="{{ labels.shortcuts_title }}">
+        <button class="reader-btn shortcuts-btn" id="shortcuts-btn" aria-label="{{ labels.keyboard_shortcuts | escape }}" title="{{ labels.shortcuts_title | escape }}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="5" width="14" height="8" rx="2"/><line x1="4" y1="8" x2="4" y2="8"/><line x1="7" y1="8" x2="7" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="13" y1="8" x2="13" y2="8"/></svg>
-          <span class="settings-label">{{ labels.shortcuts }}</span>
+          <span class="settings-label">{{ labels.shortcuts | escape }}</span>
         </button>
       </div>
     </div>
   </div>
 </header>
 <div class="reading-mode-banner" id="reading-mode-banner" style="display:none">
-  {{ labels.reading_mode_banner }} <button class="exit-reading-btn" id="exit-reading-btn">{{ labels.exit }}</button>
+  {{ labels.reader_mode_prefix | escape }} <kbd>R</kbd> {{ labels.reader_mode_suffix | escape }} <button class="exit-reading-btn" id="exit-reading-btn">{{ labels.exit | escape }}</button>
 </div>

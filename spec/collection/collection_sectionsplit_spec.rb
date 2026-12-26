@@ -149,7 +149,7 @@ RSpec.describe Metanorma::Collection do
       .to be_xml_equivalent_to <<~OUTPUT
         <svgmap>
            <figure>
-           <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" x="0px" y="0px" viewBox="0 0 595.28 841.89" style="enable-background:new 0 0 595.28 841.89;" xml:space="preserve" semx-id="Layer_1_000000000" original-id="Layer_1_000000000" preserveaspectratio="xMidYMin slice">
+           <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" x="0px" y="0px" viewBox="0 0 595.28 841.89" style="enable-background:new 0 0 595.28 841.89;" xml:space="preserve" semx-id="Layer_1_000000000" original-id="Layer_1_000000000" preserveAspectRatio="xMidYMin slice">
              <image style="overflow:visible;" width="1" height="1" xlink:href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
              <a href="A">A</a>
              <a href="B">B</a>
@@ -163,7 +163,7 @@ RSpec.describe Metanorma::Collection do
       .to be_xml_equivalent_to <<~OUTPUT
         <svgmap>
   <figure>
-           <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" x="0px" y="0px" viewBox="0 0 595.28 841.89" style="enable-background:new 0 0 595.28 841.89;" xml:space="preserve" semx-id="Layer_1_000000000___Clause_4_000000002" preserveaspectratio="xMidYMin slice" original-id="Layer_1_000000000___Clause_4_000000002">
+           <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" x="0px" y="0px" viewBox="0 0 595.28 841.89" style="enable-background:new 0 0 595.28 841.89;" xml:space="preserve" semx-id="Layer_1_000000000___Clause_4_000000002" preserveAspectRatio="xMidYMin slice" original-id="Layer_1_000000000___Clause_4_000000002">
            <image style="overflow:visible;" width="1" height="1" xlink:href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
            <a href="P">P</a>
          </svg>
@@ -460,13 +460,19 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/rice-en.final_4.xml")).to be true
     expect(File.exist?("#{OUTPATH}/rice-en.final_5.xml")).to be true
 
-    # Error HTML files stay in root
-    expect(File.exist?("#{OUTPATH}/rice-en.final_0.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_1.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_2.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_3.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_4.err.html")).to be true
-    expect(File.exist?("#{OUTPATH}/rice-en.final_5.err.html")).to be true
+    # Diagnostics reports stay in root; no err.html is written
+    expect(File.exist?("#{OUTPATH}/rice-en.final_0.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_0.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_1.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_1.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_2.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_2.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_3.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_3.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_4.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_4.err.html")).to be false
+    expect(File.exist?("#{OUTPATH}/rice-en.final_5.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_5.err.html")).to be false
 
     # Test dummy (document 1, no sectionsplit) - generates regular files, not split
     expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
@@ -587,7 +593,6 @@ RSpec.describe Metanorma::Collection do
 
   it "deals with footnotes and annotations in section split" do
     mock_uuid_increment
-    mock_annotation_body
     file = "#{INPATH}/footnotes.yml"
     of = File.join(FileUtils.pwd, OUTPATH)
     col = Metanorma::Collection.parse file
@@ -718,15 +723,5 @@ RSpec.describe Metanorma::Collection do
       .to receive(:render) do |col, opts|
       original_add.call(col, opts.merge(compile: { install_fonts: false }))
     end
-  end
-
-  def mock_annotation_body
-    allow_any_instance_of(::IsoDoc::HtmlConvert)
-      .to receive(:comments) do |_instance, docxml, out|
-        docxml.xpath("//xmlns:fmt-annotation-body").each do |c|
-          c["xmlns"] = nil
-          out.parent << c.to_xml
-        end
-      end
   end
 end

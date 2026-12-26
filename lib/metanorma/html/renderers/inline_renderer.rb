@@ -653,12 +653,17 @@ module Metanorma
           render_eref(eref)
         end
 
-        def render_fn(fn)
+        # popup: false renders the marker only (a footnote inside a code
+        # listing: the text goes to the footnote list, not into the <pre>).
+        def render_fn(fn, popup: true)
           label = footnote_label_text(fn) || safe_attr(fn, :reference)
           return nil unless label
 
           if (body = coordinator.key_footnote(fn))
-            return key_fn_marker(fn, body)
+            entry = coordinator.footnote_collector.register(
+              fn, label_text: footnote_label_text(fn)
+            )
+            return key_fn_marker(fn, body, entry)
           end
 
           if (ctx = coordinator.table_fn_context)
@@ -687,7 +692,7 @@ module Metanorma
           )
 
           label = entry.fmt_label || entry.reference || label
-          popup_html = fn_content_html(fn)
+          popup_html = popup ? fn_content_html(fn) : ""
 
           assigns = {
             "attrs" => element_attrs(id: entry.references.size == 1 ? fn_id : nil, class: "fn-marker"),
@@ -700,13 +705,14 @@ module Metanorma
           render_liquid("_fn_marker.html.liquid", assigns)
         end
 
-        # A footnote the figure key defines: link to that definition, with
-        # no endnote or popup to repeat its text.
-        def key_fn_marker(fn, body)
+        # A footnote the figure key defines: the marker links to that
+        # definition, and the footnote also stays in the footnote list, as
+        # the legacy output has it. The list entry links back to this marker.
+        def key_fn_marker(fn, body, entry)
           label = body.reference || safe_attr(fn, :reference)
           render_liquid("_fn_marker.html.liquid",
                         "attrs" => element_attrs(class: "fn-marker"),
-                        "reference_id" => "#{body.id}-ref-#{safe_attr(fn, :id)}",
+                        "reference_id" => entry.references.last,
                         "target_id" => body.id,
                         "number" => label,
                         "label" => escape_html(label.to_s),

@@ -1,7 +1,7 @@
 require "yaml"
 require "fileutils"
 require "moxml"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require_relative "../xrefprocess/xrefprocess"
 require_relative "collection"
 require "concurrent-ruby"
@@ -142,7 +142,7 @@ module Metanorma
         Compile.new.compile(xml, flags)
         presxml = xml.sub(/\.xml$/, ".presentation.xml")
         f = File.open(presxml, encoding: "utf-8")
-        r = Moxml.parse(f, adapter: :nokogiri, strict: false).native
+        r = Moxml.parse(f, strict: false).native
         f.close
         # Both files sit in the working directory and are not read again;
         # @tmp_filename is used from here on for its name only.
@@ -162,7 +162,7 @@ module Metanorma
       end
 
       def sectionsplit_preprocess_semxml(file, filename)
-        xml = Moxml.parse(file, adapter: :nokogiri, strict: false).native
+        xml = Moxml.parse(file, strict: false).native
         type = xml.root["flavor"]
         type ||= xml.root.name.sub("-standard", "").to_sym
         sectionsplit_update_xrefs(xml)

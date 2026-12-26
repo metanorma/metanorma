@@ -28,7 +28,8 @@ module Metanorma
         out = ret.map do |b|
           b.nil? ? nil : noko { |xml| reference1out(b, xml) }
         end
-        out.map { |x| x.nil? ? nil : Nokogiri::XML(x).root }
+        # an entry that is not a reference is empty: it has been warned about
+        out.map { |x| x.to_s.strip.empty? ? nil : Moxml.parse(x).root }
       end
 
       def references_fetch(refs)
@@ -287,11 +288,11 @@ module Metanorma
         rendered = Metanorma::Utils.numeric_escapes(
           xml.to_xml(lang: opts[:lang]),
         )
-        xml = Nokogiri::XML(rendered)
+        xml = Moxml.parse(rendered, strict: false)
         emend_biblio(xml, code, opts)
         xml.xpath("//date").each { |d| Metanorma::Utils::endash_date(d) }
         xml.traverse do |n|
-          n.text? and n.replace(Metanorma::Utils::smartformat(n.text))
+          n.text? and n.content = Metanorma::Utils::smartformat(n.text)
         end
         xml.to_xml.sub(/<\?[^>]+>/, "")
       end
@@ -302,7 +303,8 @@ module Metanorma
         use_my_anchor(xml, item[:ref][:match][:anchor],
                       amend: item.dig(:ref, :analyse_code, :amend),
                       hidden: item.dig(:ref, :analyse_code, :hidden),
-                      dropid: item.dig(:ref, :analyse_code, :dropid))
+                      dropid: item.dig(:ref, :analyse_code, :dropid),
+                      nostatus: item.dig(:ref, :analyse_code, :nostatus))
       end
 
       def init_bib_caches(node)

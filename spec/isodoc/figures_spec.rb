@@ -26,11 +26,6 @@ RSpec.describe IsoDoc do
     let(:block) { doc.at("//figure[@id='bilingual']") }
     let(:captions) { block.xpath("./fmt-name") }
 
-    let(:word_caption) do
-      word = IsoDoc::WordConvert.new({}).convert("test", presentation, true)
-      Nokogiri::HTML5(word).at_css("#bilingual > p.FigureTitle")
-    end
-
     it "puts the document language first" do
       expect(captions.map { |n| n["language"] }).to eq %w(zh en)
     end
@@ -38,13 +33,6 @@ RSpec.describe IsoDoc do
     it "labels both captions with the same number" do
       expect(captions.map(&:text)).to eq ["图1\u00a0— 示意图",
                                           "Figure 1\u00a0— Schematic diagram"]
-    end
-
-    it "renders consecutive caption paragraphs in Word" do
-      line = word_caption.next_element
-      expect([word_caption.text, line.text, line["class"], line["lang"]])
-        .to match [a_string_including("示意图"),
-                   a_string_including("Schematic diagram"), "FigureTitle", "en"]
     end
 
     it "retains the autonum" do
@@ -591,78 +579,12 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    word = <<~OUTPUT
-      <html
-         xmlns:epub="http://www.idpf.org/2007/ops"
-         xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"
-         xmlns:w="urn:schemas-microsoft-com:office:word"
-         xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
-         lang="en">
-        <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/> <style> </style> </head>
-         <body lang="EN-US" link="blue" vlink="#954F72">
-           <div class="WordSection1">
-             <p> </p>
-           </div>
-           <p class="section-break"><br clear="all" class="section"/></p>
-           <div class="WordSection2">
-            <p class="page-break">
-            <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-          </p>
-          <div class="TOC" id="_">
-            <p class="zzContents">Table of contents</p>
-          </div>
-            <p class="page-break">
-              <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-            </p>
-            <div id="fwd">
-              <h1 class="ForewordTitle">Foreword</h1>
-              <div id="figureA-1" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-                <div id="note1" class="figure">
-                  <img src="rice_images/rice_image1.png" height="20" alt="alttext" title="titletxt" width="30"/>
-                  <p class="FigureTitle" style="text-align:center;">Figure 1-1\u00a0— Subfigure 1</p>
-                </div>
-                <div id="note2" class="figure">
-                  <img src="rice_images/rice_image1.png" height="20" width="auto"/>
-                  <p class="FigureTitle" style="text-align:center;">Figure 1-2\u00a0— Subfigure 2</p>
-                </div>
-                <p class="FigureTitle" style="text-align:center;">Figure 1\u00a0— Overall title</p>
-              </div>
-                          <div id="figureA-2" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-               <div id="note3" class="figure">
-                  <img src="rice_images/rice_image1.png" height="20" alt="alttext" title="titletxt" width="30"/>
-                  <p class="FigureTitle" style="text-align:center;">Figure -1\u00a0— Subfigure 1</p>
-               </div>
-               <p class="FigureTitle" style="text-align:center;">Overall title</p>
-            </div>
-            <div id="figureA-3" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-               <div id="note4" class="figure">
-                  <img src="rice_images/rice_image1.png" height="20" alt="alttext" title="titletxt" width="30"/>
-                  <p class="FigureTitle" style="text-align:center;">Subfigure 1</p>
-               </div>
-               <p class="FigureTitle" style="text-align:center;">Figure 2\u00a0— Overall title</p>
-            </div>
-            </div>
-            <p>\u00a0</p>
-          </div>
-          <p class="section-break">
-            <br clear="all" class="section"/>
-          </p>
-          <div class="WordSection3">
-          </div>
-        </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub("&lt;", "&#x3c;")))
       .to be_xml_equivalent_to presxml
     FileUtils.rm_rf "spec/assets/odf1.emf"
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(/['"][^'".]+\.(gif|xml)['"]/, "'_.\\1'")
-      .gsub(/mso-bookmark:_Ref\d+/, "mso-bookmark:_Ref")))
-      .to be_xml_equivalent_to word
   end
 
   it "processes tabular subfigures" do
@@ -866,109 +788,12 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    word = <<~OUTPUT
-      <html
-         xmlns:epub="http://www.idpf.org/2007/ops"
-         xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"
-         xmlns:w="urn:schemas-microsoft-com:office:word"
-         xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
-         lang="en">
-        <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/> <style> </style> </head>
-         <body lang="EN-US" link="blue" vlink="#954F72">
-           <div class="WordSection1">
-             <p> </p>
-           </div>
-           <p class="section-break"><br clear="all" class="section"/></p>
-           <div class="WordSection2">
-            <p class="page-break">
-            <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-          </p>
-          <div class="TOC" id="_">
-            <p class="zzContents">Table of contents</p>
-          </div>
-            <p class="page-break">
-              <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-            </p>
-                <div id="fwd">
-                   <h1 class="ForewordTitle">Foreword</h1>
-                   <div id="figureA-1" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-                      <div align="center" class="table_container">
-                         <table id="T" class="MsoNormalTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;">
-                            <tbody>
-                               <tr>
-                                  <td style="page-break-after:auto;">
-                                     <div id="note1" class="figure">
-                                        <img src="rice_images/rice_image1.png" height="20" alt="alttext" title="titletxt" width="30"/>
-                                        <p class="FigureTitle" style="text-align:center;">Figure 1-1\u00a0— Subfigure 1</p>
-                                     </div>
-                                  </td>
-                                  <td style="page-break-after:auto;">
-                                     <div id="note2" class="figure">
-                                        <img src="rice_images/rice_image1.png" height="20" width="auto"/>
-                                        <p class="FigureTitle" style="text-align:center;">Figure 1-2\u00a0— Subfigure 2</p>
-                                     </div>
-                                  </td>
-                               </tr>
-                            </tbody>
-                         </table>
-                      </div>
-                      <p class="FigureTitle" style="text-align:center;">Figure 1\u00a0— Overall title</p>
-                   </div>
-                   <div id="figureA-2" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-                      <div align="center" class="table_container">
-                         <table id="T1" class="MsoNormalTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;">
-                            <tbody>
-                               <tr>
-                                  <td style="page-break-after:auto;">
-                                     <div id="note3" class="figure">
-                                        <img src="rice_images/rice_image1.png" height="20" alt="alttext" title="titletxt" width="30"/>
-                                        <p class="FigureTitle" style="text-align:center;">Figure -1\u00a0— Subfigure 1</p>
-                                     </div>
-                                  </td>
-                               </tr>
-                            </tbody>
-                         </table>
-                      </div>
-                      <p class="FigureTitle" style="text-align:center;">Overall title</p>
-                   </div>
-                   <div id="figureA-3" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-                      <div align="center" class="table_container">
-                         <table id="T2" class="MsoNormalTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;">
-                            <tbody>
-                               <tr>
-                                  <td style="page-break-after:auto;">
-                                     <div id="note4" class="figure">
-                                        <img src="rice_images/rice_image1.png" height="20" alt="alttext" title="titletxt" width="30"/>
-                                        <p class="FigureTitle" style="text-align:center;">Subfigure 1</p>
-                                     </div>
-                                  </td>
-                               </tr>
-                            </tbody>
-                         </table>
-                      </div>
-                      <p class="FigureTitle" style="text-align:center;">Figure 2\u00a0— Overall title</p>
-                   </div>
-                </div>
-                <p>\u00a0</p>
-             </div>
-             <p class="section-break">
-                <br clear="all" class="section"/>
-             </p>
-             <div class="WordSection3"/>
-          </body>
-       </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub("&lt;", "&#x3c;")))
       .to be_xml_equivalent_to presxml
     FileUtils.rm_rf "spec/assets/odf1.emf"
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(/['"][^'".]+\.(gif|xml)['"]/, "'_.\\1'")
-      .gsub(/mso-bookmark:_Ref\d+/, "mso-bookmark:_Ref")))
-      .to be_xml_equivalent_to word
   end
 
   it "processes figure classes, existing figure keys" do
@@ -1219,7 +1044,7 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
 
     input.sub!("doc,tag", "doc1,tag")
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
   end
 
@@ -1260,7 +1085,7 @@ RSpec.describe IsoDoc do
                <semx element="autonum" source="figureA-1">1</semx>
             </fmt-xref-label>
                  <image src='' mimetype='image/svg+xml' height='auto' width='auto'>
-                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                      <circle fill='#009' r='45' cx='50' cy='50'/>
                      <path d='M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z' fill='#FFF'/>
                    </svg>
@@ -1342,7 +1167,7 @@ RSpec.describe IsoDoc do
                   <image id="_" height="auto" width="auto" alt="">
                      <altsource tag="doc" src="spec/assets/odf.svg" mimetype="image/svg+xml" height="auto" width="auto" filename="spec/assets/odf.svg">
                         <image src="" mimetype="image/svg+xml" height="auto" width="auto">
-                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                               <circle fill="#009" r="45" cx="50" cy="50"/>
                               <path d="M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z" fill="#FFF"/>
                            </svg>
@@ -1350,7 +1175,7 @@ RSpec.describe IsoDoc do
                      </altsource>
                      <altsource tag="html" src="spec/assets/odf.svg" mimetype="image/svg+xml" height="auto" width="auto" filename="spec/assets/odf.svg">
                         <image src="" mimetype="image/svg+xml" height="auto" width="auto">
-                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                               <circle fill="#009" r="45" cx="50" cy="50"/>
                               <path d="M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z" fill="#FFF"/>
                            </svg>
@@ -1358,7 +1183,7 @@ RSpec.describe IsoDoc do
                      </altsource>
                      <altsource tag="default" src="spec/assets/odf.svg" mimetype="image/svg+xml" height="auto" width="auto" filename="spec/assets/odf.svg">
                         <image src="" mimetype="image/svg+xml" height="auto" width="auto">
-                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                               <circle fill="#009" r="45" cx="50" cy="50"/>
                               <path d="M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z" fill="#FFF"/>
                            </svg>
@@ -1378,7 +1203,7 @@ RSpec.describe IsoDoc do
                      <semx element="autonum" source="_">2</semx>
                   </fmt-xref-label>
                   <image id="_" src="spec/assets/odf.svg" mimetype="image/svg+xml" height="auto" width="auto" filename="spec/assets/odf.svg">
-                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                         <circle fill="#009" r="45" cx="50" cy="50"/>
                         <path d="M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z" fill="#FFF"/>
                      </svg>
@@ -1429,7 +1254,7 @@ RSpec.describe IsoDoc do
               <semx element="autonum" source="figureA-1">1</semx>
            </fmt-xref-label>
                  <image src='' id='_' mimetype='image/svg+xml' height='200' width='200'>
-                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                      <circle fill='#009' r='45' cx='50' cy='50'/>
                      <path d='M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z' fill='#FFF'/>
                    </svg>
@@ -1486,7 +1311,7 @@ RSpec.describe IsoDoc do
               <semx element="autonum" source="figureA-1">1</semx>
            </fmt-xref-label>
                  <image src='' id='_' mimetype='image/svg+xml' height='200' width='200'>
-                   <svg xmlns="http://www.w3.org/2000/svg"  height="100" width="100" preserveaspectratio="xMidYMin slice">
+                   <svg xmlns="http://www.w3.org/2000/svg"  height="100" width="100" preserveAspectRatio="xMidYMin slice">
                      <circle fill='#009' r='45' cx='50' cy='50'/>
                      <path d='M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z' fill='#FFF'/>
                    </svg>
@@ -1552,7 +1377,7 @@ RSpec.describe IsoDoc do
                   <emf src='data:image/emf;base64,AQAAANAAAAAAAAAAAAAAAPsEAAD7BAAAAAAAAAAAAACLCgAAiwoAACBFTUYAAAEALAQAACgAAAACAAAAMQAAAGwAAAAAAAAA3ScAAH0zAADYAAAAFwEAAAAAAAAAAAAAAAAAAMBLAwDYQQQASQBuAGsAcwBjAGEAcABlACAAMQAuADIALgAxACAAKAA5AGMANgBkADQAMQBlACwAIAAyADAAMgAyAC0AMAA3AC0AMQA0ACkAIAAAAG8AZABmADEALgBlAG0AZgAAAAAAAAAAABEAAAAMAAAAAQAAACQAAAAkAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAgAAAEYAAAAsAAAAIAAAAFNjcmVlbj0xMDIwNXgxMzE4MXB4LCAyMTZ4Mjc5bW0ARgAAADAAAAAjAAAARHJhd2luZz0xMDAuMHgxMDAuMHB4LCAyNi41eDI2LjVtbQAAEgAAAAwAAAABAAAAEwAAAAwAAAACAAAAFgAAAAwAAAAYAAAAGAAAAAwAAAAAAAAAFAAAAAwAAAANAAAAJwAAABgAAAABAAAAAAAAAAAAmQAGAAAAJQAAAAwAAAABAAAAOwAAAAgAAAAbAAAAEAAAAKQEAABxAgAABQAAADQAAAAAAAAAAAAAAP//////////AwAAAKQEAACoAwAAqAMAAKQEAABxAgAApAQAAAUAAAA0AAAAAAAAAAAAAAD//////////wMAAAA6AQAApAQAAD8AAACoAwAAPwAAAHECAAAFAAAANAAAAAAAAAAAAAAA//////////8DAAAAPwAAADoBAAA6AQAAPwAAAHECAAA/AAAABQAAADQAAAAAAAAAAAAAAP//////////AwAAAKgDAAA/AAAApAQAADoBAACkBAAAcQIAAD0AAAAIAAAAPAAAAAgAAAA+AAAAGAAAAAAAAAAAAAAA//////////8lAAAADAAAAAUAAIAoAAAADAAAAAEAAAAnAAAAGAAAAAEAAAAAAAAA////AAYAAAAlAAAADAAAAAEAAAA7AAAACAAAABsAAAAQAAAAnQEAAEUBAAA2AAAAEAAAAM8DAABFAQAABQAAADQAAAAAAAAAAAAAAP//////////AwAAAF8EAADtAQAAZAQAAOMCAADbAwAAkQMAAAUAAAA0AAAAAAAAAAAAAAD//////////wMAAABSAwAAPgQAAGECAABzBAAAnQEAAA4EAAA2AAAAEAAAAJ0BAADJAgAANgAAABAAAADiAgAAyQIAADYAAAAQAAAA4gIAABoCAAA2AAAAEAAAAJ0BAAAaAgAAPQAAAAgAAAA8AAAACAAAAD4AAAAYAAAAAAAAAAAAAAD//////////yUAAAAMAAAABQAAgCgAAAAMAAAAAQAAAA4AAAAUAAAAAAAAAAAAAAAsBAAA'/>
                 </image>
                 <image src='' id='_' mimetype='image/svg+xml' height='' width=''>
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveaspectratio="xMidYMin slice">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice">
                     <circle fill='#009' r='45' cx='50' cy='50'/>
                     <path d='M33,26H78A37,37,0,0,1,33,83V57H59V43H33Z' fill='#FFF'/>
                   </svg>
@@ -1564,49 +1389,6 @@ RSpec.describe IsoDoc do
           </preface>
         </iso-standard>
     OUTPUT
-    word = <<~OUTPUT
-      <html
-         xmlns:epub="http://www.idpf.org/2007/ops"
-         xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"
-         xmlns:w="urn:schemas-microsoft-com:office:word"
-         xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
-         lang="en">
-      <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/> <style> </style> </head>
-         <body lang="EN-US" link="blue" vlink="#954F72">
-           <div class="WordSection1">
-             <p> </p>
-           </div>
-           <p class="section-break"><br clear="all" class="section"/></p>
-           <div class="WordSection2">
-            <p class="page-break">
-            <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-          </p>
-          <div class="TOC" id="_">
-            <p class="zzContents">Table of contents</p>
-          </div>
-            <p class="page-break">
-              <br clear='all' style='mso-special-character:line-break;page-break-before:always'/>
-            </p>
-            <div id="_">
-              <h1 class='ForewordTitle'>Foreword</h1>
-              <div id='figureA-1' class='figure'>
-                <img src='spec/assets/odf.emf'  height='' width=''/>
-                <img src='_.emf'  height='' width=''/>
-                <img src='_.emf' height='' width=''/>
-                 <img src='_.xml' height='20' width='auto'/>
-                 <p class='FigureTitle' style='text-align:center;'>Figure 1</p>
-              </div>
-            </div>
-            <p>\u00a0</p>
-          </div>
-          <p class="section-break">
-            <br clear='all' class='section'/>
-          </p>
-          <div class='WordSection3'>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     output = IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
@@ -1616,12 +1398,6 @@ RSpec.describe IsoDoc do
       .gsub(%r{data:image/emf;base64,[^"']+}, "data:image/emf;base64"))
       .to be_xml_equivalent_to presxml
         .gsub(%r{data:image/emf;base64,[^"']+}, "data:image/emf;base64")
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", output, true)
-      .gsub(/['"][^'".]+(?<!odf1)(?<!odf)\.emf['"]/, "'_.emf'")
-      .gsub(/['"][^'".]+\.(gif|xml)['"]/, "'_.\\1'")
-      .gsub(/mso-bookmark:_Ref\d+/, "mso-bookmark:_Ref")))
-      .to be_xml_equivalent_to strip_guid(word)
   end
 
   it "processes svgmap" do

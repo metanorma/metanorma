@@ -1,13 +1,6 @@
 module Metanorma
   module Standoc
     class Cleanup
-      def relaton_iev_cleanup(xmldoc)
-        _, err = RelatonIev::iev_cleanup(xmldoc, @bibdb)
-        err.each do |e|
-          @log.add("RELATON_5", nil, params: e)
-        end
-      end
-
       RELATON_SEVERITIES =
         { "INFO": "RELATON_4", "WARN":  "RELATON_3", "ERROR":  "RELATON_2",
           "FATAL": "RELATON_1", "UNKNOWN":  "RELATON_4" }.freeze

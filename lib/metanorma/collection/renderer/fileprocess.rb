@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../isodoc"
-require_relative "../../../metanorma-utils"
+require_relative "../../../metanorma/utils"
 require "concurrent-ruby"
 require "moxml"
 require_relative "fileparse"
@@ -40,10 +40,20 @@ module Metanorma
       # sequentially. Construction cost is negligible (~0.1ms incl. flavour
       # load) next to a member render; the renderer-level @compile remains
       # for flavour loading and the collection-level font/PDF handling.
+      #
+      # A compile that stops the build (the build gate, metanorma#1822, or
+      # a validation abort) raises SystemExit, which the pool worker would
+      # swallow: the member would drop out of the collection and the build
+      # exit 0. Its message becomes the member's error instead, so the
+      # member is reported and the collection build fails (#586).
       def member_compile(file, opts)
         compile = Compile.new
         compile.load_flavor(@flavor)
-        compile.compile file, opts
+        begin
+          compile.compile file, opts
+        rescue SystemExit => e
+          e.success? or compile.errors << e.message.strip
+        end
         compile
       end
 
@@ -105,7 +115,7 @@ module Metanorma
       end
 
       # Flush the buffered member failures in manifest order: the error
-      # lines, the log entries (and so the .err.html artifact) and the
+      # lines, the log entries (and so the diagnostics.json report) and the
       # fatal_errors list are ordered by the manifest, never by completion
       # order. Runs before Collection#render aborts on fatal_errors (#586).
       def finalise_member_failures
@@ -426,10 +436,9 @@ module Metanorma
         # attachment uri goes first. metanorma/iso-10303#208.
         attachment and prepend_uri(dest, "attachment", url)
         prepend_uri(dest, "citation", url)
-        # The member trees in this renderer are Nokogiri-native, so the
-        # graft takes the facade's native node for that engine (pinned in
-        # dup_bibitem) — the facade boundary, not a lane choice.
-        bib.replace(newbib.native)
+        # The member tree and the replacement bibitem both live on the
+        # Moxml facade; graft the node itself.
+        bib.replace(newbib)
       end
 
       def prepend_uri(dest, type, url)
