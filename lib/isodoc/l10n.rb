@@ -13,13 +13,51 @@ module IsoDoc
     # options[:proportional_mixed_cjk] allows contextual full-width vs
     # half-width punctuation
     def l10n(text, lang = @lang, script = @script, options = {})
-      locale = options[:locale] || @locale
-      %w(zh ja ko).include?(lang) and
-        text = l10n_zh(text, script, options)
-      lang == "fr" and
-        text = l10n_fr(text, locale || "FR", options)
+      text = l10n_lane(text, lang, script, options)
       text&.gsub!(/<esc>|<\/esc>/, "") # Strip esc tags
       bidiwrap(text, lang, script)
+    end
+
+    CJK_LANGS = %w(zh ja ko).map(&:freeze).freeze
+
+    def l10n_lane(text, lang, script, options)
+      return l10n_cjk(text, lang, script, options) if CJK_LANGS.include?(lang)
+      return text unless lang == "fr"
+
+      l10n_fr_lane(text, options)
+    end
+
+    # The CJK and French lanes parse their input, scan every text node with
+    # its context, and serialise the result again. One document repeats the
+    # same label thousands of times (a paragraph's label is a bare counter
+    # value), and every xref pass localises the same anchors once more, so
+    # one i18n memoises per lane input. A hit answers a fresh copy, because
+    # the caller keeps ownership of the string it handed in.
+    L10N_MEMO_LIMIT = 10_000
+
+    def l10n_cjk(text, lang, script, options)
+      l10n_memo(text, :cjk, lang, script, options[:proportional_mixed_cjk],
+                options[:prev], options[:foll]) do
+        l10n_zh(text, script, options)
+      end
+    end
+
+    def l10n_fr_lane(text, options)
+      locale = options[:locale] || @locale || "FR"
+      l10n_memo(text, :fr, locale, options[:prev], options[:foll]) do
+        l10n_fr(text, locale, options)
+      end
+    end
+
+    def l10n_memo(text, *key)
+      memo = (@l10n_memo ||= {})
+      key = [text.is_a?(String) ? text.dup : text, *key]
+      cached = memo[key] and return cached.dup
+
+      memo.clear if memo.size >= L10N_MEMO_LIMIT
+      result = yield
+      result.is_a?(String) and memo[key] = result.dup
+      result
     end
 
     def bidiwrap(text, lang, script)
