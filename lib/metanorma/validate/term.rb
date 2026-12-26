@@ -110,9 +110,11 @@ module Metanorma
         # text doubled every designation ("Term abstract test methodabstract
         # test method occurs twice...", metanorma-iso#1681).
         def designation_text(name)
-          name = name.dup
-          name.xpath("./index").each(&:remove)
-          name.text
+          return name.text unless name.at("./index")
+
+          stripped = name.dup
+          stripped.xpath("./index").each(&:remove)
+          stripped.text
         end
 
         def preferred_validate_report(terms)
