@@ -332,7 +332,7 @@ RSpec.describe Metanorma::Generic do
          </bibliography>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *GenericSpecHelpers::OPTIONS))
     xml.at("//xmlns:bibdata").remove
     xml.at("//xmlns:metanorma-extension").remove
     expect(strip_guid(strip_guid(xml.to_xml)))

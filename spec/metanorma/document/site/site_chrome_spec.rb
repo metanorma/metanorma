@@ -59,7 +59,7 @@ RSpec.describe Metanorma::Document::Site::CollectionLoader do
   end
 
   def page(path)
-    Nokogiri::HTML(File.read(File.join(out, path)))
+    moxml_html(File.read(File.join(out, path)))
   end
 
   before do

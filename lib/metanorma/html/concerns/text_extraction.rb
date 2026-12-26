@@ -74,14 +74,20 @@ module Metanorma
           return stem unless stem.nil?
 
           parts = ordered_content_parts(node, strip: strip)
-          if parts.join.strip.empty?
-            t = safe_attr(node, :text)
-            parts << (t.is_a?(Array) ? t.join : t.to_s) if t
-          end
+          parts.concat(unordered_content(node)) if parts.join.strip.empty?
 
           joined = parts.join
           joined = joined.strip if strip
           joined.gsub(" ", " ")
+        end
+
+        # The mixed content of a model built in Ruby (not parsed): it
+        # sits on the mapped content attribute (or a text attribute),
+        # with no element_order to walk.
+        def unordered_content(node)
+          mapping = node.class.mappings_for(:xml, node.lutaml_register)
+          names = [mapping&.content_mapping&.to, :text].compact.uniq
+          names.flat_map { |name| Array(safe_attr(node, name)) }
         end
 
         # A caption is read as it is displayed: its math prints as the

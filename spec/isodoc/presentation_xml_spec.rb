@@ -366,7 +366,7 @@ RSpec.describe IsoDoc do
          </li>
       </ul>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:ul[@id = 'B1']").to_xml))
@@ -456,7 +456,7 @@ RSpec.describe IsoDoc do
          </li>
       </ul>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input.sub("</bibdata>", "</bibdata>#{m}"), true))
       .at("//xmlns:ul[@id = 'B1']").to_xml))
@@ -596,7 +596,7 @@ RSpec.describe IsoDoc do
          </li>
       </ol>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:ol[@id = 'B1']").to_xml))
@@ -665,7 +665,7 @@ RSpec.describe IsoDoc do
          </li>
       </ol>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:ol[@id = 'B1']").to_xml))
@@ -902,7 +902,7 @@ RSpec.describe IsoDoc do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true),
       )
@@ -1146,7 +1146,7 @@ RSpec.describe IsoDoc do
           </semx>
        </p>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true),
       )
@@ -1379,7 +1379,7 @@ RSpec.describe IsoDoc do
            </tbody>
          </table>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:table").to_xml))
@@ -1455,7 +1455,7 @@ RSpec.describe IsoDoc do
          </tbody>
       </table>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options.merge(breakupurlsintables: "true"))
       .convert("test", input, true))
       .at("//xmlns:table").to_xml))
@@ -1593,7 +1593,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end

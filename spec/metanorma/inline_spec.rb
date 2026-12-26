@@ -46,7 +46,7 @@ RSpec.describe Metanorma::Standoc do
     }.each do |description, (markup, expected)|
       it description, :aggregate_failures do
         xml = modified_document(markup)
-        paragraph = Nokogiri::XML(xml).at_xpath("//xmlns:sections//xmlns:p")
+        paragraph = moxml_tree(xml).at_xpath("//xmlns:sections//xmlns:p")
         expect(strip_guid(paragraph.to_xml))
           .to be_xml_equivalent_to %(<p id="_">#{expected}</p>)
         expect(grammar.validate_errors(Leptris::XML.parse(xml))).to be_empty
@@ -57,7 +57,7 @@ RSpec.describe Metanorma::Standoc do
       semantic = modified_document("modified:editorial[Changed text]")
       pres = IsoDoc::PresentationXMLConvert.new({})
         .convert("test", semantic, true)
-      span = Nokogiri::XML(pres).at_xpath(
+      span = moxml_tree(pres).at_xpath(
         "//xmlns:span[@class='modified modified-editorial']",
       )
       expect(span&.text).to eq("Changed text")
@@ -672,7 +672,7 @@ RSpec.describe Metanorma::Standoc do
            </foreword>
        </preface>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:preface")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -917,7 +917,7 @@ RSpec.describe Metanorma::Standoc do
       </foreword>
     OUTPUT
     expect(strip_guid(
-                        Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+                        moxml_tree(Asciidoctor.convert(input, *OPTIONS))
                         .at("//xmlns:foreword").to_xml,
                       ))
       .to be_xml_equivalent_to output

@@ -5,8 +5,7 @@ module Metanorma
     class Root < Metanorma::Document::Root
       include Metanorma::Standoc::Document::RootAttributes
 
-      attribute :bibdata,
-                Metanorma::Document::Components::BibData::BibliographicItem
+      attribute :bibdata, ::Relaton::Bib::Bibdata
       attribute :preface,
                 Metanorma::Standoc::Document::Sections::Preface
       attribute :sections,

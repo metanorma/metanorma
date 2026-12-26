@@ -135,7 +135,7 @@ RSpec.describe Metanorma::Utils do
                      category: "Category 4" },
     }
 
-    xml = Nokogiri::XML(<<~INPUT)
+    xml = moxml_tree(<<~INPUT)
       <xml>
       <a>
       <b id="xyz">
@@ -373,7 +373,7 @@ RSpec.describe Metanorma::Utils do
   end
 
   it "deals with Mathml in log" do
-    xml = Nokogiri::XML(<<~INPUT)
+    xml = moxml_tree(<<~INPUT)
       <xml>
       <a>
       The number is <stem>
@@ -393,7 +393,7 @@ RSpec.describe Metanorma::Utils do
 
   it "filters log messages by location ranges" do
     # Create XML document with anchors and ids
-    xml = Nokogiri::XML(<<~INPUT)
+    xml = moxml_tree(<<~INPUT)
       <document>
         <section id="sec1" anchor="intro">
           <title id="title1">Introduction</title>

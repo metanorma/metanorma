@@ -12,8 +12,7 @@ module Metanorma
         # mapping they were dropped at model ingest and never reached the
         # renderers (metanorma-iso#1764).
         class ReferencesSection < BasicSection
-          attribute :references, Metanorma::Document::Components::BibData::BibliographicItem,
-                    collection: true
+          attribute :references, ::Relaton::Bib::Bibitem, collection: true
 
           attribute :admonition, Metanorma::Document::Components::MultiParagraph::AdmonitionBlock,
                     collection: true

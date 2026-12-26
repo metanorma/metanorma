@@ -10,7 +10,7 @@ require "tmpdir"
 RSpec.describe "Metanorma::Collection docid prefix and document info" do # rubocop:disable RSpec/DescribeClass
   let(:fixtures) { File.expand_path("../fixtures/collection", __dir__) }
   let(:collection_conv) do
-    xml = Nokogiri::XML(File.read(File.join(fixtures, "collection1.xml")))
+    xml = moxml_tree(File.read(File.join(fixtures, "collection1.xml")))
     Metanorma::Collection::Util.isodoc_create(:standoc, "en", "Latn", xml)
   end
 
@@ -74,7 +74,7 @@ RSpec.describe "Metanorma::Collection docid prefix and document info" do # ruboc
     def build(content)
       renderer = Metanorma::Collection::Renderer.allocate
       renderer.instance_variable_set(:@isodoc, collection_conv)
-      node = Nokogiri::XML(<<~XML).root
+      node = moxml_tree(<<~XML).root
         <prefatory-content xmlns="https://www.metanorma.org/ns/standoc">#{content}</prefatory-content>
       XML
       renderer.send(:isodoc_builder, node)

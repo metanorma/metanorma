@@ -7,7 +7,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
   end
 
   def rendered_numbers(output)
-    Nokogiri::XML(output).xpath(
+    moxml_tree(output).xpath(
       "//*[local-name()='semx'][@element='stem']",
     ).map(&:text)
   end

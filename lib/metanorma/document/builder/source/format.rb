@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+module Metanorma
+  module Document
+    class Builder
+      class Source
+        # The generic source format adapter: Ceradoc parses any format
+        # it has registered (latex, cham, html, docx, odt, oscal, ...) to
+        # the CoreModel, and includes resolve through Ceradoc's resolver.
+        # A format whose source rules need handling of its own subclasses
+        # this adapter and declares the format names it serves.
+        class Format
+          class << self
+            # Declares the Ceradoc format names this adapter serves and
+            # registers it in Source's adapter table.
+            def format_names(*names)
+              return @format_names if names.empty?
+
+              @format_names = names
+              adapters = ::Metanorma::Document::Builder::Source::ADAPTERS
+              names.each { |name| adapters[name.to_s.downcase] = self }
+              names
+            end
+
+            def parse(source, format: nil, base_dir: nil,
+                      resolve_includes: false)
+              name = ::Ceradoc.normalize_format(format || ceradoc_format)
+              document = ::Ceradoc.parse(source, format: name)
+              if resolve_includes && base_dir
+                document = resolve(document, base_dir)
+              end
+              document
+            end
+
+            # The format name looked up in the Ceradoc registry: the
+            # adapter's first declared name unless the caller named one.
+            def ceradoc_format
+              format_names.first
+            end
+
+            private
+
+            def resolve(document, base_dir)
+              ::Ceradoc.resolve_includes(document,
+                                         base_dir: File.expand_path(base_dir))
+            end
+          end
+        end
+      end
+    end
+  end
+end

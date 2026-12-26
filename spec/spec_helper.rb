@@ -10,8 +10,6 @@
 #   }
 # end
 
-require "nokogiri"
-
 # Relaton::Db asks api.relaton.org before the flavor's own `get` (on by
 # default since relaton 3.1.5x), which bypasses the mocked
 # `Bibliography.get` and ties the specs to the network. Set before relaton
@@ -123,7 +121,7 @@ RSpec::Matchers.define :abort_with_message do |expected_message|
   end
 end
 
-XSL = Nokogiri::XSLT(<<~XSL.freeze)
+XSL = Moxml.new(:leptris).xslt(<<~XSL.freeze)
   <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
     <xsl:output method="xml" encoding="UTF-8" indent="yes"/>
     <xsl:strip-space elements="*"/>
@@ -297,15 +295,15 @@ def stub_fetch_ref(**opts)
 
   hit = double("hit")
   expect(hit).to receive(:[]).with("title") do
-    Nokogiri::XML(xml).at("//docidentifier").content
+    moxml_tree(xml).at("//docidentifier").content
   end.at_least(:once)
 
   hit_instance = double("hit_instance")
   expect(hit_instance).to receive(:hit).and_return(hit).at_least(:once)
-  expect(hit_instance).to receive(:to_xml) do |builder, opt|
-    expect(builder).to be_instance_of Nokogiri::XML::Builder
+  # Relaton's item serialization takes options only and answers the XML.
+  expect(hit_instance).to receive(:to_xml) do |opt|
     expect(opt).to eq opts
-    builder << xml
+    xml
   end.at_least :once
 
   hit_page = double("hit_page")

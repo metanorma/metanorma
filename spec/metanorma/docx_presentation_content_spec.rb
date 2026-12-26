@@ -2,7 +2,6 @@
 
 require "spec_helper"
 require "metanorma/docx"
-require "nokogiri"
 require "tmpdir"
 require "zip"
 
@@ -17,7 +16,7 @@ RSpec.describe Metanorma::Docx do
       path = File.join(dir, "presentation.docx")
       described_class.convert(xml, path)
       document = Zip::File.open(path) { |zip| zip.read("word/document.xml") }
-      Nokogiri::XML(document, &:strict)
+      moxml_tree(document, strict: true)
     end
   end
 

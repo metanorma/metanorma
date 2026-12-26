@@ -3,7 +3,7 @@ require "yaml"
 require "tempfile"
 require "relaton"
 require "metanorma-cli"
-require "nokogiri"
+require_relative "../../support/moxml_trees"
 
 def main
   @collection = YAML.load_file(ARGV[0])
@@ -81,7 +81,7 @@ def prefatory
 
   c = Asciidoctor.convert(dummy_header + @collection["prefatory-content"],
                           backend: doctype.to_sym, header_footer: true)
-  out = Nokogiri::XML(c).at("//xmlns:sections").children.to_xml
+  out = moxml_tree(c).at("//xmlns:sections").children.to_xml
   "<prefatory-content>\n#{out}</prefatory-content>"
 end
 
@@ -90,7 +90,7 @@ def final
 
   c = Asciidoctor.convert(dummy_header + @collection["final-content"],
                           backend: doctype.to_sym, header_footer: true)
-  out = Nokogiri::XML(c).at("//xmlns:sections").children.to_xml
+  out = moxml_tree(c).at("//xmlns:sections").children.to_xml
   "<final-content>\n#{out}</final-content>"
 end
 

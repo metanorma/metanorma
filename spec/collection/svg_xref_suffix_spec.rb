@@ -7,7 +7,7 @@ require_relative "../spec_helper"
 # (Util.add_suffix_to_attrs), so its hotspot must not gain a second one.
 RSpec.describe Metanorma::Collection::XrefProcess do
   def svgmap_targets(doc_suffix)
-    xml = Nokogiri::XML(<<~XML)
+    xml = moxml_tree(<<~XML)
       <doc xmlns="http://riboseinc.com/isoxml"><figure id="f">
         <svg xmlns="http://www.w3.org/2000/svg">
           <a href="#red_gadget"/><a href="#red_lamp"/>

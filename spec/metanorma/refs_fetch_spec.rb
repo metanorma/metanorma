@@ -294,7 +294,7 @@ RSpec.describe Metanorma::Standoc do
          </bibliography>
        </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -601,7 +601,7 @@ RSpec.describe Metanorma::Standoc do
        </metanorma>
 
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -901,7 +901,7 @@ RSpec.describe Metanorma::Standoc do
          </bibliography>
        </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1200,7 +1200,7 @@ RSpec.describe Metanorma::Standoc do
          </bibliography>
        </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1217,7 +1217,7 @@ RSpec.describe Metanorma::Standoc do
       * [[[iso125,dropid=true,ABC]]] _Standard_
       * [[[iso126,dropid=true,ISO 124:2014]]] _Standard_
     INPUT
-    doc = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    doc = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(doc.at("//xmlns:bibitem[@anchor = 'iso123']/@suppress_identifier")&.text)
       .to eq("true")
     expect(doc.at("//xmlns:bibitem[@anchor = 'iso124']/@suppress_identifier")&.text)
@@ -1245,7 +1245,7 @@ RSpec.describe Metanorma::Standoc do
       * [[[iso127,ISO 124]]] _Standard_
       * [[[iso128,hidden=false,ABC]]] _Standard_
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:bibitem[@anchor = 'iso125']/@hidden")&.text)
       .to eq "true"
     expect(xml.at("//xmlns:bibitem[@anchor = 'iso126']/@hidden")&.text)
@@ -1266,7 +1266,7 @@ RSpec.describe Metanorma::Standoc do
       * [[[iso123,BSI BS EN 16341]]] _Standard_
       * [[[ref_2,BSI BS EN ISO 14044:2006+A2:2020]]], _Environmental management – Life cycle assessment – Requirements and guidelines_
     INPUT
-    output = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    output = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       .xpath("//xmlns:docidentifier[@type = 'BSI']").map(&:text)
     # pubid >= 2.0.5 parses the "BS EN..." citations (BS joined
     # STRIPPABLE_SERIES), so these fetch canonically instead of falling
@@ -1464,7 +1464,7 @@ RSpec.describe Metanorma::Standoc do
            </bibliography>
         </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1644,7 +1644,7 @@ RSpec.describe Metanorma::Standoc do
          </bibliography>
        </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1895,7 +1895,7 @@ RSpec.describe Metanorma::Standoc do
           </bibliography>
         </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//xmlns:abstract").each(&:remove)
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1937,7 +1937,7 @@ RSpec.describe Metanorma::Standoc do
       </clause></sections>
       </metanorma>
     OUTPUT
-    a = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    a = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     a.at("//xmlns:bibliography").remove
     expect(strip_guid(a.to_xml))
       .to be_xml_equivalent_to output
@@ -1952,7 +1952,7 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso123,IEC 80000-6]]]
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     ident = xml.at("//xmlns:bibitem[@anchor='iso123']/xmlns:relation[@type = 'instanceOf']/xmlns:bibitem/xmlns:docidentifier[@type='IEC']")
     expect(ident.text).to eq("IEC 80000-6:2022")
   end
@@ -1966,7 +1966,7 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso123,IEC 80000-6]]]
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     ident = xml.at("//xmlns:bibitem[@anchor='iso123']/xmlns:docidentifier[@type='IEC']")
     expect(ident.text).to eq("IEC 80000-6:2008")
   end
@@ -1984,7 +1984,7 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso123,ISO 10303-41]]]
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     ident = xml.at("//xmlns:bibitem[@anchor='iso123']/xmlns:docidentifier[@type='ISO']")
     expect(ident.text).to eq("ISO 10303-41")
   end

@@ -42,7 +42,7 @@ RSpec.describe IsoDoc::SourceHighlighter do
   end
 
   it "projects resolved theme styles into the PDF sourcecode XML" do
-    doc = Nokogiri::XML(<<~XML)
+    doc = moxml_tree(<<~XML)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <sourcecode lang="ruby" id="s"><fmt-sourcecode lang="ruby">puts x</fmt-sourcecode></sourcecode>
       </iso-standard>
@@ -57,7 +57,7 @@ RSpec.describe IsoDoc::SourceHighlighter do
   end
 
   it "mints unique line row ids across line-numbered sourcecode blocks" do
-    doc = Nokogiri::XML(<<~XML)
+    doc = moxml_tree(<<~XML)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <sourcecode lang="ruby" id="s1" linenums="true"><fmt-sourcecode lang="ruby">puts 1</fmt-sourcecode></sourcecode>
         <sourcecode lang="ruby" linenums="true"><fmt-sourcecode id="f2" lang="ruby">puts 2</fmt-sourcecode></sourcecode>
@@ -70,7 +70,7 @@ RSpec.describe IsoDoc::SourceHighlighter do
   end
 
   it "restores callout markers into PDF line-numbered sourcecode rows" do
-    doc = Nokogiri::XML(<<~XML)
+    doc = moxml_tree(<<~XML)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <sourcecode lang="ruby" id="s" linenums="true"><fmt-sourcecode lang="ruby">puts 1 <callout target="c1">1</callout>
 puts 2</fmt-sourcecode></sourcecode>
@@ -90,7 +90,7 @@ puts 2</fmt-sourcecode></sourcecode>
   end
 
   it "restores callout markers into non-line-numbered PDF sourcecode" do
-    doc = Nokogiri::XML(<<~XML)
+    doc = moxml_tree(<<~XML)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <sourcecode lang="ruby" id="s"><fmt-sourcecode lang="ruby">puts 1 <callout target="c1">1</callout></fmt-sourcecode></sourcecode>
       </iso-standard>

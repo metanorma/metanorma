@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "nokogiri"
 
 RSpec.describe "relations by description" do
   # A relation attribute carrying free text is not a citable identifier:
@@ -18,7 +17,7 @@ RSpec.describe "relations by description" do
       :part-of: BARTELS, R. H., BEATTY, J. C. and BARSKY, B. A.
     INPUT
 
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
 
     relation = xml.at("//xmlns:relation")
     expect(relation).not_to be_nil

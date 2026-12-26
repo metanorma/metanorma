@@ -729,7 +729,7 @@ RSpec.describe Metanorma::Standoc do
       </P>
       ----
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.xpath("//xmlns:sourcecode//xmlns:concept")).to be_empty
     expect(xml.xpath("//xmlns:sourcecode//xmlns:image").length).to eq(1)
   end

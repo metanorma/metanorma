@@ -207,7 +207,7 @@ RSpec.describe Metanorma::Standoc do
         <title id="_">Annex</title>
       </annex>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:annex").to_xml))
       .to be_xml_equivalent_to(output)
 
@@ -224,7 +224,7 @@ RSpec.describe Metanorma::Standoc do
         <title id="_">Annex <bookmark id="_" anchor="bookmark"/></title>
       </annex>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:annex").to_xml))
       .to be_xml_equivalent_to(output)
   end

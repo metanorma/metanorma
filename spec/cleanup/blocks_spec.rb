@@ -1095,7 +1095,7 @@ RSpec.describe Metanorma::Standoc do
     c = Metanorma::Standoc::Converter.new(nil, *OPTIONS)
     c.init(Metanorma::Standoc::EmptyAttr.new)
     expect(Metanorma::Standoc::Cleanup.new(c)
-      .cleanup(Nokogiri::XML(input)).root.to_xml)
+      .cleanup(moxml_tree(input)).root.to_xml)
       .to be_xml_equivalent_to output
   end
 
@@ -1154,7 +1154,7 @@ RSpec.describe Metanorma::Standoc do
         </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//*[local-name() = 'svg']/*[local-name() = 'image']").each do |x|
       x.replace("<image/>")
     end
@@ -1204,7 +1204,7 @@ RSpec.describe Metanorma::Standoc do
     OUTPUT
     c = Metanorma::Standoc::Converter.new(nil, *OPTIONS)
     expect(Metanorma::Standoc::Cleanup.new(c)
-      .cleanup(Nokogiri::XML(input)).to_xml)
+      .cleanup(moxml_tree(input)).to_xml)
       .to be_xml_equivalent_to output
   end
 
@@ -1281,7 +1281,7 @@ RSpec.describe Metanorma::Standoc do
         </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.xpath("//*[local-name() = 'image']").each do |x|
       x.replace("<image/>")
     end
@@ -1491,7 +1491,7 @@ RSpec.describe Metanorma::Standoc do
       </clause>
       </sections>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:sections")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to (output)
@@ -1560,7 +1560,7 @@ RSpec.describe Metanorma::Standoc do
       </clause>
       </sections>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:sections")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to (output)

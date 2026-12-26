@@ -3,7 +3,6 @@
 require "spec_helper"
 require "tmpdir"
 require "zip"
-require "nokogiri"
 require "metanorma/docx"
 
 # Content the basic converter must not drop (metanorma/metanorma#1930).
@@ -31,7 +30,7 @@ RSpec.describe Metanorma::Docx do
       path = File.join(dir, "out.docx")
       described_class.convert(xml, path)
       document = Zip::File.open(path) { |z| z.read("word/document.xml") }
-      Nokogiri::XML(document).xpath("//w:body//w:p")
+      moxml_tree(document).xpath("//w:body//w:p")
     end
   end
 
@@ -300,7 +299,7 @@ RSpec.describe Metanorma::Docx do
 
     def drawing_count(docx)
       document = Zip::File.open(docx) { |z| z.read("word/document.xml") }
-      Nokogiri::XML(document).xpath("//w:drawing").size
+      moxml_tree(document).xpath("//w:drawing").size
     end
 
     # Converts from the repository root, away from the images' folder;

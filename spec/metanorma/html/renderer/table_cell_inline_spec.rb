@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 
@@ -21,7 +20,7 @@ RSpec.describe "Table cell inline elements" do
   end
 
   def rendered(table)
-    Nokogiri::HTML(Metanorma::Html::Generator.generate(document(table)))
+    moxml_html(Metanorma::Html::Generator.generate(document(table)))
       .at_css("#cells")
   end
 

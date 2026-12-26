@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require_relative "../../spec_helper"
+require "fileutils"
+
+RSpec.describe Metanorma::Document::Builder do
+  let(:core) { Ceradoc::CoreModel }
+
+  def document(*children)
+    core::DocumentElement.new(title: "Example", children: children)
+  end
+
+  def paragraph_text(paragraph)
+    paragraph.text.join
+  end
+
+  it "builds the Standoc document root directly from the CoreModel" do
+    root = described_class.build(document(core::ParagraphBlock.new(content: "Text")))
+
+    expect(root).to be_a(Metanorma::Standoc::Document::Root)
+    expect(root.type).to eq("semantic")
+    expect(root.bibdata).to be_a(Relaton::Bib::ItemData)
+    expect(root.bibdata.title.first.content).to eq("Example")
+    clause = root.sections.clause.first
+    expect(paragraph_text(clause.paragraphs.first)).to eq("Text")
+  end
+
+  it "preserves mixed inline order" do
+    children = [
+      core::TextContent.new(text: "A "),
+      core::BoldElement.new(children: [core::TextContent.new(text: "bold ")]),
+      core::TextContent.new(text: " Z"),
+    ]
+    root = described_class.build(document(core::ParagraphBlock.new(children: children)))
+    paragraph = root.sections.clause.first.paragraphs.first
+
+    expect(paragraph.text).to eq(["A ", " Z"])
+    expect(paragraph.strong.first.text).to eq(["bold "])
+  end
+
+  it "parses AsciiDoc and resolves includes against the source directory" do
+    dir = Dir.mktmpdir("model-include")
+    begin
+      File.write(File.join(dir, "part.adoc"), "Included paragraph.\n")
+      File.write(File.join(dir, "main.adoc"), "= Example\n\n== Scope\n\ninclude::part.adoc[]\n")
+      root = described_class.parse(
+        File.read(File.join(dir, "main.adoc")),
+        base_dir: dir,
+        resolve_includes: true,
+      )
+      expect(paragraph_text(root.sections.clause.first.paragraphs.first))
+        .to eq("Included paragraph.")
+    ensure
+      FileUtils.rm_rf(dir)
+    end
+  end
+
+  it "fails closed on unsupported CoreModel content" do
+    expect do
+      described_class.build(document(core::PassBlock.new(content: "<raw/>")))
+    end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /PassBlock/)
+  end
+
+  it "builds each stem in the notation its source declared" do
+    stem_block = core::StemBlock.new(language: "asciimath", content: "x^2")
+    latex_block = core::StemBlock.new(language: "latex", content: "\\frac{1}{2}")
+    root = described_class.build(document(stem_block, latex_block))
+    stems = root.sections.clause.first.formulas.map(&:stem)
+
+    expect(stems.map(&:stem_type)).to eq(%w[AsciiMath LaTeX])
+    expect(stems.map(&:text)).to eq([["x^2"], ["\\frac{1}{2}"]])
+  end
+
+  it "rejects a stem its notation does not parse" do
+    expect do
+      described_class.build(document(core::StemBlock.new(language: "latex", content: "\\frac{1}")))
+    end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /LaTeX math/)
+  end
+
+  it "rejects a stem notation it does not know" do
+    expect do
+      described_class.build(document(core::StemBlock.new(language: "mathml", content: "<math/>")))
+    end.to raise_error(Metanorma::Document::Builder::UnsupportedNode, /math notation "mathml"/)
+  end
+end

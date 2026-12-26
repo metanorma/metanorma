@@ -11,7 +11,7 @@ require "spec_helper"
 # falling through. This spec pins that split on the stylesheet itself; the
 # render-level proof is the mn-samples-standoc PDF recorded in the PR.
 RSpec.describe "base.standard.xsl fmt-era constructs" do
-  subject(:xsl) { Nokogiri::XML(File.read(File.join(__dir__, "..", "..", "lib", "isodoc", "base.standard.xsl"))) }
+  subject(:xsl) { moxml_tree(File.read(File.join(__dir__, "..", "..", "lib", "isodoc", "base.standard.xsl"))) }
 
   def template_matches
     xsl.xpath("//xsl:template", "xsl" => "http://www.w3.org/1999/XSL/Transform")
@@ -89,7 +89,7 @@ RSpec.describe "base.standard.xsl fmt-era constructs" do
     # Exercise the paragraph and caption templates without the full stylesheet's
     # Java extensions. The complete PDF is rendered separately with mn2pdf.
     let(:renderer) do
-      sheet = Nokogiri::XML(<<~XML)
+      sheet = moxml_tree(<<~XML)
         <xsl:stylesheet version="1.0"
             xmlns:xsl="#{namespaces['xsl']}" xmlns:fo="#{namespaces['fo']}"
             xmlns:ns="#{namespaces['ns']}">
@@ -104,12 +104,12 @@ RSpec.describe "base.standard.xsl fmt-era constructs" do
           .select { |template| template["match"] == match && !template["mode"] }
           .each { |template| sheet.root.add_child(template.dup) }
       end
-      Nokogiri::XSLT(sheet.to_xml)
+      Moxml.new(:leptris).xslt(sheet.to_xml)
     end
 
     def clause_xml(depth, attributes: 'inline-header="true"', prefix: "")
       number = Array.new(depth, "1").join(".")
-      Nokogiri::XML(<<~XML)
+      moxml_tree(<<~XML)
         <clause xmlns="#{namespaces['ns']}" #{attributes}>
           #{prefix}
           <fmt-title depth="#{depth}">
@@ -125,7 +125,7 @@ RSpec.describe "base.standard.xsl fmt-era constructs" do
 
     (1..5).each do |depth|
       it "renders the bare number and first paragraph inline at depth #{depth}" do
-        result = renderer.transform(clause_xml(depth))
+        result = renderer.apply_to(clause_xml(depth))
         inlines = result.xpath("/fo:block/fo:inline", namespaces)
         expect(inlines.map(&:text)).to eq(
           ["#{Array.new(depth, '1').join('.')}.", "Level #{depth} body."],
@@ -140,7 +140,7 @@ RSpec.describe "base.standard.xsl fmt-era constructs" do
     it "does not make later paragraphs inline when another block precedes them" do
       input = clause_xml(2)
       input.at_xpath("//ns:p", namespaces).add_previous_sibling("<ul><li>List</li></ul>")
-      result = renderer.transform(input)
+      result = renderer.apply_to(input)
       expect(result.at_xpath("//fo:block[@id = 'first']", namespaces)).not_to be_nil
     end
 
@@ -149,7 +149,7 @@ RSpec.describe "base.standard.xsl fmt-era constructs" do
                 clause_xml(2, attributes: 'inline-header="false"'),
                 clause_xml(2, attributes: "")]
       inputs.each do |input|
-        result = renderer.transform(input)
+        result = renderer.apply_to(input)
         expect(result.at_xpath("//fo:inline[@font-weight = 'bold']", namespaces)).to be_nil
         expect(result.at_xpath("//fo:block[@id = 'first']", namespaces)).not_to be_nil
       end

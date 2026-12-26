@@ -38,7 +38,7 @@ RSpec.describe Metanorma::Standoc do
       path = "../../lib/metanorma/validate/standoc-compile.rng"
       Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
     end
-    let(:figures) { Nokogiri::XML(xml).xpath("//xmlns:clause/xmlns:figure") }
+    let(:figures) { moxml_tree(xml).xpath("//xmlns:clause/xmlns:figure") }
 
     it "places units notes after the figure content, ahead of other notes" do
       expect(figures.map { |f| f.element_children.map(&:name) })
@@ -84,7 +84,7 @@ RSpec.describe Metanorma::Standoc do
       it "writes units as a figure note after the image" do
         xpath = "//xmlns:figure/xmlns:image/following-sibling::*[1]" \
                 "[self::xmlns:note[@type='units']]/xmlns:p"
-        expect(Nokogiri::XML(xml).at(xpath)&.text).to eq "mm"
+        expect(moxml_tree(xml).at(xpath)&.text).to eq "mm"
       end
     end
   end
@@ -648,7 +648,7 @@ RSpec.describe Metanorma::Standoc do
       </annotation><annotation id="_62" reviewer="(Unknown)" type="review" date="#{Date.today}T00:00:00Z" from="_75" to="_75"><p id="_63">Ninth Blank review</p>
       </annotation></annotation-container></metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(xml.to_xml.gsub(%r{ schema-version="[^"]+"}, ""))
       .to be_xml_equivalent_to output
@@ -672,7 +672,7 @@ RSpec.describe Metanorma::Standoc do
       Note to the term
       ****
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     term = xml.at("//xmlns:term")
     expect(term.xpath("./xmlns:p")).to be_empty
     bookmark = term.at(".//xmlns:definition//xmlns:p//xmlns:bookmark")
@@ -771,7 +771,7 @@ RSpec.describe Metanorma::Standoc do
     end
 
     it "maps the noindent role and preserves explicit paragraph types" do
-      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       paras = xml.xpath("//xmlns:sections/xmlns:clause/xmlns:p")
       expect(paras.map { |p| [p.text, p["type"]] }).to eq expected_paragraphs
     end
@@ -784,7 +784,7 @@ RSpec.describe Metanorma::Standoc do
     it "preserves the noindent role into presentation XML" do
       pres = IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
         .convert("test", Asciidoctor.convert(input, *OPTIONS), true)
-      doc = Nokogiri::XML(pres).remove_namespaces!
+      doc = moxml_tree(pres).remove_namespaces!
       expect(doc.xpath("//p[@type='noindent']").map(&:text))
         .to eq ["Role paragraph", "Type paragraph"]
     end
@@ -821,7 +821,7 @@ RSpec.describe Metanorma::Standoc do
     end
 
     let(:clause) do
-      xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       xml.at("//xmlns:sections/xmlns:clause")
     end
 
@@ -850,7 +850,7 @@ RSpec.describe Metanorma::Standoc do
     it "survives into presentation XML as an unnumbered floating title" do
       pres = IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
         .convert("test", Asciidoctor.convert(input, *OPTIONS), true)
-      doc = Nokogiri::XML(pres).remove_namespaces!
+      doc = moxml_tree(pres).remove_namespaces!
       p = doc.at("//p[@type='floating-title']")
       expect(p).not_to be_nil
       expect(p["depth"]).to eq "2"
@@ -1114,7 +1114,7 @@ RSpec.describe Metanorma::Standoc do
 
       image::spec/examples/rice_images/rice_image1.png["","",""]
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     image = xml.at("//xmlns:image")
     expect(image["height"]).to eq "auto"
     expect(image["width"]).to eq "auto"
@@ -1431,7 +1431,7 @@ RSpec.describe Metanorma::Standoc do
       image::spec/examples/odf.svg[fonts=document]
       image::spec/examples/odf.svg[]
     INPUT
-    images = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    images = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       .xpath("//xmlns:image")
     expect(images.map { |i| i["fonts"] }).to eq ["embedded", "document", nil]
   end

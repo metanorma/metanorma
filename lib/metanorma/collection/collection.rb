@@ -1,3 +1,4 @@
+require "eikogram/svg"
 require "relaton"
 require "relaton/bib"
 require_relative "../../metanorma/utils"
@@ -156,7 +157,7 @@ module Metanorma
         doc.bibitem and wrapper.add_child(doc.bibitem.root.to_xml)
         attachment = document.create_element("attachment")
         attachment.add_child(
-          document.create_text(Vectory::Utils::datauri(doc.file)),
+          document.create_text(Eikogram::Svg::Utils.datauri(doc.file)),
         )
         wrapper.add_child(attachment)
       else

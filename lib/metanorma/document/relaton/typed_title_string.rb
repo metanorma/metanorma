@@ -34,10 +34,10 @@ module Metanorma
         xml do
           element "title"
           mixed_content
-          map_attribute "type", to: :type
-          map_attribute "format", to: :format
           map_attribute "language", to: :language
           map_attribute "script", to: :script
+          map_attribute "type", to: :type
+          map_attribute "format", to: :format
           map_content to: :content
           map_element "em", to: :em
           map_element "strong", to: :strong

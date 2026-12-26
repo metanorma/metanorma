@@ -43,7 +43,7 @@ RSpec.describe Metanorma::Standoc do
 
   def convert_document
     @convert_document ||= begin
-      doc = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+      doc = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
       doc.remove_namespaces!
       doc
     end

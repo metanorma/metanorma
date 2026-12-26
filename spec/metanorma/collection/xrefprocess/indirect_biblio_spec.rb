@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "metanorma/collection/xrefprocess/xrefprocess"
 
 IsoNsStub = Struct.new(:dummy) do
@@ -12,7 +11,7 @@ end
 RSpec.describe Metanorma::Collection::XrefProcess do
   describe ".insert_indirect_biblio" do
     def document_with_bibliography(bibliography)
-      Nokogiri::XML(<<~XML)
+      moxml_tree(<<~XML)
         <metanorma xmlns="https://www.metanorma.org/ns/standard">
           #{bibliography}
         </metanorma>
@@ -21,7 +20,7 @@ RSpec.describe Metanorma::Collection::XrefProcess do
 
     def hidden_references(xml)
       bibliography = xml.at("//xmlns:bibliography")
-      references = Nokogiri::XML::Node.new("references", xml.document)
+      references = xml.document.create_element("references")
       references["hidden"] = "true"
       bibliography.add_child(references)
       references

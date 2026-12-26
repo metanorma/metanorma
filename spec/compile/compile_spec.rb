@@ -1117,7 +1117,7 @@ RSpec.describe Metanorma::Compile do
 
     let(:source_file) { "test.adoc" }
     let(:isodoc) { "<root>#{bibdata_xml}</root>" }
-    let(:bibdata) { Nokogiri::XML(isodoc).at("//bibdata") }
+    let(:bibdata) { moxml_tree(isodoc).at("//bibdata") }
     let(:relaton_drop) { instance_double(Metanorma::Compile::RelatonDrop) }
 
     before(:each) do
@@ -1291,7 +1291,7 @@ RSpec.describe Metanorma::Compile do
 
       # Mock the XML parsing and bibdata extraction
       allow_any_instance_of(Metanorma::Compile).to receive(:extract_relaton_metadata) do
-        Nokogiri::XML("<bibdata/>").root
+        moxml_tree("<bibdata/>").root
       end
 
       # Mock file operations
@@ -1331,7 +1331,7 @@ RSpec.describe Metanorma::Compile do
 
       # Mock the XML parsing and bibdata extraction
       allow_any_instance_of(Metanorma::Compile).to receive(:extract_relaton_metadata) do
-        Nokogiri::XML("<bibdata/>").root
+        moxml_tree("<bibdata/>").root
       end
 
       # Mock file operations

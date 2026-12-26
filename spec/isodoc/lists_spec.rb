@@ -227,7 +227,7 @@ RSpec.describe IsoDoc do
     INPUT
     pres_output = IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true)
-    xml = Nokogiri::XML(pres_output)
+    xml = moxml_tree(pres_output)
     xml.remove_namespaces!
     lbl = xml.at("//ol[@id = 'A']/li/fmt-name")
     expect(lbl).not_to be_nil
@@ -682,7 +682,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
           .at("//xmlns:clause[@id = 'A']").to_xml))
       .to be_xml_equivalent_to (presxml)
   end
@@ -968,14 +968,14 @@ RSpec.describe IsoDoc do
          </ol>
       </clause>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
           .new(presxml_options)
           .convert("test", input, true))
           .at("//xmlns:clause[@id = 'A']").to_xml)))
       .to be_xml_equivalent_to Canon.format_xml(presxml)
 
     # undercount, overcount colgroup
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
             .new(presxml_options)
       .convert("test", input.sub("25,30,25", "25,30,25,25"), true))
             .at("//xmlns:colgroup").to_xml)))
@@ -987,7 +987,7 @@ RSpec.describe IsoDoc do
         </colgroup>
       XML
 
-    expect(strip_guid(Canon.format_xml(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
           .new(presxml_options)
     .convert("test", input.sub("25,30,25", "80"), true))
           .at("//xmlns:colgroup").to_xml)))
@@ -1019,7 +1019,7 @@ RSpec.describe IsoDoc do
     INPUT
     pres_output = IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true)
-    xml = Nokogiri::XML(pres_output)
+    xml = moxml_tree(pres_output)
     xml.remove_namespaces!
     expect(xml.at("//ul[@id = 'U1']")["type"]).to eq("nobullet")
     expect(xml.at("//ol[@id = 'O1']")["type"]).to eq("no-bullet")
@@ -1056,7 +1056,7 @@ RSpec.describe IsoDoc do
     INPUT
     doc = IsoDoc::PresentationXMLConvert
       .new({}).convert("test", input, true)
-    labels = Nokogiri::XML(doc)
+    labels = moxml_tree(doc)
       .xpath("//*[local-name()='li']/*[local-name()='fmt-name']/*[local-name()='semx']")
       .map(&:text)
     expect(labels).to eq(%w[first second first])
@@ -1086,7 +1086,7 @@ RSpec.describe IsoDoc do
     end
 
     it "wraps arabic labels in boxed spans and restarts nested numbering" do
-      xml = Nokogiri::XML(presentation).remove_namespaces!
+      xml = moxml_tree(presentation).remove_namespaces!
       expect(xml.xpath("//li/fmt-name/span[@class='fmt-label-boxed']/semx")
         .map(&:text)).to eq(%w(1 1 2 2))
     end
@@ -1133,7 +1133,7 @@ RSpec.describe IsoDoc do
     end
 
     it "applies the ol-label-list sequence by nesting depth, cycling" do
-      xml = Nokogiri::XML(presentation).remove_namespaces!
+      xml = moxml_tree(presentation).remove_namespaces!
       expect(xml.xpath("//ol").to_h { |o| [o["id"], o["type"]] })
         .to eq("l1" => "boxed", "l2" => "alphabet", "l3" => "roman",
                "l4" => "boxed", "l2b" => "arabic")
@@ -1148,7 +1148,7 @@ RSpec.describe IsoDoc do
     end
 
     it "lets an explicit ol/@type override the metadata sequence" do
-      xml = Nokogiri::XML(presentation).remove_namespaces!
+      xml = moxml_tree(presentation).remove_namespaces!
       li = xml.at("//li[@id='l2bi1']")
       expect(li.parent["type"]).to eq("arabic")
       expect(li.at("fmt-name/semx").text).to eq("1")

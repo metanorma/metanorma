@@ -144,7 +144,7 @@ RSpec.describe Metanorma::Utils do
       <a>C</a>
       </metanorma>
     INPUT
-    xml = Nokogiri::XML(input)
+    xml = moxml_tree(input)
     expect(Metanorma::Utils.contenthash(xml.at("//a[1]")))
       .to be_xml_equivalent_to "_acf23073-0e6b-9e99-5285-032c2dd00d0c"
     expect(Metanorma::Utils.contenthash(xml.at("//a[2]")))
@@ -155,7 +155,7 @@ RSpec.describe Metanorma::Utils do
     [nil, "https://www.metanorma.org/ns/iec"].each do |namespace|
       context "with namespace #{namespace.inspect}" do
         let(:xml) do
-          Nokogiri::XML(<<~XML)
+          moxml_tree(<<~XML)
             <metanorma xmlns="#{namespace}">
               <bibliography><references normative="true">
                 <title>Normative references</title>
@@ -180,7 +180,7 @@ RSpec.describe Metanorma::Utils do
         it "preserves ancestor IDs when only retrieval dates change" do
           ids = ancestors.map { |node| Metanorma::Utils.contenthash(node) }
           xml.xpath("//*[local-name()='fetched']").each do |node|
-            node.content = "2026-12-08"
+            node.text = "2026-12-08"
           end
 
           expect(ancestors.map { |node| Metanorma::Utils.contenthash(node) })
@@ -199,7 +199,7 @@ RSpec.describe Metanorma::Utils do
             references = xml.at("//*[local-name()='references']")
             original = Metanorma::Utils.contenthash(references)
             xml.at("//*[local-name()='bibitem']/*[local-name()='#{name}']")
-              .content = "Changed content"
+              .text = "Changed content"
 
             expect(Metanorma::Utils.contenthash(references)).not_to eq(original)
           end

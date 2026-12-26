@@ -3,6 +3,8 @@ require_relative "./input/asciidoc"
 
 module Metanorma
   module Input
+    autoload :Document, "metanorma/input/document"
+
     class << self
       # Publish this namespace's own constants as shareable data for
       # worker Ractors; called from the main Ractor's seal step.

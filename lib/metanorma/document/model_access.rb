@@ -10,11 +10,17 @@ module Metanorma
     # (NativeModels) and the MKO projection alike.
     module ModelAccess
       # The attribute's value, or nil when the object does not declare
-      # the attribute (or is not a typed model object at all).
+      # the attribute (or is not a typed model object at all). Relaton's
+      # data items (ItemData) are plain Ruby readers checked on the
+      # class, not lutaml models.
       def val(obj, name)
-        return nil unless serializable?(obj)
+        return nil if obj.nil?
+        unless serializable?(obj)
+          return obj.class.method_defined?(name) ? obj.public_send(name) : nil
+        end
+        return nil unless obj.class.attributes.key?(name)
 
-        obj.class.attributes.key?(name) ? obj.public_send(name) : nil
+        obj.public_send(name)
       end
 
       # Collection form: always an Array.
@@ -37,7 +43,7 @@ module Metanorma
       # The identifier's text: the base tree maps content to :id; iso
       # declares :value.
       def docid_text(docid)
-        val(docid, :id) || val(docid, :value)
+        val(docid, :id) || val(docid, :value) || val(docid, :content)
       end
     end
   end

@@ -13,11 +13,11 @@ RSpec.describe Metanorma::Standoc::Cleanup do
   end
 
   describe "#element_name_cleanup" do
-    it "renames underscore element names across Nokogiri and Moxml trees" do
+    it "renames underscore element names across Moxml trees" do
       cleanup = build_cleanup
       xml = "<root><outer_tag><inner_tag>a_b</inner_tag><plain/></outer_tag></root>"
 
-      noko_doc = Nokogiri::XML(xml)
+      noko_doc = moxml_tree(xml)
       cleanup.element_name_cleanup(noko_doc)
       expect(noko_doc.at("//outer-tag/inner-tag")&.text).to eq("a_b")
       expect(noko_doc.at("//outer_tag")).to be_nil
@@ -34,7 +34,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
       cleanup = build_cleanup
       xml = "<root><title/><author>A</author><expression><name/></expression><other/></root>"
 
-      [Nokogiri::XML(xml), Moxml.new(:leptris).parse(xml)].each do |doc|
+      [moxml_tree(xml), Moxml.new(:leptris).parse(xml)].each do |doc|
         cleanup.empty_element_cleanup(doc)
         expect(doc.at("//title")).to be_nil
         expect(doc.at("//author")&.text).to eq("A")
@@ -47,7 +47,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
   describe "#svgmap_cleanup" do
     it "leaves documents without svgmap untouched in place" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML("<metanorma><sections><clause><p>Hello</p></clause></sections></metanorma>")
+      doc = moxml_tree("<metanorma><sections><clause><p>Hello</p></clause></sections></metanorma>")
       original_clause = doc.at("//clause")
 
       cleanup.svgmap_cleanup(doc)
@@ -58,7 +58,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
   describe "#passthrough_metanorma_cleanup" do
     it "leaves documents without metanorma passthroughs untouched in place" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML("<metanorma><sections><clause><p>Hello</p></clause></sections></metanorma>")
+      doc = moxml_tree("<metanorma><sections><clause><p>Hello</p></clause></sections></metanorma>")
       original_root = doc.root
 
       cleanup.passthrough_metanorma_cleanup(doc)
@@ -67,7 +67,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
 
     it "still decodes and injects metanorma passthrough markup when present" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML(
+      doc = moxml_tree(
         '<metanorma><sections><p><passthrough formats="metanorma">&lt;em&gt;ok&lt;/em&gt;</passthrough></p></sections></metanorma>',
       )
 
@@ -90,8 +90,8 @@ RSpec.describe Metanorma::Standoc::Cleanup do
         </metanorma>
       XML
 
-      [Nokogiri::XML(xml), Moxml.new(:leptris).parse(xml)].each do |doc|
-        shell = Nokogiri::XML(cleanup.metadata_shell_xml(doc))
+      [moxml_tree(xml), Moxml.new(:leptris).parse(xml)].each do |doc|
+        shell = moxml_tree(cleanup.metadata_shell_xml(doc))
         expect(shell.root["type"]).to eq("semantic")
         expect(shell.at("//xmlns:bibdata/xmlns:title")&.text).to eq("Doc")
         expect(shell.at("//xmlns:metanorma-extension")).not_to be_nil
