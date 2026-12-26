@@ -45,7 +45,7 @@ module Metanorma
         end
 
         html = renderer.new.generate_full_document(
-          document, **render_options(document)
+          document, **render_options(document, input_filename)
         )
         return html if debug
 
@@ -78,9 +78,18 @@ module Metanorma
       # which taste the document is (metanorma-iso's does). The flavor table
       # is what tells tastes apart, so it hands the taste's theme to the
       # renderer. A theme the caller chose always wins.
-      def render_options(document)
-        return options if options.key?(:theme)
+      #
+      # The document's directory rides along for the renderer: local images
+      # resolve against it, so their intrinsic size can be read for layout
+      # reservation.
+      def render_options(document, input_filename = nil)
+        opts = options.key?(:theme) ? options : taste_render_options(document)
+        localdir = opts[:localdir] ||
+          (input_filename && File.dirname(input_filename.to_s))
+        localdir ? opts.merge(localdir: localdir) : opts
+      end
 
+      def taste_render_options(document)
         theme = taste_theme(document)
         theme ? options.merge(theme: theme) : options
       end
