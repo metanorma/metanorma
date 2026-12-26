@@ -123,6 +123,3 @@ Rules in force:
       `model_transform.rb` calls `mappings_for` on the Relaton item);
       these fixtures are the legacy pipeline scheduled for deletion.
 - [ ] Parity harness re-baselined on model content/structure.
-- [ ] Commit with explicit paths (no `git add -A`), push to the PR branch
-      `feat/ceradoc-document-frontend` (PR #2008); update the PR body via
-      `--body-file`.
