@@ -209,7 +209,7 @@ module Metanorma
                       error: "Adjacent lists of the same type merged: a " \
                              "blank-line-flanked comment or conditional " \
                              "directive had ended the first list",
-                      severity: 2 },
+                      severity: 3 },
         STANDOC_68: { category: "Suppression",
                       error: "Validation suppression active: %s",
                       severity: 3 },
@@ -250,10 +250,10 @@ module Metanorma
                      error: "(Error from Relaton) %s",
                      severity: 1 },
         RELATON_3: { category: "Relaton",
-                     error: "(Error from Relaton) %s",
+                     error: "(Warning from Relaton) %s",
                      severity: 2 },
         RELATON_4: { category: "Relaton",
-                     error: "(Error from Relaton) %s",
+                     error: "(Info from Relaton) %s",
                      severity: 3 },
 
       }.freeze

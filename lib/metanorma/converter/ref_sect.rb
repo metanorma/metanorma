@@ -60,6 +60,30 @@ module Metanorma
         emend_biblio_display_tag(xml, opts)
       end
 
+      # ReducedBibliographicItem content order in biblio.rng: bibitems are
+      # appended by Relaton in relaton's order, so emendations must insert
+      # at the schema position or the document fails RNG validation.
+      BIBITEM_CHILD_ORDER = %w[
+        fetched formattedref title uri docidentifier docnumber date contributor
+        edition version note language locale script abstract status copyright
+        relation series medium place price extent size accesslocation license
+        classification keyword validity depiction
+      ].freeze
+
+      def emend_biblio_insert(xml, name, markup)
+        order = BIBITEM_CHILD_ORDER.index(name) or
+          return xml.root << markup
+        anchor = successor = nil
+        xml.root.element_children.each do |c|
+          idx = BIBITEM_CHILD_ORDER.index(c.name) or next
+          idx <= order ? anchor = c : successor ||= c
+        end
+        if anchor then anchor.next = markup
+        elsif successor then successor.add_previous_sibling(markup)
+        else xml.root << markup
+        end
+      end
+
       # `:biblio-tag-display: true` makes the author-supplied reference
       # label (the reftext in `* [[[ID,Display text]]]`, or the `(label)`
       # of the `(label)code` form) the biblio-tag of a resolved reference
@@ -69,15 +93,17 @@ module Metanorma
       # text was given) is ignored.
       def emend_biblio_display_tag(xml, opts)
         display = biblio_display_tag(opts) or return
-        xml.root << "<docidentifier scope='biblio-tag' " \
-                    "type='biblio-tag-display'>#{display}</docidentifier>"
+        emend_biblio_insert(xml, "docidentifier",
+                            "<docidentifier scope='biblio-tag' " \
+                            "type='biblio-tag-display'>#{display}</docidentifier>")
       end
 
       def emend_biblio_id(xml, code)
         unless xml.at("/bibitem/docidentifier[not(@type = 'DOI')][text()]") ||
             /^doi:/.match?(code)
           @log.add("STANDOC_17", nil, params: [code])
-          xml.root << "<docidentifier>#{code}</docidentifier>"
+          emend_biblio_insert(xml, "docidentifier",
+                              "<docidentifier>#{code}</docidentifier>")
         end
       end
 
@@ -88,20 +114,28 @@ module Metanorma
         unless xml.at("/bibitem/title[text()]")
           @log.add("STANDOC_18", nil, params: [code])
           !fmt and
-            xml.root << "<title>#{title || '(MISSING TITLE)'}</title>"
+            emend_biblio_insert(
+              xml, "title", "<title>#{title || '(MISSING TITLE)'}</title>"
+            )
         end
-        fmt and xml.root << "<formattedref>#{title}</formattedref>"
+        fmt and emend_biblio_insert(xml, "formattedref",
+                                    "<formattedref>#{title}</formattedref>")
       end
 
       def emend_biblio_usrlbl(xml, usrlbl)
         usrlbl or return
-        xml.at("/bibitem/docidentifier").next =
+        emend_biblio_insert(
+          xml, "docidentifier",
           "<docidentifier type='metanorma'>#{mn_code(usrlbl)}</docidentifier>"
+        )
       end
 
       def emend_biblio_fn(xml, fnote)
         fnote or return
-        xml.root << "<note type='Unpublished-Status'><p>#{fnote}</p></note>"
+        emend_biblio_insert(
+          xml, "note",
+          "<note type='Unpublished-Status'><p>#{fnote}</p></note>"
+        )
       end
     end
   end
