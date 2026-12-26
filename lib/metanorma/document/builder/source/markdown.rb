@@ -5,17 +5,17 @@ module Metanorma
     class Builder
       class Source
         # The Markdown source adapter: Ceradoc's Markdown parser through
-        # its Metanorma input transform (the semantic CoreModel shapes),
-        # with the document title carried as the document's title.
+        # the Metanorma semantic transform (the CoreModel shapes Metanorma
+        # needs), with the document title carried as the document's title.
         class Markdown < Format
           format_names :markdown, :md
+
+          autoload :Transform, "#{__dir__}/markdown/transform"
 
           class << self
             def parse(source, format: nil, base_dir: nil,
                       resolve_includes: false)
-              core = ::Ceradoc::Markdown::MetanormaInput.transform(
-                ::Ceradoc::Markdown.parse(source),
-              )
+              core = Transform.transform(::Ceradoc::Markdown.parse(source))
               core = resolve(core, base_dir) if resolve_includes && base_dir
               document_title(core)
             end

@@ -1,5 +1,6 @@
 require "base64"
 require "moxml"
+require "eikogram/svg"
 
 module Metanorma
   class Collection

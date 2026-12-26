@@ -49,16 +49,25 @@ Rules in force:
       `from`/`to`/`text`, was `on.content`) and subdivision identifier
       content through `PlainText` (was `.value`) — unit references got no
       date and the IETF/ISO notation matching raised.
-- [ ] ceradoc 3.0.32 dropped its Metanorma-specific transforms by design:
+- [x] ceradoc 3.0.32 dropped its Metanorma-specific transforms by design:
       ceradoc is ONE format-agnostic gem and knows nothing of Metanorma
       (`ceradoc-markdown` / `ceradoc-adoc` / `ceradoc-docx` / `ceradoc-html` /
       `ceradoc-mirror` are old legacy gems, not a layout to depend on).
-      `Builder::Source::Markdown` still calls
-      `Ceradoc::Markdown::MetanormaInput` and raises `uninitialized
-      constant` under 3.0.32: carry the Markdown -> CoreModel semantic
-      shaping in metanorma, on top of ceradoc's generic
-      `Ceradoc::Markdown::Transform::ToCoreModel`; check the AsciiDoc
-      adapter for the same assumption.
+      `Builder::Source::Markdown::Transform` now carries the Markdown ->
+      CoreModel semantic shaping in metanorma, on top of ceradoc's generic
+      `Ceradoc::Markdown::Transform::ToCoreModel`: it maps ceradoc's
+      Markdown model (Text, Link/CrossReference -> CrossReferenceElement
+      or LinkElement, Image, Strong/Emphasis/Code, Math -> stem,
+      AttributeList, Table, Blockquote, Admonition, ExampleBlock, the
+      document title and frontmatter) to the CoreModel; no inline grammar
+      is re-parsed. Verified against the old `MetanormaInput` output on a
+      document exercising every shape (identical apart from newline text
+      splitting) and the builder source specs under ceradoc 3.0.32.
+- [ ] Nokogiri: `spec/metanorma/utils/noko_parity_harness_spec.rb` still
+      deliberately uses Nokogiri as the reference side of the noko seam
+      parity check (the port is done; the harness is obsolete — delete or
+      re-baseline to a golden), and `metanorma.gemspec` still carries the
+      `nokogiri` dependency until that spec is resolved.
 
 ## Done (2026-12-25)
 - [x] Namespace: `lib/metanorma/ceradoc*` → `lib/metanorma/document/builder.rb`
