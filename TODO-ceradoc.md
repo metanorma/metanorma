@@ -30,6 +30,14 @@ Rules in force:
       the notation cannot parse is rejected as unsupported.
 - [x] Specs: `spec/metanorma/document/builder/source_spec.rb` (adapter
       registry, stem block notation, Markdown adapter), builder stem specs.
+- [x] `ExampleBlock` includes the inline Vocabulary (mixed content mapped
+      in order), so a table-cell example that is inline-only parses with
+      its runs and inline elements; the hand-written `fmt-source` mapping
+      the vocabulary already provides is gone.
+- [ ] `spec/metanorma/document/committee/transformer_spec.rb` (6 examples)
+      fails on `Relaton::Org::Unit::UnitRef at:` (nil for the register
+      date) in the default bundle — a Relaton register-version drift in
+      code this branch does not touch.
 
 ## Done (2026-12-25)
 - [x] Namespace: `lib/metanorma/ceradoc*` → `lib/metanorma/document/builder.rb`
