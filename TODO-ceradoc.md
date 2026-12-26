@@ -34,6 +34,12 @@ Rules in force:
       in order), so a table-cell example that is inline-only parses with
       its runs and inline elements; the hand-written `fmt-source` mapping
       the vocabulary already provides is gone.
+- [x] No XML/HTML strings in model work: the GB committee body name is a
+      constructed `LocalizedName`; `PlainText` reads a built model's mixed
+      content from the attribute its content mapping names (not only
+      `element_order`/`text`); the HTML renderer's number-only-title check
+      splits the fmt-title model's caption-label spans
+      (`caption_label_split`) instead of parsing the rendered HTML.
 - [ ] `spec/metanorma/document/committee/transformer_spec.rb` (6 examples)
       fails on `Relaton::Org::Unit::UnitRef at:` (nil for the register
       date) in the default bundle — a Relaton register-version drift in
@@ -83,9 +89,6 @@ Rules in force:
       (`Mml::V3::Math`, `TableBlock`, provision models) and move the
       namespace declarations / `xml:lang` / processing-meta onto the
       sts-ruby models (metanorma/sts-ruby), so `convert` is `to_xml`.
-- [ ] `Html::StandardRenderer` parses a formatted title's HTML with Moxml
-      to test for caption labels (`parse_html(title_content)` + xpath) —
-      read the fmt-title model instead.
 - [ ] `spec/metanorma/html/renderer/kaleidl_numbering_spec.rb:131,[1:21]`
       (swf / JCGM flavor profile resolution) fail in the default bundle on
       code this branch does not touch.
