@@ -94,13 +94,36 @@ module IsoDoc
       # Visit +sections+ and their child sections in document order without
       # growing the Ruby call stack: deeply nested documents (the ISO 10303
       # schema corpora) otherwise overflow the recursive anchor passes.
-      def each_section(sections)
+      # Every asset pass of one parse walks the same node set, so the
+      # traversal is built once per node set and reused.
+      def each_section(sections, &)
+        flattened_sections(sections).each(&)
+      end
+
+      # +sections+ and their child sections, flattened in document order.
+      # Memoised against the node set it was built from: a node set is minted
+      # per parse, so each parse walks afresh. Xref#parse drops the memo once
+      # the pass is over, to leave no document pinned.
+      def flattened_sections(sections)
+        return @flattened_sections if @flattened_sections_from.equal?(sections)
+
+        @flattened_sections_from = sections
+        @flattened_sections = section_flattening(sections)
+      end
+
+      def section_flattening(sections)
+        flattened = []
         stack = Array(sections).reverse
         until stack.empty?
           section = stack.pop
-          yield section
+          flattened << section
           stack.concat(section.xpath(ns(child_sections)).to_a.reverse)
         end
+        flattened
+      end
+
+      def drop_flattened_sections
+        @flattened_sections_from = @flattened_sections = nil
       end
 
       SUBCLAUSES =

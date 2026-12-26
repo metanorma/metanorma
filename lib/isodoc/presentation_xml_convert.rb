@@ -74,7 +74,6 @@ module IsoDoc
     def conversions(docxml)
       metadata docxml
       bibdata docxml
-      @xrefs.parse docxml
       section docxml
       block docxml
       terms docxml

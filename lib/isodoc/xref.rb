@@ -74,6 +74,7 @@ module IsoDoc
       back_anchor_names(docxml)
       asset_anchor_names(docxml)
       localise_anchors
+      drop_flattened_sections
       @parse_settings = {}
     end
 
