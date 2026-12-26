@@ -172,8 +172,8 @@ RSpec.describe Metanorma::Standoc::Image do
     after { File.delete(svg_path) }
 
     it "embeds the root element without the file's XML declaration" do
-      doc = Nokogiri::XML(format('<root><image src="%s" id="i"/></root>',
-                                  File.basename(svg_path)))
+      doc = Moxml.parse(format('<root><image src="%s" id="i"/></root>',
+                               File.basename(svg_path)))
       img = doc.at_xpath("//image")
       embedded = harness.read_in_if_svg?(img, Dir.tmpdir + "/")
       expect(embedded).to be true
