@@ -70,6 +70,25 @@ Rules in force:
       (`reference1code`, `biblio_cutoff`, `unfetchable_ref_code?`,
       `supply_ref_prefix`) and `version`/`schema_version`; replace with
       Relaton/own code when the legacy converter is deleted.
+      `Builder::Bibliography#reference_source` builds that parser's input
+      string (`<ref id=…>[…]</ref>, <em>…</em>`) — gone with it.
+- [ ] STS output is still string-post-processed after `model.to_xml`:
+      `Metanorma::Document::Sts.convert` injects namespaces and
+      processing-meta and rewrites `lang` → `xml:lang` with regexes;
+      `coerce_html_input` re-parses a model for the renderer. The STS
+      transformers (core and ISO) capture provision/table/math content as
+      XML strings (`TableBlock.from_xml(table_xml)`, `<fmt-provision>`
+      regex, `mathml_builder` wrapping `<math xmlns=…>`, `math.to_xml` in
+      the paragraph/table transformers). Type that content on the models
+      (`Mml::V3::Math`, `TableBlock`, provision models) and move the
+      namespace declarations / `xml:lang` / processing-meta onto the
+      sts-ruby models (metanorma/sts-ruby), so `convert` is `to_xml`.
+- [ ] `Html::StandardRenderer` parses a formatted title's HTML with Moxml
+      to test for caption labels (`parse_html(title_content)` + xpath) —
+      read the fmt-title model instead.
+- [ ] `spec/metanorma/html/renderer/kaleidl_numbering_spec.rb:131,[1:21]`
+      (swf / JCGM flavor profile resolution) fail in the default bundle on
+      code this branch does not touch.
 - [ ] Model builders own the complete document: boilerplate text, prescribed
       titles, anchors/ids from the model, citations/citeas, xref → eref,
       bibliography sorting, MathML, data-URI images (no cleanup passes).
