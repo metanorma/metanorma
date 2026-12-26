@@ -58,7 +58,7 @@ module IsoDoc
     # Other keys (a custom pack layer's, or one added later with set/merge)
     # resolve through method_missing.
     def define_label_accessors
-      Ractor.main? or return
+      Ractor.current == Ractor.main or return
 
       @labels.each_key do |k|
         self.class.label_accessor_defined?(k.downcase) and next
@@ -386,4 +386,4 @@ module IsoDoc
   end
 end
 
-IsoDoc::I18n.define_pack_label_accessors! if Ractor.main?
+IsoDoc::I18n.define_pack_label_accessors! if Ractor.current == Ractor.main
