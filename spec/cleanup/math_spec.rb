@@ -559,7 +559,7 @@ RSpec.describe Metanorma::Standoc do
     c = Metanorma::Standoc::Converter.new(nil, *OPTIONS)
     c.init(Metanorma::Standoc::EmptyAttr.new)
     expect(Metanorma::Standoc::Cleanup.new(c)
-      .cleanup(Nokogiri::XML(input)).to_xml)
+      .cleanup(moxml_tree(input)).to_xml)
       .to be_xml_equivalent_to output
   end
 
@@ -588,7 +588,7 @@ RSpec.describe Metanorma::Standoc do
         </p>
       </sections>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(
+    expect(strip_guid(moxml_tree(
       Asciidoctor.convert(input, *OPTIONS),
     ).at("//xmlns:sections").to_xml))
       .to be_xml_equivalent_to output

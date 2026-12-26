@@ -43,7 +43,7 @@ RSpec.describe Metanorma::Standoc do
     # output from Cleanup, when inheriting state from Converter,
     # has metanorma extensions with document attribute values from Converter,
     # but still no namespace
-    expect(strip_guid(conv.to_xml(cl.cleanup(Nokogiri::XML(output)))))
+    expect(strip_guid(conv.to_xml(cl.cleanup(moxml_tree(output)))))
       .to be_xml_equivalent_to cleanup
       .sub(' xmlns="https://www.metanorma.org/ns/standoc"', "")
 
@@ -53,7 +53,7 @@ RSpec.describe Metanorma::Standoc do
     # output from Cleanup, when not inheriting state from current doc
     # in Converter, has metanorma extensions
     # but with no document attribute values from Converter
-    expect(strip_guid(conv.to_xml(cl.cleanup(Nokogiri::XML(output)))))
+    expect(strip_guid(conv.to_xml(cl.cleanup(moxml_tree(output)))))
       .to be_xml_equivalent_to cleanup
       .sub(' xmlns="https://www.metanorma.org/ns/standoc"', "")
       .sub("<html-toc-heading-levels>4", "<html-toc-heading-levels>2")
@@ -258,7 +258,7 @@ RSpec.describe Metanorma::Standoc do
     doc = Asciidoctor.convert(input, *OPTIONS)
     expect(strip_guid(doc))
       .to be_xml_equivalent_to output
-    sym = Nokogiri::XML(doc).xpath("//xmlns:dt").to_xml
+    sym = moxml_tree(doc).xpath("//xmlns:dt").to_xml
     expect(strip_guid(sym)).to be_xml_equivalent_to <<~OUTPUT
           <dt id="_" anchor="symbol-x">x</dt><dt id="_" anchor="symbol-x_m">
         <stem type="MathML" block="false">
@@ -364,7 +364,7 @@ RSpec.describe Metanorma::Standoc do
         </p>
       </clause>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:clause").to_xml))
       .to be_xml_equivalent_to(output)
   end
@@ -529,7 +529,7 @@ RSpec.describe Metanorma::Standoc do
          </example>
        </clause>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:clause").to_xml))
       .to be_xml_equivalent_to(output)
   end
@@ -552,7 +552,7 @@ RSpec.describe Metanorma::Standoc do
        </clause>
     OUTPUT
     a = [OPTIONS[0].merge(safe: :unsafe)]
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *a))
+    ret = moxml_tree(Asciidoctor.convert(input, *a))
     expect(strip_guid(ret.at("//xmlns:clause").to_xml))
       .to be_xml_equivalent_to(output)
   end
@@ -614,7 +614,7 @@ RSpec.describe Metanorma::Standoc do
       </bibdata>
     OUTPUT
     a = [OPTIONS[0].merge(safe: :unsafe)]
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *a))
+    ret = moxml_tree(Asciidoctor.convert(input, *a))
     expect(strip_guid(ret.at("//xmlns:bibdata").to_xml))
       .to be_xml_equivalent_to(output)
   end
@@ -701,7 +701,7 @@ RSpec.describe Metanorma::Standoc do
          </ext>
        </bibdata>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:bibdata").to_xml))
       .to be_xml_equivalent_to(output)
   end
@@ -988,7 +988,7 @@ RSpec.describe Metanorma::Standoc do
           </ext>
        </bibdata>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:bibdata").to_xml))
       .to be_xml_equivalent_to(output)
   end
@@ -1540,7 +1540,7 @@ RSpec.describe Metanorma::Standoc do
          </ext>
       </bibdata>
     OUTPUT
-    ret = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    ret = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(ret.at("//xmlns:bibdata").to_xml))
       .to be_xml_equivalent_to(output)
   end

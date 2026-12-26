@@ -5,7 +5,7 @@ def relaton_log_messages(lines)
   c.init(Metanorma::Standoc::EmptyAttr.new)
   c.relaton_log.write(lines)
   Metanorma::Standoc::Cleanup.new(c)
-    .relaton_log_cleanup(Nokogiri::XML("<metanorma/>"))
+    .relaton_log_cleanup(MoxmlTrees.parse_tree("<metanorma/>"))
   c.log.messages
 end
 

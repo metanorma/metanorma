@@ -10,7 +10,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
   end
 
   def merge_xml(xml)
-    doc = Nokogiri::XML(xml)
+    doc = moxml_tree(xml)
     new_cleanup.merge_adjacent_lists(doc)
     doc
   end
@@ -43,7 +43,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
       . second
     INPUT
 
-    doc = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    doc = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(doc.xpath("//*[local-name()='ol']").size).to eq(1)
     items = doc.xpath("//*[local-name()='ol']//*[local-name()='li']")
       .map { |li| li.text.strip }
@@ -207,7 +207,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
       [lowerroman]
       . second
     INPUT
-    doc = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    doc = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(doc.xpath("//*[local-name()='ol']").size).to eq(2)
   end
 
