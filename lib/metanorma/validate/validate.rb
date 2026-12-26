@@ -329,7 +329,7 @@ module Metanorma
         # A non-text child always serializes to a non-empty string, so the
         # text children alone decide emptiness; reading them replaces a
         # serialization of every child.
-        content.all? { |n| n.text? && n.text.strip.empty? }
+        content.reject { |n| n.text? && n.text.strip.empty? }.empty?
       end
     end
   end
