@@ -36,6 +36,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"
+  spec.add_dependency "eikogram-svg", "~> 0.14"
   spec.add_dependency "fontist", "~> 3.0", ">= 3.0.48"
   spec.add_dependency "glossarist", "~> 2.14"
   spec.add_dependency "htmlentities", "~> 4.3.4"

@@ -49,13 +49,16 @@ Rules in force:
       `from`/`to`/`text`, was `on.content`) and subdivision identifier
       content through `PlainText` (was `.value`) — unit references got no
       date and the IETF/ISO notation matching raised.
-- [ ] ceradoc is split per format: ceradoc 3.0.32 no longer ships
-      `Ceradoc::Markdown::MetanormaInput` / `Ceradoc::AsciiDoc::MetanormaInput`
-      (they live in the `ceradoc-markdown` / `ceradoc-adoc` gems), so
-      `Builder::Source::Markdown` raises `uninitialized constant` under it
-      while the gemspec's `ceradoc ~> 3.0.20` spans both layouts. Decide:
-      depend on `ceradoc-markdown`/`ceradoc-adoc`, or carry the Markdown
-      semantic transform in metanorma.
+- [ ] ceradoc 3.0.32 dropped its Metanorma-specific transforms by design:
+      ceradoc is ONE format-agnostic gem and knows nothing of Metanorma
+      (`ceradoc-markdown` / `ceradoc-adoc` / `ceradoc-docx` / `ceradoc-html` /
+      `ceradoc-mirror` are old legacy gems, not a layout to depend on).
+      `Builder::Source::Markdown` still calls
+      `Ceradoc::Markdown::MetanormaInput` and raises `uninitialized
+      constant` under 3.0.32: carry the Markdown -> CoreModel semantic
+      shaping in metanorma, on top of ceradoc's generic
+      `Ceradoc::Markdown::Transform::ToCoreModel`; check the AsciiDoc
+      adapter for the same assumption.
 
 ## Done (2026-12-25)
 - [x] Namespace: `lib/metanorma/ceradoc*` → `lib/metanorma/document/builder.rb`

@@ -73,27 +73,22 @@ module Metanorma
         # expects.
         @reinflate and resolve_svgmap_bare_targets(docxml, docid, ids)
 
-        # Stage 2: Normalize prefixes (Vectory expects eref, not fmt-eref)
+        # Stage 2: Normalize prefixes (Eikogram expects eref, not fmt-eref)
         normalize_svgmap_prefixes(docxml, ids)
 
-        # Stage 3: Process with Vectory
-        # Pass document suffix to Vectory as id_suffix for proper SVG ID disambiguation.
-        # Vectory handles both id_suffix (document-level) and index suffix internally.
-        # It parses its own copy and returns the processed document, so the
-        # result must be adopted here or none of its work reaches the tree.
+        # Stage 3: Process the svgmap with the Eikogram SVG model.
+        # The document suffix disambiguates SVG ids across documents;
+        # Eikogram adds the per-svgmap index suffix itself. It works on the
+        # document object and writes the processed tree back into this
+        # document in place.
         doc_suffix = @files.get(docid, :document_suffix)
-        # Vectory's SVG mapping still reads a Nokogiri document; convert
-        # at this one boundary and return to the Moxml facade.
-        require "nokogiri"
-        nokogiri_doc = Nokogiri::XML(docxml.to_xml)
-        mapped = Vectory::SvgMapping.new(nokogiri_doc, "",
-                                         id_suffix: doc_suffix).call
-        docxml = Moxml.parse(mapped.to_xml, strict: false)
+        Eikogram::Svg::SvgMapping.new(docxml, "",
+                                      id_suffix: doc_suffix).call
 
         # Stage 4: Extract processed SVG content
         extract_svgmap_content(docxml, isodoc)
 
-        # Stage 5: Re-key hotspot anchors. Vectory remaps an SVG hotspot to
+        # Stage 5: Re-key hotspot anchors. Eikogram remaps an SVG hotspot to
         # the value of its svgmap target, which names an anchor in the
         # compile-time document shape. On a sectionsplit page the declaration
         # carries this render's suffix chain and may live on a sibling
