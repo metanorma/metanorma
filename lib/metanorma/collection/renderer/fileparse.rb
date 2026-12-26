@@ -152,7 +152,8 @@ presxml)
       def update_direct_refs_to_docs(xml, identifier, presxml)
         erefs, erefs_no_anchor, anchors, erefs1 =
           update_direct_refs_to_docs_prep(xml, presxml)
-        x = xml.xpath(ns("//bibitem")) - xml.xpath(ns("//bibdata//bibitem"))
+        x = xml.xpath(ns("//bibitem")).to_a -
+          xml.xpath(ns("//bibdata//bibitem")).to_a
         x.each do |b|
           docid = b.at(ns("./docidentifier[@type = 'repository']")) or next
           strip_unresolved_repo_erefs(identifier, docid, erefs1, b) or next
