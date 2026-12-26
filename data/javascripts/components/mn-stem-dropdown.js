@@ -1,5 +1,6 @@
 // Stem dropdown: hover to reveal copy buttons for math source formats
 (function() {
+  var R = window.MetanormaReader;
   document.querySelectorAll('.math-container[data-stem-formats]').forEach(function(el) {
     try {
       var formats = JSON.parse(el.getAttribute('data-stem-formats'));
@@ -11,7 +12,7 @@
 
     var label = document.createElement('div');
     label.className = 'stem-dropdown-label';
-    label.textContent = 'Source format';
+    label.textContent = R.label('source_format', 'Source format');
     dropdown.appendChild(label);
 
     Object.keys(formats).forEach(function(key) {
@@ -25,7 +26,7 @@
       var btn = document.createElement('button');
       btn.className = 'stem-copy-btn';
       btn.textContent = '⧉';
-      btn.setAttribute('aria-label', 'Copy ' + key);
+      btn.setAttribute('aria-label', R.label('copy_stem', 'Copy {{ key }}').replace('{{ key }}', key));
       btn.addEventListener('click', function(e) {
         e.stopPropagation();
         navigator.clipboard.writeText(formats[key]).then(function() {
