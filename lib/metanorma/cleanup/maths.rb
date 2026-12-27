@@ -229,11 +229,15 @@ module Metanorma
 
       def mathml_cleanup(xmldoc)
         mathml_number_to_mathml(xmldoc)
-        xmldoc.xpath("//stem[@type = 'MathML'][not(@validate = 'false')]")
-          .each do |x|
-          mathml_xml_cleanup(x)
-          mathml_mathvariant(x)
-        end
+        stems = xmldoc.xpath("//stem[@type = 'MathML'][not(@validate = 'false')]")
+        # Cleanup rewrites each stem's children while mathvariant reads
+        # the stems back through XPath; the two passes are independent per
+        # stem. Run every mutation before the queries: the XPath document
+        # order index is memoized per tree state, so interleaving pays a
+        # fresh whole-document index for every stem (2000-stem standards
+        # spent half their compile in it).
+        stems.each { |x| mathml_xml_cleanup(x) }
+        stems.each { |x| mathml_mathvariant(x) } # rubocop:disable Style/CombinableLoops
         xmldoc.xpath("//stem[@type = 'MathML']")
           .each { |x| mathml_number_format(x) }
         mathml_unitsml(xmldoc)
