@@ -95,7 +95,7 @@ module Metanorma
                                       id_strategy: nil, title: nil)
 
         parser = OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-mirror <xml_path> [options]"
+          opts.banner = "Usage: metanorma to-mirror <xml_path> [options]"
 
           opts.on("-o", "--output PATH",
                   "Output JSON path (default: stdout)") do |path|
@@ -188,7 +188,7 @@ module Metanorma
         end
         parser.parse!(argv)
         opts.xml_path = argv.shift
-        raise Error, "Usage: metanorma-document validate FILE [--out FILE] [--flavor NAME] [--model-parse]" if opts.xml_path.nil?
+        raise Error, "Usage: metanorma validate FILE [--out FILE] [--flavor NAME] [--model-parse]" if opts.xml_path.nil?
 
         opts
       end
@@ -287,7 +287,7 @@ module Metanorma
         options = ToHtmlOptions.new(output: nil, flavor: nil, headless: false)
 
         parser = OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-html <xml_path> [options]"
+          opts.banner = "Usage: metanorma to-html <xml_path> [options]"
 
           opts.on("-o", "--output PATH",
                   "Output HTML path (default: stdout)") do |path|
@@ -362,7 +362,7 @@ module Metanorma
       def self.parse_to_site_options(argv)
         options = ToSiteOptions.new
         OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-site <input.xml | build folder> -o OUTDIR [options]"
+          opts.banner = "Usage: metanorma to-site <input.xml | build folder> -o OUTDIR [options]"
           opts.on("--check", "Gate only: resolve links and files one member at a time, " \
                              "writing no pages (only site-report.json, when -o is given)") do
             options.check = true
@@ -467,7 +467,7 @@ module Metanorma
           compile_cache: true
         )
         OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document collection #{action} " \
+          opts.banner = "Usage: metanorma collection #{action} " \
                         "--config FILE [options]"
           opts.on("--config FILE",
                   "Static rendering configuration (rendering.yml)") do |file|
@@ -540,7 +540,7 @@ module Metanorma
 
       def self.collection_usage
         <<~USAGE
-          Usage: metanorma-document collection <action> --config FILE [options]
+          Usage: metanorma collection <action> --config FILE [options]
 
           Actions:
             validate   Validate the static rendering configuration, sources,
@@ -585,7 +585,7 @@ module Metanorma
 
       def self.usage
         <<~USAGE
-          Usage: metanorma-document <command> [options]
+          Usage: metanorma <command> [options]
 
           Commands:
             to-mirror    Convert presentation XML to mirror JSON
@@ -597,7 +597,7 @@ module Metanorma
             validate     Standalone diagnostics: encoding, well-formedness,
                          document kind, optional model parse (JSON report)
 
-          Run `metanorma-document <command> --help` for command-specific options.
+          Run `metanorma <command> --help` for command-specific options.
         USAGE
       end
     end
