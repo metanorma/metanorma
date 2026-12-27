@@ -8,6 +8,20 @@ module Metanorma
     # formulas, a network stall of tens of seconds per document).
     NO_FONTIST_FORMATS = %i[xml presentation rxl mko json html].freeze
 
+    # Native extensions whose engine keeps thread-local state (kaleidl
+    # through parsanol, semalume). A DLL's static TLS is initialised
+    # only for the thread that loads it and for threads created after
+    # that on Windows: a lazy require from an output leg running on a
+    # pool thread leaves the other pool threads without a TLS block,
+    # and their first thread-local read aborts the process with a Rust
+    # panic (metanorma-pdfa#199). They are loaded here, on the calling
+    # thread, before the pool's threads exist.
+    NATIVE_OUTPUT_LIBRARIES = %w[kaleidl semalume].freeze
+
+    def preload_native_output_libraries
+      NATIVE_OUTPUT_LIBRARIES.each { |lib| require lib }
+    end
+
     # Generate presentation XML from semantic XML
     def generate_presentation_xml(source_file, xml, bibdata, output_paths, opt)
       process_ext(:presentation, source_file, xml, bibdata, output_paths, opt)
@@ -17,6 +31,7 @@ module Metanorma
     def generate_outputs_parallel(
       source_file, semantic_xml, bibdata, extensions, output_paths, options
     )
+      preload_native_output_libraries
       @queue = ::Metanorma::Util::WorkersPool.new(
         ENV["METANORMA_PARALLEL"]&.to_i || DEFAULT_NUM_WORKERS,
       )

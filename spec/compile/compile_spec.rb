@@ -1018,6 +1018,12 @@ RSpec.describe Metanorma::Compile do
     # this isn't really testing threads
   end
 
+  it "preloads the native output libraries the output legs require lazily" do
+    Metanorma::Compile.new.preload_native_output_libraries
+    expect(defined?(Kaleidl)).to be_truthy
+    expect(defined?(Semalume)).to be_truthy
+  end
+
   it "aborts cleanly without error log on missing flavor" do
     error_log_file = "#{Date.today}-error.log"
     FileUtils.rm_f(error_log_file)
