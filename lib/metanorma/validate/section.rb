@@ -1,14 +1,21 @@
-require "nokogiri"
 
 module Metanorma
   module Standoc
     class Validate
       module Section
+        # A StandardError a check raises becomes an error-policy
+        # :composition Diagnostic, and content_validate's gate then stops
+        # the build. It is re-raised when the log drops or downgrades the
+        # diagnostic (novalid, suppression), so the gate would not fail.
         def section_validate(doc)
           sourcecode_style(doc.root)
           hanging_para_style(doc.root)
           clause_title_style(doc.root)
           asset_style(doc.root)
+        rescue StandardError => e
+          diagnostic = Metanorma::Diagnostic.from_exception(e,
+                                                            stage: :composition)
+          @log.emit(diagnostic)&.policy == "error" or raise
         end
 
         def sourcecode_style(root)

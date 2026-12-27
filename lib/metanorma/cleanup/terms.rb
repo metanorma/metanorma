@@ -36,7 +36,7 @@ module Metanorma
           t = if xmldoc.respond_to?(:create_element)
                 xmldoc.create_element("definition")
               else
-                Nokogiri::XML::Element.new("definition", xmldoc)
+                xmldoc.create_element("definition")
               end
           add_id(t)
           first_child.replace(t)

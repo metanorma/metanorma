@@ -11,6 +11,7 @@ module Metanorma
 
           xml do
             element "fmt-provision"
+            ordered
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol

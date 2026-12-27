@@ -1,0 +1,134 @@
+= Basic DOCX converter fixture
+// Source of basic.presentation.xml. Regenerate with
+// Metanorma::Compile.new.compile("spec/metanorma/docx/fixtures/basic.adoc",
+//   type: "standoc", extension_keys: %i[presentation], agree_to_terms: true)
+:docnumber: 1001
+:mn-document-class: standoc
+:doctype: document
+:language: en
+:copyright-holder: Ribose Inc.
+:copyright-year: 2026
+:imagesdir: ../../../assets
+:validation-warning: STANDOC_38
+:no-isobib:
+
+[[scope]]
+== Scope
+
+Bare text of the scope clause, with a link to https://www.metanorma.org[the Metanorma site]
+and a footnote.footnote:[Text of the first footnote.]
+
+A second paragraph cites <<ref1>> and has a second footnote.footnote:[Text of the second footnote.]
+
+[[terms]]
+== Terms and definitions
+
+=== sample term
+alt:[alternative term]
+
+Definition of the sample term.
+
+NOTE: Note of the sample term.
+
+[example]
+Example of the sample term.
+
+[[tables]]
+== Tables
+
+[[table1]]
+.Captioned table with merged cells
+[cols="1,1,1"]
+|===
+.2+|Merged rows 2+|Merged columns
+|Cell B2 |Cell C2
+|Cell A3 |Cell B3 |Cell C3
+|===
+
+NOTE: Note after the first table.
+
+[[untitled]]
+=== {blank}
+
+Text of an untitled subclause.
+
+[[table2]]
+.Second captioned table
+|===
+|Head one |Head two
+
+|Value one |Value two
+|===
+
+[NOTE]
+====
+Note after the second table.
+====
+
+[[figures]]
+== Figures
+
+[[figure1]]
+.First figure
+image::correct.png[]
+
+[[figure2]]
+.Second figure with a key
+image::correct.png[]
+footnote:[Footnote of the second figure.]
+
+*Key*
+
+A:: Key text of the second figure.
+B:: Second key entry.
+
+NOTE: Note of the second figure.
+
+An inline image image:correct.png[] inside a paragraph.
+
+[[lists]]
+== Lists
+
+* First item
+** Nested item one
+** Nested item two
+* Second item
+
+. Ordered one
+.. Ordered nested
+. Ordered two
+
+Term one:: Definition of term one.
+Term two:: Definition of term two.
+
+[[formulas]]
+== Formulas
+
+[[formula1]]
+[stem]
+++++
+r = s + t
+++++
+
+where
+
+r:: is the sum;
+s:: is the first value.
+
+Inline math stem:[x^2] sits in a sentence.
+
+[[code]]
+== Code
+
+[[code1]]
+.Code sample footnote:[Footnote of the code sample.]
+[source,ruby]
+----
+puts "hello"
+----
+
+[bibliography]
+== Bibliography
+
+* [[[ref1,Ref 1]]], _First reference title_.
+* [[[ref2,Ref 2]]], _Second reference title_.

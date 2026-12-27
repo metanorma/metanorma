@@ -17,9 +17,17 @@ RSpec.describe "incremental collection build" do
     ident.gsub(/[^A-Za-z0-9._-]+/, "-").gsub(/-{2,}/, "-").gsub(/\A-|-\z/, "")
   end
 
+  # The fixture, copied once into the example's tmpdir (the parent of +store+).
+  # A render writes run output (<basename>.diagnostics.json) beside its
+  # manifest and documents, so rendering in INC itself would leave it under
+  # spec/fixtures.
+  let(:work_copy) do
+    File.join(File.dirname(store), "src").tap { |d| FileUtils.cp_r(INC, d) }
+  end
+
   # Isolated compile of every member, preserving cross-doc stubs into +store+.
   def compile_isolated(store, out)
-    Dir.chdir(INC) do
+    Dir.chdir(work_copy) do
       Metanorma::Collection.parse("collection.yml").render(
         format: %i[xml], output_folder: out,
         preserve_unresolved: true, artifact_store_dir: store

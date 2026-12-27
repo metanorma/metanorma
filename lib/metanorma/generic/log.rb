@@ -13,6 +13,7 @@ module Metanorma
                        error: "%s is not a recognised committee",
                        severity: 2 },
       }.freeze
+      Ractor.make_shareable(GENERIC_LOG_MESSAGES)
       # rubocop:enable Naming/VariableNumber
 
       def log_messages

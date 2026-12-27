@@ -40,12 +40,12 @@ module Metanorma
         # raw XML file, can be used to put in entire file instead of just bibitem
         def raw_file(filename)
           doc = Moxml.parse(File.read(filename, encoding: "UTF-8"),
-                            adapter: :nokogiri, strict: false).native
+                            strict: false).native
           new(doc, filename, raw: true)
         end
 
         def attachment_bibitem(identifier)
-          Moxml.parse <<~DOCUMENT, adapter: :nokogiri, strict: false
+          Moxml.parse <<~DOCUMENT, strict: false
             <bibdata><docidentifier>#{identifier}</docidentifier></bibdata>
           DOCUMENT
         end
@@ -155,7 +155,7 @@ module Metanorma
         if parent
           render_xml parent
         else
-          context = Moxml.new(:nokogiri)
+          context = Moxml.new
           document = if @raw
                        context.parse(@bibitem.root.to_xml)
                      else

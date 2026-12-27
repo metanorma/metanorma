@@ -15,7 +15,9 @@ module Metanorma
         # element-scope (xpath/anchor) matching remain out for the
         # coradoc era.
         class RuleEntry < Lutaml::Model::Serializable
-          SEVERITY_VOCABULARY = %w(off info warning error).freeze
+          # `escalate` keeps the message's severity but sets the
+          # Diagnostic policy to error, so the build gate stops on it.
+          SEVERITY_VOCABULARY = %w(off info warning error escalate).freeze
 
           # Log severity scale (utils Log): 0 abort; 1 serious;
           # 2 not serious; 3 info only.
@@ -72,6 +74,9 @@ module Metanorma
             when "off" then { action: :off,
                               reason: "suppressed by validation " \
                                       "rule (#{code})" }
+            when "escalate" then { action: :escalate,
+                                   reason: "escalated by validation " \
+                                           "rule (#{code})" }
             else { action: :reclassify,
                    severity: RECLASSIFY_LEVELS.fetch(normalized_severity),
                    reason: "reclassified by validation rule " \

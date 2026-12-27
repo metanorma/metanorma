@@ -39,7 +39,7 @@ module Metanorma
         r = yaml2relaton(yaml, amend_hash2mn(yaml["amend"]))
         docid or return r
         type = "#{docid['type']}___inherited"
-        xml = Nokogiri::XML(r).root
+        xml = Moxml.parse(r).root
         xml.xpath("//docidentifier[@type = '#{type}']").each do |d|
           d["type"] = docid["type"]
           docid["boilerplate"] and d["boilerplate"] = docid["boilerplate"]
@@ -74,7 +74,7 @@ module Metanorma
         a = yaml["location"] or return ""
         a.is_a?(Array) or a = [a]
         ret = a.map do |x|
-          elem = Nokogiri::XML("<location>#{x}</location>").root
+          elem = Moxml.parse("<location>#{x}</location>", strict: false).root
           extract_localities(elem)
           elem.children.to_xml
         end.join("\n")

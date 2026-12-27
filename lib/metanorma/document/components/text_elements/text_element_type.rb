@@ -11,6 +11,7 @@ module Metanorma
 
           xml do
             element "text-element-type"
+            ordered
             map_element "content", to: :content
             map_element "elements", to: :elements
           end

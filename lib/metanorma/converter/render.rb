@@ -198,8 +198,10 @@ module Metanorma
         end
       end
 
-      def doc_converter(node)
-        IsoDoc::WordConvert.new(doc_extract_attributes(node))
+      # Writes DOCX (Metanorma::Docx); a flavour with a Word layout of its
+      # own overrides this.
+      def doc_converter(_node)
+        ::Metanorma::Standoc::Processor.new.docx_converter
       end
 
       def presentation_xml_converter(node)

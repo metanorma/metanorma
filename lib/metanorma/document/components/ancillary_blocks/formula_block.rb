@@ -68,6 +68,7 @@ module Metanorma
 
           xml do
             element "formula"
+            ordered
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id

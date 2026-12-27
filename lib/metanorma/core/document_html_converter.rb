@@ -12,7 +12,7 @@ module Metanorma
       # (lang, script, localdir...) goes to the renderer's own call only.
       RESOLVER_OPTIONS = %i[theme].freeze
 
-      # Methods the legacy IsoDoc converter offers and collection rendering
+      # Methods of the IsoDoc converter surface that collection rendering
       # relies on; the document engine does not implement them.
       LEGACY_COLLECTION_METHODS = %i[
         populate_template docid_prefix info meta xrefs xref_init
@@ -63,8 +63,8 @@ module Metanorma
         raise NotImplementedError,
               "#{self.class.name}##{name} is not available with the " \
               "document HTML engine (flavor #{flavor.inspect}); " \
-              "collection rendering needs the legacy IsoDoc converter " \
-              "(html_engine: :isodoc)"
+              "collection rendering uses " \
+              "Metanorma::Collection::Util::MetadataConverter for them"
       end
 
       def respond_to_missing?(name, include_private = false)

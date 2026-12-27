@@ -31,6 +31,7 @@ module Metanorma
 
           xml do
             element "semx"
+            ordered
             map_attribute "element", to: :element
             map_attribute "source", to: :source
             map_element "p", to: :p

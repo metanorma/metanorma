@@ -108,7 +108,7 @@ module Metanorma
         # Format can be generated directly from semantic XML
         @timer.time(ext) do
           process_from_semantic_xml(
-            ext, output_paths, semantic_xml, isodoc_options
+            ext, output_paths, semantic_xml, isodoc_options, options
           )
         end
       end
@@ -267,19 +267,21 @@ module Metanorma
       wrap_html(options, output_paths[:ext], output_paths[:out])
       # Each extension converter leaves a full DOM of the presentation XML
       # behind; collect it before the next extension stacks its own.
-      GC.start
+      GC.start if Ractor.current == Ractor.main
     rescue StandardError => e
-      isodoc_error_process(e)
+      output_error(e, options)
     end
 
-    # Process format directly from semantic XML
-    def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options)
+    # Process format directly from semantic XML. A converter error is
+    # handled by output_error.
+    def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options,
+                                  options = {})
       @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
-      GC.start
+      GC.start if Ractor.current == Ractor.main
       true # Return as Thread equivalent
     rescue StandardError => e
-      isodoc_error_process(e)
+      output_error(e, options)
       ext != :presentation
     end
 
@@ -302,6 +304,19 @@ module Metanorma
     end
 
     private
+
+    # An output converter error (any format) becomes an error-policy
+    # :presentation Diagnostic the gate fails the build on, as in
+    # stage_guard. Its artifact is missing, so the class+message line is
+    # still pooled into @errors (#601, #586), but no backtrace is
+    # printed: it is in the Diagnostic's context. When the gate would not
+    # fail on it (novalid, suppression), isodoc_error_process reports it
+    # as before.
+    def output_error(err, options)
+      stage_failed?(err, :presentation, options) or
+        return isodoc_error_process(err)
+      @errors << "#{err.class}: #{err.message}"
+    end
 
     # An output stage that raises has not produced its artifact, so the
     # failure must reach the caller however Compile is consumed: the

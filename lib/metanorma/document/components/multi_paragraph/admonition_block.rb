@@ -85,6 +85,7 @@ module Metanorma
           xml do
             map_attribute "coverpage", to: :coverpage
             element "admonition"
+            ordered
             map_attribute "id", to: :id
             map_attribute "type", to: :type
             map_element "name", to: :name

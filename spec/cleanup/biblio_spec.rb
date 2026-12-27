@@ -1682,8 +1682,25 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[ref2,amend(doi:10.1515/9783110889406.257)]]] span:uri.src[https://example.org/override]
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
-    expect(xml.xpath("//xmlns:bibitem/xmlns:uri[@type = 'src']").map(&:text))
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    expect(xml.xpath("//s:bibitem/s:uri[@type = 'src']", ns).map(&:text))
+      .to eq(["https://example.org/override"])
+  end
+
+  it "merges an untyped uri span override into a fetched reference" do
+    input = <<~INPUT
+      #{LOCAL_ONLY_CACHED_ISOBIB_BLANK_HDR}
+      == Section
+
+      [bibliography]
+      == Bibliography
+
+      * [[[ref2,amend(doi:10.1515/9783110889406.257)]]] span:uri[https://example.org/override]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    expect(xml.xpath("//s:bibitem/s:uri[@type = 'src']", ns).map(&:text))
       .to eq(["https://example.org/override"])
   end
 end

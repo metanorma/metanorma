@@ -46,12 +46,77 @@ module IsoDoc
       @labels = load_yaml(@lang, @script, i18nyaml, i18nhash)
       @labels["language"] = @lang
       @labels["script"] = @script
+      @label_keys = nil
+      define_label_accessors
+    end
+
+    # Label accessors are methods on the class (i18n.index, i18n.see, ...).
+    # Defining methods mutates a class shared by every Ractor, which is a
+    # race when worker Ractors initialize i18n at once (VM crash under
+    # concurrent define_method): the shipped packs' accessors are defined
+    # in the main Ractor by RactorSeal, and a worker never defines any.
+    # Other keys (a custom pack layer's, or one added later with set/merge)
+    # resolve through method_missing.
+    def define_label_accessors
+      Ractor.current == Ractor.main or return
+
       @labels.each_key do |k|
-        methods.include?(k.downcase.to_sym) ||
-          self.class.methods.include?(k.downcase.to_sym) and next
-        self.class.send(:define_method, k.downcase) { get[k] }
+        self.class.label_accessor_defined?(k.downcase) and next
+        self.class.define_label_accessor(k.downcase, k)
       end
     end
+
+    # A label accessor may not shadow an existing method.
+    def self.label_accessor_defined?(name)
+      name = name.to_sym
+      method_defined?(name) || protected_method_defined?(name) ||
+        private_method_defined?(name) || methods.include?(name)
+    end
+
+    # Define the accessors of every shipped i18n pack. Called at load time
+    # in the main Ractor so workers only read the defined methods.
+    def self.define_pack_label_accessors!
+      pack_tags.each do |tag|
+        keys = YAML.load_file(pack_path(tag))
+        keys.is_a?(::Hash) or next
+        keys.each_key do |k|
+          next unless k.is_a?(String) && k != "inherits"
+          next if label_accessor_defined?(k.downcase)
+
+          define_label_accessor(k.downcase, k)
+        end
+      end
+    end
+
+    def self.pack_path(tag)
+      File.join(File.dirname(__FILE__), "../isodoc-yaml/i18n-#{tag}.yaml")
+    end
+
+    # Define a label accessor. The defining Proc is made shareable — its
+    # creation-time self is the class and the captured key is frozen — so
+    # the accessor can be called from any Ractor (a define_method Proc is
+    # otherwise Ractor-bound).
+    def self.define_label_accessor(name, key)
+      method_name = name.freeze
+      label_key = key.frozen? ? key : key.dup.freeze
+      define_method(method_name,
+                    &Ractor.make_shareable(proc { get[label_key] }))
+    end
+
+    def method_missing(name, *args, &block)
+      key = label_key(name)
+      args.empty? && block.nil? && key ? get[key] : super
+    end
+
+    def respond_to_missing?(name, include_private = false)
+      !label_key(name).nil? || super
+    end
+
+    def label_key(name)
+      @label_keys ||= @labels.each_key.to_h { |k| [k.downcase.to_sym, k] }
+      @label_keys[name]
+    end
+    private :label_key
 
     # populate with variables, Liquid, inflections, ordinals/spellout
     def populate(keys, vars = {})
@@ -320,3 +385,5 @@ module IsoDoc
     Hash.include Metanorma::Utils::Hash
   end
 end
+
+IsoDoc::I18n.define_pack_label_accessors! if Ractor.current == Ractor.main

@@ -20,6 +20,7 @@ RSpec.describe "AsciiBib legacy contact and id handling" do
       Author
       :nodoc:
       :no-isobib:
+      :validation-warning: STANDOC_10, STANDOC_73, STANDOC_74
 
       The integrity of the process gave rise to <<ANSI.X9.95>>.
 

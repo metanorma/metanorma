@@ -59,7 +59,7 @@ module IsoDoc
 
     def no_identifier(bib)
       @i18n.no_identifier or return nil
-      id = Nokogiri::XML::Node.new("docidentifier", bib.document)
+      id = bib.document.create_element("docidentifier")
       id << @i18n.no_identifier
       id
     end

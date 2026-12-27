@@ -1,5 +1,7 @@
 // Search: in-page text search with highlighting (unchanged from search.js)
 (function() {
+  var R = window.MetanormaReader;
+  function L(key, fallback) { return R.label(key, fallback); }
   var panel, input, counter, content;
   var matches = [], currentIndex = -1;
   var isOpen = false;
@@ -19,13 +21,13 @@
     panel.innerHTML =
       '<svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
       '<circle cx="6.5" cy="6.5" r="5"/><line x1="10.2" y1="10.2" x2="14.5" y2="14.5"/></svg>' +
-      '<input type="text" id="search-input" class="search-input" placeholder="Search\u2026" autocomplete="off" spellcheck="false" />' +
+      '<input type="text" id="search-input" class="search-input" placeholder="' + L('search_placeholder', 'Search\u2026') + '" autocomplete="off" spellcheck="false" />' +
       '<span class="search-counter" id="search-counter"></span>' +
-      '<button class="search-btn" id="search-prev" title="Previous (Shift+Enter)" aria-label="Previous match">' +
+      '<button class="search-btn" id="search-prev" title="' + L('search_prev_title', 'Previous (Shift+Enter)') + '" aria-label="' + L('search_prev_label', 'Previous match') + '">' +
       '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9,8 6,4 3,8"/></svg></button>' +
-      '<button class="search-btn" id="search-next" title="Next (Enter)" aria-label="Next match">' +
+      '<button class="search-btn" id="search-next" title="' + L('search_next_title', 'Next (Enter)') + '" aria-label="' + L('search_next_label', 'Next match') + '">' +
       '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3,4 6,8 9,4"/></svg></button>' +
-      '<button class="search-btn search-close" id="search-close" title="Close (Escape)" aria-label="Close search">&times;</button>';
+      '<button class="search-btn search-close" id="search-close" title="' + L('search_close_title', 'Close (Escape)') + '" aria-label="' + L('search_close_label', 'Close search') + '">&times;</button>';
     document.body.appendChild(panel);
 
     input = document.getElementById('search-input');
@@ -190,7 +192,7 @@
 
   function updateCounter() {
     if (matches.length === 0) {
-      counter.textContent = currentIndex === -1 ? '' : 'No matches';
+      counter.textContent = currentIndex === -1 ? '' : L('search_no_matches', 'No matches');
     } else {
       counter.textContent = (currentIndex + 1) + ' / ' + matches.length;
     }

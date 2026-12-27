@@ -16,6 +16,7 @@ module Metanorma
 
           xml do
             element "svgmap"
+            ordered
             map_attribute "id", to: :id
             map_attribute "class", to: :class_attr
             map_element "figure", to: :figure

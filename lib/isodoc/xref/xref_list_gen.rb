@@ -2,7 +2,7 @@ module IsoDoc
   module XrefGen
     module Blocks
       def list_anchor_names(sections)
-        sections.each do |s|
+        each_section(sections) do |s|
           notes = s.xpath(ns(".//ol")) - s.xpath(ns(".//clause//ol")) -
             s.xpath(ns(".//appendix//ol")) - s.xpath(ns(".//ol//ol"))
           c = list_counter(0, {})
@@ -13,7 +13,6 @@ module IsoDoc
                             { unnumb: false, container: true })
             list_item_anchor_names(n, @anchors[n["id"]], 1, "", notes.size != 1)
           end
-          list_anchor_names(s.xpath(ns(child_sections)))
         end
       end
 
@@ -61,11 +60,10 @@ refer_list)
       end
 
       def deflist_anchor_names(sections)
-        sections.each do |s|
+        each_section(sections) do |s|
           notes = s.xpath(ns(".//dl")) - s.xpath(ns(".//clause//dl")) -
             s.xpath(ns(".//appendix//dl")) - s.xpath(ns(".//dl//dl"))
           deflist_anchor_names1(notes, Counter.new)
-          deflist_anchor_names(s.xpath(ns(child_sections)))
         end
       end
 

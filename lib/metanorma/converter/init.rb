@@ -152,17 +152,16 @@ module Metanorma
 
       # A gem layer: +gem_name+ ships
       # lib/metanorma/<dir>/validation_policy/metanorma.yml. Absent gem
-      # (Gem::LoadError) or absent file: layer skipped silently; a
-      # malformed file raises naming the layer.
+      # or absent file: layer skipped silently; a malformed file raises
+      # naming the layer. Gem::Specification cannot be queried from a
+      # non-main Ractor; GemDirs answers from its main-Ractor snapshot.
       def gem_suppression_config(gem_name, dir, layer)
-        spec = Gem::Specification.find_by_name(gem_name)
-        path = File.join(spec.gem_dir, "lib", "metanorma", dir,
+        gem_dir = Metanorma::Core::GemDirs.dir(gem_name) or return nil
+        path = File.join(gem_dir, "lib", "metanorma", dir,
                          "validation_policy", "metanorma.yml")
         return unless File.exist?(path)
 
         [load_suppression_config(path, layer), path]
-      rescue Gem::LoadError
-        nil
       end
 
       def load_suppression_config(path, layer)

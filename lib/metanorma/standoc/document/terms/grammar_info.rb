@@ -25,6 +25,7 @@ module Metanorma
 
         xml do
           element "grammar"
+          ordered
           map_element "gender", to: :gender
           map_element "number", to: :number
           map_element "isPreposition", to: :is_preposition

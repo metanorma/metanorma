@@ -27,6 +27,7 @@ module Metanorma
 
           xml do
             element "description"
+            ordered
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol

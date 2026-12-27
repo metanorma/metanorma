@@ -17,11 +17,10 @@
 <body lang="{{ lang }}" data-read-time-template="{{ labels.read_time }}">
 {% endif %}
 {{ site_topbar }}
-<a href="#doc-content" class="skip-nav">{{ labels.skip_to_content }}</a>
 {{ header }}
 <div class="reading-progress" id="reading-progress"></div>
 <div class="doc-layout{% if site_layout %} site-layout{% endif %}">
-  <aside class="toc-sidebar" id="toc-sidebar" role="navigation" aria-label="{{ labels.table_of_contents_aria }}">
+  <aside class="toc-sidebar" id="toc-sidebar" aria-label="{{ labels.table_of_contents_aria }}">
     {% if site_sidebar %}
     {{ site_sidebar }}
     {% else %}
@@ -49,6 +48,7 @@
   <div class="fn-annotation-header"><span class="fn-annotation-label" id="fn-annotation-label"></span></div>
   <div class="fn-annotation-body" id="fn-annotation-content"></div>
 </div>
+<script>window.MN_LABELS = {{ labels_json }};</script>
 {{ scripts }}
 {% if headless %}</div>{% else %}</body>
 </html>{% endif %}

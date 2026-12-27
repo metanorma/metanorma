@@ -53,28 +53,10 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    doc = <<~OUTPUT
-          <div class="WordSection2">
-            <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
-           <div class="TOC" id="_">
-              <p class="zzContents">Table of contents</p>
-            </div>
-            <p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
-            <div id="_">
-              <h1 class="ForewordTitle">Foreword</h1>
-              <p>
-      <a href="a.doc#b">a#b</a>
-      </p>
-            </div><p>\u00a0</p></div>
-    OUTPUT
     expect(strip_guid(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(IsoDoc::WordConvert.new({})
-      .convert("test", presxml, true))
-      .at("//div[@class = 'WordSection2']").to_xhtml))
-      .to be_xml_equivalent_to doc
   end
 
   it "droplocs xrefs" do
@@ -768,21 +750,10 @@ RSpec.describe IsoDoc do
          </preface>
       </itu-standard>
     OUTPUT
-    doc = <<~OUTPUT
-      <div><h1 class='ForewordTitle'>Foreword</h1>
-          <p id='_'>
-            <a href='#item_6-4-a'>6.4 List 1.a) to 2.b)</a>
-          </p>
-        </div>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)
-      .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
-      .to be_xml_equivalent_to doc
   end
 end

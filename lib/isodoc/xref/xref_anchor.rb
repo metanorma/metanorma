@@ -88,10 +88,19 @@ module IsoDoc
       # (and would duplicate the caption's own footnote marker in
       # unrelated text).
       def asset_title(node)
-        n = node.at(ns("./name")) || node.at(ns("./title")) or return nil
+        n = asset_caption_node(node) or return nil
         c = n.dup
         c.xpath(ns(".//fn | .//fmt-fn-label")).each(&:remove)
         semx(node, c.children.to_xml, n.name)
+      end
+
+      # The asset's own caption child: its <name>, else its <title>. Asked
+      # once per anchor on every xref pass, so the children are scanned
+      # directly rather than through two child queries.
+      def asset_caption_node(node)
+        children = node.children
+        children.find { |c| c.name == "name" } ||
+          children.find { |c| c.name == "title" }
       end
 
       include ::IsoDoc::XrefGen::Util

@@ -62,7 +62,7 @@ module Metanorma
           end
 
           def extract_elements(html)
-            doc = Nokogiri::HTML(html)
+            doc = Moxml.new.parse_html(html)
             {
               headings: extract_set(doc, "//h1 | //h2 | //h3 | //h4 | //h5 | //h6",
                                     method(:heading_normalised)),
@@ -104,8 +104,8 @@ module Metanorma
           end
 
           def compute_coverage
-            mn_text = Normaliser.normalise(Nokogiri::HTML(@mn_html).text)
-            sts_text = Normaliser.normalise(Nokogiri::HTML(@sts_html).text)
+            mn_text = Normaliser.normalise(Moxml.new.parse_html(@mn_html).text)
+            sts_text = Normaliser.normalise(Moxml.new.parse_html(@sts_html).text)
             mn_words = mn_text.split.to_set
             sts_words = sts_text.split.to_set
             covered = mn_words.count { |w| sts_words.include?(w) }
@@ -115,10 +115,10 @@ module Metanorma
                                        (covered.to_f * 100.0 / mn_words.size).round(2)
                                      end
 
-            mn_paras = Nokogiri::HTML(@mn_html).css("p").map do |p|
+            mn_paras = Moxml.new.parse_html(@mn_html).css("p").map do |p|
               Normaliser.normalise(p.text)
             end.reject(&:empty?).reject { |t| t.length < 30 }.to_set
-            sts_paras = Nokogiri::HTML(@sts_html).css("p").map do |p|
+            sts_paras = Moxml.new.parse_html(@sts_html).css("p").map do |p|
               Normaliser.normalise(p.text)
             end.reject(&:empty?).to_set
             pcovered = mn_paras.count { |p| sts_paras.include?(p) }

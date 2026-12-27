@@ -30,6 +30,7 @@ module Metanorma
 
           xml do
             element "component"
+            ordered
             map_attribute "id", to: :id
             map_attribute "class", to: :class_attr
             map_element "p", to: :p

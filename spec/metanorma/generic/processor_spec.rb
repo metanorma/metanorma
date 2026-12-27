@@ -25,7 +25,7 @@ RSpec.describe Metanorma::Generic::Processor do
 
     it "registers output formats against metanorma" do
       output = <<~OUTPUT
-        [[:doc, "doc"], [:html, "html"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+        [[:doc, "docx"], [:docx, "docx"], [:html, "html"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
       OUTPUT
 
       Metanorma::Generic.configuration = nil

@@ -8,7 +8,7 @@
 # module — an unscoped OPTIONS would silently convert on the standoc backend.
 # The colliding constants are therefore qualified at the use site; only the
 # methods are mixed into the generic example groups.
-require "metanorma-generic"
+require "metanorma/generic"
 
 module GenericSpecHelpers
   # Separator-agnostic: the file_path metadata carries OS-native separators.

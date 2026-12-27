@@ -15,6 +15,7 @@ module Metanorma
 
         xml do
           element "expression"
+          ordered
           map_element "name", to: :name
           map_element "usage", to: :usage
           map_element "abbreviation-type", to: :abbreviation_type

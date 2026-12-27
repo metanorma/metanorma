@@ -69,8 +69,10 @@ RSpec.describe Metanorma::Standoc do
 
   it "reads the register named by the document attribute" do
     with_register(register) do |path|
+      # checks that STANDOC_70 is logged, not the build gate: the code is
+      # reclassified to warning
       input = <<~INPUT
-        #{VALIDATING_BLANK_HDR.sub(":nodoc:\n", ":nodoc:\n:update-records: #{path}\n")}
+        #{validating_hdr_warning('STANDOC_70').sub(":nodoc:\n", ":nodoc:\n:update-records: #{path}\n")}
         [#B-400,update-unit=B-400]
         == Section 400
 

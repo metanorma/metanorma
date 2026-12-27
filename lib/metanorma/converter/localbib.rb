@@ -62,7 +62,7 @@ module Metanorma
       def get(id, file = default)
         ret = @file_bibdb.dig(file, id) and return ret
         @parent.log.add("STANDOC_19", nil, params: [id, file])
-        Nokogiri::XML("<bibitem/>")
+        Moxml.parse("<bibitem/>")
       end
     end
   end

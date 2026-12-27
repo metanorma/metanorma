@@ -212,19 +212,26 @@ module Metanorma
               **compile_options,
             )
           end
-          errors = Array(compiler.errors)
+          compile_errors(node, Array(compiler.errors))
+        rescue SystemExit => e
+          # the build gate (metanorma#1822) or a validation abort stops
+          # this document only: report it, and go on to the next one
+          e.success? or compile_errors(node, [e.message.strip])
+        rescue LoadError => e
+          failure(
+            "compile_unavailable",
+            "Cannot compile document '#{node.id}': #{e.message}",
+            node.id.to_s,
+          )
+        end
+
+        def compile_errors(node, errors)
           return if errors.empty?
 
           failure(
             "compile_error",
             "Document '#{node.id}' compiled with errors: " \
             "#{errors.join('; ')}",
-            node.id.to_s,
-          )
-        rescue LoadError => e
-          failure(
-            "compile_unavailable",
-            "Cannot compile document '#{node.id}': #{e.message}",
             node.id.to_s,
           )
         end

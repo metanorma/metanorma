@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "metanorma-utils"
+require "metanorma/utils"
 
 RSpec.describe Metanorma::Utils::HTMLEntitiesEncoderCache do
   subject(:coder) { HTMLEntities.new }

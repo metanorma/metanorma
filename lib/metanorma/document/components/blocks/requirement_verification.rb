@@ -7,6 +7,7 @@ module Metanorma
         class RequirementVerification < RequirementDescription
           xml do
             element "verification"
+            ordered
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol

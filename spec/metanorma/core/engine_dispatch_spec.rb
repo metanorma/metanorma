@@ -36,28 +36,30 @@ RSpec.describe "flavor engine dispatch" do
       end
     end
 
-    it "keeps the IsoDoc engine selectable per call for an unconfigured flavor" do
+    it "rejects the removed IsoDoc engine as a per-call override" do
       registry.register(entry(:base))
-      expect(registry.engine_for(:base, kind: :html_engine,
-                                        override: :isodoc)).to eq(:isodoc)
+      expect do
+        registry.engine_for(:base, kind: :html_engine, override: :isodoc)
+      end.to raise_error(ArgumentError,
+                         /Unknown html_engine :isodoc; expected document/)
     end
 
-    it "picks the document engine by default and isodoc on request, for every known flavor" do
+    it "rejects the removed IsoDoc engine in a registration" do
+      expect { entry(:taste, base_flavor: :base, html_engine: :isodoc) }
+        .to raise_error(ArgumentError, /Unknown html_engine :isodoc/)
+    end
+
+    it "picks the document engine for every known flavor" do
       tastes = Metanorma::Core::Flavors.table.map(&:name)
       (known_flavors | tastes).each do |name|
         expect(Metanorma::Core::Flavors.table.engine_for(name, kind: :html_engine))
           .to eq(:document), "#{name} did not default to the document engine"
-        expect(Metanorma::Core::Flavors.table.engine_for(
-                 name, kind: :html_engine, override: :isodoc
-               )).to eq(:isodoc), "#{name} could not choose isodoc"
       end
     end
 
-    it "honors a taste override and then an explicit per-call override" do
+    it "honors an explicit per-call document override" do
       registry.register(entry(:base, html_engine: :document))
-      registry.register(entry(:taste, base_flavor: :base,
-                                    html_engine: :isodoc))
-      expect(registry.engine_for(:taste, kind: :html_engine)).to eq(:isodoc)
+      registry.register(entry(:taste, base_flavor: :base))
       expect(registry.engine_for(:taste, kind: :html_engine,
                                         override: "document")).to eq(:document)
     end
@@ -79,8 +81,9 @@ RSpec.describe "flavor engine dispatch" do
         .to raise_error(ArgumentError, /a -> b -> a/)
       expect { registry.canonical(:a) }
         .to raise_error(ArgumentError, /Circular flavor inheritance/)
-      expect { registry.engine_for(:a, kind: :html_engine, override: :isodoc) }
-        .to raise_error(ArgumentError, /Circular flavor inheritance/)
+      expect do
+        registry.engine_for(:a, kind: :html_engine, override: :document)
+      end.to raise_error(ArgumentError, /Circular flavor inheritance/)
     end
 
     it "rejects unsupported registration and per-call engine values" do
@@ -171,7 +174,7 @@ RSpec.describe "flavor engine dispatch" do
     before do
       allow(flavors).to receive(:table).and_return(registry)
       allow(Metanorma::Core::FlavorLoader).to receive(:load_flavor)
-        .with(:demo).and_return(:demo)
+        .with(:demo, log: nil).and_return(:demo)
       registry.register(entry(:demo, html_engine: :document,
                                     model_root: model,
                                     renderers: { html: renderer }))
@@ -196,10 +199,15 @@ RSpec.describe "flavor engine dispatch" do
         .to be_a(Metanorma::Core::DocumentHtmlConverter)
     end
 
-    it "keeps an explicit legacy override on the existing HTML path" do
-      expect(factory.resolve_converter(:demo, presxml: false,
-                                              html_engine: :isodoc))
-        .to be_a(::IsoDoc::HtmlConvert)
+    it "rejects the removed IsoDoc engine as a per-call override" do
+      expect do
+        factory.resolve_converter(:demo, presxml: false, html_engine: :isodoc)
+      end.to raise_error(ArgumentError, /Unknown html_engine :isodoc/)
+    end
+
+    it "no longer defines the legacy HTML and HTML-based PDF converters" do
+      expect([defined?(IsoDoc::HtmlConvert), defined?(IsoDoc::PdfConvert)])
+        .to eq([nil, nil])
     end
 
     it "initializes modern options without invoking legacy xref methods" do

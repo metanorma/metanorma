@@ -1,4 +1,4 @@
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 
 module Metanorma
   class Requirements
@@ -24,8 +24,7 @@ module Metanorma
       end
 
       def to_xml(node)
-        node&.to_xml(encoding: "UTF-8", indent: 0,
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        node&.to_xml(encoding: "UTF-8", indent: 0)
       end
     end
   end

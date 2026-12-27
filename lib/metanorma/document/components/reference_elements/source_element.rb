@@ -16,6 +16,7 @@ module Metanorma
 
           xml do
             element "source"
+            ordered
             map_attribute "id", to: :id
             map_attribute "status", to: :status
             map_attribute "type", to: :type

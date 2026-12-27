@@ -7,6 +7,7 @@ module Metanorma
         class RequirementImport < RequirementDescription
           xml do
             element "import"
+            ordered
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol

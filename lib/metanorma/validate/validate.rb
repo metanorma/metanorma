@@ -4,7 +4,6 @@ require_relative "section"
 require_relative "table"
 require_relative "term"
 require_relative "schema"
-require "nokogiri"
 # require "iev"
 
 module Metanorma
@@ -79,10 +78,16 @@ module Metanorma
         image_validate(doc)
         block_validate(doc)
         math_validate(doc)
-        fatalerrors = @log.abort_messages
-        fatalerrors.empty? or
-          @conv.clean_abort("\n\nFATAL ERRORS:\n\n#{fatalerrors.join("\n\n")}",
-                            doc)
+      end
+
+      # Stops the build when a diagnostic's policy resolves to error.
+      # Runs last in validate, after the content, flavour and RNG schema
+      # checks; clean_abort writes the report first.
+      def gate(doc)
+        failures = @log.gate_failures
+        failures.empty? and return
+        @conv.clean_abort("\n\nFATAL ERRORS:\n\n" \
+                          "#{failures.map(&:message).join("\n\n")}", doc)
       end
 
       MATHML_NS = "http://www.w3.org/1998/Math/MathML".freeze
@@ -126,10 +131,19 @@ module Metanorma
         nested_note_validate(doc)
       end
 
+      # The outer set counts notes, the inner set does not: an asset inside a
+      # note is reported here, note-in-note by nested_note_validate. The inner
+      # expression is the outer one relative to a node — it used to be rebuilt
+      # with a gsub per outer node.
+      NESTED_ASSET_XPATH = "//example | //figure | //termnote | " \
+                           "//termexample | //table".freeze
+      NESTED_ASSET_OUTER_XPATH = "#{NESTED_ASSET_XPATH} | //note".freeze
+      NESTED_ASSET_INNER_XPATH = ".//example | .//figure | .//termnote | " \
+                                 ".//termexample | .//table".freeze
+
       def nested_asset_validate_basic(doc)
-        a = "//example | //figure | //termnote | //termexample | //table"
-        doc.xpath("#{a} | //note").each do |m|
-          m.xpath(a.gsub(%r{//}, ".//")).each do |n|
+        doc.xpath(NESTED_ASSET_OUTER_XPATH).each do |m|
+          m.xpath(NESTED_ASSET_INNER_XPATH).each do |n|
             nested_asset_report(m, n, doc)
           end
         end
@@ -159,7 +173,21 @@ module Metanorma
       def validate(doc)
         @log.add_error_ranges(doc)
         content_validate(doc)
-        schema_validate(formattedstr_strip(doc.dup), schema_location)
+        stripped = formattedstr_strip(doc.dup)
+        add_validation_namespace(doc)
+        add_validation_namespace(stripped)
+        schema_validate(stripped, schema_location)
+        gate(doc)
+      end
+
+      # Content checks address the unqualified tree the cleanup passes
+      # produced; the document namespace is declared for schema
+      # validation (which reads the serialized form) and the result.
+      def add_validation_namespace(doc)
+        root = doc.root or return
+        return if root.namespace&.href == @conv.xml_namespace
+
+        root.add_namespace(nil, @conv.xml_namespace)
       end
 
       # Check should never happen with content ids, but will check it anyway
@@ -170,7 +198,7 @@ module Metanorma
                    params: [elem["id"], @doc_ids[elem["id"]][:line]])
         else
           @doc_ids[elem["id"]] =
-            { line: elem.line, anchor: elem["anchor"] }.compact
+            { line: elem.line_number, anchor: elem["anchor"] }.compact
         end
       end
 
@@ -180,7 +208,7 @@ module Metanorma
                    params: [elem["anchor"], @doc_anchors[elem["anchor"]][:line]])
         else
           @doc_anchors[elem["anchor"]] =
-            { line: elem.line, id: elem["id"] }
+            { line: elem.line_number, id: elem["id"] }
           @doc_anchor_seq << elem["anchor"]
         end
       end
@@ -298,10 +326,10 @@ module Metanorma
       def empty_block?(block)
         block.nil? and return
         content = block.children.reject { |n| n.name == "name" }
-        content.map do |n|
-          %w(image xref eref).include?(n.name) ? n.name : n
-        end
-        content.map(&:to_s).join.strip.empty?
+        # A non-text child always serializes to a non-empty string, so the
+        # text children alone decide emptiness; reading them replaces a
+        # serialization of every child.
+        content.reject { |n| n.text? && n.text.strip.empty? }.empty?
       end
     end
   end

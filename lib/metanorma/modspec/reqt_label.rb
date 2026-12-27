@@ -1,14 +1,3 @@
-module Nokogiri
-  module XML
-    class Document
-      def reqt_iter(&block)
-        xpath("//xmlns:requirement | //xmlns:recommendation | //xmlns:permission")
-          .each_with_object({}, &block)
-      end
-    end
-  end
-end
-
 module Metanorma
   class Requirements
     class Modspec < Default

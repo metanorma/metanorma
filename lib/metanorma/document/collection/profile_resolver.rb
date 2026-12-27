@@ -503,12 +503,9 @@ module Metanorma
 
         def gem_taste_directory(taste)
           ["metanorma-taste", "metanorma-#{taste}"].each do |gem_name|
-            spec = Gem.loaded_specs[gem_name] ||
-              Gem::Specification.find_by_name(gem_name)
-            directory = File.join(spec.full_gem_path, "data", taste)
+            dir = Metanorma::Core::GemDirs.dir(gem_name) or next
+            directory = File.join(dir, "data", taste)
             return directory if File.directory?(directory)
-          rescue Gem::LoadError
-            next
           end
           nil
         end

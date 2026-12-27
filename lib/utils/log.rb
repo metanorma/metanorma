@@ -23,9 +23,10 @@ module Metanorma
         @suppression = nil
         @suppress_log = { severity: 4, category: [], error_ids: [],
                           error_regexes: [], locations: [] }
-        @msg = messages.each_value do |v|
-          v[:error] = v[:error]
-            .encode("UTF-8", invalid: :replace, undef: :replace)
+        # copies: the message tables are frozen for the worker Ractors
+        @msg = messages.transform_values do |v|
+          v.merge(error: v[:error]
+            .encode("UTF-8", invalid: :replace, undef: :replace))
         end
       end
 
@@ -62,8 +63,11 @@ module Metanorma
       # diagnostic is filtered on the same value so the two agree.
       def record_entry(category, msg, stage)
         @log[category] << msg
-        store_diagnostic(Metanorma::Diagnostic.from_log_entry(msg, stage:),
-                         msg[:anchor] || msg[:id])
+        diagnostic = Metanorma::Diagnostic.from_log_entry(msg, stage:)
+        # message_ref (the @msg key, set by from_log_entry) is for i18n
+        # lookup; message keeps the interpolated text as the fallback.
+        diagnostic.policy = msg[:policy] if msg[:policy]
+        store_diagnostic(diagnostic, msg[:anchor] || msg[:id])
       end
 
       # Rejects a stage outside Diagnostic::STAGES before #add records
@@ -89,6 +93,7 @@ module Metanorma
           return false
         end
         action[:action] == :reclassify and msg[:severity] = action[:severity]
+        action[:action] == :escalate and msg[:policy] = "error"
         true
       end
 
@@ -175,6 +180,7 @@ module Metanorma
         end
         action[:action] == :reclassify and
           reclassify_diagnostic(diagnostic, action[:severity])
+        action[:action] == :escalate and diagnostic.policy = "error"
         true
       end
 
@@ -249,10 +255,20 @@ module Metanorma
 
       # internal, but left public: this class has no private surface and
       # flavors re-open it
+      #
+      # A message whose definition lists answers_to (ids of the rule it
+      # restates in a later stage, e.g. ISODOC_1 restating STANDOC_38)
+      # takes the first action given for its own id, then for those ids.
       def suppression_action(msg, m, id, loc)
-        @suppression&.action_for(id: id.to_s, message: msg[:error],
-                                 category: m[:category],
-                                 severity: msg[:severity], location: loc)
+        @suppression or return nil
+        [id.to_s, *Array(m[:answers_to]).map(&:to_s)].each do |rule|
+          action = @suppression.action_for(
+            id: rule, message: msg[:error], category: m[:category],
+            severity: msg[:severity], location: loc
+          )
+          action.is_a?(::Hash) and return action
+        end
+        nil
       end
 
       def record_suppressed(msg, action)
@@ -260,6 +276,14 @@ module Metanorma
                                           original_severity: msg[:severity])
       end
 
+      # The build gate: the diagnostics (after suppression, reclassification
+      # and location filtering) whose policy resolves to error. A non-empty
+      # list fails the build.
+      def gate_failures
+        diagnostics.select { |d| d.policy == "error" }
+      end
+
+      # Severity-0 messages only; the build gate is #gate_failures.
       def abort_messages
         @log.values.each_with_object([]) do |v, m|
           v.each do |e|
@@ -338,8 +362,8 @@ module Metanorma
               elsif node.respond_to?(:lineno) && !node.lineno.nil? &&
                   !node.lineno.empty?
                 "Asciidoctor Line #{'%06d' % node.lineno}"
-              elsif node.respond_to?(:line) && !node.line.nil?
-                "XML Line #{'%06d' % node.line}"
+              elsif node.respond_to?(:line_number) && !node.line_number.nil?
+                "XML Line #{'%06d' % node.line_number}"
               elsif node.respond_to?(:parent)
                 while !node.nil? &&
                     (!node.respond_to?(:level) || node.level.positive?) &&
@@ -366,8 +390,8 @@ module Metanorma
       end
 
       def line(node, msg)
-        if node.respond_to?(:line) && !node.line.nil?
-          "#{'%06d' % node.line}"
+        if node.respond_to?(:line_number) && !node.line_number.nil?
+          "#{'%06d' % node.line_number}"
         elsif /^XML Line /.match?(msg)
           msg.sub(/^XML Line /, "").sub(/(^[^:]+):.*$/, "\\1")
         else

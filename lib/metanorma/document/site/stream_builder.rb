@@ -348,7 +348,7 @@ module Metanorma
           return false unless link.target_node && link.fragment
 
           !@page_ids.fetch(link.target_node.file, Set.new)
-            .include?(CGI.escapeHTML(link.fragment))
+            .include?(Metanorma::Utils.escape_html(link.fragment))
         end
       end
     end

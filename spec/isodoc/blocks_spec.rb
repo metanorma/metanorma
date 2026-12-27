@@ -29,15 +29,9 @@ RSpec.describe IsoDoc do
     expect(toc).not_to be_nil
     expect(toc.xpath(".//*[@target='group']")).to be_empty
     expect(toc.text).not_to include("Group heading")
-
-    [IsoDoc::WordConvert].each do |converter|
-      html = Nokogiri::HTML(converter.new({}).convert("test", output, true))
-      expect(html.at("//p[@id='before']")["class"]).to be_nil
-      expect(html.at("//p[@id='group']")["class"]).to eq "h2"
-    end
   end
 
-  it "keeps a figure units note unlabelled in presentation XML and Word" do
+  it "keeps a figure units note unlabelled in presentation XML" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
     input = <<~XML
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <sections><clause id="clause"><title>Clause</title>
@@ -55,11 +49,6 @@ RSpec.describe IsoDoc do
     expect(note.at("./xmlns:fmt-name")).to be_nil
     expect(note.at("./xmlns:fmt-xref-label")).to be_nil
     expect(note["autonum"]).to be_nil
-    word = Nokogiri::HTML5(IsoDoc::WordConvert.new({})
-      .convert("test", output, true))
-    unit = word.at_css("div.units")
-    expect(unit&.text).to eq "mm"
-    expect(word.text).not_to include "NOTE"
   end
 
   it "processes examples" do
@@ -122,43 +111,11 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    word = <<~OUTPUT
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-              <p class="page-break">
-           <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-        </p>
-            <div id="fwd">
-              <h1 class='ForewordTitle'>Foreword</h1>
-              <div id='samplecode' class='example' style='page-break-after: avoid;page-break-inside: avoid;'>
-                <p class='example-title'>EXAMPLE&#xa0;&#8212; Title</p>
-                <p>Hello</p>
-                      <p id="X" class="Sourcecode">
-                         <br/>
-      #{'                   &#xa0;'}
-                         <br/>
-      #{'                   &#xa0;'}
-                      </p>
-                <p class='SourceTitle' style='text-align:center;'>Sample</p>
-              </div>
-            </div>
-            <p>&#xa0;</p>
-          </div>
-          <p class="section-break">
-            <br clear='all' class='section'/>
-          </p>
-          <div class='WordSection3'>
-          </div>
-        </body>
-      </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "processes sequences of examples" do
@@ -409,75 +366,11 @@ RSpec.describe IsoDoc do
        </iso-standard>
     INPUT
 
-    word = <<~OUTPUT
-       #{IsoDoc::SpecHelpers::WORD_HDR}
-       <p class="page-break">
-         <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-       </p>
-                <div id="fwd">
-                  <h1 class='ForewordTitle'>Foreword</h1>
-                  <div id='_' style='page-break-after: avoid;page-break-inside: avoid;'><div class='formula'>
-                    <p><span class='stem'>(#(r = 1 %)#)</span><span style='mso-tab-count:1'>  </span></p>
-                  </div>
-                  <p style="page-break-after: avoid;">where</p>
-                  <div class="key formula_dl">
-                  <div align="left">
-                  <table id="_" style="text-align:left;" class="formula_dl">
-                    <tr>
-                      <td valign='top' align='left'>
-                        <p align='left' style='margin-left:0pt;text-align:left;'>
-                          <span class='stem'>(#(r)#)</span>
-                        </p>
-                      </td>
-                      <td valign='top'>
-                        <p id='_'>is the repeatability limit.</p>
-                      </td>
-                    </tr>
-                  </table>
-                  </div>
-                  </div>
-                  <div id='_' class='Note'>
-                    <p class='Note'><span class="note_label">NOTE<span style="mso-tab-count:1">\u00a0 </span></span>[durationUnits]#{' '}
-                      is essentially a duration statement without the "P"
-                      prefix. "P" is unnecessary because between "G" and "U" duration is
-                      always expressed.</p>
-                  </div>
-                  </div>
-                  <div id='_'>
-                  <div class="formula"><p><span class="stem">(#(r = 1 %)#)</span><span style="mso-tab-count:1">\u00a0 </span>(1)</p></div>
-                  </div>
-                </div>
-                <p> </p>
-              </div>
-              <p class="section-break">
-                <br clear='all' class='section'/>
-              </p>
-              <div class='WordSection3'>
-                      <p class="page-break">
-            <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-         </p>
-         <div id="Annex" class="Section3">
-         <p style="display:none;" class="variant-title-toc">Annex A</p>
-            <h1 class="Annex"><b>Annex A</b><br/>(informative)</h1>
-            <div id="AnnexFormula">
-               <div class="formula">
-                  <p><span class="stem">(#(r = 1 %)#)</span><span style="mso-tab-count:1">\u00a0 </span>(A.1)</p>
-                  </div>
-               </div>
-            </div>
-         </div>
-      </div>
-            </body>
-          </html>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "processes blockquotes" do

@@ -81,35 +81,6 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
   end
 
-  it "processes updatetype links" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <preface><foreword id="_" displayorder="2"><fmt-title id="_">Foreword</fmt-title>
-      <p>
-      <fmt-link update-type="true" target="http://example.com"/>
-      <fmt-link update-type="true" target="list.adoc">example</fmt-link>
-      <fmt-link update-type="true" target="list" alt="tip">example</fmt-link>
-      </p>
-      </foreword></preface>
-      <sections>
-      </iso-standard>
-    INPUT
-    doc = <<~OUTPUT
-              <div>
-                <h1 class="ForewordTitle">Foreword</h1>
-                <p>
-      <a href="http://example.com">http://example.com</a>
-      <a href='list.adoc'>example</a>
-      <a href='list.doc' title='tip'>example</a>
-      </p>
-              </div>
-    OUTPUT
-    expect(IsoDoc::WordConvert.new({})
-      .convert("test", input, true)
-      .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
-      .to be_xml_equivalent_to doc
-  end
-
   it "processes eref types" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -967,25 +938,6 @@ RSpec.describe IsoDoc do
           </semx>
        </p>
     PRESXML
-    word = <<~OUTPUT
-      <p id="A">
-         <a href="http://www.example.com">ISO\u00a0712</a>
-         <a href="http://www.example.com">ISO\u00a0712</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1 and Clause 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Table 1–1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Clause 1, Table 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Clause 1</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Clause 1.5</a>
-         <a href="https://www.iso.org/standard/3944.html">A</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Whole of text</a>
-         <a href="https://www.iso.org/standard/3944.html">ISO\u00a0713, Prelude 7</a>
-         <a href="https://www.iso.org/standard/3944.html">A</a>
-         <a href="https://www.iso.org/standard/3944.html#xyz">ISO\u00a0713</a>
-         <a href="https://www.iso.org/standard/3944.html#xyz">ISO\u00a0713, Clause 1</a>
-      </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
@@ -993,12 +945,6 @@ RSpec.describe IsoDoc do
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::XML(
-      IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true),
-    )
-  .at("//p[@id = 'A']").to_xml))
-      .to be_html4_equivalent_to word
   end
 
   it "processes eref content with Unicode characters" do

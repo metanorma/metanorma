@@ -18,7 +18,7 @@ module Metanorma
     # to the next matching entry.
     class Flavor
       ENGINE_OPTIONS = {
-        html_engine: %i[isodoc document].freeze,
+        html_engine: %i[document].freeze,
       }.freeze
 
       attr_reader :name, :base_flavor, :gem, :model_root, :processor,

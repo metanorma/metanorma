@@ -14,6 +14,8 @@ module Metanorma
 
           xml do
             element "tr"
+            # A header cell can lead the row or stand between data cells.
+            ordered
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id

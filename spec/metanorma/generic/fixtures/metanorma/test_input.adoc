@@ -2,6 +2,7 @@
 Author
 :docfile: test.adoc
 :nodoc:
+:validation-warning: STANDOC_40
 :docnumber: 1000
 :doctype: standard
 :edition: 2

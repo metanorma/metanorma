@@ -3,7 +3,13 @@
 module Metanorma
   module Standoc::Document
     class AnnotationContainer < Lutaml::Model::Serializable
+      # A review annotation. Its body is block content (p, ul, ol, dl, note,
+      # table, ...): each kind has its own collection from BlockAttributes,
+      # and #blocks (OrderedContent) gives them all in element order.
       class Annotation < Lutaml::Model::Serializable
+        include Metanorma::Standoc::Document::BlockAttributes
+        include Metanorma::Standoc::Document::OrderedContent
+
         attribute :id, :string
         attribute :anchor, :string
         attribute :reviewer, :string
@@ -12,12 +18,10 @@ module Metanorma
         attribute :type, :string
         attribute :date, :string
         attribute :semx_id, :string
-        attribute :paragraphs,
-                  Metanorma::Document::Components::Paragraphs::ParagraphBlock,
-                  collection: true
 
         xml do
           element "annotation"
+          ordered
           map_attribute "id", to: :id
           map_attribute "anchor", to: :anchor
           map_attribute "reviewer", to: :reviewer
@@ -26,7 +30,8 @@ module Metanorma
           map_attribute "type", to: :type
           map_attribute "date", to: :date
           map_attribute "semx-id", to: :semx_id
-          map_element "p", to: :paragraphs
+          Metanorma::Standoc::Document::BlockXmlMapping
+            .apply_block_mappings(self)
         end
       end
 

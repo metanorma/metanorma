@@ -74,7 +74,6 @@ module IsoDoc
     def conversions(docxml)
       metadata docxml
       bibdata docxml
-      @xrefs.parse docxml
       section docxml
       block docxml
       terms docxml
@@ -156,10 +155,10 @@ module IsoDoc
 
     def metanorma_extension_insert_pt(xml)
       xml.at(ns("//metanorma-extension")) ||
-        xml.at(ns("//bibdata"))&.after("<metanorma-extension/>")
-          &.next_element ||
-        xml.root.elements.first.before("<metanorma-extension/>")
-          .previous_element
+        xml.at(ns("//bibdata"))&.add_next_sibling("<metanorma-extension/>")
+          &.first ||
+        xml.root.elements.first.add_previous_sibling("<metanorma-extension/>")
+          .first
     end
 
     def postprocess(result, filename, _dir)

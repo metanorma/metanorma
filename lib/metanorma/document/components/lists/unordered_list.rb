@@ -28,6 +28,7 @@ module Metanorma
 
           xml do
             element "ul"
+            ordered
             map_attribute "id", to: :id
             map_attribute "semx-id", to: :semx_id
             map_attribute "original-id", to: :original_id

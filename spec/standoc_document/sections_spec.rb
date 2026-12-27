@@ -360,6 +360,62 @@ RSpec.describe "StandardDocument section models" do
       expect(section.references.first.id).to eq("ISO80000-2")
     end
 
+    it "parses bibitems after the presentation title, xref label and intro (#1823)" do
+      xml = <<~XML
+        <references xmlns="https://www.metanorma.org/ns/standoc" id="_norm" normative="true" displayorder="3">
+          <title id="_title">Normative references</title>
+          <fmt-title depth="1"><span class="fmt-caption-label"><semx element="autonum" source="_norm">2</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="_title">Normative references</semx></fmt-title>
+          <fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="_norm">2</semx></fmt-xref-label>
+          <p id="_intro">The following documents are referred to in the text.</p>
+          <bibitem id="RFC3986" type="standard" anchor="RFC3986">
+            <formattedref><em>Uniform Resource Identifier (URI): Generic Syntax</em></formattedref>
+            <docidentifier type="IETF">IETF RFC 3986</docidentifier>
+            <biblio-tag>IETF RFC 3986, </biblio-tag>
+          </bibitem>
+          <bibitem id="ISO19135-1" type="standard">
+            <formattedref><em>Procedures for item registration</em></formattedref>
+            <docidentifier type="ISO">ISO 19135-1</docidentifier>
+          </bibitem>
+        </references>
+      XML
+
+      section = described_class.from_xml(xml)
+
+      expect(section.fmt_title).not_to be_nil
+      expect(section.fmt_xref_label.length).to eq(1)
+      expect(section.p.length).to eq(1)
+      expect(section.references.map(&:id)).to eq(%w[RFC3986 ISO19135-1])
+    end
+
+    it "keeps bibitems of both references sections in a presentation document (#1823)" do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="iso">
+          <sections>
+            <clause id="_scope" type="scope" displayorder="2"><title>Scope</title><p id="_s">Text.</p></clause>
+            <references id="_norm" normative="true" displayorder="3">
+              <title>Normative references</title>
+              <fmt-title depth="1">2<tab/>Normative references</fmt-title>
+              <bibitem id="RFC3986" type="standard"><docidentifier>IETF RFC 3986</docidentifier></bibitem>
+            </references>
+          </sections>
+          <bibliography>
+            <references id="_bibl" normative="false" displayorder="4">
+              <title>Bibliography</title>
+              <fmt-title depth="1">Bibliography</fmt-title>
+              <bibitem id="ref1" type="standard"><docidentifier>ISO 1</docidentifier></bibitem>
+              <bibitem id="ref2" type="standard"><docidentifier>ISO 2</docidentifier></bibitem>
+            </references>
+          </bibliography>
+        </metanorma>
+      XML
+
+      root = Metanorma::Standoc::Document::Root.from_xml(xml)
+      expect(root.sections.references.length).to eq(1)
+      expect(root.bibliography.references.length).to eq(1)
+      expect(root.sections.references.first.references.map(&:id)).to eq(%w[RFC3986])
+      expect(root.bibliography.references.first.references.map(&:id)).to eq(%w[ref1 ref2])
+    end
+
     # An `[EDITOR]` editorial note placed inside the references clause is
     # part of the section content: without the admonition mapping it was
     # dropped at model ingest and never reached the renderers

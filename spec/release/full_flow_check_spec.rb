@@ -400,4 +400,10 @@ RSpec.describe FullFlowCheck do
     expect([status.exitstatus, output.lines.map(&:strip)]).to eq([1, expected])
   end
   # rubocop:enable RSpec/ExampleLength
+
+  it "skips metanorma stage lines when no line looks like an error" do
+    lines = ["[metanorma] Info: Stage semantic (doc.adoc): 1.0s",
+             "conversion stopped"]
+    expect(described_class.first_error(lines)).to eq "conversion stopped"
+  end
 end
