@@ -72,8 +72,29 @@ module IsoDoc
     # plurimath validates on parse — so nothing here may re-round them
     # (isodoc#1008).
     def uncertainty_payload?(num)
-      mrow = num.at_xpath("ancestor::m:mrow[@intent][1]", MATHML)
-      mrow && Plurimath::Mathml::UncertaintyMarker.marker?(mrow["intent"])
+      current = num.parent
+      while current && !current.document?
+        if current.name == "mrow" && current["intent"]
+          return Plurimath::Mathml::UncertaintyMarker.marker?(current["intent"])
+        end
+        current = current.parent
+      end
+      false
+    end
+
+    # The nearest ancestor element named +name+, or nil. A parent walk:
+    # this runs once per <mn> of every formula — tens of thousands of
+    # times on a 2000-formula standard — where an ancestor-axis xpath per
+    # call is a document-wide round trip (Moxml::Node#ancestors(selector)
+    # evaluates the selector over the whole document).
+    def nearest_ancestor(node, name)
+      current = node.parent
+      while current && !current.document?
+        return current if current.name == name
+
+        current = current.parent
+      end
+      nil
     end
 
     # Separators only, through plurimath's exact-number rule
@@ -103,7 +124,7 @@ module IsoDoc
     end
 
     def implicit_number_formatter(num, locale)
-      num.ancestors("formula").empty? or return
+      nearest_ancestor(num, "formula") and return
       ## by default, no formatting in formulas
       text = num.text
       fmt = { significant: num_totaldigits(text, 10) }.compact
@@ -378,7 +399,13 @@ module IsoDoc
             else
               Plurimath::Math.parse(math, "mathml").to_asciimath
             end
-      node.next = "<asciimath>#{@c.encode(ret, :basic)}</asciimath>"
+      # An element of the document, not markup parsed at the math node:
+      # in-context parsing gives an unprefixed element the math node's
+      # default namespace (MathML), and the duplicate belongs to the
+      # document like the one the semantic stage writes under the stem.
+      dup = node.document.create_element("asciimath")
+      dup.text = @c.encode(ret, :basic)
+      node.next = dup
     rescue StandardError => e
       warn "Failure to convert MathML to AsciiMath\n#{node.parent.to_xml}\n#{e}"
     end
