@@ -391,14 +391,7 @@ module IsoDoc
       # outputs, so an opt-in authority (or named format) typesets its
       # numbers through a Plurimath formatter. Unset, the conversion is
       # the raw parse as before — the default output stays byte-identical.
-      ret = if @number_authority || @number_authority_format
-              Plurimath::Math.parse(math, "mathml")
-                .to_asciimath(formatter: formula_number_formatter,
-                              authority: @number_authority,
-                              format: @number_authority_format)
-            else
-              Plurimath::Math.parse(math, "mathml").to_asciimath
-            end
+      ret = asciimath_of(math)
       # An element of the document, not markup parsed at the math node:
       # in-context parsing gives an unprefixed element the math node's
       # default namespace (MathML), and the duplicate belongs to the
@@ -408,6 +401,23 @@ module IsoDoc
       node.next = dup
     rescue StandardError => e
       warn "Failure to convert MathML to AsciiMath\n#{node.parent.to_xml}\n#{e}"
+    end
+
+    # The MathML-to-AsciiMath parse is 7-8 ms a call and standards repeat
+    # the same formula many times; the markup string is the whole input
+    # (the authority options are fixed for the converter's lifetime).
+    def asciimath_of(math)
+      cache = (@asciimath_dup_cache ||= {})
+      return cache[math] if cache.key?(math)
+
+      cache[math] = if @number_authority || @number_authority_format
+                      Plurimath::Math.parse(math, "mathml")
+                        .to_asciimath(formatter: formula_number_formatter,
+                                      authority: @number_authority,
+                                      format: @number_authority_format)
+                    else
+                      Plurimath::Math.parse(math, "mathml").to_asciimath
+                    end
     end
 
     def formula_number_formatter
