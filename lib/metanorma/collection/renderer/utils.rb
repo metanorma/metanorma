@@ -151,8 +151,10 @@ module Metanorma
       end
 
       def new_hidden_ref(xml)
-        ins = xml.at(ns("bibliography")) or
-          xml.root << "<bibliography/>" and ins = xml.at(ns("bibliography"))
+        # //bibliography, not a bare name: on the Moxml facade a bare-name
+        # xpath on the document matches the root element only.
+        ins = xml.at(ns("//bibliography")) or
+          xml.root << "<bibliography/>" and ins = xml.at(ns("//bibliography"))
         ins.at(ns("./references[@hidden = 'true']")) or
           ins.add_child("<references hidden='true' normative='false'/>").first
       end

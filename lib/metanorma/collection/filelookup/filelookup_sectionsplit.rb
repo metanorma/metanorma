@@ -131,7 +131,10 @@ module Metanorma
         xml_basename = File.basename(file[:url])
         presfile = File.join(File.dirname(@files[key][:ref]), xml_basename)
         newkey = entry_key("#{key.strip} #{file[:title]}")
-        xml = Moxml.parse(File.read(presfile), strict: false).native
+        # Facade document, as everywhere else in the renderer: the split
+        # instance feeds read_anchors/read_ids and the member render, both
+        # of which work on the facade's nodes.
+        xml = Moxml.parse(File.read(presfile), strict: false)
         [presfile, newkey, xml]
       end
 
