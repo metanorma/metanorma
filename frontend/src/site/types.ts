@@ -12,6 +12,7 @@ export interface SiteMetadata {
   language?: string
   direction?: string
   base_url?: string
+  base_path?: string
   start_route?: string
   keywords?: string[]
   edit_url?: string
@@ -125,6 +126,68 @@ export interface SiteSocial {
   twitter_card?: string
 }
 
+export interface SiteProfileLogo {
+  file?: string
+  alt?: string
+}
+
+export interface SiteProfileBrand {
+  name?: string
+  publisher?: string
+  url?: string
+  home_label?: string
+  logo?: SiteProfileLogo
+}
+
+export interface SiteProfilePalette {
+  primary?: string
+  accent?: string
+  accent_deep?: string
+  primary_light?: string
+  accent_light?: string
+  warm?: string
+  warm_light?: string
+  gradient?: string
+}
+
+export interface SiteProfileTypography {
+  font_body?: string
+  font_sans?: string
+  font_mono?: string
+  font_url?: string
+}
+
+export interface SiteProfileLabels {
+  home?: string
+  documents?: string
+  all_documents?: string
+  contents?: string
+  on_this_page?: string
+  previous?: string
+  next?: string
+  search?: string
+  no_results?: string
+  skip_to_content?: string
+  not_found?: string
+}
+
+export interface SiteProfileSearch {
+  enabled?: boolean
+  placeholder?: string
+  shortcut?: string
+  minimum_query_length?: number
+  no_results?: string
+}
+
+export interface SiteProfileAccessibility {
+  standard?: string
+  skip_link?: boolean
+  landmarks?: boolean
+  focus_visible?: boolean
+  reduced_motion?: boolean
+  minimum_contrast_ratio?: number
+}
+
 export interface SiteProfileTheme {
   name?: string
   default_mode?: string
@@ -149,11 +212,14 @@ export interface SiteProfile {
   description?: string
   language?: string
   direction?: string
-  labels?: Record<string, string>
-  metadata?: SiteProfileMetadata
+  labels?: SiteProfileLabels
+  brand?: SiteProfileBrand
+  palette?: SiteProfilePalette
+  typography?: SiteProfileTypography
+  search?: SiteProfileSearch
   theme?: SiteProfileTheme
-  accessibility?: Record<string, unknown>
-  brand?: Record<string, unknown>
+  accessibility?: SiteProfileAccessibility
+  metadata?: SiteProfileMetadata
 }
 
 export interface ThemeTokens {

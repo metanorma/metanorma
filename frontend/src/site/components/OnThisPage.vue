@@ -56,8 +56,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useSiteStore } from '../stores/siteStore'
 import { useSiteUiStore } from '../stores/uiStore'
+import { useThemeStore } from '../stores/themeStore'
 
 withDefaults(
   defineProps<{
@@ -66,13 +66,10 @@ withDefaults(
   { variant: 'rail' },
 )
 
-const site = useSiteStore()
 const ui = useSiteUiStore()
+const theme = useThemeStore()
 
-const label = computed(() => {
-  const labels = site.bundle?.site_profile?.labels
-  return labels?.on_this_page || 'On this page'
-})
+const label = computed(() => theme.branding.labels.on_this_page || 'On this page')
 
 function go(id: string, event?: Event): void {
   const element = document.getElementById(id)
@@ -115,6 +112,7 @@ function go(id: string, event?: Event): void {
 .otp-link:hover { color: var(--site-text); }
 .otp-link:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 1px; }
 .otp-level-3 .otp-link { padding-left: 1.25rem; font-size: 0.75rem; }
+.otp-level-4 .otp-link { padding-left: 2rem; font-size: 0.72rem; }
 .otp-item.is-active .otp-link {
   color: var(--site-accent); border-left-color: var(--site-accent); font-weight: 600;
 }

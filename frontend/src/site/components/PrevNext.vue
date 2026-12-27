@@ -13,7 +13,7 @@
     >
       <span class="prev-next-direction">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
-        Previous
+        {{ labels.previous }}
       </span>
       <span class="prev-next-title">{{ previous.title || previous.path }}</span>
     </a>
@@ -24,7 +24,7 @@
       :href="next.path"
     >
       <span class="prev-next-direction">
-        Next
+        {{ labels.next }}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </span>
       <span class="prev-next-title">{{ next.title || next.path }}</span>
@@ -33,12 +33,17 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { BundleRoute } from '../types'
+import { useThemeStore } from '../stores/themeStore'
 
 defineProps<{
   previous?: BundleRoute | null
   next?: BundleRoute | null
 }>()
+
+const theme = useThemeStore()
+const labels = computed(() => theme.branding.labels)
 </script>
 
 <style scoped>

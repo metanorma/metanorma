@@ -86,12 +86,13 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { HeadingItem, NavigationMeta } from './types'
+import type { NavigationMeta } from './types'
 import {
   isExternalHref,
   isFileAssetHref,
   resolveRoute,
 } from './utils/routing'
+import { collectRouteHeadings } from './utils/headings'
 import { useSiteStore } from './stores/siteStore'
 import { useSiteUiStore } from './stores/uiStore'
 import { useThemeStore } from './stores/themeStore'
@@ -143,11 +144,21 @@ watch(
       ? { kind: 'theme', name: tokens.theme_name || tokens.profile_name }
       : null)
     theme.setProfile(ref)
+    // The published site profile brands the site (logo, palette, fonts,
+    // modes) with no frontend change; defaults apply when it is absent.
+    theme.setBundle(bundle)
     const modes = tokens?.modes?.length ? tokens.modes : profile?.theme?.modes
     const defaultMode = tokens?.default_mode || profile?.theme?.default_mode
     theme.configure({ modes, defaultMode })
   },
   { immediate: true },
+)
+
+watch(
+  () => theme.branding,
+  () => {
+    void nextTick(() => applyShellLabels())
+  },
 )
 
 watch(
@@ -202,49 +213,9 @@ function collectHeadings(): void {
     ui.setHeadings([])
     return
   }
-  const nodes = Array.from(
-    mainRef.value.querySelectorAll<HTMLElement>('.entry-content h2, .entry-content h3'),
-  )
-  const seen = new Set<string>()
-  const items: HeadingItem[] = []
-  for (const node of nodes) {
-    const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
-    if (!text) continue
-    let id = node.id
-    if (!id) {
-      id = uniqueHeadingId(text, seen)
-      node.id = id
-    }
-    if (seen.has(id)) continue
-    seen.add(id)
-    items.push({
-      id,
-      text,
-      level: node.tagName.toLowerCase() === 'h3' ? 3 : 2,
-    })
-  }
-  ui.setHeadings(items)
-}
-
-function headingSlug(text: string): string {
-  const slug = text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return slug || 'section'
-}
-
-function uniqueHeadingId(text: string, seen: Set<string>): string {
-  const base = headingSlug(text)
-  let candidate = base
-  let suffix = 2
-  while (seen.has(candidate) || document.getElementById(candidate)) {
-    candidate = `${base}-${suffix}`
-    suffix += 1
-  }
-  return candidate
+  // Prefer the headings recorded in the route chunk; otherwise derive them
+  // from the rendered content so the rail is never empty for clause leaves.
+  ui.setHeadings(collectRouteHeadings(mainRef.value, site.entries))
 }
 
 function prefersReducedMotion(): boolean {
@@ -438,15 +409,24 @@ function onKeydown(event: KeyboardEvent): void {
     }
     return
   }
-  if (key === '/' && !modified && !event.altKey && !ui.searchOpen) {
-    const target = event.target as HTMLElement | null
-    const tag = target?.tagName?.toLowerCase()
-    if (
-      tag === 'input' || tag === 'textarea' || tag === 'select' ||
-      target?.isContentEditable
-    ) {
-      return
+  const target = event.target as HTMLElement | null
+  const tag = target?.tagName?.toLowerCase()
+  const editing =
+    tag === 'input' || tag === 'textarea' || tag === 'select' ||
+    Boolean(target?.isContentEditable)
+  if (
+    !modified && !event.altKey && !editing &&
+    (event.key === '[' || event.key === ']')
+  ) {
+    const neighbor = event.key === '[' ? site.previousRoute : site.nextRoute
+    if (neighbor) {
+      event.preventDefault()
+      void site.navigate(neighbor.path, { kind: 'push' })
     }
+    return
+  }
+  if (key === '/' && !modified && !event.altKey && !ui.searchOpen) {
+    if (editing) return
     event.preventDefault()
     ui.openSearch()
   }
@@ -472,15 +452,22 @@ async function retryRoute(): Promise<void> {
 onMounted(() => {
   theme.startListening()
   if (props.initialize) void site.init()
+  applyShellLabels()
   document.addEventListener('click', onDocumentClick)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('popstate', onPopState)
   window.addEventListener('hashchange', onHashChange)
   window.addEventListener('scroll', onScroll, { passive: true })
-  if (site.bundle) {
-    theme.setProfile(site.bundle.theme ?? null)
-  }
+  if (site.bundle) theme.setBundle(site.bundle)
 })
+
+/** Localize the static shell's skip link from the profile labels. */
+function applyShellLabels(): void {
+  const link = document.querySelector<HTMLAnchorElement>('a.skip-link')
+  if (!link) return
+  const label = theme.branding.labels.skip_to_content
+  if (label) link.textContent = label
+}
 
 onBeforeUnmount(() => {
   theme.stopListening()

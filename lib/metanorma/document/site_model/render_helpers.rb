@@ -265,6 +265,331 @@ module Metanorma
         def css_value(value)
           value.to_s.gsub(/[\r\n;{}<>]/, "")
         end
+
+        # -- site profile branding ---------------------------------------
+        #
+        # The profile palette/typography are published to the runtime as CSS
+        # custom properties. The SPA runtime applies the same values inline
+        # from site-bundle.json, so a profile brands the site even when the
+        # generated theme.css is not loaded.
+
+        DARK_MODES = %w[dark oled night].freeze
+        SYSTEM_MODE = "system"
+
+        PALETTE_FALLBACK_VARIABLES = {
+          primary: "--site-color-primary",
+          accent: "--site-color-accent",
+          accent_deep: "--site-color-accent-deep",
+          primary_light: "--site-color-primary-light",
+          accent_light: "--site-color-accent-light",
+          warm: "--site-color-warm",
+          warm_light: "--site-color-warm-light",
+          gradient: "--site-color-gradient",
+        }.freeze
+
+        def profile_palette(profile, tokens)
+          values = {}
+          Collection::SiteProfile::Palette::NAMES.each do |name|
+            raw = palette_field(profile&.palette, name)
+            raw = palette_field(tokens&.palette, name) if raw.empty?
+            if raw.empty?
+              variable = PALETTE_FALLBACK_VARIABLES[name]
+              raw = css_value(tokens&.css_variables&.fetch(variable, "")).strip
+            end
+            values[name] = raw unless raw.empty?
+          end
+          values
+        end
+
+        def palette_field(palette, name)
+          return "" if palette.nil?
+
+          palette.public_send(name).to_s.strip
+        end
+
+        def profile_typography(profile, tokens)
+          source = profile&.typography
+          tokens_source = tokens&.typography
+          variables = tokens&.css_variables || {}
+          {
+            font_body: typography_field(source, tokens_source, :font_body,
+                                        "--site-font-body", variables),
+            font_sans: typography_field(source, tokens_source, :font_sans,
+                                        "--site-font-sans", variables),
+            font_mono: typography_field(source, tokens_source, :font_mono,
+                                        "--site-font-mono", variables),
+            font_url: typography_field(source, tokens_source, :font_url, nil, {}),
+          }
+        end
+
+        def typography_field(source, tokens_source, name, variable, variables)
+          value = source&.public_send(name).to_s.strip
+          value = tokens_source&.public_send(name).to_s.strip if value.empty?
+          if value.empty? && variable
+            value = css_value(variables.fetch(variable, "")).strip
+          end
+          value
+        end
+
+        def profile_mode_list(profile, tokens)
+          modes = Array(tokens&.modes).map { |mode| mode.to_s.strip }
+          if modes.reject(&:empty?).empty?
+            modes = Array(profile&.theme&.modes).map { |mode| mode.to_s.strip }
+          end
+          modes = modes.reject(&:empty?).uniq
+          modes = DEFAULT_THEME_MODES.dup if modes.empty?
+          modes << SYSTEM_MODE unless modes.include?(SYSTEM_MODE)
+          modes
+        end
+
+        def profile_font_family(family)
+          clean = family.to_s.gsub(/["\\]/, "").strip
+          clean.empty? ? "" : "\"#{clean}\", system-ui, sans-serif"
+        end
+
+        def css_block(selector, variables)
+          entries = variables.filter_map do |name, value|
+            next if value.to_s.strip.empty?
+
+            "  #{name}: #{value};"
+          end
+          return "" if entries.empty?
+
+          "#{selector} {\n#{entries.join("\n")}\n}"
+        end
+
+        def brand_variable_block(palette, typography)
+          block = {}
+          primary = palette[:primary].to_s
+          accent = palette[:accent].to_s
+          accent_deep = palette[:accent_deep].to_s
+          accent_deep = accent if accent_deep.empty?
+          block["--site-brand-primary"] = primary unless primary.empty?
+          block["--site-brand-accent"] = accent unless accent.empty?
+          block["--site-brand-accent-deep"] = accent_deep unless accent_deep.empty?
+          unless palette[:primary_light].to_s.empty?
+            block["--site-brand-primary-light"] = palette[:primary_light]
+          end
+          unless palette[:accent_light].to_s.empty?
+            block["--site-brand-accent-light"] = palette[:accent_light]
+          end
+          block["--site-warm"] = palette[:warm] unless palette[:warm].to_s.empty?
+          unless palette[:warm_light].to_s.empty?
+            block["--site-warm-light"] = palette[:warm_light]
+          end
+          gradient = palette[:gradient].to_s
+          if gradient.empty? && !primary.empty? && !accent.empty?
+            gradient = "linear-gradient(135deg, #{primary} 0%, #{accent} 100%)"
+          end
+          block["--site-brand-gradient"] = gradient unless gradient.empty?
+          body = profile_font_family(typography[:font_body])
+          sans = profile_font_family(typography[:font_sans])
+          mono = typography[:font_mono].to_s.gsub(/["\\]/, "").strip
+          block["--site-font-body"] = body unless body.empty?
+          block["--site-font-sans"] = sans unless sans.empty?
+          block["--site-font-mono"] = "\"#{mono}\", ui-monospace, monospace" unless mono.empty?
+          block.compact
+        end
+
+        # Mode variables derived from the palette. Mirrors frontend/src/site/
+        # utils/profile.ts modeVariables() so SPA and static pages agree.
+        def profile_mode_block(palette, mode)
+          block = {}
+          primary = palette[:primary].to_s
+          accent = palette[:accent].to_s
+          accent_deep = palette[:accent_deep].to_s
+          accent_deep = accent if accent_deep.empty?
+          primary_light = palette[:primary_light].to_s
+          accent_light = palette[:accent_light].to_s
+          warm = palette[:warm].to_s
+          warm_light = palette[:warm_light].to_s
+          if DARK_MODES.include?(mode)
+            block["--site-accent"] = "color-mix(in oklab, #{accent_deep} 72%, white)" unless accent_deep.empty?
+            block["--site-accent-soft"] = "color-mix(in srgb, #{accent} 22%, transparent)" unless accent.empty?
+            unless primary.empty?
+              block["--site-topbar-bg"] = mode == "oled" ? "color-mix(in srgb, #000000 88%, transparent)" : "color-mix(in srgb, #{primary} 55%, #0a0d12)"
+              block["--site-sidebar-bg"] = mode == "oled" ? "#030303" : "color-mix(in srgb, #{primary} 14%, #0b0f14)"
+              block["--site-bg"] = mode == "oled" ? "#000000" : "color-mix(in srgb, #{primary} 16%, #0a0d12)"
+              block["--site-surface"] = mode == "oled" ? "#060606" : "color-mix(in srgb, #{primary} 22%, #10151b)"
+              block["--site-surface-2"] = mode == "oled" ? "#0f0f0f" : "color-mix(in srgb, #{primary} 26%, #171d25)"
+              block["--site-border"] = mode == "oled" ? "#1c1c1c" : "color-mix(in srgb, #{primary} 40%, #2a3340)"
+            end
+            block["--site-mark-bg"] = "color-mix(in srgb, #{warm} 32%, #1a1206)" unless warm.empty?
+            block["--site-topbar-text"] = "#ffffff"
+            block["--site-topbar-muted"] = "rgba(255, 255, 255, 0.72)"
+            block["--site-topbar-border"] = "rgba(255, 255, 255, 0.12)"
+            block["--site-topbar-control-bg"] = "rgba(255, 255, 255, 0.1)"
+            block["--site-topbar-hover"] = "rgba(255, 255, 255, 0.18)"
+          elsif mode == "sepia"
+            block["--site-accent"] = "color-mix(in oklab, #{accent_deep} 82%, #10241f)" unless accent_deep.empty?
+            block["--site-accent-soft"] = "color-mix(in srgb, #{accent} 16%, transparent)" unless accent.empty?
+            block["--site-bg"] = warm_light unless warm_light.empty?
+            unless primary.empty?
+              block["--site-topbar-bg"] = "color-mix(in srgb, #{primary} 92%, #{warm_light.empty? ? '#fbf6e8' : warm_light})"
+              base = primary_light.empty? ? primary : primary_light
+              block["--site-sidebar-bg"] = "color-mix(in srgb, #{base} 55%, #{warm_light.empty? ? '#fbf6e8' : warm_light})"
+            end
+            block["--site-topbar-text"] = "#ffffff"
+            block["--site-topbar-muted"] = "rgba(255, 255, 255, 0.78)"
+            block["--site-topbar-border"] = "rgba(255, 255, 255, 0.16)"
+            block["--site-topbar-control-bg"] = "rgba(255, 255, 255, 0.12)"
+            block["--site-topbar-hover"] = "rgba(255, 255, 255, 0.2)"
+          else
+            block["--site-accent"] = "color-mix(in oklab, #{accent_deep} 86%, #03202a)" unless accent_deep.empty?
+            unless accent.empty?
+              block["--site-accent-soft"] = accent_light.empty? ? "color-mix(in srgb, #{accent} 12%, transparent)" : accent_light
+            end
+            block["--site-sidebar-bg"] = primary_light unless primary_light.empty?
+            unless primary.empty?
+              block["--site-topbar-bg"] = primary
+              dark = luminance(primary)
+              block["--site-topbar-text"] = dark.nil? || dark < 0.35 ? "#ffffff" : "#0b1220"
+              block["--site-topbar-muted"] = dark.nil? || dark < 0.35 ? "rgba(255, 255, 255, 0.74)" : "rgba(11, 18, 32, 0.66)"
+              block["--site-topbar-border"] = "rgba(255, 255, 255, 0.14)"
+              if dark.nil? || dark < 0.35
+                block["--site-topbar-control-bg"] = "rgba(255, 255, 255, 0.1)"
+                block["--site-topbar-hover"] = "rgba(255, 255, 255, 0.18)"
+              end
+            end
+            block["--site-mark-bg"] = warm_light.empty? ? warm : warm_light unless warm.empty? && warm_light.empty?
+          end
+          block
+        end
+
+        def luminance(color)
+          match = color.to_s.strip.match(/\A#([0-9a-f]{6})\z/i)
+          return nil if match.nil?
+
+          hex = match[1]
+          channels = [0, 2, 4].map do |offset|
+            value = hex[offset, 2].to_i(16) / 255.0
+            value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055)**2.4
+          end
+          0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+        end
+
+        # CSS custom-property sheet for a site profile: brand tokens plus a
+        # block per declared theme mode. Returns "" when no palette or
+        # typography is published.
+        def profile_stylesheet(profile, tokens = nil)
+          return "" if profile.nil? && tokens.nil?
+
+          palette = profile_palette(profile, tokens)
+          typography = profile_typography(profile, tokens)
+          blocks = []
+          brand = brand_variable_block(palette, typography)
+          css = css_block(":root", brand)
+          blocks << css unless css.empty?
+          return "" if blocks.empty?
+
+          profile_mode_list(profile, tokens).each do |mode|
+            next if mode == SYSTEM_MODE
+
+            mode_css = css_block(":root[data-theme=\"#{mode}\"]", profile_mode_block(palette, mode))
+            blocks << mode_css unless mode_css.empty?
+          end
+          blocks.join("\n")
+        end
+
+        def profile_label(profile, name, fallback)
+          labels = profile&.labels
+          value = labels ? labels.public_send(name).to_s : ""
+          value.strip.empty? ? fallback : value
+        end
+
+        # -- in-document headings ----------------------------------------
+
+        HEADING_TOKEN = /<(\/?)(div|h[1-4])\b([^>]*)>/i
+        ID_ATTRIBUTE = /\bid\s*=\s*(["'])(.*?)\1/i
+        CLASS_ATTRIBUTE = /\bclass\s*=\s*(["'])(.*?)\1/i
+        HEADING_SKIP_CLASSES = %w[
+          title-section doc-title document-boilerplate boilerplate toc
+          contents footnotes-section
+        ].freeze
+        CONTENTS_TITLE = /\A(?:contents|table of contents|sommaire)\z/i
+
+        # Extracts in-document headings from rendered content HTML when the
+        # serializer did not record `content.headings`. Understands
+        # Metanorma clause markup where the anchor lives on the wrapper
+        # (`<div id="A-101"><h2>…`). Mirrors frontend utils/headings.ts.
+        def headings_from_html(html)
+          source = html.to_s
+          return [] if source.empty?
+
+          has_main = source.match?(/<[^>]*class\s*=\s*(["'])[^"']*\bmain-section\b/i)
+          frames = []
+          headings = []
+          seen = {}
+          position = 0
+          while (match = source.match(HEADING_TOKEN, position))
+            closing = match[1] == "/"
+            name = match[2].downcase
+            attrs = match[3].to_s
+            token_end = match.end(0)
+            if name == "div"
+              if closing
+                frames.pop
+              else
+                klass = attrs.match(CLASS_ATTRIBUTE)
+                classes = klass ? klass[2].split : []
+                frames.push(
+                  id: attrs.match(ID_ATTRIBUTE)&.[](2),
+                  skip: !(classes & HEADING_SKIP_CLASSES).empty?,
+                )
+              end
+              position = token_end
+              next
+            end
+            if closing
+              position = token_end
+              next
+            end
+            level = name[1].to_i
+            close = source.index(%r{</#{name}\s*>}i, token_end)
+            if close.nil?
+              position = token_end
+              next
+            end
+            inner = source[token_end...close]
+            position = close + name.length + 3
+            next if frames.any? { |frame| frame[:skip] }
+
+            text = heading_inner_text(inner)
+            next if text.empty? || text.match?(CONTENTS_TITLE)
+
+            own_id = attrs.match(ID_ATTRIBUTE)&.[](2).to_s
+            enclosed = frames.reverse.find do |frame|
+              !frame[:id].to_s.empty?
+            end
+            anchor = own_id.empty? ? enclosed&.fetch(:id).to_s : own_id
+            next if level == 1 && !(has_main && !anchor.empty?)
+            next if anchor.empty? || seen[anchor]
+
+            seen[anchor] = true
+            headings << Heading.new(id: anchor, text: text, level: level)
+          end
+          normalize_heading_levels(headings)
+        end
+
+        def heading_inner_text(inner)
+          text = inner.to_s.gsub(/<[^>]*>/, "")
+          text = text.gsub(/&nbsp;/i, " ")
+          text = Metanorma::Utils.unescape_html(text)
+          text.gsub(/[\s\u00a0]+/, " ").strip
+        end
+
+        def normalize_heading_levels(headings)
+          return headings if headings.empty?
+
+          min = headings.map(&:level).min
+          headings.map do |heading|
+            Heading.new(
+              id: heading.id,
+              text: heading.text,
+              level: [4, heading.level.to_i - min + 2].min,
+            )
+          end
+        end
       end
     end
   end

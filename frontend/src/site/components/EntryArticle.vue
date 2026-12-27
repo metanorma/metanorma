@@ -6,9 +6,15 @@
     :data-entry-kind="entry.node_type || undefined"
   >
     <header v-if="showHeader" class="entry-header">
-      <div v-if="showMeta" class="entry-meta">
-        <span v-if="entry.node_type" class="entry-kind">{{ entry.node_type }}</span>
-        <span v-if="showTitle && entry.numbering" class="entry-numbering">{{ entry.numbering }}</span>
+      <div v-if="chips.length > 0" class="entry-meta">
+        <span
+          v-for="chip in chips"
+          :key="chip.kind"
+          class="entry-chip"
+          :class="[`entry-chip-${chip.kind}`]"
+          :data-chip-kind="chip.kind"
+          :data-status="chip.value"
+        >{{ chip.label }}</span>
       </div>
       <component :is="headingTag" v-if="showTitle" class="entry-title">
         {{ entry.title }}
@@ -45,11 +51,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ChunkEntry } from '../types'
+import { useSiteStore } from '../stores/siteStore'
+import { documentTypeInfo } from '../utils/navigation'
+
+interface TitleChip {
+  kind: string
+  label: string
+  value?: string
+}
 
 const props = defineProps<{
   entry: ChunkEntry
   headingTag: 'h1' | 'h2'
 }>()
+
+const site = useSiteStore()
 
 const anchor = computed(() => props.entry.anchor || props.entry.id || 'entry')
 const contentHtml = computed(() => props.entry.content?.html ?? '')
@@ -59,36 +75,92 @@ const showHeader = computed(
   () => showTitle.value || Boolean(props.entry.description),
 )
 const showMeta = computed(() => Boolean(props.entry.node_type) || (showTitle.value && Boolean(props.entry.numbering)))
+
+const navigationEntry = computed(() => site.currentNavigationEntry)
+
+const chips = computed<TitleChip[]>(() => {
+  const out: TitleChip[] = []
+  const nav = navigationEntry.value
+  const doctype = documentTypeInfo(nav?.doctype, props.entry.node_type || nav?.kind)
+  const nodeType = (props.entry.node_type || nav?.kind || '').replace(/[-_]+/g, ' ').trim()
+  if (doctype && (nav?.doctype || (nav?.kind ?? '').toLowerCase() === 'document')) {
+    out.push({ kind: 'doctype', label: doctype.label, value: nav?.doctype || 'document' })
+  } else if (nodeType) {
+    out.push({
+      kind: 'type',
+      label: nodeType.charAt(0).toUpperCase() + nodeType.slice(1),
+      value: nodeType.toLowerCase(),
+    })
+  }
+  const numbering = props.entry.numbering || nav?.numbering
+  if (showTitle.value && numbering) {
+    out.push({ kind: 'numbering', label: String(numbering) })
+  }
+  const edition = props.entry.edition || nav?.edition
+  if (edition) out.push({ kind: 'edition', label: `Edition ${edition}` })
+  const status = nav?.status
+  if (status) {
+    const label = String(status)
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    out.push({ kind: 'status', label, value: String(status) })
+  }
+  return out
+})
+
 const routedLinks = computed(() =>
   (props.entry.links ?? []).filter((link) => Boolean(link.route)),
 )
+
+void showMeta
 </script>
 
 <style scoped>
 .site-entry { scroll-margin-top: calc(var(--site-topbar-height) + 20px); }
 .entry-header { margin-bottom: 1.5rem; }
 .entry-meta {
-  display: flex; align-items: center; gap: 0.55rem;
-  margin-bottom: 0.45rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
+  margin-bottom: 0.6rem;
 }
-.entry-kind {
-  font-size: 0.66rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.08em; color: var(--site-accent);
-  background: var(--site-accent-soft); border-radius: 999px;
-  padding: 0.16rem 0.5rem;
-}
-.entry-numbering {
-  font-family: var(--site-font-mono); font-size: 0.72rem;
+.entry-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--site-border);
+  background: var(--site-surface-2);
   color: var(--site-text-muted);
+  font-size: 0.66rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+.entry-chip-doctype {
+  border-color: transparent;
+  background: var(--site-accent-soft);
+  color: var(--site-accent);
+}
+.entry-chip-numbering {
+  font-family: var(--site-font-mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  background: transparent;
+}
+.entry-chip-status { color: var(--site-accent); border-color: var(--site-accent-soft); }
+.entry-chip-status::before {
+  content: ""; width: 0.42rem; height: 0.42rem; border-radius: 50%;
+  background: currentColor; opacity: 0.8;
 }
 .entry-title {
-  margin: 0 0 0.5rem; font-size: clamp(1.7rem, 1.5rem + 1vw, 2.2rem);
-  line-height: 1.18; letter-spacing: -0.025em; color: var(--site-text-heading);
+  margin: 0 0 0.5rem; font-size: clamp(1.85rem, 1.45rem + 1.35vw, 2.5rem);
+  line-height: 1.14; letter-spacing: -0.028em; color: var(--site-text-heading);
+  font-family: var(--site-font-sans);
   font-weight: 750;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .entry-description {
   margin: 0; font-size: 1.05rem; line-height: 1.6;
   color: var(--site-text-muted); max-width: 62ch;
+  overflow-wrap: anywhere;
 }
 .entry-links-wrap { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--site-border); }
 .entry-links-title {
