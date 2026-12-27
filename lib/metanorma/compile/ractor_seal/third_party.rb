@@ -404,24 +404,17 @@ module Metanorma
           ::Set.new(whitelist.map(&:to_s))
         end
 
-        # Lutaml::Model serialisable classes serve worker Ractors from a
-        # shareable snapshot of their attribute and mapping metadata
-        # (publish_ractor_metadata!). The snapshot is refreshed on each
-        # `attribute` declaration, but not after import_model_attributes /
-        # import_model_mappings — Relaton::Bib::Contributor imports
-        # ContributionInfo after its own attributes, and a worker then sees
-        # the pre-import snapshot ("Attribute 'person' not found"). Load the
-        # Relaton models in main and republish every loaded model's snapshot.
+        # Worker Ractors read Lutaml::Model attribute and mapping metadata
+        # from the shareable snapshot the class publishes
+        # (publish_ractor_metadata!); a worker cannot trigger an autoload,
+        # so the Relaton models are loaded here, in the main Ractor. The
+        # snapshot tracks every declaration by itself — attribute, mapping,
+        # and imports (import_model_attributes republishes since lutaml
+        # 0.12.49) — so nothing needs republishing after loading.
         def seal_lutaml_models!
           return unless defined?(::Lutaml::Model::Serializable)
 
           force_load_namespace(::Relaton) if defined?(::Relaton)
-          ObjectSpace.each_object(Class) do |klass|
-            next unless klass < ::Lutaml::Model::Serializable
-            next unless klass.respond_to?(:publish_ractor_metadata!)
-
-            klass.publish_ractor_metadata!
-          end
         end
 
         # Resolve every constant (autoloads included) under +root+ so the
