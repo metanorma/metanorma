@@ -130,9 +130,9 @@ presxml)
       end
 
       BIBITEM_NOT_REPO_XPATH = <<~XPATH.strip
-      Ractor.make_shareable(BIBITEM_NOT_REPO_XPATH)
         //bibitem[not(ancestor::bibitem)][not(ancestor::bibdata)][not(./docidentifier[@type = 'repository'])]
       XPATH
+      Ractor.make_shareable(BIBITEM_NOT_REPO_XPATH)
 
       def supply_repo_ids(doc)
         doc.xpath(ns(BIBITEM_NOT_REPO_XPATH)).each do |b|

@@ -40,7 +40,7 @@ module IsoDoc
     end
 
     def l10n_prep(text, options)
-      xml = Nokogiri::XML::DocumentFragment.parse(text)
+      xml = Moxml::DocumentFragment.parse(text)
       wrap_tt_children_in_esc(xml)
       t = xml.xpath(".//text()").reject { |node| node.text.empty? }
       text_cache = build_text_cache(t, options[:prev], options[:foll])
@@ -190,7 +190,7 @@ module IsoDoc
         node.to_xml(encoding: "UTF-8", indent: 0,
                     save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
       else
-        node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+        node.to_xml
       end
     end
   end

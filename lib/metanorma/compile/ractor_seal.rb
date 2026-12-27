@@ -66,6 +66,13 @@ module Metanorma
           return true if @sealed
 
           require "unicode_normalize/normalize"
+          begin
+            require "open-uri"
+            Ractor.make_shareable(::OpenURI::Options) if
+              defined?(::OpenURI::Options) && !Ractor.shareable?(::OpenURI::Options)
+          rescue LoadError
+            nil
+          end
           seal_converters!
           seal_asciidoctor_constants!
           seal_other_constants!

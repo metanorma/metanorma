@@ -31,7 +31,7 @@ module IsoDoc
 
         n = semx_fmt_dup(elem)
         n.xpath(ns("./target")).each(&:remove)
-        elem.next = n
+        elem.add_next_sibling(n.to_xml)
       end
     end
 
@@ -48,7 +48,9 @@ module IsoDoc
 
       svg = Base64.strict_decode64(elem["src"]
         .sub(%r{^data:image/svg\+xml;(charset=[^;]+;)?base64,}, ""))
-      x = Nokogiri::XML.fragment(svg.sub(/\A<\?xml[^<>]*>\n?/, ""), &:huge)
+      x = elem.context.parse_fragment(
+        svg.sub(/\A<\?xml[^<>]*>\n?/, ""),
+      )
       elem["src"] = ""
       elem.children = x
     end

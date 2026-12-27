@@ -55,7 +55,7 @@ module IsoDoc
         node.to_xml(encoding: "UTF-8", indent: 0,
                     save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
       else
-        node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+        node.to_xml
       end
     end
 
