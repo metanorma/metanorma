@@ -80,8 +80,13 @@ module Metanorma
       # Read a single attribute from +node+ if the attribute is
       # declared on its class. Returns nil otherwise. Avoids
       # NoMethodError when callers walk heterogeneous model trees.
+      # Relaton's data items (ItemData) are plain Ruby readers checked
+      # on the class, not lutaml models.
       def attribute_value(node, attr)
-        return nil unless node.is_a?(Lutaml::Model::Serializable)
+        return nil if node.nil?
+        unless node.is_a?(Lutaml::Model::Serializable)
+          return node.class.method_defined?(attr) ? node.public_send(attr) : nil
+        end
         return nil unless node.class.attributes.key?(attr)
 
         node.public_send(attr)
