@@ -421,13 +421,17 @@ module Metanorma
         theme_template_directories.first
       end
 
+      # The renderer asks for the template directories on every
+      # render_liquid to key its resolver; the filesystem answer is
+      # fixed for the theme instance (resource_dirs reads immutable
+      # configuration), so it is probed once.
       def theme_template_directories
-        resource_dirs.map { |dir| File.join(dir, "templates") }
+        @theme_template_directories ||= resource_dirs.map { |dir| File.join(dir, "templates") }
           .select { |dir| File.directory?(dir) }
       end
 
       def theme_assets_dir
-        resource_dirs.map { |dir| File.join(dir, "assets") }
+        @theme_assets_dir ||= resource_dirs.map { |dir| File.join(dir, "assets") }
           .find { |dir| File.directory?(dir) }
       end
 
