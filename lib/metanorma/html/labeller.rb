@@ -159,7 +159,8 @@ module Metanorma
 
       attr_reader :result
 
-      # @param profile_path [String] path to a LADL `.lml` profile
+      # @param profile_path [String, Hash] path to a LADL `.lml` profile, or
+      #   a composition { extends:, overrides: } (LabelProfile.resolve)
       # @param labels [Hash{String => String}] label vocabulary for the
       #   profile's `{key}` tokens (the host document's i18n table)
       # @param root [Object] the parsed document model root
@@ -192,7 +193,7 @@ module Metanorma
         @zero_id = nil
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
-        profile = Kaleidl.load_profile(profile_path)
+        profile = LabelProfile.load(profile_path)
         profile, @context_names, @preface_contexts = prepare_profile(profile)
         @preface_element = {}.compare_by_identity
         @unnamed = 0
