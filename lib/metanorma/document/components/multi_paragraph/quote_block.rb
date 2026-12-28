@@ -16,6 +16,9 @@ module Metanorma
                     collection: true
           attribute :table, Metanorma::Document::Components::Tables::TableBlock,
                     collection: true
+          attribute :figure,
+                    "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
+                    collection: true
           attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList,
@@ -49,6 +52,7 @@ module Metanorma
             map_element "ul", to: :ul
             map_element "ol", to: :ol
             map_element "table", to: :table
+            map_element "figure", to: :figure
             map_element "note", to: :note
             map_element "dl", to: :dl
             map_element "formula", to: :formula

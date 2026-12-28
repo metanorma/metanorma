@@ -19,6 +19,9 @@ module Metanorma
           attribute :displayorder, :integer
           attribute :thead, TableHeadSection
           attribute :tbody, TableBodySection
+          attribute :figure,
+                    "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
+                    collection: true
           attribute :tfoot, TableFootSection
           attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
@@ -76,6 +79,7 @@ module Metanorma
             map_attribute "displayorder", to: :displayorder
             map_element "thead", to: :thead
             map_element "tbody", to: :tbody
+            map_element "figure", to: :figure
             map_element "tfoot", to: :tfoot
             map_element "note", to: :note
             map_element "dl", to: :dl

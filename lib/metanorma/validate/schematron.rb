@@ -115,9 +115,19 @@ module Metanorma
           end
         end
 
+        # Section and colophon fragments are also passed directly to
+        # content checks. Give them their usual document parent.
+        def schematron_model(root)
+          xml = root.to_xml
+          if %w[sections colophon].include?(root.name)
+            xml = "<metanorma>#{xml}</metanorma>"
+          end
+          Document::Root.from_xml(xml)
+        end
+        private :schematron_model
+
         def schematron_validate(root)
-          model = Document::Root.from_xml(root.to_xml)
-          findings = schematron_findings(model)
+          findings = schematron_findings(schematron_model(root))
           return if findings.empty?
 
           locations = finding_locations(root, findings)

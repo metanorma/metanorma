@@ -12,6 +12,8 @@ module Metanorma
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
           attribute :image, Metanorma::Document::Components::IdElements::Image
           attribute :figure, Subfigure, collection: true
+          attribute :table, "Metanorma::Document::Components::Tables::TableBlock",
+                    collection: true
           attribute :key, KeyElement
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
           attribute :semx_id, :string
@@ -30,6 +32,7 @@ module Metanorma
             map_element "name", to: :name
             map_element "image", to: :image
             map_element "figure", to: :figure
+            map_element "table", to: :table
             map_element "key", to: :key
             map_element "dl", to: :dl
             map_element "fmt-name", to: :fmt_name
