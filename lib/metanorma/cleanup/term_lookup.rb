@@ -125,11 +125,6 @@ module Metanorma
       # misses every key. Resolve a mention whose designation is unique
       # document-wide, or unique within the domain of the term containing
       # the mention.
-      # Mentions are looked up by bare name, but terms in domain-scoped
-      # vocabularies are anchored with a domain prefix, so a bare mention
-      # misses every key. Resolve a mention whose designation is unique
-      # document-wide, or unique within the domain of the term containing
-      # the mention.
       def unique_term_fallback(target, node)
         cands = term_suffix_index[target]
         return nil if cands.nil? || cands.empty?
@@ -183,18 +178,20 @@ module Metanorma
       end
 
       # The moxml/leptris XML engine's XPath does not support the ancestor
-      # axis, and Node#parent is unreliable on XPath-result nodes; hop the
-      # parent axis with ".." instead.
+      # axis, and walking ".." upwards is not safe either: once earlier
+      # documents have been processed, the parent chain of a node can cycle
+      # without ever reaching nil, and the walk never ends. Look downwards
+      # instead: the term whose descendants include the mention.
       def mention_enclosing_term(node)
-        cur = node
-        loop do
-          cur = begin
-            cur&.at("..")
-          rescue StandardError
-            nil
-          end
-          return nil if cur.nil?
-          return cur if cur.element? && cur.name == "term"
+        refterms_by_term.each do |term, refterms|
+          return term if refterms.any?(node)
+        end
+        nil
+      end
+
+      def refterms_by_term
+        @refterms_by_term ||= xmldoc.xpath("//term").map do |t|
+          [t, t.xpath(".//refterm").to_a]
         end
       end
 
