@@ -2,6 +2,12 @@
 
 require "lutaml/model"
 require "relaton"
+# The document sub-tree loads on its own: a process that requires
+# metanorma/document only must still have Metanorma::Utils when the site
+# render helpers, heading extractor, document builder and site builders
+# escape or unescape HTML and decode URL components
+# (metanorma/metanorma#2062).
+require_relative "utils"
 
 # See: https://metanorma.org
 module Metanorma
