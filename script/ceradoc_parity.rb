@@ -32,7 +32,7 @@ module CeradocParity
   VERSION = /\A\d[\w.-]{0,63}\z/
   FLAVOR_PATH = %r{/mn-samples-([a-z0-9]+)/}
   GLOB = /[*?\[\]{}]/
-  NORMALIZATIONS = %w[ids].freeze
+  NORMALIZATIONS = %w[ids canonical].freeze
   GENERATED_ID = /_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
 
   module_function
@@ -86,7 +86,9 @@ module CeradocParity
       end
       p.on("--normalize=LIST",
            "Declared normalisations applied before comparing: ids " \
-           "(generated UUID ids replaced by first-appearance placeholders); " \
+           "(generated UUID ids replaced by first-appearance placeholders), " \
+           "canonical (structural canonical form: sorted attributes, " \
+           "whitespace-only text dropped, text whitespace collapsed); " \
            "default none (strict byte comparison)") do |v|
         opts[:normalize] = parse_normalize(v)
       end
@@ -126,10 +128,15 @@ module CeradocParity
   # Declared normalisations, never implicit: each is named on the command
   # line and reported in the run header. `ids` replaces generated UUID ids
   # (the `_<uuid>` placeholders both front ends mint randomly) with
-  # first-appearance placeholders `_ID<n>`, per leg.
+  # first-appearance placeholders `_ID<n>`, per leg. `canonical` compares
+  # a structural canonical form (parsed tree, attributes sorted, comments
+  # dropped, whitespace-only text nodes dropped, text whitespace
+  # collapsed) instead of raw bytes — the formatting whitespace of the two
+  # front ends is not semantic. Run `ids` before `canonical`.
   def normalize(text, names)
     normalized = text
     normalized = normalize_ids(normalized) if names.include?("ids")
+    normalized = canonical_xml(normalized) if names.include?("canonical")
     normalized
   end
 
@@ -138,6 +145,39 @@ module CeradocParity
     text.gsub(GENERATED_ID) do |id|
       seen[id] ||= "_ID#{seen.size + 1}"
     end
+  end
+
+  def canonical_xml(text)
+    require "moxml"
+    out = +""
+    canonical_emit(Moxml.parse(text, strict: false).root, out)
+    out
+  end
+
+  def canonical_emit(node, out)
+    return unless node.element?
+
+    out << "<#{node.name}"
+    node.attributes.sort_by { |attr| attr.name.to_s }.each do |attr|
+      out << %( #{attr.name}="#{canonical_escape(attr.value)}")
+    end
+    out << ">"
+    node.children.each do |child|
+      if child.element?
+        canonical_emit(child, out)
+      elsif child.text?
+        text = child.content.to_s.gsub(/\s+/, " ")
+        next if text.strip.empty?
+
+        out << canonical_escape(text)
+      end
+    end
+    out << "</#{node.name}>"
+  end
+
+  def canonical_escape(text)
+    text.to_s.gsub("&", "&amp;").gsub("<", "&lt;")
+        .gsub(">", "&gt;").gsub('"', "&quot;")
   end
 
   def validate_baseline!(mode)

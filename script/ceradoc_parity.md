@@ -110,10 +110,15 @@ The gate is strict by default: the full files are compared byte for byte
 and any difference fails the run. No normalization is applied silently.
 
 - **Whitespace**: whitespace-only text nodes and formatting whitespace are
-  not normalized; a whitespace difference is reported as a difference.
+  not normalized by default; a whitespace difference is reported as a
+  difference. `--normalize=canonical` compares a structural canonical form
+  instead: the XML is parsed and re-emitted with attributes sorted, comments
+  dropped, whitespace-only text nodes dropped and other text whitespace
+  collapsed to a single space. Use it to compare structure/content where the
+  two front ends pretty-print differently; the run header names it.
 - **Attribute order**: XML attribute order is semantically insignificant,
-  but the gate currently treats a reordering as a difference. Any
-  canonicalization must be an explicit, declared step, never implicit.
+  but the default gate treats a reordering as a difference; `canonical`
+  sorts attributes.
 - **Generated ids**: differences in generated ids (for example `_uuid`
   placeholders or parser-generated anchors) are real differences and are
   never masked by default. The one declared exception is
@@ -135,6 +140,6 @@ without normalization.
   formats to compare (default `both`).
 - `--flavor=FLAVOR`: override the detected flavor.
 - `--baseline=MODE`: `current`, `gem:<version>`, or `docker`.
-- `--normalize=LIST`: declared normalizations before comparison; the only
-  accepted value is `ids` (see Normalization policy). Default: none.
+- `--normalize=LIST`: declared normalizations before comparison; accepted
+  values are `ids` and `canonical` (see Normalization policy). Default: none.
 
