@@ -490,7 +490,9 @@ module Metanorma
                           "inline ID cannot be represented")
             end
             element.target = node.target if format == "link"
-            inline_content(element, node, path)
+            unless format == "link" && node.content.to_s == node.target.to_s
+              inline_content(element, node, path)
+            end
             append(parent, tag, element)
           else
             unsupported(node, path, "inline format #{format.inspect}")

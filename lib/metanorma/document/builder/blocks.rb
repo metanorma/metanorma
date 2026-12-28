@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "base64"
+
 module Metanorma
   module Document
     class Builder
@@ -136,8 +138,10 @@ module Metanorma
                         "linked, floating or styled image")
           end
           source = image_source(node)
-          image = C::IdElements::Image.new(id: id(node, path), source: source,
-                                           type: image_type(source),
+          media_type = image_type(source)
+          image = C::IdElements::Image.new(id: id(node, path),
+                                           source: image_uri(source, media_type),
+                                           type: media_type,
                                            filename: source, alt: node.alt,
                                            width: node.width || "auto",
                                            height: node.height || "auto")
@@ -162,6 +166,20 @@ module Metanorma
 
         def image_type(source)
           MIME::Types.type_for(source).first.to_s
+        end
+
+        # The image source the semantic XML carries: the image is inlined as
+        # a data URI unless `:data-uri-image:` is "false" (the legacy cleanup
+        # default); SVG stays a path because its ids are deduplicated later.
+        def image_uri(source, media_type)
+          return source if @node&.attr("data-uri-image") == "false"
+          return source if media_type.to_s.include?("svg")
+          return source if source.to_s.start_with?("data:")
+
+          path = File.expand_path(source, @node&.attr("docdir") || Dir.pwd)
+          return source unless File.file?(path)
+
+          "data:#{media_type};base64,#{Base64.strict_encode64(File.binread(path))}"
         end
 
         def sourcecode_block(parent, node, path)
