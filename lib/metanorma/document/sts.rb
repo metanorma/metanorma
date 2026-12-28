@@ -28,6 +28,7 @@ module Metanorma
       autoload :Profile, "metanorma/document/sts/profile"
       autoload :Profiles, "metanorma/document/sts/profiles"
       autoload :Transformer, "metanorma/document/sts/transformer"
+      autoload :Reverse, "metanorma/document/sts/reverse"
       autoload :MathmlBuilder, "metanorma/document/sts/mathml_builder"
       autoload :HtmlRenderer, "metanorma/document/sts/html_renderer"
       autoload :ParityValidator, "metanorma/document/sts/parity_validator"
@@ -74,6 +75,18 @@ module Metanorma
           context = Transformer::Context.new(source, presentation_xml: pres,
                                                      profile: prof)
           Transformer::DocumentTransformer.new(context).transform(source)
+        end
+
+        # Reverse direction: read a NISO/ISO STS XML string (or a parsed
+        # Sts::NisoSts::Standard model) through the sts-ruby typed model
+        # and build the Metanorma typed document model, serialized as
+        # Metanorma XML.
+        #
+        # @param input [String, Pathname, #read, Sts::NisoSts::Standard]
+        # @param profile [Profile, Symbol, nil]
+        # @return [String] Metanorma XML.
+        def reverse(input, profile: nil)
+          Reverse.convert(input, profile: profile)
         end
 
         # A presentation-typed document carries the rendered requirement
