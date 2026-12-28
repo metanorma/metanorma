@@ -32,6 +32,8 @@ module CeradocParity
   VERSION = /\A\d[\w.-]{0,63}\z/
   FLAVOR_PATH = %r{/mn-samples-([a-z0-9]+)/}
   GLOB = /[*?\[\]{}]/
+  NORMALIZATIONS = %w[ids].freeze
+  GENERATED_ID = /_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
 
   module_function
 
@@ -42,6 +44,7 @@ module CeradocParity
     puts "Baseline: #{opts[:baseline]} " \
          "(legacy = no frontend; candidate = frontend: :model)"
     puts "Comparing: #{opts[:compare].join(', ')}"
+    puts "Normalisation: #{opts[:normalize].empty? ? 'none (strict bytes)' : opts[:normalize].join(', ')}"
     results = Dir.mktmpdir("ceradoc-parity") do |root|
       sources.each_with_index.flat_map do |source, index|
         opts[:compare].map do |format|
@@ -58,6 +61,7 @@ module CeradocParity
       flavor: nil,
       baseline: "current",
       compare: %w[semantic presentation],
+      normalize: [],
     }
     parser = OptionParser.new do |p|
       p.banner = "Usage: bundle exec ruby script/ceradoc_parity.rb " \
@@ -80,6 +84,12 @@ module CeradocParity
            "(default: current)") do |v|
         opts[:baseline] = v
       end
+      p.on("--normalize=LIST",
+           "Declared normalisations applied before comparing: ids " \
+           "(generated UUID ids replaced by first-appearance placeholders); " \
+           "default none (strict byte comparison)") do |v|
+        opts[:normalize] = parse_normalize(v)
+      end
       p.on("-h", "--help", "Show this help") do
         puts p
         exit 0
@@ -101,6 +111,33 @@ module CeradocParity
       unless unknown.empty?
     usage_error("--compare must select at least one format") if values.empty?
     FORMATS.keys.select { |format| values.include?(format) }
+  end
+
+  def parse_normalize(value)
+    values = value.split(",").map(&:strip).reject(&:empty?)
+    return [] if values.empty? || values == ["none"]
+
+    unknown = values - NORMALIZATIONS
+    usage_error("unknown --normalize value(s): #{unknown.join(', ')}") \
+      unless unknown.empty?
+    NORMALIZATIONS.select { |name| values.include?(name) }
+  end
+
+  # Declared normalisations, never implicit: each is named on the command
+  # line and reported in the run header. `ids` replaces generated UUID ids
+  # (the `_<uuid>` placeholders both front ends mint randomly) with
+  # first-appearance placeholders `_ID<n>`, per leg.
+  def normalize(text, names)
+    normalized = text
+    normalized = normalize_ids(normalized) if names.include?("ids")
+    normalized
+  end
+
+  def normalize_ids(text)
+    seen = {}
+    text.gsub(GENERATED_ID) do |id|
+      seen[id] ||= "_ID#{seen.size + 1}"
+    end
   end
 
   def validate_baseline!(mode)
@@ -198,7 +235,9 @@ module CeradocParity
       compile(source, model_dir, result[:flavor], :model, spec[:key])
       legacy = File.read(output_path(source, legacy_dir, spec[:suffix]))
       candidate = File.read(output_path(source, model_dir, spec[:suffix]))
-      compare(result, legacy, candidate)
+      result[:raw_identical] = legacy == candidate
+      compare(result, normalize(legacy, opts[:normalize]),
+              normalize(candidate, opts[:normalize]))
     rescue StandardError, SystemExit => e
       result[:status] = :error
       result[:error] = e.is_a?(SystemExit) ? "compiler exited (#{e.status})" :
@@ -267,8 +306,9 @@ module CeradocParity
   def print_result(result)
     case result[:status]
     when :identical
+      note = result[:raw_identical] == false ? " (normalised)" : ""
       puts "IDENTICAL #{display(result[:source])} [#{result[:format]}] " \
-           "(#{result[:legacy_lines]} lines)"
+           "(#{result[:legacy_lines]} lines)#{note}"
     when :differs
       puts "DIFFERS   #{display(result[:source])} [#{result[:format]}] " \
            "first differing line #{result[:first_line]} " \

@@ -116,11 +116,25 @@ and any difference fails the run. No normalization is applied silently.
   canonicalization must be an explicit, declared step, never implicit.
 - **Generated ids**: differences in generated ids (for example `_uuid`
   placeholders or parser-generated anchors) are real differences and are
-  never masked. If a normalization for a known nondeterministic id class is
-  ever introduced, it must be declared explicitly (named option and
-  documented rule) and recorded in the report. None is applied today.
+  never masked by default. The one declared exception is
+  `--normalize=ids`: both legs' `_<uuid>` generated ids are replaced by
+  per-leg first-appearance placeholders `_ID<n>` before comparison (the
+  random UUIDs both front ends mint can never match byte for byte). The run
+  header names the active normalization, and an `IDENTICAL (normalised)`
+  result records that raw bytes differed. Run without the option for strict
+  byte comparison.
 
 The model front end suppresses ceradoc's generated section ids unless the
 source authored an anchor (`lib/metanorma/document/builder.rb`,
 `generated_section_ids`); parity expects that to match the legacy output
 without normalization.
+
+## Options
+
+- `--compare=both|semantic|presentation` (or a comma-separated list):
+  formats to compare (default `both`).
+- `--flavor=FLAVOR`: override the detected flavor.
+- `--baseline=MODE`: `current`, `gem:<version>`, or `docker`.
+- `--normalize=LIST`: declared normalizations before comparison; the only
+  accepted value is `ids` (see Normalization policy). Default: none.
+
