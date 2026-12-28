@@ -25,7 +25,7 @@ export default defineConfig({
         assetFileNames: 'app.[ext]',
       },
     },
-    minify: 'esbuild',
+    minify: true,
     cssCodeSplit: false,
     target: 'es2020',
   },

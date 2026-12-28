@@ -4,7 +4,7 @@
       class="search-dialog"
       role="dialog"
       aria-modal="true"
-      aria-label="Search this site"
+      :aria-label="`${labels.search} this site`"
     >
       <div class="search-input-row">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -17,12 +17,12 @@
           class="search-input"
           type="search"
           role="combobox"
-          aria-label="Search this site"
+          :aria-label="`${labels.search} this site`"
           aria-autocomplete="list"
           aria-expanded="true"
           :aria-controls="listboxId"
           :aria-activedescendant="activeOptionId"
-          placeholder="Search titles, headings, and pages…"
+          :placeholder="placeholder"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -81,7 +81,7 @@
         </ul>
 
         <div v-else class="search-empty" role="status">
-          <p class="search-empty-title">No results for “{{ query }}”</p>
+          <p class="search-empty-title">{{ emptyTitle }}</p>
           <p class="search-empty-hint">Try a different term or browse the navigation tree.</p>
         </div>
       </div>
@@ -93,11 +93,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSiteStore } from '../stores/siteStore'
 import { useSiteUiStore } from '../stores/uiStore'
+import { useThemeStore } from '../stores/themeStore'
 import { searchDocuments, tokenizeQuery } from '../utils/search'
 import HighlightText from './HighlightText.vue'
 
 const site = useSiteStore()
 const ui = useSiteUiStore()
+const theme = useThemeStore()
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const query = ref('')
@@ -105,16 +107,32 @@ const activeIndex = ref(0)
 const listboxId = 'site-search-results'
 let previousFocus: HTMLElement | null = null
 
+const labels = computed(() => theme.branding.labels)
+const placeholder = computed(() => theme.branding.searchPlaceholder)
+const minQueryLength = computed(() => theme.branding.searchMinimumQueryLength)
 const tokens = computed(() => tokenizeQuery(query.value))
-const results = computed(() => searchDocuments(site.searchDocuments, query.value, 40))
+const queryTooShort = computed(
+  () => query.value.trim().length > 0 && query.value.trim().length < minQueryLength.value,
+)
+const results = computed(() =>
+  queryTooShort.value ? [] : searchDocuments(site.searchDocuments, query.value, 40),
+)
 
 const summary = computed(() => {
   if (query.value.trim() === '') {
     return `Browse ${site.searchDocuments.length} pages`
   }
+  if (queryTooShort.value) {
+    return `Type at least ${minQueryLength.value} characters`
+  }
   if (results.value.length === 0) return 'No matching pages'
   return `${results.value.length} ${results.value.length === 1 ? 'result' : 'results'}`
 })
+const emptyTitle = computed(() =>
+  queryTooShort.value
+    ? `Type at least ${minQueryLength.value} characters`
+    : (theme.branding.labels.no_results || 'No results found'),
+)
 
 const activeOptionId = computed(() =>
   results.value.length > 0 ? `${listboxId}-option-${activeIndex.value}` : undefined,

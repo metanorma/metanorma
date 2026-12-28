@@ -59,6 +59,12 @@ describe('path normalization', () => {
     expect(isBaseRoot('/docs/clause', '/docs')).toBe(false)
   })
 
+  it('treats the shell file opened by name as the base root', () => {
+    expect(isBaseRoot('/index.html', '')).toBe(true)
+    expect(isBaseRoot('/docs/index.html', '/docs')).toBe(true)
+    expect(isBaseRoot('/docs/clause/index.html', '/docs')).toBe(false)
+  })
+
   it('splits absolute and relative locations', () => {
     expect(splitLocation('/docs/a.html?x=1#part', 'http://example.test/base/')).toEqual({
       pathname: '/docs/a.html',

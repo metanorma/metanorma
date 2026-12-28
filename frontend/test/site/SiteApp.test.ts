@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SiteApp from '@/site/SiteApp.vue'
 import { useSiteStore } from '@/site/stores/siteStore'
+import { useThemeStore } from '@/site/stores/themeStore'
 import { buildSiteBundle, makeFetchMock } from './fixtures'
 
 let wrapper: VueWrapper | null = null
@@ -29,6 +30,9 @@ function resetDom(): void {
   document.documentElement.removeAttribute('data-reader-width')
   document.documentElement.removeAttribute('data-reader-focus')
   document.documentElement.style.removeProperty('--reader-font-scale')
+  document.documentElement.removeAttribute('style')
+  document.documentElement.removeAttribute('data-site-profile')
+  document.documentElement.removeAttribute('data-reduced-motion')
   document.documentElement.removeAttribute('lang')
   document.documentElement.removeAttribute('dir')
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
@@ -84,6 +88,9 @@ describe('SiteApp runtime', () => {
     document.documentElement.removeAttribute('data-theme')
     document.documentElement.removeAttribute('data-theme-mode')
     document.documentElement.removeAttribute('data-theme-profile')
+    document.documentElement.removeAttribute('style')
+    document.documentElement.removeAttribute('data-site-profile')
+    document.documentElement.removeAttribute('data-reduced-motion')
   })
 
   it('renders the persistent shell, navigation and rendered entry content', async () => {
@@ -517,5 +524,114 @@ describe('SiteApp runtime', () => {
     await settle()
     expect(nav.find('a[data-nav-route="/docs/overview.html"]').exists()).toBe(true)
     expect(nav.find('a[data-nav-route="/docs/details.html"]').exists()).toBe(true)
+  })
+
+  it('brands the shell from a published site profile', async () => {
+    const bundle = buildSiteBundle({
+      site_profile: {
+        id: 'iho',
+        title: 'IHO S-4',
+        tagline: 'Regulations for International (INT) Charts',
+        brand: {
+          name: 'International Hydrographic Organization',
+          publisher: 'IHO',
+          url: 'https://iho.int',
+          logo: { file: 'iho-logo.svg', alt: 'IHO logo' },
+        },
+        palette: {
+          primary: '#05164D',
+          accent: '#00AAA9',
+          accent_deep: '#008887',
+          primary_light: '#eaf5f5',
+          accent_light: '#e0f7f6',
+          warm: '#FEDC5B',
+          warm_light: '#fff9e6',
+          gradient: 'linear-gradient(135deg, #03103a 0%, #05164D 50%, #00AAA9 100%)',
+        },
+        typography: { font_body: 'Source Serif 4', font_sans: 'Source Sans 3', font_mono: 'Source Code Pro' },
+        labels: { previous: 'Back', next: 'Forward', on_this_page: 'Clauses' },
+        theme: { modes: ['light', 'dark'], default_mode: 'light' },
+      },
+      assets: [
+        { path: 'assets/app.iife.js', kind: 'script', media_type: 'text/javascript' },
+        { path: 'assets/profile/iho-logo.svg', kind: 'image', media_type: 'image/svg+xml' },
+      ],
+    })
+    const { wrapper: app } = await mountApp({ bundle })
+
+    expect(app.find('.site-brand').text()).toContain('International Hydrographic Organization')
+    expect(app.find('.site-brand-subtitle').text()).toBe('Regulations for International (INT) Charts')
+    const logo = app.find('img[data-brand-logo]')
+    expect(logo.exists()).toBe(true)
+    expect(logo.attributes('src')).toBe('/assets/profile/iho-logo.svg')
+    expect(logo.attributes('alt')).toBe('IHO logo')
+
+    // Profile palette is applied as inline CSS custom properties.
+    const root = document.documentElement
+    expect(root.style.getPropertyValue('--site-brand-primary')).toBe('#05164D')
+    expect(root.style.getPropertyValue('--site-topbar-bg')).toBe('#05164D')
+    expect(root.style.getPropertyValue('--site-accent-soft')).toBe('#e0f7f6')
+    expect(root.style.getPropertyValue('--site-sidebar-bg')).toBe('#eaf5f5')
+    expect(root.style.getPropertyValue('--site-font-body')).toContain('Source Serif 4')
+    expect(root.dataset.siteProfile).toBe('iho')
+    expect(root.dataset.themeMode).toBe('light')
+    // The injected style element carries light and dark mode blocks.
+    const style = document.head.querySelector('style[data-metanorma-profile="site-profile"]')
+    expect(style?.textContent).toContain(':root[data-theme="dark"]')
+    expect(style?.textContent).toContain('--site-brand-accent: #00AAA9')
+
+    // Labels drive navigation and in-document contents.
+    expect(app.find('.on-this-page .otp-title').text()).toBe('Clauses')
+    expect(app.find('.prev-next a[rel="next"]').text()).toContain('Forward')
+
+    // Switching to dark re-derives the top bar variables from the palette.
+    useThemeStore().setMode('dark')
+    await settle()
+    expect(root.style.getPropertyValue('--site-topbar-bg')).toContain('#05164D')
+    expect(root.style.getPropertyValue('--site-topbar-text')).toBe('#ffffff')
+  })
+
+  it('navigates previous and next routes with bracket shortcuts', async () => {
+    const { wrapper: app } = await mountApp()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true }))
+    await settle()
+    expect(window.location.pathname).toBe('/docs/details.html')
+    expect(app.find('.entry-content').text()).toContain('Details body.')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true }))
+    await settle()
+    expect(window.location.pathname).toBe('/docs/overview.html')
+  })
+
+  it('derives the contents rail from Metanorma clause markup', async () => {
+    const overrides = {
+      'data/details.json': async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          route: { path: '/docs/details.html', title: 'Details' },
+          entries: [
+            {
+              id: 'details',
+              title: 'Details',
+              content: {
+                html:
+                  '<div class="title-section"><h1>Cover</h1></div>' +
+                  '<div class="main-section"><div id="toc"><h1>Contents</h1></div>' +
+                  '<div id="A-101"><h1><span class="caption-label">1</span>A-101 Purpose</h1></div>' +
+                  '<div id="A-102"><h2>A-102 Principles</h2></div></div>',
+              },
+            },
+          ],
+        }),
+      }),
+    }
+    const { wrapper: app } = await mountApp({ overrides })
+    clickElement(app.find('a[data-nav-route="/docs/details.html"]').element)
+    await settle()
+
+    const links = app.findAll('.on-this-page .otp-link')
+    expect(links.map((link) => link.attributes('href'))).toEqual(['#A-101', '#A-102'])
+    expect(links[0]?.text()).toContain('A-101 Purpose')
   })
 })

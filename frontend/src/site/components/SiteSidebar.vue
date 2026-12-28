@@ -69,29 +69,32 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { NavigationEntry } from '../types'
 import { normalizeHrefPath } from '../utils/routing'
 import {
+  compactNavigationEntries,
   countRoutableEntries,
   filterNavigationEntries,
 } from '../utils/navigation'
 import { useSiteStore } from '../stores/siteStore'
 import { useSiteUiStore } from '../stores/uiStore'
+import { useThemeStore } from '../stores/themeStore'
 import NavTreeItem from './NavTreeItem.vue'
 
 const site = useSiteStore()
 const ui = useSiteUiStore()
+const theme = useThemeStore()
 
 const filterQuery = ref('')
 const scrollRef = ref<HTMLElement | null>(null)
 
 const collectionLabel = computed(() => {
-  const labels = site.bundle?.site_profile?.labels
-  return labels?.documents || labels?.contents || 'Contents'
+  const labels = theme.branding.labels
+  return labels.documents || labels.contents || 'Contents'
 })
 const filterPlaceholder = computed(
   () => `Filter ${collectionLabel.value.toLowerCase()}…`,
 )
 
 const rootEntries = computed<NavigationEntry[]>(
-  () => site.navigationTree?.entries ?? [],
+  () => compactNavigationEntries(site.navigationTree?.entries ?? []),
 )
 const filteredEntries = computed<NavigationEntry[]>(() =>
   filterNavigationEntries(rootEntries.value, filterQuery.value),

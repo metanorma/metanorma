@@ -228,24 +228,25 @@ module Metanorma
         STYLESHEET = <<~CSS
           :root {
             color-scheme: light;
-            --site-shell-accent: var(--site-accent, var(--site-shell-heading));
-            --site-shell-accent-soft: var(--site-accent-soft, var(--site-shell-surface-alt));
-            --site-shell-bg: #f6f8fa;
-            --site-shell-surface: #ffffff;
-            --site-shell-surface-alt: #f1f5f8;
-            --site-shell-border: #dbe3ea;
-            --site-shell-border-strong: #c2ceda;
-            --site-shell-text: #24313f;
-            --site-shell-heading: #101c2a;
-            --site-shell-muted: #5c6b7b;
+            --site-shell-accent: var(--site-accent, #1d5bd8);
+            --site-shell-accent-soft: var(--site-accent-soft, #eef2fb);
+            --site-shell-bg: var(--site-bg, #f6f8fa);
+            --site-shell-surface: var(--site-surface, #ffffff);
+            --site-shell-surface-alt: var(--site-surface-2, #f1f5f8);
+            --site-shell-border: var(--site-border, #dbe3ea);
+            --site-shell-border-strong: var(--site-border-strong, #c2ceda);
+            --site-shell-text: var(--site-text, #24313f);
+            --site-shell-heading: var(--site-text-heading, #101c2a);
+            --site-shell-muted: var(--site-text-muted, #5c6b7b);
             --site-shell-radius: 12px;
             --site-shell-shadow: 0 1px 2px rgba(16, 24, 40, 0.05),
               0 10px 28px rgba(16, 24, 40, 0.06);
-            --site-shell-max: 72rem;
+            --site-shell-max: 76rem;
           }
           *,
           *::before,
           *::after { box-sizing: border-box; }
+          html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
           body {
             margin: 0;
             background: var(--site-shell-bg);
@@ -263,7 +264,7 @@ module Metanorma
             z-index: 120;
             padding: 0.55rem 0.9rem;
             border-radius: 0 0 10px 10px;
-            background: var(--site-shell-accent);
+            background: var(--site-accent, #1d5bd8);
             color: #fff;
             font-size: 0.85rem;
             font-weight: 650;
@@ -277,23 +278,66 @@ module Metanorma
             z-index: 40;
             display: flex;
             align-items: center;
-            min-height: 4rem;
+            gap: 0.75rem;
+            min-height: 3.65rem;
             padding: 0 1.25rem;
-            background: rgba(255, 255, 255, 0.9);
-            border-bottom: 1px solid var(--site-shell-border);
+            background: var(--site-topbar-bg, rgba(255, 255, 255, 0.9));
+            color: var(--site-topbar-text, var(--site-shell-heading));
+            border-bottom: 1px solid var(--site-topbar-border, var(--site-shell-border));
             backdrop-filter: saturate(180%) blur(12px);
           }
           .site-name {
             display: inline-flex;
             align-items: center;
             gap: 0.6rem;
-            color: var(--site-shell-heading);
+            min-width: 0;
+            color: inherit;
             font-size: 1.05rem;
             font-weight: 700;
             letter-spacing: -0.01em;
             text-decoration: none;
+            border-radius: 8px;
           }
-          .site-name:hover { color: var(--site-shell-accent); }
+          .site-name:hover { color: inherit; opacity: 0.92; }
+          .site-name:focus-visible {
+            outline: 2px solid var(--site-topbar-focus, var(--site-accent));
+            outline-offset: 4px;
+          }
+          .site-name-text { display: flex; flex-direction: column; min-width: 0; }
+          .site-name-label {
+            font-size: 0.95rem;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .site-tagline {
+            font-size: 0.68rem;
+            font-weight: 500;
+            color: var(--site-topbar-muted, var(--site-shell-muted));
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .site-brand-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            flex: none;
+            border-radius: 8px;
+            background: color-mix(in srgb, currentColor 14%, transparent);
+          }
+          .site-brand-mark svg {
+            width: 19px;
+            height: 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+          }
           .site-header-actions {
             display: flex;
             align-items: center;
@@ -306,27 +350,31 @@ module Metanorma
             justify-content: center;
             min-height: 34px;
             padding: 0.3rem 0.65rem;
-            border: 1px solid var(--site-shell-border);
+            border: 1px solid var(--site-topbar-border, var(--site-shell-border));
             border-radius: 8px;
-            background: var(--site-shell-surface);
-            color: var(--site-shell-muted);
+            background: var(--site-topbar-control-bg, var(--site-shell-surface));
+            color: var(--site-topbar-muted, var(--site-shell-muted));
             font: inherit;
             font-size: 0.78rem;
             font-weight: 600;
             cursor: pointer;
           }
           .site-action:hover {
-            color: var(--site-shell-text);
+            color: var(--site-topbar-text, var(--site-shell-text));
             border-color: var(--site-shell-border-strong);
-            background: var(--site-shell-surface-alt);
+            background: var(--site-topbar-hover, var(--site-shell-surface-alt));
           }
           .site-action:focus-visible {
-            outline: 2px solid var(--site-shell-accent);
+            outline: 2px solid var(--site-topbar-focus, var(--site-accent));
             outline-offset: 2px;
+          }
+          @media (max-width: 900px) {
+            .site-tagline { display: none; }
           }
           @media (max-width: 640px) {
             .site-action { min-height: 44px; padding: 0.4rem 0.6rem; }
             .site-action-label { display: none; }
+            .site-name-label { max-width: 9rem; }
           }
           .site-search-overlay {
             position: fixed;
@@ -917,13 +965,64 @@ module Metanorma
           .prev-next a[rel="prev"]::before { content: "\\2190"; color: var(--site-shell-accent); }
           .prev-next a[rel="next"] { margin-left: auto; }
           .prev-next a[rel="next"]::after { content: "\\2192"; color: var(--site-shell-accent); }
+          .prev-next-dir {
+            display: block;
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--site-shell-muted);
+          }
+          .prev-next-name { display: block; overflow-wrap: anywhere; }
+          .prev-next a { flex-wrap: wrap; }
+          .prev-next a[rel="next"] .prev-next-name { text-align: right; }
           .site-footer {
             max-width: var(--site-shell-max);
             margin: 0 auto;
-            padding: 1.25rem;
+            padding: 1.25rem 1.5rem 2.5rem;
             border-top: 1px solid var(--site-shell-border);
             color: var(--site-shell-muted);
             font-size: 0.82rem;
+          }
+          .site-footer p { margin: 0.2rem 0; }
+          .footer-site { font-weight: 700; color: var(--site-shell-text); font-size: 0.85rem; }
+          .footer-site a { color: inherit; text-decoration: none; }
+          .footer-site a:hover { color: var(--site-shell-accent); text-decoration: underline; }
+          .footer-publisher { font-size: 0.75rem; }
+          .footer-description { max-width: 60ch; line-height: 1.55; }
+          .entry-chips {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.45rem;
+            margin: 0 0 0.6rem;
+          }
+          .entry-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.16rem 0.55rem;
+            border-radius: 999px;
+            border: 1px solid var(--site-shell-border);
+            background: var(--site-shell-surface-alt);
+            color: var(--site-shell-muted);
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            white-space: nowrap;
+          }
+          .entry-chip-doctype,
+          .entry-chip-status {
+            border-color: transparent;
+            background: var(--site-shell-accent-soft);
+            color: var(--site-shell-accent);
+          }
+          .entry-chip-numbering {
+            font-family: var(--site-font-mono, ui-monospace, monospace);
+            letter-spacing: 0.02em;
+            text-transform: none;
+            background: transparent;
           }
           .site-nav-panel {
             align-self: start;
@@ -1229,8 +1328,25 @@ module Metanorma
         end
 
         def stylesheet_content
-          @stylesheet_content ||= [STYLESHEET, theme_stylesheet,
+          @stylesheet_content ||= [runtime_stylesheet, STYLESHEET,
+                                   theme_stylesheet, profile_stylesheet,
                                    engine_stylesheet].compact.join("\n")
+        end
+
+        # The SPA runtime stylesheet (design tokens, light/dark/sepia/OLED
+        # modes and the shared document typography) is prepended so static
+        # pages render with the same visual system as the SPA.
+        def runtime_stylesheet
+          @runtime_stylesheet ||= begin
+            built = SiteRuntime.files.find do |file|
+              file.path.end_with?("app.css")
+            end
+            if built
+              built.content.dup.force_encoding(Encoding::UTF_8)
+            else
+              SpaRuntime.stylesheet
+            end
+          end
         end
 
         def theme_stylesheet
@@ -1240,6 +1356,12 @@ module Metanorma
             @model.theme_tokens,
             accessibility: @model.site_profile&.accessibility,
           )
+        end
+
+        def profile_stylesheet
+          css = RenderHelpers.profile_stylesheet(@model.site_profile,
+                                                 @model.theme_tokens)
+          css.strip.empty? ? nil : css
         end
 
         def engine_stylesheet
@@ -1316,6 +1438,7 @@ module Metanorma
         # -- page rendering ----------------------------------------------
 
         def render_route(route)
+          @current_route = route
           entries = @model.entries_for_route(route)
           primary = entries.first
           meta = @model.metadata || Metadata.new
@@ -1360,12 +1483,16 @@ module Metanorma
             "function(el){el.removeAttribute('open');});}}catch(e){}})();" \
             "</script>",
             "    <script>#{NAV_SCRIPT}</script>",
-            "    <script src=\"#{esc(meta.href_for(CONTENT_SCRIPT_PATH))}\" " \
-            "defer></script>",
+            content_script_tag(meta),
             "</body>",
             "</html>",
           )
           "#{lines.join("\n")}\n"
+        end
+
+        def content_script_tag(meta)
+          "    <script src=\"#{esc(meta.href_for(CONTENT_SCRIPT_PATH))}\" " \
+            "defer></script>"
         end
 
         def render_head(route, primary, meta, title)
@@ -1379,6 +1506,13 @@ module Metanorma
             "  <title>#{esc(document_title)}</title>",
             "  <script>#{RenderHelpers.theme_bootstrap(@model)}</script>",
           ]
+          primary_color = RenderHelpers.profile_palette(@model.site_profile,
+                                                        @model.theme_tokens)[:primary]
+          if primary_color.to_s != ""
+            lines << "  <meta name=\"theme-color\" " \
+                     "content=\"#{esc(primary_color)}\">"
+          end
+          lines << "  <meta name=\"color-scheme\" content=\"light dark\">"
           lines.concat(meta_lines(route, primary, meta))
           lines << "  <link rel=\"stylesheet\" " \
                    "href=\"#{esc(meta.href_for(SHARED_STYLESHEET))}\">"
@@ -1414,15 +1548,18 @@ module Metanorma
 
         def theme_link_lines(meta)
           tokens = @model.theme_tokens
-          return [] if tokens.nil?
+          return [] if tokens.nil? && @model.site_profile.nil?
 
           lines = []
-          font_url = tokens.font_url.to_s.strip
+          font_url = tokens&.font_url.to_s.strip
+          if font_url.empty?
+            font_url = @model.site_profile&.typography&.font_url.to_s.strip
+          end
           if font_url.match?(%r{\Ahttps?://}i)
             lines << "  <link rel=\"stylesheet\" " \
                      "href=\"#{esc(font_url)}\">"
           end
-          unless tokens.stylesheet.to_s.empty?
+          unless tokens.nil? || tokens.stylesheet.to_s.empty?
             href = meta.href_for(tokens.stylesheet)
             lines << "  <link rel=\"stylesheet\" href=\"#{esc(href)}\">"
           end
@@ -1554,13 +1691,31 @@ module Metanorma
           start = meta.start_route || "/"
           logo = header_logo(meta)
           name = header_name(meta)
+          tagline = header_tagline
+          search_label = profile_label(:search, "Search")
+          profile = @model.site_profile
+          profile_attr = ""
+          unless profile&.id.to_s.empty?
+            profile_attr = " data-site-profile=\"#{esc(profile.id)}\""
+          end
+          brand_body = if logo.empty?
+                         "<span class=\"site-brand-mark\" aria-hidden=\"true\">" \
+                           "<svg viewBox=\"0 0 24 24\"><path d=\"M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5A2.5 2.5 0 0 0 17.5 16H6.5A2.5 2.5 0 0 0 4 18.5v-13Z\"/>" \
+                           "<path d=\"M4 18.5A2.5 2.5 0 0 1 6.5 16H20\"/></svg></span>"
+                       else
+                         logo
+                       end
+          tagline_html = tagline.empty? ? "" : "<span class=\"site-tagline\">#{esc(tagline)}</span>"
           [
-            "  <header class=\"site-header\">",
+            "  <header class=\"site-header\" role=\"banner\"#{profile_attr}>",
             "    <a class=\"site-name\" href=\"#{esc(start)}\">" \
-            "#{logo}#{esc(name)}</a>",
+            "#{brand_body}<span class=\"site-name-text\">" \
+            "<span class=\"site-name-label\">#{esc(name)}</span>" \
+            "#{tagline_html}</span></a>",
             "    <div class=\"site-header-actions\">",
             "      <button type=\"button\" class=\"site-action\" " \
-            "data-search-open aria-label=\"Search this site\">Search</button>",
+            "data-search-open aria-label=\"#{esc(search_label)} this site\">" \
+            "#{esc(search_label)}</button>",
             "      <button type=\"button\" class=\"site-action\" " \
             "data-copy-link aria-label=\"Copy link to this page\">" \
             "<span class=\"entry-action-label\">Copy link</span></button>",
@@ -1618,24 +1773,65 @@ module Metanorma
 
         def header_name(meta)
           brand = @model.site_profile&.brand
-          label = meta.site_name.to_s
+          label = brand&.name.to_s.strip
+          label = meta.site_name.to_s if label.empty?
           label = brand&.home_label.to_s if label.empty?
           label = meta.title.to_s if label.empty?
           label
         end
 
+        def header_tagline
+          tagline = @model.site_profile&.tagline.to_s.strip
+          return tagline unless tagline.empty?
+
+          brand = @model.site_profile&.brand
+          title = @model.metadata&.title.to_s
+          name = header_name(@model.metadata || Metadata.new)
+          brand&.publisher.to_s.strip.empty? && title != name ? title : ""
+        end
+
         def header_logo(meta)
           tokens = @model.theme_tokens
-          return "" if tokens.nil? || tokens.logo.to_s.empty?
+          profile = @model.site_profile
+          reference = profile&.brand&.logo&.file.to_s.strip
+          alt = profile&.brand&.logo&.alt.to_s
+          path = nil
+          unless reference.empty?
+            path = profile_asset_href(meta, reference) ||
+              (reference.match?(%r{\Ahttps?://}i) ? reference : nil)
+          end
+          if path.nil? && tokens && !tokens.logo.to_s.empty?
+            path = meta.href_for(tokens.logo)
+            alt = tokens.logo_alt.to_s if alt.empty?
+          end
+          return "" if path.nil? || path.empty?
 
-          path = meta.href_for(tokens.logo)
           "<img class=\"site-logo\" src=\"#{esc(path)}\" " \
-            "alt=\"#{esc(tokens.logo_alt)}\">"
+            "alt=\"#{esc(alt.empty? ? header_name(meta) : alt)}\">"
         end
 
         def render_footer(meta)
-          text = meta.site_name || meta.title
-          "  <footer class=\"site-footer\"><p>#{esc(text)}</p></footer>"
+          profile = @model.site_profile
+          brand = profile&.brand
+          name = meta.site_name || header_name(meta) || meta.title
+          lines = ["  <footer class=\"site-footer\">"]
+          if brand&.url.to_s.strip != ""
+            lines << "    <p class=\"footer-site\"><a href=\"#{esc(brand.url)}\" rel=\"noopener\">#{esc(name)}</a></p>"
+          else
+            lines << "    <p class=\"footer-site\">#{esc(name)}</p>"
+          end
+          tagline = profile&.tagline.to_s.strip
+          lines << "    <p class=\"footer-tagline\">#{esc(tagline)}</p>" unless tagline.empty?
+          publisher = brand&.publisher.to_s.strip
+          unless publisher.empty?
+            lines << "    <p class=\"footer-publisher\">Published by #{esc(publisher)}</p>"
+          end
+          description = profile&.description.to_s.strip
+          unless description.empty?
+            lines << "    <p class=\"footer-description\">#{esc(description)}</p>"
+          end
+          lines << "  </footer>"
+          lines.join("\n")
         end
 
         def render_navigation(route)
@@ -1646,7 +1842,8 @@ module Metanorma
             label = tree.title.to_s.empty? ? "Primary" : tree.title
             summary = collection_label
             filter_label = "Filter #{summary.downcase}"
-            count = navigation_route_count(tree.entries)
+            entries = compact_navigation_entries(tree.entries)
+            count = navigation_route_count(entries)
             count_label = "#{count} #{count == 1 ? 'page' : 'pages'}"
             lines = [
               "<details class=\"site-nav-panel\" open>",
@@ -1665,7 +1862,7 @@ module Metanorma
               "    </div>",
               "    <nav class=\"site-nav\" data-nav-id=\"#{esc(tree.id)}\" " \
               "aria-label=\"#{esc(label)}\">",
-              navigation_list(tree.entries, route.path, depth: 0),
+              navigation_list(entries, route.path, depth: 0),
               "    </nav>",
               "    <p class=\"site-toc-empty\" data-toc-empty hidden>" \
               "No matching #{esc(summary.downcase)}</p>",
@@ -1674,6 +1871,43 @@ module Metanorma
             ]
             lines.join("\n")
           end.join("\n")
+        end
+
+        NAVIGATION_GROUP_KINDS = %w[edition version revision].freeze
+
+        # Edition/version tiers are metadata, not navigation nodes: a
+        # non-routable entry that repeats its parent title (or declares an
+        # edition kind) is dropped and its children hoisted one level up so
+        # the panel reads S-4 > Parts > Sections. Mirrors the SPA runtime's
+        # compactNavigationEntries().
+        def compact_navigation_entries(entries, parent_title = nil)
+          Array(entries).each_with_object([]) do |entry, result|
+            children = compact_navigation_entries(entry.children,
+                                                  entry.label || entry.title)
+            placeholder = entry.route.to_s.empty? && !children.empty? &&
+              (NAVIGATION_GROUP_KINDS.include?(entry.kind.to_s.downcase) ||
+               navigation_title_key(entry.label || entry.title) ==
+                 navigation_title_key(parent_title))
+            if placeholder
+              children.each do |child|
+                result << if entry.edition.to_s != "" && child.edition.to_s.empty?
+                            child.dup.tap { |copy| copy.edition = entry.edition }
+                          else
+                            child
+                          end
+              end
+              next
+            end
+            if children == Array(entry.children)
+              result << entry
+            else
+              result << entry.dup.tap { |copy| copy.children = children }
+            end
+          end
+        end
+
+        def navigation_title_key(value)
+          value.to_s.strip.downcase.gsub(/\s+/, " ")
         end
 
         def collection_label
@@ -2002,7 +2236,12 @@ module Metanorma
 
         def route_headings(entries)
           entries.flat_map do |entry|
-            Array(entry.content&.headings)
+            recorded = Array(entry.content&.headings)
+            next recorded unless recorded.empty?
+
+            # No headings were recorded at build time: derive the rail from
+            # the rendered clause markup so it is never empty for leaves.
+            RenderHelpers.headings_from_html(entry.content&.html)
           end
         end
 
@@ -2038,7 +2277,8 @@ module Metanorma
         def on_this_page_list(headings, indent)
           pad = " " * indent
           items = headings.map do |heading|
-            level = heading.level.to_i == 3 ? 3 : 2
+            level = heading.level.to_i
+            level = 2 unless (2..4).cover?(level)
             "#{pad}  <li class=\"otp-item otp-level-#{level}\">" \
               "<a class=\"otp-link\" href=\"##{esc(heading.id)}\">" \
               "#{esc(heading.text)}</a></li>"
@@ -2067,6 +2307,7 @@ module Metanorma
                         end
           content = render_entry_content(entry)
           links = render_links(entry)
+          chips = render_entry_chips(entry, @current_route)
           title = if content_has_heading?(entry)
                     ""
                   else
@@ -2078,12 +2319,71 @@ module Metanorma
             "data-entry-id=\"#{esc(entry.id)}\" " \
             "data-entry-kind=\"#{esc(entry.node_type)}\" " \
             "data-entry-route=\"#{esc(entry.route)}\">",
+            chips,
             title,
             description,
             content,
             links,
             "</article>",
           ].reject(&:empty?).join("\n")
+        end
+
+        def render_entry_chips(entry, route)
+          nav = route ? navigation_entry_for(route) : nil
+          chips = []
+          doctype = nav&.doctype.to_s
+          if !doctype.empty?
+            chips << ["doctype", document_type_label(doctype), doctype]
+          else
+            type = (entry.node_type || nav&.kind).to_s.tr("_-", " ").strip
+            chips << ["type", type.capitalize, type.downcase] unless type.empty?
+          end
+          numbering = entry.numbering.to_s
+          numbering = nav&.numbering.to_s if numbering.empty?
+          chips << ["numbering", numbering, nil] unless numbering.empty?
+          edition = entry.edition.to_s
+          edition = nav&.edition.to_s if edition.empty?
+          chips << ["edition", "Edition #{edition}", nil] unless edition.empty?
+          status = nav&.status.to_s
+          unless status.empty?
+            label = status.tr("_-", " ").split.map(&:capitalize).join(" ")
+            chips << ["status", label, status]
+          end
+          return "" if chips.empty?
+
+          items = chips.map do |kind, label, value|
+            data = value ? " data-status=\"#{esc(value)}\"" : ""
+            "<span class=\"entry-chip entry-chip-#{kind}\" " \
+              "data-chip-kind=\"#{kind}\"#{data}>#{esc(label)}</span>"
+          end
+          "<div class=\"entry-chips\">#{items.join}</div>"
+        end
+
+        def document_type_label(doctype)
+          info = DOCUMENT_TYPES[doctype.to_s.downcase]
+          return info[:label] if info
+
+          doctype.to_s.tr("_-", " ").split.map(&:capitalize).join(" ")
+        end
+
+        def navigation_entry_for(route)
+          target = route.path.to_s
+          return nil if target.empty?
+
+          finder = lambda do |entries|
+            Array(entries).each do |entry|
+              return entry if entry.route.to_s == target
+
+              found = finder.call(entry.children)
+              return found if found
+            end
+            nil
+          end
+          navigation_trees_for(route).each do |tree|
+            found = finder.call(tree.entries)
+            return found if found
+          end
+          nil
         end
 
         def content_has_heading?(entry)
@@ -2124,11 +2424,17 @@ module Metanorma
           parts = []
           if previous_route
             parts << "<a rel=\"prev\" href=\"#{esc(previous_route.path)}\">" \
-                     "#{esc(previous_route.title || previous_route.path)}</a>"
+                     "<span class=\"prev-next-dir\">" \
+                     "#{esc(profile_label(:previous, 'Previous'))}</span>" \
+                     "<span class=\"prev-next-name\">" \
+                     "#{esc(previous_route.title || previous_route.path)}</span></a>"
           end
           if next_route
             parts << "<a rel=\"next\" href=\"#{esc(next_route.path)}\">" \
-                     "#{esc(next_route.title || next_route.path)}</a>"
+                     "<span class=\"prev-next-dir\">" \
+                     "#{esc(profile_label(:next, 'Next'))}</span>" \
+                     "<span class=\"prev-next-name\">" \
+                     "#{esc(next_route.title || next_route.path)}</span></a>"
           end
           "<nav class=\"prev-next\" aria-label=\"Previous and next\">" \
             "#{parts.join}</nav>"
@@ -2163,6 +2469,8 @@ module Metanorma
           lines.push(
             "</head>",
             "<body>",
+            "  <a class=\"skip-link\" href=\"#main-content\">#{esc(profile_label(:skip_to_content, 'Skip to main content'))}</a>",
+            render_header(meta),
             "  <main id=\"main-content\" class=\"not-found\" tabindex=\"-1\">",
             "    <h1>#{esc(title)}</h1>",
           )
@@ -2174,6 +2482,9 @@ module Metanorma
             "    <p><a href=\"#{esc(start)}\">" \
             "#{esc(meta.site_name || meta.title || 'Home')}</a></p>",
             "  </main>",
+            render_footer(meta),
+            content_script_tag(meta),
+            "    <script>#{NAV_SCRIPT}</script>",
             "</body>",
             "</html>",
           )
