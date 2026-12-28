@@ -163,6 +163,56 @@ RSpec.describe Metanorma::Standoc do
         .to eq(%w[STANDOC_48 STANDOC_48])
     end
 
+    it "gates untitled images in term examples and bibliography references" do
+      config = Metanorma::Standoc::Validate::Suppression::Config
+      converter.log.suppression = config.from_yaml_string(<<~YAML)
+        rules:
+          STANDOC_48:
+            severity: escalate
+      YAML
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma>
+          <sections><terms><term><termexample>
+            <figure id="example"><image src="a"/></figure>
+            <figure id="named"><name>Title</name><image src="b"/></figure>
+          </termexample></term></terms></sections>
+          <bibliography><references>
+            <figure id="ref"><image src="c"/></figure>
+            <figure id="other"><video src="d"/></figure>
+          </references></bibliography>
+        </metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+
+      failures = converter.log.gate_failures
+      expect(failures.map(&:node_id)).to contain_exactly("example", "ref")
+      expect(failures).to all(have_attributes(rule_id: "STANDOC_48",
+                                              policy: "error"))
+    end
+
+    it "logs a flavor finding on a model without an id accessor" do
+      rule_set = Metanorma::Standoc::Validate::Schematron::RuleSet
+      config = rule_set.from_yaml(<<~YAML)
+        rules:
+          - id: main-clause
+            context: [Metanorma::Standoc::Document::Sections::Sections]
+            required: clause
+            code: STANDOC_48
+            message: Main section needs a clause
+            severity: warning
+      YAML
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(config.interpreted_rules)
+      doc = Moxml.new.parse("<metanorma><sections/></metanorma>")
+      model_validator.schematron_validate(doc.root)
+
+      message = a_string_including("Main section needs a clause")
+      expect(converter.log.diagnostics).to contain_exactly(
+        have_attributes(rule_id: "STANDOC_48", node_id: nil,
+                        message: message),
+      )
+    end
+
     it "interprets a flavor's YAML against a typed document" do
       rule_set = Metanorma::Standoc::Validate::Schematron::RuleSet
       config = rule_set.from_yaml(<<~YAML)

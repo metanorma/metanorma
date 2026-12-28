@@ -43,7 +43,7 @@ module Metanorma
         end
 
         # Each declaration becomes a Lutaml rule. The context is a typed
-        # document node, and the location is its semantic id.
+        # document node, and the location is its semantic id when available.
         class Rule < Lutaml::Model::Validation::Rule
           def initialize(declaration)
             super()
@@ -75,7 +75,8 @@ module Metanorma
             return [] unless applicable?(node)
             return [] if present?(node, @rule.required)
 
-            [issue(@rule.message, location: node.id)]
+            location = node.id if node.respond_to?(:id)
+            [issue(@rule.message, location: location)]
           end
 
           private

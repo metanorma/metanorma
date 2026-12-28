@@ -38,6 +38,9 @@ module Metanorma
         # An amendment quotes the reference entries it changes or adds.
         attribute :quote,
                   Metanorma::Document::Components::MultiParagraph::QuoteBlock, collection: true
+        attribute :figure,
+                  Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
+                  collection: true
         attribute :table,
                   Metanorma::Document::Components::Tables::TableBlock, collection: true
         attribute :ol,
@@ -91,6 +94,7 @@ module Metanorma
           map_element "admonition", to: :admonition
           map_element "bibitem", to: :references
           map_element "passthrough", to: :passthrough
+          map_element "figure", to: :figure
           map_element "table", to: :table
           map_element "ol", to: :ol
           map_element "ul", to: :ul
