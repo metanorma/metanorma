@@ -179,7 +179,7 @@ RSpec.describe Metanorma::Standoc do
 
       Definition
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.remove_namespaces!
     names = xml.xpath("//term/preferred/expression/name")
     expect(names.size).to eq 2
@@ -1172,7 +1172,7 @@ RSpec.describe Metanorma::Standoc do
               </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1228,7 +1228,7 @@ RSpec.describe Metanorma::Standoc do
               </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1378,7 +1378,7 @@ RSpec.describe Metanorma::Standoc do
           </sections>
        </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1590,7 +1590,7 @@ RSpec.describe Metanorma::Standoc do
         </clause>
       </sections>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:sections")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1662,7 +1662,7 @@ RSpec.describe Metanorma::Standoc do
          </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
   end

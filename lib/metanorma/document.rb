@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "lutaml/model"
+require "relaton"
 
 # See: https://metanorma.org
 module Metanorma
@@ -15,6 +16,7 @@ module Metanorma
   # programs communicating with one another with XML files, but also allow
   # for a seamless migration from/to those.
   module Document
+    autoload :Builder, "metanorma/document/builder"
     autoload :Collection, "metanorma/document/collection"
     autoload :Components, "metanorma/document/components"
     # Stage 2 of the committee reference (relaton/relaton#680, part 6):
@@ -31,6 +33,7 @@ module Metanorma
     autoload :JsonSchema, "metanorma/document/json_schema"
     autoload :ModelAccess, "metanorma/document/model_access"
     autoload :NativeModels, "metanorma/document/native_models"
+    autoload :OrderedChildren, "metanorma/document/ordered_children"
     autoload :PlainText, "metanorma/document/plain_text"
     autoload :Relaton, "metanorma/document/relaton"
     autoload :RenderingContract, "metanorma/document/rendering_contract"

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 require "metanorma/html/standard_renderer"
@@ -18,8 +17,8 @@ RSpec.describe "Source code in a references section" do
     )
     xml = File.read(fixture)
       .sub("<bibliography>") { |open| "#{open}#{references}" }
-    # Nokogiri reads only the generated HTML, never the document XML.
-    html = Nokogiri::HTML(Metanorma::Html::Generator.generate(
+    # Only the generated HTML is parsed, never the document XML.
+    html = moxml_html(Metanorma::Html::Generator.generate(
                             Metanorma::Iso::Document::Root.from_xml(xml),
                           ))
     html.css("script, style").remove

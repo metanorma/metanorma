@@ -16,7 +16,7 @@ RSpec.describe Metanorma::Standoc do # rubocop:disable RSpec/SpecFilePathFormat
       NOTE: lang:zh[示意图] lang:en[Schematic diagram]
     INPUT
   end
-  let(:doc) { Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS)) }
+  let(:doc) { moxml_tree(Asciidoctor.convert(input, *OPTIONS)) }
   let(:captions) do
     doc.xpath("//xmlns:figure/xmlns:name | //xmlns:table/xmlns:name")
   end
@@ -74,7 +74,7 @@ RSpec.describe Metanorma::Standoc do # rubocop:disable RSpec/SpecFilePathFormat
       IsoDoc::PresentationXMLConvert.new({})
         .convert("test", semantic, true)
     end
-    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+    let(:doc) { moxml_tree(presentation).remove_namespaces! }
 
     it "validates against the grammar" do
       expect(schema.validate_errors(Leptris::XML.parse(semantic, readonly: true)))

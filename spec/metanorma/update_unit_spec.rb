@@ -39,7 +39,7 @@ RSpec.describe Metanorma::Standoc do
   end
 
   def clause(xml, anchor)
-    Nokogiri::XML(xml).at("//xmlns:clause[@anchor='#{anchor}']")
+    moxml_tree(xml).at("//xmlns:clause[@anchor='#{anchor}']")
   end
 
   it "emits the amendment records of a declared update unit" do
@@ -107,7 +107,7 @@ RSpec.describe Metanorma::Standoc do
       Text
     INPUT
     xml = Asciidoctor.convert(input, *OPTIONS)
-    units = Nokogiri::XML(xml).xpath("//xmlns:update-unit")
+    units = moxml_tree(xml).xpath("//xmlns:update-unit")
     expect(units.map { |u| u["unit"] }).to eq %w(B-400)
   end
 
@@ -228,7 +228,7 @@ RSpec.describe Metanorma::Standoc do
       input, backend: "uu-flavor-probe", header_footer: true,
              agree_to_terms: true
     )
-    unit = Nokogiri::XML(xml).at("//xmlns:update-unit")
+    unit = moxml_tree(xml).at("//xmlns:update-unit")
     expect(unit).not_to be_nil
     expect(unit["unit"]).to eq "B-400"
   end

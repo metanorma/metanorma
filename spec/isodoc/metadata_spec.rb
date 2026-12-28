@@ -1,5 +1,4 @@
 require "spec_helper"
-require "nokogiri"
 
 RSpec.describe IsoDoc do
   it "processes IsoXML metadata #1" do
@@ -220,16 +219,16 @@ RSpec.describe IsoDoc do
         vote_endeddate: "2022",
         vote_starteddate: "2021",
         xml: "URL C" }
-    expect(metadata(c.info(Nokogiri::XML(input), nil)))
+    expect(metadata(c.info(moxml_tree(input), nil)))
       .to eq output
 
-    m = metadata(c.info(Nokogiri::XML(input
+    m = metadata(c.info(moxml_tree(input
       .sub("<stage-published>false</stage-published>", "")), nil))
     expect(m[:unpublished]).to be false
 
     # stage/@abbreviation (e.g. from a taste's :docstage-abbrev:) is
     # authoritative over initials-derivation
-    m = metadata(c.info(Nokogiri::XML(input
+    m = metadata(c.info(moxml_tree(input
       .sub("<stage>Committee Draft</stage>",
            "<stage abbreviation='RC'>Committee Draft</stage>")), nil))
     expect(m[:stageabbr]).to eq "RC"
@@ -355,7 +354,7 @@ RSpec.describe IsoDoc do
         updateddate: "2016-05",
         vote_endeddate: "XXX",
         vote_starteddate: "XXX" }
-    expect(metadata(c.info(Nokogiri::XML(input), nil)))
+    expect(metadata(c.info(moxml_tree(input), nil)))
       .to eq output
   end
 
@@ -437,11 +436,11 @@ RSpec.describe IsoDoc do
     INPUT
     input1 = input.sub("IMAGE1", img1uri).sub("IMAGE2", svg1uri)
     input2 = input.sub("IMAGE1", img1datauri).sub("IMAGE2", svg1datauri)
-    expect(metadata(c.info(Nokogiri::XML(input1), nil))[:copublisher_logos])
+    expect(metadata(c.info(moxml_tree(input1), nil))[:copublisher_logos])
       .to eq [img1uri, svg1uri]
-    expect(metadata(c.info(Nokogiri::XML(input2), nil))[:copublisher_logos])
+    expect(metadata(c.info(moxml_tree(input2), nil))[:copublisher_logos])
       .to eq [img1datauri, svg1datauri]
-    expect(metadata(c.info(Nokogiri::XML(input2),
+    expect(metadata(c.info(moxml_tree(input2),
                            nil))[:copublisher_logo_attrs])
       .to eq [
         { "doc" => { "height" => "1" } },
@@ -502,7 +501,7 @@ RSpec.describe IsoDoc do
         updateddate: "XXX",
         vote_endeddate: "XXX",
         vote_starteddate: "XXX" }
-    expect(metadata(c.info(Nokogiri::XML(input), nil)))
+    expect(metadata(c.info(moxml_tree(input), nil)))
       .to eq output
   end
 
@@ -628,7 +627,7 @@ RSpec.describe IsoDoc do
         updateddate: "2016-05",
         vote_endeddate: "XXX",
         vote_starteddate: "XXX" }
-    expect(metadata(c.info(Nokogiri::XML(input), nil)))
+    expect(metadata(c.info(moxml_tree(input), nil)))
       .to eq output
   end
 
@@ -650,7 +649,7 @@ RSpec.describe IsoDoc do
     output = <<~OUTPUT
       <xml> {"key"=>[{"key1"=>1}, {"key2"=>2}]} </xml>
     OUTPUT
-    c.info(Nokogiri::XML(input), nil)
+    c.info(moxml_tree(input), nil)
     expect(c.populate_template(template).gsub(" => ", "=>"))
       .to be_xml_equivalent_to output
   end

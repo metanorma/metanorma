@@ -15,14 +15,14 @@ RSpec.describe Metanorma::Standoc::Cleanup do
   describe "#nested_strip_element?" do
     it "counts a namespace-less descendant strip element, not the block itself" do
       cleanup = build_cleanup
-      leaf = Nokogiri::XML("<td><p>a</p></td>").root.at("p")
+      leaf = moxml_tree("<td><p>a</p></td>").root.at("p")
       expect(cleanup.nested_strip_element?(leaf)).to be(false)
       expect(cleanup.nested_strip_element?(leaf.parent)).to be(true)
     end
 
     it "ignores namespaced namesakes, as an unprefixed XPath name test does" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML(
+      doc = moxml_tree(
         '<td><stem><math xmlns="http://www.w3.org/1998/Math/MathML">' \
         "<annotation>x</annotation></math></stem>" \
         '<svg xmlns="http://www.w3.org/2000/svg"><title>t</title></svg>' \
@@ -38,7 +38,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
   describe "linebreak and smart-quote passes" do
     it "strips line breaks in the inner block and leaves the outer block's" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML(
+      doc = moxml_tree(
         "<metanorma><sections><clause><p>a\nb<p>c\nd</p>e\nf</p>" \
         "</clause></sections></metanorma>",
       )
@@ -50,7 +50,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
 
     it "smart-quotes outside ignored elements only" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML(
+      doc = moxml_tree(
         "<metanorma><sections><clause><p>\"a\" -- b</p><stem>\"x\"</stem>" \
         "<sourcecode>\"y\"</sourcecode></clause></sections></metanorma>",
       )

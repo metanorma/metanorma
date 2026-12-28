@@ -130,7 +130,7 @@ RSpec.describe IsoDoc do
          </p>
       </clause>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -192,7 +192,7 @@ RSpec.describe IsoDoc do
          </p>
       </clause>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -389,7 +389,7 @@ RSpec.describe IsoDoc do
          </p>
       </clause>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'C']").to_xml))
@@ -408,7 +408,7 @@ RSpec.describe IsoDoc do
       </clause></sections>
       </iso-standard>
     INPUT
-    p = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    p = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true))
       .tap(&:remove_namespaces!).at("//p[@id='P']")
     # captioned assets (table/figure/example) now expand under full style;
@@ -584,7 +584,7 @@ RSpec.describe IsoDoc do
           </p>
        </clause>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -705,7 +705,7 @@ RSpec.describe IsoDoc do
        </clause>
     OUTPUT
     # We pretend this is Chinese—so no capitalisation is applied
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml", script: "Hans" }
       .merge(presxml_options))
       .convert("test", input, true))

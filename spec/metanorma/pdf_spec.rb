@@ -3,7 +3,7 @@ require "fileutils"
 
 RSpec.describe Metanorma::Standoc do
   it "process mn2pdf attributes" do
-    node = Nokogiri::XML("<fake/>").at("fake")
+    node = moxml_tree("<fake/>").at("fake")
     node[Metanorma::Standoc::Base::FONTS_MANIFEST] =
       "passed/as/font/manifest/to/mn2pdf.jar"
 

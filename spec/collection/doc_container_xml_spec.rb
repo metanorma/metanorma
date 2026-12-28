@@ -4,7 +4,7 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Collection do
   def parse_wrapped(xml)
-    Nokogiri::XML("<root>#{xml}</root>")
+    moxml_tree("<root>#{xml}</root>")
   end
 
   def collection(flavor = "standoc")
@@ -18,7 +18,7 @@ RSpec.describe Metanorma::Collection do
       doc = Metanorma::Collection::Document.parse_file(
         "spec/fixtures/collection/dummy.xml", false, "ISO 12345"
       )
-      root = Nokogiri::XML(doc.to_xml).root
+      root = moxml_tree(doc.to_xml).root
       expect(root.name).to eq "metanorma"
       expect(root.namespace.href).to eq "http://metanorma.org"
       expect(root.at_xpath("//*[local-name()='bibdata']")).not_to be_nil
@@ -28,7 +28,7 @@ RSpec.describe Metanorma::Collection do
       doc = Metanorma::Collection::Document.raw_file(
         "spec/fixtures/collection/dummy.xml",
       )
-      root = Nokogiri::XML(doc.to_xml).root
+      root = moxml_tree(doc.to_xml).root
       expect(root.name).to eq "metanorma"
       expect(root.namespace.href)
         .to eq "https://www.metanorma.org/ns/standoc"

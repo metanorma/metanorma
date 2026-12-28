@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 require "metanorma/html/standard_renderer"
@@ -66,9 +65,9 @@ RSpec.describe "Sourcecode listing content" do
     head, body = File.read(fixture).split("<sections>", 2)
     xml = "#{head}<sections>" \
           "#{body.sub(%r{(<clause id="[^"]*"[^>]*>)}) { "#{$1}#{listings}" }}"
-    # Nokogiri reads only the generated HTML, never the document XML.
+    # Only the generated HTML is parsed, never the document XML.
     document = Metanorma::Iso::Document::Root.from_xml(xml)
-    @page = Nokogiri::HTML(Metanorma::Html::Generator.generate(document))
+    @page = moxml_html(Metanorma::Html::Generator.generate(document))
     @page.css("script, style").remove
   end
 

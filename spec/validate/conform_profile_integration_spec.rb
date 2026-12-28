@@ -26,7 +26,7 @@ RSpec.describe Metanorma::Standoc::Validate do
   end
 
   def corrupt_svg_doc
-    Nokogiri::XML(<<~XML)
+    moxml_tree(<<~XML)
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">
         <preface/><sections/>
         <metanorma-extension/>
@@ -38,7 +38,7 @@ RSpec.describe Metanorma::Standoc::Validate do
     it "svg: none skips validation entirely, even for corrupt SVG" do
       v = build_validator(profile_attr: "none")
       doc = corrupt_svg_doc
-      svg = Nokogiri::XML(<<~SVG).root
+      svg = moxml_tree(<<~SVG).root
         <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>
       SVG
       doc.root.add_child(svg)
@@ -97,12 +97,12 @@ RSpec.describe Metanorma::Standoc::Validate do
               forbidden_attributes: ["fill"]
         YML
         v = build_validator(flavor_dir: dir, profile_attr: "flavor-strict")
-        doc = Nokogiri::XML(<<~XML)
+        doc = moxml_tree(<<~XML)
           <metanorma xmlns="https://www.metanorma.org/ns/standoc">
             <preface/><sections/>
           </metanorma>
         XML
-        svg = Nokogiri::XML(<<~SVG).root
+        svg = moxml_tree(<<~SVG).root
           <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10">
             <g fill="blue"><rect width="8" height="8"/></g>
           </svg>
@@ -123,7 +123,7 @@ RSpec.describe Metanorma::Standoc::Validate do
     it "keeps the standoc baseline verdict when no flavor dir carries the name" do
       Dir.mktmpdir("empty_flavor") do |dir|
         v = build_validator(flavor_dir: dir, profile_attr: "flavor-strict")
-        doc = Nokogiri::XML(<<~XML)
+        doc = moxml_tree(<<~XML)
           <metanorma xmlns="https://www.metanorma.org/ns/standoc">
             <preface/><sections/>
           </metanorma>

@@ -47,7 +47,7 @@ RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
   end
 
   def labels(xrefs)
-    xrefs.parse(Nokogiri::XML(input))
+    xrefs.parse(moxml_tree(input))
     expected_labels.keys.to_h { |id| [id, xrefs.anchor(id, :xref, false)] }
   end
 

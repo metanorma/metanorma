@@ -13,8 +13,7 @@ module Metanorma
     class Root < Lutaml::Model::Serializable
       attribute :autonum, :string
       attribute :fmt_xref_label, :string
-      attribute :bibdata,
-                Metanorma::BasicDocument::BibData::BibliographicItem
+      attribute :bibdata, ::Relaton::Bib::Bibdata
 
       xml do
         element "metanorma"

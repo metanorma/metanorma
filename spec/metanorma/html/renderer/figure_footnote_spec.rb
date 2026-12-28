@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 
@@ -17,7 +16,7 @@ RSpec.describe "HTML renderer figure footnote" do
                      __dir__)
   end
   let(:page) do
-    Nokogiri::HTML(
+    moxml_html(
       Metanorma::Html::Generator.generate(
         Metanorma::Iso::Document::Root.from_xml(File.read(path)),
       ),

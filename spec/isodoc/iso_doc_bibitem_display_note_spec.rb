@@ -31,7 +31,7 @@ RSpec.describe IsoDoc do
   def presentation_xml(input)
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    doc = Nokogiri::XML(output)
+    doc = moxml_tree(output)
     doc.remove_namespaces!
     doc
   end

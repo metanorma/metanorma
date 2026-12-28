@@ -9,7 +9,7 @@ RSpec.describe "Metanorma::Collection::Renderer#update_anchors1" do # rubocop:di
   end
 
   def anchor_node(text)
-    Nokogiri::XML("<referenceFrom>#{text}</referenceFrom>").root
+    moxml_tree("<referenceFrom>#{text}</referenceFrom>").root
   end
 
   def resolve(text, ids, concat: {})

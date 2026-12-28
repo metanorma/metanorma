@@ -898,7 +898,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    pres_output = Nokogiri::XML(pres_output).at("//xmlns:semx[@element='amend']")
+    pres_output = moxml_tree(pres_output).at("//xmlns:semx[@element='amend']")
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml
   end

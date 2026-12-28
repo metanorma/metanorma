@@ -1,0 +1,598 @@
+# frozen_string_literal: true
+
+require "ceradoc"
+require "metanorma/document"
+require "metanorma/standoc/document"
+require "plurimath"
+
+module Metanorma
+  module Document
+    # Builds the Metanorma document model from a parsed source document
+    # (the Ceradoc CoreModel): sections, blocks, inlines, bibliography and
+    # the bibliographic record as Relaton models. There is no intermediate
+    # serialization; the model is the single source of truth.
+    class Builder
+      C = ::Metanorma::Document::Components
+      S = ::Metanorma::Standoc::Document::Sections
+      CORE = ::Ceradoc::CoreModel
+      INLINE = {
+        "bold" => ["strong", C::Inline::StrongRawElement],
+        "italic" => ["em", C::Inline::EmRawElement],
+        "monospace" => ["tt", C::Inline::TtElement],
+        "underline" => ["underline", C::TextElements::UnderlineElement],
+        "strikethrough" => ["strike", C::TextElements::StrikeElement],
+        "subscript" => ["sub", C::Inline::SubElement],
+        "superscript" => ["sup", C::Inline::SupElement],
+        "link" => ["link", C::Inline::LinkElement],
+      }.freeze
+
+      # A source construct the builder has no document-model counterpart for.
+      class UnsupportedNode < ArgumentError; end
+
+      autoload :Attributes, "#{__dir__}/builder/attributes"
+      autoload :Bibliography, "#{__dir__}/builder/bibliography"
+      autoload :Blocks, "#{__dir__}/builder/blocks"
+      autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
+      autoload :Source, "#{__dir__}/builder/source"
+      include Blocks
+
+      # The flavor's model root, or the shared Standoc root when the flavor
+      # table has no model for the type.
+      def self.root_class_for(type)
+        flavor = type && Metanorma::Core::Flavors.resolve(type.to_sym)
+        flavor&.model_root_class || ::Metanorma::Standoc::Document::Root
+      end
+
+      # +converter+ is the flavor's semantic converter and +node+ the
+      # attribute node it was initialized with; together they stand in for
+      # the Asciidoctor document the legacy front end read.
+      def self.build(document, root_class: ::Metanorma::Standoc::Document::Root,
+                     converter: nil, node: nil)
+        builder_class(root_class).new(root_class, converter: converter, node: node)
+          .build(document)
+      end
+
+      FLAVOR_ROOT_NAME = /\AMetanorma::\w+::Document::Root\z/
+
+      # A native root is the shared SDK root, any flavor root named
+      # Metanorma::<Flavor>::Document::Root (ISO, IEC, generic, ...), or any
+      # Lutaml root that declares bibdata and sections.
+      def self.native_root?(root_class)
+        return false unless root_class.is_a?(Class)
+
+        return true if root_class <= ::Metanorma::Document::Root
+        return true if root_class.ancestors.any? do |k|
+          FLAVOR_ROOT_NAME.match?(k.name.to_s)
+        end
+
+        root_class < Lutaml::Model::Serializable && %i[bibdata sections].all? { |a| root_class.attributes.key?(a) }
+      end
+
+      # The flavor's own builder (Metanorma::<Flavor>::Document::Builder),
+      # which specializes this builder for the flavor's root model; the
+      # shared builder serves the Standoc root.
+      def self.builder_class(root_class)
+        return self unless root_class.is_a?(Class)
+
+        root_class.ancestors.filter_map do |klass|
+          FLAVOR_ROOT_NAME.match?(klass.name.to_s) &&
+            flavor_builder(klass.name.delete_suffix("::Root"))
+        end.find { |builder| builder.is_a?(Class) } || self
+      end
+
+      def self.flavor_builder(document_namespace)
+        name = "#{document_namespace}::Builder"
+        return unless Object.const_defined?(name)
+
+        Object.const_get(name)
+      end
+
+      def self.parse(source, format: :asciidoc, base_dir: nil,
+                     resolve_includes: false, **)
+        build(Source.parse(source, format: format, base_dir: base_dir,
+                                      resolve_includes: resolve_includes), **)
+      end
+
+      def initialize(root_class, converter: nil, node: nil)
+        @root_class = root_class
+        @converter = converter
+        @node = node
+      end
+
+      def build(document)
+        @ids = {}
+        @sequence = Hash.new(0)
+        @generated = {}
+        @generated_section_ids = generated_section_ids(document)
+        unless document.is_a?(CORE::DocumentElement)
+          raise ArgumentError,
+                "Expected CoreModel::DocumentElement"
+        end
+
+        unless native_root_class?
+          raise ArgumentError,
+                "Expected a native SDK Root class"
+        end
+
+        unless document.content.to_s.empty?
+          unsupported(document, "document",
+                      "string document body; use typed children")
+        end
+        reserve_ids(document, "document")
+        root = @root_class.new
+        root.type = "semantic" if @root_class.attributes.key?(:type)
+        if @converter
+          root.flavor = @converter.backend.to_s if @root_class.attributes.key?(:flavor)
+          root.version = @converter.version
+          root.schema_version = @converter.schema_version
+        end
+        root.bibdata = bibliography_data(document)
+        sections = sections_class.new
+        root.sections = root_sections_collection? ? [sections] : sections
+        @root = root
+        body = Array(document.children).reject { |node| comment?(node) }
+        build_body(root, body)
+        root
+      end
+
+      def build_body(root, body)
+        populate_sections(root.sections, body, "document")
+      end
+
+      private
+
+      def comment?(node)
+        node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
+      end
+
+      # Ceradoc's parser gives every section a generated id (the title
+      # slug, nested under the parent's id; include resolution restarts
+      # the chain at the included file's top level). Only ids the source
+      # authored become anchors in the semantic XML, as in the legacy
+      # front end, where Asciidoctor section ids were switched off.
+      def generated_section_ids(document)
+        walk = lambda do |node, parent_id|
+          Array(node.children).grep(CORE::SectionElement).each_with_object([]) do |section, ids|
+            auto = ::Ceradoc::CoreModel::IdGenerator.generate_from_title(
+              section.title, parent_id: parent_id
+            )
+            ids << section.id if section.id && section.id == auto
+            ids.concat(walk.call(section, section.id))
+          end
+        end
+        walk.call(document, nil)
+      end
+
+      # The authored anchor of a section, or nil when its id is the
+      # parser's generated one.
+      def authored_anchor(node)
+        return unless node.id && !node.id.to_s.empty?
+        return if @generated_section_ids.include?(node.id)
+
+        node.id
+      end
+
+      def slug(text)
+        text.to_s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-|-\z/, "")
+      end
+
+      def reserve_ids(node, path)
+        return unless node.is_a?(CORE::Base)
+
+        unless Array(node.element_attributes).empty?
+          unsupported(node, path,
+                      "element attributes")
+        end
+        unless Array(node.metadata_entries).empty?
+          unsupported(node, path,
+                      "metadata entries")
+        end
+        if node.is_a?(CORE::HeaderElement) && node.document_title?
+          unless Array(node.children).empty?
+            unsupported(node, path,
+                        "document title has body children")
+          end
+          return
+        end
+        unless node.id.to_s.empty? || @generated_section_ids.include?(node.id)
+          if @ids.key?(node.id)
+            raise ArgumentError,
+                  "Duplicate authored ID #{node.id.inspect} at #{path}"
+          end
+
+          @ids[node.id] = path
+        end
+        if node.is_a?(CORE::BibliographyEntry) && node.anchor_name && node.anchor_name != node.id
+          if @ids.key?(node.anchor_name)
+            raise ArgumentError,
+                  "Duplicate authored ID #{node.anchor_name.inspect} at #{path}"
+          end
+
+          @ids[node.anchor_name] = path
+        end
+        node.class.attributes.each_key do |name|
+          next if name == :id
+
+          Array(node.public_send(name)).each_with_index do |value, i|
+            reserve_ids(value, "#{path}/#{name}/#{i}") if value.is_a?(CORE::Base)
+          end
+        end
+      end
+
+      def id(node, path)
+        return node.id unless node.id.to_s.empty?
+        return @generated[path] if @generated.key?(path)
+
+        candidate = "_#{Metanorma::Utils.random_uuid}"
+        @ids[candidate] = path
+        @generated[path] = candidate
+      end
+
+      def unsupported(node, path, detail = nil)
+        raise UnsupportedNode,
+              "#{node.class} at #{path}#{": #{detail}" if detail}"
+      end
+
+      # Attach a child model to its container, in document order.
+      def append(parent, element_name, value)
+        if element_name == "#text"
+          OrderedChildren.attach_text(parent, value.to_s)
+        else
+          OrderedChildren.attach(parent, element_name, value)
+        end
+      rescue ArgumentError => e
+        raise UnsupportedNode, e.message
+      end
+
+      def native_root_class?
+        self.class.native_root?(@root_class)
+      end
+
+      def root_sections_collection?
+        @root_class.attributes[:sections]&.collection? || false
+      end
+
+      def sections_class
+        S::Sections
+      end
+
+      def clause_class
+        S::ClauseSection
+      end
+
+      def metadata_keys
+        %w[docnumber docidentifier language title copyright-year
+           copyright-holder]
+      end
+
+      def document_metadata(document)
+        title = document.title
+        title ||= Array(document.children).find do |n|
+          n.is_a?(CORE::HeaderElement) && n.document_title?
+        end&.title
+        values = Array(document.attributes&.entries).to_h do |entry|
+          [entry.key, entry.value]
+        end
+        Array(document.children).grep(CORE::FrontmatterBlock).each do |frontmatter|
+          if frontmatter.schema
+            unsupported(frontmatter, "document/frontmatter",
+                        "schema-bound frontmatter")
+          end
+          native = CORE::FrontmatterBlock::Codec.to_hash(frontmatter)
+          values = values.merge(native.transform_keys(&:to_s))
+        end
+        unknown = values.keys - metadata_keys
+        unless unknown.empty?
+          unsupported(document, "document/attributes",
+                      "unsupported metadata: #{unknown.join(', ')}")
+        end
+        values.each do |key, value|
+          unless value.is_a?(String) || value.is_a?(Numeric)
+            unsupported(document, "document/attributes",
+                        "non-scalar #{key}")
+          end
+        end
+        [values["title"]&.to_s || title, values]
+      end
+
+      def copyright_data(document, values)
+        return nil unless values["copyright-year"] || values["copyright-holder"]
+
+        unless values["copyright-year"] && values["copyright-holder"]
+          unsupported(document, "document/attributes",
+                      "copyright requires copyright-year and copyright-holder")
+        end
+        organization = ::Relaton::Bib::Organization.new(
+          name: [::Relaton::Bib::TypedLocalizedString.new(content: values["copyright-holder"].to_s)],
+        )
+        [::Relaton::Bib::Copyright.new(
+          from: values["copyright-year"].to_s,
+          owner: [::Relaton::Bib::ContributionInfo.new(organization: organization)],
+        )]
+      end
+
+      def bibliography_data(document)
+        title, values = document_metadata(document)
+        ::Relaton::Bib::ItemData.new(
+          type: "standard",
+          title: (title ? [::Relaton::Bib::Title.new(type: "main", content: title)] : []),
+          docnumber: values["docnumber"],
+          docidentifier: values["docidentifier"] ? [bibliography_identifier(values["docidentifier"])] : [],
+          language: values["language"] ? [values["language"]] : [],
+          copyright: copyright_data(document, values) || [],
+        )
+      end
+
+      def bibliography_identifier(code, type: "ISO")
+        ::Relaton::Bib::Docidentifier.new(type: type, content: code.to_s, primary: true)
+      end
+
+      def populate_sections(container, nodes, path)
+        stack = []
+        loose = nil
+        nodes.each_with_index do |node, index|
+          next if comment?(node)
+
+          at = "#{path}/#{index}"
+          if node.is_a?(CORE::FrontmatterBlock)
+            next
+          elsif node.is_a?(CORE::Bibliography)
+            bibliography(node, at)
+          elsif node.is_a?(CORE::HeaderElement) && node.document_title?
+            next
+          elsif node.is_a?(CORE::SectionElement) || node.is_a?(CORE::HeaderElement)
+            level = node.level || 1
+            stack.pop while stack.any? && stack.last[0] >= level
+            parent = stack.last&.last || (container if container.is_a?(clause_class))
+            section = section_model(node, at, parent)
+            append(stack.empty? ? container : stack.last[1], "clause", section)
+            populate_sections(section, Array(node.children).reject { |child| comment?(child) },
+                              "#{at}/children")
+            stack << [level, section]
+          elsif node.is_a?(CORE::PreambleElement)
+            children = Array(node.children)
+            if children.empty? && !node.content.to_s.empty?
+              children = [CORE::ParagraphBlock.new(id: node.id,
+                                                   content: node.content)]
+            end
+            populate_sections(container, children, "#{at}/children")
+          else
+            target = stack.last&.last
+            target ||= container if container.is_a?(clause_class)
+            unless target
+              loose ||= append(container, "clause",
+                               clause_class.new(id: id(CORE::SectionElement.new, "#{path}/preamble")))
+              target = loose
+            end
+            block(target, node, at)
+          end
+        end
+      end
+
+      def section_model(node, at, parent)
+        section = clause_class.new(id: "_#{Metanorma::Utils.random_uuid}")
+        section.anchor = node.id if node.id && !node.id.to_s.empty?
+        if node.respond_to?(:attributes) && node.attributes
+          values = Array(node.attributes.entries).to_h { |entry| [entry.key.to_s, entry.value.to_s] }
+          section.type = values["type"] if values["type"]
+          section.obligation = values["obligation"] if values["obligation"]
+        end
+        section.title = C::Inline::TitleWithAnnotationElement.new
+        append(section.title, "#text", node.title || node.content || "")
+        section
+      end
+
+      def inline_content(target, node, path, children: nil)
+        if node.is_a?(CORE::TextContent)
+          append(target, "#text", node.text.to_s) unless node.text.nil?
+          return
+        end
+
+        if children.nil? && node.is_a?(CORE::InlineElement) &&
+           !Array(node.nested_elements).empty?
+          unless Array(node.children).empty?
+            unsupported(node, path,
+                        "ambiguous children and nested_elements")
+          end
+          children = Array(node.nested_elements)
+        end
+        children ||= Array(node.children)
+        if children.empty?
+          text = node.content
+          text ||= Array(node.lines).join("\n") if node.is_a?(CORE::Block) && !Array(node.lines).empty?
+          append(target, "#text", text.to_s) unless text.nil?
+        else
+          children.each_with_index do |child, i|
+            inline(target, child, "#{path}/#{i}")
+          end
+        end
+      end
+
+      def inline(parent, node, path)
+        case node
+        when CORE::Image
+          if node.link || node.caption
+            unsupported(node, path,
+                        "linked or captioned inline image")
+          end
+          append(parent, "image",
+                 C::IdElements::Image.new(source: node.src, alt: node.alt, width: node.width, height: node.height))
+        when CORE::TextContent
+          append(parent, "#text", node.text.to_s)
+        when CORE::TermElement
+          refterm, renderterm = node.content.to_s.split(",", 2)
+          renderterm = refterm if renderterm.to_s.strip.empty?
+          concept = C::Inline::ConceptElement.new(
+            refterm: [refterm.to_s.strip],
+            renderterm: [renderterm.to_s.strip],
+          )
+          append(parent, "concept", concept)
+        when CORE::InlineElement
+          format = node.resolve_format_type
+          if format == "text"
+            inline_content(parent, node, path)
+          elsif format == "attribute_reference"
+            append(parent, "#text", attribute_reference(node))
+          elsif format == "footnote"
+            fn = C::Inline::FnElement.new(id: id(node, path),
+                                          reference: id(
+                                            node, path
+                                          ))
+            append(fn, "p", paragraph(node, "#{path}/p", authored: false))
+            append(parent, "fn", fn)
+          elsif %w[hard_line_break line_break].include?(format)
+            append(parent, "br", C::Inline::BrElement.new)
+          elsif format == "xref"
+            append(parent, "xref", inline_xref(node))
+          elsif format == "stem"
+            append(parent, "stem", stem_element(node, "false", path))
+          elsif (mapping = INLINE[format])
+            tag, klass = mapping
+            element = klass.new
+            writable = element.class.attributes.key?(:id)
+            element.id = node.id if node.id && writable
+            if node.id && !writable
+              unsupported(node, path,
+                          "inline ID cannot be represented")
+            end
+            element.target = node.target if format == "link"
+            inline_content(element, node, path)
+            append(parent, tag, element)
+          else
+            unsupported(node, path, "inline format #{format.inspect}")
+          end
+        else
+          unsupported(node, path, "expected inline content")
+        end
+      end
+
+      # A cross-reference as the Asciidoctor front end emits it: the display
+      # text only when the source wrote one (a bare reference is rendered
+      # from its target), and the target registered so the reference queue
+      # can tell cross-reference targets from bibliographic citations.
+      def inline_xref(node)
+        element = C::Inline::XrefElement.new
+        element.target = node.target.to_s
+        element.type = "inline"
+        @converter&.track_xref_target(element.target)
+        inline_content(element, node, "document/xref") unless element.target.empty? ||
+          node.content.to_s == element.target
+        element
+      end
+
+      # The math notations a source stem declares — the CoreModel labels the
+      # input formats write (the AsciiDoc stem macros and block styles,
+      # Markdown and LaTeX math) — as the stem type the document model
+      # records and the notation Plurimath parses the expression in.
+      MATH_NOTATIONS = {
+        "stem" => %w[AsciiMath asciimath],
+        "asciimath" => %w[AsciiMath asciimath],
+        "latex" => %w[LaTeX latex],
+        "latexmath" => %w[LaTeX latex],
+      }.freeze
+
+      # The stem in its declared notation: Plurimath, the Metanorma math
+      # ecosystem, reads the expression, so a stem its notation does not
+      # parse is rejected here; the presentation stage renders the stem to
+      # MathML from the notation the model records.
+      def stem_element(node, block, path)
+        label = node.is_a?(CORE::StemElement) ? node.stem_type.to_s.downcase : node.language.to_s.downcase
+        stem_type, notation = MATH_NOTATIONS[label]
+        unsupported(node, path, "math notation #{label.inspect}") unless notation
+
+        text = node.content.to_s
+        if text.empty? && node.is_a?(CORE::StemBlock) && !Array(node.lines).empty?
+          text = Array(node.lines).join("\n")
+        end
+        begin
+          ::Plurimath::Math.parse(text, notation)
+        rescue ::Plurimath::Math::ParseError
+          unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+        end
+        C::Inline::StemInlineElement.new(block: block, stem_type: stem_type,
+                                         text: [text])
+      end
+
+      def paragraph(node, path, authored: true, children: nil)
+        p = C::Paragraphs::ParagraphBlock.new(id: if authored
+                                                    id(node,
+                                                       path)
+                                                  else
+                                                    id(
+                                                      CORE::ParagraphBlock.new, path
+                                                    )
+                                                  end)
+        inline_content(p, node, path, children: children)
+        p
+      end
+
+      # A source attribute reference (the AsciiDoc {name} syntax)
+      # substitutes the document attribute it names. An undefined attribute
+      # is left as written (Asciidoctor's default attribute-missing: skip).
+      # The value enters the text before the typographic substitutions, as
+      # in AsciiDoc.
+      def attribute_reference(node)
+        name = node.target.to_s
+        return node.content.to_s unless @node&.attr?(name)
+
+        Source::AsciiDoc.replacements(@node.attr(name).to_s)
+      end
+
+      # A bibliography entry's anchor is a target cross-references cite; the
+      # cleanup resolves those into bibliographic references.
+      def track_refid(anchor)
+        @converter&.track_refid(anchor.to_s)
+      end
+
+      def bibliography(node, path)
+        section = S::StandardReferencesSection.new(id: id(node, path),
+                                                   normative: false)
+        section.title = C::Inline::TitleWithAnnotationElement.new(text: [node.title]) if node.title
+        section.references = Array(node.entries).each_with_index.map do |entry, i|
+          track_refid(entry.anchor_name)
+          unsupported(entry, path, "bibliographic URL") if entry.url
+          ::Relaton::Bib::ItemData.new(
+            id: entry.anchor_name || id(entry, "#{path}/#{i}"),
+            type: "standard",
+            docidentifier: (entry.document_id ? [bibliography_identifier(entry.document_id)] : []),
+            formattedref: (entry.ref_text ? ::Relaton::Bib::Formattedref.new(content: entry.ref_text.to_s) : nil),
+          )
+        end
+        @root.bibliography ||= S::BibliographySection.new
+        append(@root.bibliography, "references", section)
+      end
+
+      def table(node, path)
+        result = C::Tables::TableBlock.new(id: id(node, path),
+                                           width: node.width)
+        result.name = C::Inline::NameWithIdElement.new(text: node.title) if node.title
+        unsupported(node, path, "table grid") if node.grid
+        unless Array(node.cols).empty?
+          result.colgroup = C::Tables::ColGroupElement.new(col: node.cols.map do |width|
+            C::Tables::ColElement.new(width: width)
+          end)
+        end
+        body = C::Tables::TableBodySection.new
+        Array(node.rows).each_with_index do |row, i|
+          tr = C::Tables::TextTableRow.new(id: row.id)
+          Array(row.cells).each_with_index do |cell, j|
+            if cell.style && !%w[
+              default d
+            ].include?(cell.style)
+              unsupported(cell, "#{path}/#{i}/#{j}",
+                          "table cell style")
+            end
+            klass = cell.header || row.header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
+            td = klass.new(id: cell.id, colspan: cell.colspan,
+                           rowspan: cell.rowspan, align: cell.alignment, valign: cell.vertical_alignment)
+            inline_content(td, cell, "#{path}/#{i}/#{j}")
+            append(tr, klass == C::Tables::HeaderTableCell ? "th" : "td", td)
+          end
+          append(body, "tr", tr)
+        end
+        result.tbody = body
+        result
+      end
+    end
+  end
+end

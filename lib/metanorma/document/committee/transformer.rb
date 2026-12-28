@@ -52,18 +52,26 @@ module Metanorma
           %w[published updated created].each do |type|
             dates.each do |date|
               on = date_value(date)
-              return on if val(date, :type) == type && on
+              return on if val(date, :type).to_s == type && on
             end
           end
           dates.filter_map { |date| date_value(date) }.first
         end
 
+        # Relaton states a date as its +at+ instant (a +from+/+to+ range
+        # or free text otherwise); the earlier bibdata model spelled the
+        # instant +on+ with a content child.
         def date_value(date)
-          on = val(date, :on)
-          content = val(on, :content)
-          text = val(on, :text)
-          value = content || text
-          value.to_s.empty? ? nil : value
+          %i[at from to text].each do |reader|
+            value = val(date, reader)
+            next if value.nil?
+
+            content = val(value, :content)
+            text = value.is_a?(String) ? value : Array(content).join
+            text = value.to_s if text.empty?
+            return text unless text.empty?
+          end
+          nil
         end
       end
     end

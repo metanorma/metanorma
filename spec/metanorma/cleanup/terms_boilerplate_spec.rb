@@ -47,7 +47,7 @@ RSpec.describe Metanorma::Standoc::Boilerplate do # rubocop:disable RSpec/SpecFi
   end
 
   def parse(xml)
-    Nokogiri::XML(xml).remove_namespaces!
+    moxml_tree(xml).remove_namespaces!
   end
 
   def presentation(xml)

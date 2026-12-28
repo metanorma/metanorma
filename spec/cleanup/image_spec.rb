@@ -68,8 +68,7 @@ RSpec.describe Metanorma::Standoc::Image do
   end
 
   {
-    "Nokogiri" => ->(xml) { Nokogiri::XML(xml) },
-    "Moxml" => ->(xml) { Moxml.new(:leptris).parse(xml) },
+    "Moxml" => ->(xml) { moxml_tree(xml) },
   }.each do |family, parser|
     context "with a #{family} document" do
       let(:doc) { parser.call(host) }
@@ -138,7 +137,7 @@ RSpec.describe Metanorma::Standoc::Image do
     end
   end
 
-  context "with a repeated SVG root id in a Nokogiri document" do
+  context "with a repeated SVG root id in a Moxml document" do
     let(:xml) do
       <<~XML
         <root>
@@ -150,7 +149,7 @@ RSpec.describe Metanorma::Standoc::Image do
     end
 
     it "keeps the first root id and suffixes later ones by position" do
-      doc = Nokogiri::XML(xml)
+      doc = moxml_tree(xml)
       harness.svg_cleanup(doc)
       ids = doc.xpath("//m:svg/@id", "m" => "http://www.w3.org/2000/svg")
         .map(&:text)
@@ -172,7 +171,7 @@ RSpec.describe Metanorma::Standoc::Image do
     after { File.delete(svg_path) }
 
     it "embeds the root element without the file's XML declaration" do
-      doc = Nokogiri::XML(format('<root><image src="%s" id="i"/></root>',
+      doc = moxml_tree(format('<root><image src="%s" id="i"/></root>',
                                   File.basename(svg_path)))
       img = doc.at_xpath("//image")
       embedded = harness.read_in_if_svg?(img, Dir.tmpdir + "/")

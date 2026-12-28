@@ -1,4 +1,4 @@
-require "nokogiri"
+require_relative "../../support/moxml_trees"
 require "metanorma-cli"
 require "metanorma"
 require "isodoc"
@@ -16,7 +16,7 @@ require "fileutils"
 
 def init
   # @xml is the collection manifest
-  @xml = Nokogiri::XML(File.read(ARGV[0], encoding: "utf-8"))
+  @xml = moxml_tree(File.read(ARGV[0], encoding: "utf-8"))
   @lang = @xml&.at(ns("//bibdata/language"))&.text || "en"
   @script = @xml&.at(ns("//bibdata/script"))&.text || "Latn"
   @doctype = doctype
@@ -81,7 +81,7 @@ def read_files
                            { type: "id", ref: d["id"] }
                          end)
     file, _filename = targetfile(files[identifier], read: true)
-    xml = Nokogiri::XML(file)
+    xml = moxml_tree(file)
     files[identifier][:anchors] = read_anchors(xml)
     files[identifier][:bibdata] = xml.at(ns("//bibdata"))
   end
@@ -187,7 +187,7 @@ end
 # Any erefs to that bibitem id are replaced with relative URL
 # Preferably with anchor, and is a job to realise dynamic lookup of localities
 def update_xrefs(file, identifier)
-  docxml = Nokogiri::XML(file)
+  docxml = moxml_tree(file)
   docxml.xpath(ns("//bibitem[not(ancestor::bibitem)]")).each do |b|
     next unless docid = b&.at(ns("./docidentifier[@type = 'repository']"))&.text
     next unless %r{^current-metanorma-collection/}.match?(docid)

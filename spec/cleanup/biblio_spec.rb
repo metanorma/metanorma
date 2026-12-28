@@ -67,7 +67,7 @@ RSpec.describe Metanorma::Standoc do
       </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -797,7 +797,7 @@ RSpec.describe Metanorma::Standoc do
         </validity>
       </bibitem></references></bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1037,7 +1037,7 @@ RSpec.describe Metanorma::Standoc do
          </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1148,7 +1148,7 @@ RSpec.describe Metanorma::Standoc do
         </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1275,7 +1275,7 @@ RSpec.describe Metanorma::Standoc do
          </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1380,7 +1380,7 @@ RSpec.describe Metanorma::Standoc do
          </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output

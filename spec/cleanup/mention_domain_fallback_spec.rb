@@ -2,7 +2,7 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Standoc do
   subject(:xml) do
-    x = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS)).tap(&:remove_namespaces!)
+    x = moxml_tree(Asciidoctor.convert(input, *OPTIONS)).tap(&:remove_namespaces!)
     File.write("/tmp/mention_spec_dump.xml", x.to_xml) if ENV["MENTION_DUMP"]
     x
   end

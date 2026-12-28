@@ -57,7 +57,7 @@ module Metanorma
             def full_reference(subdivisions)
               subdivisions.each do |subdivision|
                 vals(subdivision, :identifier).each do |identifier|
-                  return identifier.value if val(identifier, :type) == "full"
+                  return PlainText.call(identifier) if val(identifier, :type) == "full"
                 end
               end
               nil
@@ -65,9 +65,10 @@ module Metanorma
 
             def chain_of(subdivisions)
               subdivisions.filter_map do |subdivision|
-                vals(subdivision, :identifier).find do |identifier|
-                  val(identifier, :type).nil?
-                end&.value
+                identifier = vals(subdivision, :identifier).find do |candidate|
+                  val(candidate, :type).nil?
+                end
+                identifier && PlainText.call(identifier)
               end.join("/")
             end
 
@@ -120,7 +121,7 @@ module Metanorma
               segment = notation.split("/").last
               subdivisions.find do |subdivision|
                 vals(subdivision, :identifier).any? do |identifier|
-                  identifier.value.to_s.strip == segment
+                  PlainText.call(identifier).strip == segment
                 end
               end || subdivisions.first
             end

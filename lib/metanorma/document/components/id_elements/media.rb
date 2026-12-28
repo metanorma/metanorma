@@ -27,12 +27,8 @@ module Metanorma
 
           xml do
             element "media"
-            map_attribute "filename", to: :filename
             map_attribute "src", to: :source
             map_attribute "mimetype", to: :type
-            map_attribute "alt", to: :alt, render_empty: true
-            map_attribute "title", to: :title
-            map_attribute "longdesc", to: :longdesc
           end
         end
       end

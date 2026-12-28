@@ -34,7 +34,7 @@ RSpec.describe Metanorma::Standoc::Ref do
         "<organization>#{abbr}#{name}</organization></contributor>"
     end.join
     d = docid ? "<docidentifier type='#{docid}'>x</docidentifier>" : ""
-    Nokogiri::XML("<bibitem>#{pubs}#{d}</bibitem>").root
+    moxml_tree("<bibitem>#{pubs}#{d}</bibitem>").root
   end
 
   def rank(bib, table = DEFAULT)

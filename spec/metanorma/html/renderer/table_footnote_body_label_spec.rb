@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 
@@ -21,7 +20,7 @@ RSpec.describe "HTML renderer table footnote body label" do
   let(:fn_id) { "_7f565b99-e0c9-500f-f734-d7552daaca57" }
 
   def presentation(in_tfoot:)
-    doc = Nokogiri::XML(File.read(path))
+    doc = moxml_tree(File.read(path))
     table = doc.at_xpath("//*[local-name()='table'][@id='table1']")
     container = table.at_xpath("./*[local-name()='fmt-footnote-container']")
     body = container.at_xpath("./*[local-name()='fmt-fn-body'][@target='#{fn_id}']")
@@ -35,7 +34,7 @@ RSpec.describe "HTML renderer table footnote body label" do
   end
 
   def footnote_row(xml)
-    page = Nokogiri::HTML(
+    page = moxml_html(
       Metanorma::Html::Generator.generate(
         Metanorma::Iso::Document::Root.from_xml(xml),
       ),
@@ -57,7 +56,7 @@ RSpec.describe "HTML renderer table footnote body label" do
     "a tfoot cell" => "./*[local-name()='tfoot']//*[local-name()='td']" }
     .each do |place, xpath|
     it "keeps a footnote cited in #{place} under the table" do
-      doc = Nokogiri::XML(File.read(path))
+      doc = moxml_tree(File.read(path))
       table = doc.at_xpath("//*[local-name()='table'][@id='table1']")
       fn = table.at_xpath(".//*[local-name()='fn']")
       moved = fn.dup
@@ -65,10 +64,10 @@ RSpec.describe "HTML renderer table footnote body label" do
       moved["target"] = "_moved_target"
       moved["reference"] = "z"
       moved.xpath(".//*[local-name()='fmt-fn-label']").each(&:remove)
-      moved.at_xpath(".//*[local-name()='p']").content = "Moved footnote body"
+      moved.at_xpath(".//*[local-name()='p']").text = "Moved footnote body"
       table.at_xpath(xpath).add_child(moved)
 
-      page = Nokogiri::HTML(
+      page = moxml_html(
         Metanorma::Html::Generator.generate(
           Metanorma::Iso::Document::Root.from_xml(doc.to_xml),
         ),

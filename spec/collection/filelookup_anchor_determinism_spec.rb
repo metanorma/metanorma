@@ -9,7 +9,7 @@ FileLookupParent = Struct.new(
 
 RSpec.describe Metanorma::Collection::FileLookup do # rubocop:disable RSpec/SpecFilePathFormat
   let(:xml) do
-    Nokogiri::XML(<<~XML)
+    moxml_tree(<<~XML)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
       <sections>
       <clause id="c1" displayorder="1"><title>Clause 1</title>

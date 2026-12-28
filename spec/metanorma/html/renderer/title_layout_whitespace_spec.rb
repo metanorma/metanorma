@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 
 # A pretty-printed presentation XML pads the generated fmt-* segments
@@ -21,7 +20,7 @@ RSpec.describe "presentation layout whitespace in titles" do
   end
 
   def page(xml)
-    Nokogiri::HTML(Metanorma::Html::Generator.generate(parse(xml)))
+    moxml_html(Metanorma::Html::Generator.generate(parse(xml)))
   end
 
   def heading_texts(doc)

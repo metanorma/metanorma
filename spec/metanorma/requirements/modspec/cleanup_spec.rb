@@ -597,7 +597,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
         <requirement id="_" model="ogc" type="class"/>
       </sections>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:sections")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -618,7 +618,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
       type:: class
       ====
     INPUT
-        xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+        xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:sections")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output

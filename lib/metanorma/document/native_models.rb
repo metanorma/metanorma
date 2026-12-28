@@ -32,15 +32,10 @@ module Metanorma
           end
         end
 
-        # The bibliographic record as a native Relaton::Bib item. The
-        # model's bibdata is serialized to Relaton XML (its native
-        # schema) and parsed back by the relaton monogem — both
-        # directions are framework serialization.
+        # The bibliographic record is the Relaton item the document model
+        # carries: the bibdata attribute holds the Relaton model itself.
         def relaton_bibdata(root)
-          bib = val(root, :bibdata)
-          return nil unless bib
-
-          ::Relaton::Bib::Item.from_xml(bib.to_xml)
+          val(root, :bibdata)
         end
 
         # Document identifiers parsed by the pubid monogem. Each entry
@@ -89,15 +84,11 @@ module Metanorma
         def bibliography_entry(item)
           key = val(item, :anchor) || val(item, :id)
           citeas = docid_text(vals(item, :docidentifier).first) ||
-            PlainText.call(val(item, :formatted_ref))
+            PlainText.call(val(item, :formattedref) || val(item, :formatted_ref))
           BibliographyEntry.new(
             key: key, citeas: citeas,
             pubid: parse_pubid(citeas),
-            item: begin
-              ::Relaton::Bib::Item.from_xml(item.to_xml)
-            rescue StandardError
-              nil
-            end
+            item: item,
           )
         end
 

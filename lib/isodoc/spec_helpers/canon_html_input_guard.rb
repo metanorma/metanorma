@@ -166,14 +166,14 @@ module IsoDoc
           #{matcher_label}: the #{side} side begins with an XML
           processing instruction (<?xml ?>).
 
-          Nokogiri::HTML5.fragment parses this as a bogus comment node,
+          An HTML5 fragment parser reads this as a bogus comment node,
           which shifts fragment child indices and causes Canon's diff
           report to blame elements remote from the actual offending
           node.
 
-          Strip the PI before comparing — e.g. use
-          Nokogiri::HTML(...).to_xhtml in place of
-          Nokogiri::XML(...).to_xml, or sub it away explicitly.
+          Strip the PI before comparing — e.g. drop the <?xml ?>
+          declaration from the serialized side, or sub it away
+          explicitly.
 
           This guard is enforced by
           isodoc/spec_helpers/canon_html_input_guard because Canon

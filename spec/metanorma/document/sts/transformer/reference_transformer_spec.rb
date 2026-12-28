@@ -117,7 +117,7 @@ RSpec.describe Metanorma::Document::Sts::Transformer::ReferenceTransformer do
         profile: profile.name,
       )
     end
-    let(:xml) { Nokogiri::XML(sts) }
+    let(:xml) { moxml_tree(sts) }
 
     def citation
       <<~XML.strip

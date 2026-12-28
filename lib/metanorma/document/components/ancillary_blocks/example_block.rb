@@ -6,6 +6,10 @@ module Metanorma
       module AncillaryBlocks
         # Block containing an example illustrating a claim made in the main flow of text.
         class ExampleBlock < Metanorma::Document::Components::Blocks::BasicBlockNoNotes
+          # An example may carry inline content directly (a table cell
+          # example, for one); the inline vocabulary maps it in order.
+          include Metanorma::Document::Components::Inline::Vocabulary
+
           # The caption of the block.
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement,
                     collection: true
@@ -51,11 +55,6 @@ module Metanorma
 
           # Table blocks contributing to example content.
           attribute :table, Metanorma::Document::Components::Tables::TableBlock,
-                    collection: true
-
-          # The citation of where the example comes from.
-          attribute :fmt_source,
-                    "Metanorma::Document::Components::Inline::FmtSourceElement",
                     collection: true
 
           # Figure blocks contributing to example content.
@@ -108,6 +107,8 @@ module Metanorma
           xml do
             element "example"
             ordered
+            mixed_content
+            map_content to: :text
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
@@ -130,9 +131,10 @@ module Metanorma
             map_element "permission", to: :permission
             map_element "p", to: :paragraphs
             map_element "admonition", to: :admonition
-            map_element "fmt-source", to: :fmt_source
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name
+            Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping
+              .apply_inline_mappings(self)
           end
         end
       end
