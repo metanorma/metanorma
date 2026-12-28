@@ -1,0 +1,147 @@
+# frozen_string_literal: true
+
+require "lutaml/model/validation/rule"
+require "lutaml/model/validation/issue"
+require_relative "../document/site_model/model_walker"
+
+module Metanorma
+  module Standoc
+    class Validate
+      module Schematron
+        class Declaration < Lutaml::Model::Serializable
+          attribute :id, :string
+          attribute :context, :string, collection: true
+          attribute :except_under, :string, collection: true
+          attribute :when_present, :string
+          attribute :required, :string
+          attribute :code, :string
+          attribute :message, :string
+          attribute :severity, :string
+
+          yaml do
+            map "id", to: :id
+            map "context", to: :context
+            map "except_under", to: :except_under
+            map "when_present", to: :when_present
+            map "required", to: :required
+            map "code", to: :code
+            map "message", to: :message
+            map "severity", to: :severity
+          end
+        end
+
+        class RuleSet < Lutaml::Model::Serializable
+          attribute :rules, Declaration, collection: true
+
+          yaml do
+            map "rules", to: :rules
+          end
+
+          def interpreted_rules
+            rules.map { |rule| Rule.new(rule) }
+          end
+        end
+
+        # Each declaration becomes a Lutaml rule. The context is a typed
+        # document node, and the location is its semantic id.
+        class Rule < Lutaml::Model::Validation::Rule
+          def initialize(declaration)
+            super()
+            @rule = declaration
+          end
+
+          def code
+            @rule.code
+          end
+
+          def id
+            @rule.id
+          end
+
+          def severity
+            @rule.severity
+          end
+
+          def contexts
+            @rule.context
+          end
+
+          def applicable?(node)
+            contexts.include?(node.class.name) && !excluded?(node) &&
+              (!@rule.when_present || present?(node, @rule.when_present))
+          end
+
+          def check(node)
+            return [] unless applicable?(node)
+            return [] if present?(node, @rule.required)
+
+            [issue(@rule.message, location: node.id)]
+          end
+
+          private
+
+          def present?(node, attribute)
+            node.class.attributes.fetch(attribute.to_sym)
+            value = node.public_send(attribute)
+            value.respond_to?(:empty?) ? !value.empty? : !value.nil?
+          end
+
+          def excluded?(node)
+            return false if @rule.except_under.nil? || @rule.except_under.empty?
+
+            parent = node.lutaml_parent
+            while parent
+              return true if @rule.except_under.include?(parent.class.name)
+
+              parent = parent.lutaml_parent
+            end
+            false
+          end
+        end
+
+        def schematron_rules
+          @schematron_rules ||= begin
+            yaml = File.read(File.join(__dir__, "rules.yaml"))
+            RuleSet.from_yaml(yaml).interpreted_rules
+          end
+        end
+
+        def schematron_validate(root)
+          model = Document::Root.from_xml(root.to_xml)
+          findings = schematron_diagnostics(model)
+          return if findings.empty?
+
+          locations = finding_locations(root, findings)
+          findings.each do |finding|
+            @log.add(finding.code, locations[finding.location],
+                     params: [finding.message])
+          end
+        end
+
+        # Recover the original log context and source line only after
+        # the model rules have decided which nodes failed.
+        def finding_locations(root, findings)
+          locations = findings.to_h { |finding| [finding.location, nil] }
+          root.traverse do |node|
+            next unless node.element?
+
+            id = node["id"]
+            locations[id] = node if id && locations.key?(id)
+          end
+          locations
+        end
+        private :finding_locations
+
+        def schematron_diagnostics(model)
+          walker = Metanorma::Document::SiteModel::ModelWalker
+          nodes = walker.each_node(model).group_by { |node| node.class.name }
+          schematron_rules.flat_map do |rule|
+            rule.contexts.flat_map do |context|
+              nodes.fetch(context, []).flat_map { |node| rule.check(node) }
+            end
+          end
+        end
+      end
+    end
+  end
+end

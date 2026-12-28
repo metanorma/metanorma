@@ -123,6 +123,9 @@ RSpec.describe Metanorma::Standoc do
       XML
     end
 
+    let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
+    let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
+
     it "emits an RNG violation as a Diagnostic with line, column and " \
        "rule_id" do
       validator = validator_class.new(rng_xml)
@@ -138,21 +141,70 @@ RSpec.describe Metanorma::Standoc do
       expect([d.severity, d.policy]).to eq [2, "warning"]
     end
 
-    # The schematron channel waits for #1381: this card ships the RNG
-    # channel only, so the Schema mixin defines no schematron methods
-    # and loads no schematron engine.
-    it "offers no schematron channel yet" do
-      mixin = Metanorma::Standoc::Validate::Schema
-      schematron = %i(schematron_validate schematron_diagnostics
-                      schematron_diagnostic claim_assert_id squash
-                      schematron_assert_ids rule_assert_ids
-                      rule_context_paths node_paths)
-      defined = schematron.select do |m|
-        mixin.method_defined?(m) || mixin.private_method_defined?(m)
+    it "runs the Schematron title rules on the semantic model" do
+      xml = <<~XML
+        <metanorma><sections><clause id="c"><title>Assets</title>
+          <figure id="f" anchor="fig"><image src="a"/></figure>
+          <table id="t"/>
+        </clause></sections></metanorma>
+      XML
+      doc = Moxml.new.parse(xml)
+      model_validator.asset_title_style(doc.root)
+      expected = Metanorma::Utils::Log.new(converter.log_messages)
+      clause = doc.root.elements.first.elements.first
+      clause.elements.drop(1).each do |asset|
+        message = "#{asset.name.capitalize} should have title"
+        expected.add("STANDOC_48", asset, display: false, params: [message])
       end
 
-      expect(defined).to be_empty
-      expect($LOADED_FEATURES.grep(%r{leptris/xml/schematron})).to be_empty
+      expect(converter.log.diagnostics.map(&:to_json))
+        .to eq(expected.diagnostics.map(&:to_json))
+      expect(converter.log.diagnostics.map(&:message_ref))
+        .to eq(%w[STANDOC_48 STANDOC_48])
+    end
+
+    it "interprets a flavor's YAML against a typed document" do
+      rule_set = Metanorma::Standoc::Validate::Schematron::RuleSet
+      config = rule_set.from_yaml(<<~YAML)
+        rules:
+          - id: clause-title
+            context: [Metanorma::Standoc::Document::Sections::ClauseSection]
+            except_under: [Metanorma::Standoc::Document::Sections::ClauseSection]
+            required: title
+            code: STANDOC_48
+            message: Clause should have title
+            severity: warning
+      YAML
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(config.interpreted_rules)
+      model = Metanorma::Standoc::Document::Root.from_xml(<<~XML)
+        <metanorma><sections>
+          <clause id="outer"><title>Title</title><clause id="nested"/></clause>
+          <clause id="missing"/>
+        </sections></metanorma>
+      XML
+
+      expect(model_validator.schematron_diagnostics(model)).to contain_exactly(
+        have_attributes(code: "STANDOC_48", location: "missing",
+                        message: "Clause should have title",
+                        severity: "warning"),
+      )
+    end
+
+    it "checks nested image figures and accepts named and non-image assets" do
+      model = Metanorma::Standoc::Document::Root.from_xml(<<~XML)
+        <metanorma><sections><clause id="c">
+          <figure id="outer">
+            <figure id="inner"><image src="a"/></figure>
+          </figure>
+          <figure id="named"><name>Title</name><image src="b"/></figure>
+          <figure id="other"><video src="c"/></figure>
+          <table id="table"><name>Title</name></table>
+        </clause></sections></metanorma>
+      XML
+
+      expect(model_validator.schematron_diagnostics(model).map(&:location))
+        .to eq(["inner"])
     end
 
     it "lists each emitted finding once in the err.html store, under " \
