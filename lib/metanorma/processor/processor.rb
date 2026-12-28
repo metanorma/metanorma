@@ -38,6 +38,32 @@ module Metanorma
       raise "This is an abstract class!"
     end
 
+    # The flavor's own configuration data: a data model the flavor loads
+    # itself (e.g. a metanorma-taste Taste::Base built from the flavor's
+    # config.yaml), or +nil+ when the flavor has none. Direct flavors
+    # expose it here so core consumers (AsciiDoc header override
+    # processing, collection attribute extraction) read the flavor's own
+    # data without registering a taste.
+    #
+    # @return [Object, nil] a taste-shaped data model, or +nil+.
+    def flavor_data
+      nil
+    end
+
+    # Apply the flavor's own AsciiDoc header attribute overrides before
+    # parsing. Returns true when this processor supplied the overrides (a
+    # direct flavor with its own data); false when the overrides come
+    # from a registered taste (or there are none).
+    #
+    # @param attrs [Array<String>] AsciiDoc attribute strings (mutated).
+    # @param options [Hash] compile options (mutated).
+    # @return [Boolean] true when overrides were applied from flavor data.
+    def process_input_adoc_overrides(attrs, options)
+      data = flavor_data or return false
+      data.process_input_adoc_overrides(attrs, options)
+      true
+    end
+
     # Mapping of output-format name to file extension. Subclasses
     # typically extend this with HTML / Word / PDF entries.
     #

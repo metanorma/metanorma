@@ -84,9 +84,10 @@ module Metanorma
       end
 
       # Document-model transformer specs contributed by the active taste
-      # (+options[:supplied_type]+), or +{}+. Lets a taste (e.g. OIML) make its
-      # own output format selectable and choose its presentation/semantic leg,
-      # via the taste-aware metanorma-core Processor (metanorma-core#12).
+      # (+options[:supplied_type]+), or +{}+. Lets a taste (e.g. OIML-CS)
+      # make its own output format selectable and choose its
+      # presentation/semantic leg, via the taste-aware metanorma-core
+      # Processor (metanorma-core#12).
       def taste_transformers(options)
         taste = options[:supplied_type]
         return {} unless taste && defined?(Metanorma::TasteRegister) &&
@@ -95,20 +96,34 @@ module Metanorma
         Metanorma::TasteRegister.document_transformers_for(taste) || {}
       end
 
+      # Document-model transformer specs declared by the active flavor's
+      # processor, merged with the active taste's. The processor's own
+      # specs let a direct flavor (e.g. OIML) offer its output format
+      # without a taste; a taste's specs layer on top.
+      def document_transformers(options)
+        processor_transformers.merge(taste_transformers(options))
+      end
+
+      def processor_transformers
+        return {} unless @processor.respond_to?(:document_transformers)
+
+        @processor.document_transformers || {}
+      end
+
       # Harness formats available to every flavor, regardless of the
       # processor's own list. MKO and JSON (metanorma-document) are
       # resolved via Core::Flavors, so they need nothing from the flavor
       # gems.
       HARNESS_OUTPUT_FORMATS = { mko: "mko", json: "json" }.freeze
 
-      # Formats a flavor offers by default: its own list plus
-      # taste-contributed document-model formats. The harness formats
-      # (mko, json) are deliberately absent — they are opt-in via
+      # Formats a flavor offers by default: its own list plus document-model
+      # formats declared by its processor and the active taste. The harness
+      # formats (mko, json) are deliberately absent — they are opt-in via
       # --extensions, never a surprise default output.
       def default_output_formats(options)
         @processor.output_formats
                   .merge(
-                    taste_transformers(options)
+                    document_transformers(options)
                       .transform_values { |spec| spec[:suffix] }.compact,
                   )
       end
@@ -120,11 +135,12 @@ module Metanorma
       end
 
       # Whether +ext+ is generated from presentation XML, honouring both the
-      # processor's own answer and a taste transformer's +:presentation+ flag.
+      # processor's own answer and a document-model transformer's
+      # +:presentation+ flag.
       def uses_presentation_xml?(ext, options)
         ext == :mko || # unit numbering comes from the presentation model
           @processor.use_presentation_xml(ext) ||
-          (taste_transformers(options)[ext] || {})[:presentation] == true
+          (document_transformers(options)[ext] || {})[:presentation] == true
       end
 
       def get_extensions(options)
