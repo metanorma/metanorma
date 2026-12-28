@@ -42,6 +42,25 @@ RSpec.describe Metanorma::Standoc::Validate do
     XML
   end
 
+  def expect_no_serialization(xml)
+    root = Moxml.new.parse(xml).root
+    allow(root).to receive(:to_xml).and_call_original
+    validator.asset_title_style(root)
+    expect(root).not_to have_received(:to_xml)
+  end
+
+  it "checks titles without serializing the whole semantic document" do
+    expect_no_serialization("<metanorma>#{clause(table)}</metanorma>")
+    expect(converter.log.diagnostics).to contain_exactly(title_warning("Table"))
+  end
+
+  it "does not serialize embedded image data to check a figure fragment" do
+    uri = "data:image/png;base64,#{'A' * 400_000}"
+    xml = %(<figure><name>Title</name><image src="#{uri}"/></figure>)
+    expect_no_serialization(xml)
+    expect(converter.log.diagnostics).to be_empty
+  end
+
   it "checks tables inside admonitions" do
     body = clause(%(<admonition id="p2">#{table}</admonition>))
     expect(validate_assets(body)).to contain_exactly(title_warning("Table"))

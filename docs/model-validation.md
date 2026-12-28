@@ -30,13 +30,18 @@ The optional `except_under` list excludes descendants of those model
 classes. `when_present` and `required` name mapped attributes. A nil
 value or an empty collection counts as absent.
 
+The XML reader follows the flavor's Lutaml mappings and builds models
+only for rule contexts and excluded ancestors. For a child presence check,
+it populates the mapped field with one typed child if present. This keeps
+table rows and embedded image data out of title checks. Rules that need
+scalar element content use normal Lutaml parsing for that context.
+
 Content validation runs before schema validation, so some blocks can
-appear where their parent model has no mapping for them. The reader
-pairs mapped children with their source elements in order. At a gap it
-continues through the source and loads the next recognized fragment
-using the XML root mapping of a declared context or excluded ancestor.
-The fragment retains its nearest typed parent. This lets the same rule
-check a figure inside a flavor wrapper or a clause. If several classes
+appear where their parent model has no mapping for them. At a gap the
+reader continues through the source and resumes at the next declared
+context or excluded ancestor. Each model retains the nearest ancestor
+needed by the rules. This lets the same rule check a figure inside a
+flavor wrapper or a clause. If several classes
 share an element name, the parent mapping takes precedence, followed by
 the first declared class. For an existing model, `schematron_diagnostics`
 checks the objects already present in that model.

@@ -312,6 +312,33 @@ RSpec.describe Metanorma::Standoc do
         .to eq(%w[STANDOC_48 STANDOC_48])
     end
 
+    it "reads the fields used by all rules for the same figure" do
+      extra = Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+        rules:
+          - id: image-anchor
+            context: [Metanorma::Document::Components::AncillaryBlocks::FigureBlock]
+            when_present: image
+            required: anchor
+            code: STANDOC_48
+            message: Image needs an anchor
+            severity: warning
+      YAML
+      rules = model_validator.schematron_rules + extra.interpreted_rules
+      allow(model_validator).to receive(:schematron_rules).and_return(rules)
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma><sections><clause>
+          <figure id="a" anchor="fig"><image src="a"/></figure>
+          <figure id="b"><name>Title</name><image src="b"/></figure>
+          <figure id="c"><video src="c"/></figure>
+        </clause></sections></metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+      expect(converter.log.diagnostics).to contain_exactly(
+        have_attributes(node_id: "a", message: /Figure should have title/),
+        have_attributes(node_id: "b", message: /Image needs an anchor/),
+      )
+    end
+
     it "warns about untitled tables in term definitions, notes and examples" do
       doc = Moxml.new.parse(<<~XML)
         <metanorma><sections><terms id="ts"><title>T</title>

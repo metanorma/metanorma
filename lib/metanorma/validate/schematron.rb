@@ -66,6 +66,10 @@ module Metanorma
             @rule.severity
           end
 
+          def fields
+            [@rule.when_present, @rule.required].compact.map(&:to_sym)
+          end
+
           def applicable?(node)
             contexts.include?(node.class) && !excluded?(node) &&
               (!@rule.when_present || present?(node, @rule.when_present))
@@ -112,16 +116,66 @@ module Metanorma
           end
         end
 
-        # Content validation runs before schema validation. A flavor wrapper
-        # or misplaced block can be absent from its parent's XML mapping.
-        # Keep the source alongside the model and resume deserialization at
-        # the next known type, including ancestors used by except_under.
+        # Presence checks only need a typed child, never its descendants or
+        # payload (notably embedded image data). Leave scalar content and
+        # custom mappings to Lutaml's normal deserializer.
+        class Projection
+          def initialize(type, fields)
+            @type = type
+            mapping = type.mappings_for(:xml)
+            @attributes = mapping.attributes.select do |m|
+              m.to == :id || fields.include?(m.to)
+            end
+            @children = child_fields(mapping, fields)
+            @full = (fields - @attributes.map(&:to) - @children.values).any?
+          end
+
+          def read(source)
+            return @type.from_xml(source.to_xml) if @full
+
+            model = @type.allocate_for_deserialization
+            @attributes.each do |m|
+              value = source[m.name]
+              model.public_send("#{m.to}=", value) if value
+            end
+            read_children(source, model) unless @children.empty?
+            model
+          end
+
+          private
+
+          def child_fields(mapping, fields)
+            mapping.elements.each_with_object({}) do |m, children|
+              next unless fields.include?(m.to)
+
+              type = @type.attributes.fetch(m.to).type
+              children[m.name] = m.to if type <= Lutaml::Model::Serializable
+            end
+          end
+
+          def read_children(source, model)
+            remaining = @children.dup
+            source.elements.each do |child|
+              field = remaining.delete(child.name) or next
+
+              attr = @type.attributes.fetch(field)
+              value = attr.type.allocate_for_deserialization
+              model.public_send("#{field}=", attr.collection? ? [value] : value)
+              break if remaining.empty?
+            end
+          end
+        end
+
+        # Follow the flavor's mappings without instantiating unrelated
+        # nodes. At an unmapped wrapper, resume at the next known type.
         class ModelReader
           def initialize(rules, root_class)
+            @projections = projection_fields(rules).to_h do |type, fields|
+              [type, Projection.new(type, fields)]
+            end
             @types = {}
-            classes = rules.flat_map { |r| r.contexts + r.except_under }
-            [root_class, *classes].uniq.each do |klass|
-              @types[klass.mappings_for(:xml).root_element] ||= klass
+            [root_class, *@projections.keys].each do |type|
+              @types[type.mappings_for(:xml).root_element] ||= type
             end
             @mappings = {}
           end
@@ -129,39 +183,46 @@ module Metanorma
           def each_node(root, &)
             return enum_for(:each_node, root) unless block_given?
 
-            visit(root, nil, nil, &)
+            visit(root, @types[root.name], nil, &)
           end
 
           private
 
-          def visit(source, model, parent, &block)
-            model ||= fragment(source, parent)
-            yield model, source if model
+          def projection_fields(rules)
+            classes = rules.flat_map { |r| r.contexts + r.except_under }
+            fields = classes.to_h { |type| [type, []] }
+            rules.each do |rule|
+              rule.contexts.each { |type| fields[type].concat(rule.fields) }
+            end
+            fields
+          end
 
-            indices = Hash.new(0)
+          def visit(source, type, parent, &block)
+            if (model = @projections[type]&.read(source))
+              model.lutaml_parent = parent
+              yield model, source
+              parent = model
+            end
+
             source.elements.each do |element|
-              name = element.name
-              child = mapped_child(model, name, indices[name]) if model
-              indices[name] += 1
-              visit(element, child, model || parent, &block)
+              child = mapped_type(type, element.name) || @types[element.name]
+              visit(element, child, parent, &block)
             end
           end
 
-          def mapped_child(model, name, index)
-            mapping = @mappings[model.class] ||=
-              model.class.mappings_for(:xml).elements.to_h do |m|
-                [m.name, m.to]
-              end
-            attribute = mapping[name] or return
-            child = Array(model.public_send(attribute))[index]
-            child if child.is_a?(Lutaml::Model::Serializable)
+          def mapped_type(type, name)
+            return unless type
+
+            mapping = @mappings[type] ||= child_attributes(type)
+            child = mapping[name]&.type
+            child if child && child <= Lutaml::Model::Serializable
           end
 
-          def fragment(source, parent)
-            klass = @types[source.name] or return
-            model = klass.from_xml(source.to_xml)
-            model.lutaml_parent = parent
-            model
+          def child_attributes(type)
+            attributes = type.attributes
+            type.mappings_for(:xml).elements.to_h do |m|
+              [m.name, attributes[m.to]]
+            end
           end
         end
 
