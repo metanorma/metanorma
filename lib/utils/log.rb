@@ -1,5 +1,5 @@
 require_relative "log_html"
-require_relative "../metanorma/diagnostic"
+require_relative "../metanorma/diagnostic/catalog"
 
 module Metanorma
   module Utils
@@ -30,7 +30,12 @@ module Metanorma
         end
       end
 
+      def catalog
+        @catalog ||= Metanorma::Diagnostic::Catalog.new(@msg)
+      end
+
       def add_msg(messages)
+        catalog.register(messages)
         @msg.merge!(messages)
       end
 
@@ -50,6 +55,16 @@ module Metanorma
 
       def add(id, loc, display: true, params: [], stage: :validation)
         check_stage(stage)
+        id = catalog.reference(id)
+        if @msg.dig(id.to_sym, :rule_id)
+          return emit(catalog_diagnostic(id, loc, params, stage),
+                      display: display)
+        end
+
+        add_legacy(id, loc, params, stage, display)
+      end
+
+      def add_legacy(id, loc, params, stage, display)
         m = add_prep(id) or return
         msg = create_entry(loc, m[:error], m[:severity], id, params)
         return if suppressed_message?(msg[:error])
@@ -116,10 +131,10 @@ module Metanorma
       # rule_id in every filter and suppression rule, takes the message's
       # severity when it has none, and is also recorded in the hash store
       # under the message id, so err.html lists it as #add would.
-      def emit(diagnostic)
+      def emit(diagnostic, display: true)
         message_defaults(diagnostic)
         keep_diagnostic?(diagnostic) or return nil
-        record_message_entry(diagnostic)
+        record_message_entry(diagnostic, display)
         store_diagnostic(diagnostic,
                          diagnostic.node_anchor || diagnostic.node_id)
       end
@@ -134,13 +149,15 @@ module Metanorma
             entry_in_suppress_range?({ error_id: id }, range_id)
           end
         end
-        list.map(&:first)
+        Metanorma::Diagnostic::Report.aggregate(list.map(&:first))
       end
 
       # The ids a diagnostic answers to: its rule_id, then the message id
       # its message_ref names, when that message is defined.
       def diagnostic_ids(diagnostic)
-        [diagnostic.rule_id.to_s, message_id(diagnostic)].compact.uniq
+        ref = message_id(diagnostic)
+        legacy = ref && @msg[ref.to_sym][:legacy_id]
+        [diagnostic.rule_id.to_s, ref, legacy].compact.uniq
       end
 
       def message_id(diagnostic)
@@ -148,21 +165,30 @@ module Metanorma
         @msg.key?(ref.to_sym) ? ref : nil
       end
 
+      def catalog_diagnostic(id, loc, params, stage)
+        location, anchor, node_id = current_location(loc)
+        entry = { location: location, anchor: anchor, id: node_id,
+                  line: line(loc, ""), context: context(loc) }
+        catalog.build(id, entry, params, stage)
+      end
+
       def message_defaults(diagnostic)
         id = message_id(diagnostic) or return
         diagnostic.severity.nil? or return
-        diagnostic.severity = @msg[id.to_sym][:severity]
+        definition = @msg[id.to_sym]
+        diagnostic.severity = definition[:severity]
+        diagnostic.policy ||= definition[:policy]
         diagnostic.policy ||=
           Metanorma::Diagnostic::SEVERITY_POLICY[diagnostic.severity]
       end
 
-      def record_message_entry(diagnostic)
+      def record_message_entry(diagnostic, display)
         id = message_id(diagnostic) or return
         category = @msg[id.to_sym][:category]
         entry = diagnostic_entry(diagnostic)
         (@log[category] ||= []) << entry
         loc = entry[:location]
-        display_entry(category, loc.empty? ? nil : loc, entry, true)
+        display_entry(category, loc.empty? ? nil : loc, entry, display)
       end
 
       def store_diagnostic(diagnostic, range_id)
@@ -204,10 +230,11 @@ module Metanorma
       # The first action the hook gives for any of the diagnostic's ids.
       def diagnostic_suppression_action(diagnostic)
         @suppression or return nil
+        ref = message_id(diagnostic)
         diagnostic_ids(diagnostic).each do |id|
           action = @suppression.action_for(
             id: id, message: diagnostic.message,
-            category: @msg.dig(id.to_sym, :category),
+            category: @msg.dig((ref || id).to_sym, :category),
             severity: diagnostic.severity, location: diagnostic.node_anchor
           )
           action.is_a?(::Hash) and return action
@@ -224,7 +251,7 @@ module Metanorma
         line = diagnostic.source_span&.line
         anchor = diagnostic.node_anchor
         msg_id = message_id(diagnostic)
-        { error_id: msg_id || diagnostic.rule_id,
+        { error_id: diagnostic_ids(diagnostic).last,
           location: entry_location(diagnostic, msg_id),
           severity: diagnostic.severity, error: diagnostic.message,
           context: diagnostic.context || "",
@@ -389,9 +416,16 @@ module Metanorma
         [loc, anchor, id]
       end
 
+      def node_line(node)
+        number = node.line_number if node.respond_to?(:line_number)
+        return number if number
+
+        node.line if node.respond_to?(:to_xml) && node.respond_to?(:line)
+      end
+
       def line(node, msg)
-        if node.respond_to?(:line_number) && !node.line_number.nil?
-          "#{'%06d' % node.line_number}"
+        if (number = node_line(node))
+          format("%06d", number)
         elsif /^XML Line /.match?(msg)
           msg.sub(/^XML Line /, "").sub(/(^[^:]+):.*$/, "\\1")
         else

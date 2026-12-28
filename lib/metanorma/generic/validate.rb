@@ -25,7 +25,7 @@ module Metanorma
         stages.nil? || stages.empty? and return
         stage = xmldoc.at("//bibdata/status/stage")&.text
         stages.include? stage or
-          @log.add("GENERIC_2", nil, params: [stage])
+          @log.add("generic.status", nil, params: { stage: stage.to_s })
       end
 
       # The stage repertoire of a taste layered on this flavour
@@ -48,7 +48,7 @@ module Metanorma
         xmldoc.xpath("//bibdata/contributor[role/description = 'committee']/" \
             "organization/subdivision/name").each do |c|
           configuration.committee(c.text) or
-            @log.add("GENERIC_3", nil, params: [c.text])
+            @log.add("generic.committee", c, params: { committee: c.text })
         end
       end
 

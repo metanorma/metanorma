@@ -6,10 +6,10 @@ require "fileutils"
 require "metanorma/parity/diagnostic_diff"
 
 RSpec.describe Metanorma::Parity::DiagnosticDiff do # rubocop:disable RSpec/SpecFilePathFormat
-  def diagnostic(rule_id, policy, anchor: nil, line: nil)
+  def diagnostic(rule_id, policy, anchor: nil, line: nil, severity: nil)
     span = line && Metanorma::Diagnostic::SourceSpan
       .new(file: "doc.adoc", line: line)
-    Metanorma::Diagnostic.new(rule_id: rule_id, policy: policy,
+    Metanorma::Diagnostic.new(rule_id: rule_id, policy: policy, severity:,
                               stage: "validation", node_anchor: anchor,
                               source_span: span, message: rule_id)
   end
@@ -93,6 +93,13 @@ RSpec.describe Metanorma::Parity::DiagnosticDiff do # rubocop:disable RSpec/Spec
   end
 
   describe "diagnostics sharing a key" do
+    it "detects severity drift even when the policy and anchor agree" do
+      before = diagnostic("generic.status", "error", anchor: "a", severity: 1)
+      build = diagnostic("generic.status", "error", anchor: "a", severity: 0)
+      result = described_class.new(report(before), report(build)).diff
+      expect(result.changed.map(&:key)).to eq([described_class.key(before)])
+    end
+
     # Diffs two reports of unanchored "X" diagnostics with these policies.
     def diff_policies(baseline, build)
       described_class.new(

@@ -19,14 +19,36 @@ module Metanorma
         map "diagnostics", to: :diagnostics, render_empty: true
       end
 
-      # Builds a report from a Metanorma::Utils::Log (its #messages
-      # entries). Log entries do not record the processing stage, so the
-      # caller names it.
+      # Prefer the typed stream. For legacy message-only stores the
+      # caller supplies the missing stage.
       def self.from_log(log, document:, stage: :validation)
+        log.respond_to?(:diagnostics) and
+          return new(document: document, diagnostics: log.diagnostics)
         diagnostics = log.messages.map do |e|
           Diagnostic.from_log_entry(e, stage: stage)
         end
         new(document: document, diagnostics: diagnostics)
+      end
+
+      # Combine channels after filtering. An unknown anchor is not a
+      # shared location. When channels disagree, keep the stricter policy
+      # so a duplicate warning cannot hide a build failure.
+      def self.aggregate(*streams)
+        groups = streams.flatten.group_by.with_index do |diagnostic, index|
+          anchor = diagnostic.node_anchor || diagnostic.node_id
+          anchor ? [diagnostic.rule_id, anchor] : index
+        end
+        groups.values.map { |items| items.min_by { |item| rank(item) } }
+      end
+
+      def self.rank(diagnostic)
+        [Diagnostic::POLICIES.index(diagnostic.policy) || Diagnostic::POLICIES.size,
+         diagnostic.severity || 4]
+      end
+      private_class_method :rank
+
+      def by_namespace
+        Array(diagnostics).group_by(&:namespace)
       end
 
       # Writes <basename>.diagnostics.json and returns its path.

@@ -20,13 +20,21 @@ module Metanorma
         lines = []
         group_by_stage.each do |stage, items|
           lines << "#{stage}:"
-          items.each { |d| lines << "  #{line(d)}" }
+          append_findings(lines, items)
         end
         lines << summary
         "#{lines.join("\n")}\n"
       end
 
       private
+
+      def append_findings(lines, items)
+        items.group_by(&:namespace).each do |namespace, findings|
+          lines << "  #{namespace}:" if namespace
+          indent = namespace ? "    " : "  "
+          findings.each { |d| lines << "#{indent}#{line(d)}" }
+        end
+      end
 
       # Known stages come first, in pipeline order. A stage outside
       # Diagnostic::STAGES (the model checks values only on validate!)
