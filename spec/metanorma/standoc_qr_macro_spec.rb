@@ -3,7 +3,7 @@ require "spec_helper"
 RSpec.describe Metanorma::Standoc do
   def convert_qr(body)
     input = "#{ASCIIDOC_BLANK_HDR}\n\n#{body}\n"
-    Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS)).remove_namespaces!
+    moxml_tree(Asciidoctor.convert(input, *OPTIONS)).remove_namespaces!
   end
 
   def qr_image(body)

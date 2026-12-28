@@ -21,7 +21,7 @@ RSpec.describe IsoDoc do
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
-    let(:xml) { Nokogiri::XML(pres_output).remove_namespaces! }
+    let(:xml) { moxml_tree(pres_output).remove_namespaces! }
     let(:captions) { xml.xpath("//note[@id='A']/fmt-name") }
 
     it "tags the labels with their languages" do

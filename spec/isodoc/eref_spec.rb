@@ -151,7 +151,7 @@ RSpec.describe IsoDoc do
     OUTPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(output)
+    expect(strip_guid(moxml_tree(output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -278,7 +278,7 @@ RSpec.describe IsoDoc do
     OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -488,7 +488,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -704,7 +704,7 @@ RSpec.describe IsoDoc do
 
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(output)
+    expect(strip_guid(moxml_tree(output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -755,7 +755,7 @@ RSpec.describe IsoDoc do
     OUTPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(output)
+    expect(strip_guid(moxml_tree(output)
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -942,7 +942,7 @@ RSpec.describe IsoDoc do
       .new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -985,7 +985,7 @@ RSpec.describe IsoDoc do
         </foreword>
       </foreword>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true))
     expect(strip_guid(xml.at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
@@ -1053,7 +1053,7 @@ RSpec.describe IsoDoc do
          </semx>
       </p>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true))
     xml = xml.at("//xmlns:p[@id = 'A2']")
     expect(strip_guid(xml.to_xml))
@@ -1061,7 +1061,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(pres_output)
+    expect(strip_guid(moxml_tree(pres_output)
       .at("//xmlns:p[@id = 'A2']").to_xml))
       .to be_xml_equivalent_to presxml
   end
@@ -1095,7 +1095,7 @@ RSpec.describe IsoDoc do
          </semx>
       </p>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:p[@id = 'A']").to_xml))
@@ -1115,7 +1115,7 @@ RSpec.describe IsoDoc do
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
-    xml = Nokogiri::XML(pres_output)
+    xml = moxml_tree(pres_output)
     xml.remove_namespaces!
     conflated = xml.at("//p[@id = 'A']//fmt-xref")
     expect(conflated).not_to be_nil
@@ -1533,9 +1533,9 @@ RSpec.describe IsoDoc do
     INPUT
     output = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    expect(strip_guid(Nokogiri::XML(output).at("//xmlns:p").to_xml))
+    expect(strip_guid(moxml_tree(output).at("//xmlns:p").to_xml))
       .to include("ISO 712")
-    expect(strip_guid(Nokogiri::XML(output).at("//xmlns:p").to_xml))
+    expect(strip_guid(moxml_tree(output).at("//xmlns:p").to_xml))
       .to include(", ")
   end
 end

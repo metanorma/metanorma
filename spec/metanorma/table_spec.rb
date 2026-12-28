@@ -22,7 +22,7 @@ RSpec.describe Metanorma::Standoc do
 
     let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
 
-    let(:table) { Nokogiri::XML(xml).at("//xmlns:table") }
+    let(:table) { moxml_tree(xml).at("//xmlns:table") }
     let(:schema) do
       path = "../../lib/metanorma/validate/standoc-compile.rng"
       Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
@@ -64,7 +64,7 @@ RSpec.describe Metanorma::Standoc do
       |A |B
       |===
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:table")["class"]).to eq "sortable"
   end
 
@@ -76,7 +76,7 @@ RSpec.describe Metanorma::Standoc do
       |A |B
       |===
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:table")["class"]).to eq "sortable fixed"
   end
 
@@ -88,7 +88,7 @@ RSpec.describe Metanorma::Standoc do
       |A |B
       |===
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:table")["class"]).to be_nil
   end
 
@@ -578,7 +578,7 @@ RSpec.describe Metanorma::Standoc do
     end
 
     let(:xml) { Asciidoctor.convert(input, *OPTIONS) }
-    let(:table) { Nokogiri::XML(xml).at("//xmlns:table") }
+    let(:table) { moxml_tree(xml).at("//xmlns:table") }
 
     it "marks a continued table in the semantic XML" do
       expect(table["continued"]).to eq "true"
@@ -586,14 +586,14 @@ RSpec.describe Metanorma::Standoc do
 
     it "leaves an ordinary table unmarked" do
       plain = input.sub("[%continued,options=header]", "[options=header]")
-      expect(Nokogiri::XML(Asciidoctor.convert(plain, *OPTIONS))
+      expect(moxml_tree(Asciidoctor.convert(plain, *OPTIONS))
         .at("//xmlns:table")["continued"]).to be_nil
     end
 
     it "accepts the named attribute form" do
       named = input.sub("[%continued,options=header]",
                         "[continued=true,options=header]")
-      expect(Nokogiri::XML(Asciidoctor.convert(named, *OPTIONS))
+      expect(moxml_tree(Asciidoctor.convert(named, *OPTIONS))
         .at("//xmlns:table")["continued"]).to eq "true"
     end
 

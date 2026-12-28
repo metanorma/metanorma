@@ -242,7 +242,7 @@ RSpec.describe Metanorma::Requirements::Default do
     let(:model) { Class.new(described_class).allocate }
 
     def head(xml)
-      reqt = Nokogiri::XML(xml).root
+      reqt = moxml_tree(xml).root
       model.requirement_metadata_reorder(reqt)
       reqt.elements.map(&:name)
     end
@@ -261,7 +261,7 @@ RSpec.describe Metanorma::Requirements::Default do
     end
 
     it "preserves order within each metadata type and keeps the body last" do
-      reqt = Nokogiri::XML(<<~XML).root
+      reqt = moxml_tree(<<~XML).root
         <requirement>
           <classification><value>c1</value></classification>
           <identifier>id</identifier>

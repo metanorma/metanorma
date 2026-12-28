@@ -4,7 +4,6 @@ require_relative "../spec_helper"
 require "fileutils"
 require "tmpdir"
 require "yaml"
-require "nokogiri"
 
 # svgmap erefs bind through the registered reference-anchor resolvers at
 # EVERY render stage — including plain (non-reinflate) renders. Schema-doc

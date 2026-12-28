@@ -3,7 +3,6 @@
 require "spec_helper"
 require "tmpdir"
 require "zip"
-require "nokogiri"
 require "metanorma/docx"
 
 # The %{name} placeholders are the converter's own, not format strings.
@@ -51,7 +50,7 @@ RSpec.describe Metanorma::Docx do
   end
 
   def xml(parts, name)
-    Nokogiri::XML(parts.fetch(name)).tap(&:remove_namespaces!)
+    moxml_tree(parts.fetch(name)).tap(&:remove_namespaces!)
   end
 
   # relationship id => part name

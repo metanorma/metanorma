@@ -439,7 +439,7 @@ RSpec.describe Metanorma::Standoc do
       . List 1
       . List 2
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.remove_namespaces!
     expect(xml.at("//ol").attributes.transform_values(&:value))
       .to include("type" => "boxed", "explicit-type" => "boxed")
@@ -479,7 +479,7 @@ RSpec.describe Metanorma::Standoc do
       . List 1
       . List 2
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.remove_namespaces!
     expect(xml.xpath("//presentation-metadata/ol-label-list").map(&:text))
       .to eq(%w(boxed alphabet roman))

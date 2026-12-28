@@ -29,8 +29,8 @@ RSpec.describe "document HTML dispatch with native presentation models" do
     expect(html).to include("<html", "Document engine integration sentinel", "1 Scope")
   end
 
-  it "accepts the established Nokogiri document input without changing model labels" do
-    html = converter.convert("unused.presentation.xml", Nokogiri::XML(xml), true)
+  it "accepts the established Moxml document input without changing model labels" do
+    html = converter.convert("unused.presentation.xml", moxml_tree(xml), true)
     expect(html).to include("Document engine integration sentinel", "1 Scope")
   end
 

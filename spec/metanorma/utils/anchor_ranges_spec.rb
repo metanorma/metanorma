@@ -3,7 +3,7 @@ require_relative "../../../lib/utils/anchor_ranges"
 
 RSpec.describe Metanorma::Utils::AnchorRanges do
   let(:doc) do
-    Nokogiri::XML(<<~XML)
+    moxml_tree(<<~XML)
       <document>
         <section id="sec1" anchor="intro">
           <title id="title1">Introduction</title>

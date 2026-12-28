@@ -61,7 +61,7 @@
 require "json"
 require "digest"
 require "optparse"
-require "nokogiri"
+require "moxml"
 require "zip"
 require "diff/lcs"
 
@@ -125,6 +125,46 @@ module DocxContentCheck
     META_TYPES.keys.to_h { |k| [k, 0] }
   end
 
+  # Reads XML through Moxml (leptris), by local name: a DOCX part puts
+  # its elements (w:p, m:oMath) and its attributes (w:val) in a
+  # namespace, and the presentation XML has a default namespace; the
+  # walk reads both without binding or stripping prefixes.
+  module Xml
+    module_function
+
+    def parse(xml)
+      Moxml.new(:leptris).parse(xml)
+    end
+
+    # The +name+ attribute of +elem+ (nil when absent).
+    def attr(elem, name)
+      return nil unless elem
+
+      elem.attribute_pairs.find { |key, _| key == name }&.last
+    end
+
+    # The first element child of +node+ named +name+ (nil when absent).
+    def child(node, name)
+      return nil unless node
+
+      node.element_children.find { |c| c.name == name }
+    end
+
+    # The descendant of +node+ reached through the child names +names+.
+    def at_path(node, *names)
+      names.reduce(node) { |current, name| child(current, name) }
+    end
+
+    # Every element of +doc+ named +name+.
+    def elements(doc, name)
+      root = doc.root
+      return [] unless root
+
+      ([root] + root.descendants.to_a)
+        .select { |n| n.element? && n.name == name }
+    end
+  end
+
   # Reads the presentation XML.
   class Presentation
     # Subtrees that are not rendered: metadata, and the semantic originals
@@ -176,8 +216,8 @@ module DocxContentCheck
     # What makes a figure a picture in Word.
     PICTURES = %w[image svg].freeze
 
-    # The rows of a table, not those of a table nested in its cells.
-    ROWS = "./thead/tr | ./tbody/tr | ./tfoot/tr | ./tr"
+    # The child elements of a table that hold its rows.
+    ROW_GROUPS = %w[thead tbody tfoot].freeze
 
     # The rendered part of a bibliography entry; the rest of <bibitem> is
     # citation metadata.
@@ -199,21 +239,29 @@ module DocxContentCheck
     private
 
     def root(xml)
-      doc = Nokogiri::XML(xml)
+      doc = parse(xml)
       unless doc.root
         raise ArgumentError,
               "the presentation XML has no root element"
       end
 
-      doc.remove_namespaces!
       doc.root
+    end
+
+    # An empty or malformed document has no root element to walk.
+    def parse(xml)
+      Xml.parse(xml)
+    rescue Moxml::Error => e
+      raise ArgumentError,
+            "the presentation XML has no root element " \
+            "(#{e.message.lines.first.strip})"
     end
 
     # A hidden element (a bibliography entry, a references section whose
     # entries are all hidden) is not rendered.
     def walk(node)
       node.element_children.each do |el|
-        next if SKIP.include?(el.name) || el["hidden"] == "true"
+        next if SKIP.include?(el.name) || Xml.attr(el, "hidden") == "true"
 
         handler = HANDLERS[el.name]
         handler ? send(handler, el) : tally_and_walk(el)
@@ -235,8 +283,16 @@ module DocxContentCheck
 
     # A table is keyed on the text of its cells (not its caption or notes).
     def table(elem)
-      text = elem.xpath(ROWS).map { |tr| Presentation.visible_text(tr) }.join
+      text = table_rows(elem).map { |tr| Presentation.visible_text(tr) }.join
       counted_block("tables", elem, text: text)
+    end
+
+    # The rows of a table, not those of a table nested in its cells.
+    def table_rows(elem)
+      parts = elem.element_children.flat_map do |c|
+        ROW_GROUPS.include?(c.name) ? c.element_children : [c]
+      end
+      parts.select { |r| r.name == "tr" }
     end
 
     # The "where" key of a formula still counts as paragraphs. Its math (a
@@ -318,7 +374,7 @@ module DocxContentCheck
       parent = elem.parent
       return unless SECTIONS.include?(parent.name)
       # An inline heading is a run in the paragraph that follows it.
-      return if parent["inline-header"] == "true"
+      return if Xml.attr(parent, "inline-header") == "true"
 
       meta = sub_counts(elem)
       tally_inline(meta)
@@ -347,8 +403,8 @@ module DocxContentCheck
     # text is not in a <p>. It has no id of its own in the presentation
     # XML: it is reported against its term.
     def term_source(elem)
-      add_paragraph(elem, counted: false,
-                          id: elem["id"] ? ident(elem) : ident(elem.parent))
+      id = Xml.attr(elem, "id") ? ident(elem) : ident(elem.parent)
+      add_paragraph(elem, counted: false, id: id)
     end
 
     # A paragraph whose text, math and images are in the +parts+ children of
@@ -396,8 +452,8 @@ module DocxContentCheck
     end
 
     def ident(elem)
-      elem["id"] || elem["original-id"] || elem["semx-id"] || elem["anchor"] ||
-        elem.path
+      Xml.attr(elem, "id") || Xml.attr(elem, "original-id") ||
+        Xml.attr(elem, "semx-id") || Xml.attr(elem, "anchor") || elem.path
     end
 
     # Counts in +elem+, leaving out the subtrees named in +skip+.
@@ -468,7 +524,8 @@ module DocxContentCheck
     private
 
     def read_body(parts, path)
-      body = parse(parts["word/document.xml"])&.at_xpath("//body")
+      doc = parse(parts["word/document.xml"])
+      body = doc && Xml.elements(doc, "body").first
       raise ArgumentError, "no word/document.xml body in #{path}" unless body
 
       @counts = sub_counts(body).to_h { |key, n| [META_TYPES.fetch(key), n] }
@@ -490,22 +547,22 @@ module DocxContentCheck
     end
 
     def parse(xml)
-      return nil unless xml
-
-      doc = Nokogiri::XML(xml)
-      doc.remove_namespaces!
-      doc
+      xml && Xml.parse(xml)
+    rescue Moxml::Error
+      nil
     end
 
     def parse_styles(xml)
       doc = parse(xml)
       return {} unless doc
 
-      doc.xpath("//style").to_h do |s|
-        [s["styleId"], { id: s["styleId"],
-                         name: s.at_xpath("name")&.[]("val").to_s,
-                         outline: s.at_xpath("pPr/outlineLvl")&.[]("val"),
-                         based_on: s.at_xpath("basedOn")&.[]("val") }]
+      Xml.elements(doc, "style").to_h do |s|
+        id = Xml.attr(s, "styleId")
+        [id, { id: id,
+               name: Xml.attr(Xml.child(s, "name"), "val").to_s,
+               outline: Xml.attr(Xml.at_path(s, "pPr", "outlineLvl"),
+                                 "val"),
+               based_on: Xml.attr(Xml.child(s, "basedOn"), "val") }]
       end
     end
 
@@ -527,8 +584,8 @@ module DocxContentCheck
     end
 
     def continuation?(cell)
-      merge = cell.at_xpath("tcPr/vMerge")
-      merge && merge["val"] != "restart"
+      merge = Xml.at_path(cell, "tcPr", "vMerge")
+      merge && Xml.attr(merge, "val") != "restart"
     end
 
     def inside?(elem, name)
@@ -702,7 +759,8 @@ module DocxContentCheck
     end
 
     def style_info(para)
-      chain = style_chain(para.at_xpath("pPr/pStyle")&.[]("val"))
+      chain = style_chain(Xml.attr(Xml.at_path(para, "pPr", "pStyle"),
+                                   "val"))
       own = chain.first ? "#{chain.first[:id]} #{chain.first[:name]}" : ""
       { toc_entry: own.match?(/\btoc ?\d/i), caption: own.match?(/caption/i),
         heading: heading_style?(para, chain) }
@@ -729,7 +787,7 @@ module DocxContentCheck
 
     # The outline level, 9 (body text) when none is set.
     def outline_level(para, chain)
-      level = para.at_xpath("pPr/outlineLvl")&.[]("val") ||
+      level = Xml.attr(Xml.at_path(para, "pPr", "outlineLvl"), "val") ||
         chain.filter_map { |s| s[:outline] }.first
       (level || 9).to_i
     end
@@ -754,8 +812,8 @@ module DocxContentCheck
         doc = parse(parts["word/#{kind}.xml"])
         next [] unless doc
 
-        doc.xpath("//#{kind.chomp('s')}").filter_map do |note|
-          next if NOTE_SEPARATORS.include?(note["type"])
+        Xml.elements(doc, kind.chomp("s")).filter_map do |note|
+          next if NOTE_SEPARATORS.include?(Xml.attr(note, "type"))
 
           Block.of("footnotes", text(note), nil, {})
         end
@@ -767,7 +825,8 @@ module DocxContentCheck
         n.match?(%r{\Aword/(header|footer)\d*\.xml\z})
       end
       xmls.values.flat_map do |xml|
-        parse(xml).xpath("//p").filter_map { |p| text_key(p) }
+        doc = parse(xml)
+        doc ? Xml.elements(doc, "p").filter_map { |p| text_key(p) } : []
       end.uniq
     end
   end

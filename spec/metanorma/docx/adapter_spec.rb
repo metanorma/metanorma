@@ -4,7 +4,6 @@ require "spec_helper"
 require "tmpdir"
 require "fileutils"
 require "zip"
-require "nokogiri"
 require "metanorma/docx"
 require_relative "../../../script/docx_content_check"
 
@@ -69,7 +68,7 @@ module BasicDocxFixture
   end
 
   def xml(name)
-    Nokogiri::XML(parts.fetch(name), &:strict)
+    moxml_tree(parts.fetch(name), strict: true)
   end
 
   def document
@@ -172,7 +171,7 @@ module AnnexDocxFixture
     Dir.mktmpdir("annex-docx") do |dir|
       path = File.join(dir, "annex.docx")
       Metanorma::Docx::Adapter.new.convert(XML, path)
-      Nokogiri::XML(Zip::File.open(path) { |z| z.read("word/document.xml") })
+      moxml_tree(Zip::File.open(path) { |z| z.read("word/document.xml") })
         .xpath("//w:body/w:p", NS)
     end
   end
@@ -195,7 +194,7 @@ module FigureIndexFixture
     @body_lines ||= Dir.mktmpdir("figure-index-docx") do |dir|
       path = File.join(dir, "figure_index.docx")
       Metanorma::Docx.convert(FIXTURE, path)
-      Nokogiri::XML(Zip::File.open(path) { |z| z.read("word/document.xml") })
+      moxml_tree(Zip::File.open(path) { |z| z.read("word/document.xml") })
         .xpath(BODY_PARAGRAPHS, NS)
         .map { |p| p.xpath(".//w:t", NS).map(&:text).join.strip }
     end
@@ -241,7 +240,7 @@ module BoilerplateDocxFixture
       File.write(xml_path, XML)
       Metanorma::Docx.convert(xml_path, docx_path)
       document = Zip::File.open(docx_path) { |z| z.read("word/document.xml") }
-      { paragraphs: Nokogiri::XML(document).xpath("//w:body/w:p", NS),
+      { paragraphs: moxml_tree(document).xpath("//w:body/w:p", NS),
         check: DocxContentCheck.check(xml_path, docx_path) }
     end
   end
@@ -295,7 +294,7 @@ RSpec.describe Metanorma::Docx::Adapter do
 
     it "has only well-formed XML parts" do
       xml_parts = fixture.parts.keys.grep(/\.(xml|rels)\z/)
-      expect(xml_parts.reject { |p| fixture.xml(p).errors.empty? }).to be_empty
+      expect(xml_parts.reject { |p| fixture.xml(p).parse_errors.empty? }).to be_empty
     end
 
     it "resolves every internal relationship to a part" do

@@ -31,7 +31,7 @@ RSpec.describe IsoDoc do
     end
 
     def formatted_titles
-      xml = Nokogiri::XML(presentation)
+      xml = moxml_tree(presentation)
       (1..5).map do |level|
         clause = xml.at("//xmlns:clause[@id = 'level#{level}']")
         title = clause.at("./xmlns:fmt-title")
@@ -48,7 +48,7 @@ RSpec.describe IsoDoc do
     end
 
     def guarded_xml
-      Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+      moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", guarded_input, true))
     end
 
@@ -70,7 +70,7 @@ RSpec.describe IsoDoc do
       source = input.sub(position, "#{element}#{position}")
       xml = IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", source, true)
-      Nokogiri::XML(xml).at("//*[@id = 'qa']")["inline-header"]
+      moxml_tree(xml).at("//*[@id = 'qa']")["inline-header"]
     end
 
     it "preserves an explicit inline-header opt-out" do
@@ -105,7 +105,7 @@ RSpec.describe IsoDoc do
       end
 
       it "does not mark titled clauses even with the untitled marker" do
-        clause = Nokogiri::XML(presentation).at("//*[@id = 'titled']")
+        clause = moxml_tree(presentation).at("//*[@id = 'titled']")
         expect(clause["inline-header"]).to eq("false")
       end
 
@@ -132,7 +132,7 @@ RSpec.describe IsoDoc do
     it "retains the untitled marker in presentation XML" do
       source = input.sub('<clause id="level1">',
                          '<clause id="level1" untitled="true">')
-      xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert.new(presxml_options)
+      xml = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", source, true))
       expect(xml.at("//xmlns:clause[@id = 'level1']")["untitled"])
         .to eq("true")
@@ -168,7 +168,7 @@ RSpec.describe IsoDoc do
          </clause>
       </sections>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert
          .new(presxml_options)
          .convert("test", input, true))
     xml = xml.at("//xmlns:sections")
@@ -197,7 +197,7 @@ RSpec.describe IsoDoc do
          </clause>
       </sections>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(IsoDoc::PresentationXMLConvert
          .new(presxml_options)
          .convert("test", input, true))
     xml = xml.at("//xmlns:sections")
@@ -671,7 +671,7 @@ RSpec.describe IsoDoc do
          <bookmark primary="A" secondary="B" tertiary="C" id="_"/>
       </p>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:p[@id = 'A']").to_xml))
@@ -776,7 +776,7 @@ RSpec.describe IsoDoc do
       pres_output = IsoDoc::PresentationXMLConvert
         .new(presxml_options)
         .convert("test", input, true)
-      Nokogiri::XML(pres_output)
+      moxml_tree(pres_output)
         .at("//*[local-name() = 'indexsect']")
         .xpath(".//*[local-name() = 'li']")
         .map { |li| li.xpath("./text()").text.strip.sub(/,$/, "") }

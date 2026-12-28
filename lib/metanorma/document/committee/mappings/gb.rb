@@ -62,8 +62,8 @@ module Metanorma
             end
 
             def body_name
-              Metanorma::Document::Relaton::LocalizedName.from_xml(
-                "<name>#{BODY_NAME}</name>",
+              Metanorma::Document::Relaton::LocalizedName.new(
+                content: [BODY_NAME],
               )
             end
 

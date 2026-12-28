@@ -93,7 +93,7 @@ RSpec.describe Metanorma::Collection do
     # isodoc 3.7.21 asset store: the per-document section state yaml no
     # longer emits next to the section pages (isodoc#920).
     m = /type="([^"]+)"/.match(File.read("#{f}/test_sectionsplit.html.0.xml"))
-    file2 = Nokogiri::XML(File.read("#{f}/test_sectionsplit.html.3.xml"))
+    file2 = moxml_tree(File.read("#{f}/test_sectionsplit.html.3.xml"))
     file2.xpath("//xmlns:emf").each(&:remove)
     expect(file2.at('//xmlns:p[@semx-id = "middletitle"]')).not_to be_nil
     expect(file2.at('//xmlns:note[@semx-id = "middlenote"]')).not_to be_nil
@@ -403,7 +403,7 @@ RSpec.describe Metanorma::Collection do
     # but that document is not supplied
     expect(rice).to match %r{This document uses schemas E0/A0, <a href="dummy.html#E1_ISO_17302">E1/A1</a> and <a href="dummy.html#E2_ISO_17302">express-schema/E2</a> as well as express-schema/E0}
     expect(rice).to include %(This document is also unrelated to <a href="dummy.html#what">)
-    xml = Nokogiri::XML(File.read("#{OUTPATH}/rice-en.final.xml.1.presentation.xml"))
+    xml = moxml_tree(File.read("#{OUTPATH}/rice-en.final.xml.1.presentation.xml"))
     p = xml.xpath("//xmlns:sections//xmlns:p")[4]
     p.delete("id")
     expect(p.to_xml.gsub(/ (source|id|semx-id)="[^"]+"/, "")).to be_xml_equivalent_to <<~OUTPUT
@@ -611,9 +611,9 @@ RSpec.describe Metanorma::Collection do
     file0 = File.read("#{OUTPATH}/footnotes.xml.1.html")
     file1 = File.read("#{OUTPATH}/footnotes.xml.2.html")
     file2 = File.read("#{OUTPATH}/footnotes.xml.3.html")
-    xml0 = Nokogiri::XML(file0)
-    xml1 = Nokogiri::XML(file1)
-    xml2 = Nokogiri::XML(file2)
+    xml0 = moxml_tree(file0)
+    xml1 = moxml_tree(file1)
+    xml2 = moxml_tree(file2)
     xml = "<xml>#{xml0.xpath('//a[@class = "fn-link"] | //div[@class = "footnote"]').to_xml}</xml>"
         xml, ids0 = normalize_footnote_anchor_nums(xml)
     output = <<~OUTPUT

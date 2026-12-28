@@ -28,7 +28,7 @@ class I18nDouble
 end
 
 # A faux <sections> document we return from a stubbed Asciidoctor.convert,
-# so adoc2xml's `Nokogiri::XML(c).at("//xmlns:sections")` resolves cleanly.
+# so adoc2xml's `Moxml.parse(c).at("//xmlns:sections")` resolves cleanly.
 SECTIONS_XML = <<~XML.freeze
   <doc xmlns="http://example.com/x">
     <sections><p>SENTINEL</p></sections>
@@ -96,7 +96,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
   describe "#boilerplate_snippet_cleanup hook" do
     it "is identity by default" do
       includer = Class.new { include Metanorma::Core::Boilerplate }.new
-      node = Nokogiri::XML("<root/>").root
+      node = moxml_tree("<root/>").root
       expect(includer.boilerplate_snippet_cleanup(node)).to equal(node)
     end
 
@@ -111,7 +111,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
 
   describe ".docidentifier_boilerplate_isodoc" do
     let(:doc) do
-      Nokogiri::XML(<<~XML)
+      moxml_tree(<<~XML)
         <bibdata>
           <docidentifier boilerplate="true">{{x}}-97</docidentifier>
           <docidentifier boilerplate="false">RAW-VALUE</docidentifier>
@@ -142,27 +142,27 @@ RSpec.describe Metanorma::Core::Boilerplate do
 
     describe ".docidentifier_templates?" do
       it "returns true when at least one boilerplate=true element is present" do
-        d = Nokogiri::XML(
+        d = moxml_tree(
           "<bibdata><docidentifier boilerplate='true'>X</docidentifier></bibdata>",
         )
         expect(described_class.docidentifier_templates?(d)).to be true
       end
 
       it "returns false for boilerplate=false (just a marker, not a template)" do
-        d = Nokogiri::XML(
+        d = moxml_tree(
           "<bibdata><docidentifier boilerplate='false'>X</docidentifier></bibdata>",
         )
         expect(described_class.docidentifier_templates?(d)).to be false
       end
 
       it "returns false when there is no @boilerplate attribute" do
-        d = Nokogiri::XML("<bibdata><docidentifier>X</docidentifier></bibdata>")
+        d = moxml_tree("<bibdata><docidentifier>X</docidentifier></bibdata>")
         expect(described_class.docidentifier_templates?(d)).to be false
       end
     end
 
     it "removes <docidentifier> when the rendered template is blank" do
-      doc3 = Nokogiri::XML(<<~XML)
+      doc3 = moxml_tree(<<~XML)
         <bibdata>
           <docidentifier boilerplate="true">{{x}}</docidentifier>
           <docidentifier boilerplate="true">{{x}}-97</docidentifier>
@@ -182,7 +182,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
     end
 
     it "is a no-op when there are no @boilerplate docidentifiers" do
-      doc2 = Nokogiri::XML(
+      doc2 = moxml_tree(
         "<bibdata><docidentifier>NO-ATTR</docidentifier></bibdata>",
       )
       expect(::Asciidoctor).not_to receive(:convert)

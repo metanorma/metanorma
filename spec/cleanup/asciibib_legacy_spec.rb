@@ -110,12 +110,12 @@ RSpec.describe "authored id precedence over the clause anchor" do
         </dl>
       </clause>
     XML
-    clause = Nokogiri::XML(clause_xml).root
+    clause = moxml_tree(clause_xml).root
 
     harness = AsciiBibHarness.new
     bib = harness.dl_bib_extract(clause)
     harness.validate_ref_dl(bib, clause)
-    converted = Nokogiri::XML(
+    converted = moxml_tree(
       Relaton::Bib::ItemData.new(
         **Relaton::Bib::HashParserV1.hash_to_bib(bib),
       ).to_xml,

@@ -147,7 +147,7 @@ RSpec.describe Metanorma::Requirements::Default do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::PresentationXMLConvert.new({})
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to output
@@ -288,7 +288,7 @@ RSpec.describe Metanorma::Requirements::Default do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::PresentationXMLConvert.new({})
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to output
@@ -428,7 +428,7 @@ RSpec.describe Metanorma::Requirements::Default do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::PresentationXMLConvert.new({})
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to output
@@ -568,7 +568,7 @@ RSpec.describe Metanorma::Requirements::Default do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::PresentationXMLConvert.new({})
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to output
@@ -731,7 +731,7 @@ RSpec.describe Metanorma::Requirements::Default do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::PresentationXMLConvert.new({})
+    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to output

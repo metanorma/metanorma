@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "nokogiri"
 
 # The path is the one the card names; Log's other specs live outside
 # spec/metanorma/utils as well.
@@ -15,7 +14,7 @@ RSpec.describe Metanorma::Utils::Log do
       WARN_ONE: { error: "meh thing", category: "Style", severity: 2 } }
   end
   let(:xml) do
-    Nokogiri::XML(<<~XML)
+    moxml_tree(<<~XML)
       <doc><clause id="a" anchor="A"/><clause id="b" anchor="B"/></doc>
     XML
   end
@@ -44,7 +43,7 @@ RSpec.describe Metanorma::Utils::Log do
 
     it "carries the node's line into the source span" do
       log.add(:ERR_ONE, node, stage: :lift)
-      expect(log.diagnostics.first.source_span.line).to eq node.line
+      expect(log.diagnostics.first.source_span.line).to eq node.line_number
     end
 
     it "defaults the stage to validation" do

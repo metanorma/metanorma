@@ -12,7 +12,7 @@ RSpec.describe "deeply nested sections in xref generation" do
     xml << "</sections></iso-standard>"
 
     xrefs = new_xrefs.parse_inclusions(assets: true)
-    expect { xrefs.parse(Nokogiri::XML(xml)) }.not_to raise_error
+    expect { xrefs.parse(moxml_tree(xml)) }.not_to raise_error
     expect(xrefs.get).not_to be_empty
   end
 end

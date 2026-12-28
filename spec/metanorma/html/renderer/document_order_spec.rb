@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "nokogiri"
 require "spec_helper"
 require "metanorma/html/generator"
 
@@ -16,7 +15,7 @@ RSpec.describe "HTML renderer document order" do
     xml = File.read(fixture).sub(%r{(<clause id="[^"]*"[^>]*>)}, "\\1#{content}")
     document = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
       .flavor_class("standoc").from_xml(xml)
-    Nokogiri::HTML(Metanorma::Html::Generator.generate(document, **))
+    moxml_html(Metanorma::Html::Generator.generate(document, **))
   end
 
   def words(node)
@@ -71,7 +70,7 @@ RSpec.describe "HTML renderer document order" do
       XML
     document = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
       .flavor_class("standoc").from_xml(xml)
-    html = Nokogiri::HTML(Metanorma::Html::Generator.generate(document))
+    html = moxml_html(Metanorma::Html::Generator.generate(document))
     expect(html.css("#a1, #c1, #f1").map { |s| s["id"] }).to eq(%w[a1 c1 f1])
   end
 
@@ -82,7 +81,7 @@ RSpec.describe "HTML renderer document order" do
     xml = File.read(fixture).sub("</sections>", "</sections>#{annexes.join}")
     document = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
       .flavor_class("standoc").from_xml(xml)
-    html = Nokogiri::HTML(Metanorma::Html::Generator.generate(document))
+    html = moxml_html(Metanorma::Html::Generator.generate(document))
     expect(html.css("#x1, #x2, #x3").map { |s| s["id"] }).to eq(%w[x1 x3 x2])
   end
 

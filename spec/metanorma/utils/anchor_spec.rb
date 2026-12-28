@@ -4,7 +4,7 @@ require_relative "../../../lib/utils/anchor_ranges"
 RSpec.describe Metanorma::Utils::AnchorRanges do
   describe "#anchor_map" do
     it "generates map with linear order" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section id="sec1" anchor="a1">
             <title id="title1">Title</title>
@@ -31,7 +31,7 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
 
     it "tracks next non-descendant anchor correctly" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section id="sec1" anchor="a1">
             <title id="title1">Title</title>
@@ -60,7 +60,7 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
 
     it "handles nested structures correctly" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section anchor="s1">
             <subsection anchor="s1a">
@@ -97,7 +97,7 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
 
     it "handles nodes with only id attribute" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section id="sec1">
             <para id="para1">Text</para>
@@ -119,7 +119,7 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
 
     it "handles nodes with both id and anchor attributes" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section id="sec1" anchor="a1">
             <para id="para1" anchor="a2">Text</para>
@@ -137,7 +137,7 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
 
     it "handles document with no nodes having id or anchor" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section>
             <para>Text</para>
@@ -152,7 +152,7 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
 
     it "handles last node correctly (no next_anchor)" do
-      doc = Nokogiri::XML(<<~XML)
+      doc = moxml_tree(<<~XML)
         <root>
           <section anchor="s1">
             <para anchor="p1">Last para</para>

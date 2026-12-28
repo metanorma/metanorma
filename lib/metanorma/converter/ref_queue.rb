@@ -239,6 +239,16 @@ module Metanorma
         @xref_target_code_candidates = nil
       end
 
+      # A bibliography anchor the document's cross-references may cite: the
+      # xref cleanup turns a cross-reference to it into a bibliographic
+      # reference. The Asciidoctor front end registers these as it converts
+      # the bibliography anchors; a front end that builds the bibliography
+      # otherwise registers them here.
+      def track_refid(target)
+        target.nil? || target.empty? and return
+        @refids << target
+      end
+
       def record_unresolved_xref_targets(targets)
         @unresolved_xref_targets ||= {}
         targets.each { |t| @unresolved_xref_targets[t] = true }

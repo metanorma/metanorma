@@ -22,7 +22,7 @@ RSpec.describe IsoDoc do
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
-    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+    let(:doc) { moxml_tree(presentation).remove_namespaces! }
     let(:block) { doc.at("//figure[@id='bilingual']") }
     let(:captions) { block.xpath("./fmt-name") }
 

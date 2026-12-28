@@ -6,7 +6,7 @@ RSpec.describe IsoDoc::Metadata do
   def info(input)
     c = IsoDoc::Convert.new({})
     c.convert_init(input, "test", false)
-    c.info(Nokogiri::XML(input), nil)
+    c.info(moxml_tree(input), nil)
   end
 
   let(:keyword_version_input) do
@@ -139,9 +139,9 @@ RSpec.describe IsoDoc::Metadata do
     input2 = input1.sub("1111", "2222")
     c = IsoDoc::Convert.new({})
     c.convert_init(input1, "test", false)
-    expect(c.info(Nokogiri::XML(input1), nil)[:bibdata][:docnumber])
+    expect(c.info(moxml_tree(input1), nil)[:bibdata][:docnumber])
       .to eq "1111"
-    expect(c.info(Nokogiri::XML(input2), nil)[:bibdata][:docnumber])
+    expect(c.info(moxml_tree(input2), nil)[:bibdata][:docnumber])
       .to eq "2222"
   end
 
@@ -248,7 +248,7 @@ RSpec.describe IsoDoc::Metadata do
   it "renders bibdata keyword and version paths through Liquid" do
     c = IsoDoc::Convert.new({})
     c.convert_init(keyword_version_input, "test", false)
-    c.info(Nokogiri::XML(keyword_version_input), nil)
+    c.info(moxml_tree(keyword_version_input), nil)
     template = <<~LIQUID.strip
       {{ bibdata.keyword | map: "vocab" | map: "content" | join: ", " }}|{{ bibdata.keyword[1].vocab[0].content }}|{{ bibdata.version[0].revision_date }}|{{ bibdata.version[0].draft }}
     LIQUID

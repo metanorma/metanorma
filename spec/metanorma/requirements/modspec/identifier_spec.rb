@@ -365,7 +365,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -774,7 +774,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
           </p>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({ modspecidentifierbase: "/ogc" })
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1173,7 +1173,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
           </p>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1567,7 +1567,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
           </p>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1981,7 +1981,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
           </p>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({ modspecidentifierbase: "/ogc" })
       .convert("test", input, true),
     ).at("//xmlns:foreword")

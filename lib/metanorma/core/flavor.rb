@@ -104,10 +104,24 @@ module Metanorma
           next unless org
 
           abbrev = org.respond_to?(:abbreviation) ? org.abbreviation : nil
-          abbrev = abbrev.to_s unless abbrev.is_a?(String)
+          abbrev = abbreviation_text(abbrev)
           return abbrev == publisher_abbr unless abbrev.empty?
         end
         false
+      end
+
+      # The abbreviation as text. The Relaton bibliographic record carries
+      # it as a LocalizedString (a content collection), where the earlier
+      # bibdata model gave a plain String.
+      def abbreviation_text(value)
+        return "" if value.nil?
+        return value if value.is_a?(String)
+        if value.is_a?(Array)
+          return value.map { |item| abbreviation_text(item) }.join(" ")
+        end
+        return abbreviation_text(value.content) if value.respond_to?(:content)
+
+        value.to_s
       end
 
       def model_root_class

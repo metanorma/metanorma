@@ -183,7 +183,7 @@ RSpec.describe Metanorma::Standoc do
          </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(strip_guid(xml.at("//xmlns:bibliography").to_xml))
       .to be_xml_equivalent_to output
   end
@@ -922,7 +922,7 @@ RSpec.describe Metanorma::Standoc do
             </references></bibliography>
             </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1452,7 +1452,7 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso123,ISO 123]]] _Standard_
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     tag = xml.at(
       "//*[local-name()='bibitem'][@anchor='iso123']" \
       "/*[local-name()='docidentifier'][@scope='biblio-tag']",
@@ -1472,7 +1472,7 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso124,(1)ISO 123]]] _Standard_
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     bid = "//*[local-name()='bibitem'][@anchor='iso124']"
     tag = xml.at("#{bid}/*[local-name()='docidentifier'][@scope='biblio-tag']")
     expect(tag&.text).to eq "[1]"
@@ -1487,7 +1487,7 @@ RSpec.describe Metanorma::Standoc do
 
       * [[[iso123,ISO 123]]] _Standard_
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at(
       "//*[local-name()='bibitem'][@anchor='iso123']" \
       "/*[local-name()='docidentifier'][@scope='biblio-tag']",
@@ -1510,7 +1510,7 @@ RSpec.describe Metanorma::Standoc do
       span:title[Span title]
       span:type[standard]
     INPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     tags = xml.xpath(
       "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \
       "[@scope='biblio-tag'][@type='biblio-tag-display']",
@@ -1672,7 +1672,7 @@ RSpec.describe Metanorma::Standoc do
     XML
     conv = Metanorma::Standoc::Converter.new(nil, nil)
     out = conv.smart_render_xml(item, "TEST", { title: "x" })
-    title = Nokogiri::XML(out).at("//title")
+    title = moxml_tree(out).at("//title")
     expect(title.text).to eq("Sur la révision <tab/>")
   end
 end

@@ -25,7 +25,7 @@ RSpec.describe Metanorma::Standoc do
               </sections>
               </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -53,7 +53,7 @@ RSpec.describe Metanorma::Standoc do
       ====
     INPUT
 
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:permission[@anchor = 'A']/@model").text).to eq("ogc")
     expect(xml.at("//xmlns:permission/xmlns:permission/@model").text)
       .to eq("ogc")
@@ -89,7 +89,7 @@ RSpec.describe Metanorma::Standoc do
       ====
     INPUT
 
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:permission[@anchor = 'A']/@model").text).to eq("default")
     expect(xml.at("//xmlns:permission/xmlns:permission/@model").text)
       .to eq("default")
@@ -125,7 +125,7 @@ RSpec.describe Metanorma::Standoc do
       ====
     INPUT
 
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:permission[@anchor = 'A']/@render").text).to eq("inline")
     expect(xml.at("//xmlns:permission/xmlns:permission/@render").text)
       .to eq("inline")
@@ -152,7 +152,7 @@ RSpec.describe Metanorma::Standoc do
       ====
     INPUT
 
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     expect(xml.at("//xmlns:permission[@anchor = 'A']/@model").text).to eq("ogc")
     expect(xml.at("//xmlns:permission/xmlns:permission/@model").text)
       .to eq("ogc")

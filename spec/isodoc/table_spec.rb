@@ -21,7 +21,7 @@ RSpec.describe IsoDoc do
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
-    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+    let(:doc) { moxml_tree(presentation).remove_namespaces! }
     let(:block) { doc.at("//table[@id='bilingual']") }
     let(:captions) { block.xpath("./fmt-name") }
 
@@ -901,7 +901,7 @@ RSpec.describe IsoDoc do
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
-    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+    let(:doc) { moxml_tree(presentation).remove_namespaces! }
 
     it "renders the caption of an unnumbered table as its name alone" do
       name = doc.at("//table[@id='t1']/fmt-name")
@@ -939,7 +939,7 @@ RSpec.describe IsoDoc do
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
-    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+    let(:doc) { moxml_tree(presentation).remove_namespaces! }
 
     it "emits the localized continuation caption for a continued table" do
       expect(doc.at("//table[@id='t1']/fmt-continued").text)
@@ -960,7 +960,7 @@ RSpec.describe IsoDoc do
                      "<language>zh</language><script>Hans</script>")
       pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", zh, true)
-      doc = Nokogiri::XML(pres).remove_namespaces!
+      doc = moxml_tree(pres).remove_namespaces!
       expect(doc.at("//table[@id='t1']/fmt-continued").text)
         .to eq "表1（续）"
     end
@@ -1004,7 +1004,7 @@ RSpec.describe IsoDoc do
       IsoDoc::PresentationXMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
-    let(:doc) { Nokogiri::XML(presentation).remove_namespaces! }
+    let(:doc) { moxml_tree(presentation).remove_namespaces! }
 
     it "keeps the units note unlabelled and without a note xref" do
       note = doc.at("//table[@id='t1']/note[@type='units']")

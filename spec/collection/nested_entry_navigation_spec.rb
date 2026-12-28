@@ -44,7 +44,7 @@ RSpec.describe Metanorma::Collection::Renderer do
   end
 
   def nav(html)
-    Nokogiri::HTML.fragment(html)
+    moxml_html(html)
   end
 
   def link_texts(node)

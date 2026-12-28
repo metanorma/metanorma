@@ -207,6 +207,43 @@ module Metanorma
           parts.join
         end
 
+        # A formatted title split into its caption labels (the number
+        # spans, delimiters included) and the text that remains outside
+        # them: a number-only title reads empty once the labels are gone.
+        def caption_label_split(node)
+          state = [0, []]
+          walked = walk_ordered(node) do |type, obj|
+            split_title_item(state, type, obj)
+          end
+          unless walked
+            node.each_mixed_content do |child|
+              split_title_item(state, *mixed_item(child))
+            end
+          end
+          [state.first, state.last.join]
+        end
+
+        # state is [label count, text parts].
+        def split_title_item(state, type, obj)
+          if type == :text
+            state.last << obj.to_s
+          elsif caption_label_span?(obj)
+            state[0] += 1
+          else
+            state.last << extract_plain_text(obj).to_s
+          end
+        end
+
+        def mixed_item(child)
+          child.is_a?(String) ? [:text, child] : [:element, child]
+        end
+
+        def caption_label_span?(element)
+          source_class = BaseRenderer::SPAN_ROLE_CLASSES.key("caption-label")
+          element.is_a?(Metanorma::Document::Components::Inline::SpanElement) &&
+            safe_attr(element, :class_attr).to_s == source_class
+        end
+
         def render_em(el)
           render_inline_tag("em", el)
         end

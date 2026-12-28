@@ -59,7 +59,7 @@ module Metanorma
             # suffix stripped
             def notations_for(subdivision)
               stated = vals(subdivision, :identifier).map do |identifier|
-                identifier.value.to_s.strip.downcase
+                PlainText.call(identifier).strip.downcase
               end
               (stated + [acronym_of(name_of(subdivision))]).reject(&:empty?).uniq
             end

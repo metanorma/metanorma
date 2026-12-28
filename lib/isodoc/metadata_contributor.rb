@@ -1,3 +1,4 @@
+require "eikogram/svg"
 module IsoDoc
   class Metadata
     def extract_person_names(authors)
@@ -112,7 +113,7 @@ module IsoDoc
 
     def to_datauri(src)
       /^data:/.match?(src) and return src
-      Vectory::Utils::datauri(src, @localdir)
+      Eikogram::Svg::Utils.datauri(src, @localdir)
     end
 
     def agency(xml)

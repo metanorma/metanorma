@@ -15,6 +15,9 @@ module Metanorma
 
           attribute :id, :string
           attribute :target, :string
+          # The citation form the reference takes once the cleanup resolves
+          # the target into a bibliographic reference (`inline`, `footnote`).
+          attribute :type, :string
           attribute :style, :string
           attribute :format, :string
           attribute :pagenumber, :string
@@ -29,6 +32,7 @@ module Metanorma
             mixed_content
             map_attribute "id", to: :id
             map_attribute "target", to: :target
+            map_attribute "type", to: :type
             map_attribute "style", to: :style
             map_attribute "format", to: :format
             map_attribute "pagenumber", to: :pagenumber

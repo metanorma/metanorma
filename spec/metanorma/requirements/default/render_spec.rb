@@ -323,7 +323,7 @@ RSpec.describe Metanorma::Requirements::Default do
          </permission>
       </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -540,7 +540,7 @@ RSpec.describe Metanorma::Requirements::Default do
          </requirement>
       </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -763,7 +763,7 @@ RSpec.describe Metanorma::Requirements::Default do
       </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
@@ -1001,14 +1001,14 @@ RSpec.describe Metanorma::Requirements::Default do
       </foreword>
     OUTPUT
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
       .to be_xml_equivalent_to presxml
 
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input
       .sub("<recommendation ", "<recommendation class='provision' "), true),
@@ -1158,7 +1158,7 @@ RSpec.describe Metanorma::Requirements::Default do
          </recommendation>
        </foreword>
     OUTPUT
-    out = Nokogiri::XML(
+    out = moxml_tree(
       IsoDoc::PresentationXMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")

@@ -1,3 +1,4 @@
+require "eikogram/svg"
 require "svg_conform"
 require "png_conform"
 require "yaml"
@@ -18,8 +19,8 @@ module Metanorma
 
         def image_exists(doc)
           doc.xpath("//image[@src] | //altmedia[@src]").each do |i|
-            Vectory::Utils::url?(i["src"]) and next
-            Vectory::Utils::datauri?(i["src"]) and next
+            Eikogram::Svg::Utils.url?(i["src"]) and next
+            Eikogram::Svg::Utils.datauri?(i["src"]) and next
             expand_path(i["src"]) and next
             @log.add("STANDOC_44", i.parent, params: [i["src"]])
           end
@@ -91,8 +92,8 @@ module Metanorma
           profile = png_conform_engine_profile(png_conform_profile)
           profile.nil? and return
           doc.xpath("//image[@mimetype = 'image/png'][@src]").each do |i|
-            Vectory::Utils::url?(i["src"]) and next
-            uri = Vectory::Utils::datauri?(i["src"])
+            Eikogram::Svg::Utils.url?(i["src"]) and next
+            uri = Eikogram::Svg::Utils.datauri?(i["src"])
             path = uri ? save_dataimage(i["src"]) : expand_path(i["src"])
             path or next
             PngConform::Readers::StreamingReader.open(path) do |reader|

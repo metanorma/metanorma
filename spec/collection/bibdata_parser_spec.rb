@@ -64,7 +64,7 @@ RSpec.describe Metanorma::Collection::Config::BibdataParser do
     it "lets unexpected errors surface instead of degrading to nil" do
       # a non-string argument is a caller bug: the narrow Moxml::ParseError
       # rescue must not swallow it
-      element = Nokogiri::XML("<bibdata/>").root
+      element = moxml_tree("<bibdata/>").root
       expect { described_class.from_xml(element) }
         .to raise_error(NoMethodError)
     end

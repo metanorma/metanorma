@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "zip"
-require "nokogiri"
 
 # Reads what a DOCX shows: its body text, and the header and footer lines of
 # each page slot. Tabs show as "|" and a PAGE field as "{PAGE}".
@@ -13,7 +12,7 @@ module DocxReader
   end
 
   def docx_xml(parts, name)
-    Nokogiri::XML(parts.fetch(name)).tap(&:remove_namespaces!)
+    moxml_tree(parts.fetch(name)).tap(&:remove_namespaces!)
   end
 
   def docx_body_text(path)

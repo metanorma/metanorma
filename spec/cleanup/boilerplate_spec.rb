@@ -1257,7 +1257,7 @@ RSpec.describe Metanorma::Standoc do
         </sections>
       </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1285,7 +1285,7 @@ RSpec.describe Metanorma::Standoc do
          </references>
       </bibliography>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1369,7 +1369,7 @@ A.<fn id="_" reference="__1"><p id="_">I am a colliding footnote</p>
 </sections>
 </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
@@ -1428,7 +1428,7 @@ A.<fn id="_" reference="__1"><p id="_">I am a colliding footnote</p>
        </metanorma>
     OUTPUT
     mock_boilerplate_file
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     xml.at("//xmlns:bibdata")&.remove
     expect(strip_guid(xml.to_xml))
@@ -1506,7 +1506,7 @@ A.<fn id="_" reference="__1"><p id="_">I am a colliding footnote</p>
         </metanorma>
     OUTPUT
     mock_boilerplate_file
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     xml.at("//xmlns:bibdata")&.remove
     expect(strip_guid(xml.to_xml))
@@ -1567,7 +1567,7 @@ A.<fn id="_" reference="__1"><p id="_">I am a colliding footnote</p>
            <sections> </sections>
         </metanorma>
     OUTPUT
-    xml = Nokogiri::XML(Asciidoctor.convert(input, *OPTIONS))
+    xml = moxml_tree(Asciidoctor.convert(input, *OPTIONS))
     xml.at("//xmlns:metanorma-extension")&.remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output

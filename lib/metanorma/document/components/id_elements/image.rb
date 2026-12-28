@@ -18,6 +18,10 @@ module Metanorma
             element "image"
             map_attribute "height", to: :height, render_empty: true
             map_attribute "width", to: :width, render_empty: true
+            map_attribute "filename", to: :filename
+            map_attribute "title", to: :title
+            map_attribute "longdesc", to: :longdesc
+            map_attribute "alt", to: :alt, render_empty: true
             map_attribute "align", to: :align
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id

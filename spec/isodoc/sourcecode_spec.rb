@@ -19,8 +19,8 @@ RSpec.describe IsoDoc do
     INPUT
     pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    fmt = Nokogiri::XML(pres).tap(&:remove_namespaces!).at_xpath("//fmt-sourcecode")
-    expect(fmt.inner_html).not_to match(/\A[\r\n]/)
+    fmt = moxml_tree(pres).tap(&:remove_namespaces!).at_xpath("//fmt-sourcecode")
+    expect(fmt.inner_xml).not_to match(/\A[\r\n]/)
   end
 
   it "processes sourcecode" do
@@ -103,7 +103,7 @@ RSpec.describe IsoDoc do
     expect(pres).not_to include("source-highlighter-css")
     expect(pres).not_to include("rouge-")
     expect(pres).not_to include("sl-")
-    xml = Nokogiri::XML(pres).tap(&:remove_namespaces!)
+    xml = moxml_tree(pres).tap(&:remove_namespaces!)
     fmt = xml.at("//sourcecode[@id='samplecode']/fmt-sourcecode")
     expect(fmt.text).to include("puts x")
     expect(fmt.at(".//span | .//table")).to be_nil
@@ -139,7 +139,7 @@ RSpec.describe IsoDoc do
     INPUT
     pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
-    xml = Nokogiri::XML(pres).tap(&:remove_namespaces!)
+    xml = moxml_tree(pres).tap(&:remove_namespaces!)
     fmt = xml.at("//sourcecode[@id='samplecode']/fmt-sourcecode")
     expect(fmt.text).to eq("<xml>A<b>C</b></xml>")
     expect(fmt.at(".//span | .//table")).to be_nil
@@ -165,7 +165,7 @@ RSpec.describe IsoDoc do
     INPUT
     pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
-    xml = Nokogiri::XML(pres).tap(&:remove_namespaces!)
+    xml = moxml_tree(pres).tap(&:remove_namespaces!)
     fmt = xml.at("//fmt-sourcecode")
     expect(fmt.at(".//callout[@target='A']")).not_to be_nil
     expect(fmt.at("./span")).to be_nil
