@@ -58,6 +58,19 @@ RSpec.describe Metanorma::Document::Adoc, "sections" do
     expect(adoc.index("== Scope")).to be < adoc.index("== Annex A")
   end
 
+  it "renders clauses held in a sections container subclass" do
+    subclass = Class.new(Metanorma::Standoc::Document::Sections::Sections)
+    doc = adoc_root(clause_body("<p>Scope text.</p>", id: "_scope",
+                                title: "Scope"))
+    container = doc.sections
+    custom = subclass.new
+    custom.clause = container.clause
+    doc.sections = custom
+    adoc = Metanorma::Document::Adoc.to_adoc(doc)
+    expect(adoc).to include("[[_scope]]\n== Scope")
+    expect(adoc).to include("Scope text.")
+  end
+
   it "renders a terms section and its terminology entries" do
     body = <<~XML
       <sections>

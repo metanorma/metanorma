@@ -142,8 +142,13 @@ module Metanorma
         end
 
         def container?(node)
-          node.is_a?(Lutaml::Model::Serializable) &&
-            SECTIONS_CONTAINER_NAMES.include?(node.class.name)
+          return false unless node.is_a?(Lutaml::Model::Serializable)
+
+          # Walk the ancestry: a flavor's body container subclasses the
+          # Standoc Sections container (e.g. IETF's IetfSections).
+          node.class.ancestors.any? do |ancestor|
+            SECTIONS_CONTAINER_NAMES.include?(ancestor.name)
+          end
         end
 
         def apply_slot_title(section, slot)
