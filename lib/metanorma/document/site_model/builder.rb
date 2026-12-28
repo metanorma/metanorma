@@ -576,7 +576,9 @@ module Metanorma
 
             collection_entry = @collection_entry_by_node_id[entry.id]
             node = collection_entry&.node
-            resolution = catalog.resolve(node)
+            resolution = catalog.resolve(
+              node, ancestors: entry_ancestor_nodes(collection_entry),
+            )
             if resolution
               resolutions[entry.id] = resolution
             elsif node&.payload&.ref.to_s != ""
@@ -588,6 +590,18 @@ module Metanorma
             end
           end
           resolutions
+        end
+
+        # The ancestor graph nodes of a view entry's collection entry, root
+        # first. A clause/section view entry carries no payload of its own:
+        # its page content is the fragment of the node inside the payload
+        # model tree of its nearest ancestor that carries a payload.
+        def entry_ancestor_nodes(collection_entry)
+          return [] if collection_entry.nil?
+
+          Array(collection_entry.ancestors).filter_map do |ancestor|
+            @scope.node_by_id(ancestor.id) || @scope.resolve(ancestor.id)
+          end
         end
 
         # Entry ids that are ancestors of other entries in this view. When
@@ -829,6 +843,10 @@ module Metanorma
         def register_embedded_asset(site_path, media_type, bytes)
           @embedded_files ||= {}
           @embedded_files[site_path] ||= bytes
+          register_asset_bytes(site_path, media_type, bytes)
+        end
+
+        def register_asset_bytes(site_path, media_type, bytes)
           return if @content_asset_keys[site_path]
 
           @content_asset_keys[site_path] = true
@@ -839,6 +857,22 @@ module Metanorma
             checksum: RenderHelpers.checksum(bytes),
             size: bytes.bytesize,
           )
+        end
+
+        # A model-absolute asset (outside any payload root): the bytes are
+        # carried on the model's embedded files so both serializers emit
+        # them with the site.
+        def register_external_asset(node, site_path, full)
+          return if @content_asset_keys[site_path]
+
+          content = File.binread(full)
+          media_type = node.nil? ? "" : ModelWalker.attribute(node, :type).to_s
+          if media_type.empty?
+            media_type = RenderHelpers.media_type_for(site_path)
+          end
+          @embedded_files ||= {}
+          @embedded_files[site_path] ||= content
+          register_asset_bytes(site_path, media_type, content)
         end
 
         def citation_localities_for(document)
@@ -913,7 +947,6 @@ module Metanorma
 
         def rewrite_payload_assets(resolution, entry, meta)
           root = payload_root_for(resolution)
-          return nil if root.nil?
 
           originals = []
           ModelWalker.each_node(resolution.model) do |node|
@@ -921,6 +954,7 @@ module Metanorma
 
             source = ModelWalker.attribute(node, :source).to_s
             next if skip_asset_source?(source, node)
+            next if root.nil? && !source.start_with?("/")
 
             rewritten = rewrite_payload_asset(
               node, source, root, resolution, entry, meta
@@ -956,14 +990,22 @@ module Metanorma
 
         def skip_asset_source?(source, node)
           return true if source.empty?
-          return true if source.start_with?("data:", "http://", "https://")
-          return true if source.start_with?("/")
+          return true if source.start_with?("data:", "http://", "https://",
+                                            "//")
+          # A leading slash is a model-absolute file reference when it names
+          # a file on disk (a document header imagesdir rebased to an
+          # absolute path); otherwise it is a site-absolute URL.
+          return true if source.start_with?("/") && !File.file?(source)
 
           inline = ModelWalker.attribute(node, :inline_svg).to_s
           !inline.empty?
         end
 
         def rewrite_payload_asset(node, source, root, resolution, entry, meta)
+          return rewrite_absolute_payload_asset(
+            node, source, resolution, entry, meta
+          ) if source.start_with?("/")
+
           normalized = source.delete_prefix("./")
           unless FileWriter.safe?(normalized)
             report_invalid_payload_asset(source, resolution, entry)
@@ -984,6 +1026,27 @@ module Metanorma
 
           site_path = payload_asset_path(resolution, normalized)
           register_content_asset(node, site_path, full)
+          node.source = meta.href_for(site_path)
+          true
+        end
+
+        # A model-absolute asset reference (a document imagesdir rebased to
+        # its absolute path): its bytes are read from the referenced file and
+        # emitted under a content-addressed site path so neither serializer
+        # needs a payload root for it.
+        def rewrite_absolute_payload_asset(node, source, resolution, entry,
+                                           meta)
+          full = File.expand_path(source)
+          unless File.file?(full)
+            report_missing_payload_asset(source, resolution, entry)
+            return nil
+          end
+
+          digest = RenderHelpers.checksum(source)[0, 12]
+          site_path = payload_asset_path(
+            resolution, "external/#{digest}/#{File.basename(full)}",
+          )
+          register_external_asset(node, site_path, full)
           node.source = meta.href_for(site_path)
           true
         end
@@ -1025,19 +1088,11 @@ module Metanorma
         def register_content_asset(node, site_path, full)
           return if @content_asset_keys[site_path]
 
-          @content_asset_keys[site_path] = true
           media_type = node.nil? ? "" : ModelWalker.attribute(node, :type).to_s
           if media_type.empty?
             media_type = RenderHelpers.media_type_for(site_path)
           end
-          content = File.binread(full)
-          @content_assets << SiteBundle::AssetRef.new(
-            path: site_path,
-            kind: RenderHelpers.asset_kind(site_path, media_type),
-            media_type: media_type,
-            checksum: RenderHelpers.checksum(content),
-            size: content.bytesize,
-          )
+          register_asset_bytes(site_path, media_type, File.binread(full))
         end
 
         # Resolves a relative file link in rendered document content to an

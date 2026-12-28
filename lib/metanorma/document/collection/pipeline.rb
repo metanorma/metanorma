@@ -962,7 +962,12 @@ module Metanorma
         def compile_for_targets(targets)
           graph = effective_graph
           nodes = selected_document_nodes(targets, graph)
+          nodes = nodes.reject { |node| supplied_payload?(node) }
           return [{}, []] if graph.nil? || nodes.empty?
+
+          key = compile_cache_key(nodes)
+          @compile_results ||= {}
+          return @compile_results[key] if @compile_results.key?(key)
 
           compiler = SourceCompiler.new(
             graph: graph,
@@ -975,7 +980,7 @@ module Metanorma
             nodes: nodes,
           )
           result = compiler.compile
-          [
+          @compile_results[key] = [
             {
               payloads: result.payloads,
               payload_roots: result.payload_roots,
@@ -985,6 +990,30 @@ module Metanorma
             },
             result.diagnostics,
           ]
+        end
+
+        # A document whose payload model was already supplied (a resolved
+        # document model in the builder options) is not compiled again from
+        # its source files.
+        def supplied_payload?(node)
+          payloads = @builder_options[:payloads] ||
+            @builder_options["payloads"]
+          return false unless payloads.is_a?(Hash)
+
+          ref = node.payload&.ref.to_s
+          keys = [node.id.to_s]
+          keys << ref unless ref.empty?
+          keys << ref.split("#", 2).first unless ref.empty?
+          keys.any? do |key|
+            !key.empty? && !payloads[key].nil?
+          end
+        end
+
+        # Compiling a document reads its sources and parses them into the
+        # presentation model; the result is reused across the emissions of
+        # the same selected documents (plan then build, repeated outputs).
+        def compile_cache_key(nodes)
+          [nodes.map { |node| node.id.to_s }, @compile_config]
         end
 
         def selected_document_nodes(targets, graph)

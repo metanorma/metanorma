@@ -3,12 +3,17 @@
 module Metanorma
   module Document
     class SiteModel
-      # Assigns stable, route-unique ids to rendered h2/h3 headings and
+      # Assigns stable, route-unique ids to rendered h1/h2/h3 headings and
       # records the route's in-document table of contents on each entry's
-      # Content. The slug and deduplication rules match the SPA runtime's
-      # fallback so SPA and static sidebars link to the same targets.
+      # Content. A fragment page (a clause/section rendered from the model
+      # tree, without the document's `.main-section` wrapper) carries its own
+      # heading as h1; document pages keep h1 as the page title and list
+      # their h2/h3 headings. The slug and deduplication rules match the SPA
+      # runtime's fallback so SPA and static sidebars link to the same
+      # targets.
       class HeadingExtractor
-        HEADING_TAG = /<(h[23])(\s[^>]*)?>(.*?)<\/\1>/mi
+        HEADING_TAG = /<(h[123])(\s[^>]*)?>(.*?)<\/\1>/mi
+        MAIN_SECTION = /class\s*=\s*(["'])[^"']*\bmain-section\b/i
         ID_ATTRIBUTE = /\sid\s*=\s*(["'])(.*?)\1/i
         ANY_ID_ATTRIBUTE = /\sid\s*=\s*(["'])(.*?)\1/i
         RESERVED_IDS = %w[
@@ -27,8 +32,12 @@ module Metanorma
             next if content.nil? || content.html.to_s.empty?
 
             headings = []
-            html = content.html.to_s.gsub(HEADING_TAG) do |match|
+            original = content.html.to_s
+            fragment_page = !original.match?(MAIN_SECTION)
+            html = original.gsub(HEADING_TAG) do |match|
               tag = Regexp.last_match(1)
+              next match if tag.casecmp?("h1") && !fragment_page
+
               attrs = Regexp.last_match(2).to_s
               inner = Regexp.last_match(3)
               rewrite_heading(match, tag, attrs, inner, seen, headings,
@@ -68,7 +77,7 @@ module Metanorma
             headings << Heading.new(
               id: id,
               text: text,
-              level: tag.casecmp?("h3") ? 3 : 2,
+              level: tag[1].to_i,
             )
           end
           "<#{tag}#{attrs}>#{inner}</#{tag}>"

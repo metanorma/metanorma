@@ -77,6 +77,7 @@ module Metanorma
         attribute :kind, :string
         attribute :ids, :string, collection: true, default: -> { [] }
         attribute :parent, :string
+        attribute :ancestor_kinds, :string, collection: true, default: -> { [] }
         attribute :level, :integer
         attribute :depth, :integer
         hash_attribute :metadata
@@ -93,6 +94,7 @@ module Metanorma
           map "kind", to: :kind
           map "ids", to: :ids
           map "parent", to: :parent
+          map "ancestor_kinds", to: :ancestor_kinds
           map "level", to: :level
           map "depth", to: :depth
           map "metadata", to: :metadata
@@ -110,6 +112,7 @@ module Metanorma
           map "kind", to: :kind
           map "ids", to: :ids
           map "parent", to: :parent
+          map "ancestor_kinds", to: :ancestor_kinds
           map "level", to: :level
           map "depth", to: :depth
           map "metadata", to: :metadata
@@ -183,6 +186,7 @@ module Metanorma
           end
           return false unless predicates_ok
           return false unless parent_matches?(node, graph)
+          return false unless ancestor_kinds_match?(node, graph)
           return false if level && graph.level_of(node) != level
           return false if depth && graph.level_of(node) > depth
 
@@ -306,6 +310,19 @@ module Metanorma
 
           actual = graph.structural_parent(node)
           !actual.nil? && graph.same_node?(actual, parent_node)
+        end
+
+        # Select entries by where they sit in the structural hierarchy: a node
+        # matches when any of its structural ancestors has one of the declared
+        # kinds (for example clause entries under section or part nodes).
+        def ancestor_kinds_match?(node, graph)
+          kinds = ancestor_kinds.map(&:to_s).reject(&:empty?)
+          return true if kinds.empty?
+          return false unless graph.respond_to?(:ancestors_of)
+
+          graph.ancestors_of(node).any? do |ancestor|
+            kinds.include?(ancestor.kind.to_s)
+          end
         end
 
         def resolve_parent(graph)

@@ -2,6 +2,10 @@
 
 ### Added
 
+- SiteModel fragment payloads: a view entry selected at clause/section grain resolves its page content as the fragment of that node inside its payload ancestor's model tree (authored anchor, `metadata.model_id`, number or title), rendered with the document root as context; no rendered-HTML slicing (sectionsplit replacement)
+- NodeQuery `ancestor_kinds` selection (entries with a structural ancestor of the declared kinds)
+- Collection pipeline compile reuse: already-supplied payload models are not recompiled from source, and compiled results are cached across emissions of the same documents
+- Model image assets: model-absolute image sources are emitted under content-addressed site paths in both site serializers; fragment pages record their h1 clause heading in the in-document contents
 - Update units and amendment records on divisions (`Components::UpdateUnits`), with `Document::UpdateUnits` to load anchor-keyed YAML registers and derive Records of Updates and change sets
 - Full document model for all Metanorma XML flavors: ISO, IEC, IEEE, IETF, IHO, OIML, BIPM, ITU, OGC, CC, Ribose, and Standoc
 - Autoload-based lazy loading across all modules — replaces eager `require_relative` chains
