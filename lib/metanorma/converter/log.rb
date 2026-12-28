@@ -243,6 +243,12 @@ module Metanorma
                       error: "Crossreference target %s points to an " \
                              "unnumbered %s block and will render as (??)",
                       severity: 1 },
+        STANDOC_77: { category: "Composition",
+                      error: "Required clause missing: %s", severity: 2 },
+        STANDOC_78: { category: "Composition",
+                      error: "Clause out of order: %s", severity: 2 },
+        STANDOC_79: { category: "Composition",
+                      error: "Clause %s requires attribute %s", severity: 2 },
         RELATON_1: { category: "Relaton",
                      error: "(Error from Relaton) %s",
                      severity: 0 },
