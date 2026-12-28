@@ -6,7 +6,7 @@ clauses:
     required: false
     required_attributes: [type]
   - role: normative-references
-    selector: ./sections/references[@normative='true']
+    selector: ./sections/references[@normative='true'][not(@hidden='true')]
     required_attributes: [normative]
   - role: terms
     selector: ./sections/terms | ./sections/clause[@type='terms']
@@ -15,10 +15,15 @@ clauses:
     selector: ./sections/clause[not(@type='scope' or @type='terms')]
   - role: annex
     selector: ./annex
-  # Cleanup moves both kinds of references to the trailing bibliography.
+  # Cleanup moves references here and puts grouped lists under clause
+  # wrappers. Only the visible lists carry the role and its attributes.
   - role: normative-references
-    selector: ./bibliography/references[@normative='true']
+    selector: >-
+      ./bibliography//references[@normative='true']
+      [not(ancestor::references)][not(ancestor-or-self::*[@hidden='true'])]
     required_attributes: [normative]
   - role: bibliography
-    selector: ./bibliography/references[not(@normative='true')]
+    selector: >-
+      ./bibliography//references[not(@normative='true')]
+      [not(ancestor::references)][not(ancestor-or-self::*[@hidden='true'])]
     required_attributes: [normative]

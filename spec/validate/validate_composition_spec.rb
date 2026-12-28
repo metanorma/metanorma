@@ -60,9 +60,70 @@ module Metanorma
       end
 
       it "counts relocated normative references toward the required role" do
-        require_role("normative-references")
-        checker = described_class::CompositionChecker.new(composition)
-        expect(checker.check(valid_doc)).to be_empty
+        expect(required_findings("normative-references", valid_doc)).to be_empty
+      end
+
+      def bibliography(entries)
+        document("", "<bibliography>#{entries}</bibliography>")
+      end
+
+      def required_findings(role, doc)
+        require_role(role)
+        described_class::CompositionChecker.new(composition).check(doc)
+      end
+
+      def link_only_doc
+        bibliography(<<~XML)
+          <references normative="false"/>
+          <references hidden="true" normative="true"/>
+        XML
+      end
+
+      it "ignores link-only entries after an informative bibliography" do
+        validator.composition_validate(link_only_doc)
+        expect(log.diagnostics).to be_empty
+      end
+
+      it "does not count link-only entries as required normative references" do
+        findings = required_findings("normative-references", link_only_doc)
+        expect(findings.map(&:rule_id)).to eq ["STANDOC_77"]
+      end
+
+      it "ignores a hidden informative list when requiring a bibliography" do
+        doc = bibliography('<references hidden="true" normative="false"/>')
+        findings = required_findings("bibliography", doc)
+        expect(findings.map(&:rule_id)).to eq ["STANDOC_77"]
+      end
+
+      it "counts grouped normative references without a wrapper flag" do
+        doc = bibliography('<clause><references normative="true"/></clause>')
+        expect(required_findings("normative-references", doc)).to be_empty
+      end
+
+      it "counts a nested informative group as a bibliography" do
+        group = '<clause><references normative="false"/></clause>'
+        doc = bibliography("<clause>#{group}</clause>")
+        expect(required_findings("bibliography", doc)).to be_empty
+      end
+
+      def reversed_groups
+        bibliography(<<~XML)
+          <clause><references normative="false"/></clause>
+          <clause><references id="late" normative="true"/></clause>
+        XML
+      end
+
+      it "checks order across groups at the offending references element" do
+        validator.composition_validate(reversed_groups)
+        expect(log.diagnostics).to match([late_clause("late", 6)])
+      end
+
+      it "checks the normative attribute on each grouped reference list" do
+        doc = bibliography('<clause><references id="missing"/></clause>')
+        validator.composition_validate(doc)
+        expect(log.diagnostics).to contain_exactly(
+          have_attributes(rule_id: "STANDOC_79", node_id: "missing"),
+        )
       end
 
       def late_clause(id, line)
