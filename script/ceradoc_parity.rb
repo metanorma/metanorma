@@ -1,63 +1,334 @@
+#!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Ceradoc presentation-XML parity probe.
+# Corpus parity gate for the model front end.
 #
-#   bundle exec ruby script/ceradoc_parity.rb path/to/document.adoc
+#   bundle exec ruby script/ceradoc_parity.rb [options] PATH...
 #
-# Compiles the same source through the legacy Asciidoctor front end and the
-# opt-in Ceradoc front end, then compares the generated presentation XML
-# byte for byte. Use it against mn-samples-iso while the Ceradoc model path
-# is brought to parity.
+# A PATH is an .adoc source, a directory (the .adoc files under it whose
+# header declares a Metanorma class/flavor, searched under sources/ when
+# present), or a glob. Each document is compiled through the legacy
+# Asciidoctor front end and the opt-in model front end (frontend: :model:
+# AsciiDoc -> Ceradoc CoreModel -> Metanorma::Document model -> XML), and
+# the selected XML outputs are compared byte for byte.
+#
+# Prints IDENTICAL / DIFFERS (first differing line, line counts) per
+# document and format, then a summary table. Exits non-zero on any
+# difference or compile error.
+#
+# See script/ceradoc_parity.md for the verification gate protocol, the
+# corpora, the baseline modes and the normalization policy.
 
 require "fileutils"
+require "optparse"
 require "tmpdir"
 
-source = ARGV[0] or abort "usage: bundle exec ruby script/ceradoc_parity.rb DOCUMENT.adoc"
-File.file?(source) or abort "not a file: #{source}"
+module CeradocParity
+  FORMATS = {
+    "semantic" => { key: :xml, suffix: ".xml" },
+    "presentation" => { key: :presentation,
+                        suffix: ".presentation.xml" },
+  }.freeze
+  VERSION = /\A\d[\w.-]{0,63}\z/
+  FLAVOR_PATH = %r{/mn-samples-([a-z0-9]+)/}
+  GLOB = /[*?\[\]{}]/
 
-require "metanorma"
+  module_function
 
-def compile_presentation(source, output_dir, frontend)
-  require "fileutils"
-  FileUtils.mkdir_p(output_dir)
-  compile = Metanorma::Compile.new
-  options = {
-    type: :iso,
-    extension_keys: [:presentation],
-    output_dir: output_dir,
-    agree_to_terms: true,
-    install_fonts: false,
-    novalid: true,
-    base_dir: File.dirname(File.expand_path(source)),
-  }
-  options[:frontend] = frontend if frontend
-  compile.compile(File.expand_path(source), **options)
-  File.join(output_dir, File.basename(source, ".*") + ".presentation.xml")
+  def run(argv)
+    opts, paths = options(argv)
+    require "metanorma"
+    sources = expand(paths)
+    puts "Baseline: #{opts[:baseline]} " \
+         "(legacy = no frontend; candidate = frontend: :model)"
+    puts "Comparing: #{opts[:compare].join(', ')}"
+    results = Dir.mktmpdir("ceradoc-parity") do |root|
+      sources.each_with_index.flat_map do |source, index|
+        opts[:compare].map do |format|
+          check(source, index, format, opts, root)
+        end
+      end
+    end
+    report(results)
+    results.all? { |result| result[:status] == :identical } ? 0 : 1
+  end
+
+  def options(argv)
+    opts = {
+      flavor: nil,
+      baseline: "current",
+      compare: %w[semantic presentation],
+    }
+    parser = OptionParser.new do |p|
+      p.banner = "Usage: bundle exec ruby script/ceradoc_parity.rb " \
+                 "[options] PATH..."
+      p.separator ""
+      p.separator "PATH is an .adoc file, a directory, or a glob."
+      p.separator ""
+      p.on("--flavor=FLAVOR",
+           "Override the document class/flavor (default: header " \
+           ":mn-document-class:/:flavor:, then mn-samples path hint)") do |v|
+        opts[:flavor] = v
+      end
+      p.on("--compare=FORMATS",
+           "XML to compare: both, semantic, presentation, or a " \
+           "comma-separated list (default: both)") do |v|
+        opts[:compare] = parse_compare(v)
+      end
+      p.on("--baseline=MODE",
+           "Baseline toolchain: current, gem:VERSION, or docker " \
+           "(default: current)") do |v|
+        opts[:baseline] = v
+      end
+      p.on("-h", "--help", "Show this help") do
+        puts p
+        exit 0
+      end
+    end
+    paths = parser.parse(argv)
+    usage_error("usage: ceradoc_parity.rb [options] PATH...") if paths.empty?
+    validate_baseline!(opts[:baseline])
+    [opts, paths]
+  rescue OptionParser::ParseError => e
+    usage_error("ceradoc_parity: #{e.message}")
+  end
+
+  def parse_compare(value)
+    values = value.split(",").map(&:strip).reject(&:empty?)
+    values = %w[semantic presentation] if values == ["both"]
+    unknown = values - FORMATS.keys
+    usage_error("unknown --compare value(s): #{unknown.join(', ')}") \
+      unless unknown.empty?
+    usage_error("--compare must select at least one format") if values.empty?
+    FORMATS.keys.select { |format| values.include?(format) }
+  end
+
+  def validate_baseline!(mode)
+    return if mode == "current"
+
+    if mode.start_with?("gem:")
+      version = mode.delete_prefix("gem:")
+      usage_error("gem baseline needs a version: --baseline=gem:<version>") \
+        if version.empty?
+      usage_error("invalid gem baseline version: #{version}") \
+        unless VERSION.match?(version)
+      abort "baseline mode gem:#{version} is not implemented in this " \
+            "runner yet; see script/ceradoc_parity.md (pin a separate " \
+            "bundle for the released metanorma gem and run the legacy " \
+            "front end there)"
+    elsif mode == "docker"
+      abort "baseline mode docker is not implemented in this runner yet; " \
+            "see script/ceradoc_parity.md (run the official metanorma CI " \
+            "image for the legacy baseline)"
+    else
+      usage_error("unknown --baseline mode #{mode.inspect}; expected " \
+                  "current, gem:<version>, or docker")
+    end
+  end
+
+  def usage_error(message)
+    warn message
+    exit 2
+  end
+
+  def expand(paths)
+    files = paths.flat_map do |path|
+      expanded = File.expand_path(path)
+      if File.directory?(expanded)
+        directory_sources(expanded)
+      elsif GLOB.match?(expanded)
+        Dir.glob(expanded).select { |file| File.file?(file) }.sort
+      elsif File.file?(expanded)
+        [expanded]
+      else
+        usage_error("no such file or directory: #{path}")
+      end
+    end.uniq
+    usage_error("no documents matched") if files.empty?
+    files.map { |file| File.expand_path(file) }
+  end
+
+  # A directory corpus is every .adoc under sources/ (or the directory
+  # itself) that declares a Metanorma class/flavor in its header; a plain
+  # directory of sources with no headers falls back to every .adoc file
+  # (use --flavor for those).
+  def directory_sources(dir)
+    base = if File.directory?(File.join(dir, "sources"))
+             File.join(dir, "sources")
+           else
+             dir
+           end
+    files = Dir.glob(File.join(base, "**", "*.adoc")).sort
+    documents = files.select { |file| declared_flavor(file) }
+    documents.empty? ? files : documents
+  end
+
+  def read(file)
+    File.read(file, encoding: "utf-8").scrub
+  end
+
+  def declared_flavor(file)
+    options = Metanorma::Input::Asciidoc.new.extract_metanorma_options(read(file))
+    options[:type]&.strip
+  rescue SystemCallError, ArgumentError
+    nil
+  end
+
+  def flavor_for(source, override)
+    return override if override
+
+    declared = declared_flavor(source)
+    return declared if declared && !declared.empty?
+
+    hint = source[FLAVOR_PATH, 1]
+    return hint if hint
+
+    raise ArgumentError,
+          "cannot determine flavor for #{source}; pass --flavor=FLAVOR"
+  end
+
+  def check(source, index, format, opts, root)
+    spec = FORMATS.fetch(format)
+    result = { source: source, flavor: nil, format: format }
+    begin
+      result[:flavor] = flavor_for(source, opts[:flavor])
+      legacy_dir = File.join(root, "#{index}-#{format}", "legacy")
+      model_dir = File.join(root, "#{index}-#{format}", "model")
+      compile(source, legacy_dir, result[:flavor], nil, spec[:key])
+      compile(source, model_dir, result[:flavor], :model, spec[:key])
+      legacy = File.read(output_path(source, legacy_dir, spec[:suffix]))
+      candidate = File.read(output_path(source, model_dir, spec[:suffix]))
+      compare(result, legacy, candidate)
+    rescue StandardError, SystemExit => e
+      result[:status] = :error
+      result[:error] = e.is_a?(SystemExit) ? "compiler exited (#{e.status})" :
+                                             "#{e.class}: #{e.message}"
+    end
+    result
+  end
+
+  def compile(source, output_dir, flavor, frontend, extension)
+    FileUtils.mkdir_p(output_dir)
+    compiler = Metanorma::Compile.new
+    options = {
+      type: flavor.to_sym,
+      extension_keys: [extension],
+      output_dir: output_dir,
+      agree_to_terms: true,
+      install_fonts: false,
+      novalid: true,
+      base_dir: File.dirname(File.expand_path(source)),
+    }
+    options[:frontend] = frontend if frontend
+    compiler.compile(File.expand_path(source), **options)
+    return if compiler.errors.empty?
+
+    raise "compile reported errors: #{compiler.errors.join('; ')}"
+  end
+
+  def output_path(source, output_dir, suffix)
+    stem = File.basename(source).sub(/\.[^.]*$/, "")
+    path = File.join(output_dir, "#{stem}#{suffix}")
+    File.exist?(path) or raise "missing output #{path}"
+    path
+  end
+
+  def compare(result, legacy, candidate)
+    result[:legacy_lines] = legacy.lines.size
+    result[:candidate_lines] = candidate.lines.size
+    if legacy == candidate
+      result[:status] = :identical
+      return result
+    end
+
+    legacy_lines = legacy.lines
+    candidate_lines = candidate.lines
+    common = [legacy_lines.size, candidate_lines.size].min
+    first = (0...common).find do |i|
+      legacy_lines[i] != candidate_lines[i]
+    end
+    first ||= common
+    differing = (0...common).count { |i| legacy_lines[i] != candidate_lines[i] }
+    differing += (legacy_lines.size - common) + (candidate_lines.size - common)
+    result[:status] = :differs
+    result[:first_line] = first + 1
+    result[:legacy_line] = legacy_lines[first]&.chomp
+    result[:candidate_line] = candidate_lines[first]&.chomp
+    result[:differing_lines] = differing
+    result
+  end
+
+  def report(results)
+    results.each { |result| print_result(result) }
+    puts
+    print_summary(results)
+  end
+
+  def print_result(result)
+    case result[:status]
+    when :identical
+      puts "IDENTICAL #{display(result[:source])} [#{result[:format]}] " \
+           "(#{result[:legacy_lines]} lines)"
+    when :differs
+      puts "DIFFERS   #{display(result[:source])} [#{result[:format]}] " \
+           "first differing line #{result[:first_line]} " \
+           "(legacy #{result[:legacy_lines]} lines, " \
+           "candidate #{result[:candidate_lines]} lines, " \
+           "#{result[:differing_lines]} differing lines)"
+      puts "  legacy: #{clip(result[:legacy_line])}"
+      puts "  model:  #{clip(result[:candidate_line])}"
+    when :error
+      puts "ERROR     #{display(result[:source])} [#{result[:format]}] " \
+           "#{result[:error]}"
+    end
+  end
+
+  def clip(line)
+    text = line.to_s.strip
+    text.size > 200 ? "#{text[0, 200]}..." : text
+  end
+
+  def display(source)
+    prefix = "#{Dir.pwd}/"
+    source.start_with?(prefix) ? source.delete_prefix(prefix) : source
+  end
+
+  def print_summary(results)
+    rows = results.map do |result|
+      detail = case result[:status]
+               when :identical
+                 "lines=#{result[:legacy_lines]}"
+               when :differs
+                 "first=#{result[:first_line]} " \
+                   "legacy_lines=#{result[:legacy_lines]} " \
+                   "candidate_lines=#{result[:candidate_lines]} " \
+                   "differing=#{result[:differing_lines]}"
+               else
+                 "error=#{result[:error]}"
+               end
+      [display(result[:source]), result[:flavor].to_s, result[:format],
+       result[:status].to_s.upcase, detail]
+    end
+    header = %w[Source Flavor Format Result Detail]
+    widths = header.each_index.map do |i|
+      ([header[i]] + rows.map { |row| row[i].to_s }).map(&:length).max
+    end
+    puts header.each_with_index.map { |h, i| h.ljust(widths[i]) }
+               .join(" | ").rstrip
+    rows.each do |row|
+      puts row.each_with_index.map { |c, i| c.to_s.ljust(widths[i]) }
+              .join(" | ").rstrip
+    end
+    counts = results.group_by { |result| result[:status] }
+    identical = counts.fetch(:identical, []).size
+    differs = counts.fetch(:differs, []).size
+    errors = counts.fetch(:error, []).size
+    puts
+    puts "Summary: #{results.size} comparison(s): " \
+         "#{identical} identical, #{differs} differ, #{errors} error"
+  end
 end
 
-Dir.mktmpdir("ceradoc-parity") do |dir|
-  legacy = compile_presentation(source, File.join(dir, "legacy"), nil)
-  begin
-    ceradoc = compile_presentation(source, File.join(dir, "ceradoc"), :ceradoc)
-  rescue StandardError => e
-    warn "ceradoc compile failed: #{e.class}: #{e.message}"
-    exit 1
-  end
-
-  legacy_xml = File.read(legacy)
-  ceradoc_xml = File.read(ceradoc)
-  if legacy_xml == ceradoc_xml
-    puts "identical: #{source}"
-  else
-    legacy_lines = legacy_xml.lines
-    ceradoc_lines = ceradoc_xml.lines
-    offset = (0...[legacy_lines.size, ceradoc_lines.size].min).find do |i|
-      legacy_lines[i] != ceradoc_lines[i]
-    end
-    offset ||= [legacy_lines.size, ceradoc_lines.size].min
-    warn "differs at line #{offset + 1}"
-    warn "legacy:  #{legacy_lines[offset].to_s.strip}"
-    warn "ceradoc: #{ceradoc_lines[offset].to_s.strip}"
-    exit 1
-  end
+if $PROGRAM_NAME == __FILE__
+  exit CeradocParity.run(ARGV)
 end
