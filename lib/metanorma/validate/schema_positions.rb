@@ -19,6 +19,15 @@ module Metanorma
           errors
         end
 
+        # Jing reports disallowed text just after the "</" of the end tag.
+        def end_tag(node)
+          offset = @xml.byterindex("</", element_limit(node) - 1)
+          source = @xml.byteslice(node.byte_offset...offset)
+          previous = @xml.byterindex("\n", offset) || -1
+          line = node.line + source.count("\n")
+          { line: line, column: offset - previous + 2 }
+        end
+
         def self.character_column(line, column)
           return column unless column.to_i.positive?
 

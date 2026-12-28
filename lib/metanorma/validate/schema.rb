@@ -38,9 +38,30 @@ module Metanorma
           xml = File.read(file_path)
           doc = Leptris::XML.parse(xml, readonly: true)
           errors = rng.validate_report(doc)
+          positions = SchemaPositions.new(xml, doc)
+          bookmarks_with_text(doc, xml).each do |bookmark|
+            errors << positions.end_tag(bookmark).merge(
+              kind: "text-not-allowed", offender: "bookmark",
+              message: BOOKMARK_TEXT_ERROR
+            )
+          end
           errors.empty? and return errors
 
-          SchemaPositions.new(xml, doc).normalize(errors)
+          positions.normalize(errors)
+        end
+
+        # A bookmark is a point anchor. Leptris 1.10 rejects its text
+        # in valid? but omits the finding from both report APIs.
+        BOOKMARK_TEXT_ERROR =
+          "text not allowed here; expected the element end-tag".freeze
+
+        def bookmarks_with_text(doc, xml)
+          return [] unless xml.include?("bookmark")
+
+          ns = @conv&.xml_namespace
+          return [] if ns.to_s.empty?
+
+          doc.xpath("//m:bookmark[text()[normalize-space(.)]]", { "m" => ns })
         end
 
         # The packed toolchain serves gem files from a memfs that the
@@ -142,6 +163,10 @@ module Metanorma
           f = add_ns_to_fragment(xml_fragment) or
             return [true,
                     "Fragment is not well-formed XML, not validating"]
+          if bookmarks_with_text(f, xml_fragment).any?
+            return [false, [BOOKMARK_TEXT_ERROR]]
+          end
+
           name = f.root.name
           defines = element_defines(name)
           defines.empty? and return [false, "Did not expect element #{name}"]

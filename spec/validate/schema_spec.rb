@@ -239,6 +239,24 @@ RSpec.describe Metanorma::Standoc do
       end
     end
 
+    it "reports text inside a bookmark through STANDOC_7",
+       :aggregate_failures do
+      xml = valid_rng_xml.sub("x</p>", '<bookmark id="i">text</bookmark>x</p>')
+      validator = validator_class.new(xml)
+      expect { validator.schema_validate(nil, schema) }
+        .not_to output(/Syntax Valid!/).to_stderr
+      expect(validator.log.diagnostics).to match([
+        have_attributes(message_ref: "STANDOC_7", stage: "validation",
+                        message: /text not allowed/,
+                        source_span: have_attributes(line: 6, column: 40)),
+      ])
+    end
+
+    it "locates bookmark text at the closing tag after multibyte text" do
+      xml = valid_rng_xml.sub("x</p>", "<bookmark id='i'>\n日本</bookmark></p>")
+      expect(validation_positions(xml)).to eq([[7, 5]])
+    end
+
     it "reports an incomplete clause at its closing tag like Jing" do
       xml = valid_rng_xml.sub('id="a"', 'id="a" type="scope"')
         .sub(/<p .*?<\/p>/, '<title id="t">Empty</title>')
@@ -337,6 +355,16 @@ RSpec.describe Metanorma::Standoc do
     def valid_fragment?(xml)
       conv = Metanorma::Standoc::Converter.new(:standoc, {})
       conv.validate_class.new(conv).validate_document_fragment(xml).first
+    end
+
+    it "rejects text inside a bookmark but accepts text after it",
+       :aggregate_failures do
+      expect(valid_fragment?('<p><bookmark id="x">text</bookmark></p>'))
+        .to be false
+      cdata = '<p><bookmark id="x"><![CDATA[text]]></bookmark></p>'
+      expect(valid_fragment?(cdata)).to be false
+      expect(valid_fragment?('<p><bookmark id="x"/>text</p>')).to be true
+      expect(valid_fragment?('<p><bookmark id="x"> </bookmark></p>')).to be true
     end
 
     it "rejects what leptris does not expect", :aggregate_failures do
