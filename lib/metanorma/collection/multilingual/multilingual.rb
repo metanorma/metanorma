@@ -625,7 +625,7 @@ module Metanorma
       end
 
       def htmlconv
-        x = Asciidoctor.load nil, backend: Util::taste2flavor(@flavor)
+        x = Asciidoctor.load nil, backend: Util::flavor_backend(@flavor)
         x.converter.html_converter(@converter_opt)
       end
 

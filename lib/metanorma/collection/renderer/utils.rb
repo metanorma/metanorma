@@ -257,7 +257,7 @@ module Metanorma
       def pdfconv_prep
         flavor = Util::taste2flavor(@flavor).to_sym
         taste_opts = Util::taste2isodoc_attrs(@flavor, :pdf)
-        x = Asciidoctor.load nil, backend: flavor
+        x = Asciidoctor.load nil, backend: Util::flavor_backend(flavor)
         [flavor, taste_opts, x]
       end
 
