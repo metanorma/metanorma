@@ -242,6 +242,25 @@ module Metanorma
         @generated[path] = candidate
       end
 
+      # A generated anchor unique in the document: <prefix>-<ncname(text)>,
+      # suffixed when already taken (the legacy term/symbol anchors).
+      def unique_anchor(prefix, text)
+        @anchor_registry ||= {}
+        base = "#{prefix}-#{anchor_slug(text)}"
+        candidate = base
+        index = 1
+        while @anchor_registry[candidate]
+          candidate = "#{base}-#{index}"
+          index += 1
+        end
+        @anchor_registry[candidate] = true
+        candidate
+      end
+
+      def anchor_slug(text)
+        Metanorma::Utils.to_ncname(text.to_s.gsub(/[[:space:]]+/, "-"))
+      end
+
       def unsupported(node, path, detail = nil)
         raise UnsupportedNode,
               "#{node.class} at #{path}#{": #{detail}" if detail}"
@@ -439,6 +458,7 @@ module Metanorma
           concept = C::Inline::ConceptElement.new(
             refterm: [refterm.to_s.strip],
             renderterm: [renderterm.to_s.strip],
+            xref: [C::Inline::XrefElement.new(target: "term-#{anchor_slug(refterm)}")],
           )
           append(parent, "concept", concept)
         when CORE::InlineElement

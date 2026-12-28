@@ -79,6 +79,10 @@ module Metanorma
             terms = [item.term] if terms.empty?
             terms.each_with_index do |term, _j|
               dt = C::Lists::DtElement.new(content: [term])
+              if @in_definitions
+                dt.id = "_#{Metanorma::Utils.random_uuid}"
+                dt.anchor = unique_anchor("symbol", term)
+              end
               append(list, "dt", dt)
             end
             dd = C::Lists::DdElement.new(id: id(item, "#{path}/#{i}/dd"))
