@@ -5,12 +5,13 @@ require "spec_helper"
 # selectable, gets its suffix, and picks its presentation/semantic leg, and the
 # active taste is carried into isodoc options for the taste-aware Processor.
 RSpec.describe "Metanorma::Compile taste-aware output selection" do
-  # Real stand-in processor (no mocking library): only the two methods the
+  # Real stand-in processor (no mocking library): only the methods the
   # helpers call.
   let(:processor) do
     Class.new do
       def output_formats = { html: "html", xml: "xml" }
       def use_presentation_xml(ext) = ext == :html
+      def document_transformers = {}
     end.new
   end
 
@@ -104,5 +105,33 @@ RSpec.describe "Metanorma::Compile taste-aware output selection" do
     )
     expect(ret[:output_formats][:presentation]).to be_nil
     expect(shared).to eq(original)
+  end
+
+  context "with a processor-declared document-model format" do
+    let(:processor) do
+      Class.new(Metanorma::Processor) do
+        def initialize # rubocop:disable Lint/MissingSuper
+          @short = :widget
+        end
+
+        def output_formats
+          { html: "html", xml: "xml" }
+        end
+
+        def document_transformers
+          { widgetsts: { suffix: "widget.sts.xml", presentation: true } }
+        end
+      end.new
+    end
+
+    it "offers the flavor's own format without a taste" do
+      fmts = compile.send(:effective_output_formats, {})
+      expect(fmts[:widgetsts]).to eq("widget.sts.xml")
+    end
+
+    it "takes the presentation leg from the processor's spec" do
+      expect(compile.send(:uses_presentation_xml?, :widgetsts, {}))
+        .to be(true)
+    end
   end
 end
