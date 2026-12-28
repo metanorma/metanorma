@@ -20,7 +20,7 @@ module Metanorma
       def initialize(messages = {})
         @log = {}
         @suppressed_messages = []
-        @suppression = nil
+        @suppression_overrides = {}
         @suppress_log = { severity: 4, category: [], error_ids: [],
                           error_regexes: [], locations: [] }
         # copies: the message tables are frozen for the worker Ractors
@@ -145,9 +145,7 @@ module Metanorma
       def diagnostics
         list = @diagnostics || []
         filter_locations? and list = list.reject do |d, range_id|
-          diagnostic_ids(d).any? do |id|
-            entry_in_suppress_range?({ error_id: id }, range_id)
-          end
+          entry_in_suppress_range?({ error_ids: diagnostic_ids(d) }, range_id)
         end
         Metanorma::Diagnostic::Report.aggregate(list.map(&:first))
       end
@@ -186,6 +184,7 @@ module Metanorma
         id = message_id(diagnostic) or return
         category = @msg[id.to_sym][:category]
         entry = diagnostic_entry(diagnostic)
+        entry[:error_ids] = diagnostic_ids(diagnostic)
         (@log[category] ||= []) << entry
         loc = entry[:location]
         display_entry(category, loc.empty? ? nil : loc, entry, display)
@@ -227,12 +226,30 @@ module Metanorma
         !severity.nil? && @suppress_log[:severity] <= severity
       end
 
-      # The first action the hook gives for any of the diagnostic's ids.
+      # A taste that supplies its own policy starts resolution at the
+      # taste layer for that rule, even when no higher rules exist.
+      def configure_suppression(config, taste_codes, higher)
+        @suppression = config
+        @suppression_overrides = taste_codes.to_h { |code| [code, higher] }
+      end
+
       def diagnostic_suppression_action(diagnostic)
-        @suppression or return nil
-        ref = message_id(diagnostic)
-        diagnostic_ids(diagnostic).each do |id|
-          action = @suppression.action_for(
+        hook = @suppression_overrides.fetch(diagnostic.rule_id, @suppression)
+        hook or return nil
+        ids = diagnostic_ids(diagnostic)
+        ref = message_id(diagnostic) || ids.first
+        if hook.respond_to?(:action_for_ids)
+          category = @msg.dig(ref.to_sym, :category)
+          return hook.action_for_ids(ids, message: diagnostic.message,
+                                          category:)
+        end
+        hook_action(hook, diagnostic, ids, ref)
+      end
+
+      # Custom hooks implement the original single-id contract.
+      def hook_action(hook, diagnostic, ids, ref)
+        ids.each do |id|
+          action = hook.action_for(
             id: id, message: diagnostic.message,
             category: @msg.dig((ref || id).to_sym, :category),
             severity: diagnostic.severity, location: diagnostic.node_anchor
@@ -479,10 +496,14 @@ module Metanorma
         @suppress_log[:locations].each do |loc|
           entry_in_suppress_range_prep(loc)
           @anchor_ranges.in_range?(id, loc[:from], loc[:to]) or next
-          loc[:error_ids].empty? || loc[:error_ids]
-            .include?(entry[:error_id].to_s) and return true
+          return true if location_rule_matches?(loc, entry)
         end
         false
+      end
+
+      def location_rule_matches?(loc, entry)
+        ids = entry[:error_ids] || [entry[:error_id].to_s]
+        loc[:error_ids].empty? || loc[:error_ids].intersect?(ids)
       end
     end
   end

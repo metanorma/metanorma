@@ -93,6 +93,25 @@ RSpec.describe Metanorma::Parity::DiagnosticDiff do # rubocop:disable RSpec/Spec
   end
 
   describe "diagnostics sharing a key" do
+    def cited(citation)
+      item = diagnostic("iso.style.title", "warning", anchor: "a")
+      item.citation = citation
+      item
+    end
+
+    it "detects a lost publisher citation" do
+      diff = described_class.new(report(cited("§4")), report(cited(nil))).diff
+      expect(diff.changed.map { |c| c.baseline.citation }).to eq(["§4"])
+    end
+
+    it "pairs matching citations before reporting a changed one" do
+      baseline = report(cited("§4"), cited("§5"))
+      build = report(cited("§5"), cited("§6"))
+      changes = described_class.new(baseline, build).diff.changed
+      expect(changes.map { |c| [c.baseline.citation, c.build.citation] })
+        .to eq([["§4", "§6"]])
+    end
+
     it "detects severity drift even when the policy and anchor agree" do
       before = diagnostic("generic.status", "error", anchor: "a", severity: 1)
       build = diagnostic("generic.status", "error", anchor: "a", severity: 0)

@@ -209,10 +209,20 @@ module Metanorma
           # exclude patterns) alone.
           def action_for(id:, message: nil, category: nil, severity: nil,
                          location: nil)
-            rule = code_rule(id)
+            action_for_ids([id], message: message, category: category)
+          end
+
+          # A migrated rule can have a message reference and a legacy
+          # alias. Check every explicit code before any family fallback.
+          def action_for_ids(ids, message:, category:)
+            rule = ids.lazy.map { |id| code_rule(id) }.find(&:itself)
             return rule.action(message: message) if rule
 
-            family_action(id, category)
+            ids.each do |id|
+              action = family_action(id, category)
+              return action if action
+            end
+            nil
           end
 
           def code_rule(id)

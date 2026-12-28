@@ -30,22 +30,27 @@ module Metanorma
         new(document: document, diagnostics: diagnostics)
       end
 
-      # Combine channels after filtering. An unknown anchor is not a
-      # shared location. When channels disagree, keep the stricter policy
+      # Legacy ids can cover several findings on one element. Only
+      # namespaced rules have a stable identity for merging channels.
+      # When channels disagree, keep the stricter policy
       # so a duplicate warning cannot hide a build failure.
       def self.aggregate(*streams)
         groups = streams.flatten.group_by.with_index do |diagnostic, index|
-          anchor = diagnostic.node_anchor || diagnostic.node_id
-          anchor ? [diagnostic.rule_id, anchor] : index
+          identity(diagnostic) || index
         end
         groups.values.map { |items| items.min_by { |item| rank(item) } }
+      end
+
+      def self.identity(diagnostic)
+        anchor = diagnostic.node_anchor || diagnostic.node_id
+        [diagnostic.rule_id, anchor] if anchor && diagnostic.namespace
       end
 
       def self.rank(diagnostic)
         [Diagnostic::POLICIES.index(diagnostic.policy) || Diagnostic::POLICIES.size,
          diagnostic.severity || 4]
       end
-      private_class_method :rank
+      private_class_method :identity, :rank
 
       def by_namespace
         Array(diagnostics).group_by(&:namespace)

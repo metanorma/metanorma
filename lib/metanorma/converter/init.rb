@@ -127,13 +127,12 @@ module Metanorma
 
         path = node.options[:validation_config] if node.respond_to?(:options)
         invocation = load_suppression_config(path, "invocation") if path
-        layers = [flavor_cfg, taste_cfg, doc_cfg, invocation].compact
-        return if layers.empty?
+        higher = [taste_cfg, doc_cfg, invocation].compact
+          .reduce { |base, layer| base.merge(layer) }
+        config = [flavor_cfg, higher].compact.reduce(&:merge)
+        return if config.nil? || config.empty?
 
-        config = layers.reduce { |base, higher| base.merge(higher) }
-        return if config.empty?
-
-        @log.suppression = config
+        @log.configure_suppression(config, Array(@taste_policy_codes), higher)
         log_suppression_dump([flavor_src, taste_src, doc_src, path].compact,
                              config)
       end
@@ -157,15 +156,21 @@ module Metanorma
       # Publishers and tastes can overlay the engine's catalog beside
       # their existing validation policy. Document rules apply on emit.
       def init_diagnostic_catalog(node)
+        @taste_policy_codes = []
         flavor = validation_flavor_name
         load_catalog_layer("metanorma-#{flavor}", flavor)
         taste = node.attr("taste") || ENV["METANORMA_TASTE"] or return
-        load_catalog_layer("metanorma-taste-#{taste}", taste)
+        @taste_policy_codes =
+          load_catalog_layer("metanorma-taste-#{taste}", taste)
       end
 
       def load_catalog_layer(gem_name, dir)
-        path = validation_policy_path(gem_name, dir, "messages.yml") or return
-        @log.catalog.overlay(YAML.safe_load_file(path))
+        path = validation_policy_path(gem_name, dir, "messages.yml") or return []
+        entries = YAML.safe_load_file(path)
+        @log.catalog.overlay(entries)
+        entries.filter_map do |code, entry|
+          code if entry.key?("severity") || entry.key?("policy")
+        end
       end
 
       # A gem layer: +gem_name+ ships
