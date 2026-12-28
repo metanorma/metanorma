@@ -53,9 +53,6 @@ module Metanorma
           attribute :quote_blocks,
                     Metanorma::Document::Components::MultiParagraph::QuoteBlock,
                     collection: true
-          attribute :reviews,
-                    Metanorma::Document::Components::MultiParagraph::ReviewBlock,
-                    collection: true
           attribute :definition_lists,
                     Metanorma::Document::Components::Lists::DefinitionList,
                     collection: true
@@ -165,7 +162,6 @@ module Metanorma
         "admonition" => :admonitions,
         "sourcecode" => :sourcecode_blocks,
         "quote" => :quote_blocks,
-        "review" => :reviews,
         "dl" => :definition_lists,
         "termsource" => :term_sources,
         "pre" => :literal_blocks,

@@ -34,13 +34,6 @@ module Metanorma
         attribute :p,
                   Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                   collection: true
-        # During content validation a document without a heading can
-        # still have loose assets before the schema check runs.
-        attribute :tables, Metanorma::Document::Components::Tables::TableBlock,
-                  collection: true
-        attribute :figures,
-                  Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
-                  collection: true
 
         xml do
           element "sections"
@@ -48,8 +41,6 @@ module Metanorma
 
           Metanorma::Standoc::Document::SectionXmlMapping.apply_sections_elements(self)
           map_element "p", to: :p
-          map_element "table", to: :tables
-          map_element "figure", to: :figures
           Metanorma::Standoc::Document::SectionXmlMapping.apply_sections_attributes(self)
         end
       end

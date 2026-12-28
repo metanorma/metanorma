@@ -46,9 +46,6 @@ module Metanorma
           # The audio file to be included in the figure as its main content.
           attribute :audio, Metanorma::Document::Components::IdElements::Audio
 
-          attribute :table, "Metanorma::Document::Components::Tables::TableBlock",
-                    collection: true
-
           # Figures embedded within the main figure.
           attribute :figure,
                     Metanorma::Document::Components::AncillaryBlocks::Subfigure, collection: true
@@ -133,7 +130,6 @@ module Metanorma
             map_element "video", to: :video
             map_element "audio", to: :audio
             map_element "figure", to: :figure
-            map_element "table", to: :table
             map_element "dl", to: :dl
             map_element "p", to: :p
             map_element "sourcecode", to: :sourcecode

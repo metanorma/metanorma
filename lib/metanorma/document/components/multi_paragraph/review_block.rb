@@ -6,12 +6,6 @@ module Metanorma
       module MultiParagraph
         # Block intended to capture reviewer comments about some text in the document.
         class ReviewBlock < ParagraphsBlock
-          attribute :table, "Metanorma::Document::Components::Tables::TableBlock",
-                    collection: true
-          attribute :figure,
-                    "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
-                    collection: true
-
           # The party who has offered the comment.
           attribute :reviewer, :string
 
@@ -30,10 +24,6 @@ module Metanorma
 
           xml do
             element "review"
-            ordered
-            map_attribute "id", to: :id
-            map_element "table", to: :table
-            map_element "figure", to: :figure
             map_attribute "reviewer", to: :reviewer
             map_attribute "date", to: :date
             map_attribute "from", to: :applies_from

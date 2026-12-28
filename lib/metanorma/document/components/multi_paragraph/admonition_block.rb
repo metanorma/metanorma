@@ -59,9 +59,6 @@ module Metanorma
                     Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
 
-          attribute :table, "Metanorma::Document::Components::Tables::TableBlock",
-                    collection: true
-
           # A figure set inside the admonition (a boxed example with its picture).
           attribute :figure,
                     "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
@@ -102,7 +99,6 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "quote", to: :quote
             map_element "figure", to: :figure
-            map_element "table", to: :table
             map_element "fmt-name", to: :fmt_name
           end
         end

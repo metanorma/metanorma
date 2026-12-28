@@ -45,9 +45,13 @@ module Metanorma
         # Each declaration becomes a Lutaml rule. The context is a typed
         # document node, and the location is its semantic id when available.
         class Rule < Lutaml::Model::Validation::Rule
+          attr_reader :contexts, :except_under
+
           def initialize(declaration)
             super()
             @rule = declaration
+            @contexts = model_classes(declaration.context)
+            @except_under = model_classes(declaration.except_under)
           end
 
           def code
@@ -62,12 +66,8 @@ module Metanorma
             @rule.severity
           end
 
-          def contexts
-            @rule.context
-          end
-
           def applicable?(node)
-            contexts.include?(node.class.name) && !excluded?(node) &&
+            contexts.include?(node.class) && !excluded?(node) &&
               (!@rule.when_present || present?(node, @rule.when_present))
           end
 
@@ -79,6 +79,10 @@ module Metanorma
           end
 
           private
+
+          def model_classes(names)
+            Array(names).uniq.map { |name| Object.const_get(name, false) }
+          end
 
           def enclosing_id(node)
             while node
@@ -96,15 +100,68 @@ module Metanorma
           end
 
           def excluded?(node)
-            return false if @rule.except_under.nil? || @rule.except_under.empty?
+            return false if except_under.empty?
 
             parent = node.lutaml_parent
             while parent
-              return true if @rule.except_under.include?(parent.class.name)
+              return true if except_under.include?(parent.class)
 
               parent = parent.lutaml_parent
             end
             false
+          end
+        end
+
+        # Content validation runs before schema validation. A flavor wrapper
+        # or misplaced block can be absent from its parent's XML mapping.
+        # Keep the source alongside the model and resume deserialization at
+        # the next known type, including ancestors used by except_under.
+        class ModelReader
+          def initialize(rules)
+            @types = {}
+            classes = rules.flat_map { |r| r.contexts + r.except_under }
+            [Document::Root, *classes].uniq.each do |klass|
+              @types[klass.mappings_for(:xml).root_element] ||= klass
+            end
+            @mappings = {}
+          end
+
+          def each_node(root, &)
+            return enum_for(:each_node, root) unless block_given?
+
+            visit(root, nil, nil, &)
+          end
+
+          private
+
+          def visit(source, model, parent, &block)
+            model ||= fragment(source, parent)
+            yield model, source if model
+
+            indices = Hash.new(0)
+            source.elements.each do |element|
+              name = element.name
+              child = mapped_child(model, name, indices[name]) if model
+              indices[name] += 1
+              visit(element, child, model || parent, &block)
+            end
+          end
+
+          def mapped_child(model, name, index)
+            mapping = @mappings[model.class] ||=
+              model.class.mappings_for(:xml).elements.to_h do |m|
+                [m.name, m.to]
+              end
+            attribute = mapping[name] or return
+            child = Array(model.public_send(attribute))[index]
+            child if child.is_a?(Lutaml::Model::Serializable)
+          end
+
+          def fragment(source, parent)
+            klass = @types[source.name] or return
+            model = klass.from_xml(source.to_xml)
+            model.lutaml_parent = parent
+            model
           end
         end
 
@@ -115,83 +172,40 @@ module Metanorma
           end
         end
 
-        # Section and colophon fragments are also passed directly to
-        # content checks. Give them their usual document parent.
-        def schematron_model(root)
-          xml = root.to_xml
-          if %w[sections colophon].include?(root.name)
-            xml = "<metanorma>#{xml}</metanorma>"
-          end
-          Document::Root.from_xml(xml)
-        end
-        private :schematron_model
-
         def schematron_validate(root)
-          findings = schematron_findings(schematron_model(root))
-          return if findings.empty?
-
-          locations = finding_locations(root, findings)
-          findings.each do |finding, node|
-            source = finding_source(node, locations[finding.location] || root)
+          rules = schematron_rules
+          nodes = ModelReader.new(rules).each_node(root)
+          schematron_findings(nodes, rules).each do |finding, source|
             @log.add(finding.code, source, params: [finding.message])
           end
         end
 
-        # Recover the original log context and source line only after
-        # the model rules have decided which nodes failed.
-        def finding_locations(root, findings)
-          locations = findings.to_h { |finding, _node| [finding.location, nil] }
-          root.traverse do |node|
-            next unless node.element?
-
-            id = node["id"]
-            locations[id] = node if id && locations.key?(id)
-          end
-          locations
-        end
-        private :finding_locations
-
-        # An id locates the enclosing block. Follow the mapped children
-        # back down to the asset so siblings keep distinct lines and context.
-        def finding_source(node, source)
-          return source if node.respond_to?(:id) && node.id
-
-          parent = node.lutaml_parent
-          return source unless parent
-
-          container = finding_source(parent, source)
-          name, index = child_position(parent, node)
-          return container unless name
-
-          elements = container.elements.select { |e| e.name == name }
-          elements.fetch(index, container)
-        end
-        private :finding_source
-
-        def child_position(parent, node)
-          parent.class.mappings_for(:xml).elements.each do |mapping|
-            siblings = Array(parent.public_send(mapping.to))
-            index = siblings.index { |child| child.equal?(node) }
-            return [mapping.name, index] if index
-          end
-          nil
-        end
-        private :child_position
-
         def schematron_diagnostics(model)
-          schematron_findings(model).map(&:first)
+          walker = Metanorma::Document::SiteModel::ModelWalker
+          nodes = walker.each_node(model)
+          schematron_findings(nodes, schematron_rules).map(&:first)
         end
 
-        def schematron_findings(model)
-          walker = Metanorma::Document::SiteModel::ModelWalker
-          nodes = walker.each_node(model).group_by { |node| node.class.name }
-          schematron_rules.flat_map do |rule|
-            rule.contexts.flat_map do |context|
-              nodes.fetch(context, []).flat_map do |node|
-                rule.check(node).map { |finding| [finding, node] }
-              end
+        def rules_by_type(rules)
+          by_type = Hash.new { |hash, type| hash[type] = [] }
+          rules.each do |rule|
+            rule.contexts.each { |type| by_type[type] << rule }
+          end
+          by_type
+        end
+        private :rules_by_type
+
+        # Dispatch by model class in one pass. Emit in declaration order,
+        # preserving document order across a rule's different contexts.
+        def schematron_findings(nodes, rules)
+          by_type = rules_by_type(rules)
+          results = rules.to_h { |rule| [rule, []] }
+          nodes.each do |node, source|
+            by_type[node.class].each do |rule|
+              rule.check(node).each { |issue| results[rule] << [issue, source] }
             end
           end
+          results.values.flatten(1)
         end
         private :schematron_findings
       end

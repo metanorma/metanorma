@@ -18,8 +18,6 @@ module Metanorma
           attribute :ul, Metanorma::Document::Components::Lists::UnorderedList,
                     collection: true
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
-          attribute :table, Metanorma::Document::Components::Tables::TableBlock,
-                    collection: true
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement,
                     collection: true
           attribute :fmt_xref_label,
@@ -39,7 +37,6 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "ul", to: :ul
             map_element "dl", to: :dl
-            map_element "table", to: :table
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name
           end

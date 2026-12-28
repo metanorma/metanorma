@@ -19,8 +19,6 @@ module Metanorma
         attribute :termnote, Metanorma::Standoc::Document::Terms::TermNote,
                   collection: true
         attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
-        attribute :table, Metanorma::Document::Components::Tables::TableBlock,
-                  collection: true
         attribute :ol, Metanorma::Document::Components::Lists::OrderedList,
                   collection: true
         attribute :ul, Metanorma::Document::Components::Lists::UnorderedList,
@@ -40,7 +38,6 @@ module Metanorma
           map_element "p", to: :p
           map_element "termnote", to: :termnote
           map_element "dl", to: :dl
-          map_element "table", to: :table
           map_element "ol", to: :ol
           map_element "ul", to: :ul
           map_element "formula", to: :formula

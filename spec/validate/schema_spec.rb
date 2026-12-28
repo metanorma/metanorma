@@ -1,4 +1,6 @@
 require "spec_helper"
+require "open3"
+require "rbconfig"
 
 RSpec.describe Metanorma::Standoc do
   describe "schema validation" do
@@ -123,9 +125,6 @@ RSpec.describe Metanorma::Standoc do
       XML
     end
 
-    let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
-    let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
-
     it "emits an RNG violation as a Diagnostic with line, column and " \
        "rule_id" do
       validator = validator_class.new(rng_xml)
@@ -141,6 +140,85 @@ RSpec.describe Metanorma::Standoc do
       expect([d.severity, d.policy]).to eq [2, "warning"]
     end
 
+    it "keeps the Schematron channel separate from the RNG mixin" do
+      mixin = Metanorma::Standoc::Validate::Schema
+      schematron = %i(schematron_validate schematron_diagnostics
+                      schematron_diagnostic claim_assert_id squash
+                      schematron_assert_ids rule_assert_ids
+                      rule_context_paths node_paths)
+      defined = schematron.select do |m|
+        mixin.method_defined?(m) || mixin.private_method_defined?(m)
+      end
+
+      expect(defined).to be_empty
+    end
+
+    # The full converter boots Moxml, which preloads every Leptris XML
+    # autoload for Ractors. Isolate Schema with just its Utils namespace
+    # so the load check measures the RNG compiler's own dependencies.
+    it "loads and compiles the RNG schema without loading Schematron" do
+      lib = File.expand_path("../../lib", __dir__)
+      script = <<~RUBY
+        module Metanorma
+          module Standoc
+            module Utils; end
+          end
+        end
+        require "metanorma/validate/schema"
+        validator = Object.new.extend(Metanorma::Standoc::Validate::Schema)
+        validator.compiled_schema_rng(ARGV.fetch(0))
+        puts $LOADED_FEATURES.grep(%r{leptris/xml/schematron})
+      RUBY
+      output, errors, status = Open3.capture3(RbConfig.ruby, "-I", lib,
+                                              "-e", script, schema)
+      expect(status).to be_success, errors
+      expect(output).to be_empty
+    end
+
+    it "lists each emitted finding once in the err.html store, under " \
+       "STANDOC_7 at its XML line and column" do
+      validator = validator_class.new(rng_xml)
+      validator.schema_validate(nil, schema)
+      entry = validator.log.messages
+        .find { |m| m[:error] == 'attribute "bogus" not allowed' }
+
+      expect(validator.log.messages.size)
+        .to eq validator.log.diagnostics.size
+      expect(entry).to include(error_id: "STANDOC_7",
+                               location: "XML Line 000005:27",
+                               line: "000005", severity: 2)
+    end
+
+    it "keeps STANDOC_7 error-id filtering for the RNG channel" do
+      validator = validator_class.new(rng_xml)
+      validator.log.suppress_log[:error_ids] << "STANDOC_7"
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics).to be_empty
+      expect(validator.log.messages).to be_empty
+    end
+
+    it "applies a STANDOC_7 suppression rule to the RNG channel" do
+      validator = validator_class.new(rng_xml)
+      hook = Object.new
+      def hook.action_for(id:, message:, **)
+        (id == "STANDOC_7" && message.include?("bogus")) or return nil
+        { action: :exclude, reason: "bogus attribute" }
+      end
+      validator.log.suppression = hook
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics.map(&:message).join)
+        .not_to include("bogus")
+      expect(validator.log.suppressed_messages.map { |m| m[:error_id] })
+        .to eq ["STANDOC_7"]
+    end
+  end
+
+  describe "Schematron model rules" do
+    let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
+    let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
+
     it "runs the Schematron title rules on the semantic model" do
       xml = <<~XML
         <metanorma><sections><clause id="c"><title>Assets</title>
@@ -149,6 +227,9 @@ RSpec.describe Metanorma::Standoc do
         </clause></sections></metanorma>
       XML
       doc = Moxml.new.parse(xml)
+      compiler = Leptris::XML::Schematron::Schema
+      allow(compiler).to receive(:parse).and_call_original
+      allow(compiler).to receive(:parse_file).and_call_original
       model_validator.asset_title_style(doc.root)
       expected = Metanorma::Utils::Log.new(converter.log_messages)
       clause = doc.root.elements.first.elements.first
@@ -157,6 +238,8 @@ RSpec.describe Metanorma::Standoc do
         expected.add("STANDOC_48", asset, display: false, params: [message])
       end
 
+      expect(compiler).not_to have_received(:parse)
+      expect(compiler).not_to have_received(:parse_file)
       expect(converter.log.diagnostics.map(&:to_json))
         .to eq(expected.diagnostics.map(&:to_json))
       expect(converter.log.diagnostics.map(&:message_ref))
@@ -299,45 +382,6 @@ RSpec.describe Metanorma::Standoc do
 
       expect(model_validator.schematron_diagnostics(model).map(&:location))
         .to eq(["inner"])
-    end
-
-    it "lists each emitted finding once in the err.html store, under " \
-       "STANDOC_7 at its XML line and column" do
-      validator = validator_class.new(rng_xml)
-      validator.schema_validate(nil, schema)
-      entry = validator.log.messages
-        .find { |m| m[:error] == 'attribute "bogus" not allowed' }
-
-      expect(validator.log.messages.size)
-        .to eq validator.log.diagnostics.size
-      expect(entry).to include(error_id: "STANDOC_7",
-                               location: "XML Line 000005:27",
-                               line: "000005", severity: 2)
-    end
-
-    it "keeps STANDOC_7 error-id filtering for the RNG channel" do
-      validator = validator_class.new(rng_xml)
-      validator.log.suppress_log[:error_ids] << "STANDOC_7"
-      validator.schema_validate(nil, schema)
-
-      expect(validator.log.diagnostics).to be_empty
-      expect(validator.log.messages).to be_empty
-    end
-
-    it "applies a STANDOC_7 suppression rule to the RNG channel" do
-      validator = validator_class.new(rng_xml)
-      hook = Object.new
-      def hook.action_for(id:, message:, **)
-        (id == "STANDOC_7" && message.include?("bogus")) or return nil
-        { action: :exclude, reason: "bogus attribute" }
-      end
-      validator.log.suppression = hook
-      validator.schema_validate(nil, schema)
-
-      expect(validator.log.diagnostics.map(&:message).join)
-        .not_to include("bogus")
-      expect(validator.log.suppressed_messages.map { |m| m[:error_id] })
-        .to eq ["STANDOC_7"]
     end
   end
 end

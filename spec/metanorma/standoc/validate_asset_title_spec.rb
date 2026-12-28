@@ -35,6 +35,13 @@ RSpec.describe Metanorma::Standoc::Validate do
     XML
   end
 
+  def verbalization(content)
+    term(<<~XML)
+      <preferred><expression><name>x</name></expression></preferred>
+      <definition><verbalization>#{content}</verbalization></definition>
+    XML
+  end
+
   it "checks tables inside admonitions" do
     body = clause(%(<admonition id="p2">#{table}</admonition>))
     expect(validate_assets(body)).to contain_exactly(title_warning("Table"))
@@ -77,6 +84,26 @@ RSpec.describe Metanorma::Standoc::Validate do
 
   term_children = %w[preferred definition]
   %w[table figure].each do |asset|
+    it "checks a #{asset} inside a term definition's verbalization" do
+      body = verbalization(public_send(asset))
+      expect(validate_assets(body))
+        .to contain_exactly(title_warning(asset.capitalize))
+    end
+
+    it "checks a #{asset} inside a formula" do
+      body = clause(<<~XML)
+        <formula id="n"><stem type="MathML"/>#{public_send(asset)}</formula>
+      XML
+      expect(validate_assets(body))
+        .to contain_exactly(title_warning(asset.capitalize))
+    end
+
+    it "checks a #{asset} inside a term note" do
+      body = term(%(<termnote id="tn">#{public_send(asset)}</termnote>))
+      expect(validate_assets(body))
+        .to contain_exactly(title_warning(asset.capitalize))
+    end
+
     it "checks a #{asset} inside a review" do
       body = clause(%(<review id="p2">#{public_send(asset)}</review>))
       expect(validate_assets(body))
@@ -96,6 +123,36 @@ RSpec.describe Metanorma::Standoc::Validate do
           .to contain_exactly(title_warning(asset.capitalize))
       end
     end
+  end
+
+  it "checks figures but excludes tables inside sourcecode" do
+    body = clause(<<~XML)
+      <sourcecode id="s"><name>x</name>#{figure}<table/></sourcecode>
+    XML
+    expect(validate_assets(body)).to contain_exactly(title_warning("Figure"))
+  end
+
+  it "checks assets below unmapped flavor elements exactly once" do
+    nested = "<flavor-block><nested>#{figure}</nested></flavor-block>"
+    body = clause(%(#{nested}<figure id="outer"><image src="b"/></figure>))
+    expect(validate_assets(body))
+      .to contain_exactly(title_warning("Figure"),
+                          title_warning("Figure", "outer"))
+  end
+
+  it "keeps distinct source contexts for repeated IDs across a mapping gap" do
+    other = '<figure id="zz"><image src="b"/></figure>'
+    body = clause("<wrapper>#{figure}</wrapper>#{other}")
+    expect(validate_assets(body).map(&:context))
+      .to match([include('src="a"'), include('src="b"')])
+  end
+
+  it "preserves exclusions through nested unmapped wrappers" do
+    code = "<sourcecode><body>#{table}</body></sourcecode>"
+    body = clause("<wrapper>#{code}</wrapper>")
+    wrapped = "<wrapper>#{figure}</wrapper>"
+    body += "<metanorma-extension>#{wrapped}</metanorma-extension>"
+    expect(validate_assets(body)).to be_empty
   end
 
   it "excludes sourcecode tables and extension assets" do
