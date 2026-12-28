@@ -343,7 +343,16 @@ module Metanorma
           lines << "  <meta name=\"metanorma-host-fallback\" " \
                    "content=\"#{esc(meta.href_for(SHELL_PATH))}\">"
           lines << "  <meta name=\"color-scheme\" content=\"light dark\">"
+          theme_color = RenderHelpers.profile_palette(@model.site_profile,
+                                                      @model.theme_tokens)[:primary]
+          if theme_color.to_s != ""
+            lines << "  <meta name=\"theme-color\" content=\"#{esc(theme_color)}\">"
+          end
           lines << "  <script>#{RenderHelpers.theme_bootstrap(@model)}</script>"
+          label = RenderHelpers.profile_label(@model.site_profile,
+                                              :skip_to_content, "Skip to main content")
+          profile_style = profile_style_block
+          lines << "  #{profile_style}" unless profile_style.empty?
           lines << "  <link rel=\"preload\" as=\"fetch\" " \
                    "href=\"#{esc(bundle_href)}\" crossorigin>"
           lines << "  <link rel=\"stylesheet\" " \
@@ -353,7 +362,7 @@ module Metanorma
             "</head>",
             "<body>",
             "  <a class=\"skip-link\" href=\"#main-content\">" \
-            "Skip to main content</a>",
+            "#{esc(label)}</a>",
             "  <div id=\"metanorma-app\" " \
             "data-bundle=\"#{esc(bundle_href)}\" " \
             "data-start-route=\"#{esc(start)}\" " \
@@ -588,25 +597,40 @@ module Metanorma
         end
 
         def theme_stylesheet
-          @theme_stylesheet ||= RenderHelpers.theme_stylesheet(
-            @model.theme_tokens,
-            accessibility: @model.site_profile&.accessibility,
-          )
+          @theme_stylesheet ||= begin
+            parts = [
+              RenderHelpers.theme_stylesheet(
+                @model.theme_tokens,
+                accessibility: @model.site_profile&.accessibility,
+              ),
+              RenderHelpers.profile_stylesheet(@model.site_profile,
+                                               @model.theme_tokens),
+            ].compact.map(&:strip).reject(&:empty?)
+            parts.empty? ? nil : parts.join("\n")
+          end
+        end
+
+        def profile_style_block
+          css = RenderHelpers.profile_stylesheet(@model.site_profile,
+                                                 @model.theme_tokens)
+          css.strip.empty? ? "" : "<style data-metanorma-profile=\"site-profile\">\n#{css}\n</style>"
         end
 
         def theme_link_lines(meta)
           tokens = @model.theme_tokens
+          profile = @model.site_profile
+          font_url = tokens&.font_url.to_s.strip
+          if font_url.empty?
+            font_url = profile&.typography&.font_url.to_s.strip
+          end
           lines = []
-          if tokens
-            font_url = tokens.font_url.to_s.strip
-            if font_url.match?(%r{\Ahttps?://}i)
-              lines << "  <link rel=\"stylesheet\" " \
-                       "href=\"#{esc(font_url)}\">"
-            end
-            unless theme_stylesheet.nil?
-              lines << "  <link rel=\"stylesheet\" " \
-                       "href=\"#{esc(meta.href_for(THEME_STYLESHEET_PATH))}\">"
-            end
+          if font_url.match?(%r{\Ahttps?://}i)
+            lines << "  <link rel=\"stylesheet\" " \
+                     "href=\"#{esc(font_url)}\">"
+          end
+          unless theme_stylesheet.nil?
+            lines << "  <link rel=\"stylesheet\" " \
+                     "href=\"#{esc(meta.href_for(THEME_STYLESHEET_PATH))}\">"
           end
           unless engine_stylesheet.nil? || engine_stylesheet.empty?
             lines << "  <link rel=\"stylesheet\" " \

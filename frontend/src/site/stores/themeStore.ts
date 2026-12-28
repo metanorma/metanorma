@@ -1,6 +1,15 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import type { ThemeProfileRef } from '../types'
+import { computed, ref, shallowRef } from 'vue'
+import type { SiteBundle, ThemeProfileRef } from '../types'
+import {
+  brandVariables,
+  ensureFontLink,
+  injectProfileStyle,
+  modeVariables,
+  resolveBranding,
+  type Branding,
+  type CssVariables,
+} from '../utils/profile'
 
 export type ThemeMode = string
 export type ResolvedTheme = string
@@ -12,6 +21,7 @@ export interface ThemeConfig {
 
 export const THEME_STORAGE_KEY = 'metanorma-site-theme'
 export const DEFAULT_THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
+export const PROFILE_STYLE_ID = 'site-profile'
 
 const THEME_LABELS: Record<string, string> = {
   light: 'Light',
@@ -61,18 +71,21 @@ function systemPrefersDark(): boolean {
   }
 }
 
-function applyThemeAttribute(mode: ThemeMode, resolved: ResolvedTheme, profileName?: string): void {
+function isDark(resolved: ResolvedTheme): boolean {
+  return resolved === 'dark' || resolved === 'oled' || resolved === 'night'
+}
+
+function applyAttributes(mode: ThemeMode, resolved: ResolvedTheme, profileName: string): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   root.setAttribute('data-theme', resolved)
   root.setAttribute('data-theme-mode', mode)
-  root.style.colorScheme = darkResolved(resolved) ? 'dark' : 'light'
+  root.style.colorScheme = isDark(resolved) ? 'dark' : 'light'
   if (profileName) root.setAttribute('data-theme-profile', profileName)
+  else root.removeAttribute('data-theme-profile')
 }
 
-function darkResolved(resolved: ThemeMode): boolean {
-  return resolved === 'dark' || resolved === 'oled' || resolved === 'night'
-}
+const EMPTY_BRANDING: Branding = resolveBranding(null)
 
 export const useThemeStore = defineStore('site-theme', () => {
   const storedMode = readStoredMode()
@@ -82,6 +95,9 @@ export const useThemeStore = defineStore('site-theme', () => {
   )
   const systemDark = ref<boolean>(systemPrefersDark())
   const profile = ref<ThemeProfileRef | null>(null)
+  const branding = shallowRef<Branding>(EMPTY_BRANDING)
+  let bundleValue: SiteBundle | null = null
+  let appliedKeys = new Set<string>()
   let mediaQuery: MediaQueryList | null = null
   let mediaListener: ((event: MediaQueryListEvent) => void) | null = null
 
@@ -90,8 +106,32 @@ export const useThemeStore = defineStore('site-theme', () => {
     return mode.value
   })
 
+  function clearAppliedVariables(): void {
+    if (typeof document === 'undefined') return
+    for (const key of appliedKeys) {
+      document.documentElement.style.removeProperty(key)
+    }
+    appliedKeys = new Set<string>()
+  }
+
+  function applyVariables(variables: CssVariables): void {
+    if (typeof document === 'undefined') return
+    const target = document.documentElement.style
+    for (const [key, value] of Object.entries(variables)) {
+      target.setProperty(key, value)
+      appliedKeys.add(key)
+    }
+  }
+
   function apply(): void {
-    applyThemeAttribute(mode.value, resolved.value, profile.value?.name)
+    applyAttributes(mode.value, resolved.value, profile.value?.name ?? branding.value.profileName)
+    // Brand and mode variables are set inline on <html> so a profile brands
+    // the site even when no theme.css was emitted.
+    if (branding.value.customized) {
+      clearAppliedVariables()
+      applyVariables(brandVariables(branding.value, bundleValue))
+      applyVariables(modeVariables(branding.value, resolved.value))
+    }
   }
 
   function configure(config: ThemeConfig = {}): void {
@@ -128,6 +168,34 @@ export const useThemeStore = defineStore('site-theme', () => {
 
   function setProfile(next: ThemeProfileRef | null | undefined): void {
     profile.value = next ?? null
+    apply()
+  }
+
+  /**
+   * Apply the site profile (brand, palette, typography, modes) published in
+   * the bundle. Safe to call on every bundle load; ids make the injected
+   * style and font links idempotent.
+   */
+  function setBundle(bundle: SiteBundle | null | undefined): void {
+    bundleValue = bundle ?? null
+    branding.value = resolveBranding(bundleValue)
+    if (typeof document !== 'undefined') {
+      injectProfileStyle(PROFILE_STYLE_ID, branding.value, bundleValue)
+      const base = String(bundleValue?.metadata?.base_path ?? '').trim()
+      const prefix = base === '' || base === '/' ? '' : `/${base.replace(/^\/+|\/+$/g, '')}`
+      ensureFontLink(branding.value.fontUrl)
+      if (branding.value.stylesheet) {
+        const href = branding.value.stylesheet.startsWith('/') || /^https?:\/\//i.test(branding.value.stylesheet)
+          ? branding.value.stylesheet
+          : `${prefix}/${branding.value.stylesheet.replace(/^\.?\//, '')}`
+        ensureFontLink(href)
+      }
+      document.documentElement.setAttribute('data-site-profile', branding.value.profileName || 'default')
+      document.documentElement.setAttribute(
+        'data-reduced-motion',
+        branding.value.reducedMotion ? 'true' : 'false',
+      )
+    }
     apply()
   }
 
@@ -170,11 +238,14 @@ export const useThemeStore = defineStore('site-theme', () => {
     modes,
     resolved,
     profile,
+    branding,
     configure,
     setMode,
     cycleMode,
     setProfile,
+    setBundle,
     apply,
+    clearAppliedVariables,
     refreshSystemPreference,
     startListening,
     stopListening,

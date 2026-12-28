@@ -1,7 +1,7 @@
 <template>
   <div class="route-state route-not-found">
     <p class="state-eyebrow">404</p>
-    <h1 class="state-title">Page not found</h1>
+    <h1 class="state-title">{{ labels.not_found }}</h1>
     <p class="state-message">
       We could not find a page at
       <code class="state-path">{{ displayPath }}</code>.
@@ -9,10 +9,10 @@
     </p>
     <div class="state-actions">
       <a class="state-button state-button-primary" :href="site.startRoute || '/'">
-        Go to the start page
+        Go to {{ labels.home.toLowerCase() }}
       </a>
-      <button type="button" class="state-button" @click="ui.openSearch()">
-        Search the site
+      <button v-if="branding.searchEnabled" type="button" class="state-button" @click="ui.openSearch()">
+        {{ labels.search }} the site
       </button>
     </div>
   </div>
@@ -22,6 +22,7 @@
 import { computed } from 'vue'
 import { useSiteStore } from '../stores/siteStore'
 import { useSiteUiStore } from '../stores/uiStore'
+import { useThemeStore } from '../stores/themeStore'
 
 const props = defineProps<{
   path?: string
@@ -29,6 +30,9 @@ const props = defineProps<{
 
 const site = useSiteStore()
 const ui = useSiteUiStore()
+const theme = useThemeStore()
+const labels = computed(() => theme.branding.labels)
+const branding = computed(() => theme.branding)
 
 const displayPath = computed(() => props.path || site.currentPath || '/')
 </script>

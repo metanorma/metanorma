@@ -231,6 +231,46 @@ export function countRoutableEntries(entries: NavigationEntry[]): number {
   }, 0)
 }
 
+// Edition/version tiers are metadata, not navigation nodes: a non-routable
+// entry that only repeats its parent's title (or is declared as an edition)
+// is removed and its children are hoisted one level up, carrying the edition
+// value down so the nav shows S-4 > Parts > Sections.
+const GROUP_PLACEHOLDER_KINDS = new Set(['edition', 'version', 'revision'])
+
+function titleKey(value: string | undefined): string {
+  return (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+export function isNavigationGroupPlaceholder(
+  entry: NavigationEntry,
+  parentTitle?: string,
+): boolean {
+  if (entry.route) return false
+  if ((entry.children ?? []).length === 0) return false
+  const kind = (entry.kind ?? '').toLowerCase()
+  if (GROUP_PLACEHOLDER_KINDS.has(kind)) return true
+  const key = titleKey(entry.label || entry.title)
+  return key !== '' && key === titleKey(parentTitle)
+}
+
+export function compactNavigationEntries(
+  entries: NavigationEntry[] | undefined | null,
+  parentTitle?: string,
+): NavigationEntry[] {
+  const result: NavigationEntry[] = []
+  for (const entry of entries ?? []) {
+    const children = compactNavigationEntries(entry.children, entry.label || entry.title)
+    if (isNavigationGroupPlaceholder(entry, parentTitle)) {
+      for (const child of children) {
+        result.push(entry.edition && !child.edition ? { ...child, edition: entry.edition } : child)
+      }
+      continue
+    }
+    result.push(children === (entry.children ?? []) ? entry : { ...entry, children })
+  }
+  return result
+}
+
 export function groupNavigationChildren(
   children: NavigationEntry[],
 ): NavigationGroup[] {

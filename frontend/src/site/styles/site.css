@@ -39,6 +39,17 @@
   --site-shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
   --site-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.14);
   --site-shadow-xl: 0 24px 60px rgba(16, 24, 40, 0.24);
+
+  /* Brand tokens: overridden inline by the site profile (light/dark/etc.). */
+  --site-topbar-text: var(--site-text-heading);
+  --site-topbar-muted: var(--site-text-muted);
+  --site-topbar-border: var(--site-border);
+  --site-topbar-hover: var(--site-surface-2);
+  --site-topbar-control-bg: var(--site-surface);
+  --site-topbar-focus: var(--site-accent);
+  --site-brand-gradient: linear-gradient(90deg, var(--site-accent), color-mix(in srgb, var(--site-accent) 65%, #7dd3fc));
+  --site-warm: #f5c542;
+  --site-warm-light: #fff7dc;
 }
 
 :root:is([data-theme="dark"], [data-theme="oled"]) {
@@ -282,7 +293,7 @@ svg {
 .reading-progress-bar {
   height: 100%;
   width: 0;
-  background: linear-gradient(90deg, var(--site-accent), color-mix(in srgb, var(--site-accent) 65%, #7dd3fc));
+  background: var(--site-brand-gradient);
   border-radius: 0 2px 2px 0;
   transition: width 0.09s linear;
 }
@@ -674,6 +685,179 @@ svg {
   border: 1px solid var(--site-border);
   background: var(--site-surface-2);
   font-size: 0.9rem;
+}
+
+/* ============================================================
+   Metanorma document markup — cover block, title block, clauses
+   ============================================================ */
+
+.entry-content .title-section {
+  position: relative;
+  margin: 0 0 1.5rem;
+  padding: 1.5rem 1.6rem 1.4rem;
+  border-radius: 16px;
+  background: var(--site-brand-gradient);
+  color: #ffffff;
+  overflow: hidden;
+  box-shadow: var(--site-shadow-md);
+}
+
+.entry-content .title-section::after {
+  content: "";
+  position: absolute;
+  inset: auto -10% -55% auto;
+  width: 22rem;
+  height: 22rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 68%);
+  pointer-events: none;
+}
+
+.entry-content .title-section p,
+.entry-content .title-section div,
+.entry-content .title-section span {
+  color: inherit;
+}
+
+.entry-content .cover-doc-id {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.entry-content .cover-title {
+  font-family: var(--site-font-sans);
+  font-size: clamp(1.35rem, 1.2rem + 0.8vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.entry-content .cover-title > div > span {
+  display: block;
+  font-size: 0.95em;
+  font-weight: 500;
+  opacity: 0.92;
+}
+
+.entry-content .coverpage-tc-name {
+  display: inline-flex;
+  margin-top: 0.9rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.entry-content .coverpage-stage-block { margin-top: 0.55rem; font-size: 0.82rem; opacity: 0.94; }
+.entry-content .coverpage-stage-block p { margin: 0.15rem 0 0; }
+.entry-content .coverpage-stage, .entry-content .coverpage-maturity { display: inline-block; }
+
+.entry-content .coverpage-dates,
+.entry-content .iho-cover-details {
+  margin: 0.5rem 0;
+  font-size: 0.78rem;
+  color: var(--site-text-muted);
+}
+.entry-content .iho-cover-details p { display: inline; margin: 0; }
+.entry-content .iho-cover-details p + p::before { content: " · "; }
+
+.entry-content .cover-separator {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 2px solid var(--site-warm);
+  opacity: 0.9;
+}
+
+.entry-content .document-boilerplate {
+  margin: 1rem 0 1.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--site-border);
+  border-radius: 12px;
+  background: var(--site-surface-2);
+  color: var(--site-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+.entry-content .document-boilerplate blockquote {
+  margin: 0.55rem 0;
+  padding: 0.25rem 0.75rem;
+  border-left: 2px solid var(--site-border-strong);
+  background: transparent;
+  font-size: inherit;
+}
+.entry-content .document-boilerplate p { margin: 0.45rem 0; }
+
+.entry-content .doc-title {
+  margin: 0 0 1.5rem;
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--site-accent);
+  font-family: var(--site-font-sans);
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--site-text-muted);
+  text-wrap: pretty;
+}
+
+.entry-content .main-section > div[id] {
+  scroll-margin-top: calc(var(--site-topbar-height) + 22px);
+}
+
+.entry-content .main-section > div > h1 {
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: clamp(1.22rem, 1.15rem + 0.45vw, 1.45rem);
+}
+
+.entry-content .main-section h1:first-child,
+.entry-content .main-section h2:first-child {
+  margin-top: 0.4rem;
+}
+
+.entry-content .caption-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.55rem;
+  margin-right: 0.5rem;
+  padding: 0.04rem 0.4rem;
+  border-radius: 6px;
+  background: var(--site-accent-soft);
+  color: var(--site-accent);
+  font-family: var(--site-font-mono);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: 0.1em;
+}
+
+.entry-content .caption-delim { white-space: pre; }
+
+.entry-content a.xref {
+  font-weight: 550;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--site-accent) 60%, transparent);
+}
+
+.entry-content a.xref:hover { text-decoration-style: solid; }
+
+.entry-content .note-block,
+.entry-content .example-block {
+  position: relative;
+}
+
+.entry-content .note-block .note-label,
+.entry-content .example-block .example-label {
+  display: inline-block;
 }
 
 /* ============================================================

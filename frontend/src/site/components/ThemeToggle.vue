@@ -146,11 +146,11 @@ onBeforeUnmount(() => {
 .icon-button {
   display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent;
-  background: transparent; color: var(--site-text-muted); cursor: pointer;
+  background: transparent; color: var(--site-topbar-muted, var(--site-text-muted)); cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
-.icon-button:hover { background: var(--site-surface-2); color: var(--site-text); }
-.icon-button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 2px; }
+.icon-button:hover { background: var(--site-topbar-hover, var(--site-surface-2)); color: var(--site-topbar-text, var(--site-text)); }
+.icon-button:focus-visible { outline: 2px solid var(--site-topbar-focus, var(--site-accent)); outline-offset: 2px; }
 .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .theme-menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 60;

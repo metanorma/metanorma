@@ -6,6 +6,7 @@ import type {
   ChunkAlternate,
   ChunkEntry,
   CompatibilityDiagnostic,
+  NavigationEntry,
   NavigationMeta,
   RouteChunk,
   SearchDocument,
@@ -14,6 +15,7 @@ import type {
   VariantIndex,
   VariantValue,
 } from '../types'
+import { findNavigationEntry } from '../utils/profile'
 import {
   checkCompatibility,
   dedupeDiagnostics,
@@ -94,6 +96,9 @@ export const useSiteStore = defineStore('site', () => {
   )
   const searchDocuments = computed<SearchDocument[]>(
     () => bundle.value?.search?.documents ?? [],
+  )
+  const currentNavigationEntry = computed<NavigationEntry | null>(() =>
+    findNavigationEntry(navigationTree.value?.entries, currentRoute.value),
   )
   const variantAxes = computed<VariantIndex[]>(
     () => (bundle.value?.variants ?? []).filter((index) => (index.values?.length ?? 0) > 1),
@@ -570,6 +575,7 @@ export const useSiteStore = defineStore('site', () => {
     siteName,
     startRoute,
     navigationTree,
+    currentNavigationEntry,
     searchDocuments,
     variantAxes,
     primaryEntry,

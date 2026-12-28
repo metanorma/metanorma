@@ -65,7 +65,9 @@ export function splitLocation(target: string, base: string): ResolvedLocation {
 }
 
 export function isBaseRoot(pathname: string, basePath: string | undefined): boolean {
-  const normalized = normalizeHrefPath(pathname)
+  // `/index.html` is the directory index of the base: a host that serves the
+  // shell file by name resolves it to the site root and its start route
+  const normalized = normalizeHrefPath(normalizeHrefPath(pathname).replace(/\/index\.html?$/i, ''))
   const base = normalizeBasePath(basePath)
   return normalized === (base === '' ? '/' : base)
 }
