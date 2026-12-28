@@ -23,6 +23,7 @@ module Metanorma
   # for a seamless migration from/to those.
   module Document
     autoload :Builder, "metanorma/document/builder"
+    autoload :ClauseTypes, "metanorma/document/clause_types"
     autoload :Collection, "metanorma/document/collection"
     autoload :Components, "metanorma/document/components"
     # Stage 2 of the committee reference (relaton/relaton#680, part 6):

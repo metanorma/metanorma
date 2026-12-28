@@ -1,0 +1,60 @@
+# Declarative clause types.
+#
+# A section is typed either by an authored declaration (type/style/role) or
+# by its title in any declared language: `title_keys` name i18n label keys
+# whose localized titles — every shipped label pack, official en/fr and the
+# unofficial de/es/ru/ja/zh/ar/ko packs alike — classify as this type.
+# `synonyms` carry extra titles a label key does not cover.
+#
+# `element` and `attributes` name the document-model slot the type builds;
+# `variants` gives a per-key variant (the definitions section's own `type`).
+types:
+  scope:
+    title_keys: [scope]
+    element: clause
+    attributes:
+      type: scope
+  terms:
+    title_keys: [termsdef, termsdefsymbolsabbrev, termsdefsymbols, termsdefabbrev]
+    element: terms
+  definitions:
+    title_keys: [symbolsabbrev, symbols, abbrev]
+    element: definitions
+    variants:
+      symbols: symbols
+      abbrev: abbreviated_terms
+    synonyms:
+      - symbols and abbreviated terms
+      - symbols and abbreviations
+      - abbreviations
+  normative-references:
+    title_keys: [normref]
+    element: references
+    attributes:
+      normative: true
+  bibliography:
+    title_keys: [bibliography]
+    element: references
+    attributes:
+      normative: false
+  introduction:
+    title_keys: [introduction]
+    element: preface
+  foreword:
+    title_keys: [foreword]
+    element: preface
+  abstract:
+    title_keys: [abstract]
+    element: abstract
+  acknowledgements:
+    title_keys: [acknowledgements]
+    element: acknowledgements
+    synonyms:
+      - acknowledgments
+  executive-summary:
+    title_keys: [executivesummary]
+    element: executive_summary
+    synonyms:
+      - executive summary
+      - executive-summary
+      - executive_summary
