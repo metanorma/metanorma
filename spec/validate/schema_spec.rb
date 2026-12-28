@@ -1,6 +1,7 @@
 require "spec_helper"
 require "open3"
 require "rbconfig"
+require_relative "../../script/benchmark_schema"
 
 RSpec.describe Metanorma::Standoc do
   describe "schema validation" do
@@ -123,6 +124,66 @@ RSpec.describe Metanorma::Standoc do
           </sections>
         </metanorma>
       XML
+    end
+
+    # Jing 20091111 -i, using the grammar immediately before the switch
+    # to leptris (27afe5e1d^). Replay the recorded findings without a JVM.
+    def validation_positions(xml)
+      validator = validator_class.new(xml)
+      validator.schema_validate(nil, schema)
+      validator.log.diagnostics.map do |finding|
+        [finding.source_span.line, finding.source_span.column]
+      end
+    end
+
+    it "matches Jing on the mn-samples-iala R1025 semantic document" do
+      dir = File.expand_path("../fixtures/parity/r1025", __dir__)
+      xml = Asciidoctor.convert(
+        File.read(File.join(dir, "document.adoc")),
+        backend: :standoc, header_footer: true, safe: :safe, base_dir: dir,
+        attributes: %w[novalid nodoc no-isobib]
+      )
+      expect(validation_positions(xml)).to eq([[5, 272]])
+    end
+
+    it "reports shifted positions separately from changes in validity" do
+      jing = [[29, 10, 'element "clause" incomplete; expected element "p"']]
+      leptris = [[27, 10, 'element "clause" incomplete; expected element "ul"']]
+      expect(SchemaBenchmark.compare(jing, leptris))
+        .to include(jing_valid: false, leptris_valid: false, comparable: 1,
+                    moved: [[[29, 10], [27, 10]]])
+      expect(SchemaBenchmark.compare(jing, []))
+        .to include(jing_valid: false, leptris_valid: true, comparable: 0)
+    end
+
+    it "refuses to compare a sample whose bytes changed after Jing ran" do
+      record = { "path" => "input.xml",
+                 "sha256" => Digest::SHA256.hexdigest(rng_xml) }
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "input.xml"), "#{rng_xml}\n")
+        expect { SchemaBenchmark.input_path(dir, record) }
+          .to raise_error(/XML differs from the Jing input/)
+      end
+    end
+
+    it "matches Jing on a valid document and the positions of isolated " \
+       "attribute and child errors", :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard"><title>x</title><docidentifier>X</docidentifier></bibdata>
+          <sections>
+            <clause id="a">
+              <p id="b">x</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
+      expect(validation_positions(xml)).to be_empty
+      expect(validation_positions(xml.sub('id="b"', 'id="b" bogus="1"')))
+        .to eq([[6, 27]])
+      expect(validation_positions(xml.sub("x</p>", "<fred/></p>")))
+        .to eq([[6, 24]])
     end
 
     it "emits an RNG violation as a Diagnostic with line, column and " \
