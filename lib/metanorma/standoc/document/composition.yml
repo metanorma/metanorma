@@ -1,0 +1,24 @@
+clauses:
+  - role: introduction
+    selector: ./preface/introduction
+  - role: scope
+    selector: ./sections/clause[@type='scope']
+    required: false
+    required_attributes: [type]
+  - role: normative-references
+    selector: ./sections/references[@normative='true']
+    required_attributes: [normative]
+  - role: terms
+    selector: ./sections/terms | ./sections/clause[@type='terms']
+    required_attributes: [obligation]
+  - role: body
+    selector: ./sections/clause[not(@type='scope' or @type='terms')]
+  - role: annex
+    selector: ./annex
+  # Cleanup moves both kinds of references to the trailing bibliography.
+  - role: normative-references
+    selector: ./bibliography/references[@normative='true']
+    required_attributes: [normative]
+  - role: bibliography
+    selector: ./bibliography/references[not(@normative='true')]
+    required_attributes: [normative]
