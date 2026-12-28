@@ -4,6 +4,7 @@ require "leptris/xml/relaxng"
 require "tempfile"
 require "fileutils"
 require "pathname"
+require_relative "schema_positions"
 
 module Metanorma
   module Standoc
@@ -34,8 +35,12 @@ module Metanorma
         # failure class ("missing-required-attr", ...), nil when unknown.
         def schema_validate_errors(schema, file_path)
           rng = compiled_schema_rng(schema)
-          doc = Leptris::XML.parse(File.read(file_path), readonly: true)
-          rng.validate_report(doc)
+          xml = File.read(file_path)
+          doc = Leptris::XML.parse(xml, readonly: true)
+          errors = rng.validate_report(doc)
+          errors.empty? and return errors
+
+          SchemaPositions.new(xml, doc).normalize(errors)
         end
 
         # The packed toolchain serves gem files from a memfs that the

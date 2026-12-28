@@ -126,6 +126,20 @@ RSpec.describe Metanorma::Standoc do
       XML
     end
 
+    let(:valid_rng_xml) do
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard"><title>x</title><docidentifier>X</docidentifier></bibdata>
+          <sections>
+            <clause id="a">
+              <p id="b">x</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
+    end
+
     # Jing 20091111 -i, using the grammar immediately before the switch
     # to leptris (27afe5e1d^). Replay the recorded findings without a JVM.
     def validation_positions(xml)
@@ -166,24 +180,86 @@ RSpec.describe Metanorma::Standoc do
       end
     end
 
+    it "keeps moved pairs visible when recovery flags different parents" do
+      xml = "<doc>\n<td><note/></td>\n<clause><note/></clause>\n</doc>"
+      message = 'element "note" not allowed here'
+      errors = [[2, 12, message]]
+      report = [{ line: 3, column: 16, message: message }]
+      validator = double(schema_validate_errors: report)
+      Tempfile.create(["recovery", ".xml"]) do |file|
+        File.write(file.path, xml)
+        row = { "path" => File.basename(file.path), "errors" => errors,
+                "sha256" => Digest::SHA256.hexdigest(xml), "seconds" => 0.1 }
+        dir = File.dirname(file.path)
+        result = SchemaBenchmark.replay(validator, schema, dir, row)
+        sites = { jing: "/doc/td/note", leptris: "/doc/clause/note" }
+        expect(result).to include(comparable: 1, moved: [[[2, 12], [3, 16]]],
+                                  different_parents: [sites])
+      end
+    end
+
     it "matches Jing on a valid document and the positions of isolated " \
        "attribute and child errors", :aggregate_failures do
-      xml = <<~XML
-        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
-          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
-          <bibdata type="standard"><title>x</title><docidentifier>X</docidentifier></bibdata>
-          <sections>
-            <clause id="a">
-              <p id="b">x</p>
-            </clause>
-          </sections>
-        </metanorma>
-      XML
+      xml = valid_rng_xml
       expect(validation_positions(xml)).to be_empty
       expect(validation_positions(xml.sub('id="b"', 'id="b" bogus="1"')))
         .to eq([[6, 27]])
       expect(validation_positions(xml.sub("x</p>", "<fred/></p>")))
         .to eq([[6, 24]])
+    end
+
+    it "accepts the mixed block and subclause structure from MBx-IF",
+       :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.19" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard"><title>x</title><docidentifier>X</docidentifier></bibdata>
+          <sections><clause id="main">
+            <p id="a">a</p>
+            <ul id="u"><li><p id="b">b</p></li></ul>
+            <clause id="child"><p id="c"><bookmark id="i" anchor="k"/>t</p></clause>
+          </clause></sections>
+        </metanorma>
+      XML
+      rng = Leptris::XML::RelaxNG.parse_file(schema)
+      expect(rng.valid?(Leptris::XML.parse(xml, readonly: true))).to be(true)
+      expect(validation_positions(xml)).to be_empty
+      invalid = xml.sub('id="u"', 'id="u" bogus="1"')
+      doc = Leptris::XML.parse(invalid, readonly: true)
+      expect(rng.valid?(doc)).to be(false)
+      expect(validation_positions(invalid)).to include([6, 26])
+    end
+
+    it "requires a bookmark id and forbids bookmark content",
+       :aggregate_failures do
+      rng = Leptris::XML::RelaxNG.parse_file(schema)
+      invalid = valid_rng_xml.sub("x</p>", '<bookmark id="i" bogus="1"/>x</p>')
+      expect(validation_positions(invalid)).to eq([[6, 45]])
+      ["<bookmark/>", '<bookmark id="i">text</bookmark>'].each do |bookmark|
+        xml = valid_rng_xml.sub("x</p>", "#{bookmark}x</p>")
+        expect(rng.valid?(Leptris::XML.parse(xml, readonly: true))).to be(false)
+      end
+    end
+
+    it "reports an incomplete clause at its closing tag like Jing" do
+      xml = valid_rng_xml.sub('id="a"', 'id="a" type="scope"')
+        .sub(/<p .*?<\/p>/, '<title id="t">Empty</title>')
+      expect(validation_positions(xml)).to eq([[7, 14]])
+    end
+
+    it "excludes trailing whitespace from an incomplete root's location" do
+      xml = valid_rng_xml.sub(%r{<sections>.*?</sections>}m, "")
+      expect(validation_positions("#{xml}\n")).to eq([[5, 13]])
+    end
+
+    it "counts XML columns in characters after non-ASCII text" do
+      xml = valid_rng_xml.sub("x</p>", "日本語<bad/></p>")
+      expect(validation_positions(xml)).to eq([[6, 26]])
+    end
+
+    it "counts a supplementary character as two UTF-16 units" do
+      xml = valid_rng_xml.sub("x</p>", "😀<bad/></p>")
+      expect(validation_positions(xml)).to eq([[6, 25]])
     end
 
     it "emits an RNG violation as a Diagnostic with line, column and " \

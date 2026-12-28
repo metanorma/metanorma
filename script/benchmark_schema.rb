@@ -46,17 +46,63 @@ module SchemaBenchmark
     raise "XML differs from the Jing input: #{path}"
   end
 
+  # Identical messages can refer to different violations after recovery.
+  # Keep every moved pair and show which opening tags it actually points to.
+  def different_parents(path, moved)
+    return [] if moved.empty?
+
+    sites = opening_tags(File.read(path), moved.flatten(1))
+    moved.filter_map do |old, current|
+      first = sites[old]
+      second = sites[current]
+      next unless different_context?(first, second)
+
+      { jing: first.path, leptris: second.path }
+    end
+  end
+
+  def different_context?(first, second)
+    first && second && first.name == second.name &&
+      first.parent&.name != second.parent&.name
+  end
+
+  def selected_lines(xml, positions)
+    lines = positions.map(&:first).to_h { |number| [number, nil] }
+    xml.each_line.with_index(1) do |line, number|
+      lines[number] = line if lines.key?(number)
+    end
+    lines
+  end
+
+  def opening_tags(xml, positions)
+    lines = selected_lines(xml, positions)
+    doc = Leptris::XML.parse(xml, readonly: true)
+    doc.xpath("//*").each_with_object({}) do |node, tags|
+      line = lines[node.line] or next
+
+      column = Metanorma::Standoc::Validate::SchemaPositions
+        .character_column(line, node.source_position[:col_start])
+      tags[[node.line, column]] = node
+    end
+  end
+
   def replay(validator, schema, directory, record)
     path = input_path(directory, record)
+    findings, elapsed = validate(validator, schema, path)
+    result = compare(record.fetch("errors"), findings)
+    result.merge(
+      path: record.fetch("path"), jing_seconds: record.fetch("seconds"),
+      leptris_seconds: elapsed,
+      different_parents: different_parents(path, result[:moved])
+    )
+  end
+
+  def validate(validator, schema, path)
     errors = nil
     elapsed = Benchmark.realtime do
       errors = validator.schema_validate_errors(schema, path)
     end
-    findings = errors.map { |error| error.values_at(:line, :column, :message) }
-    compare(record.fetch("errors"), findings).merge(
-      path: record.fetch("path"), jing_seconds: record.fetch("seconds"),
-      leptris_seconds: elapsed
-    )
+    [errors.map { |e| e.values_at(:line, :column, :message) }, elapsed]
   end
 end
 

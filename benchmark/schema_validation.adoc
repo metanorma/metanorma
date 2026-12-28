@@ -27,7 +27,7 @@ ran concurrently, so the timings measure this run under load.
 Jing launched a fresh process for every input. Each leptris run used a
 loaded Ruby process and compiled the grammar once per document.
 
-== Results
+== Original run before the parity fixes
 
 There were 33 local checkouts with eligible inputs. A further checkout
 contained only Word sources. Two PLATEAU checkouts exhausted the XML
@@ -106,10 +106,77 @@ Two inputs illustrate why the grammar must be held constant:
   by both engines on the archived schema. The current grammar accepts
   its floating titles.
 * `mn-samples-mbxif/sources/mbx-if/gg-v2.0/document.adoc` at `4f1dbb33`
-  passes Jing. With the identical archived grammar, the leptris binding's
-  `valid?` returns false and `validate_report` returns 17 findings. The
-  first is a list in a paragraph at line 81, column 48. Both read-only and
-  mutable parses reproduce the result outside the Standoc adapter.
+  passed Jing. With the identical archived grammar, leptris returned
+  `false` from `valid?` and 17 findings from `validate_report`.
+
+== Replay after the parity fixes
+
+This independent run regenerated the XML and recorded fresh Jing results.
+It covered 268 documents (527,429,850 bytes) from 33 repositories. The
+31-repository group again produced 266 inputs. Conversion success varied
+within ICC, ITU, NIST and OIML. The original table above preserves the
+first measurement. These counts describe the available sample sources,
+not the full flavor-specific release sweep.
+
+Both PLATEAU checkouts had a 1,800-second conversion limit per source.
+`001-v5` and `001-cg3pre` reached the limit. `002-v5` converted in
+617.34 seconds and `002-cg3pre` in 1,071.20 seconds. Both validators
+rejected both XML documents under the shared Standoc grammar.
+
+[options="header"]
+|===
+|Group |Paired |Valid |Agreement |Exact |Positions |Jing (s) |Leptris (s)
+|31 original repositories |266 |6 |266 |149 |448/450 |1960.404 |766.932
+|plateau |1 |0 |1 |0 |7/7 |19.054 |117.676
+|plateau-cg3 |1 |0 |1 |0 |0/0 |17.240 |90.129
+|Total |268 |6 |268 |149 |455/457 |1996.699 |974.737
+|===
+
+The paired runs used SHA-256 to check the input bytes. On the shared
+grammar both engines accepted six documents and rejected 262. Jing
+emitted 114,121 errors and leptris emitted 3,164. Timings include
+concurrent workloads and sum one measurement per input. The two
+PLATEAU documents took longer in leptris. On the shipped grammar
+leptris took 983.917 seconds and accepted one additional document,
+the CAX-IF floating-title case above.
+
+The bookmark pattern already requires an ID and allows only attributes.
+Removing the redundant `<empty/>` after `RequiredId` preserves that
+constraint. To reproduce the shared grammar, copy the validation RNG
+files from the parent of the Jing removal commit and apply only the
+bookmark change in `basicdoc.rng`.
+Both engines compiled this same grammar. Jing reproduced the original
+verdict and complete error list for each XML input in the replay.
+Both engines accepted the full MBx-IF document. The spec also checks the
+reduced case with a paragraph, a list, and a subclause containing an
+anchored bookmark, plus invalid controls. The full document's Jing record
+for this run is:
+
+[source,json]
+----
+{"path":"xml/mn-samples-mbxif/sources/mbx-if/gg-v2.0/document.xml","sha256":"6b578b8ff5838f57c31f3f58729e390caf0f0a341b3c2c01e027804e46fe0e33","seconds":10.591741000069305,"errors":[]}
+----
+
+The original 20 shifts included 17 incomplete elements and one column
+after Japanese text. Leptris combines an incomplete element's opening
+line with its closing column. Standoc now locates the closing line in
+the parsed document and converts UTF-8 byte columns to UTF-16 code
+units. This also resolves seven attribute positions in the PLATEAU SVG.
+
+The replay retains both remaining message pairs in `moved`. The XML
+paths in `different_parents` show where recovery reached different
+elements. Each position points immediately after its own opening tag.
+
+[options="header"]
+|===
+|Source |Jing |Leptris
+|JIS Z 8301:2019 |6262:50, `td/note` |3598:50, `clause/note`
+|PDF Association tagged PDF syntax |189:52, `example/figure` |350:52, `clause/figure`
+|===
+
+All 455 findings paired at the same XML site agree on line and column.
+The two recovery differences above remain in the 457 message pairs.
+The engines produced identical complete position lists on 149 inputs.
 
 == Replay
 

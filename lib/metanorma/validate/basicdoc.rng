@@ -1619,7 +1619,6 @@ bookmarks are intended as point anchors. For that reason, the Review block has a
 which can be bookmarks as well as block or section references</a:documentation>
     <element name="bookmark">
       <ref name="RequiredId"/>
-      <empty/>
     </element>
   </define>
   <define name="ReferenceFormat">
