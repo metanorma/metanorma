@@ -219,6 +219,72 @@ RSpec.describe Metanorma::Standoc do
     let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
     let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
 
+    context "with rules for different flavors sharing the metanorma tag" do
+      let(:converter) { Metanorma::Generic::Converter.new(:generic, {}) }
+      let(:model_validator) { Metanorma::Generic::Validate.new(converter) }
+      let(:root_rules) do
+        Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+          rules:
+            - id: standoc-sections
+              context: [Metanorma::Standoc::Document::Root]
+              required: sections
+              code: STANDOC_48
+              message: Standoc needs sections
+              severity: warning
+            - id: generic-container
+              context: [Metanorma::Generic::Document::Root]
+              required: misccontainer
+              code: STANDOC_48
+              message: Generic needs a misc-container
+              severity: warning
+        YAML
+      end
+
+      before do
+        converter.init_image(Asciidoctor.load(""))
+        rules = model_validator.schematron_rules + root_rules.interpreted_rules
+        allow(model_validator).to receive(:schematron_rules).and_return(rules)
+      end
+
+      def root_warnings(xml)
+        model_validator.content_validate(Moxml.new.parse(xml))
+        converter.log.diagnostics.map(&:message)
+      end
+
+      it "checks the Generic root and the shared title rules together" do
+        xml = <<~XML
+          <metanorma flavor="generic"><sections><clause><title>C</title>
+            <table><tbody><tr><td>x</td></tr></tbody></table>
+          </clause></sections></metanorma>
+        XML
+        expect(root_warnings(xml)).to contain_exactly(
+          a_string_including("Generic needs a misc-container"),
+          a_string_including("Table should have title"),
+        )
+      end
+
+      it "accepts a mapped misc-container on the Generic root" do
+        xml = '<metanorma flavor="generic"><misc-container/></metanorma>'
+        expect(root_warnings(xml)).to be_empty
+      end
+
+      it "uses the converter backend when the flavor attribute is absent" do
+        message = a_string_including("Generic needs a misc-container")
+        expect(root_warnings("<metanorma/>")).to contain_exactly(message)
+      end
+
+      it "prefers the explicit document flavor over the converter backend" do
+        expect(root_warnings('<metanorma flavor="standoc"/>'))
+          .to contain_exactly(a_string_including("Standoc needs sections"))
+      end
+
+      it "falls back to the validator when neither name has a model" do
+        allow(converter).to receive(:backend).and_return(:unregistered)
+        expect(root_warnings('<metanorma flavor="unregistered"/>'))
+          .to contain_exactly(a_string_including("Standoc needs sections"))
+      end
+    end
+
     it "runs the Schematron title rules on the semantic model" do
       xml = <<~XML
         <metanorma><sections><clause id="c"><title>Assets</title>

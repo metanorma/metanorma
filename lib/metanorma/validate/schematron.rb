@@ -117,10 +117,10 @@ module Metanorma
         # Keep the source alongside the model and resume deserialization at
         # the next known type, including ancestors used by except_under.
         class ModelReader
-          def initialize(rules)
+          def initialize(rules, root_class)
             @types = {}
             classes = rules.flat_map { |r| r.contexts + r.except_under }
-            [Document::Root, *classes].uniq.each do |klass|
+            [root_class, *classes].uniq.each do |klass|
               @types[klass.mappings_for(:xml).root_element] ||= klass
             end
             @mappings = {}
@@ -174,11 +174,24 @@ module Metanorma
 
         def schematron_validate(root)
           rules = schematron_rules
-          nodes = ModelReader.new(rules).each_node(root)
+          reader = ModelReader.new(rules, schematron_root_class(root))
+          nodes = reader.each_node(root)
           schematron_findings(nodes, rules).each do |finding, source|
             @log.add(finding.code, source, params: [finding.message])
           end
         end
+
+        # Flavor roots share the metanorma tag. Select the document's model
+        # before considering any rule contexts with that same XML mapping.
+        def schematron_root_class(root)
+          flavors = [root["flavor"], @conv.backend, validation_flavor]
+          flavors.compact.uniq.each do |flavor|
+            model = Metanorma::Core::Flavors.model_root_class_for(flavor)
+            return model if model
+          end
+          Document::Root
+        end
+        private :schematron_root_class
 
         def schematron_diagnostics(model)
           walker = Metanorma::Document::SiteModel::ModelWalker

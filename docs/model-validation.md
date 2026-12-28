@@ -5,11 +5,13 @@ through Lutaml models and interprets them at runtime. YAML uses the same
 loader as validation suppression. Runtime interpretation keeps one source
 of truth for the rules and requires no generated Schematron files.
 
-The validator loads semantic XML with
-`Metanorma::Standoc::Document::Root.from_xml`. Rules inspect typed model
-objects and their mapped attributes. Stage 1 covers image figure and table
-titles. The rule below applies to image figures and requires the model's
-caption child.
+The validator loads semantic XML with the root model registered for the
+document's `flavor`. If that lookup yields no model, it tries the converter
+backend, then the validator's flavor, and finally the Standoc root.
+This selects the right model even when several flavors share the
+`metanorma` tag. Rules inspect typed model objects and their mapped
+attributes. Stage 1 covers image figure and table titles. The rule below
+applies to image figures and requires the model's caption child.
 
 ```yaml
 rules:
