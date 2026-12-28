@@ -21,7 +21,11 @@ module Metanorma
           ref = reference(reference_source(entry))
           item = fetch(ref) || from_citation(ref)
           anchor = entry.anchor_name.to_s
-          item.id = anchor unless anchor.empty?
+          unless anchor.empty?
+            item.extend(::Metanorma::Document::ReferenceAnchor)
+            item.anchor = anchor
+            item.id = "_#{Metanorma::Utils.random_uuid}"
+          end
           item
         end
 

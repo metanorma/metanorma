@@ -22,7 +22,7 @@ module Metanorma
         attribute :normative, :boolean
         attribute :obligation, :string
         attribute :hidden, :boolean
-        attribute :references, ::Relaton::Bib::Bibitem,
+        attribute :references, Metanorma::Document::ReferenceItem,
                   collection: true
         attribute :passthrough, Metanorma::Standoc::Document::Blocks::Passthrough,
                   collection: true
