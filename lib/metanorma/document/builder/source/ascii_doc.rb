@@ -40,7 +40,32 @@ module Metanorma
               stem_notation(parsed, core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
+              bare_link_labels(core)
               typography(core)
+            end
+
+            # A bare-URL link macro (`url[]`) parses to a link whose content
+            # is its target plus the empty-label bracket text left as a
+            # sibling text node; the brackets are markup, not content.
+            def bare_link_labels(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              kids = node.respond_to?(:children) ? node.children : nil
+              if kids.is_a?(Array)
+                kids.each_with_index do |child, index|
+                  prev = index.positive? ? kids[index - 1] : nil
+                  if child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                      child.text.to_s.strip == "[]" &&
+                      prev.is_a?(::Ceradoc::CoreModel::LinkElement)
+                    child.text = ""
+                  end
+                  bare_link_labels(child, seen)
+                end
+              end
+              if node.respond_to?(:items)
+                Array(node.items).each { |item| bare_link_labels(item, seen) }
+              end
             end
 
             # The AsciiDoc stem styles: [asciimath], [latexmath], and the
