@@ -5,11 +5,12 @@ require "yaml"
 module Metanorma
   module Document
     class Builder
-      # Localized document labels from the isodoc i18n label packs
-      # (lib/isodoc-yaml/i18n-<lang>.yaml).
+      # Localized document labels from the i18n label packs
+      # (i18n-<lang>.yaml). The core packs live in lib/isodoc-yaml; a flavor
+      # registers its own pack directory (same naming) at load time, and
+      # those packs layer over the core packs key by key.
       class Labels
-        PACKS_GLOB = File.expand_path("../../../isodoc-yaml/i18n-*.yaml",
-                                      __dir__)
+        CORE_PACK_DIR = File.expand_path("../../../isodoc-yaml", __dir__)
 
         class << self
           def default
@@ -19,10 +20,22 @@ module Metanorma
           def reset!
             @default = nil
           end
+
+          def pack_dirs
+            @pack_dirs ||= [CORE_PACK_DIR]
+          end
+
+          def register_pack_dir(dir)
+            dir = File.expand_path(dir.to_s)
+            return if pack_dirs.include?(dir)
+
+            pack_dirs << dir
+            reset!
+          end
         end
 
-        def initialize(packs_glob: PACKS_GLOB)
-          @packs = load_packs(packs_glob)
+        def initialize(pack_dirs: self.class.pack_dirs)
+          @packs = load_packs(Array(pack_dirs))
         end
 
         # The label for +key+ in the language's pack, falling back to the
@@ -52,10 +65,17 @@ module Metanorma
             end&.last
         end
 
-        def load_packs(glob)
-          raw = Dir.glob(glob).to_h do |path|
-            tag = File.basename(path, ".yaml").sub(/\Ai18n-/, "")
-            [tag, YAML.safe_load_file(path, aliases: true) || {}]
+        # Every directory's pack for a tag merges into one, in registration
+        # order (later layers win); a pack's `inherits` base fills the
+        # keys the pack does not state.
+        def load_packs(dirs)
+          raw = {}
+          dirs.each do |dir|
+            Dir.glob(File.join(dir, "i18n-*.yaml")).each do |path|
+              tag = File.basename(path, ".yaml").sub(/\Ai18n-/, "")
+              pack = YAML.safe_load_file(path, aliases: true) || {}
+              raw[tag] = (raw[tag] || {}).merge(pack)
+            end
           end
           raw.transform_values do |pack|
             base = pack["inherits"]
