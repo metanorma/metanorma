@@ -7,13 +7,16 @@ module Metanorma
     module Collection
       # Resolves RenderingConfiguration profile entries of kind site or theme
       # to typed profile data. Sources are either a taste data package
-      # (`metanorma-taste` with options taste/file) or an explicit local
-      # file. Resolution enforces path containment, rejects non-data profile
-      # files and collects referenced profile assets. Profiles without a
-      # source remain reference-only metadata.
+      # (`metanorma-taste` with options taste/file), a flavor's own data
+      # package (`flavor` with options flavor/file — the flavor gem's
+      # data/<flavor>/ directory) or an explicit local file. Resolution
+      # enforces path containment, rejects non-data profile files and
+      # collects referenced profile assets. Profiles without a source
+      # remain reference-only metadata.
       class ProfileResolver
         RESOLVABLE_KINDS = %w[site theme pdf].freeze
         TASTE_SOURCE = "metanorma-taste"
+        FLAVOR_SOURCE = "flavor"
         LOCAL_SOURCES = %w[local file path pdf].freeze
         XSLT_STYLESHEET = /<(?:\w+:)?(?:stylesheet|transform)\b/
         EXTERNAL_SCHEME = %r{\A[a-z][a-z0-9+.-]*://}i
@@ -140,6 +143,7 @@ module Metanorma
           source = reference.source.to_s.strip
           return source unless source.empty?
           return TASTE_SOURCE unless options["taste"].to_s.strip.empty?
+          return FLAVOR_SOURCE unless options["flavor"].to_s.strip.empty?
 
           raw = local_raw_path("local", options)
           raw.to_s.strip.empty? ? "" : "local"
@@ -259,31 +263,50 @@ module Metanorma
         # -- source resolution -------------------------------------------
 
         def resolve_source_path(source, kind, options, reference, diagnostics)
-          if source == TASTE_SOURCE
-            resolve_taste_path(kind, options, reference, diagnostics)
+          case source
+          when TASTE_SOURCE
+            resolve_package_path(kind, options, reference, diagnostics,
+                                 package: "taste")
+          when FLAVOR_SOURCE
+            resolve_package_path(kind, options, reference, diagnostics,
+                                 package: "flavor")
           else
             resolve_local_path(source, kind, options, reference, diagnostics)
           end
         end
 
         def resolve_taste_path(kind, options, reference, diagnostics)
-          taste = options["taste"].to_s.strip
-          if taste.empty?
+          resolve_package_path(kind, options, reference, diagnostics,
+                               package: "taste")
+        end
+
+        # A profile shipped by a package: a taste (`metanorma-taste` data
+        # directory or the metanorma-<taste> gem) or a flavor (the flavor
+        # gem's own data/<flavor>/ directory). The package name selects the
+        # directory; `file` names the profile file inside it (the kind's
+        # default when omitted).
+        def resolve_package_path(kind, options, reference, diagnostics,
+                                 package:)
+          label = package.capitalize
+          key = package
+          source_name = package == "taste" ? TASTE_SOURCE : FLAVOR_SOURCE
+          name = options[key].to_s.strip
+          if name.empty?
             diagnostics << error(
               "invalid_profile_source",
-              "Profile '#{reference.name}' from metanorma-taste requires " \
-              "options.taste",
+              "Profile '#{reference.name}' from #{source_name} requires " \
+              "options.#{key}",
               reference.name.to_s,
-              { "source" => TASTE_SOURCE },
+              { "source" => source_name },
             )
             return nil
           end
-          unless taste.match?(TASTE_NAME)
+          unless name.match?(TASTE_NAME)
             diagnostics << error(
               "unsafe_profile_path",
-              "Taste name '#{taste}' is not a safe package name",
+              "#{label} name '#{name}' is not a safe package name",
               reference.name.to_s,
-              { "taste" => taste },
+              { key => name },
             )
             return nil
           end
@@ -292,41 +315,46 @@ module Metanorma
           unless safe_relative_reference?(file)
             diagnostics << error(
               "unsafe_profile_path",
-              "Profile file '#{file}' for taste '#{taste}' is not a safe " \
-              "relative path",
+              "Profile file '#{file}' for #{label.downcase} '#{name}' is " \
+              "not a safe relative path",
               reference.name.to_s,
-              { "taste" => taste, "file" => file },
+              { key => name, "file" => file },
             )
             return nil
           end
 
-          directory = taste_directory(taste, options)
+          directory = if package == "flavor"
+                        flavor_directory(name, options)
+                      else
+                        taste_directory(name, options)
+                      end
           if directory.nil? || !File.directory?(directory)
             diagnostics << error(
               "profile_source_not_found",
-              "Taste data directory for '#{taste}' was not found",
+              "#{label} data directory for '#{name}' was not found",
               reference.name.to_s,
-              { "taste" => taste, "directory" => directory.to_s },
+              { key => name, "directory" => directory.to_s },
             )
             return nil
           end
 
           relative_file = file.to_s
-          taste_prefix = "data/#{taste}/"
-          if relative_file.start_with?(taste_prefix)
-            relative_file = relative_file.delete_prefix(taste_prefix)
+          package_prefix = "data/#{name}/"
+          if relative_file.start_with?(package_prefix)
+            relative_file = relative_file.delete_prefix(package_prefix)
           end
           path = contained_file_path(relative_file, directory, reference,
                                      diagnostics,
-                                     subject_prefix: "taste '#{taste}'")
+                                     subject_prefix: "#{label.downcase} '#{name}'")
           return nil if path.nil?
           return path if File.file?(path)
 
           diagnostics << error(
             "profile_not_found",
-            "Profile file '#{file}' was not found for taste '#{taste}'",
+            "Profile file '#{file}' was not found for #{label.downcase} " \
+            "'#{name}'",
             reference.name.to_s,
-            { "taste" => taste, "file" => file, "directory" => directory },
+            { key => name, "file" => file, "directory" => directory },
           )
           nil
         end
@@ -483,6 +511,29 @@ module Metanorma
           registered_taste_directory(taste) || gem_taste_directory(taste)
         end
 
+        # A flavor's own data package: an explicit data_dir/dir option, else
+        # the flavor gem's data/<flavor>/ directory (metanorma-<flavor>).
+        def flavor_directory(flavor, options)
+          explicit = [options["data_dir"], options["dir"]]
+            .map { |item| item.to_s.strip }.reject(&:empty?).first
+          if explicit
+            expanded = expand_taste_dir(explicit)
+            nested = File.join(expanded, flavor)
+            return nested if File.directory?(nested)
+
+            return expanded
+          end
+          gem_flavor_directory(flavor)
+        end
+
+        def gem_flavor_directory(flavor)
+          dir = Metanorma::Core::GemDirs.dir("metanorma-#{flavor}")
+          return nil if dir.nil?
+
+          directory = File.join(dir, "data", flavor)
+          File.directory?(directory) ? directory : nil
+        end
+
         def expand_taste_dir(path)
           return File.expand_path(path) if absolute_path?(path)
 
@@ -581,6 +632,14 @@ module Metanorma
               next
             end
             next if File.file?(path)
+
+            # theme profiles keep their logo marks in an assets/ directory
+            # beside the profile (the document HTML theme convention)
+            asset = File.expand_path(File.join(base, "assets", reference))
+            if contained_expanded?(asset, base) && symlink_contained?(asset, base) &&
+                File.file?(asset)
+              next
+            end
 
             diagnostics << warning(
               "missing_profile_reference",
