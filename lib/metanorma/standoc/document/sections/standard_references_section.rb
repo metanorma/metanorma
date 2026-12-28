@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "relaton/bib"
+
 module Metanorma
   module Standoc::Document
     module Sections
@@ -20,7 +22,7 @@ module Metanorma
         attribute :normative, :boolean
         attribute :obligation, :string
         attribute :hidden, :boolean
-        attribute :references, Metanorma::Document::Components::BibData::BibliographicItem,
+        attribute :references, ::Relaton::Bib::Bibitem,
                   collection: true
         attribute :passthrough, Metanorma::Standoc::Document::Blocks::Passthrough,
                   collection: true
