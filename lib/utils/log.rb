@@ -226,11 +226,16 @@ module Metanorma
         !severity.nil? && @suppress_log[:severity] <= severity
       end
 
-      # A taste that supplies its own policy starts resolution at the
-      # taste layer for that rule, even when no higher rules exist.
+      # A taste catalog supersedes the flavor's severity actions for
+      # these codes. Keep the inherited message filters for each alias.
       def configure_suppression(config, taste_codes, higher)
         @suppression = config
-        @suppression_overrides = taste_codes.to_h { |code| [code, higher] }
+        @suppression_overrides = {}
+        taste_codes.empty? and return
+
+        filters = config.content_filters
+        effective = higher ? filters.merge(higher) : filters
+        @suppression_overrides = taste_codes.to_h { |code| [code, effective] }
       end
 
       def diagnostic_suppression_action(diagnostic)

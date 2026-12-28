@@ -213,10 +213,13 @@ module Metanorma
           end
 
           # A migrated rule can have a message reference and a legacy
-          # alias. Check every explicit code before any family fallback.
+          # alias. A content-only rule that misses supplies no action,
+          # so continue through the aliases before any family fallback.
           def action_for_ids(ids, message:, category:)
-            rule = ids.lazy.map { |id| code_rule(id) }.find(&:itself)
-            return rule.action(message: message) if rule
+            explicit = ids.filter_map { |id| code_rule(id) }
+            if explicit.any?
+              return explicit.lazy.filter_map { |r| r.action(message:) }.first
+            end
 
             ids.each do |id|
               action = family_action(id, category)
@@ -286,6 +289,19 @@ module Metanorma
               end
             end
             @category_rules = normalized
+          end
+
+          # Catalog policy replaces lower severity and family actions.
+          # Content filters still accumulate across all layers.
+          def content_filters
+            filters = Config.new
+            filters.rules = (rules || []).filter_map do |rule|
+              next unless rule.content_rule?
+
+              RuleEntry.new(code: rule.code, allow: rule.allow,
+                            exclude: rule.exclude)
+            end
+            filters
           end
 
           # Layered resolution: +higher+ (document over taste over flavor)

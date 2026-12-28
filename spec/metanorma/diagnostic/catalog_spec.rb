@@ -63,6 +63,38 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
     expect(log.gate_failures.map(&:rule_id)).to eq(["generic.status"])
   end
 
+  context "with a content-only rule and a legacy escalation" do
+    before do
+      log.suppression = Metanorma::Standoc::Validate::Suppression::Config
+        .from_yaml_string(<<~YAML)
+          rules:
+            generic.status:
+              allow: ['^draft ']
+            GENERIC_2:
+              severity: escalate
+          category_rules:
+            category:
+              Document Attributes:
+                severity: off
+        YAML
+    end
+
+    def status(stage)
+      log.add("generic.status", node, display: false, params: { stage: stage })
+    end
+
+    it "keeps the legacy escalation when the namespaced pattern misses" do
+      status("invalid")
+      expect(log.gate_failures.map(&:rule_id)).to eq(["generic.status"])
+    end
+
+    it "honors a matching namespaced pattern before the legacy severity" do
+      status("draft")
+      expect(log.suppressed_messages.first[:suppressed_by])
+        .to include("^draft ")
+    end
+  end
+
   it "preserves typed slots and wording in the JSON stream" do
     finding = report.from_json(baseline.to_json).diagnostics.first
     expect(finding).to have_attributes(expected)
@@ -158,6 +190,49 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
     it "allows a document warning above the taste catalog" do
       load_layers(":validation-warning: #{code}")
       expect(mismatch).to have_attributes(policy: "warning", severity: 2)
+    end
+
+    context "when the flavor also filters specific messages" do
+      before do
+        policy_file("standoc", "metanorma.yml", <<~YAML)
+          rules:
+            #{code}:
+              severity: off
+              allow: ['callouts [(]2[)]']
+              exclude: ['callouts [(]3[)]']
+        YAML
+      end
+
+      def emit_counts(number)
+        params = counts.merge(callouts: number)
+        log.add(code, node, display: false, params:)
+      end
+
+      it "audits a flavor allowance under a taste error policy" do
+        load_layers
+        emit_counts(2)
+        expect(log.suppressed_messages.map { |e| e[:suppressed_by] })
+          .to include(a_string_including("allowed by config"))
+      end
+
+      it "preserves a flavor exclusion under a taste severity override" do
+        policy_file("sample", "messages.yml", "#{code}:\n  severity: 1\n")
+        load_layers
+        emit_counts(3)
+        expect(log.suppressed_messages.map { |e| e[:suppressed_by] })
+          .to include(a_string_including("excluded by config"))
+      end
+
+      it "gates messages that miss both flavor filters" do
+        load_layers
+        emit_counts(4)
+        expect(log.gate_failures.map(&:rule_id)).to eq([code])
+      end
+
+      it "keeps flavor filters when a document overrides the severity" do
+        load_layers(":validation-warning: #{code}")
+        expect(emit_counts(2)).to be_nil
+      end
     end
   end
 
