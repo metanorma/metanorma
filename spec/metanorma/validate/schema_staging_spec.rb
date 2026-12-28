@@ -84,6 +84,27 @@ RSpec.describe Metanorma::Standoc::Validate do
     expect(errors.first[:message]).to include("wrong")
   end
 
+  def write_interleaved_schema
+    schema = File.join(schema_dir, "interleaved.rng")
+    File.write(schema, <<~RNG)
+      <element name="thing" xmlns="http://relaxng.org/ns/structure/1.0">
+        <interleave>
+          <attribute name="token"/>
+          <optional><attribute name="hint"/></optional>
+        </interleave>
+      </element>
+    RNG
+    schema
+  end
+
+  it "keeps an invalid verdict when the engine gives no findings" do
+    errors = validator.schema_validate_errors(
+      write_interleaved_schema, write_doc(doc_xml)
+    )
+    expect(errors.size).to eq(1)
+    expect(errors.first[:message]).not_to be_empty
+  end
+
   describe "passthrough fragments" do
     let(:fragment_validator) do
       conv = Metanorma::Standoc::Converter.new(:standoc, {})

@@ -239,6 +239,58 @@ RSpec.describe Metanorma::Standoc do
       end
     end
 
+    {
+      "<xref/>" => ["target", 24],
+      "<bookmark/>" => ["id", 28],
+      '<bookmark anchor="k"/>' => ["id", 39],
+      "<link>x</link>" => ["target", 23],
+      '<stem type="AsciiMath">x</stem>' => ["block", 40],
+      '<stem block="false">x</stem>' => ["type", 37],
+      '<eref bibitemid="ref"/>' => ["citeas", 40],
+    }.each do |element, (attribute, column)|
+      it "reports the missing #{attribute} on #{element} through STANDOC_7",
+         :aggregate_failures do
+        xml = valid_rng_xml.sub("x</p>", "#{element}x</p>")
+        validator = validator_class.new(xml)
+        expect { validator.schema_validate(nil, schema) }
+          .not_to output(/Syntax Valid!/).to_stderr
+        span = have_attributes(line: 6, column: column)
+        expect(validator.log.diagnostics).to match([
+          have_attributes(message_ref: "STANDOC_7",
+                          rule_id: "rng:missing-required-attr",
+                          message: /missing required attribute "#{attribute}"/,
+                          source_span: span),
+        ])
+      end
+    end
+
+    it "reports each missing attribute alongside other schema errors" do
+      xml = valid_rng_xml.sub("x</p>", "<xref/><bookmark/>x</p>")
+        .sub('id="b"', 'id="b" bogus="1"')
+      expect(validation_positions(xml))
+        .to contain_exactly([6, 27], [6, 34], [6, 45])
+    end
+
+    it "reports the required admonition type and table cell id",
+       :aggregate_failures do
+      block = '<admonition id="t"><p id="b">x</p></admonition>'
+      table = '<table id="u"><tbody><tr><td>x</td></tr></tbody></table>'
+      expect(validation_positions(valid_rng_xml.sub('<p id="b">x</p>', block)))
+        .to eq([[6, 26]])
+      expect(validation_positions(valid_rng_xml.sub('<p id="b">x</p>', table)))
+        .to eq([[6, 36]])
+    end
+
+    it "allows optional attributes from both grammars in any order" do
+      xml = valid_rng_xml.sub("x</p>", <<~XML.chomp)
+        <bookmark anchor="k" id="i" source="a"/>
+        <xref style="short" target="a" type="inline" to="b"/>
+        <link style="short" target="https://example.org">x</link>
+        <stem block="false" type="AsciiMath">x</stem></p>
+      XML
+      expect(validation_positions(xml)).to be_empty
+    end
+
     it "reports text inside a bookmark through STANDOC_7",
        :aggregate_failures do
       xml = valid_rng_xml.sub("x</p>", '<bookmark id="i">text</bookmark>x</p>')

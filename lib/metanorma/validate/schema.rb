@@ -45,9 +45,13 @@ module Metanorma
               message: BOOKMARK_TEXT_ERROR
             )
           end
-          errors.empty? and return errors
+          return positions.normalize(errors) unless errors.empty?
 
-          positions.normalize(errors)
+          # Leptris can reject a document without collecting a finding,
+          # for example when an interleave requires an absent attribute.
+          return [] if rng.valid?(doc)
+
+          [{ kind: "invalid", message: "RelaxNG validation failed" }]
         end
 
         # A bookmark is a point anchor. Leptris 1.10 rejects its text
