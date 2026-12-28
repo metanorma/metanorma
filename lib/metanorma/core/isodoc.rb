@@ -124,18 +124,30 @@ module Metanorma
       end
 
       # The flavor's registered Asciidoctor converter's presentation-XML
-      # converter.
+      # converter. A direct flavor may declare a processor whose
+      # Asciidoctor backend is another flavor's converter (OIML over
+      # ISO); the backend is resolved when no converter is registered
+      # under the flavor's own name.
       def self.flavor_converter(resolved)
-        conv_class = ::Asciidoctor::Converter.for(resolved.to_s) ||
-          ::Asciidoctor::Converter.for(resolved) or
+        backend = converter_backend(resolved)
+        conv_class = ::Asciidoctor::Converter.for(backend.to_s) ||
+          ::Asciidoctor::Converter.for(backend) or
           raise "No Asciidoctor converter registered for #{resolved}"
-        conv_instance = conv_class.new(resolved.to_s, {})
+        conv_instance = conv_class.new(backend.to_s, {})
         conv_instance.respond_to?(:presentation_xml_converter) or
           raise "Flavor #{resolved} does not support " \
                 "presentation XML conversion"
         conv_instance.presentation_xml_converter(EmptyNode.new)
       end
       private_class_method :flavor_converter
+
+      def self.converter_backend(resolved)
+        return resolved if ::Asciidoctor::Converter.for(resolved.to_s) ||
+          ::Asciidoctor::Converter.for(resolved)
+
+        FlavorLoader.asciidoctor_backend(resolved)
+      end
+      private_class_method :converter_backend
 
       # Convenience wrapper combining {.resolve_converter} and {.init}:
       # resolve the converter for +flavor+ and immediately initialise it
