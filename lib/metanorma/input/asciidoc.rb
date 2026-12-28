@@ -17,6 +17,7 @@ module Metanorma
       #   +:standoc+).
       # @param options [Hash] passthrough options. Recognised:
       #   +:log+ (Asciidoctor logger), +:novalid+ (skip validation),
+      #   +:validation_config+ (invocation validation policy path),
       #   +:output_dir+ (forwarded as the +output_dir+ attribute),
       #   +:base_dir+ (asset anchor: the directory that Asciidoctor
       #   resolves relative asset paths against and jails includes
@@ -42,6 +43,7 @@ module Metanorma
         out_opts = { to_file: false, safe: :safe, backend: type,
                      header_footer: true, log: options[:log],
                      novalid: options[:novalid],
+                     validation_config: options[:validation_config],
                      syntax_highlighter_factory:
                        Metanorma::Core::NullSyntaxHighlighterFactory,
                      attributes: attrs }

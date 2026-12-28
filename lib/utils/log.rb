@@ -243,22 +243,21 @@ module Metanorma
         hook or return nil
         ids = diagnostic_ids(diagnostic)
         ref = message_id(diagnostic) || ids.first
-        if hook.respond_to?(:action_for_ids)
-          category = @msg.dig(ref.to_sym, :category)
-          return hook.action_for_ids(ids, message: diagnostic.message,
-                                          category:)
-        end
-        hook_action(hook, diagnostic, ids, ref)
+        hook_action(hook, ids, message: diagnostic.message,
+                               category: @msg.dig(ref.to_sym, :category),
+                               severity: diagnostic.severity,
+                               location: diagnostic.node_anchor)
       end
 
-      # Custom hooks implement the original single-id contract.
-      def hook_action(hook, diagnostic, ids, ref)
+      # Resolve all aliases before category fallback. Custom hooks
+      # implement the original single-id contract.
+      def hook_action(hook, ids, **details)
+        if hook.respond_to?(:action_for_ids)
+          return hook.action_for_ids(ids, **details.slice(:message, :category))
+        end
+
         ids.each do |id|
-          action = hook.action_for(
-            id: id, message: diagnostic.message,
-            category: @msg.dig((ref || id).to_sym, :category),
-            severity: diagnostic.severity, location: diagnostic.node_anchor
-          )
+          action = hook.action_for(id:, **details)
           action.is_a?(::Hash) and return action
         end
         nil
@@ -308,16 +307,12 @@ module Metanorma
       # A message whose definition lists answers_to (ids of the rule it
       # restates in a later stage, e.g. ISODOC_1 restating STANDOC_38)
       # takes the first action given for its own id, then for those ids.
-      def suppression_action(msg, m, id, loc)
+      def suppression_action(msg, definition, id, loc)
         @suppression or return nil
-        [id.to_s, *Array(m[:answers_to]).map(&:to_s)].each do |rule|
-          action = @suppression.action_for(
-            id: rule, message: msg[:error], category: m[:category],
-            severity: msg[:severity], location: loc
-          )
-          action.is_a?(::Hash) and return action
-        end
-        nil
+        ids = [id.to_s, *Array(definition[:answers_to]).map(&:to_s)]
+        hook_action(@suppression, ids,
+                    message: msg[:error], category: definition[:category],
+                    severity: msg[:severity], location: loc)
       end
 
       def record_suppressed(msg, action)

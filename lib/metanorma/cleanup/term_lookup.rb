@@ -184,10 +184,14 @@ module Metanorma
 
       # The moxml/leptris XML engine's XPath does not support the ancestor
       # axis, and Node#parent is unreliable on XPath-result nodes; hop the
-      # parent axis with ".." instead.
+      # parent axis with ".." instead. Stop at the root because its
+      # parent query can return the root itself.
       def mention_enclosing_term(node)
         cur = node
+        root = xmldoc.root
         loop do
+          return nil if cur == root
+
           cur = begin
             cur&.at("..")
           rescue StandardError

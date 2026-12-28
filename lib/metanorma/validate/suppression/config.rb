@@ -216,16 +216,9 @@ module Metanorma
           # alias. A content-only rule that misses supplies no action,
           # so continue through the aliases before any family fallback.
           def action_for_ids(ids, message:, category:)
-            explicit = ids.filter_map { |id| code_rule(id) }
-            if explicit.any?
-              return explicit.lazy.filter_map { |r| r.action(message:) }.first
-            end
-
-            ids.each do |id|
-              action = family_action(id, category)
-              return action if action
-            end
-            nil
+            codes = ids.lazy.filter_map { |id| code_rule(id) }
+            codes.filter_map { |rule| rule.action(message:) }.first ||
+              ids.lazy.filter_map { |id| family_action(id, category) }.first
           end
 
           def code_rule(id)

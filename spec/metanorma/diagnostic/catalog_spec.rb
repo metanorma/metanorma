@@ -151,10 +151,10 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
   context "with a flavor suppression and a taste catalog" do
     let(:root) { Dir.mktmpdir }
 
-    def load_layers(document = "")
+    def load_layers(document = "", **options)
       converter = Metanorma::Standoc::Converter.new("standoc", {})
       converter.log = log
-      input = Asciidoctor.load("= Test\n:taste: sample\n#{document}\n")
+      input = Asciidoctor.load("= Test\n:taste: sample\n#{document}\n", options)
       converter.init_diagnostic_catalog(input)
       converter.init_suppression(input)
     end
@@ -227,6 +227,31 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
         load_layers
         emit_counts(4)
         expect(log.gate_failures.map(&:rule_id)).to eq([code])
+      end
+
+      def load_category_escalation
+        policy_file("sample", "messages.yml", "#{code}:\n  severity: 2\n")
+        path = File.join(root, "invocation.yml")
+        File.write(path, <<~YAML)
+          category_rules:
+            category:
+              Crossreferences:
+                severity: escalate
+        YAML
+        load_layers(validation_config: path)
+      end
+
+      it "escalates the category at invocation when both flavor filters miss" do
+        load_category_escalation
+        emit_counts(4)
+        expect(log.gate_failures).to match([
+          have_attributes(rule_id: code, severity: 2, policy: "error"),
+        ])
+      end
+
+      it "keeps matching flavor filters ahead of invocation category rules" do
+        load_category_escalation
+        expect([emit_counts(2), emit_counts(3)]).to all(be_nil)
       end
 
       it "keeps flavor filters when a document overrides the severity" do
