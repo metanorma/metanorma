@@ -117,11 +117,29 @@ module Metanorma
               doctype_map: Ractor.make_shareable(flavor.doctype_map),
               semantic_input: flavor.semantic_input,
               html_engine: flavor.html_engine,
+              label_style: shareable_label_style(flavor),
             },
           )
         rescue Ractor::IsolationError => e
           raise Ractor::IsolationError,
                 "cannot publish flavor #{flavor.name.inspect}: #{e.message}"
+        end
+
+        # A label style is a profile path or a document-dependent
+        # resolver lambda. A resolver the flavor defines where it is
+        # shareable (a frozen module constant) stays a lambda in the
+        # table; one that is not shareable publishes the flavor's default
+        # profile (the resolver called with no document).
+        def shareable_label_style(flavor)
+          Ractor.make_shareable(flavor.label_style)
+        rescue Ractor::IsolationError
+          value = flavor.label_style_for(nil)
+          unless value.nil? || value.is_a?(String)
+            raise Ractor::IsolationError,
+                  "label style resolver does not resolve to a profile path"
+          end
+
+          Ractor.make_shareable(value)
         end
 
         # A renderer entry is either a class or a resolver lambda. The
