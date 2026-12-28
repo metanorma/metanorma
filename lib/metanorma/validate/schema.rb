@@ -141,26 +141,32 @@ module Metanorma
           defines = element_defines(name)
           defines.empty? and return [false, "Did not expect element #{name}"]
           validate_fragment_against(f, name, defines)
+        rescue SystemCallError
+          [false, "Did not expect element #{name}"]
         end
 
         # leptris does not backtrack between same-named elements in a
         # choice, so try each define alone until one accepts.
         def validate_fragment_against(fragment, name, defines)
-          results = []
-          defines.any? do |d|
-            results << validate_fragment_as(fragment, name, d)
-            results.last.first
+          Dir.mktmpdir("metanorma_fragment") do |dir|
+            source = File.expand_path(schema_location)
+            staged = stage_schema_closure(source, dir)
+            first_failure = nil
+            defines.each do |define|
+              result = validate_fragment_as(fragment, name, define, staged)
+              return result if result.first
+
+              first_failure ||= result
+            end
+            first_failure
           end
-          results.find(&:first) || results.first
         end
 
-        def validate_fragment_as(fragment, name, define)
-          temp_schema, schema = fragment_schema(define)
+        def validate_fragment_as(fragment, name, define, staged)
+          schema = fragment_schema(define, staged)
           schema or return [false, "Did not expect element #{name}"]
           errors = schema.validate(fragment)
           [errors.none? { |x| x.to_s.match?(FRAGMENT_REJECTION) }, errors]
-        ensure
-          temp_schema&.unlink
         end
 
         # leptris's wording for an element the grammar does not expect
@@ -210,21 +216,23 @@ module Metanorma
           nil
         end
 
-        def fragment_schema(root_element)
-          temp_schema = Tempfile.new(["dynamic_schema", ".rng"])
-          temp_schema.write(<<~SCHEMA)
-                    <grammar xmlns="http://relaxng.org/ns/structure/1.0">
-              <include href="#{schema_location}">
+        def fragment_schema(root_element, staged)
+          xml = <<~SCHEMA
+            <grammar xmlns="http://relaxng.org/ns/structure/1.0">
+              <include href="#{File.basename(staged)}">
                 <start combine="choice">
-                    <ref name="#{root_element}"/>
+                  <ref name="#{root_element}"/>
                 </start>
-            </include>
-                    </grammar>
+              </include>
+            </grammar>
           SCHEMA
-          temp_schema.close
-          [temp_schema, Moxml.new(:leptris).relaxng_file(temp_schema.path)]
+          Tempfile.create(["fragment", ".rng"], File.dirname(staged)) do |file|
+            file.write(xml)
+            file.close
+            Moxml.new(:leptris).relaxng_file(file.path)
+          end
         rescue StandardError # error because root_element is not in schema
-          [temp_schema, nil]
+          nil
         end
 
         SVG_NS = "http://www.w3.org/2000/svg".freeze

@@ -84,6 +84,39 @@ RSpec.describe Metanorma::Standoc::Validate do
     expect(errors.first[:message]).to include("wrong")
   end
 
+  describe "passthrough fragments" do
+    let(:fragment_validator) do
+      conv = Metanorma::Standoc::Converter.new(:standoc, {})
+      allow(conv).to receive(:xml_namespace).and_return("")
+      described_class.new(conv).tap do |v|
+        allow(v).to receive(:schema_location)
+          .and_return(File.join(schema_dir, "a.rng"))
+      end
+    end
+
+    def hide_schemas_from_native_io
+      allow(Leptris::XML::RelaxNG).to receive(:parse_file)
+        .and_wrap_original do |parse, path|
+          FileUtils.rm_f(Dir[File.join(schema_dir, "*.rng")])
+          parse.call(path)
+        end
+    end
+
+    it "validates when native IO cannot see the original schemas" do
+      hide_schemas_from_native_io
+      valid, errors = fragment_validator
+        .validate_document_fragment("<thing></thing>")
+      expect(valid).to be(true), errors.to_s
+      expect(Leptris::XML::RelaxNG).to have_received(:parse_file)
+    end
+
+    it "returns a fragment failure when the included grammar is missing" do
+      File.delete(File.join(schema_dir, "b.rng"))
+      expect(fragment_validator.validate_document_fragment("<thing></thing>"))
+        .to eq([false, "Did not expect element thing"])
+    end
+  end
+
   after do
     FileUtils.remove_entry(schema_dir)
   end
