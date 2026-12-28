@@ -1,6 +1,10 @@
 module Metanorma
   module Generic
     class Validate < Standoc::Validate
+      def validation_flavor
+        "generic"
+      end
+
       def schema_location
         @conv.baselocation(configuration.validate_rng_file) ||
           File.join(File.dirname(__FILE__), "generic.rng")

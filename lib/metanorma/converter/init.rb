@@ -132,7 +132,8 @@ module Metanorma
         config = [flavor_cfg, higher].compact.reduce(&:merge)
         return if config.nil? || config.empty?
 
-        @log.configure_suppression(config, Array(@taste_policy_codes), higher)
+        @log.configure_suppression(config, Array(@taste_policy_codes), higher,
+                                   invocation:)
         log_suppression_dump([flavor_src, taste_src, doc_src, path].compact,
                              config)
       end
@@ -184,7 +185,12 @@ module Metanorma
       end
 
       def validation_policy_path(gem_name, dir, filename)
-        gem_dir = Metanorma::Core::GemDirs.dir(gem_name) or return nil
+        gem_dir = Metanorma::Core::GemDirs.dir(gem_name)
+        # Standoc and Generic also ship in the combined metanorma gem.
+        if %w[metanorma-standoc metanorma-generic].include?(gem_name)
+          gem_dir ||= Metanorma::Core::GemDirs.dir("metanorma")
+        end
+        gem_dir or return
         path = File.join(gem_dir, "lib", "metanorma", dir,
                          "validation_policy", filename)
         path if File.file?(path)
@@ -246,16 +252,8 @@ module Metanorma
         cfg
       end
 
-      # Alias migration (behavior-preserving): the legacy
-      # log-filter-error-ids and log-filter-category attributes translate
-      # 1:1 onto Config rules. Their enforcement remains with the
-      # untouched suppress_log path, which drops those entries before the
-      # suppression hook is consulted, so existing behavior is
-      # bit-identical; the translation surfaces them in the
-      # effective-config dump and prepares the deprecation-notice
-      # release. log-filter-severity, log-filter-error-regex and
-      # log-filter-error-loc have no v1 Config equivalent and stay
-      # suppress_log-only.
+      # These two legacy document filters also have a Config spelling.
+      # An invocation policy can override them just like document rules.
       def legacy_suppression_config(node)
         cfg = Validate::Suppression::Config.new
         ids = Array(csv_split(node.attr("log-filter-error-ids"), ","))

@@ -47,10 +47,16 @@ module Metanorma
 
       def add_prep(id)
         id = id.to_sym
-        @msg[id] or raise "Logging: Error #{id} is not defined!"
-        @novalid || suppress_log?(id) and return nil
-        @log[@msg[id][:category]] ||= []
-        @msg[id]
+        definition = @msg[id] or raise "Logging: Error #{id} is not defined!"
+        return if logging_disabled?([id])
+        return if suppress_log?(id) && !invocation_policy?([id])
+
+        @log[definition[:category]] ||= []
+        definition
+      end
+
+      def legacy_ids(id)
+        [id.to_s, *Array(@msg.dig(id.to_sym, :answers_to)).map(&:to_s)]
       end
 
       def add(id, loc, display: true, params: [], stage: :validation)
@@ -67,7 +73,7 @@ module Metanorma
       def add_legacy(id, loc, params, stage, display)
         m = add_prep(id) or return
         msg = create_entry(loc, m[:error], m[:severity], id, params)
-        return if suppressed_message?(msg[:error])
+        return if suppressed_message?(msg[:error]) && !invocation_policy?([id])
         return unless keep_after_suppression?(msg, m, id, loc)
 
         record_entry(m[:category], msg, stage)
@@ -209,15 +215,27 @@ module Metanorma
         true
       end
 
-      # The suppress_log filters #add applies through add_prep and
-      # suppressed_message?; a rule without a message definition is
-      # checked on its own id and severity.
+      # An explicit invocation policy takes precedence over the document's
+      # log-filter-* attributes, including delayed location filtering.
+      def invocation_policy?(ids)
+        @invocation or return false
+        ids = legacy_ids(ids.first) if ids.one?
+        category = ids.lazy.filter_map { |id| @msg.dig(id.to_sym, :category) }
+          .first
+        !!@invocation.policy_for_ids(ids, category)
+      end
+
       def diagnostic_filtered?(diagnostic)
-        @novalid ||
-          diagnostic_ids(diagnostic).any? do |id|
-            rule_filtered?(id, diagnostic.severity)
-          end ||
-          suppressed_message?(diagnostic.message.to_s)
+        ids = diagnostic_ids(diagnostic)
+        return true if logging_disabled?(ids)
+        return false if invocation_policy?(ids)
+
+        document_filtered?(diagnostic, ids)
+      end
+
+      def document_filtered?(diagnostic, ids)
+        suppressed_message?(diagnostic.message.to_s) ||
+          ids.any? { |id| rule_filtered?(id, diagnostic.severity) }
       end
 
       def rule_filtered?(id, severity)
@@ -228,8 +246,9 @@ module Metanorma
 
       # A taste catalog supersedes the flavor's severity actions for
       # these codes. Keep the inherited message filters for each alias.
-      def configure_suppression(config, taste_codes, higher)
+      def configure_suppression(config, taste_codes, higher, invocation: nil)
         @suppression = config
+        @invocation = invocation
         @suppression_overrides = {}
         taste_codes.empty? and return
 
@@ -309,8 +328,7 @@ module Metanorma
       # takes the first action given for its own id, then for those ids.
       def suppression_action(msg, definition, id, loc)
         @suppression or return nil
-        ids = [id.to_s, *Array(definition[:answers_to]).map(&:to_s)]
-        hook_action(@suppression, ids,
+        hook_action(@suppression, legacy_ids(id),
                     message: msg[:error], category: definition[:category],
                     severity: msg[:severity], location: loc)
       end
@@ -344,11 +362,16 @@ module Metanorma
         end
       end
 
+      def logging_disabled?(ids)
+        @novalid || ids.any? do |id|
+          definition = @msg[id.to_sym]
+          definition&.dig(:category) && /^Fetching /.match?(definition[:error])
+        end
+      end
+
       def suppress_log?(id)
-        category =  @msg[id][:category]
-        category && /^Fetching /.match?(@msg[id][:error]) ||
-          @suppress_log[:severity] <= @msg[id][:severity] ||
-          @suppress_log[:category].include?(category) ||
+        @suppress_log[:severity] <= @msg[id][:severity] ||
+          @suppress_log[:category].include?(@msg[id][:category]) ||
           @suppress_log[:error_ids].include?(id.to_s)
       end
 
@@ -503,6 +526,8 @@ module Metanorma
 
       def location_rule_matches?(loc, entry)
         ids = entry[:error_ids] || [entry[:error_id].to_s]
+        return false if invocation_policy?(ids)
+
         loc[:error_ids].empty? || loc[:error_ids].intersect?(ids)
       end
     end
