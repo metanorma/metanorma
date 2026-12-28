@@ -161,7 +161,7 @@ module CeradocParity
     node.attributes.sort_by { |attr| attr.name.to_s }.each do |attr|
       out << %( #{attr.name}="#{canonical_escape(attr.value)}")
     end
-    out << ">"
+    out << ">\n"
     node.children.each do |child|
       if child.element?
         canonical_emit(child, out)
@@ -169,10 +169,10 @@ module CeradocParity
         text = child.content.to_s.gsub(/\s+/, " ")
         next if text.strip.empty?
 
-        out << canonical_escape(text)
+        out << canonical_escape(text) << "\n"
       end
     end
-    out << "</#{node.name}>"
+    out << "</#{node.name}>\n"
   end
 
   def canonical_escape(text)
