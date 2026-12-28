@@ -27,7 +27,7 @@ module Metanorma
           converter: converter,
           node: node,
         )
-        root.to_xml
+        root.to_xml(declaration: true, encoding: "UTF-8")
       end
     end
   end
