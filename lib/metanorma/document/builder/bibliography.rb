@@ -96,13 +96,19 @@ module Metanorma
           match = ref[:match]
           ::Relaton::Bib::ItemData.new(
             type: "standard",
-            title: [citation_title(reference_text(match[:text].to_s))],
+            title: [citation_title(reference_text(match_field(match, :text).to_s))],
             docidentifier: citation_identifiers(ref),
             date: citation_dates(ref),
             contributor: citation_publishers(citation_code(ref)),
             language: Array(@converter.lang),
             script: Array(@converter.script),
           )
+        end
+
+        # A named capture of the reference parser's match: the parser's
+        # regexes declare different named groups.
+        def match_field(match, name)
+          match.names.include?(name.to_s) ? match[name] : nil
         end
 
         def citation_title(text)
@@ -117,14 +123,15 @@ module Metanorma
         def citation_identifiers(ref)
           match = ref[:match]
           code = ref[:analyse_code] || {}
-          [match[:usrlbl], code[:usrlabel], citation_code(ref)]
+          [match_field(match, :usrlbl), code[:usrlabel], citation_code(ref)]
             .filter_map { |id| document_identifier(id) }
         end
 
         def citation_code(ref)
           match = ref[:match]
-          code = match[:code].to_s
-          match[:year] ? "#{code}:#{match[:year]}" : code
+          code = match_field(match, :code).to_s
+          year = match_field(match, :year)
+          year ? "#{code}:#{year}" : code
         end
 
         # The identifier as its citation states it: a metanorma label, a bare
@@ -156,10 +163,10 @@ module Metanorma
           when 2
             [citation_date("published", "--")]
           when 3
-            if ref[:year].to_s == "--" || match[:year].to_s == "--"
+            if ref[:year].to_s == "--" || match_field(match, :year).to_s == "--"
               [citation_date("published", "--")]
             else
-              [citation_date("published", ref[:year] || match[:year])].compact
+              [citation_date("published", ref[:year] || match_field(match, :year))].compact
             end
           else
             [citation_date("published", ref[:year])].compact
