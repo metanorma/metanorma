@@ -52,6 +52,7 @@ module Metanorma
           element "presentation-metadata"
           map_element "doctype-alias", to: :doctype_alias
           map_element "document-scheme", to: :document_scheme
+          map_element "output-extensions", to: :output_extensions
           map_element "color-admonition-caution",
                       to: :color_admonition_caution
           map_element "color-admonition-editor",
@@ -99,7 +100,6 @@ module Metanorma
           map_element "doc-toc-heading-levels", to: :doc_toc_heading_levels
           map_element "pdf-toc-heading-levels", to: :pdf_toc_heading_levels
           map_element "html-details-open", to: :html_details_open
-          map_element "output-extensions", to: :output_extensions
           map_element "fonts", to: :fonts
           map_element "ol-label-list", to: :ol_label_list
           map_element "name", to: :name

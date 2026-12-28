@@ -60,12 +60,12 @@ module Metanorma
         mapping.map_attribute "autonum",            to: :autonum
         mapping.map_attribute "fmt-xref-label",     to: :fmt_xref_label
         mapping.map_element   "bibdata",            to: :bibdata
+        mapping.map_element   "metanorma-extension", to: :metanorma_extension
+        mapping.map_element   "boilerplate",        to: :boilerplate
         mapping.map_element   "preface",            to: :preface
         mapping.map_element   "sections",           to: :sections
         mapping.map_element   "annex",              to: :annex
         mapping.map_element   "bibliography",       to: :bibliography
-        mapping.map_element   "boilerplate",        to: :boilerplate
-        mapping.map_element   "metanorma-extension", to: :metanorma_extension
         mapping.map_element   "annotation-container", to: :annotation_container
         mapping.map_element   "localized-strings", to: :localized_strings
         mapping.map_element   "fmt-footnote-container",
