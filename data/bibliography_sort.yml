@@ -1,0 +1,63 @@
+# Declarative bibliography sort criteria.
+#
+# `flavors.<name>` names the ordered sort keys and the criteria each key
+# reads; the sort runs on the bibliography model items (Relaton ItemData),
+# never on serialized XML. A document can override the publisher rank
+# table with `:sort-biblio-<abbrev>: <rank>: <name>` attributes and
+# disable sorting with `:sort-biblio: false`.
+#
+# The ISO order follows ISO House Style, "Referencing — Order of
+# bibliographic references": ISO documents, IEC documents, other
+# international standards, regional standards, national standards,
+# literature references — each class in ascending numerical document
+# order (or, when `order: citation`, in order of first citation).
+flavors:
+  default:
+    keys: [title]
+    title:
+      types: [main]
+  iso:
+    order: sorted
+    keys: [publisher_rank, second_publisher, docid_type, docnumber, part,
+           docid, title]
+    publisher_rank:
+      # Publisher class: the lowest-ranked table entry whose publisher
+      # organization appears on the reference.
+      table:
+        - abbrev: ISO
+          name: International Organization for Standardization
+          rank: 1
+        - abbrev: IEC
+          name: International Electrotechnical Commission
+          rank: 2
+      # Classed standards after ISO and IEC, matched on the publisher
+      # abbreviation or the docidentifier type.
+      standards_classes:
+        - rank: 4
+          label: regional standards
+          publishers: [CEN, CENELEC, ETSI, EASC]
+          docid_types: [CEN, CENELEC, EN, ETSI, EASC]
+        - rank: 5
+          label: national standards
+          publishers: [BSI, BS, DIN, AFNOR, NF, JIS, JSA, ANSI, GOST, SANS,
+                       NEN, UNI, AS]
+          docid_types: [BSI, BS, DIN, NF, JIS, ANSI, GOST, SANS, NEN, UNI, AS]
+      standards_rank: 3      # other international standards (default)
+      literature_rank: 6     # literature references
+    standards_reference:
+      # A reference is a standards reference when it carries a typed
+      # docidentifier outside these classes, or (untyped_counts) an untyped
+      # docidentifier; everything else is a literature reference.
+      skip_types: [DOI, doi, ISSN, issn, ISBN, isbn, metanorma]
+      skip_prefixes: ["ISSN.", "ISBN.", "issn.", "isbn."]
+      untyped_counts: true
+    docnumber:
+      # Numeric sort, zero-padded; a reference without a docnumber sorts by
+      # its metanorma identifier instead.
+      width: 9
+      fallback: metanorma_id
+    part:
+      pattern: '\d-(\d+)'
+      width: 9
+    title:
+      types: [main]

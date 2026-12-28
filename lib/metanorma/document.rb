@@ -22,6 +22,7 @@ module Metanorma
   # programs communicating with one another with XML files, but also allow
   # for a seamless migration from/to those.
   module Document
+    autoload :BibliographySort, "metanorma/document/bibliography_sort"
     autoload :Builder, "metanorma/document/builder"
     autoload :ClauseTypes, "metanorma/document/clause_types"
     autoload :Collection, "metanorma/document/collection"
