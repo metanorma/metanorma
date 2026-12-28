@@ -45,8 +45,9 @@ RSpec.describe "ProfileResolver flavor source" do
 
   after { FileUtils.rm_rf(dir) }
 
-  def reference(kind: "site", options: { "flavor" => "iho" }, data_dir: true)
-    options = options.merge("data_dir" => data_dir) if data_dir
+  def reference(kind: "site", options: { "flavor" => "iho" },
+                with_data_dir: true)
+    options = options.merge("data_dir" => data_dir) if with_data_dir
     collection::ProfileReference.new(
       name: "site-web", kind: kind, version: "1",
       source: "flavor", options: options
@@ -93,7 +94,7 @@ RSpec.describe "ProfileResolver flavor source" do
 
   it "reports a flavor whose data directory does not exist" do
     resolution = resolver.resolve(
-      reference(options: { "flavor" => "nope" }, data_dir: false)
+      reference(options: { "flavor" => "nope" }, with_data_dir: false)
     )
 
     expect(resolution.valid?).to be false
