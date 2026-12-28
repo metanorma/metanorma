@@ -163,6 +163,50 @@ RSpec.describe Metanorma::Standoc do
         .to eq(%w[STANDOC_48 STANDOC_48])
     end
 
+    it "warns about untitled tables in term definitions, notes and examples" do
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma><sections><terms id="ts"><title>T</title>
+          <term id="tm"><preferred>x</preferred>
+            <definition>
+              <verbal-definition><p>d</p></verbal-definition>
+              <table id="t12"/>
+            </definition>
+            <termnote id="tn"><table id="t13"/></termnote>
+            <termexample id="te"><table id="t14"/></termexample>
+          </term>
+        </terms></sections></metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+
+      findings = converter.log.diagnostics
+      expect(findings.map(&:node_id)).to contain_exactly("t12", "t13", "t14")
+      message = a_string_including("Table should have title")
+      warning = have_attributes(rule_id: "STANDOC_48", policy: "warning",
+                                message: message)
+      expect(findings).to all(warning)
+    end
+
+    it "keeps the enclosing id and source context for each id-less asset" do
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma><sections><clause id="c"><title>C</title>
+          <figure><image src="a"/></figure>
+          <table/>
+          <table/>
+        </clause></sections></metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+
+      expected = Metanorma::Utils::Log.new(converter.log_messages)
+      clause = doc.root.elements.first.elements.first
+      clause.elements.drop(1).each do |asset|
+        message = "#{asset.name.capitalize} should have title"
+        expected.add("STANDOC_48", asset, display: false, params: [message])
+      end
+      expect(converter.log.diagnostics.map(&:node_id)).to eq(%w[c c c])
+      expect(converter.log.diagnostics.map(&:to_json))
+        .to eq(expected.diagnostics.map(&:to_json))
+    end
+
     it "gates untitled images in term examples and bibliography references" do
       config = Metanorma::Standoc::Validate::Suppression::Config
       converter.log.suppression = config.from_yaml_string(<<~YAML)

@@ -75,11 +75,19 @@ module Metanorma
             return [] unless applicable?(node)
             return [] if present?(node, @rule.required)
 
-            location = node.id if node.respond_to?(:id)
-            [issue(@rule.message, location: location)]
+            [issue(@rule.message, location: enclosing_id(node))]
           end
 
           private
+
+          def enclosing_id(node)
+            while node
+              return node.id if node.respond_to?(:id) && node.id
+
+              node = node.lutaml_parent
+            end
+            nil
+          end
 
           def present?(node, attribute)
             node.class.attributes.fetch(attribute.to_sym)
@@ -109,20 +117,20 @@ module Metanorma
 
         def schematron_validate(root)
           model = Document::Root.from_xml(root.to_xml)
-          findings = schematron_diagnostics(model)
+          findings = schematron_findings(model)
           return if findings.empty?
 
           locations = finding_locations(root, findings)
-          findings.each do |finding|
-            @log.add(finding.code, locations[finding.location],
-                     params: [finding.message])
+          findings.each do |finding, node|
+            source = finding_source(node, locations[finding.location] || root)
+            @log.add(finding.code, source, params: [finding.message])
           end
         end
 
         # Recover the original log context and source line only after
         # the model rules have decided which nodes failed.
         def finding_locations(root, findings)
-          locations = findings.to_h { |finding| [finding.location, nil] }
+          locations = findings.to_h { |finding, _node| [finding.location, nil] }
           root.traverse do |node|
             next unless node.element?
 
@@ -133,15 +141,49 @@ module Metanorma
         end
         private :finding_locations
 
+        # An id locates the enclosing block. Follow the mapped children
+        # back down to the asset so siblings keep distinct lines and context.
+        def finding_source(node, source)
+          return source if node.respond_to?(:id) && node.id
+
+          parent = node.lutaml_parent
+          return source unless parent
+
+          container = finding_source(parent, source)
+          name, index = child_position(parent, node)
+          return container unless name
+
+          elements = container.elements.select { |e| e.name == name }
+          elements.fetch(index, container)
+        end
+        private :finding_source
+
+        def child_position(parent, node)
+          parent.class.mappings_for(:xml).elements.each do |mapping|
+            siblings = Array(parent.public_send(mapping.to))
+            index = siblings.index { |child| child.equal?(node) }
+            return [mapping.name, index] if index
+          end
+          nil
+        end
+        private :child_position
+
         def schematron_diagnostics(model)
+          schematron_findings(model).map(&:first)
+        end
+
+        def schematron_findings(model)
           walker = Metanorma::Document::SiteModel::ModelWalker
           nodes = walker.each_node(model).group_by { |node| node.class.name }
           schematron_rules.flat_map do |rule|
             rule.contexts.flat_map do |context|
-              nodes.fetch(context, []).flat_map { |node| rule.check(node) }
+              nodes.fetch(context, []).flat_map do |node|
+                rule.check(node).map { |finding| [finding, node] }
+              end
             end
           end
         end
+        private :schematron_findings
       end
     end
   end
