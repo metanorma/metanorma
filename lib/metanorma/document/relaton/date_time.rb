@@ -16,6 +16,22 @@ module Metanorma
           map_attribute "text", to: :text
           map_content to: :content
         end
+
+        # A Ruby Date/DateTime/Time is a scalar to lutaml, and a mapped model
+        # that defines its own cast owns scalar construction. Without this,
+        # the raw Ruby value stayed in BibliographicDate#from/to/on and the
+        # serializer applied this model's mapping to it (metanorma#1971:
+        # undefined method 'text' for DateTime). A plain string is the
+        # element's text content.
+        def self.cast(value)
+          return value if value.is_a?(self)
+
+          case value
+          when ::String then new(content: value)
+          when ::DateTime, ::Date, ::Time then new(content: value.iso8601)
+          else value
+          end
+        end
       end
     end
   end
