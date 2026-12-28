@@ -194,4 +194,39 @@ RSpec.describe Metanorma::Standoc do
         .to eq ["STANDOC_7"]
     end
   end
+
+  describe "passthrough fragment validation" do
+    def valid_fragment?(xml)
+      conv = Metanorma::Standoc::Converter.new(:standoc, {})
+      conv.validate_class.new(conv).validate_document_fragment(xml).first
+    end
+
+    it "rejects what leptris does not expect", :aggregate_failures do
+      expect(valid_fragment?("<formula><fred/></formula>")).to be false
+      expect(valid_fragment?("<formulae><stem/></formulae>")).to be false
+      expect(valid_fragment?("<p><fred/></p>")).to be false
+      expect(valid_fragment?("<paragraph>x</paragraph>")).to be false
+    end
+
+    it "accepts elements defined under another name", :aggregate_failures do
+      expect(valid_fragment?("<p>text</p>")).to be true
+      expect(valid_fragment?('<link target="http://a.com">a</link>'))
+        .to be true
+      expect(valid_fragment?('<p><fn reference="1"><p>x</p></fn></p>'))
+        .to be true
+      expect(valid_fragment?("<title>x</title>")).to be true
+    end
+
+    it "rejects elements with no definition of their own",
+       :aggregate_failures do
+      expect(valid_fragment?("<year><fred/></year>")).to be false
+      expect(valid_fragment?("<mi>x</mi>")).to be false
+      expect(valid_fragment?("<math><mi>x</mi></math>")).to be false
+    end
+
+    it "accepts an expected fragment, even with a bad attribute" do
+      expect(valid_fragment?('<formula bogus="1"><stem/></formula>'))
+        .to be true
+    end
+  end
 end

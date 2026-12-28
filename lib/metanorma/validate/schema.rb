@@ -137,15 +137,63 @@ module Metanorma
           f = add_ns_to_fragment(xml_fragment) or
             return [true,
                     "Fragment is not well-formed XML, not validating"]
-          begin
-            temp_schema, schema = fragment_schema(f.root.name)
-            schema or return [false, "Did not expect element #{f.root.name}"]
-            validation_errors = schema.validate(f)
-            [validation_errors.none? do |x|
-              x.to_s.include?("Did not expect element")
-            end, validation_errors]
-          ensure
-            temp_schema.unlink
+          name = f.root.name
+          defines = element_defines(name)
+          defines.empty? and return [false, "Did not expect element #{name}"]
+          validate_fragment_against(f, name, defines)
+        end
+
+        # leptris does not backtrack between same-named elements in a
+        # choice, so try each define alone until one accepts.
+        def validate_fragment_against(fragment, name, defines)
+          results = []
+          defines.any? do |d|
+            results << validate_fragment_as(fragment, name, d)
+            results.last.first
+          end
+          results.find(&:first) || results.first
+        end
+
+        def validate_fragment_as(fragment, name, define)
+          temp_schema, schema = fragment_schema(define)
+          schema or return [false, "Did not expect element #{name}"]
+          errors = schema.validate(fragment)
+          [errors.none? { |x| x.to_s.match?(FRAGMENT_REJECTION) }, errors]
+        ensure
+          temp_schema&.unlink
+        end
+
+        # leptris's wording for an element the grammar does not expect
+        FRAGMENT_REJECTION = /element "[^"]*" not allowed/
+
+        RNG_NS = { "r" => "http://relaxng.org/ns/structure/1.0" }.freeze
+
+        # Define names are not element names: <p> is "paragraph" and its
+        # variants, <link> is "hyperlink".
+        def element_defines(element)
+          schema_grammars.flat_map do |g|
+            g.xpath("//r:define/r:element", RNG_NS)
+              .select { |e| e["name"] == element }
+              .map { |e| e.parent["name"] }
+          end.uniq
+        end
+
+        def schema_grammars
+          pending = [File.expand_path(schema_location)]
+          grammars = {}
+          until pending.empty?
+            path = pending.pop
+            next if grammars.key?(path)
+
+            grammars[path] = Moxml.new(:leptris).parse(File.read(path))
+            pending.concat(included_paths(grammars[path], path))
+          end
+          grammars.values
+        end
+
+        def included_paths(grammar, path)
+          grammar.xpath("//r:include", RNG_NS).map do |link|
+            File.expand_path(link["href"], File.dirname(path))
           end
         end
 
