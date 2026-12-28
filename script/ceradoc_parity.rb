@@ -127,10 +127,10 @@ module CeradocParity
 
   # Declared normalisations, never implicit: each is named on the command
   # line and reported in the run header. `ids` replaces generated UUID ids
-  # (the `_<uuid>` placeholders both front ends mint randomly) with
-  # first-appearance placeholders `_ID<n>`, per leg. `canonical` compares
-  # a structural canonical form (parsed tree, attributes sorted, comments
-  # dropped, whitespace-only text nodes dropped, text whitespace
+  # (the `_<uuid>` placeholders both front ends mint randomly) with a single
+  # placeholder `_GEN` — generated ids are interchangeable. `canonical`
+  # compares a structural canonical form (parsed tree, attributes sorted,
+  # comments dropped, whitespace-only text nodes dropped, text whitespace
   # collapsed) instead of raw bytes — the formatting whitespace of the two
   # front ends is not semantic. Run `ids` before `canonical`.
   def normalize(text, names)
@@ -141,10 +141,7 @@ module CeradocParity
   end
 
   def normalize_ids(text)
-    seen = {}
-    text.gsub(GENERATED_ID) do |id|
-      seen[id] ||= "_ID#{seen.size + 1}"
-    end
+    text.gsub(GENERATED_ID, "_GEN")
   end
 
   def canonical_xml(text)

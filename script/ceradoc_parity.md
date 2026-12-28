@@ -122,12 +122,12 @@ and any difference fails the run. No normalization is applied silently.
 - **Generated ids**: differences in generated ids (for example `_uuid`
   placeholders or parser-generated anchors) are real differences and are
   never masked by default. The one declared exception is
-  `--normalize=ids`: both legs' `_<uuid>` generated ids are replaced by
-  per-leg first-appearance placeholders `_ID<n>` before comparison (the
-  random UUIDs both front ends mint can never match byte for byte). The run
-  header names the active normalization, and an `IDENTICAL (normalised)`
-  result records that raw bytes differed. Run without the option for strict
-  byte comparison.
+  `--normalize=ids`: both legs' `_<uuid>` generated ids are replaced by the
+  single placeholder `_GEN` before comparison (generated ids are
+  interchangeable; the random UUIDs both front ends mint can never match
+  byte for byte). The run header names the active normalization, and an
+  `IDENTICAL (normalised)` result records that raw bytes differed. Run
+  without the option for strict byte comparison.
 
 The model front end suppresses ceradoc's generated section ids unless the
 source authored an anchor (`lib/metanorma/document/builder.rb`,
