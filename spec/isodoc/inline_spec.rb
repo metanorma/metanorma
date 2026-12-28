@@ -26,74 +26,6 @@ RSpec.describe IsoDoc do
         '<span class="modified modified-technical">Changed <em>text</em></span>',
       )
     end
-
-    it "preserves the marker and its default style in the generated Word document" do
-      Dir.mktmpdir do |dir|
-        filename = File.join(dir, "modified")
-        IsoDoc::WordConvert.new({}).convert(filename, presentation, false)
-        word = File.read("#{filename}.doc", encoding: "UTF-8")
-        expect(word)
-          .to match(/span\.modified\s*\{\s*text-decoration: underline dotted;/)
-        doc = Nokogiri::HTML5(word)
-        expect(doc.at("//span[@class='modified']")&.text)
-          .to eq("Other changed text")
-        span = doc.at("//span[@class='modified modified-technical']")
-        expect(span).not_to be_nil
-        expect(span.to_xhtml).to be_html5_equivalent_to(
-          '<span class="modified modified-technical">Changed <i>text</i></span>',
-        )
-      end
-    end
-  end
-
-  it "processes inline formatting" do
-    input = <<~INPUT
-      <iso-standard xmlns="http://riboseinc.com/isoxml">
-      <preface><foreword displayorder="1"><fmt-title id="_">Foreword</fmt-title>
-      <p>
-      <em>A</em> <strong>B</strong> <sup>C</sup> <sub>D</sub> <tt>E</tt>
-      <strike>F</strike> <smallcap>G</smallcap> <keyword>I</keyword> <br/> <hr/>
-      <bookmark id="H"/> <pagebreak/> <pagebreak orientation="landscape"/> <underline>J</underline>
-      <underline style="wavy">J1</underline>
-      <span class="A"><em>A</em> <strong>B</strong> <sup>C</sup> <sub>D</sub> <tt>E</tt> F</span>
-      <span style="font-family:&quot;Arial&quot;"><em>A</em> F</span>
-      </p>
-      </foreword></preface>
-      <sections>
-      </iso-standard>
-    INPUT
-
-    doc = <<~OUTPUT
-      <div><h1 class="ForewordTitle">Foreword</h1>
-           <p>
-             <i>A</i>
-             <b>B</b>
-             <sup>C</sup>
-             <sub>D</sub>
-             <tt>E</tt>
-             <s>F</s>
-             <span style="font-variant:small-caps;">G</span>
-             <span class="keyword">I</span>
-             <br/>
-             <hr/>
-             <a id="H"></a>
-             <p class="page-break">
-               <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-             </p>
-             <p>
-               <br clear="all" class="section" orientation="landscape"/>
-             </p>
-             <u>J</u>
-             <u style="text-decoration: wavy">J1</u>
-             <span class="A"><i>A</i><b>B</b><sup>C</sup><sub>D</sub><tt>E</tt> F</span>
-             <span style="font-family:&quot;Arial&quot;"><i>A</i> F</span>
-           </p>
-         </div>
-    OUTPUT
-    expect(IsoDoc::WordConvert.new({})
-      .convert("test", input, true)
-      .sub(/^.*<h1/m, "<div><h1").sub(%r{</div>.*$}m, "</div>"))
-      .to be_xml_equivalent_to doc
   end
 
   it "processes identifier" do
@@ -116,28 +48,12 @@ RSpec.describe IsoDoc do
          </fmt-identifier>
       </p>
     OUTPUT
-    doc = <<~OUTPUT
-          <p class="MsoNormal">
-         <a name="A" id="A"/>
-         <span>
-            <tt>http://www.⁠example.⁠com\u00a0A‑B</tt>
-         </span>
-      </p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    FileUtils.rm_f("test.doc")
-    IsoDoc::WordConvert.new({}).convert("test", pres_output, false)
-    expect(File.exist?("test.doc")).to be true
-    word = File.read("test.doc", encoding: "UTF-8")
-      .sub(/^.*<body /m, "<body ").sub(%r{</body>.*$}m, "</body>")
-    wordxml = Nokogiri::HTML5(word)
-    expect(strip_guid(wordxml.at("//p").to_xhtml))
-      .to be_xml_equivalent_to doc
   end
 
   it "processes dates" do
@@ -721,12 +637,6 @@ RSpec.describe IsoDoc do
       <ruby><rb>れ<ruby><rb>護</rb><rt>まも</rt></ruby></rb><rt>プロテゴ</rt></ruby>!</p>
             </p>
     OUTPUT
-    doc = <<~OUTPUT
-      <p id="A"><ruby><rb>東京</rb><rt style="font-size: 6pt;">とうきょう</rt></ruby><ruby><rb>東京</rb><rt style="font-size: 6pt;">とうきょう</rt></ruby><ruby><rb>東京</rb><rt style="font-size: 6pt;">Tōkyō</rt></ruby><ruby><rb>親友</rb><rt style="font-size: 6pt;">ライバル</rt></ruby><ruby><rb>東</rb><rt style="font-size: 6pt;">とう</rt></ruby><ruby><rb>京</rb><rt style="font-size: 6pt;">きょう</rt></ruby><ruby><rb>東</rb><rt style="font-size: 6pt;">Tō</rt></ruby><ruby><rb>京</rb><rt style="font-size: 6pt;">kyō</rt></ruby><ruby><rb>東</rb><rt style="font-size: 6pt;">とう</rt></ruby>(tou)<ruby><rb>南</rb><rt style="font-size: 6pt;">なん</rt></ruby>(nan) の方角
-      <ruby><rb>東</rb><rt style="font-size: 6pt;">たつみ</rt></ruby>(とう)
-      <ruby><rb>護</rb><rt style="font-size: 6pt;">プロテゴ</rt></ruby>(まも)!
-      <ruby><rb>護</rb><rt style="font-size: 6pt;">プロテゴ</rt></ruby>(まも)!</p>
-    OUTPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
@@ -734,11 +644,5 @@ RSpec.describe IsoDoc do
     expect(strip_guid(Nokogiri::XML(pres_output)
       .at("//xmlns:p[@id = 'A']").to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(Nokogiri::HTML5(
-      IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true),
-    )
-  .at("//p[@id = 'A']").to_xhtml))
-      .to be_xml_equivalent_to doc
   end
 end

@@ -94,7 +94,7 @@ module Metanorma
       ## carries and therefore which passes in update_xrefs run.
       def update_xrefs_prep(file, docid)
         docxml = if file.is_a?(String)
-                   Moxml.parse(file, adapter: :nokogiri, strict: false).native
+                   Moxml.parse(file, strict: false)
                  else
                    file
                  end
@@ -152,7 +152,8 @@ presxml)
       def update_direct_refs_to_docs(xml, identifier, presxml)
         erefs, erefs_no_anchor, anchors, erefs1 =
           update_direct_refs_to_docs_prep(xml, presxml)
-        x = xml.xpath(ns("//bibitem")) - xml.xpath(ns("//bibdata//bibitem"))
+        x = xml.xpath(ns("//bibitem")).to_a -
+          xml.xpath(ns("//bibdata//bibitem")).to_a
         x.each do |b|
           docid = b.at(ns("./docidentifier[@type = 'repository']")) or next
           strip_unresolved_repo_erefs(identifier, docid, erefs1, b) or next

@@ -1,8 +1,8 @@
 require "asciidoctor"
-require_relative "../../metanorma-standoc"
+require_relative "../../metanorma/standoc"
 require "fileutils"
 require_relative "front"
-require_relative "../../metanorma-core"
+require_relative "../../metanorma/core"
 require "pathname"
 
 module Metanorma
@@ -99,7 +99,8 @@ module Metanorma
       alias_method :title_validate, :blank_method
 
       def doc_converter(node)
-        IsoDoc::Generic::WordConvert.new(doc_extract_attributes(node))
+        ::Metanorma::Generic::Processor.new
+          .docx_converter(doc_extract_attributes(node))
       end
 
       def configuration

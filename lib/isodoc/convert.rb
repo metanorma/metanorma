@@ -108,9 +108,10 @@ module IsoDoc
     end
 
     def convert_init(file, input_filename, debug)
-      docxml = Nokogiri::XML(file, &:huge)
+      # Input documents may be malformed (Nokogiri recovered on
+      # parse); strict: false keeps that recovery contract.
+      docxml = Moxml.parse(file, strict: false)
       filename, dir = init_file(input_filename, file, debug)
-      docxml.root.default_namespace = ""
       docxml_var_init(docxml)
       convert_i18n_init(docxml)
       metadata_init(@lang, @script, @locale, @i18n)

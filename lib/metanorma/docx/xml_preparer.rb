@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -10,6 +10,9 @@ module Metanorma
     #
     # - PreParsePruner drops nodes the renderers would print twice;
     # - each semantic <stem> / <fmt-stem> twin pair collapses to one copy;
+    # - a semantic <xref> / <eref> / <origin> with a formatted twin loses
+    #   its text;
+    # - provision descriptions expose their blocks to the table cell;
     # - rich <tt> content moves into a <semx>, which models it;
     # - a number-only stem outside a formula becomes plain text, so a
     #   numeric table cell renders as a number, not a MathML tree.
@@ -23,6 +26,24 @@ module Metanorma
       STEMS_OUTSIDE_FORMULAS =
         "//*[local-name()='stem' or local-name()='fmt-stem']" \
         "[not(ancestor::*[local-name()='formula'])]"
+
+      REFERENCE_TWINS =
+        "//*[local-name()='semx']" \
+        "[@element='xref' or @element='eref' or @element='origin']"
+
+      CELL_DESCRIPTIONS =
+        "//*[local-name()='td' or local-name()='th']" \
+        "/*[local-name()='semx' and @element='description']"
+      DESCRIPTION_BLOCKS = %w[ol ul dl sourcecode].freeze
+
+      TOC_LEVELS =
+        "/*/*[local-name()='metanorma-extension']" \
+        "/*[local-name()='presentation-metadata']" \
+        "/*[local-name()='doc-toc-heading-levels']"
+
+      # The document's doc-toc-heading-levels, or nil; set by #prepare,
+      # which drops the metadata that holds it.
+      attr_reader :toc_levels
 
       # The XML of +source+ (an XML string, a file path or an object
       # whose to_s is XML), prepared for the model parse.
@@ -42,16 +63,69 @@ module Metanorma
       # Numeric table cells need a Stem run, not a tree of MathML models.
       # Keep block formulas intact: their renderer emits OMML, not text.
       def flatten_number_stems(xml)
-        document = Nokogiri::XML(xml, &:huge)
-        return xml if document.errors.any? { |e| e.error? || e.fatal? }
+        document = parse_document(xml)
+        return xml unless document
 
-        PreParsePruner.prune(document)
-        prune_stem_twins(document)
-        wrap_rich_monospace(document)
+        read_toc_levels(document)
+        prune_and_wrap(document)
         document.xpath(STEMS_OUTSIDE_FORMULAS).each do |stem|
           flatten_number_stem(document, stem)
         end
-        document.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        document.to_xml
+      end
+
+      # Malformed input is left unchanged for the model parse to reject.
+      def parse_document(xml)
+        Moxml.parse(xml)
+      rescue Moxml::ParseError
+        nil
+      end
+
+      def read_toc_levels(document)
+        levels = document.at_xpath(TOC_LEVELS)&.text.to_i
+        @toc_levels = levels if levels.positive?
+      end
+
+      def prune_and_wrap(document)
+        PreParsePruner.prune(document)
+        prune_stem_twins(document)
+        prune_reference_twins(document)
+        unwrap_cell_descriptions(document)
+        wrap_rich_monospace(document)
+      end
+
+      # A description semx normally renders inline. Lists and code need
+      # the cell's block handlers, with the inline runs between them kept
+      # together in paragraphs.
+      def unwrap_cell_descriptions(document)
+        document.xpath(CELL_DESCRIPTIONS).each do |description|
+          names = description.element_children.map(&:name)
+          next unless DESCRIPTION_BLOCKS.intersect?(names)
+
+          split_description(description)
+        end
+      end
+
+      def split_description(description)
+        blocks = Renderers::TableRenderer::CELL_BLOCK_ELEMENTS
+        groups = description.children.chunk { |n| blocks.include?(n.name) }
+        groups.each do |block, nodes|
+          if block
+            nodes.each { |node| description.add_previous_sibling(node) }
+          else
+            wrap_description_text(description, nodes)
+          end
+        end
+        description.unlink
+      end
+
+      def wrap_description_text(description, nodes)
+        return if nodes.all? { |node| node.text? && node.text.strip.empty? }
+
+        paragraph = description.document.create_element("p")
+        paragraph.namespace = description.namespace
+        description.add_previous_sibling(paragraph)
+        nodes.each { |node| paragraph.add_child(node) }
       end
 
       def flatten_number_stem(document, stem)
@@ -68,9 +142,9 @@ module Metanorma
 
       # The stem renderer reads a semx's asciimath, not its text.
       def asciimath_node(document, stem, number)
-        text = Nokogiri::XML::Node.new("asciimath", document)
+        text = document.create_element("asciimath")
         text.namespace = stem.namespace
-        text.content = number
+        text.text = number
         text
       end
 
@@ -81,12 +155,39 @@ module Metanorma
       def wrap_rich_monospace(document)
         document.xpath("//*[local-name()='tt']" \
                        "[*[not(local-name()='semx')]]").each do |tt|
-          semx = Nokogiri::XML::Node.new("semx", document)
+          semx = document.create_element("semx")
           semx.namespace = tt.namespace
           semx["element"] = "tt"
           semx.children = tt.children
           tt.children = semx
         end
+      end
+
+      # A cross-reference given its own text carries it twice: in the
+      # semantic element and in the semx that points back to it. Both
+      # would be drawn, so the semantic element is emptied; it stays in
+      # place as the twin's source.
+      def prune_reference_twins(document)
+        document.xpath(REFERENCE_TWINS).each do |semx|
+          next if semx.text.strip.empty?
+
+          semantic_reference(semx)&.children&.remove
+        end
+      end
+
+      # The <xref> / <eref> / <origin> the semx points back to: a child of the
+      # semx's parent, or of an ancestor when the twin is wrapped (a
+      # superscript citation).
+      def semantic_reference(semx)
+        semx.ancestors.each do |ancestor|
+          break unless ancestor.element?
+
+          found = ancestor.element_children.find do |child|
+            child.name == semx["element"] && child["id"] == semx["source"]
+          end
+          return found if found
+        end
+        nil
       end
 
       # Collapses each semantic <stem> / <fmt-stem> twin pair (the
@@ -115,7 +216,7 @@ module Metanorma
         if parent.name == "semx"
           adopt_fmt_content(stem, fmt, twin)
         else
-          stem.unlink
+          stem.remove
         end
       end
 
@@ -139,7 +240,7 @@ module Metanorma
       # comma, digit grouping); its own MathML holds the raw number.
       def adopt_fmt_content(stem, fmt, twin)
         stem.children = twin.children
-        fmt.unlink
+        fmt.remove
         sync_number_copies(stem)
       end
 

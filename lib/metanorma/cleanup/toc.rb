@@ -31,7 +31,7 @@ module Metanorma
           entry = t
         { text: entry.children.to_xml, depth: depths[key].to_i,
           target: entry.xpath("(./ancestor-or-self::*/@id)[last()]")[0].text,
-          line: entry.line }
+          line: entry.line_number }
       end
 
       def toc_index_depths(toc)

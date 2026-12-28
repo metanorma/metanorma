@@ -1,4 +1,5 @@
 require "securerandom"
+require_relative "../metanorma/context"
 
 module Metanorma
   module Utils
@@ -7,9 +8,6 @@ module Metanorma
     # per identifier dominated compile CPU. Draw from a pooled SecureRandom
     # block instead, refilled as it drains.
     RAND_POOL_BYTES = 65_536
-
-    @rand_pool = +""
-    @rand_pool_mutex = Mutex.new
 
     class << self
       def random_uuid
@@ -23,20 +21,12 @@ module Metanorma
 
       private
 
-      # The main Ractor shares the pooled entropy buffer under the mutex;
-      # a non-main Ractor cannot read the module ivar nor the Mutex, so it
-      # pools per thread instead.
+      # The pool belongs to the Ractor: threads of one Ractor share it
+      # under the per-Ractor lock; another Ractor draws its own.
       def draw_pooled_bytes
-        if Ractor.current == Ractor.main
-          @rand_pool_mutex.synchronize do
-            if @rand_pool.bytesize < 16
-              @rand_pool = SecureRandom.random_bytes(RAND_POOL_BYTES)
-            end
-            @rand_pool.byteslice(0, 16)
-              .tap { @rand_pool = @rand_pool.byteslice(16..) }
-          end
-        else
-          pool = (Thread.current[:metanorma_rand_pool] ||= +"")
+        context = Metanorma::Context.current
+        context.synchronize(:metanorma_rand_pool) do
+          pool = context.fetch(:metanorma_rand_pool) { +"" }
           if pool.bytesize < 16
             pool.replace(SecureRandom.random_bytes(RAND_POOL_BYTES))
           end

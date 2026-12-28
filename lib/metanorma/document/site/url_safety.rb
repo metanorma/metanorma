@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
-
 module Metanorma
   module Document
     module Site
@@ -20,7 +18,7 @@ module Metanorma
 
         # Text of an attribute as written in markup, as its value.
         def decode(raw)
-          CGI.unescapeHTML(raw.to_s.gsub(/&(?:Tab|NewLine|colon|sol|num);/, NAMED))
+          Metanorma::Utils.unescape_html(raw.to_s.gsub(/&(?:Tab|NewLine|colon|sol|num);/, NAMED))
         end
 
         def normalize(value)

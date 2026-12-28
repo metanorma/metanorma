@@ -25,6 +25,8 @@ module IsoDoc
       @ncic_cache.key?(elem) and return @ncic_cache[elem]
       if ["metanorma-extension", "boilerplate"].include?(elem.name)
         @ncic_cache[elem] = true
+      elsif elem.respond_to?(:document?) && elem.document?
+        @ncic_cache[elem] = false
       else
         elem.respond_to?(:parent) or return false
         @ncic_cache[elem] = numbered_clause_invalid_context?(elem.parent)

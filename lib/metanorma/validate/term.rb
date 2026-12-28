@@ -93,6 +93,10 @@ module Metanorma
             prefix = t.at("./domain")&.text
             t.xpath("./preferred//name").each do |n|
               ret = designation_text(n)
+              # A GB cleanup duplicates each designation into zh and en
+              # copies and strips the other script's text; an English-only
+              # term's zh copy is blank and must not count as a duplicate.
+              ret.strip.empty? and next
               prefix and ret = "<#{prefix}> #{ret}"
               m[ret] ||= []
               m[ret] << t
@@ -106,9 +110,11 @@ module Metanorma
         # text doubled every designation ("Term abstract test methodabstract
         # test method occurs twice...", metanorma-iso#1681).
         def designation_text(name)
-          name = name.dup
-          name.xpath("./index").each(&:remove)
-          name.text
+          return name.text unless name.at("./index")
+
+          stripped = name.dup
+          stripped.xpath("./index").each(&:remove)
+          stripped.text
         end
 
         def preferred_validate_report(terms)

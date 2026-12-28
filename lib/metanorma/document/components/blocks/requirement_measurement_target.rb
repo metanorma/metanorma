@@ -7,6 +7,7 @@ module Metanorma
         class RequirementMeasurementTarget < RequirementDescription
           xml do
             element "measurement-target"
+            ordered
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol

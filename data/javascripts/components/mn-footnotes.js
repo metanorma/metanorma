@@ -21,7 +21,8 @@
   }
 
   document.addEventListener('click', function(e) {
-    var link = e.target.closest('.fn-link');
+    var target = e.target;
+    var link = target && target.closest ? target.closest('.fn-link') : null;
     if (!link) return;
     var href = link.getAttribute('data-href');
     if (!href) return;
@@ -35,7 +36,8 @@
   });
 
   document.addEventListener('keydown', function(e) {
-    var link = e.target.closest('.fn-link');
+    var target = e.target;
+    var link = target && target.closest ? target.closest('.fn-link') : null;
     if (!link) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -44,7 +46,8 @@
   });
 
   document.addEventListener('mouseenter', function(e) {
-    var marker = e.target.closest('.fn-marker');
+    var target = e.target;
+    var marker = target && target.closest ? target.closest('.fn-marker') : null;
     if (!marker) return;
     var popup = marker.querySelector('.fn-popup');
     var link = marker.querySelector('.fn-link');
@@ -53,7 +56,8 @@
   }, true);
 
   document.addEventListener('mouseleave', function(e) {
-    var marker = e.target.closest('.fn-marker');
+    var target = e.target;
+    var marker = target && target.closest ? target.closest('.fn-marker') : null;
     if (!marker) return;
     scheduleHide();
   }, true);

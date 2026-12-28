@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -37,14 +37,15 @@ module Metanorma
 
       def style_xml(style_id, props)
         type = props.fetch("type", "paragraph")
-        Nokogiri::XML::Builder.new do |xml|
+        document = Moxml::Builder.new(Moxml.new).build do |xml|
           xml["w"].style("xmlns:w" => W_NS, "w:type" => type,
                          "w:styleId" => style_id) do
             emit_all(xml, header_children(style_id, type, props))
             emit(xml, "pPr", paragraph_children(props)) if type == "paragraph"
             emit(xml, "rPr", run_children(props))
           end
-        end.doc.root.to_xml
+        end
+        document.root.to_xml
       end
 
       def header_children(style_id, type, props)

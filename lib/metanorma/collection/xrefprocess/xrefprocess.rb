@@ -190,8 +190,8 @@ module Metanorma
 
         # from standoc
         def new_hidden_ref(xmldoc)
-          ins = xmldoc.at("bibliography") or
-            xmldoc.root << "<bibliography/>" and ins = xmldoc.at("bibliography")
+          ins = xmldoc.at("//*[local-name()='bibliography']")
+          ins ||= xmldoc.root.add_child("<bibliography/>").first
           ins.add_child("<references hidden='true' normative='false'/>").first
         end
 

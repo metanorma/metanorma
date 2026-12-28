@@ -16,6 +16,7 @@ module Metanorma
 
           xml do
             element "div"
+            ordered
             map_attribute "id", to: :id
             map_attribute "type", to: :type
             map_element "semx", to: :semx

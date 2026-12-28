@@ -133,9 +133,8 @@ module Metanorma
 
         def resolve_image_source(src)
           return extract_data_uri_to_tempfile(src) if data_uri?(src)
-          return src if File.exist?(src)
 
-          nil
+          @context.image_file(src)
         end
 
         def data_uri?(src)

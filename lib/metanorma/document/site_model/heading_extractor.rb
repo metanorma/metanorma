@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
-
 module Metanorma
   module Document
     class SiteModel
@@ -79,7 +77,7 @@ module Metanorma
         def heading_text(inner)
           text = inner.to_s.gsub(/<[^>]*>/, "")
           text = text.gsub(/&nbsp;/i, " ")
-          text = CGI.unescapeHTML(text)
+          text = Metanorma::Utils.unescape_html(text)
           text.gsub(/[\s\u00a0]+/, " ").strip
         end
 
@@ -88,7 +86,8 @@ module Metanorma
             .gsub(/[\u0300-\u036f]/, "")
             .downcase
             .gsub(/[^a-z0-9]+/, "-")
-            .gsub(/\A-+|-+\z/, "")
+            .sub(/\A-/, "")
+            .sub(/-\z/, "")
           value.empty? ? "section" : value
         end
 

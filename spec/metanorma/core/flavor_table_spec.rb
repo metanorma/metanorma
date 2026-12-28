@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "metanorma-core"
+require "metanorma/core"
 
 RSpec.describe Metanorma::Core::Flavors do
   before do

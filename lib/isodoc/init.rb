@@ -13,7 +13,7 @@ module IsoDoc
     # The object Xref asks for clause XPaths, connectives and the
     # bibliography renderer. Those all live on the base Convert (through the
     # Common mixins), so the host is a plain Convert, not an output-format
-    # converter such as WordConvert.
+    # converter.
     def xref_host(lang, script)
       Convert.new(language: lang, script: script)
     end
@@ -222,11 +222,11 @@ module IsoDoc
       docid_all_parts(text, citation)
       fragment_verbatim_text?(text) and
         return text_node_xml(text.gsub(/ /, "\u00a0"))
-      x = Nokogiri::XML::DocumentFragment.parse(text)
+      x = Moxml.parse("<doc>#{text}</doc>").root
       (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
         n.replace(n.text.gsub(/ /, "&#xa0;"))
       end
-      to_xml(x)
+      to_xml(x.children)
     end
 
     def docid_all_parts(text, citation)

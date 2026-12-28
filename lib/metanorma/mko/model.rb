@@ -2,8 +2,7 @@
 
 require_relative "../mko"
 require_relative "../document"
-require_relative "../../metanorma-core"
-require "nokogiri"
+require_relative "../../metanorma/core"
 
 module Metanorma
   # The MODEL side of MKO (MN 116) — the projection walk (Project),
@@ -55,7 +54,7 @@ module Metanorma
       private
 
       def model_from_xml(xml)
-        root = Nokogiri::XML(xml).root
+        root = Moxml.parse(xml).root
         flavor = root["flavor"]
         klass = nil
         Metanorma::Core::Flavors.table.reverse_each do |entry|

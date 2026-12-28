@@ -14,6 +14,7 @@ module Metanorma
 
         xml do
           element "letter-symbol"
+          ordered
           map_element "text", to: :text
           map_element "stem", to: :stem
           map_attribute "isInternational", to: :is_international

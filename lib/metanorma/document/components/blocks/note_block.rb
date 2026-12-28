@@ -82,6 +82,7 @@ module Metanorma
           xml do
             map_attribute "coverpage", to: :coverpage
             element "note"
+            ordered
             map_attribute "type", to: :type_attr
             map_attribute "format", to: :format
             map_attribute "semx-id", to: :semx_id

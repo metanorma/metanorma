@@ -11,6 +11,11 @@ module Metanorma
         class SourcecodeHandler
           include Base
 
+          def initialize(resolver:, inline_renderer:, dispatcher:)
+            super(resolver: resolver, inline_renderer: inline_renderer)
+            @dispatcher = dispatcher
+          end
+
           def render(element, target)
             renderer.render(element, target)
           end
@@ -18,7 +23,9 @@ module Metanorma
           private
 
           def renderer
-            @renderer ||= SourcecodeRenderer.new(@resolver, @inline_renderer)
+            @renderer ||= SourcecodeRenderer.new(
+              @resolver, @inline_renderer, block_dispatcher: @dispatcher
+            )
           end
         end
       end

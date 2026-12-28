@@ -140,10 +140,24 @@ module Metanorma
 
       def contenthash(elem)
         # Bibliography retrieval dates change on cache refresh, not content edits.
-        text = elem.xpath(".//text()[not(ancestor::*[local-name()='fetched'])]")
+        # The descendant-text query rides the native engine; the `fetched`
+        # exclusion is a parent walk, because an ancestor step inside the
+        # predicate sends the whole query to the Ruby engine — once per
+        # hashed anchor (949 calls on a mid-size standard).
+        text = elem.xpath(".//text()").reject { |t| fetched_text?(t) }
           .map(&:text).join
         Digest::MD5.hexdigest("#{elem.path}////#{text}")
           .sub(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "_\\1-\\2-\\3-\\4-\\5")
+      end
+
+      def fetched_text?(node)
+        current = node.parent
+        while current&.element?
+          return true if current.name == "fetched"
+
+          current = current.parent
+        end
+        false
       end
     end
   end

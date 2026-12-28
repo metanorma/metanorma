@@ -96,14 +96,13 @@ module Metanorma
 
         def content_to_xml(model, _parent, doc, type)
           x = model.send("#{type}_content") or return
-          n = Moxml.parse(x, adapter: :nokogiri, strict: false).native
-          raw = if n.elements.size == 1
+          elements = Moxml.parse(x, strict: false).children.count(&:element?)
+          raw = if elements == 1
                   "<#{type}-content>#{x}</#{type}-content>"
                 else
-                  # Config serialization is pinned to the nokogiri XML
-                  # adapter; build the content wrapper through Moxml on
-                  # that same engine.
-                  b = Moxml::Builder.new(Moxml.new(:nokogiri))
+                  # Build the content wrapper through Moxml on the
+                  # configured adapter.
+                  b = Moxml::Builder.new(Moxml.new)
                   model.collection.content_to_xml(type, b)
                   b.document.root.to_xml
                 end

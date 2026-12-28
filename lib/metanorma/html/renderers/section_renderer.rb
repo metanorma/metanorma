@@ -119,14 +119,14 @@ module Metanorma
         end
 
         def sort_by_displayorder(children)
-          children.sort_by do |node|
+          children.each_with_index.sort_by do |node, index|
             order = if node.is_a?(Lutaml::Model::Serializable) &&
                 node.class.attributes.key?(:displayorder)
                       node.displayorder
                     end
             order &&= order.to_i
-            order || Float::INFINITY
-          end
+            [order || Float::INFINITY, index]
+          end.map(&:first)
         end
 
         def render_preface(preface, **_opts)
@@ -141,22 +141,24 @@ module Metanorma
         end
 
         def render_ordered_preface(preface, order, toc_filters)
-          parts = []
-          order.each do |section_name|
-            case section_name
-            when "clause"
-              clauses = preface_clauses_filtered(preface, toc_filters)
-              clauses&.each do |cl|
-                parts << (coordinator.render(cl, level: 1) || "")
-              end
-            else
-              # Collections (sibling forewords in tastes) render each one.
-              Array(safe_attr(preface, section_name.to_sym)).each do |value|
-                parts << (coordinator.render(value) || "")
-              end
-            end
+          preface_sections(preface, order, toc_filters).map do |section|
+            coordinator.render(section, level: 1) || ""
+          end.join
+        end
+
+        # The preface sections the theme shows, in the order the document
+        # gives them (@displayorder): the number of a numbered preface
+        # section follows it. Sections without one keep the theme's order.
+        # A section kind can repeat (sibling forewords in tastes).
+        def preface_sections(preface, order, toc_filters)
+          sections = order.flat_map do |name|
+            next preface_clauses_filtered(preface, toc_filters) if name == "clause"
+
+            Array(safe_attr(preface, name.to_sym))
           end
-          parts.join
+          return sections unless sections.all? { |s| safe_attr(s, :displayorder) }
+
+          sections.sort_by { |s| safe_attr(s, :displayorder).to_i }
         end
 
         def render_wrapped_preface(preface, order, toc_filters)
@@ -171,19 +173,11 @@ module Metanorma
 
           coordinator.register_toc_entry(id: "preface", level: 1,
                                          text: "Preface")
-          # Render in the theme's declared order: the named preface
-          # sections (foreword, introduction, abstract, ...) AND the
-          # clauses — the others were previously only emptiness-checked,
-          # silently dropping every non-clause preface section.
-          content = order.filter_map do |name|
-            if name == "clause"
-              clauses.filter_map { |cl| coordinator.render(cl, level: 2) }.join
-            else
-              out = Array(safe_attr(preface, name.to_sym))
-                .filter_map { |sec| coordinator.render(sec, level: 2) }.join
-              out.empty? ? nil : out
-            end
-          end.join
+          # The named preface sections (foreword, introduction, abstract,
+          # ...) AND the clauses: the others were previously only
+          # emptiness-checked, silently dropping every non-clause section.
+          content = preface_sections(preface, order, toc_filters)
+            .filter_map { |section| coordinator.render(section, level: 2) }.join
           render_liquid("_wrapped_preface.html.liquid", content: content)
         end
 

@@ -59,9 +59,9 @@ module IsoDoc
 
       def nodeSet(clauses)
         case clauses
-        when Nokogiri::XML::Node
+        when Moxml::Node
           [clauses]
-        when Nokogiri::XML::NodeSet
+        when Moxml::NodeSet
           clauses
         end
       end
@@ -89,6 +89,41 @@ module IsoDoc
 
       def child_sections
         CHILD_SECTIONS
+      end
+
+      # Visit +sections+ and their child sections in document order without
+      # growing the Ruby call stack: deeply nested documents (the ISO 10303
+      # schema corpora) otherwise overflow the recursive anchor passes.
+      # Every asset pass of one parse walks the same node set, so the
+      # traversal is built once per node set and reused.
+      def each_section(sections, &)
+        flattened_sections(sections).each(&)
+      end
+
+      # +sections+ and their child sections, flattened in document order.
+      # Memoised against the node set it was built from: a node set is minted
+      # per parse, so each parse walks afresh. Xref#parse drops the memo once
+      # the pass is over, to leave no document pinned.
+      def flattened_sections(sections)
+        return @flattened_sections if @flattened_sections_from.equal?(sections)
+
+        @flattened_sections_from = sections
+        @flattened_sections = section_flattening(sections)
+      end
+
+      def section_flattening(sections)
+        flattened = []
+        stack = Array(sections).reverse
+        until stack.empty?
+          section = stack.pop
+          flattened << section
+          stack.concat(section.xpath(ns(child_sections)).to_a.reverse)
+        end
+        flattened
+      end
+
+      def drop_flattened_sections
+        @flattened_sections_from = @flattened_sections = nil
       end
 
       SUBCLAUSES =
@@ -139,17 +174,18 @@ module IsoDoc
         "<span class='#{klass}'><esc>#{delim}</esc></span>"
       end
 
+      SEMX_STRIP_XPATH =
+        "//*[self::semx or (self::span and starts-with(@class, 'fmt-'))]"
+          .freeze
+
       def stripsemx(elem)
         elem.nil? and return elem
         fragment_verbatim_text?(elem) and return text_node_xml(elem)
-        xml = Nokogiri::XML::DocumentFragment.parse(elem)
-        xml.traverse do |x|
-          x.name == "semx" ||
-            (x.name == "span" && /^fmt-/.match?(x["class"])) and
-            x.replace(x.children)
+        xml = Moxml::DocumentFragment.parse(elem)
+        while (target = xml.at(SEMX_STRIP_XPATH))
+          target.replace(target.children)
         end
-        xml.to_xml(indent: 0, encoding: "UTF-8",
-                   save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+        xml.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
       end
 
       def labelled_autonum(label, autonum)

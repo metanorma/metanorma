@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "cgi"
 require "digest"
 require "json"
 
@@ -32,7 +31,7 @@ module Metanorma
         module_function
 
         def escape(text)
-          CGI.escapeHTML(text.to_s)
+          Metanorma::Utils.escape_html(text)
         end
 
         def checksum(content)

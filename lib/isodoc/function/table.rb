@@ -116,7 +116,7 @@ module IsoDoc
         table_parse_tail?(node) or return
         tfoot = table_get_or_make_tfoot(out.parent)
         ins = new_fullcolspan_row(out.parent, tfoot)
-        b = Nokogiri::XML::Builder.with(ins)
+        b = Moxml::Builder.with(ins)
         table_parse_tail_elems.each do |k|
           node.xpath(ns(k)).each { |n| parse(n, b) }
         end

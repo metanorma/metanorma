@@ -10,6 +10,7 @@ module Metanorma
 
           xml do
             element "reference-to-id-element"
+            ordered
             map_element "target", to: :target
           end
         end

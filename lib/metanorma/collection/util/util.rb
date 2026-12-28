@@ -311,7 +311,7 @@ module Metanorma
           "= X\nA\n#{attrs}\n"
         end
 
-        def nokogiri_to_temp(xml, filename, suffix)
+        def xml_to_temp(xml, filename, suffix)
           file = Tempfile.new([filename, suffix])
           file.write(xml.to_xml(indent: 0))
           file.close

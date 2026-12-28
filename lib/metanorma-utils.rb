@@ -1,14 +1,6 @@
-require_relative "utils/version"
-require_relative "utils/hash_transform_keys"
-require_relative "utils/main"
-require_relative "utils/image"
-require_relative "utils/linestatus"
-require_relative "utils/log"
-require_relative "utils/xml"
-require_relative "utils/anchor"
-require_relative "utils/anchor_ranges"
-require_relative "utils/random_uuid"
-require_relative "utils/stable_uuid"
-require_relative "utils/htmlentities_patch"
-require_relative "utils/gc_budget"
-require_relative "utils/asciidoctor_table_buffer"
+# frozen_string_literal: true
+
+# Compatibility entry point for consumers that still require the absorbed
+# metanorma-utils gem; the consolidated gem ships utils under
+# metanorma/utils.
+require_relative "metanorma/utils"

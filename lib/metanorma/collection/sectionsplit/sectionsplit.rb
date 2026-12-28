@@ -1,7 +1,7 @@
 require "yaml"
 require "fileutils"
 require "moxml"
-require_relative "../../../metanorma-core"
+require_relative "../../../metanorma/core"
 require_relative "../xrefprocess/xrefprocess"
 require_relative "collection"
 require "concurrent-ruby"
@@ -67,32 +67,39 @@ module Metanorma
         @key = Metanorma::Collection::XrefProcess::xref_preprocess(xml, @isodoc)
         empty = empty_doc(xml)
         empty1 = empty_attachments(empty)
-        @mutex = Mutex.new
-        # Per-section work mutates only its own xml.dup and the per-section
-        # hidden-ref container; the shared document is read-only once
-        # xref_preprocess has run serially above, and the manifest consumer
-        # re-sorts the results by [displayorder, split idx], so completion
-        # order is unobservable. Throttled to 1 during the isodoc#641
-        # fmt-xref refactor (92bd93a) and never restored. metanorma#703.
-        #
-        # The per-section jobs label footnotes and annotations through
-        # the ONE shared @isodoc_presxml converter (renumber_document_
-        # footnote, fn_ref_label, fn_body_label, comment_bookmark_*),
-        # whose state is not thread-safe: with more than one thread the
-        # labels land in the split pages nondeterministically, and two
-        # renders of the same collection differ byte-wise (suma's
-        # reproducible-rebuild gate fails on Ruby 4.0 runners). The pool
-        # stays at 1 until those label calls are made thread-safe or
-        # per-section converters are introduced.
-        @pool = Concurrent::FixedThreadPool.new(1)
         sectionsplit1(xml, empty, empty1, 0)
       end
 
-      # xml is Presentation XML
+      # xml is Presentation XML. The section jobs run on a single-thread
+      # pool, which never reports a job that raised: the failures are
+      # collected here and fail the split once the pool joins, because a
+      # split that lost a job yields a sectionsplit document with no
+      # section pages, silently (metanorma 3.6.15-3.6.17 lost every split
+      # page to an adapter-only method inside a pooled job, and nothing
+      # reported it).
+      #
+      # Per-section work mutates only its own xml.dup and the per-section
+      # hidden-ref container; the shared document is read-only once
+      # xref_preprocess has run serially in the caller, and the manifest
+      # consumer re-sorts the results by [displayorder, split idx], so
+      # completion order is unobservable. Throttled to 1 during the
+      # isodoc#641 fmt-xref refactor (92bd93a) and never restored.
+      # metanorma#703.
+      #
+      # The per-section jobs label footnotes and annotations through the
+      # ONE shared @isodoc_presxml converter (renumber_document_footnote,
+      # fn_ref_label, fn_body_label, comment_bookmark_*), whose state is
+      # not thread-safe: with more than one thread the labels land in the
+      # split pages nondeterministically, and two renders of the same
+      # collection differ byte-wise (suma's reproducible-rebuild gate fails
+      # on Ruby 4.0 runners). The pool stays at 1 until those label calls
+      # are made thread-safe or per-section converters are introduced.
       def sectionsplit1(xml, empty, empty1, idx)
+        @mutex = Mutex.new
+        @failures = []
+        @pool = Concurrent::FixedThreadPool.new(1)
         ret = SPLITSECTIONS.each_with_object([]) do |n, m|
           conflate_floatingtitles(xml.xpath(ns(n[0]))).each do |s|
-            # require "debug"; binding.b
             sectionsplit2(xml, idx.zero? ? empty : empty1, s, n[1],
                           { acc: m, idx: idx })
             idx += 1
@@ -100,6 +107,7 @@ module Metanorma
         end
         @pool.shutdown
         @pool.wait_for_termination
+        @failures.empty? or raise @failures.first
         ret
       end
 
@@ -114,6 +122,8 @@ module Metanorma
           a = sectionfile(xml, empty, output_filename, chunks,
                           parentnode).merge(idx: opt[:idx])
           @mutex.synchronize { opt[:acc] << a }
+        rescue StandardError => e
+          @mutex.synchronize { @failures << e }
         end
       end
 
@@ -142,7 +152,12 @@ module Metanorma
         Compile.new.compile(xml, flags)
         presxml = xml.sub(/\.xml$/, ".presentation.xml")
         f = File.open(presxml, encoding: "utf-8")
-        r = Moxml.parse(f, adapter: :nokogiri, strict: false).native
+        # The split trees stay on the Moxml facade: the renderer passes the
+        # same nodes to the isodoc presentation functions and its own
+        # cross-reference passes, which are written against the facade's
+        # Nokogiri-parity API (next=, NodeSet#-). A native node of the
+        # default adapter carries neither.
+        r = Moxml.parse(f, strict: false)
         f.close
         # Both files sit in the working directory and are not read again;
         # @tmp_filename is used from here on for its name only.
@@ -162,7 +177,7 @@ module Metanorma
       end
 
       def sectionsplit_preprocess_semxml(file, filename)
-        xml = Moxml.parse(file, adapter: :nokogiri, strict: false).native
+        xml = Moxml.parse(file, strict: false)
         type = xml.root["flavor"]
         type ||= xml.root.name.sub("-standard", "").to_sym
         sectionsplit_update_xrefs(xml)

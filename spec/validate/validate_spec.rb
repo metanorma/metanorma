@@ -2119,6 +2119,21 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       expect(errors).not_to include(%(note is empty))
     end
 
+    it "note holding only an image" do
+      FileUtils.rm_f "test.xml"
+
+      input = <<~INPUT
+        #{VALIDATING_BLANK_HDR}
+
+        [NOTE]
+        --
+        image::spec/examples/rice_images/rice_image3_1.png[]
+        --
+      INPUT
+      errors = convert_and_capture_errors(input)
+      expect(errors).not_to include(%(note is empty))
+    end
+
     it "examples" do
       FileUtils.rm_f "test.xml"
 

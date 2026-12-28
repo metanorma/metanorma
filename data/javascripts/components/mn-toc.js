@@ -89,7 +89,7 @@
 
       var toggle = document.createElement('button');
       toggle.className = 'toc-toggle';
-      toggle.setAttribute('aria-label', 'Toggle subsections');
+      toggle.setAttribute('aria-label', R.label('toggle_subsections', 'Toggle subsections'));
       toggle.setAttribute('aria-expanded', 'false');
       toggle.innerHTML = '&#9656;';
       link.insertBefore(toggle, link.firstChild);

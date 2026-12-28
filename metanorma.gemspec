@@ -19,8 +19,6 @@ Gem::Specification.new do |spec|
   spec.homepage      = "https://github.com/metanorma/metanorma"
   spec.license       = "BSD-2-Clause"
 
-  spec.bindir        = "exe"
-  spec.executables   = ["metanorma-document"]
   spec.require_paths = ["lib"]
   spec.files         = `git ls-files -z`.split("\x0").reject do |f|
     f.match(%r{^(test|spec|features|bin|.github)/}) \
@@ -32,12 +30,12 @@ Gem::Specification.new do |spec|
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "base64"
   spec.add_dependency "bigdecimal"
+  spec.add_dependency "ceradoc", "~> 3.0"
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"
   spec.add_dependency "fontist", "~> 3.0", ">= 3.0.48"
   spec.add_dependency "glossarist", "~> 2.14"
-  spec.add_dependency "html2doc", "~> 1.12.6"
   spec.add_dependency "htmlentities", "~> 4.3.4"
   spec.add_dependency "image_size"
   spec.add_dependency "isoics"
@@ -46,13 +44,14 @@ Gem::Specification.new do |spec|
   spec.add_dependency "leptris", "~> 1.10.1"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "logger"
-  spec.add_dependency "lutaml", "~> 0.12.20"
+  spec.add_dependency "lutaml", "~> 0.12.48"
   spec.add_dependency "marcel"
   spec.add_dependency "metanorma-taste", "~> 1.1.0"
   spec.add_dependency "mime-types"
   spec.add_dependency "mml", "~> 2.4"
   spec.add_dependency "mn2pdf", ">= 2.13"
   spec.add_dependency "moxml", "~> 0.6.55"
+  # Not used here: the flavor gems still use Nokogiri without declaring it.
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"

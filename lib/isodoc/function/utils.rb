@@ -1,4 +1,4 @@
-require_relative "../../metanorma-utils"
+require_relative "../../metanorma/utils"
 require_relative "utils_img"
 
 module IsoDoc
@@ -103,14 +103,11 @@ module IsoDoc
       DOCTYPE_HDR = "<!DOCTYPE html SYSTEM " \
                     '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">'.freeze
 
-      HUGESTRICT = Nokogiri::XML::ParseOptions::HUGE |
-        Nokogiri::XML::ParseOptions::STRICT
-
       def to_xhtml(xml)
         xml = to_xhtml_prep(xml)
         begin
-          Nokogiri::XML.parse(xml, nil, nil, HUGESTRICT)
-        rescue Nokogiri::XML::SyntaxError => e
+          Moxml.parse(xml, strict: true)
+        rescue Moxml::ParseError => e
           File.open("#{@filename}.#{@format}.err", "w:UTF-8") do |f|
             f.write xml
           end
@@ -142,8 +139,31 @@ module IsoDoc
         .//ancestor::*[local-name() = 'annex' or local-name() = 'definitions' or local-name() = 'executivesummary' or local-name() = 'acknowledgements' or local-name() = 'term' or local-name() = 'appendix' or local-name() = 'foreword' or local-name() = 'introduction' or local-name() = 'terms' or local-name() = 'clause' or local-name() = 'references']/@id
       XPATH
 
+      CLAUSE_ANCESTOR_NAMES = %w[annex definitions executivesummary
+                                 acknowledgements term appendix foreword
+                                 introduction terms clause references]
+                                   .map(&:freeze).freeze
+
+      # The nearest clause-like ancestor carrying an id. This is asked once
+      # per numbered asset, on every xref pass; an ancestor walk answers it
+      # directly, where the equivalent axis query re-scanned each descendant
+      # of the node (tens of seconds per pass on table-heavy documents).
+      # The node itself qualifies while it has children, since that is how
+      # the axis query reached it.
       def get_clause_id(node)
-        node.xpath(CLAUSE_ANCESTOR)&.last&.text || nil
+        if CLAUSE_ANCESTOR_NAMES.include?(node.name) && node["id"] &&
+            !node.children.empty?
+          return node["id"]
+        end
+
+        nearest_clause_ancestor_id(node)
+      end
+
+      def nearest_clause_ancestor_id(node)
+        ancestor = node.ancestors.find do |a|
+          CLAUSE_ANCESTOR_NAMES.include?(a.name) && a["id"]
+        end
+        ancestor && ancestor["id"]
       end
 
       NOTE_CONTAINER_ANCESTOR = <<~XPATH.strip.freeze

@@ -617,83 +617,11 @@ RSpec.describe IsoDoc do
          </sections>
       </iso-standard>
     PRESXML
-
-    word = <<~"WORD"
-      #{IsoDoc::SpecHelpers::WORD_HDR}
-               <p>\u00a0</p>
-      </div>
-      <p class="section-break">
-         <br clear="all" class="section"/>
-      </p>
-           <div class="WordSection3">
-             <div id="terms_and_definitions">
-               <h1>1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">&#xA0; </span>Terms and Definitions</h1>
-               <p>For the purposes of this document, the following terms and definitions apply.</p>
-               <p class="TermNum" id="paddy1">1.1<span class="fmt-clause-delim">.</span></p>
-               <p class="Terms" style="text-align:left;"><b>paddy</b>, &lt;in agriculture, dated&gt; [SOURCE: ISO&#xA0;7301:2011,  Clause 3.1, modified &#x2014; The term "cargo rice" is shown as deprecated, and Note 1 to entry is not included here]</p>
-               <p id="_">&lt;rice&gt;  rice retaining its husk after threshing</p>
-               <div id="_" class="example" style="page-break-after: avoid;page-break-inside: avoid;">
-                 <p class="example-title">EXAMPLE 1</p>
-                 <p id="_">Foreign seeds, husks, bran, sand, dust.</p>
-                 <div class="ul_wrap">
-                   <ul>
-                     <li id="_">A</li>
-                   </ul>
-                 </div>
-               </div>
-               <div id="_" class="example">
-                 <p class="example-title">EXAMPLE 2</p>
-                 <div class="ul_wrap">
-                   <ul>
-                     <li id="_">A</li>
-                   </ul>
-                 </div>
-               </div>
-               <p>[SOURCE: t1 &#x2014; comment; Termbase IEV, term ID xyz, modified &#x2014; with adjustments; t1, adapted]</p>
-               <p class="TermNum" id="paddy">1.2<span class="fmt-clause-delim">.</span></p>
-               <p class="Terms" style="text-align:left;">
-                 <b>paddy</b>
-               </p>
-               <p class="AltTerms" style="text-align:left;">paddy rice, &lt;in agriculture&gt;</p>
-               <p class="AltTerms" style="text-align:left;">rough rice</p>
-               <p class="DeprecatedTerms" style="text-align:left;">DEPRECATED: cargo rice</p>
-               <p id="_">rice retaining its husk after threshing</p>
-               <div id="_" class="example">
-                 <p class="example-title">EXAMPLE</p>
-                 <div class="ul_wrap">
-                   <ul>
-                     <li id="_">A</li>
-                   </ul>
-                 </div>
-               </div>
-               <div id="_" class="Note" style="page-break-after: avoid;page-break-inside: avoid;">
-                 <p class="Note"><span class="termnote_label">Note 1 to entry: </span>The starch of waxy rice consists almost entirely of amylopectin. The kernels have a tendency to stick together after cooking.</p>
-               </div>
-               <div id="_" class="Note">
-                 <p class="Note">
-                   <span class="termnote_label">Note 2 to entry: </span>
-                 </p>
-                 <div class="ul_wrap">
-                   <ul>
-                     <li id="_">A</li>
-                   </ul>
-                 </div>
-                 <p id="_">The starch of waxy rice consists almost entirely of amylopectin. The kernels have a tendency to stick together after cooking.</p>
-               </div>
-               <p>[SOURCE: ISO&#xA0;7301:2011,  3.1ISO&#xA0;7301:2011,  clause 3.1]</p>
-             </div>
-           </div>
-         </body>
-       </html>
-    WORD
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::WordConvert.new({})
-      .convert("test", pres_output, true)))
-      .to be_html4_equivalent_to word
   end
 
   it "processes IsoXML term with multiple definitions" do

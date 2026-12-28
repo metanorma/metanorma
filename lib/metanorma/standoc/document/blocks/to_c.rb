@@ -9,6 +9,7 @@ module Metanorma
 
         xml do
           element "toc"
+          ordered
           map_element "list", to: :list
           # Authored TOCs wrap the entries in a bare <ul>
           map_element "ul", to: :list

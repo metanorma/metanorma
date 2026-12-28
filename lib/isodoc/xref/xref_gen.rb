@@ -116,12 +116,11 @@ module IsoDoc
       end
 
       def note_anchor_names(sections)
-        sections.each do |s|
+        each_section(sections) do |s|
           notes = s.xpath(child_asset_path("note")) -
             s.xpath(ns(".//figure//note | .//table//note")) -
             requirement_nested_notes(s)
           note_anchor_names1(notes, Counter.new)
-          note_anchor_names(s.xpath(ns(child_sections)))
         end
       end
 
@@ -147,11 +146,10 @@ module IsoDoc
       end
 
       def admonition_anchor_names(sections)
-        sections.each do |s|
+        each_section(sections) do |s|
           s.at(ns(".//admonition[@type = 'box']")) or next
           notes = s.xpath(child_asset_path("admonition[@type = 'box']"))
           admonition_anchor_names1(notes, Counter.new)
-          admonition_anchor_names(s.xpath(ns(child_sections)))
         end
       end
 
@@ -177,11 +175,10 @@ module IsoDoc
       end
 
       def example_anchor_names(sections)
-        sections.each do |s|
+        each_section(sections) do |s|
           notes = s.xpath(child_asset_path("example")) -
             requirement_nested_notes(s)
           example_anchor_names1(notes, Counter.new)
-          example_anchor_names(s.xpath(ns(child_sections)))
         end
       end
 
@@ -195,10 +192,9 @@ module IsoDoc
       end
 
       def para_anchor_names(sections)
-        sections.each do |s|
+        each_section(sections) do |s|
           notes = s.xpath(ns("./p"))
           para_anchor_names1(notes, Counter.new)
-          para_anchor_names(s.xpath(ns(child_sections)))
         end
       end
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require "nokogiri"
+require "moxml"
 
 module Metanorma
   module Mirror
@@ -104,15 +104,17 @@ module Metanorma
           end
 
           def build_style(css)
-            Nokogiri::HTML5::Builder.new do |doc|
+            document = Moxml::Builder.new(Moxml.new).build do |doc|
               doc.style { doc.text css }
-            end.doc.root.to_html
+            end
+            document.to_html
           end
 
           def build_script_src(src)
-            Nokogiri::HTML5::Builder.new do |doc|
+            document = Moxml::Builder.new(Moxml.new).build do |doc|
               doc.script(src: src)
-            end.doc.root.to_html
+            end
+            document.to_html
           end
 
           def read_css_inline

@@ -64,6 +64,7 @@ module Metanorma
 
         xml do
           element "term"
+          ordered
           map_attribute "language", to: :language
           map_attribute "script", to: :script
           map_attribute "tag", to: :tag

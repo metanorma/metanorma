@@ -38,12 +38,21 @@ window.MetanormaReader = (function() {
     });
   }
 
+  // Reader chrome label from the document i18n table (window.MN_LABELS,
+  // emitted by document.html.liquid), with the English literal fallback.
+  function label(key, fallback) {
+    var map = window.MN_LABELS;
+    var value = map ? map[key] : undefined;
+    return typeof value === 'string' && value ? value : fallback;
+  }
+
   return {
     on: on,
     off: off,
     emit: emit,
     getSetting: getSetting,
     setSetting: setSetting,
-    i18nAttribute: i18nAttribute
+    i18nAttribute: i18nAttribute,
+    label: label
   };
 })();

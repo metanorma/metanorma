@@ -24,6 +24,7 @@ module Metanorma
 
         xml do
           element "verbal-definition"
+          ordered
           map_element "p", to: :paragraph
           map_element "ol", to: :ol
           map_element "ul", to: :ul

@@ -70,7 +70,7 @@ module IsoDoc
 
     def sortable(str)
       str or return " "
-      HTMLEntities.new.decode(Nokogiri::XML.fragment(str).text)
+      HTMLEntities.new.decode(Moxml::DocumentFragment.parse(str).text)
     end
 
     def index_entries_opt

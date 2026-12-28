@@ -15,6 +15,7 @@ module Metanorma
   # programs communicating with one another with XML files, but also allow
   # for a seamless migration from/to those.
   module Document
+    autoload :Adoc, "metanorma/document/adoc"
     autoload :Collection, "metanorma/document/collection"
     autoload :Components, "metanorma/document/components"
     # Stage 2 of the committee reference (relaton/relaton#680, part 6):
@@ -65,6 +66,7 @@ module Metanorma
   autoload :BasicDocument, "#{__dir__}/basic_document"
   autoload :DocumentCollection, "metanorma/document_collection"
   autoload :Html, "metanorma/html"
+  autoload :Docx, "metanorma/docx"
 end
 
 require_relative "mirror"

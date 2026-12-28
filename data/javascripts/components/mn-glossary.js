@@ -23,15 +23,15 @@
     panel = document.createElement('div');
     panel.className = 'glossary-panel';
     panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'Glossary');
+    panel.setAttribute('aria-label', R.label('glossary', 'Glossary'));
 
     var html = '<div class="glossary-inner">';
     html += '<div class="glossary-header">';
     html += '<span class="glossary-title">Glossary</span>';
     html += '<span class="glossary-count">' + terms.length + ' terms</span>';
-    html += '<button class="glossary-close" aria-label="Close">&times;</button>';
+    html += '<button class="glossary-close" aria-label="' + R.label('close', 'Close') + '">&times;</button>';
     html += '</div>';
-    html += '<input class="glossary-search" id="glossary-search" placeholder="Filter terms..." />';
+    html += '<input class="glossary-search" id="glossary-search" placeholder="' + R.label('filter_terms', 'Filter terms...') + '" />';
     html += '<div class="glossary-list">';
     terms.forEach(function(t) {
       html += '<div class="glossary-entry" data-term="' + t.name.toLowerCase() + '">';

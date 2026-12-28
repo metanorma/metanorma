@@ -9,8 +9,11 @@ module IsoDoc
 
     def fmt_ref_elem(x)
       tag = x.name
-      y = Nokogiri::XML::Node.new("fmt-#{tag}", x.document)
-      x.attributes.keys.reject { |a| a == "id" }.each { |a| y[a] = x[a] }
+      y = x.document.create_element("fmt-#{tag}")
+      x.attributes.each do |a|
+        name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+        name != "id" and y[name] = value
+      end
       n = semx_fmt_dup(x) # semx/fmt-xref for ease of processing
       n.children.each { |c| y << c }
       n << y

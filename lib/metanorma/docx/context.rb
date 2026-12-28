@@ -16,7 +16,7 @@ module Metanorma
                     :in_figure, :in_definitions, :list_depth,
                     :section_depth,
                     :term_counter, :section_counter, :body_width, :text_width,
-                    :amend_zone, :in_amendment
+                    :amend_zone, :in_amendment, :base_dir
 
       def initialize
         @footnote_counter = Counter.new
@@ -42,6 +42,13 @@ module Metanorma
         @zone_paragraph_counts = Hash.new(0)
         @amend_zone = nil
         @in_amendment = false
+      end
+
+      # The file an image +src+ names, or nil: a relative path is looked
+      # up in #base_dir, then in the working directory.
+      def image_file(src)
+        in_base = File.absolute_path(src, base_dir) if base_dir
+        [in_base, src].compact.find { |path| File.exist?(path) }
       end
 
       # Whether clause headings render unnumbered: an amendment-style

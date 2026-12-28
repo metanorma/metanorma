@@ -1,11 +1,6 @@
-require_relative "metanorma/generic"
-require "asciidoctor"
-require_relative "metanorma/generic/converter"
-require_relative "metanorma/generic/validate"
-require_relative "metanorma/generic/cleanup"
-require_relative "isodoc/generic"
-require_relative "metanorma-core"
+# frozen_string_literal: true
 
-if defined? Metanorma::Registry
-  Metanorma::Registry.instance.register(Metanorma::Generic::Processor)
-end
+# Compatibility entry point for consumers that still require the absorbed
+# metanorma-generic gem; the consolidated gem ships generic under
+# metanorma/generic.
+require_relative "metanorma/generic"

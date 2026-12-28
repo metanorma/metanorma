@@ -72,8 +72,29 @@ module IsoDoc
     # plurimath validates on parse — so nothing here may re-round them
     # (isodoc#1008).
     def uncertainty_payload?(num)
-      mrow = num.at_xpath("ancestor::m:mrow[@intent][1]", MATHML)
-      mrow && Plurimath::Mathml::UncertaintyMarker.marker?(mrow["intent"])
+      current = num.parent
+      while current && !current.document?
+        if current.name == "mrow" && current["intent"]
+          return Plurimath::Mathml::UncertaintyMarker.marker?(current["intent"])
+        end
+        current = current.parent
+      end
+      false
+    end
+
+    # The nearest ancestor element named +name+, or nil. A parent walk:
+    # this runs once per <mn> of every formula — tens of thousands of
+    # times on a 2000-formula standard — where an ancestor-axis xpath per
+    # call is a document-wide round trip (Moxml::Node#ancestors(selector)
+    # evaluates the selector over the whole document).
+    def nearest_ancestor(node, name)
+      current = node.parent
+      while current && !current.document?
+        return current if current.name == name
+
+        current = current.parent
+      end
+      nil
     end
 
     # Separators only, through plurimath's exact-number rule
@@ -103,7 +124,7 @@ module IsoDoc
     end
 
     def implicit_number_formatter(num, locale)
-      num.ancestors("formula").empty? or return
+      nearest_ancestor(num, "formula") and return
       ## by default, no formatting in formulas
       text = num.text
       fmt = { significant: num_totaldigits(text, 10) }.compact
@@ -370,17 +391,33 @@ module IsoDoc
       # outputs, so an opt-in authority (or named format) typesets its
       # numbers through a Plurimath formatter. Unset, the conversion is
       # the raw parse as before — the default output stays byte-identical.
-      ret = if @number_authority || @number_authority_format
-              Plurimath::Math.parse(math, "mathml")
-                .to_asciimath(formatter: formula_number_formatter,
-                              authority: @number_authority,
-                              format: @number_authority_format)
-            else
-              Plurimath::Math.parse(math, "mathml").to_asciimath
-            end
-      node.next = "<asciimath>#{@c.encode(ret, :basic)}</asciimath>"
+      ret = asciimath_of(math)
+      # An element of the document, not markup parsed at the math node:
+      # in-context parsing gives an unprefixed element the math node's
+      # default namespace (MathML), and the duplicate belongs to the
+      # document like the one the semantic stage writes under the stem.
+      dup = node.document.create_element("asciimath")
+      dup.text = @c.encode(ret, :basic)
+      node.next = dup
     rescue StandardError => e
       warn "Failure to convert MathML to AsciiMath\n#{node.parent.to_xml}\n#{e}"
+    end
+
+    # The MathML-to-AsciiMath parse is 7-8 ms a call and standards repeat
+    # the same formula many times; the markup string is the whole input
+    # (the authority options are fixed for the converter's lifetime).
+    def asciimath_of(math)
+      cache = (@asciimath_dup_cache ||= {})
+      return cache[math] if cache.key?(math)
+
+      cache[math] = if @number_authority || @number_authority_format
+                      Plurimath::Math.parse(math, "mathml")
+                        .to_asciimath(formatter: formula_number_formatter,
+                                      authority: @number_authority,
+                                      format: @number_authority_format)
+                    else
+                      Plurimath::Math.parse(math, "mathml").to_asciimath
+                    end
     end
 
     def formula_number_formatter
@@ -391,7 +428,7 @@ module IsoDoc
       mn = node.at(".//m:mn", MATHML).children.text
         .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
       if !mn.include?("<") && !mn.include?("&")
-        node.replace(Nokogiri::XML::Text.new(mn, node.document))
+        node.replace(node.document.create_text(mn))
       else
         node.replace(mn)
       end
@@ -405,7 +442,7 @@ module IsoDoc
     def stem_dup(node)
       sem_xml_descendant?(node) and return
       ret = semx_fmt_dup(node)
-      f = Nokogiri::XML::Node.new("fmt-stem", node.document)
+      f = node.document.create_element("fmt-stem")
       t = node["type"] and f["type"] = t
       f << ret
       node.next = f

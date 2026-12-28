@@ -71,10 +71,9 @@ module Metanorma
         latex = latex_parse1(text, attr[:block]) or
           return xml.stem **attr, type: "MathML"
         xml.stem **attr, type: "MathML" do |s|
-          math = Nokogiri::XML.fragment(latex.sub(/<\?[^>]+>/, ""))
-            .elements[0]
+          math = Moxml.new.parse_fragment(latex.sub(/<\?[^>]+>/, "")).first
           math.delete("alttext")
-          s.parent.children = math
+          s.parent.children = math.to_xml
           s << "<latexmath>#{text}</latexmath>"
         end
       end

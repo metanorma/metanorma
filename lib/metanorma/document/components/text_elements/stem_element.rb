@@ -19,6 +19,7 @@ module Metanorma
 
           xml do
             element "stem"
+            ordered
             map_attribute "id", to: :id
             map_attribute "type", to: :stem_type
             map_attribute "block", to: :block_attr

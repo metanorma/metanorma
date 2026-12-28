@@ -19,6 +19,7 @@ module Metanorma
 
         xml do
           element "non-verbal-representation"
+          ordered
           map_element "figure", to: :figure
           map_element "formula", to: :formula
           map_element "table", to: :table

@@ -17,6 +17,9 @@
 
 paragraph_styles:
   title: Title
+  cover_line: CoverLine
+  page_header: Header
+  page_footer: Footer
   heading1: Heading1
   heading2: Heading2
   heading3: Heading3
@@ -105,6 +108,7 @@ paragraph_styles:
   list_number2: ListNumber2
   list_number3: ListNumber3
   list_number4: ListNumber4
+  provision_title: ProvisionTitle
   quote: Quote
   quote_attributor: QuoteAttribution
   definition: BodyText
@@ -125,12 +129,16 @@ numbering: {}
 
 styles:
   Title: { name: Title, size: 20, bold: true, align: center, spacing_after: 240 }
+  CoverLine: { name: Cover Line, align: center, spacing_after: 120 }
+  Header: { name: header, size: 10, spacing_after: 0 }
+  Footer: { name: footer, size: 9, spacing_after: 0 }
   TOCHeading: { name: TOC Heading, based_on: Heading1 }
   BoilerplateHeading: { name: Boilerplate Heading, bold: true, keep_next: true, spacing_before: 240, spacing_after: 120 }
   BodyText: { name: Body Text, spacing_after: 120 }
   BodyTextIndent: { name: Body Text Indent, based_on: BodyText, indent_left: 400 }
   BoxBoundary: { name: Box Boundary, size: 2, spacing_after: 0 }
   BoxTitle: { name: Box Title, bold: true, align: center, keep_next: true }
+  ProvisionTitle: { name: Provision Title, bold: true, keep_next: true, spacing_after: 60 }
   Note: { name: Note, size: 9, spacing_after: 120 }
   NoteIndent: { name: Note Indent, based_on: Note, indent_left: 400 }
   Example: { name: Example, size: 10, spacing_after: 120 }

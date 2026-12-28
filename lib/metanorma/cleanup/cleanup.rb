@@ -1,6 +1,4 @@
-require "nokogiri"
 require "pathname"
-require "html2doc"
 require "forwardable"
 require_relative "attachment"
 require_relative "block"

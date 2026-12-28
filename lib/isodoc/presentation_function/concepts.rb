@@ -38,7 +38,7 @@ module IsoDoc
       ret.xpath(ns(".//semx")).each do |s|
         s.children.empty? and s.remove
       end
-      f = Nokogiri::XML::Node.new("fmt-concept", node.document)
+      f = node.document.create_element("fmt-concept")
       f << ret
       node.next = f
     end
