@@ -32,9 +32,12 @@ module Metanorma
       autoload :Attributes, "#{__dir__}/builder/attributes"
       autoload :Bibliography, "#{__dir__}/builder/bibliography"
       autoload :Blocks, "#{__dir__}/builder/blocks"
+      autoload :ExtensionMetadata, "#{__dir__}/builder/extension_metadata"
       autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
+      autoload :Labels, "#{__dir__}/builder/labels"
       autoload :Source, "#{__dir__}/builder/source"
       include Blocks
+      include ExtensionMetadata
 
       # The flavor's model root, or the shared Standoc root when the flavor
       # table has no model for the type.
@@ -132,6 +135,9 @@ module Metanorma
         @root = root
         body = Array(document.children).reject { |node| comment?(node) }
         build_body(root, body)
+        if @root_class.attributes.key?(:metanorma_extension)
+          root.metanorma_extension = metanorma_extension(root)
+        end
         root
       end
 
@@ -140,6 +146,14 @@ module Metanorma
       end
 
       private
+
+      # A localized document label (e.g. a references section title) from
+      # the isodoc label packs, in the document language.
+      def document_label(key, language = nil)
+        Labels.default.label(
+          key, language: language || @node&.attr("language")
+        )
+      end
 
       def comment?(node)
         node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
