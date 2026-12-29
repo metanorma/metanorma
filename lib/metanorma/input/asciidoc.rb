@@ -85,7 +85,10 @@ module Metanorma
         idx += 1 while lines[idx]&.match?(/\A\[.*\]\s*\z/)
         return start unless document_title?(lines, idx)
 
-        idx += 1 while idx < lines.length && !lines[idx].strip.empty?
+        # A blank line inside a block comment does not end the title block.
+        while idx < lines.length && !lines[idx].strip.empty?
+          idx = next_header_line(lines, idx)
+        end
         skip_header_entries(lines, idx)
       end
       private :header_end

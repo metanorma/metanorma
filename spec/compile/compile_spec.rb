@@ -106,6 +106,12 @@ RSpec.describe Metanorma::Compile do
       expect(compile_outputs(input)).to all(include("Body one."))
     end
 
+    it "infers the type after a block comment containing a blank line" do
+      comment = "////\nLicence text\n\nmore licence text\n////"
+      input = adoc.sub(":docidentifier: X 1", comment).sub(":novalid:\n", "")
+      expect(compile_outputs(input)).to all(include("Body one."))
+    end
+
     { header: {}, option: { novalid: true } }.each do |source, options|
       it "keeps novalid out of the body when set by the #{source}",
          :aggregate_failures do

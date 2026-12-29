@@ -406,6 +406,29 @@ RSpec.describe Metanorma::Input::Asciidoc do
     end
   end
   describe "header extraction" do
+    let(:commented_header) do
+      <<~ADOC
+        = T
+        :docnumber: 1
+        ////
+        Licence text
+
+        more licence text
+        ////
+        :mn-document-class: standoc
+        :novalid:
+      ADOC
+    end
+
+    it "keeps a multiline comment and the following attributes in the header",
+       :aggregate_failures do
+      body = "== Scope\nBody one.\n\n== Second\nBody two.\n"
+      input = "#{commented_header}\n#{body}"
+      expect(described_class.new.header(input)).to eq([commented_header, body])
+      expect(described_class.new.extract_metanorma_options(input))
+        .to eq(type: "standoc", novalid: true)
+    end
+
     ["[%hardbreaks]\n= T", "# T", "Title\n====="].each do |title|
       it "reads options after the title #{title.inspect}" do
         input = "#{title}\n:mn-document-class: standoc\n:novalid:\n\n== Scope"
