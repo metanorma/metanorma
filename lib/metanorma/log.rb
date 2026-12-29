@@ -41,12 +41,13 @@ module Metanorma
     ].freeze
 
     # The metanorma profile fragment: its source, diagnostic-code
-    # namespaces, extension declarations and declared channels. Frozen
-    # and Ractor-shareable; exposed through {Metanorma.precono_profile}.
+    # namespaces, extension declarations, JSON-LD context and declared
+    # channels. Frozen and Ractor-shareable; exposed through
+    # {Metanorma.precono_profile}.
     PROFILE = Precono::DeepFreeze.call(
       {
         "profile" => SOURCE,
-        "profile_version" => "0.1.0",
+        "profile_version" => "0.2.0",
         "schema_version" => Precono::SCHEMA_VERSION,
         "source" => SOURCE,
         "description" =>
@@ -98,6 +99,22 @@ module Metanorma
             "description" => "Source document name.",
             "applies_to" => ["LogEvent"],
           },
+        },
+        # The JSON-LD context fragment for the metanorma.* extension terms
+        # (Precono schema 0.2 profile context).
+        "context" => {
+          "metanorma.stage" => "https://www.metanorma.org/ns/precono#stage",
+          "metanorma.rule_id" => "https://www.metanorma.org/ns/precono#rule_id",
+          "metanorma.policy" => "https://www.metanorma.org/ns/precono#policy",
+          "metanorma.message_ref" =>
+            "https://www.metanorma.org/ns/precono#message_ref",
+          "metanorma.channel" => "https://www.metanorma.org/ns/precono#channel",
+          "metanorma.phase" => "https://www.metanorma.org/ns/precono#phase",
+          "metanorma.duration_ms" =>
+            "https://www.metanorma.org/ns/precono#duration_ms",
+          "metanorma.completed" =>
+            "https://www.metanorma.org/ns/precono#completed",
+          "metanorma.source" => "https://www.metanorma.org/ns/precono#source",
         },
         "channels" => [
           {
