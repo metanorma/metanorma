@@ -24,6 +24,9 @@ gem "rubocop-rspec"
 gem "sassc-embedded", "~> 1"
 gem "simplecov", "~> 0.15"
 gem "timecop", "~> 0.9"
+# Flavor gems (metanorma-iso, metanorma-gb) depend on tokenizer; the Ractor
+# seal spec exercises its constants in a worker.
+gem "tokenizer", "~> 0.3"
 gem "vcr", "~> 6.1.0"
 gem "webmock"
 

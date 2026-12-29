@@ -343,6 +343,28 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     expect(out).to include("PLUGIN_AUTOLOAD_CONFIG_OK")
   end
 
+  it "lets a non-main Ractor tokenize with the sealed Tokenizer tables" do
+    out, status = run_script(<<~'RUBY')
+      require "tokenizer"
+      Metanorma::Compile::RactorSeal.seal!
+
+      probe = proc do
+        Tokenizer::WhitespaceTokenizer.new.tokenize("Hello, world!")
+      rescue Exception => e
+        [e.class.name, e.message]
+      end
+      ractor = Ractor.new(&probe)
+      got = Timeout.timeout(60) do
+        defined?(Ractor::Port) ? ractor.value : ractor.take
+      end
+      raise "worker tokenize #{got.inspect}" unless
+        got == ["Hello", ",", "world", "!"]
+      puts "TOKENIZER_OK"
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("TOKENIZER_OK")
+  end
+
   it "seals loaded flavor namespace constants for workers" do
     out, status = run_script(<<~'RUBY')
       Metanorma::Generic.const_set(:WORKER_PROBE, +"mutable")
