@@ -36,9 +36,35 @@ RSpec.describe Metanorma::Collection::Renderer do
     ]
   end
 
+  def add_collection_content
+    File.write(manifest, <<~YAML, mode: "a")
+      prefatory-content: |
+        == Foreword
+
+        Welcome to *our* collection
+      final-content: |
+        == Exordium
+
+        Hic explicit
+    YAML
+  end
+
+  def expect_collection_order(first, last)
+    markers = ["Welcome to our collection", first, last, "Hic explicit"]
+    expect(member_texts.join(" ").scan(Regexp.union(markers))).to eq(markers)
+  end
+
   it "separates all OIML R 129 parts in order for :doc", :aggregate_failures do
     expect(render([:doc])).to eq([path])
     expect(member_texts).to match(expected_members)
+  end
+
+  it "places the foreword and final clause around the members for :doc",
+     :aggregate_failures do
+    add_collection_content
+    expect(render([:doc])).to eq([path])
+    expect_collection_order("charges for postage, freight or storage",
+                            "results of the evaluation to which a type")
   end
 
   it "accepts :docx alone" do
@@ -68,6 +94,13 @@ RSpec.describe Metanorma::Collection::Renderer do
       sentences = Regexp.union(english, french)
       expect(member_texts.map { |text| text.scan(sentences) })
         .to eq([[english], [french]])
+    end
+
+    it "includes the collection texts around both languages for :docx",
+       :aggregate_failures do
+      add_collection_content
+      expect(render([:docx])).to eq([path])
+      expect_collection_order(english, french)
     end
   end
 end
