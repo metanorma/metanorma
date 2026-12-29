@@ -16,7 +16,6 @@ module Metanorma
           when CORE::QuoteBlock, CORE::ExampleBlock
             container_block(parent, node, path)
           when CORE::ParagraphBlock
-            unsupported(node, path, "paragraph caption") if node.title
             append(parent, "p", paragraph(node, path))
           when CORE::DefinitionList
             definition_list_block(parent, node, path)
