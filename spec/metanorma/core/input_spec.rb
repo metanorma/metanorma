@@ -473,6 +473,27 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(described_class.new.header(body).last).to eq(body)
     end
 
+    it "keeps a conditional include and its directives together in the body" do
+      body = "ifdef::draft[]\ninclude::note.adoc[]\nendif::[]\n== Scope"
+      expect(described_class.new.header("= T\n\n#{body}"))
+        .to eq(["= T\n", body])
+    end
+
+    it "keeps a closed header conditional with an attribute and include" do
+      input = "= T\n\nifndef::draft[]\n:mn-document-class: standoc\n" \
+              "include::attrs.adoc[]\nendif::[]\n\n== Scope"
+      expect(described_class.new.extract_metanorma_options(input))
+        .to eq(type: "standoc")
+    end
+
+    it "splits before the outer condition even after a nested attribute" do
+      header = "= T\n\nifndef::other[]\n:flavor: standoc\nendif::[]\n"
+      body = "ifdef::draft[]\nifndef::final[]\n:foo: 1\nendif::[]\n" \
+             "Draft note.\nendif::[]\n== Scope"
+      expect(described_class.new.header("#{header}\n#{body}"))
+        .to eq([header, body])
+    end
+
     it "spans blank lines between the doctitle and the attributes" do
       input = <<~INPUT
         = Document title

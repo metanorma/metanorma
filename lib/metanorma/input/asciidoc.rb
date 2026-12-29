@@ -98,20 +98,39 @@ module Metanorma
       end
       private :document_title?
 
-      # Return the scan position and the body start. An include can introduce
-      # a paragraph, so keep it with the body unless an attribute or title
-      # follows it in the header.
+      HEADER_ENTRY = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
+
+      # A leading include or conditional may start the body. An attribute
+      # confirms it belongs to the header only if the conditional closes
+      # before the body. Never split a conditional to insert attributes.
       def scan_header_entries(lines, idx)
-        entry = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
-        first_include = nil
-        while entry.match?(lines[idx])
-          first_include ||= idx if lines[idx].start_with?("include::")
-          first_include = nil if lines[idx].start_with?(":")
+        first_directive = nil
+        conditions = []
+        while HEADER_ENTRY.match?(lines[idx])
+          line = lines[idx]
+          first_directive ||= idx if body_directive?(line, conditions)
+          first_directive = nil if line.start_with?(":")
+          track_header_condition(conditions, line, idx)
           idx = next_header_line(lines, idx)
         end
-        [idx, first_include || idx]
+        [idx, first_directive || conditions.fetch(0, idx)]
       end
       private :scan_header_entries
+
+      def body_directive?(line, conditions)
+        conditions.empty? && line.start_with?("include::", "if")
+      end
+      private :body_directive?
+
+      def track_header_condition(conditions, line, idx)
+        case line
+        when /\Aifn?def::[^\[]*\[\]\s*\z/, /\Aifeval::/
+          conditions << idx
+        when /\Aendif::/
+          conditions.pop
+        end
+      end
+      private :track_header_condition
 
       def next_header_line(lines, idx)
         line = lines[idx].rstrip

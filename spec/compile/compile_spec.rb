@@ -114,6 +114,31 @@ RSpec.describe Metanorma::Compile do
       expect(compile_outputs(input)).to all(include("Body one."))
     end
 
+    context "when the body starts with a false conditional" do
+      let(:header) { adoc.split("\n\n").first }
+      let(:body) { "== Scope\nBody one stem:[x^2].\n" }
+      let(:stem) { '<stem block="false" type="AsciiMath">x^2</stem>' }
+
+      it "keeps AsciiMath in the included section after the conditional" do
+        input = "#{header}\n\nifdef::draft[]\ninclude::note.adoc[]\n" \
+                "endif::[]\ninclude::body.adoc[]\n"
+        expect(compile_with_includes(input)).to include(stem)
+      end
+
+      it "keeps AsciiMath in the inline section after the conditional" do
+        input = "#{header}\n\nifdef::draft[]\nDraft note.\nendif::[]\n#{body}"
+        outputs = compile_outputs(input, type: "standoc", asciimath: true)
+        expect(outputs.first).to include(stem)
+      end
+
+      def compile_with_includes(input)
+        compile_outputs(input, type: "standoc", asciimath: true) do |dir|
+          File.write(File.join(dir, "note.adoc"), "Draft note.\n")
+          File.write(File.join(dir, "body.adoc"), body)
+        end.first
+      end
+    end
+
     it "infers the type after a block comment containing a blank line" do
       comment = "////\nLicence text\n\nmore licence text\n////"
       input = adoc.sub(":docidentifier: X 1", comment).sub(":novalid:\n", "")
