@@ -23,11 +23,26 @@ module Metanorma
           plugins = Thread.current[:metanorma_block_plugins]
           return node unless plugins && node.is_a?(Ceradoc::CoreModel::Block)
 
-          preserve_attributes(node, model.attributes, plugins)
+          if model.is_a?(Ceradoc::AsciiDoc::Model::Admonition)
+            unwrap_admonition(node)
+          elsif model.respond_to?(:attributes)
+            preserve_attributes(node, model.attributes, plugins)
+          end
           node
         end
 
         private
+
+        # The AsciiDoc frontend wraps a single-line note in a paragraph,
+        # while the Metanorma builder expects the note's inline children.
+        def unwrap_admonition(node)
+          return unless node.children&.size == 1
+
+          paragraph = node.children.first
+          return unless paragraph.is_a?(Ceradoc::CoreModel::ParagraphBlock)
+
+          node.children = paragraph.children
+        end
 
         def preserve_attributes(node, attrs, plugins)
           return unless attrs.is_a?(Ceradoc::AsciiDoc::Model::AttributeList)

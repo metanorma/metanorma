@@ -74,6 +74,14 @@ RSpec.describe Metanorma::Document::Plugins do
         .to eq('<molecule id="water" inchi="InChI=1S/H2O/h1H2">H2O</molecule>')
     end
 
+    it "keeps a single-line note alongside a resolved [chem] block" do
+      doc = "#{asciidoc}\nNOTE: Keep the sample cool.\n"
+      root = Ceradoc::Metanorma::Builder.parse(doc, plugins: plugins)
+      xml = Nokogiri::XML(root.to_xml).remove_namespaces!
+      note = xml.at_xpath("//formula[@id='water']/following-sibling::note/p")
+      expect(note.text).to eq("Keep the sample cool.")
+    end
+
     it "leaves unregistered source styles to Ceradoc in the same clause" do
       doc = "#{asciidoc}\n[source,ruby]\n----\nputs 1\n----\n"
       builder = Ceradoc::Metanorma::Builder

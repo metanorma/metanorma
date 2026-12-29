@@ -30,7 +30,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "base64"
   spec.add_dependency "bigdecimal"
-  spec.add_dependency "ceradoc", "~> 3.0"
+  # The plugin API needs ceradoc/metanorma, absent in later releases.
+  spec.add_dependency "ceradoc", ">= 3.0.1", "< 3.0.24"
   spec.add_dependency "ceradoc-adoc", "~> 2.0"
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
