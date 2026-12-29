@@ -156,6 +156,51 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(bibliography.entries.map(&:anchor_name)).to eq(["ref1"])
       expect(nodes_of(clause, core::Bibliography)).to be_empty
     end
+
+    it "restores a list item anchor and repeats a named footnote" do
+      source = <<~ADOC
+        = Example
+
+        1. [[scls-1-1g]]coordination of the work
+        2. second
+
+        A footnote:f1[first note] B footnote:f1[] C
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::ListItem).first
+      footnotes = nodes_of(document, core::FootnoteElement)
+
+      expect(item.id).to eq("scls-1-1g")
+      expect(item.children.map(&:text)).to eq(["coordination of the work"])
+      expect(footnotes.map(&:content)).to eq(["first note", "first note"])
+    end
+
+    it "leaves an autolink's trailing sentence punctuation as text" do
+      source = "= Example\n\nSee https://example.org/doc.\n"
+      document = described_class.parse(source, format: :asciidoc)
+      link = nodes_of(document, core::LinkElement).first
+
+      expect(link.target).to eq("https://example.org/doc")
+      expect(link.content).to eq("https://example.org/doc")
+    end
+
+    it "reads table header cells and header rows from the source" do
+      source = <<~ADOC
+        = Example
+
+        [cols="3*"]
+        |===
+        h| A | B | C
+        h| D | E | F
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      rows = nodes_of(document, core::Table).first.rows
+
+      expect(rows.map(&:header)).to eq([false, false])
+      expect(rows.map { |row| row.cells.map(&:style) })
+        .to eq([["h", nil, nil], ["h", nil, nil]])
+    end
   end
 
   describe "Markdown" do

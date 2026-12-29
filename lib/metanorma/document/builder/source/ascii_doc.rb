@@ -21,6 +21,14 @@ module Metanorma
           autoload :Spans, "#{__dir__}/ascii_doc/spans"
           # The bibliography entry lists the CoreModel leaves as text.
           autoload :Bibliographies, "#{__dir__}/ascii_doc/bibliographies"
+          # The table header cells and header rows the CoreModel drops.
+          autoload :Tables, "#{__dir__}/ascii_doc/tables"
+          # The list item anchors the CoreModel leaves as literal text.
+          autoload :ListItems, "#{__dir__}/ascii_doc/list_items"
+          # The named footnote reuse `footnote:name[]`.
+          autoload :Footnotes, "#{__dir__}/ascii_doc/footnotes"
+          # Bare autolink trailing punctuation.
+          autoload :Autolinks, "#{__dir__}/ascii_doc/autolinks"
 
           class << self
             def parse(source, format: nil, base_dir: nil,
@@ -46,6 +54,10 @@ module Metanorma
               block_roles(parsed, core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
+              Tables.apply(parsed, core)
+              ListItems.apply(core)
+              Footnotes.apply(core)
+              Autolinks.apply(core)
               Bibliographies.apply(core)
               Spans.apply(core)
               bare_link_labels(core)

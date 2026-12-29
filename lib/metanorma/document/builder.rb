@@ -920,6 +920,7 @@ module Metanorma
         result = C::Tables::TableBlock.new(
           id: "_#{Metanorma::Utils.random_uuid}", width: node.width,
         )
+        result.unnumbered = true if table_unnumbered?(node)
         result.anchor = node.id if node.id && !node.id.to_s.empty?
         name = title_text(node.title) if node.title
         unless name.nil? || name.empty?
@@ -967,6 +968,14 @@ module Metanorma
         result.thead = head if head
         result.tbody = body
         result
+      end
+
+      # A table's `%unnumbered` style option or `unnumbered=true` named
+      # attribute.
+      def table_unnumbered?(node)
+        node.attr("unnumbered").to_s == "true" ||
+          node.attr("style").to_s.split("%").include?("unnumbered") ||
+          node.attr("options").to_s.split(/[,\s]+/).include?("unnumbered")
       end
 
       # A table cell's content: inline runs form a paragraph; blocks (an

@@ -174,6 +174,10 @@ module Metanorma
           Array(node.items).each_with_index do |item, i|
             at = "#{path}/items/#{i}"
             li = C::Lists::ListItem.new
+            if item.id && !item.id.to_s.empty?
+              li.id = "_#{Metanorma::Utils.random_uuid}"
+              li.anchor = item.id
+            end
             inlines, blocks = Array(item.children).partition do |child|
               inline_child?(child)
             end

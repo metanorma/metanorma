@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+module Metanorma
+  module Document
+    class Builder
+      class Source
+        class AsciiDoc
+          # Table header cells the AsciiDoc CoreModel drops: the table's
+          # `options=header` names the first row as a header row (the
+          # CoreModel marks the first row of every table as a header row,
+          # and a `%header` style option does not survive either), and a
+          # cell's `h|` spec marks that cell as a header cell. Both are
+          # read from the paired AsciiDoc parse model table.
+          class Tables
+            def self.apply(parsed, core)
+              new.apply(parsed, core)
+              core
+            end
+
+            def apply(parsed, core)
+              source = collect_nodes(parsed, ::Ceradoc::AsciiDoc::Model::Table)
+              target = collect_nodes(core, ::Ceradoc::CoreModel::Table)
+              return if source.size != target.size
+
+              source.zip(target).each { |original, table| restore(original, table) }
+            end
+
+            private
+
+            def collect_nodes(node, klass, seen = {}.compare_by_identity,
+                              out = [])
+              return out if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| collect_nodes(child, klass, seen, out) }
+              elsif node.is_a?(Lutaml::Model::Serializable)
+                out << node if node.is_a?(klass)
+                node.class.attributes.each_key do |name|
+                  value = node.public_send(name)
+                  collect_nodes(value, klass, seen, out) if
+                    value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
+                end
+              end
+              out
+            end
+
+            def restore(original, table)
+              header_row = header_row?(original)
+              source_rows = Array(original.rows)
+              target_rows = Array(table.rows)
+              return unless source_rows.size == target_rows.size
+
+              source_rows.zip(target_rows).each_with_index do |(row, core), i|
+                core.header = header_row && i.zero?
+                restore_cells(row, core)
+              end
+            end
+
+            def header_row?(table)
+              attrs = table.attrs
+              options = Array(attrs&.named).find do |attr|
+                attr.name.to_s == "options"
+              end
+              values = Array(options&.value).map { |value| unquote(value) }
+              style = Array(attrs&.positional).first&.value.to_s
+              values.concat(style.split("%"))
+              values.flat_map { |value| value.split(/[,\s]+/) }
+                .include?("header")
+            end
+
+            def restore_cells(source_row, core_row)
+              source_cells = Array(source_row.columns)
+              core_cells = Array(core_row.cells)
+              return unless source_cells.size == core_cells.size
+
+              source_cells.zip(core_cells).each do |source, core|
+                core.style = "h" if source.style.to_s == "h"
+              end
+            end
+
+            def unquote(value)
+              text = value.to_s
+              return text[1...-1] if text.length >= 2 &&
+                text.start_with?('"') && text.end_with?('"')
+
+              text
+            end
+          end
+        end
+      end
+    end
+  end
+end
