@@ -858,12 +858,21 @@ module Metanorma
         section.references = Array(node.entries).each_with_index.map do |entry, i|
           track_refid(entry.anchor_name)
           unsupported(entry, path, "bibliographic URL") if entry.url
-          ::Relaton::Bib::ItemData.new(
+          item = ::Relaton::Bib::ItemData.new(
             id: entry.anchor_name || id(entry, "#{path}/#{i}"),
             type: "standard",
             docidentifier: (entry.document_id ? [bibliography_identifier(entry.document_id)] : []),
             formattedref: (entry.ref_text ? ::Relaton::Bib::Formattedref.new(content: entry.ref_text.to_s) : nil),
           )
+          # The reference item carries the document-level anchor and the
+          # presentation accessors the ReferenceItem serializer maps.
+          item.extend(ReferenceAnchor)
+          anchor = entry.anchor_name.to_s
+          unless anchor.empty?
+            item.anchor = anchor
+            item.id = "_#{Metanorma::Utils.random_uuid}"
+          end
+          item
         end
         @root.bibliography ||= S::BibliographySection.new
         append(@root.bibliography, "references", section)
