@@ -17,8 +17,108 @@ module Metanorma
           @node = node
         end
 
+        # A bibliography entry's citation as the reference parser reads it:
+        # the display identifier split into its parts and the reference text,
+        # into the citation fields the Relaton record (or the unfetched
+        # citation record) is built from.
+        class Citation
+          ISO_DISPLAY = /\A(?<display>(?<usrlbl>\(.+\))?(?<code>(?:ISO|IEC)[^0-9]*\s[0-9-]+|IEV)(?::(?<year>[0-9][0-9-]+))?)\z/m
+          ISO_NO_YEAR_DISPLAY = /\A(?<display>(?<usrlbl>\(.+\))?(?<code>(?:ISO|IEC)[^0-9]*\s[0-9-]+|IEV):(?<year>--|–|—|&#821[12];))\z/m
+          ISO_ALL_PARTS_DISPLAY = /\A(?<display>(?<usrlbl>\(.+\))?(?<code>(?:ISO|IEC)[^0-9]*\s[0-9]+)(?::(?<year>--|–|—|&#821[12];|[0-9][0-9-]+))?\s\(all\s+parts\))\z/m
+          NON_ISO_DISPLAY = /\A(?<display>(?<usrlbl>\(.+\))?(?<code>.+))\z/m
+
+          def initialize(entry, converter)
+            @entry = entry
+            @converter = converter
+          end
+
+          def to_h
+            display = @entry.document_id.to_s.strip
+            text = @entry.ref_text.to_s
+            return {} if display.empty?
+
+            if (match = ISO_DISPLAY.match(display))
+              iso(match, text, 1)
+            elsif (match = ISO_NO_YEAR_DISPLAY.match(display))
+              iso(match, text, 2)
+            elsif (match = ISO_ALL_PARTS_DISPLAY.match(display))
+              iso(match, text, 3)
+            elsif (match = NON_ISO_DISPLAY.match(display))
+              non_iso(match, text)
+            else
+              {}
+            end
+          end
+
+          private
+
+          def iso(match, text, process)
+            analyse = @converter.analyse_ref_code(match[:code])
+            ref = {
+              process: process,
+              code: match[:code],
+              match_code: match[:code],
+              match_year: match[:year],
+              match_usrlbl: match[:usrlbl],
+              year: process == 2 ? nil : normal_year(match[:year]),
+              usrlbl: match[:usrlbl] || analyse[:usrlabel],
+              text: text,
+              analyse_code: analyse,
+              lang: @converter.lang || :all,
+            }
+            if process == 2
+              ref[:no_year] = true
+            elsif process == 3
+              yr = normal_year(match[:year])
+              ref[:all_parts] = true
+              ref[:yr] = yr
+              ref[:hasyr] = !yr.nil? && yr != "--"
+              ref[:year] = ref[:hasyr] ? yr : nil
+              ref[:no_year] = yr == "--"
+            end
+            ref
+          end
+
+          def non_iso(match, text)
+            analyse = @converter.analyse_ref_code(match[:code])
+            if (analyse[:id] && analyse[:numeric]) || analyse[:nofetch]
+              return {
+                code: nil, match_code: match[:code], match_year: nil,
+                match_usrlbl: match[:usrlbl],
+                usrlbl: match[:usrlbl] || analyse[:usrlabel],
+                text: text, analyse_code: analyse, hidden: analyse[:hidden],
+                lang: @converter.lang || :all,
+              }
+            end
+            id = analyse[:id]
+            year = refitem_year(id)
+            {
+              code: id, match_code: match[:code], match_year: year,
+              match_usrlbl: match[:usrlbl],
+              localfile: analyse[:localfile], year: year,
+              usrlbl: match[:usrlbl] || analyse[:usrlabel],
+              text: text, analyse_code: analyse, hidden: analyse[:hidden],
+              lang: @converter.lang || :all,
+            }
+          end
+
+          def refitem_year(code)
+            code.to_s.empty? and return nil
+            /[:-](?:19|20)[0-9][0-9].*?[:-](?:19|20)[0-9][0-9]\z/.match?(code) and return nil
+
+            match = /[:-]((?:19|20)[0-9][0-9])\z/.match(code)
+            match && match[1]
+          end
+
+          def normal_year(year)
+            /\A&\#821[12];\z/.match?(year.to_s) and return "--"
+            /\A\d\d\d\d-\d\d\d\d\z/.match?(year.to_s) and return year
+            year&.sub(/\A([0-9]+)-.*\z/, "\\1")
+          end
+        end
+
         def resolve(entry)
-          ref = reference(reference_source(entry))
+          ref = reference(entry)
           item = fetch(ref) || from_citation(ref)
           anchor = entry.anchor_name.to_s
           unless anchor.empty?
@@ -31,20 +131,8 @@ module Metanorma
 
         private
 
-        # The entry as the source wrote it: the bibliography anchor with its
-        # display identifier, then the formatted reference in italics.
-        def reference_source(entry)
-          document_id = entry.document_id.to_s.strip
-          return entry.ref_text.to_s if document_id.empty?
-
-          anchor = entry.anchor_name.to_s
-          return "<em>#{entry.ref_text}</em>" if anchor.empty?
-
-          %(<ref id="#{anchor}">[#{document_id}]</ref>, <em>#{entry.ref_text}</em>)
-        end
-
-        def reference(source)
-          ref = @converter.reference1code(source, nil)
+        def reference(entry)
+          ref = Citation.new(entry, @converter).to_h
           ref[:code] &&= @converter.supply_ref_prefix(ref[:code])
           ref[:ord] = 0
           if (cutoff = @converter.biblio_cutoff(@node))
@@ -97,10 +185,9 @@ module Metanorma
         def from_citation(ref)
           return unfetched_citation(ref) if ref[:process].to_i.zero?
 
-          match = ref[:match]
           ::Relaton::Bib::ItemData.new(
             type: "standard",
-            title: [citation_title(reference_text(match_field(match, :text).to_s))],
+            title: [citation_title(reference_text(ref[:text].to_s))],
             docidentifier: citation_identifiers(ref),
             date: citation_dates(ref),
             contributor: citation_publishers(citation_code(ref)),
@@ -113,15 +200,14 @@ module Metanorma
         # has no record for: the formatted reference text, the citation's
         # identifiers and document number, the document's language and script.
         def unfetched_citation(ref)
-          match = ref[:match]
           code = ref[:analyse_code] || {}
           year = unfetched_year(code[:id])
           item = ::Relaton::Bib::ItemData.new(
             formattedref: ::Metanorma::Document::FormattedReference.new(
               format: "application/x-isodoc+xml",
-              content: formattedref_text(match_field(match, :text)),
+              content: formattedref_text(ref[:text]),
             ),
-            docidentifier: unfetched_identifiers(match, code),
+            docidentifier: unfetched_identifiers(ref),
             docnumber: unfetched_docnumber(code),
             date: [citation_date("published", year)].compact,
             language: Array(@converter.lang),
@@ -137,8 +223,9 @@ module Metanorma
             ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
         end
 
-        def unfetched_identifiers(match, code)
-          values = [match_field(match, :usrlbl), code[:usrlabel]]
+        def unfetched_identifiers(ref)
+          code = ref[:analyse_code] || {}
+          values = [ref[:match_usrlbl], code[:usrlabel]]
           if (id = code[:id])
             values << (/\A\d+\z/.match?(id) ? "[#{id}]" : id)
           end
@@ -210,12 +297,6 @@ module Metanorma
           match && match[1]
         end
 
-        # A named capture of the reference parser's match: the parser's
-        # regexes declare different named groups.
-        def match_field(match, name)
-          match.names.include?(name.to_s) ? match[name] : nil
-        end
-
         def citation_title(text)
           ::Relaton::Bib::Title.new(type: "main", format: "text/plain", content: text)
         end
@@ -226,16 +307,14 @@ module Metanorma
         end
 
         def citation_identifiers(ref)
-          match = ref[:match]
           code = ref[:analyse_code] || {}
-          [match_field(match, :usrlbl), code[:usrlabel], citation_code(ref)]
+          [ref[:match_usrlbl], code[:usrlabel], citation_code(ref)]
             .filter_map { |id| document_identifier(id) }
         end
 
         def citation_code(ref)
-          match = ref[:match]
-          code = match_field(match, :code).to_s
-          year = match_field(match, :year)
+          code = ref[:match_code].to_s
+          year = ref[:match_year]
           year ? "#{code}:#{year}" : code
         end
 
@@ -273,15 +352,14 @@ module Metanorma
         end
 
         def citation_dates(ref)
-          match = ref[:match]
           case ref[:process]
           when 2
             [citation_date("published", "--")]
           when 3
-            if ref[:year].to_s == "--" || match_field(match, :year).to_s == "--"
+            if ref[:year].to_s == "--" || ref[:match_year].to_s == "--"
               [citation_date("published", "--")]
             else
-              [citation_date("published", ref[:year] || match_field(match, :year))].compact
+              [citation_date("published", ref[:year] || ref[:match_year])].compact
             end
           else
             [citation_date("published", ref[:year])].compact
