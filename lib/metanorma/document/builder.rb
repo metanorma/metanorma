@@ -512,7 +512,7 @@ module Metanorma
 
       def inline_content(target, node, path, children: nil)
         if node.is_a?(CORE::TextContent)
-          append(target, "#text", smart_text(node.text)) unless node.text.nil?
+          append_inline_text(target, node.text) unless node.text.nil?
           return
         end
 
@@ -536,6 +536,49 @@ module Metanorma
         end
       end
 
+      # Text with the AsciiDoc index-term inline syntax: `(((primary,
+      # secondary, tertiary)))` is a concealed index term, `((term))` a
+      # visible one (the term text shows, then the index entry). The
+      # CoreModel leaves both literal; split them into text runs and
+      # index elements.
+      INDEX_TERM = /\(\(\(([^()]*)\)\)\)|\(\(([^()]*)\)\)(?!\))/
+      private_constant :INDEX_TERM
+
+      def append_inline_text(parent, text, smart: true)
+        return if text.nil?
+
+        value = smart ? smart_text(text) : text
+        pos = 0
+        value.scan(INDEX_TERM) do
+          match = Regexp.last_match
+          append(parent, "#text", value[pos...match.begin(0)]) if match.begin(0) > pos
+          if match[1]
+            append(parent, "index", index_element(match[1]))
+          else
+            append(parent, "#text", match[2])
+            append(parent, "index", index_element(match[2]))
+          end
+          pos = match.end(0)
+        end
+        append(parent, "#text", value[pos..]) if pos < value.length
+        append(parent, "#text", "") if value.empty?
+      end
+
+      def index_element(terms_text)
+        terms = terms_text.to_s.split(/(?<!\\),/)
+          .map { |t| t.strip.gsub("\\,", ",") }
+        element = C::EmptyElements::IndexElement.new
+        %i[primary secondary tertiary].each_with_index do |name, i|
+          term = terms[i].to_s
+          next if term.empty?
+
+          value = C::EmptyElements::IndexTermText.new
+          append(value, "#text", term)
+          element.public_send("#{name}=", value)
+        end
+        element
+      end
+
       def inline(parent, node, path)
         case node
         when CORE::Image
@@ -546,7 +589,7 @@ module Metanorma
           append(parent, "image",
                  C::IdElements::Image.new(source: node.src, alt: node.alt, width: node.width, height: node.height))
         when CORE::TextContent
-          append(parent, "#text", smart_text(node.text))
+          append_inline_text(parent, node.text)
         when CORE::TermElement
           refterm, renderterm = node.content.to_s.split(",", 2)
           renderterm = refterm if renderterm.to_s.strip.empty?
