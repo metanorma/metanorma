@@ -5,6 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ title | escape }}</title>
+  {% for alt in alternates %}<link rel="alternate" hreflang="{{ alt.lang | escape }}" href="{{ alt.href | escape }}" />
+  {% endfor %}
   {% if font_url and font_url != "" %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,6 +19,12 @@
 <body lang="{{ lang }}" data-read-time-template="{{ labels.read_time }}">
 {% endif %}
 {{ site_topbar }}
+{% if site_breadcrumb or site_alternates %}
+<div class="site-chrome-bar">
+{{ site_breadcrumb }}
+{{ site_alternates }}
+</div>
+{% endif %}
 {{ header }}
 <div class="reading-progress" id="reading-progress"></div>
 <div class="doc-layout{% if site_layout %} site-layout{% endif %}">

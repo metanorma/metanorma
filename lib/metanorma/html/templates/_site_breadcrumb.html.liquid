@@ -1,0 +1,5 @@
+<nav class="site-breadcrumb" aria-label="{{ label | escape }}">
+  <ol>
+    {% for crumb in crumbs %}<li>{% if crumb.href and crumb.href != "" %}<a href="{{ crumb.href | escape }}">{{ crumb.label | escape }}</a>{% else %}<span aria-current="page">{{ crumb.label | escape }}</span>{% endif %}</li>{% endfor %}
+  </ol>
+</nav>
