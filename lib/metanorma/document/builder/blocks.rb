@@ -236,7 +236,10 @@ module Metanorma
           name = entry.respond_to?(:name) ? entry.name.to_s : nil
           return nil unless NOTE_PARENTS.include?(name)
 
-          value = parent.respond_to?(name) ? parent.public_send(name) : nil
+          rule = parent.class.mappings_for(:xml).elements.find do |mapping|
+            mapping.name.to_s == name
+          end or return nil
+          value = parent.respond_to?(rule.to) ? parent.public_send(rule.to) : nil
           Array(value).last
         end
       end

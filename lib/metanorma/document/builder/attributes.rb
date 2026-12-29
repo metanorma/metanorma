@@ -17,6 +17,9 @@ module Metanorma
       # +:log+ (the compile's diagnostic log).
       def self.from_document(document, context = {})
         attributes = header_attributes(document)
+        (context[:extra_attributes] || {}).each do |name, value|
+          attributes[name.to_s] = value.to_s
+        end
         filename = context[:filename]
         if filename
           attributes["docfile"] = File.expand_path(filename)

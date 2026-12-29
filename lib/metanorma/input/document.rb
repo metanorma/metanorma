@@ -19,6 +19,7 @@ module Metanorma
         node = Metanorma::Document::Builder::Attributes.from_document(
           core, filename:, backend: type, output_dir: options[:output_dir],
                     novalid: options[:novalid], log: options[:log],
+                    extra_attributes: options[:model_attributes] || {},
         )
         converter = Metanorma::Document::Builder::FlavorConverter.for(type, node)
         root = Metanorma::Document::Builder.build(

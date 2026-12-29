@@ -342,43 +342,13 @@ module Metanorma
     def process_input_adoc_hdr(file, options)
       hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
       attrs = hdr.split("\n")
-      extra = []
-      options[:asciimath] and extra << ":mn-keep-asciimath:"
+      options[:asciimath] and attrs << ":mn-keep-asciimath:"
       # The converter decides whether to validate from the document
       # attribute, not from the compile options: carry the caller's
       # no-valid request into the header so member compiles honour it.
-      no_valid?(options) and extra << ":novalid:"
-      process_input_adoc_overrides(extra, options)
-      unless extra.empty?
-        attrs.insert(header_attribute_index(attrs), *extra)
-      end
+      no_valid?(options) and attrs << ":novalid:"
+      process_input_adoc_overrides(attrs, options)
       "#{attrs.join("\n")}\n\n#{rest}"
-    end
-
-    # The position after the leading document attribute block of the header
-    # (the title and its attribute entries), where the injected attributes
-    # belong: the parsers read document attributes from that block, so an
-    # attribute entry appended after later header content (includes, comments)
-    # is not seen as a document attribute.
-    def header_attribute_index(lines)
-      index = 0
-      last_attr = nil
-      title_end = 0
-      while index < lines.length
-        line = lines[index].to_s
-        if line.strip.empty? || line.start_with?("//")
-          index += 1
-        elsif line.start_with?("= ")
-          title_end = index + 1
-          index += 1
-        elsif line.start_with?(":")
-          last_attr = index
-          index += 1
-        else
-          break
-        end
-      end
-      last_attr ? last_attr + 1 : title_end
     end
 
     def process_input_adoc_overrides(attrs, options)
@@ -422,12 +392,27 @@ module Metanorma
     def process_input_document(filename, options)
       Util.log("[metanorma] Processing: document model input.", :info)
       file = read_file(filename)
-      file = process_input_adoc_hdr(file, options)
       update_options_after_preprocessing(file, options)
+      options[:model_attributes] = model_input_attributes(options)
       semantic = Metanorma::Input::Document.new.process(
         file, filename, @processor.asciidoctor_backend, options
       )
       [file, semantic]
+    end
+
+    # The document attributes the compile options and the active taste add
+    # to the model front end: the model reads document attributes from the
+    # parsed source (Ceradoc), so these are merged into the document model's
+    # attribute node rather than written into the source text.
+    def model_input_attributes(options)
+      lines = []
+      options[:asciimath] and lines << ":mn-keep-asciimath:"
+      no_valid?(options) and lines << ":novalid:"
+      process_input_adoc_overrides(lines, options)
+      lines.each_with_object({}) do |line, attrs|
+        match = /\A:([^:]+):\s*(.*)\z/.match(line.strip) or next
+        attrs[match[1]] = match[2]
+      end
     end
 
     # need to update options, for any content added;
