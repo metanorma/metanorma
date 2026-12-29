@@ -131,6 +131,111 @@ RSpec.describe Metanorma::Document::Bilingual do
       expect(html).to include('data-target="en-ec1"')
       expect(html).to include('href="#zc1"')
     end
+
+    it "deep-links the language view through the ?view= parameter" do
+      expect(html).to include('data-view-param="view"')
+      expect(html).to include("urlView && allowed(urlView) ? urlView :")
+      expect(html).to include("window.history.replaceState")
+      expect(html).to include("url.searchParams.set(PARAM, view)")
+    end
+
+    it "keys the bar labels for the document i18n table" do
+      expect(html).to include('data-mn-label="bilingual_bar_title"')
+      expect(html).to include('data-mn-label="bilingual_view_both"')
+      expect(html).to include('data-mn-label-title="bilingual_view_en_title"')
+      expect(html).to include('data-mn-label-aria="bilingual_bar_aria"')
+      expect(html).to include('data-mn-label="bilingual_colhead_zh"')
+      expect(html).to include("window.MN_LABELS")
+      expect(html).to include("function applyLabels()")
+    end
+  end
+
+  describe "the bilingual bar labels" do
+    it "defaults to the bilingual strings when no labels are given" do
+      zh, en = aligned_pair
+      html = described_class.merge(zh, en)
+      expect(html).to include('data-mn-label="bilingual_bar_title">双语对照</span>')
+      expect(html).to include('data-mn-label="bilingual_view_both">对照</button>')
+      expect(html).to include('data-mn-label="bilingual_colhead_en">English</span>')
+    end
+
+    it "substitutes the labels passed explicitly" do
+      zh, en = aligned_pair
+      html = described_class.merge(zh, en, labels: {
+        "bilingual_bar_title" => "雙語對照",
+        "bilingual_view_both" => "並排",
+        "bilingual_view_both_title" => "Side by side (1)",
+        "bilingual_bar_aria" => "語言檢視",
+        "bilingual_colhead_zh" => "中文",
+      })
+      expect(html).to include('data-mn-label="bilingual_bar_title">雙語對照</span>')
+      expect(html).to include('data-mn-label="bilingual_view_both">並排</button>')
+      expect(html).to include('title="Side by side (1)"')
+      expect(html).to include('aria-label="語言檢視"')
+      expect(html).to include('data-mn-label="bilingual_colhead_zh">中文</span>')
+    end
+
+    it "reads the labels from the zh page's document i18n labels" do
+      zh, en = aligned_pair
+      zh = zh.sub('window.MN_LABELS = {"search_document":"Search"}',
+                  'window.MN_LABELS = {"bilingual_view_zh":"汉语","bilingual_bar_title":"双语文"}')
+      html = described_class.merge(zh, en)
+      expect(html).to include('data-mn-label="bilingual_view_zh">汉语</button>')
+      expect(html).to include('data-mn-label="bilingual_bar_title">双语文</span>')
+    end
+
+    it "uses the labels on the solo row tag" do
+      zh, en = aligned_pair(extra_zh: section("zextra", "附：补充内容"))
+      zh = zh.sub('window.MN_LABELS = {"search_document":"Search"}',
+                  'window.MN_LABELS = {"bilingual_solo_zh":"仅中文"}')
+      html = described_class.merge(zh, en)
+      expect(html).to include('data-mn-label="bilingual_solo_zh">仅中文</div>')
+    end
+
+    it "exposes every bar label key in the document chrome labels" do
+      require "metanorma/html"
+      keys = Metanorma::Html::BaseRenderer::CHROME_I18N_KEYS.keys
+      expect(keys).to include(*described_class::Chrome::LABELS.keys)
+    end
+  end
+
+  describe "alternate language links" do
+    it "emits the pair's alternates from merge_files when the head carries none" do
+      Dir.mktmpdir do |dir|
+        zh_path = File.join(dir, "doc-zh.html")
+        en_path = File.join(dir, "doc-en.html")
+        zh, en = aligned_pair
+        File.write(zh_path, zh)
+        File.write(en_path, en)
+        html = described_class.merge_files(zh_path, en_path)
+        expect(html).to include('<link rel="alternate" hreflang="zh" href="doc-zh.html">')
+        expect(html).to include('<link rel="alternate" hreflang="en" href="doc-en.html">')
+      end
+    end
+
+    it "keeps the head alternates the zh page already carries" do
+      zh, en = aligned_pair
+      links = '<link rel="alternate" hreflang="zh" href="/abs/doc-zh.html">' \
+              '<link rel="alternate" hreflang="en" href="/abs/doc-en.html">'
+      zh = zh.sub("</head>", "#{links}</head>")
+      html = described_class.merge(zh, en,
+                                   alternates: [{ lang: "zh", href: "doc-zh.html" },
+                                                { lang: "en", href: "doc-en.html" }])
+      expect(html).to include('href="/abs/doc-zh.html"')
+      expect(html).to include('href="/abs/doc-en.html"')
+      expect(html.scan('hreflang="zh"').size).to eq(1)
+      expect(html.scan('hreflang="en"').size).to eq(1)
+    end
+
+    it "adds only the missing language when one alternate is already listed" do
+      zh, en = aligned_pair
+      zh = zh.sub("</head>", '<link rel="alternate" hreflang="zh" href="/abs/doc-zh.html"></head>')
+      html = described_class.merge(zh, en,
+                                   alternates: [{ lang: "zh", href: "doc-zh.html" },
+                                                { lang: "en", href: "doc-en.html" }])
+      expect(html).to include('<link rel="alternate" hreflang="en" href="doc-en.html">')
+      expect(html).not_to include('hreflang="zh" href="doc-zh.html"')
+    end
   end
 
   describe "a pair with an unpaired zh section" do
@@ -149,7 +254,8 @@ RSpec.describe Metanorma::Document::Bilingual do
       expect(merger.zh_only).to eq(1)
       expect(html).to include("mn-bilingual-pair mn-bilingual-pair-solo " \
                               "mn-bilingual-solo-zh")
-      expect(html).to include('<div class="mn-bilingual-solo-tag">中文 only</div>')
+      expect(html).to include('<div class="mn-bilingual-solo-tag" ' \
+                              'data-mn-label="bilingual_solo_zh">中文 only</div>')
     end
   end
 
@@ -241,6 +347,8 @@ RSpec.describe Metanorma::Document::Bilingual do
 
         expect(File.read(out)).to include("mn-bilingual-bar")
         expect(File.read(out)).to include("mn-bilingual-pair")
+        expect(File.read(out))
+          .to include('<link rel="alternate" hreflang="en" href="doc-en.html">')
       end
     end
 

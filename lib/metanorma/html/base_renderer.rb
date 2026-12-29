@@ -781,6 +781,35 @@ module Metanorma
         "breadcrumb" => { key: "breadcrumb", default: "Breadcrumb" },
         "language_editions" => { key: "language_editions",
                                  default: "Language editions" },
+        # Bilingual reader bar (Metanorma::Document::Bilingual::Chrome):
+        # shown on the merged bilingual edition; the defaults are the
+        # bilingual (zh/en) wording.
+        "bilingual_bar_title" => { key: "bilingual_bar_title",
+                                   default: "双语对照" },
+        "bilingual_bar_subtitle" => { key: "bilingual_bar_subtitle",
+                                      default: "Bilingual edition" },
+        "bilingual_bar_aria" => { key: "bilingual_bar_aria",
+                                  default: "Language view 语言视图" },
+        "bilingual_view_both" => { key: "bilingual_view_both",
+                                   default: "对照" },
+        "bilingual_view_both_title" => {
+          key: "bilingual_view_both_title",
+          default: "Side by side · 对照 (1)"
+        },
+        "bilingual_view_zh" => { key: "bilingual_view_zh", default: "中文" },
+        "bilingual_view_zh_title" => { key: "bilingual_view_zh_title",
+                                       default: "中文 (2)" },
+        "bilingual_view_en" => { key: "bilingual_view_en", default: "EN" },
+        "bilingual_view_en_title" => { key: "bilingual_view_en_title",
+                                       default: "English (3)" },
+        "bilingual_colhead_zh" => { key: "bilingual_colhead_zh",
+                                    default: "中文 · Chinese" },
+        "bilingual_colhead_en" => { key: "bilingual_colhead_en",
+                                    default: "English" },
+        "bilingual_solo_zh" => { key: "bilingual_solo_zh",
+                                 default: "中文 only" },
+        "bilingual_solo_en" => { key: "bilingual_solo_en",
+                                 default: "EN only" },
       }.freeze
       Ractor.make_shareable(CHROME_I18N_KEYS)
 

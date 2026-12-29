@@ -42,6 +42,13 @@ RSpec.describe "document HTML shell" do
     expect(labels).to include("search_document")
   end
 
+  it "emits the bilingual reader bar labels in the label map" do
+    labels = doc.at_css("script").text
+    expect(labels).to include("bilingual_bar_title")
+    expect(labels).to include("bilingual_view_both")
+    expect(labels).to include("bilingual_colhead_zh")
+  end
+
   it "localizes the header controls from the i18n table" do
     expect(doc.at_css("#search-trigger")["aria-label"]).to eq("Search document")
   end

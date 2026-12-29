@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "moxml"
 
 module Metanorma
@@ -26,13 +27,25 @@ module Metanorma
       class Merger
         ALIGN_THRESHOLD = 0.9
 
+        # The zh page's document i18n label map (window.MN_LABELS,
+        # emitted by the HTML shell template).
+        PAGE_LABELS_RE = %r{
+          window\.MN_LABELS\s*=\s*(\{.*?\})\s*;?\s*</script>
+        }mx
+
         # Outcome of the last merge: "pair" (clause-aligned parallel
         # edition) or "toggle" (whole-document language switch).
         attr_reader :mode, :pairs, :zh_only, :en_only
 
-        def initialize(zh_html, en_html)
+        def initialize(zh_html, en_html, labels: nil, alternates: nil)
           @zh_html = zh_html.to_s
           @en_html = en_html.to_s
+          @labels = if labels.nil?
+                      page_labels(@zh_html)
+                    else
+                      normalize_labels(labels)
+                    end
+          @alternates = alternates
         end
 
         # Returns the merged bilingual HTML string.
@@ -293,7 +306,9 @@ module Metanorma
           wrapper.add_child(make_lang(doc, node, lang))
           tag = doc.create_element("div")
           tag["class"] = "mn-bilingual-solo-tag"
-          tag.text = lang == "zh" ? "中文 only" : "EN only"
+          key = lang == "zh" ? "bilingual_solo_zh" : "bilingual_solo_en"
+          tag["data-mn-label"] = key
+          tag.text = Chrome::LABELS[key]
           wrapper.add_child(tag)
           wrapper
         end
@@ -343,6 +358,74 @@ module Metanorma
           end
           fragment(doc, Chrome::SCRIPT).each do |node|
             body&.add_child(node)
+          end
+          apply_labels!(doc)
+          add_alternates!(doc, @alternates) if @alternates.is_a?(Array)
+        end
+
+        # ---- bilingual chrome labels and alternates ------------------
+
+        # The bilingual bar's labels from the zh page's window.MN_LABELS
+        # (the document i18n table), restricted to the bar's keys.
+        def page_labels(html)
+          json = html[PAGE_LABELS_RE, 1] or return {}
+          normalize_labels(JSON.parse(json))
+        rescue JSON::ParserError
+          {}
+        end
+
+        def normalize_labels(labels)
+          return {} unless labels.is_a?(Hash)
+
+          Chrome::LABELS.each_key.with_object({}) do |key, out|
+            value = labels[key].nil? ? labels[key.to_sym] : labels[key]
+            out[key] = value if value.is_a?(String) && !value.empty?
+          end
+        end
+
+        # Substitute the bilingual chrome labels: every element carrying a
+        # data-mn-label* key takes the translated string from the labels
+        # map, the static default text staying when the map has no entry.
+        # The runtime script also applies window.MN_LABELS, so a page whose
+        # labels come from the rendered document i18n table is covered
+        # either way.
+        def apply_labels!(doc)
+          return if @labels.empty?
+
+          doc.traverse do |el|
+            next unless el.element?
+
+            if (key = el["data-mn-label"]) && (text = @labels[key])
+              el.text = text
+            end
+            if (key = el["data-mn-label-title"]) && (text = @labels[key])
+              el["title"] = text
+            end
+            if (key = el["data-mn-label-aria"]) && (text = @labels[key])
+              el["aria-label"] = text
+            end
+          end
+        end
+
+        # Adds the sibling-edition <link rel="alternate" hreflang> entries
+        # the merger knows about (the pair files) to the merged head. The
+        # zh page's own head alternates (e.g. a site chrome's list) are
+        # kept: a language already listed is not duplicated.
+        def add_alternates!(doc, alternates)
+          head = doc.at_css("head") or return
+          listed = doc.css('link[rel="alternate"][hreflang]')
+            .map { |l| l["hreflang"].to_s }
+          alternates.each do |alt|
+            lang = (alt[:lang] || alt["lang"]).to_s
+            href = (alt[:href] || alt["href"]).to_s
+            next if lang.empty? || href.empty? || listed.include?(lang)
+
+            link = doc.create_element("link")
+            link["rel"] = "alternate"
+            link["hreflang"] = lang
+            link["href"] = href
+            head.add_child(link)
+            listed << lang
           end
         end
 
