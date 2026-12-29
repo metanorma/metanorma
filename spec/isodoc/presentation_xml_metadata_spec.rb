@@ -316,7 +316,7 @@ RSpec.describe IsoDoc do
           <presentation-metadata><logo-author-pdf-height>4</logo-author-pdf-height></presentation-metadata>
           <presentation-metadata><logo-author-height>4</logo-author-height></presentation-metadata>
         </metanorma-extension>
-      </iso-standard>
+      </iso-standard
     INPUT
     presxml = <<~OUTPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
