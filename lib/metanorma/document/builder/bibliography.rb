@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "htmlentities"
 require "relaton/db/registry"
 
 module Metanorma
@@ -133,7 +132,7 @@ module Metanorma
         end
 
         def formattedref_text(text)
-          decoded = HTMLEntities.new.decode(text.to_s.gsub("&amp;amp;", "&amp;"))
+          decoded = ::Metanorma::Utils.unescape_html(text.to_s.gsub("&amp;amp;", "&amp;"))
           ::Metanorma::Utils::SmartFormat.triggers?(decoded) ?
             ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
         end
@@ -199,7 +198,7 @@ module Metanorma
           return nil if /\A\d+\z/.match?(id) || /\A\(.+\)\z/.match?(id)
 
           id = id.sub(/[:-](?:19|20)[0-9][0-9]\z/, "")
-          number = HTMLEntities.new.decode(id).sub(/\A[^\d]*/, "")
+          number = ::Metanorma::Utils.unescape_html(id).sub(/\A[^\d]*/, "")
           number.empty? ? nil : number
         end
 
@@ -222,7 +221,7 @@ module Metanorma
         end
 
         def reference_text(text)
-          HTMLEntities.new.decode(text.gsub("&amp;amp;", "&amp;"))
+          ::Metanorma::Utils.unescape_html(text.gsub("&amp;amp;", "&amp;"))
             .sub(%r{\A<em>(.*)</em>\z}m, "\\1")
         end
 

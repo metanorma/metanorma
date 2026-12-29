@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "asciidoctor"
-require "htmlentities"
 
 module Metanorma
   module Document
@@ -18,12 +17,11 @@ module Metanorma
           # AsciiDoc, so their text is not passed through here.
           class Replacements
             SUBSTITUTOR = Object.new.extend(Asciidoctor::Substitutors)
-            ENTITIES = HTMLEntities.new
 
             def self.apply(text)
               return text if text.nil? || text.empty?
 
-              ENTITIES.decode(
+              ::Metanorma::Utils.unescape_html(
                 SUBSTITUTOR.sub_replacements(SUBSTITUTOR.sub_specialchars(text)),
               )
             end
