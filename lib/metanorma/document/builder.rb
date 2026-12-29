@@ -26,6 +26,14 @@ module Metanorma
         "link" => ["link", C::Inline::LinkElement],
       }.freeze
 
+      # The role-quoted span roles that name an element of their own.
+      SPAN_ROLES = {
+        "strike" => ["strike", C::TextElements::StrikeElement],
+        "underline" => ["underline", C::TextElements::UnderlineElement],
+        "smallcap" => ["smallcap", C::Inline::SmallCapElement],
+        "keyword" => ["keyword", C::Inline::KeywordElement],
+      }.freeze
+
       # A source construct the builder has no document-model counterpart for.
       class UnsupportedNode < ArgumentError; end
 
@@ -194,7 +202,8 @@ module Metanorma
       def reserve_ids(node, path)
         return unless node.is_a?(CORE::Base)
 
-        unless Array(node.element_attributes).empty?
+        unless Array(node.element_attributes).empty? ||
+            node.is_a?(CORE::SpanElement)
           unsupported(node, path,
                       "element attributes")
         end
@@ -571,6 +580,12 @@ module Metanorma
                    element)
           elsif format == "stem"
             append(parent, "stem", stem_element(node, "false", path))
+          elsif format == "highlight"
+            element = C::Inline::SpanElement.new(class_attr: "fmt-hi")
+            inline_content(element, node, path)
+            append(parent, "span", element)
+          elsif format == "span"
+            span_element(parent, node, path)
           elsif (mapping = INLINE[format])
             tag, klass = mapping
             element = klass.new
@@ -590,6 +605,63 @@ module Metanorma
           end
         else
           unsupported(node, path, "expected inline content")
+        end
+      end
+
+      # A role-quoted span (`[.role]#text#`): the legacy front end maps
+      # the roles that name an element to that element (strike,
+      # underline, smallcap, keyword), a css role to a styled span and a
+      # custom-charset role to the span's character set; any other role
+      # leaves the text alone.
+      def span_element(parent, node, path)
+        role = span_role(node)
+        if (mapping = SPAN_ROLES[role])
+          tag, klass = mapping
+          element = klass.new
+          inline_content(element, node, path)
+          append(parent, tag, element)
+        elsif role.to_s.start_with?("css ")
+          element = C::Inline::SpanElement.new(style: role.sub(/\Acss /, ""))
+          inline_content(element, node, path)
+          append(parent, "span", element)
+        elsif role.to_s.include?(":")
+          element = C::Inline::SpanElement.new(**span_charset(role))
+          inline_content(element, node, path)
+          append(parent, "span", element)
+        else
+          inline_content(parent, node, path)
+        end
+      end
+
+      # The role of a role-quoted span as the Asciidoctor shorthand
+      # attrlist reads it: ".role" → "role", "#id.role" → role from the
+      # id shorthand, any other attrlist spelling → the attrlist value.
+      def span_role(node)
+        attr = Array(node.element_attributes).find do |item|
+          item.name.to_s == "positional"
+        end
+        return unless attr
+
+        value = attr.value.to_s.strip
+        return if value.empty?
+
+        unless value.start_with?(".", "#")
+          return value
+        end
+
+        before, _, after = value.partition("#")
+        if after.empty?
+          before.tr(".", " ").lstrip
+        else
+          _id, _, roles = after.partition(".")
+          roles.tr(".", " ")
+        end
+      end
+
+      def span_charset(role)
+        role.split(",").each_with_object({}) do |part, styles|
+          key, value = part.split(":", 2).map { |item| item.to_s.strip }
+          styles[:custom_charset] = value if key == "custom-charset"
         end
       end
 

@@ -12,6 +12,7 @@ module Metanorma
 
           attribute :class_attr, :string
           attribute :style, :string
+          attribute :custom_charset, :string
           attribute :anchor, :string
 
           xml do
@@ -19,6 +20,7 @@ module Metanorma
             mixed_content
             map_attribute "class", to: :class_attr
             map_attribute "style", to: :style
+            map_attribute "custom-charset", to: :custom_charset
             map_attribute "anchor", to: :anchor
             map_content to: :text
             Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)

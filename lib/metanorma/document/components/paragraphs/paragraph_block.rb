@@ -40,7 +40,9 @@ module Metanorma
                     collection: true
           attribute :strike, Metanorma::Document::Components::TextElements::StrikeElement,
                     collection: true
-          attribute :keyword, :string, collection: true
+          attribute :keyword,
+                    Metanorma::Document::Components::Inline::KeywordElement,
+                    collection: true
           attribute :fmt_annotation_end,
                     Metanorma::Document::Components::Inline::FmtAnnotationEndElement, collection: true
           attribute :fmt_annotation_start,
