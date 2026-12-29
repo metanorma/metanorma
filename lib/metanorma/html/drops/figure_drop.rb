@@ -46,6 +46,10 @@ module Metanorma
 
           image_html = if figure.image
                          renderer.render_image(figure.image)
+                       elsif renderer.safe_attr(figure, :inline_svg)
+                         renderer.render_figure_svg(
+                           renderer.safe_attr(figure, :inline_svg),
+                         )
                        elsif renderer.safe_attr(figure, :source)
                          src = renderer.safe_attr(figure, :source)
                          renderer.render_liquid("_image.html.liquid",
@@ -126,7 +130,9 @@ module Metanorma
           # A subfigure has no pre or source, so each is read through
           # safe_attr.
           def text_figure?(figure, renderer)
-            %i[image pre source].none? { |attr| renderer.safe_attr(figure, attr) }
+            %i[image pre source inline_svg].none? do |attr|
+              renderer.safe_attr(figure, attr)
+            end
           end
 
           # Notes, plain definition lists, and figure.key (e.g.
