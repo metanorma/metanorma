@@ -62,7 +62,9 @@ module Metanorma
           result = klass.new(id: id(node, path))
           title = title_text(node.title) if node.title && node.is_a?(CORE::ExampleBlock)
           unless title.nil? || title.empty?
-            result.name = [C::Inline::NameWithIdElement.new(text: title)]
+            result.name = [C::Inline::NameWithIdElement.new(
+              id: "_#{Metanorma::Utils.random_uuid}", text: title,
+            )]
           end
           result.author = C::MultiParagraph::QuoteAuthorElement.new(text: node.attribution) if node.is_a?(CORE::QuoteBlock) && node.attribution
           children = Array(node.children)
@@ -151,7 +153,9 @@ module Metanorma
                                                        image: image)
           caption = title_text(node.caption || node.title)
           unless caption.empty?
-            figure.name = C::Inline::NameWithIdElement.new(text: caption)
+            figure.name = C::Inline::NameWithIdElement.new(
+              id: "_#{Metanorma::Utils.random_uuid}", text: caption,
+            )
           end
           append(parent, "figure", figure)
         end
@@ -197,7 +201,9 @@ module Metanorma
                                                          lang: node.language, content: text)
           name = title_text(node.title) if node.title
           unless name.nil? || name.empty?
-            code.name = C::Inline::NameWithIdElement.new(text: name)
+            code.name = C::Inline::NameWithIdElement.new(
+              id: "_#{Metanorma::Utils.random_uuid}", text: name,
+            )
           end
           append(parent, "sourcecode", code)
         end
@@ -210,7 +216,9 @@ module Metanorma
           note = C::Blocks::NoteBlock.new(id: id(node, path))
           name = title_text(node.title) if node.title
           unless name.nil? || name.empty?
-            note.name = [C::Inline::NameWithIdElement.new(text: name)]
+            note.name = [C::Inline::NameWithIdElement.new(
+              id: "_#{Metanorma::Utils.random_uuid}", text: name,
+            )]
           end
           inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
           unless inlines.empty?

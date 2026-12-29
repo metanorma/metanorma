@@ -798,11 +798,15 @@ module Metanorma
       end
 
       def table(node, path)
-        result = C::Tables::TableBlock.new(id: id(node, path),
-                                           width: node.width)
+        result = C::Tables::TableBlock.new(
+          id: "_#{Metanorma::Utils.random_uuid}", width: node.width,
+        )
+        result.anchor = node.id if node.id && !node.id.to_s.empty?
         name = title_text(node.title) if node.title
         unless name.nil? || name.empty?
-          result.name = C::Inline::NameWithIdElement.new(text: name)
+          result.name = C::Inline::NameWithIdElement.new(
+            id: "_#{Metanorma::Utils.random_uuid}", text: name,
+          )
         end
         unsupported(node, path, "table grid") if node.grid
         unless Array(node.cols).empty?
@@ -811,27 +815,67 @@ module Metanorma
           end)
         end
         body = C::Tables::TableBodySection.new
+        head = nil
         with_footnote_scope(Object.new) do
           Array(node.rows).each_with_index do |row, i|
-            tr = C::Tables::TextTableRow.new(id: row.id)
+            tr = C::Tables::TextTableRow.new(
+              id: "_#{Metanorma::Utils.random_uuid}",
+            )
             Array(row.cells).each_with_index do |cell, j|
               if cell.style && !%w[
-                default d
+                default d asciidoc h
               ].include?(cell.style)
                 unsupported(cell, "#{path}/#{i}/#{j}",
                             "table cell style")
               end
-              klass = cell.header || row.header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
-              td = klass.new(id: cell.id, colspan: cell.colspan,
-                             rowspan: cell.rowspan, align: cell.alignment, valign: cell.vertical_alignment)
-              inline_content(td, cell, "#{path}/#{i}/#{j}")
-              append(tr, klass == C::Tables::HeaderTableCell ? "th" : "td", td)
+              header = cell.header || row.header || cell.style == "h"
+              klass = header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
+              td = klass.new(id: "_#{Metanorma::Utils.random_uuid}", colspan: cell.colspan,
+                             rowspan: cell.rowspan,
+                             align: cell.alignment || "left",
+                             valign: cell.vertical_alignment || "top")
+              table_cell_content(td, cell, "#{path}/#{i}/#{j}")
+              append(tr, header ? "th" : "td", td)
             end
-            append(body, "tr", tr)
+            if row.header
+              head ||= C::Tables::TableHeadSection.new
+              append(head, "tr", tr)
+            else
+              append(body, "tr", tr)
+            end
           end
         end
+        result.thead = head if head
         result.tbody = body
         result
+      end
+
+      # A table cell's content: inline runs form a paragraph; blocks (an
+      # AsciiDoc cell) are attached as blocks.
+      def table_cell_content(cell_model, cell, path)
+        children = Array(cell.children)
+        if children.none? { |child| !inline_child?(child) }
+          inline_content(cell_model, cell, path)
+          return
+        end
+        run = []
+        children.each_with_index do |child, index|
+          if inline_child?(child)
+            run << child
+          else
+            unless run.empty?
+              append(cell_model, "p",
+                     paragraph(cell, "#{path}/p#{index}", authored: false,
+                                                          children: run))
+              run = []
+            end
+            block(cell_model, child, "#{path}/#{index}")
+          end
+        end
+        return if run.empty?
+
+        append(cell_model, "p",
+               paragraph(cell, "#{path}/p", authored: false, children: run))
       end
     end
   end
