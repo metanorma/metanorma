@@ -17,5 +17,12 @@ jobs:
     with:
       submodules: true
       choco-cache: true
+      # Spec sharding + wall-time guard (metanorma#2105): 4 shards per
+      # matrix leg, 20 min budget per shard, 45 min job timeout, and enough
+      # concurrency for the shards to run in parallel.
+      rspec-shards: 4
+      spec-budget-minutes: 20
+      job-timeout-minutes: 45
+      max-parallel: 12
     secrets:
       pat_token: ${{ secrets.METANORMA_CI_PAT_TOKEN }}
