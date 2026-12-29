@@ -43,10 +43,11 @@ module Metanorma
             adapter = adapter_for(format)
             with_document_context(base_dir: base_dir, docfile: docfile) do
               source = preprocess_source(adapter, source)
-              adapter.parse(
+              core = adapter.parse(
                 source, format: format, base_dir: base_dir,
                         resolve_includes: resolve_includes
               )
+              postprocess_source(adapter, core)
             end
           end
 
@@ -96,6 +97,18 @@ module Metanorma
             return source unless adapter <= AsciiDoc
 
             ::Ceradoc::Hooks.invoke(:before_parse, source, format: :asciidoc)
+          end
+
+          # The whole-document CoreModel is final after include resolution;
+          # post-parse hooks run with +final: true+ so they can tell this
+          # pass from Ceradoc's per-include after_parse hook (which carries
+          # only +format+ and must leave the included fragment untouched).
+          def postprocess_source(adapter, core)
+            return core unless defined?(::Ceradoc::Hooks)
+            return core unless adapter <= AsciiDoc
+
+            ::Ceradoc::Hooks.invoke(:after_parse, core, format: :asciidoc,
+                                                   final: true)
           end
         end
 
