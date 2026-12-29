@@ -290,8 +290,8 @@ module Metanorma
       # A hash-store entry (create_entry's keys) for an emitted
       # diagnostic, so the suppressed audit has one shape for #add and
       # #emit. A diagnostic naming a defined message is entered under
-      # that message id, at "XML Line N:C" when it has no anchor, as
-      # #add enters a location string.
+      # that message id, at "XML Line N:C" when it has neither an
+      # anchor nor an element ID.
       def diagnostic_entry(diagnostic)
         line = diagnostic.source_span&.line
         anchor = diagnostic.node_anchor
@@ -305,7 +305,9 @@ module Metanorma
       end
 
       def entry_location(diagnostic, msg_id)
-        anchor = diagnostic.node_anchor and return "ID #{anchor}"
+        ref = diagnostic.node_anchor || diagnostic.node_id
+        return "ID #{ref}" if ref
+
         span = diagnostic.source_span
         (msg_id && span&.line) or return ""
         format("XML Line %06d:%s", span.line, span.column)

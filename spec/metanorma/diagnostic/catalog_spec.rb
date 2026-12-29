@@ -256,6 +256,26 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
     expect(finding).to have_attributes(expected)
   end
 
+  it "prefers a user anchor over the generated element ID" do
+    mismatch
+    expect(log.messages.last[:location]).to eq("ID A")
+  end
+
+  context "when an element has an ID but no user anchor" do
+    let(:node) { Nokogiri::XML('<sourcecode id="B"/>').root }
+
+    it "prints the element ID in the console warning" do
+      expect { log.add(code, node, params: counts) }
+        .to output("Crossreferences: (ID B): #{expected[:message]}\n").to_stderr
+    end
+
+    it "stores the ID as the location and retains the XML line separately" do
+      log.add("STANDOC_47", node, params: [2, 1], display: false)
+      expect(log.messages.last)
+        .to include(location: "ID B", id: "B", line: "000001")
+    end
+  end
+
   def expected
     {
       rule_id: code, message_ref: "STANDOC_47", node_anchor: "A",
