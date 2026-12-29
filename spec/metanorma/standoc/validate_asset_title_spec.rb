@@ -23,7 +23,8 @@ RSpec.describe Metanorma::Standoc::Validate do
   end
 
   def title_warning(kind, id = "zz")
-    have_attributes(rule_id: "STANDOC_48", node_id: id, policy: "warning",
+    have_attributes(rule_id: "standoc.style.#{kind.downcase}-title",
+                    node_id: id, policy: "warning",
                     message: a_string_including("#{kind} should have title"))
   end
 
@@ -159,11 +160,29 @@ RSpec.describe Metanorma::Standoc::Validate do
                           title_warning("Figure", "outer"))
   end
 
-  it "keeps distinct source contexts for repeated IDs across a mapping gap" do
+  def repeated_ids_across_mapping_gap
     other = '<figure id="zz"><image src="b"/></figure>'
-    body = clause("<wrapper>#{figure}</wrapper>#{other}")
-    expect(validate_assets(body).map(&:context))
+    clause("<wrapper>#{figure}</wrapper>#{other}")
+  end
+
+  it "keeps distinct source contexts for repeated IDs across a mapping gap" do
+    validate_assets(repeated_ids_across_mapping_gap)
+    expect(converter.log.messages.map { |e| e[:context] })
       .to match([include('src="a"'), include('src="b"')])
+  end
+
+  # Namespaced diagnostics aggregate per rule and anchor (#2079).
+  it "reports repeated IDs across a mapping gap as one diagnostic" do
+    expect(validate_assets(repeated_ids_across_mapping_gap))
+      .to contain_exactly(title_warning("Figure"))
+  end
+
+  it "reads MathML in stem through its own model register" do
+    mathml = "http://www.w3.org/1998/Math/MathML"
+    root = "<msqrt><mn>2</mn></msqrt>"
+    math = %(<stem type="MathML"><math xmlns="#{mathml}">#{root}</math></stem>)
+    body = clause(%(<p id="p">#{math}</p>#{table}))
+    expect(validate_assets(body)).to contain_exactly(title_warning("Table"))
   end
 
   it "preserves exclusions through nested unmapped wrappers" do

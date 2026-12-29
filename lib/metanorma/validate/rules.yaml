@@ -7,7 +7,7 @@ rules:
       - Metanorma::Standoc::Document::Metadata::MetanormaExtension
     when_present: image
     required: name
-    code: STANDOC_48
+    code: standoc.style.figure-title
     message: Figure should have title
     severity: warning
   - id: table-title
@@ -17,6 +17,6 @@ rules:
       - Metanorma::Standoc::Document::Metadata::MetanormaExtension
       - Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock
     required: name
-    code: STANDOC_48
+    code: standoc.style.table-title
     message: Table should have title
     severity: warning

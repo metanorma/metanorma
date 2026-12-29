@@ -37,6 +37,11 @@ module Metanorma
     # apply only in non-main Ractors — in the main Ractor every override
     # delegates to +super+, so behaviour there is unchanged.
     #
+    # Only the constants already loaded in every flavor namespace are
+    # sealed by {.seal!}; the namespaces of the flavors a worker pool
+    # will compile are resolved (autoloads included) by {.seal_flavors!}
+    # (or the +flavors:+ argument of {.seal!}).
+    #
     # Worker Ractors need no setup call: once {.seal!} has run, the
     # installed overrides route themselves through the sealed tables.
     module RactorSeal
@@ -66,9 +71,13 @@ module Metanorma
 
         # Snapshot Asciidoctor's global registries and install the
         # worker overrides. Call once in the main Ractor, after all
-        # flavours and extensions are loaded.
-        def seal!
-          return true if @sealed
+        # flavours and extensions are loaded. +flavors+ names the
+        # flavors the worker pool will compile (flavor/taste names or
+        # their top-level modules); those namespaces are resolved for
+        # workers (see {.seal_flavors!}), while unrelated flavor
+        # namespaces keep their autoloads untouched.
+        def seal!(flavors: nil)
+          return seal_flavors!(flavors) if @sealed
 
           ThirdPartySeals
           StdlibSeals
@@ -99,6 +108,8 @@ module Metanorma
           seal_processor_configs!
           install_prepends!
           @sealed = true
+          seal_flavors!(flavors) if flavors
+          true
         end
 
         def sealed?
@@ -109,7 +120,25 @@ module Metanorma
           sealed_converters.fetch(backend) { sealed_converter_catch_all }
         end
 
+        # Resolve and seal the namespaces of the flavors the worker pool
+        # will compile: +flavors+ takes flavor/taste names or their
+        # top-level modules. Call in the main Ractor, before spawning
+        # (or re-spawning) a worker for that flavor; safe to call
+        # repeatedly, and after {.seal!}. Only the named flavors'
+        # autoloads are resolved — an unrelated installed flavor is
+        # never walked.
+        def seal_flavors!(*flavors)
+          flavors = flavors.flatten.compact
+          return true if flavors.empty?
+          return true unless defined?(::Metanorma::Core::Flavors)
 
+          @sealed_flavor_roots ||= {}
+          seal_active_flavor_roots(flavors)
+          seal_processor_configs! if @sealed
+          true
+        rescue Ractor::Error
+          true
+        end
 
         private
 
@@ -124,7 +153,8 @@ module Metanorma
           Ractor.make_shareable(mod.const_get(name))
         end
 
-        def seal_namespace_constants!(root, tolerant: false)
+        def seal_namespace_constants!(root, tolerant: false,
+                                      resolve_autoloads: true)
           queue = [root]
           seen = {}
           until queue.empty?
@@ -136,6 +166,10 @@ module Metanorma
               # Resolve autoloads too: an autoloaded submodule's
               # constants (e.g. Metanorma::Html::Concerns::TextExtraction
               # RENDERED_TWIN_SIBLING) would otherwise never be sealed.
+              # A flavor namespace that is not being compiled skips them,
+              # so sealing never walks an unrelated flavor's load path.
+              next if !resolve_autoloads && mod.autoload?(name, false)
+
               value = constant_value(mod, name) or next
               if value.is_a?(Module)
                 queue << value if value.name&.start_with?("#{root.name}::")
@@ -187,28 +221,99 @@ module Metanorma
 
         # A flavor gem keeps read-only tables and VERSION strings in its
         # own Metanorma::<Flavor> namespace, read by workers during
-        # conversion (e.g. Metanorma::Gb::VERSION). Seal every loaded
-        # flavor module reachable through the registered flavor table's
-        # model roots so none of those constants reaches a worker
-        # unshareable.
+        # conversion (e.g. Metanorma::Gb::VERSION). Seal the constants
+        # already loaded in every flavor namespace without touching
+        # autoloads; the namespaces of the flavors a worker pool compiles
+        # are resolved by {.seal_flavors!}. An installed flavor that is
+        # not compiled never pays for its lazy load path.
         def seal_flavor_namespaces!
           return unless defined?(::Metanorma::Core::Flavors)
 
-          roots = {}
-          ::Metanorma::Core::Flavors.table.each do |flavor|
-            klass = flavor.model_root_class
-            klass.is_a?(Class) or next
-            parts = klass.name.to_s.split("::")
-            parts.length >= 2 or next
-            mod = begin
-              Object.const_get(parts[0, 2].join("::"))
-            rescue NameError
-              next
-            end
-            roots[mod] = true
+          flavor_table_namespace_names.each do |name|
+            mod = lookup_namespace_module(name, resolve_autoloads: false)
+            mod and seal_namespace_constants!(mod, tolerant: true,
+                                                   resolve_autoloads: false)
           end
-          roots.each_key { |mod| seal_namespace_constants!(mod, tolerant: true) }
         rescue Ractor::Error
+          nil
+        end
+
+        def seal_active_flavor_roots(flavors)
+          active_flavor_namespace_modules(flavors).each do |mod|
+            next if @sealed_flavor_roots[mod.name]
+
+            seal_namespace_constants!(mod, tolerant: true,
+                                           resolve_autoloads: true)
+            @sealed_flavor_roots[mod.name] = true
+          end
+        end
+
+        def flavor_table_namespace_names
+          ::Metanorma::Core::Flavors.table
+            .filter_map do |flavor|
+              model_root_namespace(model_root_name(flavor.model_root))
+            end.uniq
+        end
+
+        def model_root_namespace(root_name)
+          parts = root_name.split("::")
+          return nil if parts.length < 2 || parts[0] != "Metanorma"
+
+          parts[0, 2].join("::")
+        end
+
+        def model_root_name(model_root)
+          model_root.is_a?(Module) ? model_root.name.to_s : model_root.to_s
+        end
+
+        def active_flavor_namespace_modules(flavors)
+          Array(flavors).flatten.flat_map do |flavor|
+            flavor_namespace_names(flavor).filter_map do |name|
+              lookup_namespace_module(name, resolve_autoloads: true)
+            end
+          end.uniq
+        end
+
+        # The namespaces a flavor's constants live under: its
+        # Metanorma::<Flavor> module and, when loaded, the
+        # IsoDoc::<Flavor> module its renderers use.
+        def flavor_namespace_names(flavor)
+          parts = flavor_root_name(flavor).split("::")
+          return [] unless parts.length >= 2 && parts[0] == "Metanorma"
+
+          names = [parts[0, 2].join("::")]
+          if Object.const_defined?(:IsoDoc, false)
+            names << "IsoDoc::#{parts[1]}"
+          end
+          names
+        end
+
+        def flavor_root_name(flavor)
+          return flavor.name.to_s if flavor.is_a?(Module)
+
+          entry = flavor_table_entry(flavor)
+          model_root_name(entry&.model_root)
+        end
+
+        def flavor_table_entry(flavor)
+          table = ::Metanorma::Core::Flavors.table
+          name = flavor.to_sym
+          table.canonical(name) || table.find_by_name(name)
+        end
+
+        # Resolve a constant path without loading unrelated autoloads;
+        # with +resolve_autoloads: false+ a pending autoload counts as
+        # not loaded.
+        def lookup_namespace_module(name, resolve_autoloads: false)
+          current = Object
+          name.split("::").each do |part|
+            return nil unless current.const_defined?(part, false)
+            return nil if !resolve_autoloads && current.autoload?(part, false)
+
+            current = current.const_get(part, false)
+          end
+          current
+        rescue NameError, LoadError
           nil
         end
 

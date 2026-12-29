@@ -26,6 +26,8 @@ require_relative "validator"
 require_relative "../util"
 require_relative "compile_options"
 require_relative "../../metanorma/core"
+require_relative "../diagnostic/precono_presenter"
+require_relative "../log"
 require_relative "extract"
 require_relative "../collection/sectionsplit/sectionsplit"
 require_relative "../util/worker_pool"
@@ -55,6 +57,14 @@ module Metanorma
     # @return [Array<String>]
     attr_reader :errors
     attr_reader :processor
+
+    # The compile's findings as frozen, Ractor-shareable Precono::Diagnostic
+    # records (metanorma/metanorma#2087). Available after #compile, also
+    # when the build gate aborted; empty before it.
+    def diagnostics
+      Metanorma::Diagnostic::PreconoPresenter.present_all(@log.diagnostics)
+    end
+    alias precono_diagnostics diagnostics
 
     # @param log [Metanorma::Utils::Log, nil] the log this compile reports
     #   to, e.g. a collection's, so a flavor load that aborts lands in the

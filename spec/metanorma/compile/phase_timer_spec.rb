@@ -1,12 +1,26 @@
 require "spec_helper"
 require "tmpdir"
 
+# A real sink that records the Precono::LogEvent values it receives.
+class PhaseTimerRecordingSink
+  attr_reader :events
+
+  def initialize
+    @events = []
+  end
+
+  def call(event)
+    @events << event
+    nil
+  end
+end
+
 RSpec.describe Metanorma::Compile::PhaseTimer do
   around do |example|
-    saved = Metanorma.configuration.logs.dup
+    Metanorma::Log.reset!
     example.run
   ensure
-    Metanorma.configuration.logs = saved
+    Metanorma::Log.reset!
   end
 
   let(:timing_lines) do
@@ -19,6 +33,21 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
       ".*\\[metanorma\\] Info: Compile total: \\d+\\.\\ds\\n",
       Regexp::MULTILINE,
     )
+  end
+
+  let(:sink) { PhaseTimerRecordingSink.new }
+
+  def capture_events
+    Metanorma::Log.configure { |c| c.sink = sink }
+    yield
+    sink.events
+  end
+
+  def capture_stdout
+    Metanorma::Log.configure do |c|
+      c.sink = Metanorma::Log::IOHandler.new
+    end
+    yield
   end
 
   describe ".mode" do
@@ -66,8 +95,17 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
     expect { described_class.new(:loud) }.to raise_error(ArgumentError)
   end
 
-  it "prints nothing when off", :aggregate_failures do
+  it "is silent by default (NullHandler)", :aggregate_failures do
+    timer = described_class.new(:stages)
+    expect do
+      expect(timer.time("x") { 42 }).to eq 42
+      timer.report
+    end.not_to output.to_stdout
+  end
+
+  it "prints nothing when off" do
     timer = described_class.new(:off)
+    Metanorma::Log.configure { |c| c.sink = Metanorma::Log::IOHandler.new }
     expect do
       expect(timer.time("x") { 42 }).to eq 42
       timer.report
@@ -77,71 +115,82 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
   it "prints one stage line per phase and a total in :stages mode" do
     timer = described_class.new(:stages)
     expect do
-      timer.time("semantic") { :ok }
-      timer.report
+      capture_stdout do
+        timer.time("semantic") { :ok }
+        timer.report
+      end
     end.to output(stage_lines).to_stdout
   end
 
   it "prints one timing line per phase and a total in :profile mode" do
     timer = described_class.new(:profile)
     expect do
-      timer.time("semantic") { :ok }
-      timer.report
+      capture_stdout do
+        timer.time("semantic") { :ok }
+        timer.report
+      end
     end.to output(timing_lines).to_stdout
   end
 
   %i[stages profile].each do |mode|
     it "returns the timed block's result in :#{mode} mode" do
       timer = described_class.new(mode)
-      allow(Metanorma::Util).to receive(:log)
       expect(timer.time("semantic") { :ok }).to eq :ok
     end
 
-    it "logs the phase when the block raises in :#{mode} mode",
+    it "emits the phase when the block raises in :#{mode} mode",
        :aggregate_failures do
-      allow(Metanorma::Util).to receive(:log)
-      expect { described_class.new(mode).time("semantic") { raise "boom" } }
+      timer = described_class.new(mode)
+      Metanorma::Log.configure { |c| c.sink = sink }
+      expect { timer.time("semantic") { raise "boom" } }
         .to raise_error("boom")
-      expect(Metanorma::Util).to have_received(:log).with(/semantic/, anything)
+      expect(sink.events.length).to eq 1
+      expect(sink.events.first.message).to match(/semantic/)
+      expect(sink.events.first.attributes["metanorma.completed"]).to be(false)
     end
   end
 
   describe "stage lines" do
-    before { allow(Metanorma::Util).to receive(:log) }
-
     it "name the source file when the timer has one" do
       timer = described_class.new(:stages, "doc.adoc")
-      timer.time("html") { :ok }
-      expect(Metanorma::Util).to have_received(:log)
-        .with(/Info: Stage html \(doc\.adoc\): \d+\.\ds\z/, :warning)
+      event = capture_events { timer.time("html") { :ok } }.first
+      expect(event.message).to match(/Info: Stage html \(doc\.adoc\): \d+\.\ds\z/)
+      expect(event.level).to eq "warn"
+      expect(event.attributes["metanorma.phase"]).to eq "html"
+      expect(event.attributes["metanorma.source"]).to eq "doc.adoc"
     end
 
     it "name the source file in the total" do
-      described_class.new(:stages, "doc.adoc").report
-      expect(Metanorma::Util).to have_received(:log)
-        .with(/Info: Compile total \(doc\.adoc\): /, :warning)
+      event = capture_events do
+        described_class.new(:stages, "doc.adoc").report
+      end.first
+      expect(event.message).to match(/Info: Compile total \(doc\.adoc\): /)
+      expect(event.attributes["metanorma.phase"]).to eq "total"
     end
 
     it "say failed when the block raises", :aggregate_failures do
       timer = described_class.new(:stages)
+      Metanorma::Log.configure { |c| c.sink = sink }
       expect { timer.time("pdf") { raise "boom" } }.to raise_error("boom")
-      expect(Metanorma::Util).to have_received(:log)
-        .with(/Info: Stage pdf: failed after \d+\.\ds\z/, :warning)
+      expect(sink.events.first.message).to match(/Info: Stage pdf: failed after \d+\.\ds\z/)
+      expect(sink.events.first.attributes["metanorma.completed"]).to be(false)
     end
   end
 
-  describe "log routing" do
+  describe "channel routing" do
     context "with profiling on" do
       let(:timer) { described_class.new(:profile) }
 
-      before { allow(Metanorma::Util).to receive(:log) }
-
       %w[semantic total].each do |phase|
-        it "sends the #{phase} timing through Util.log at :info" do
-          timer.time("semantic") { :ok }
-          timer.report
-          expect(Metanorma::Util).to have_received(:log)
-            .with(/Timing: #{phase}: /, :info)
+        it "sends the #{phase} timing through metanorma.compile at info" do
+          events = capture_events do
+            timer.time("semantic") { :ok }
+            timer.report
+          end
+          event = events.find { |e| e.attributes["metanorma.phase"] == phase }
+          expect(event.channel).to eq "metanorma.compile"
+          expect(event.level).to eq "info"
+          expect(event.message).to match(/Timing: #{phase}: /)
         end
       end
     end
@@ -149,48 +198,39 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
     context "with stage lines (the default)" do
       let(:timer) { described_class.new(:stages) }
 
-      before { allow(Metanorma::Util).to receive(:log) }
-
-      it "sends the stage line through Util.log at :warning" do
-        timer.time("html") { :ok }
-        expect(Metanorma::Util).to have_received(:log)
-          .with(/Stage html: /, :warning)
+      it "sends the stage line through metanorma.compile at warn" do
+        event = capture_events { timer.time("html") { :ok } }.first
+        expect(event.channel).to eq "metanorma.compile"
+        expect(event.level).to eq "warn"
+        expect(event.message).to match(/Stage html: /)
       end
 
-      it "sends the total through Util.log at :warning" do
-        timer.report
-        expect(Metanorma::Util).to have_received(:log)
-          .with(/Compile total: /, :warning)
+      it "sends the total through metanorma.compile at warn" do
+        event = capture_events { timer.report }.first
+        expect(event.channel).to eq "metanorma.compile"
+        expect(event.level).to eq "warn"
+        expect(event.message).to match(/Compile total: /)
       end
     end
 
-    it "prints profiling under the default log configuration" do
-      Metanorma.configuration.logs = %i[warning error fatal]
-      timer = described_class.new(:profile)
-      expect { timer.time("semantic") { :ok } }
-        .to output(/Timing: semantic: /).to_stdout
-    end
-
-    it "prints stage lines under the default log configuration" do
-      Metanorma.configuration.logs = %i[warning error fatal]
+    it "filters events below the configured channel level" do
+      Metanorma::Log.configure do |c|
+        c.channel("metanorma.compile").level = :error
+        c.sink = sink
+      end
       timer = described_class.new(:stages)
-      expect { timer.time("semantic") { :ok } }
-        .to output(/Stage semantic: /).to_stdout
+      timer.time("semantic") { :ok }
+      timer.report
+      expect(sink.events).to be_empty
     end
 
-    it "silences stage lines when the logs exclude :warning" do
-      Metanorma.configuration.logs = %i[error fatal]
-      timer = described_class.new(:stages)
-      expect { timer.time("semantic") { :ok } && timer.report }
-        .not_to output.to_stdout
-    end
-
-    %i[off stages].each do |mode|
-      it "does not add :info to the log configuration in :#{mode} mode" do
-        Metanorma.configuration.logs = %i[warning error fatal]
-        described_class.new(mode)
-        expect(Metanorma.configuration.logs).not_to include(:info)
-      end
+    it "emits runtime events as shareable LogEvent values" do
+      events = capture_events { described_class.new(:profile).time("semantic") { :ok } }
+      event = events.first
+      expect(event).to be_a(Precono::LogEvent)
+      expect(event).to be_frozen
+      expect(Ractor.shareable?(event)).to be(true)
+      expect(event.attributes["metanorma.duration_ms"]).to be_a(Numeric)
     end
   end
 
@@ -257,6 +297,12 @@ RSpec.describe Metanorma::Compile::PhaseTimer do
       example.run
     ensure
       ENV["METANORMA_PROFILE"] = saved
+    end
+
+    before do
+      Metanorma::Log.configure do |c|
+        c.sink = Metanorma::Log::IOHandler.new
+      end
     end
 
     after { FileUtils.remove_entry(dir) }

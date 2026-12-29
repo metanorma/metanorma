@@ -374,6 +374,22 @@ RSpec.describe "validation suppression wiring" do
     Asciidoctor.convert(input, opts)
   end
 
+  it "lets invocation policy override the document for a namespaced rule" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "invocation.yml")
+      File.write(path, "rules:\n  standoc.style.figure-title:\n    severity: info\n")
+      input = <<~INPUT
+        #{SUPPR_HDR}:validation-off: standoc.style.figure-title
+
+        image::spec/examples/rice_images/rice_image1.png[]
+      INPUT
+      convert(input, options.merge(validation_config: path))
+      expect(log.diagnostics).to include(have_attributes(
+                                           rule_id: "standoc.style.figure-title", policy: "info", severity: 3,
+                                         ))
+    end
+  end
+
   # The Peter acceptance test (metanorma-standoc#1369): one attribute
   # silences a rule; the dropped entries are recorded with a reason.
   it ":validation-off: silences STANDOC_48 end to end" do
@@ -625,7 +641,7 @@ RSpec.describe "validation suppression wiring" do
           .to raise_error(SystemExit)
         # severity itself is untouched; only the policy is escalated
         expect(diagnostics_json)
-          .to include(a_hash_including("rule_id" => "STANDOC_48",
+          .to include(a_hash_including("rule_id" => "standoc.style.figure-title",
                                        "policy" => "error",
                                        "severity" => 2))
       end
@@ -643,14 +659,15 @@ RSpec.describe "validation suppression wiring" do
 
     it "without escalate the same warning does not fail the build" do
       convert("#{SUPPR_HDR}\n#{figure}")
-      expect(log.gate_failures.map(&:rule_id)).not_to include("STANDOC_48")
+      expect(log.gate_failures.map(&:rule_id))
+        .not_to include("standoc.style.figure-title")
     end
 
     it "a suppressed rule leaves no Diagnostic but stays audited" do
       with_rule("rules:\n  STANDOC_48:\n    severity: off\n") do |input|
         Asciidoctor.convert(input, OPTIONS[0])
         expect(diagnostics_json.map { |d| d["rule_id"] })
-          .not_to include("STANDOC_48")
+          .not_to include("standoc.style.figure-title")
       end
       with_rule("rules:\n  STANDOC_48:\n    severity: off\n") do |input|
         convert(input)
@@ -666,8 +683,8 @@ RSpec.describe "validation suppression wiring" do
       expect(list.map { |d| d["message_ref"].to_s }).to all(satisfy do |r|
         !r.empty?
       end)
-      d = list.find { |x| x["rule_id"] == "STANDOC_48" }
-      expect(d["message_ref"]).to eq "STANDOC_48"
+      d = list.find { |x| x["rule_id"] == "standoc.style.figure-title" }
+      expect(d["message_ref"]).to eq "standoc.style.figure-title"
       expect(d["message"]).to include("Figure should have title")
     end
   end

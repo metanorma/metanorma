@@ -7,6 +7,7 @@ end
 require_relative "metanorma/version"
 require_relative "metanorma/core"
 require_relative "metanorma/util"
+require_relative "metanorma/log"
 require_relative "metanorma/compile/compile"
 require_relative "metanorma/collection/collection"
 require_relative "metanorma/collection/manifest/manifest"

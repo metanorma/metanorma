@@ -9,7 +9,7 @@ module Metanorma
     module RactorPublication
       module_function
 
-      def publish_constants!(root, tolerant: false)
+      def publish_constants!(root, tolerant: false, resolve_autoloads: true)
         queue = [root]
         seen = {}
         until queue.empty?
@@ -18,6 +18,8 @@ module Metanorma
 
           seen[mod] = true
           mod.constants(false).each do |name|
+            next if !resolve_autoloads && mod.autoload?(name, false)
+
             value = constant_value(mod, name)
             next unless value
 

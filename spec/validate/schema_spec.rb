@@ -1,6 +1,7 @@
 require "spec_helper"
 require "open3"
 require "rbconfig"
+require_relative "../../script/benchmark_schema"
 
 RSpec.describe Metanorma::Standoc do
   describe "schema validation" do
@@ -123,6 +124,212 @@ RSpec.describe Metanorma::Standoc do
           </sections>
         </metanorma>
       XML
+    end
+
+    let(:valid_rng_xml) do
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard"><title>x</title><docidentifier>X</docidentifier></bibdata>
+          <sections>
+            <clause id="a">
+              <p id="b">x</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
+    end
+
+    # Jing 20091111 -i, using the grammar immediately before the switch
+    # to leptris (27afe5e1d^). Replay the recorded findings without a JVM.
+    def validation_positions(xml)
+      validator = validator_class.new(xml)
+      validator.schema_validate(nil, schema)
+      validator.log.diagnostics.map do |finding|
+        [finding.source_span.line, finding.source_span.column]
+      end
+    end
+
+    it "matches Jing on the mn-samples-iala R1025 semantic document" do
+      dir = File.expand_path("../fixtures/parity/r1025", __dir__)
+      xml = Asciidoctor.convert(
+        File.read(File.join(dir, "document.adoc")),
+        backend: :standoc, header_footer: true, safe: :safe, base_dir: dir,
+        attributes: %w[novalid nodoc no-isobib]
+      )
+      expect(validation_positions(xml)).to eq([[5, 272]])
+    end
+
+    it "reports shifted positions separately from changes in validity" do
+      jing = [[29, 10, 'element "clause" incomplete; expected element "p"']]
+      leptris = [[27, 10, 'element "clause" incomplete; expected element "ul"']]
+      expect(SchemaBenchmark.compare(jing, leptris))
+        .to include(jing_valid: false, leptris_valid: false, comparable: 1,
+                    moved: [[[29, 10], [27, 10]]])
+      expect(SchemaBenchmark.compare(jing, []))
+        .to include(jing_valid: false, leptris_valid: true, comparable: 0)
+    end
+
+    it "refuses to compare a sample whose bytes changed after Jing ran" do
+      record = { "path" => "input.xml",
+                 "sha256" => Digest::SHA256.hexdigest(rng_xml) }
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "input.xml"), "#{rng_xml}\n")
+        expect { SchemaBenchmark.input_path(dir, record) }
+          .to raise_error(/XML differs from the Jing input/)
+      end
+    end
+
+    it "keeps moved pairs visible when recovery flags different parents" do
+      xml = "<doc>\n<td><note/></td>\n<clause><note/></clause>\n</doc>"
+      message = 'element "note" not allowed here'
+      errors = [[2, 12, message]]
+      report = [{ line: 3, column: 16, message: message }]
+      validator = double(schema_validate_errors: report)
+      Tempfile.create(["recovery", ".xml"]) do |file|
+        File.write(file.path, xml)
+        row = { "path" => File.basename(file.path), "errors" => errors,
+                "sha256" => Digest::SHA256.hexdigest(xml), "seconds" => 0.1 }
+        dir = File.dirname(file.path)
+        result = SchemaBenchmark.replay(validator, schema, dir, row)
+        sites = { jing: "/doc/td/note", leptris: "/doc/clause/note" }
+        expect(result).to include(comparable: 1, moved: [[[2, 12], [3, 16]]],
+                                  different_parents: [sites])
+      end
+    end
+
+    it "matches Jing on a valid document and the positions of isolated " \
+       "attribute and child errors", :aggregate_failures do
+      xml = valid_rng_xml
+      expect(validation_positions(xml)).to be_empty
+      expect(validation_positions(xml.sub('id="b"', 'id="b" bogus="1"')))
+        .to eq([[6, 27]])
+      expect(validation_positions(xml.sub("x</p>", "<fred/></p>")))
+        .to eq([[6, 24]])
+    end
+
+    it "accepts the mixed block and subclause structure from MBx-IF",
+       :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.19" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard"><title>x</title><docidentifier>X</docidentifier></bibdata>
+          <sections><clause id="main">
+            <p id="a">a</p>
+            <ul id="u"><li><p id="b">b</p></li></ul>
+            <clause id="child"><p id="c"><bookmark id="i" anchor="k"/>t</p></clause>
+          </clause></sections>
+        </metanorma>
+      XML
+      rng = Leptris::XML::RelaxNG.parse_file(schema)
+      expect(rng.valid?(Leptris::XML.parse(xml, readonly: true))).to be(true)
+      expect(validation_positions(xml)).to be_empty
+      invalid = xml.sub('id="u"', 'id="u" bogus="1"')
+      doc = Leptris::XML.parse(invalid, readonly: true)
+      expect(rng.valid?(doc)).to be(false)
+      expect(validation_positions(invalid)).to include([6, 26])
+    end
+
+    it "requires a bookmark id and forbids bookmark content",
+       :aggregate_failures do
+      rng = Leptris::XML::RelaxNG.parse_file(schema)
+      invalid = valid_rng_xml.sub("x</p>", '<bookmark id="i" bogus="1"/>x</p>')
+      expect(validation_positions(invalid)).to eq([[6, 45]])
+      ["<bookmark/>", '<bookmark id="i">text</bookmark>'].each do |bookmark|
+        xml = valid_rng_xml.sub("x</p>", "#{bookmark}x</p>")
+        expect(rng.valid?(Leptris::XML.parse(xml, readonly: true))).to be(false)
+      end
+    end
+
+    {
+      "<xref/>" => ["target", 24],
+      "<bookmark/>" => ["id", 28],
+      '<bookmark anchor="k"/>' => ["id", 39],
+      "<link>x</link>" => ["target", 23],
+      '<stem type="AsciiMath">x</stem>' => ["block", 40],
+      '<stem block="false">x</stem>' => ["type", 37],
+      '<eref bibitemid="ref"/>' => ["citeas", 40],
+    }.each do |element, (attribute, column)|
+      it "reports the missing #{attribute} on #{element} through STANDOC_7",
+         :aggregate_failures do
+        xml = valid_rng_xml.sub("x</p>", "#{element}x</p>")
+        validator = validator_class.new(xml)
+        expect { validator.schema_validate(nil, schema) }
+          .not_to output(/Syntax Valid!/).to_stderr
+        span = have_attributes(line: 6, column: column)
+        expect(validator.log.diagnostics).to match([
+          have_attributes(message_ref: "STANDOC_7",
+                          rule_id: "rng:missing-required-attr",
+                          message: /missing required attribute "#{attribute}"/,
+                          source_span: span),
+        ])
+      end
+    end
+
+    it "reports each missing attribute alongside other schema errors" do
+      xml = valid_rng_xml.sub("x</p>", "<xref/><bookmark/>x</p>")
+        .sub('id="b"', 'id="b" bogus="1"')
+      expect(validation_positions(xml))
+        .to contain_exactly([6, 27], [6, 34], [6, 45])
+    end
+
+    it "reports the required admonition type and table cell id",
+       :aggregate_failures do
+      block = '<admonition id="t"><p id="b">x</p></admonition>'
+      table = '<table id="u"><tbody><tr><td>x</td></tr></tbody></table>'
+      expect(validation_positions(valid_rng_xml.sub('<p id="b">x</p>', block)))
+        .to eq([[6, 26]])
+      expect(validation_positions(valid_rng_xml.sub('<p id="b">x</p>', table)))
+        .to eq([[6, 36]])
+    end
+
+    it "allows optional attributes from both grammars in any order" do
+      xml = valid_rng_xml.sub("x</p>", <<~XML.chomp)
+        <bookmark anchor="k" id="i" source="a"/>
+        <xref style="short" target="a" type="inline" to="b"/>
+        <link style="short" target="https://example.org">x</link>
+        <stem block="false" type="AsciiMath">x</stem></p>
+      XML
+      expect(validation_positions(xml)).to be_empty
+    end
+
+    it "reports text inside a bookmark through STANDOC_7",
+       :aggregate_failures do
+      xml = valid_rng_xml.sub("x</p>", '<bookmark id="i">text</bookmark>x</p>')
+      validator = validator_class.new(xml)
+      expect { validator.schema_validate(nil, schema) }
+        .not_to output(/Syntax Valid!/).to_stderr
+      expect(validator.log.diagnostics).to match([
+        have_attributes(message_ref: "STANDOC_7", stage: "validation",
+                        message: /text not allowed/,
+                        source_span: have_attributes(line: 6, column: 40)),
+      ])
+    end
+
+    it "locates bookmark text at the closing tag after multibyte text" do
+      xml = valid_rng_xml.sub("x</p>", "<bookmark id='i'>\n日本</bookmark></p>")
+      expect(validation_positions(xml)).to eq([[7, 5]])
+    end
+
+    it "reports an incomplete clause at its closing tag like Jing" do
+      xml = valid_rng_xml.sub('id="a"', 'id="a" type="scope"')
+        .sub(/<p .*?<\/p>/, '<title id="t">Empty</title>')
+      expect(validation_positions(xml)).to eq([[7, 14]])
+    end
+
+    it "excludes trailing whitespace from an incomplete root's location" do
+      xml = valid_rng_xml.sub(%r{<sections>.*?</sections>}m, "")
+      expect(validation_positions("#{xml}\n")).to eq([[5, 13]])
+    end
+
+    it "counts XML columns in characters after non-ASCII text" do
+      xml = valid_rng_xml.sub("x</p>", "日本語<bad/></p>")
+      expect(validation_positions(xml)).to eq([[6, 26]])
+    end
+
+    it "counts a supplementary character as two UTF-16 units" do
+      xml = valid_rng_xml.sub("x</p>", "😀<bad/></p>")
+      expect(validation_positions(xml)).to eq([[6, 25]])
     end
 
     it "emits an RNG violation as a Diagnostic with line, column and " \
@@ -280,8 +487,10 @@ RSpec.describe Metanorma::Standoc do
 
       it "falls back to the validator when neither name has a model" do
         allow(converter).to receive(:backend).and_return(:unregistered)
+        expect(model_validator.validation_flavor).to eq "generic"
+        message = a_string_including("Generic needs a misc-container")
         expect(root_warnings('<metanorma flavor="unregistered"/>'))
-          .to contain_exactly(a_string_including("Standoc needs sections"))
+          .to contain_exactly(message)
       end
     end
 
@@ -301,7 +510,8 @@ RSpec.describe Metanorma::Standoc do
       clause = doc.root.elements.first.elements.first
       clause.elements.drop(1).each do |asset|
         message = "#{asset.name.capitalize} should have title"
-        expected.add("STANDOC_48", asset, display: false, params: [message])
+        expected.add("standoc.style.#{asset.name}-title", asset,
+                     display: false, params: [message])
       end
 
       expect(compiler).not_to have_received(:parse)
@@ -309,7 +519,7 @@ RSpec.describe Metanorma::Standoc do
       expect(converter.log.diagnostics.map(&:to_json))
         .to eq(expected.diagnostics.map(&:to_json))
       expect(converter.log.diagnostics.map(&:message_ref))
-        .to eq(%w[STANDOC_48 STANDOC_48])
+        .to eq(%w[standoc.style.figure-title standoc.style.table-title])
     end
 
     it "reads the fields used by all rules for the same figure" do
@@ -357,8 +567,8 @@ RSpec.describe Metanorma::Standoc do
       findings = converter.log.diagnostics
       expect(findings.map(&:node_id)).to contain_exactly("t12", "t13", "t14")
       message = a_string_including("Table should have title")
-      warning = have_attributes(rule_id: "STANDOC_48", policy: "warning",
-                                message: message)
+      warning = have_attributes(rule_id: "standoc.style.table-title",
+                                policy: "warning", message: message)
       expect(findings).to all(warning)
     end
 
@@ -376,9 +586,15 @@ RSpec.describe Metanorma::Standoc do
       clause = doc.root.elements.first.elements.first
       clause.elements.drop(1).each do |asset|
         message = "#{asset.name.capitalize} should have title"
-        expected.add("STANDOC_48", asset, display: false, params: [message])
+        expected.add("standoc.style.#{asset.name}-title", asset,
+                     display: false, params: [message])
       end
-      expect(converter.log.diagnostics.map(&:node_id)).to eq(%w[c c c])
+      entries = converter.log.messages
+      expect(entries.map { |e| e[:id] }).to eq(%w[c c c])
+      expect(entries.map { |e| e[:context] })
+        .to eq(clause.elements.drop(1).map(&:to_xml))
+      # Namespaced diagnostics aggregate per rule and anchor (#2079).
+      expect(converter.log.diagnostics.map(&:node_id)).to eq(%w[c c])
       expect(converter.log.diagnostics.map(&:to_json))
         .to eq(expected.diagnostics.map(&:to_json))
     end
@@ -406,8 +622,9 @@ RSpec.describe Metanorma::Standoc do
 
       failures = converter.log.gate_failures
       expect(failures.map(&:node_id)).to contain_exactly("example", "ref")
-      expect(failures).to all(have_attributes(rule_id: "STANDOC_48",
-                                              policy: "error"))
+      expect(failures).to all(
+        have_attributes(rule_id: "standoc.style.figure-title", policy: "error"),
+      )
     end
 
     it "logs a flavor finding on a model without an id accessor" do
@@ -475,6 +692,51 @@ RSpec.describe Metanorma::Standoc do
 
       expect(model_validator.schematron_diagnostics(model).map(&:location))
         .to eq(["inner"])
+    end
+  end
+
+  describe "passthrough fragment validation" do
+    def valid_fragment?(xml)
+      conv = Metanorma::Standoc::Converter.new(:standoc, {})
+      conv.validate_class.new(conv).validate_document_fragment(xml).first
+    end
+
+    it "rejects text inside a bookmark but accepts text after it",
+       :aggregate_failures do
+      expect(valid_fragment?('<p><bookmark id="x">text</bookmark></p>'))
+        .to be false
+      cdata = '<p><bookmark id="x"><![CDATA[text]]></bookmark></p>'
+      expect(valid_fragment?(cdata)).to be false
+      expect(valid_fragment?('<p><bookmark id="x"/>text</p>')).to be true
+      expect(valid_fragment?('<p><bookmark id="x"> </bookmark></p>')).to be true
+    end
+
+    it "rejects what leptris does not expect", :aggregate_failures do
+      expect(valid_fragment?("<formula><fred/></formula>")).to be false
+      expect(valid_fragment?("<formulae><stem/></formulae>")).to be false
+      expect(valid_fragment?("<p><fred/></p>")).to be false
+      expect(valid_fragment?("<paragraph>x</paragraph>")).to be false
+    end
+
+    it "accepts elements defined under another name", :aggregate_failures do
+      expect(valid_fragment?("<p>text</p>")).to be true
+      expect(valid_fragment?('<link target="http://a.com">a</link>'))
+        .to be true
+      expect(valid_fragment?('<p><fn reference="1"><p>x</p></fn></p>'))
+        .to be true
+      expect(valid_fragment?("<title>x</title>")).to be true
+    end
+
+    it "rejects elements with no definition of their own",
+       :aggregate_failures do
+      expect(valid_fragment?("<year><fred/></year>")).to be false
+      expect(valid_fragment?("<mi>x</mi>")).to be false
+      expect(valid_fragment?("<math><mi>x</mi></math>")).to be false
+    end
+
+    it "accepts an expected fragment, even with a bad attribute" do
+      expect(valid_fragment?('<formula bogus="1"><stem/></formula>'))
+        .to be true
     end
   end
 end

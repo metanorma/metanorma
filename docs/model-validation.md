@@ -20,7 +20,7 @@ rules:
       - Metanorma::Document::Components::AncillaryBlocks::FigureBlock
     when_present: image
     required: name
-    code: STANDOC_48
+    code: standoc.style.figure-title
     message: Figure should have title
     severity: warning
 ```

@@ -34,6 +34,9 @@ module Metanorma
     attribute :severity, :integer
     attribute :policy, :string, values: POLICIES
     attribute :message_ref, :string
+    attribute :params, :hash
+    attribute :channel, :string
+    attribute :citation, :string
     attribute :message, :string
     attribute :remediation, :string
     attribute :context, :string
@@ -48,10 +51,17 @@ module Metanorma
       map "severity", to: :severity
       map "policy", to: :policy, render_empty: true
       map "message_ref", to: :message_ref, render_empty: true
+      map "params", to: :params
+      map "channel", to: :channel
+      map "citation", to: :citation
       map "message", to: :message, render_empty: true
       map "remediation", to: :remediation, render_empty: true
       map "context", to: :context, render_empty: true
       map "causes", to: :causes, render_empty: true
+    end
+
+    def namespace
+      rule_id.to_s.include?(".") ? rule_id.split(".").first : nil
     end
 
     # Builds a diagnostic from a Metanorma::Utils::Log entry hash
@@ -75,7 +85,7 @@ module Metanorma
           severity: severity, policy: SEVERITY_POLICY[severity],
           message_ref: entry[:message_ref] || entry[:error_id]&.to_s,
           message: entry[:error],
-          remediation: entry[:remediation], context: entry[:context])
+          **entry.slice(:channel, :citation, :params, :remediation, :context))
     end
 
     # Builds an error-policy diagnostic (severity 0, abort) from an

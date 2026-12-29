@@ -32,10 +32,11 @@ module Metanorma
         def callouts_error(elem, callouts, annotations)
           callouts.size != annotations.size or return
           if annotations.empty?
-            @log.add("STANDOC_62", elem)
+            @log.add("standoc.callouts.missing-annotations", elem)
           else
-            @log.add("STANDOC_47", elem,
-                     params: [callouts.size, annotations.size])
+            @log.add("standoc.callouts.count", elem,
+                     params: { callouts: callouts.size,
+                               annotations: annotations.size })
           end
         end
 
@@ -63,7 +64,7 @@ module Metanorma
                      "[not(@unnumbered = 'true')]" \
                      "[not(ancestor::preface or ancestor::boilerplate or " \
                      "ancestor::metanorma-extension)]").each do |node|
-            style_warning(node, "Clause should have title")
+            @log.add("standoc.style.clause-title", node)
           end
         end
 
@@ -78,7 +79,7 @@ module Metanorma
             c.elements.reject do |n|
               %w(clause title).include? n.name
             end.empty? and next
-            style_warning(c, "Hanging paragraph in clause")
+            @log.add("standoc.style.hanging-paragraph", c)
           end
         end
 
@@ -86,7 +87,7 @@ module Metanorma
           doc.xpath("//references[@normative = 'true']/bibitem").each do |b|
             docid = b.at("./docidentifier[@type = 'metanorma']") or next
             /^\[\d+\]$/.match?(docid.text) or next
-            @log.add("STANDOC_49", b)
+            @log.add("standoc.references.numeric", b)
           end
         end
       end

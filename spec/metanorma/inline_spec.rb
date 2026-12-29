@@ -62,6 +62,17 @@ RSpec.describe Metanorma::Standoc do
       )
       expect(span&.text).to eq("Changed text")
     end
+
+    it "reports authored change kinds alongside plain modified spans" do
+      semantic = modified_document(
+        "span:modified[span text] modified:deleted[deleted text]",
+      )
+      converter = IsoDoc::PresentationXMLConvert.new({})
+      xml = Nokogiri::XML(converter.convert("test", semantic, true))
+      passages = converter.modified_passages(xml)
+      expect(passages.map { |passage| passage.values_at(:kind, :text) })
+        .to eq([[nil, "span text"], ["deleted", "deleted text"]])
+    end
   end
 
   it "handles spacing around markup" do

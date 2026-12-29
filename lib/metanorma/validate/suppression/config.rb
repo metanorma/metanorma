@@ -56,6 +56,10 @@ module Metanorma
           # Otherwise the configured severity action applies, or nil
           # when the rule carries no severity.
           def action(message: nil)
+            content_action(message) || severity_action
+          end
+
+          def content_action(message)
             if (pattern = matching_pattern(compiled_allow, message))
               return { action: :allow,
                        reason: "allowed by config: #{pattern}" }
@@ -65,7 +69,7 @@ module Metanorma
                        reason: "excluded by config: #{pattern}" }
             end
 
-            severity_action
+            nil
           end
 
           def severity_action
@@ -209,18 +213,48 @@ module Metanorma
           # exclude patterns) alone.
           def action_for(id:, message: nil, category: nil, severity: nil,
                          location: nil)
-            rule = code_rule(id)
-            return rule.action(message: message) if rule
+            action_for_ids([id], message: message, category: category)
+          end
 
-            family_action(id, category)
+          # Content filters accumulate across layers and aliases. A miss
+          # leaves the decision to the highest applicable policy layer.
+          def action_for_ids(ids, message:, category:)
+            ids.each do |id|
+              action = code_rule(id)&.content_action(message)
+              return action if action
+            end
+            policy_for_ids(ids, category)
+          end
+
+          # Within a layer, the canonical code wins over aliases, then
+          # the family. Across layers the more specific layer wins even
+          # when it spells the rule differently.
+          def policy_for_ids(ids, category)
+            policy_layers.each do |layer|
+              rules = ids.lazy.filter_map { |id| layer.code_rule(id) }
+              action = rules.filter_map(&:severity_action).first
+              return action if action
+
+              ids.each do |id|
+                action = family_action(id, category, layer.category_rules)
+                return action if action
+              end
+            end
+            nil
+          end
+
+          attr_writer :policy_layers
+
+          def policy_layers
+            @policy_layers || [self]
           end
 
           def code_rule(id)
             (rules || []).find { |r| r.code.to_s.casecmp(id.to_s).zero? }
           end
 
-          def family_action(id, category)
-            (category_rules || {}).each do |family, names|
+          def family_action(id, category, families = category_rules)
+            (families || {}).each do |family, names|
               family_names(family.to_s, id, category).each do |name|
                 entry = names[name] or next
                 return family_result(family.to_s, name, entry)
@@ -278,12 +312,26 @@ module Metanorma
             @category_rules = normalized
           end
 
+          # Catalog policy replaces lower severity and family actions.
+          # Content filters still accumulate across all layers.
+          def content_filters
+            filters = Config.new
+            filters.rules = (rules || []).filter_map do |rule|
+              next unless rule.content_rule?
+
+              RuleEntry.new(code: rule.code, allow: rule.allow,
+                            exclude: rule.exclude)
+            end
+            filters
+          end
+
           # Layered resolution: +higher+ (document over taste over flavor)
           # wins the severity action per code and per family name; the
           # content-matching lists (allow, exclude) concatenate across
           # layers.
           def merge(higher)
             cfg = Config.new
+            cfg.policy_layers = higher.policy_layers + policy_layers
             cfg.schema_version = SCHEMA_VERSION
             cfg.rules = merged_rules(higher)
             cfg.category_rules = merged_category_rules(higher)

@@ -97,6 +97,28 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
         expect(log.gate_failures).to be_empty
       end
 
+      def restatement_config
+        Metanorma::Standoc::Validate::Suppression::Config
+          .from_yaml_string(<<~YAML)
+            rules:
+              RESTATED:
+                allow: ['other']
+              WARN:
+                severity: escalate
+            category_rules:
+              category:
+                A: off
+          YAML
+      end
+
+      it "checks the original rule before category fallback on a filter miss" do
+        log.add_msg(RESTATED: { category: "A", error: "restated",
+                                severity: 2, answers_to: %w(WARN) })
+        log.suppression = restatement_config
+        log.add("RESTATED", nil, stage: :presentation)
+        expect(log.gate_failures.map(&:rule_id)).to eq %w(RESTATED)
+      end
+
       it "includes an emitted diagnostic with error policy" do
         log.emit(Metanorma::Diagnostic.new(rule_id: "rng:x", severity: 1,
                                            policy: "error", message: "bad",

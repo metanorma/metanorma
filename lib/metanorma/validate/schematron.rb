@@ -214,8 +214,16 @@ module Metanorma
             return unless type
 
             mapping = @mappings[type] ||= child_attributes(type)
-            child = mapping[name]&.type
-            child if child && child <= Lutaml::Model::Serializable
+            child = attribute_type(type, mapping[name])
+            child if child.is_a?(Class) && child <= Lutaml::Model::Serializable
+          end
+
+          # Embedded vocabularies (MathML in stem) declare their child
+          # types in their own register, not in the default context.
+          def attribute_type(type, attribute)
+            attribute&.type
+          rescue Lutaml::Model::UnknownTypeError
+            attribute.type(type.lutaml_default_register)
           end
 
           def child_attributes(type)
