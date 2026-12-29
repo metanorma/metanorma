@@ -1374,19 +1374,28 @@ level = 1)
       end
 
       def collect_index_term(element)
-        primary = safe_attr(element, :primary)
-        return unless primary && !primary.to_s.strip.empty?
+        primary = index_term_plain_text(safe_attr(element, :primary))
+        return unless primary
 
         @index_term_collector.add(
-          primary: primary.to_s.strip,
-          secondary: safe_attr(element, :secondary)&.to_s&.strip,
-          tertiary: safe_attr(element, :tertiary)&.to_s&.strip,
+          primary: primary,
+          secondary: index_term_plain_text(safe_attr(element, :secondary)),
+          tertiary: index_term_plain_text(safe_attr(element, :tertiary)),
           target_id: @current_section_id,
           target_text: @current_section_number,
         )
       rescue StandardError => e
         record_render_warning("index term dropped: #{e.class}: #{e.message}")
         nil
+      end
+
+      # An index term part's plain text: a String as written, or the
+      # inline content of the term model (text and formatting/stem).
+      def index_term_plain_text(value)
+        return if value.nil?
+
+        text = extract_plain_text(value)
+        text.nil? || text.strip.empty? ? nil : text
       end
 
       def extract_block_label(block, default)

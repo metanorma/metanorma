@@ -121,6 +121,9 @@ module Metanorma
               base.attribute :index,
                              Metanorma::Document::Components::EmptyElements::IndexElement,
                              collection: true
+              base.attribute :index_xref,
+                             "Metanorma::Document::Components::ReferenceElements::IndexXrefElement",
+                             collection: true
               base.attribute :add, "Metanorma::Document::Elements::Add",
                              collection: true
               base.attribute :del, "Metanorma::Document::Elements::Del",
@@ -219,6 +222,7 @@ module Metanorma
               "bookmark" => :bookmark,
               "image" => :image,
               "index" => :index,
+              "index-xref" => :index_xref,
               "add" => :add,
               "del" => :del,
               "input" => :input,

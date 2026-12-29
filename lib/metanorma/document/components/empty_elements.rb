@@ -8,6 +8,7 @@ module Metanorma
         autoload :HorizontalRuleElement,
                  "#{__dir__}/empty_elements/horizontal_rule_element"
         autoload :IndexElement, "#{__dir__}/empty_elements/index_element"
+        autoload :IndexTermText, "#{__dir__}/empty_elements/index_term_text"
         autoload :LineBreakElement,
                  "#{__dir__}/empty_elements/line_break_element"
         autoload :PageBreakElement,

@@ -92,6 +92,9 @@ module Metanorma
                     collection: true
           attribute :index, Metanorma::Document::Components::EmptyElements::IndexElement,
                     collection: true
+          attribute :index_xref,
+                    "Metanorma::Document::Components::ReferenceElements::IndexXrefElement",
+                    collection: true
           attribute :image, Metanorma::Document::Components::IdElements::Image,
                     collection: true
           attribute :add, "Metanorma::Document::Elements::Add",
@@ -180,6 +183,7 @@ module Metanorma
             map_element "bookmark", to: :bookmark
             map_element "bcp14", to: :bcp14
             map_element "index", to: :index
+            map_element "index-xref", to: :index_xref
             map_element "image", to: :image
             map_element "add", to: :add
             map_element "del", to: :del
