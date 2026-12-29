@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "htmlentities"
+require "relaton/db/registry"
 
 module Metanorma
   module Document
@@ -146,10 +147,20 @@ module Metanorma
           elsif /\A\d+\z/.match?(code.strip)
             docidentifier(code, nil)
           else
-            registry = ::Relaton::Registry.instance
-            flavor, pubid = registry.route(code)
-            docidentifier(pubid || code, flavor && registry[flavor]&.idtype)
+            idtype, pubid = route_identifier(code)
+            docidentifier(pubid || code, idtype)
           end
+        end
+
+        # A standard code routed to its Relaton flavor through the registry:
+        # the flavor's docidentifier type and its parsed Pubid identifier
+        # when the flavor's own parse matched.
+        def route_identifier(code)
+          registry = ::Relaton::Db::Registry.instance
+          stdclass, pubid = registry.route(code)
+          [registry[stdclass]&.idtype, pubid]
+        rescue ::Relaton::UnknownReferenceError
+          [nil, nil]
         end
 
         def docidentifier(content, type)
