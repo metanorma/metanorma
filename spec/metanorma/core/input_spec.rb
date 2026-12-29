@@ -522,6 +522,12 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(rest).to start_with("== Scope")
     end
 
+    it "reads attributes after successive backslash continuations" do
+      input = "= T\n\n:description: foo \\\nbar \\\nbaz\n:novalid:\n\n== Scope"
+      expect(described_class.new.extract_metanorma_options(input))
+        .to eq(novalid: true)
+    end
+
     it "handles an attribute entry ending the file without a newline" do
       input = "= Document title\n:mn-a: 1\n\n:mn-b: 2"
       hdr, rest = Metanorma::Input::Asciidoc.new.header(input)

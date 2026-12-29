@@ -115,17 +115,27 @@ module Metanorma
 
       def next_header_line(lines, idx)
         line = lines[idx].rstrip
+        return next_attribute_line(lines, idx) if line.start_with?(":")
+
         idx += 1
-        if line.start_with?(":")
-          # A standalone + continues the attribute onto the following line.
-          idx += 2 while lines[idx].to_s.match?(/\A\+\s*\z/)
-        elsif line.match?(%r{\A/{4,}\z})
-          idx += 1 while idx < lines.length && lines[idx].rstrip != line
-          idx += 1
-        end
-        idx
+        return idx unless line.match?(%r{\A/{4,}\z})
+
+        idx += 1 while idx < lines.length && lines[idx].rstrip != line
+        idx + 1
       end
       private :next_header_line
+
+      def next_attribute_line(lines, idx)
+        while lines[idx].rstrip.end_with?(" \\") &&
+            !lines[idx + 1].to_s.strip.empty?
+          idx += 1
+        end
+        idx += 1
+        # A standalone + continues the attribute onto the following line.
+        idx += 2 while lines[idx].to_s.match?(/\A\+\s*\z/)
+        idx
+      end
+      private :next_attribute_line
 
       # Read metanorma-specific attributes from an Asciidoc header.
       # Supports both bare (e.g. +:document-class:+) and +mn-+ prefixed

@@ -120,6 +120,36 @@ RSpec.describe Metanorma::Compile do
       expect(compile_outputs(input)).to all(include("Body one."))
     end
 
+    context "with a backslash-continued description" do
+      let(:description) do
+        <<~'ADOC'
+          :description: foo \
+          barcont
+        ADOC
+      end
+      let(:before_title) do
+        "// c\n#{description}" + adoc.sub(":novalid:\n", "")
+      end
+
+      { inferred: {}, explicit: { type: "standoc" } }.each do |source, options|
+        it "keeps the header out of the body with an #{source} type",
+           :aggregate_failures do
+          outputs = compile_outputs(before_title, docx: true, **options)
+          expect(outputs).to all(include("Body one."))
+          expect(outputs.join).not_to match(/barcont\s+= T|:docnumber:/)
+        end
+      end
+
+      it "keeps novalid after a separated description out of the body",
+         :aggregate_failures do
+        input = adoc.sub(":mn-document-class: standoc\n", "")
+          .sub(":docidentifier:") { "\n#{description}:docidentifier:" }
+        outputs = compile_outputs(input, type: "standoc", docx: true)
+        expect(outputs).to all(include("Body two."))
+        expect(outputs.join).not_to match(/:docidentifier:|:novalid:/)
+      end
+    end
+
     { header: {}, option: { novalid: true } }.each do |source, options|
       it "keeps novalid out of the body when set by the #{source}",
          :aggregate_failures do
