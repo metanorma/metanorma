@@ -1,0 +1,26 @@
+= Multi-dimensional measuring instruments
+:docidentifier: OIML R 129-4
+:docnumber: 129
+:partnumber: 4
+:edition: 2020
+:revdate: 2020-01-01
+:copyright-year: 2020
+:language: en
+:title-main-en: Multi-dimensional measuring instruments
+:title-part-en: Type evaluation report format
+:title-main-fr: Instruments de mesure multidimensionnels
+:title-part-fr: Format du rapport d'évaluation de type
+:doctype: international-recommendation
+:docstage: 60
+:docsubstage: 60
+:technical-committee-number: 7
+:technical-committee: Dimensional measuring instruments
+:toclevels-pdf: 2
+:mn-document-class: standoc
+:mn-output-extensions: xml,html,pdf,rxl
+:imagesdir: images
+:local-cache-only:
+
+== Introduction
+
+This "Type evaluation report format", the subject of OIML R 129-4, aims at presenting, in a standardised format, the results of the evaluation to which a type of a multi-dimensional measuring instrument shall be submitted with a view to its approval.

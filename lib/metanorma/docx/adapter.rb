@@ -142,19 +142,29 @@ module Metanorma
                       source_dir: source_dir(xml_input))
       end
 
+      # Keep one builder and one set of bookmark and relationship IDs for
+      # the package. Each inline document has its own cover, ToC and body.
+      # Attachment containers have no metanorma root.
+      def convert_collection(path, output_path)
+        collection = Moxml.parse(File.read(path, encoding: "UTF-8"))
+        members = collection.xpath("/*/*[local-name()='doc-container']/" \
+                                   "*[local-name()='metanorma']")
+        doc = start_document(source_dir(path))
+        members.each_with_index do |member, index|
+          append_member(doc, member, last: index == members.size - 1)
+        end
+        set_collection_title(doc, collection)
+        save_document(doc.model, output_path)
+      end
+
       # Convert an already-parsed model to DOCX. The cover is read from
       # +xml+, the XML the model was parsed from, which keeps the bibdata
       # elements the model does not map; +toc_levels+ is the depth of the
       # table of contents; +source_dir+ is the folder of the XML file.
       def convert_model(model, output_path, xml: nil, toc_levels: nil,
                         source_dir: nil)
-        doc = create_document
-        reset_state(doc)
-        @context.base_dir = @base_dir || source_dir
-        @toc_builder.levels = toc_levels if toc_levels
-        @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
-        @page.read(@cover_xml)
-        visit_root(model, doc)
+        doc = start_document(source_dir)
+        render_model(doc, model, xml: xml, toc_levels: toc_levels, last: true)
         CoreProperties.new(model).apply(doc.model)
         save_document(doc.model, output_path)
       end
@@ -173,6 +183,35 @@ module Metanorma
       end
 
       private
+
+      def start_document(directory)
+        doc = create_document
+        reset_state(doc)
+        @context.base_dir = @base_dir || directory
+        doc
+      end
+
+      def set_collection_title(doc, collection)
+        title = collection.at_xpath("/*/*[local-name()='bibdata']/" \
+                                    "*[local-name()='title']")&.text
+        doc.model.core_properties.title = title if title
+      end
+
+      def append_member(doc, member, last:)
+        preparer = XmlPreparer.new
+        xml = preparer.prepare(member.to_xml)
+        @inline_renderer.footnote_cache.clear
+        render_model(doc, parse_xml(xml),
+                     xml: xml, toc_levels: preparer.toc_levels, last: last)
+      end
+
+      def render_model(doc, model, xml:, toc_levels:, last:)
+        @toc_builder.levels = toc_levels || TocBuilder::DEFAULT_LEVELS
+        @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
+        @page.read(@cover_xml)
+        visit_root(model, doc)
+        @page.finish(doc, last: last)
+      end
 
       # The folder of +xml_input+ when it is a file path, not XML.
       def source_dir(xml_input)
@@ -296,7 +335,6 @@ module Metanorma
         render_toc(model, doc)
         visit_body(model, doc)
         render_back_matter(model, doc)
-        @page.finish(doc)
       end
 
       # Preface, sections, annexes and bibliography, in that order.

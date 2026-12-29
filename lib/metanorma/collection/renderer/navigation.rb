@@ -130,7 +130,7 @@ module Metanorma
             u.remove
           end
         end
-        HtmlTree.serialize(root)
+        HtmlTree.serialize(ret)
       end
 
       # object to construct navigation out of in Liquid
@@ -158,7 +158,7 @@ module Metanorma
         document = HtmlTree.document
         ul = HtmlTree.append_element(document, "ul")
         files.each { |f| docrefs(f, ul) { |li| nested_docrefs(f, li) } }
-        HtmlTree.serialize(document.root).tr("\n", " ")
+        HtmlTree.serialize(document).tr("\n", " ")
       end
 
       def liquid_docrefs(mnfs)

@@ -15,7 +15,7 @@ require_relative "../change_set"
 module Metanorma
   class Collection
     class Renderer
-      FORMATS = %i[html xml doc pdf pdf-portfolio].freeze
+      FORMATS = %i[html xml doc docx pdf pdf-portfolio].freeze
 
       # Worker count for the member render pool (metanorma#705).
       DEFAULT_MEMBER_POOL_SIZE = 4
@@ -55,7 +55,7 @@ module Metanorma
       # @param folder [String] input folder
       # @param options [Hash]
       # @option options [String] :coverpage cover page HTML (Liquid template)
-      # @option options [Array<Symbol>] :format list of formats (xml,html,doc,pdf)
+      # @option options [Array<Symbol>] :format requested output formats
       # @option options [String] :output_folder output directory
       #
       # We presuppose that the bibdata of the document is equivalent to that of
@@ -265,7 +265,7 @@ module Metanorma
       end
 
       def concatenate_presentation?(options)
-        !(options[:format] & %i(pdf doc)).empty? ||
+        options[:format].intersect?(%i(pdf doc docx)) ||
           (@directives.detect { |d| d.key == "bilingual" } &&
           options[:format].include?(:html))
       end
@@ -298,18 +298,15 @@ module Metanorma
           pdfconv(pdf_portfolio_mn2pdf_options)
             .convert(pres, nil, nil,
                      File.join(@outdir, "collection.portfolio.pdf"))
-        options[:format].include?(:doc) and warn_no_collection_word
+        options[:format].intersect?(%i(doc docx)) and concatenate_word(pres)
         bilingual_output(options, pres)
       end
 
-      NO_COLLECTION_WORD =
-        "[metanorma] Warning: no combined Word document is written for a " \
-        "collection; each document has its own DOCX.".freeze
-
-      # The combined Word document was built by the old HTML Word pipeline.
-      # Warn, and go on with the other outputs.
-      def warn_no_collection_word
-        ::Metanorma::Util.log(NO_COLLECTION_WORD, :warning)
+      def concatenate_word(pres)
+        require_relative "../../docx"
+        Metanorma::Docx::Adapter.new.convert_collection(
+          pres, File.join(@outdir, "collection.docx")
+        )
       end
 
       def concatenate_outputs_prep(_options)
