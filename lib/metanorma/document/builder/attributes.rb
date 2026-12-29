@@ -50,7 +50,6 @@ module Metanorma
       def initialize(attributes, context = {})
         @attributes = attributes.to_h { |key, value| [key.to_s, value.to_s] }
         @attributes["doctype"] ||= "article"
-        @attributes["imagesdir"] ||= "images"
         @log = context[:log]
       end
 
