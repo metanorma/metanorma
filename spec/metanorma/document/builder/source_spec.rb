@@ -5,12 +5,12 @@ require_relative "../../../spec_helper"
 RSpec.describe Metanorma::Document::Builder::Source do
   let(:core) { Ceradoc::CoreModel }
 
-  def stem_blocks(document)
-    blocks = []
+  def nodes_of(document, klass)
+    nodes = []
     walk = lambda do |node|
       case node
       when Array then node.each { |child| walk.call(child) }
-      when core::StemBlock then blocks << node
+      when klass then nodes << node
       else
         if node.is_a?(Lutaml::Model::Serializable)
           node.class.attributes.each_key do |name|
@@ -21,7 +21,11 @@ RSpec.describe Metanorma::Document::Builder::Source do
       end
     end
     walk.call(Array(document.children))
-    blocks
+    nodes
+  end
+
+  def stem_blocks(document)
+    nodes_of(document, core::StemBlock)
   end
 
   describe "format adapters" do
@@ -62,6 +66,38 @@ RSpec.describe Metanorma::Document::Builder::Source do
       blocks = stem_blocks(described_class.parse(source, format: :asciidoc))
 
       expect(blocks.map(&:language)).to eq(["latex"])
+    end
+
+    it "restores a stem pass block's notation and unnumbered option" do
+      source = "= Example\n\n== Clause\n\n[stem%unnumbered]\n++++\nx^2\n++++\n"
+      document = described_class.parse(source, format: :asciidoc)
+      block = nodes_of(document, core::PassBlock).first
+
+      expect(block.attr("stem")).to eq("asciimath")
+      expect(block.attr("unnumbered")).to eq("true")
+    end
+
+    it "restores a pass block's format attribute" do
+      source = "= Example\n\n[format=\"rfc,html\"]\n++++\n<b>x</b>\n++++\n"
+      document = described_class.parse(source, format: :asciidoc)
+      block = nodes_of(document, core::PassBlock).first
+
+      expect(block.attr("format")).to eq("rfc,html")
+    end
+
+    it "expands span:role[text] macros into spans carrying the role class" do
+      source = <<~ADOC
+        = Example
+
+        A span:requirement[shall] B span:note.display[note with https://example.org/ link] C.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      spans = nodes_of(document, core::SpanElement)
+
+      expect(spans.map { |span| span.attr("class") })
+        .to eq(%w[requirement note.display])
+      expect(spans.first.children.map(&:text)).to eq(["shall"])
+      expect(spans.last.children[1]).to be_a(core::LinkElement)
     end
   end
 

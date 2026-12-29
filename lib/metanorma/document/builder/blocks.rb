@@ -31,7 +31,7 @@ module Metanorma
           when CORE::LiteralBlock
             literal_block(parent, node, path)
           when CORE::PassBlock
-            passthrough_block(parent, node, path)
+            pass_block(parent, node, path)
           when CORE::OpenBlock
             # An open block without a rendering role is transparent: its
             # blocks stand in its place.
@@ -56,16 +56,41 @@ module Metanorma
 
         def formula_block(parent, node, path)
           stem = stem_element(node, "true", path)
-          append(parent, "formula",
-                 C::AncillaryBlocks::FormulaBlock.new(id: id(node, path), stem: stem))
+          formula = C::AncillaryBlocks::FormulaBlock.new(
+            id: id(node, path), stem: stem,
+          )
+          formula.unnumbered = true if node.attr("unnumbered").to_s == "true"
+          append(parent, "formula", formula)
+        end
+
+        # A `++++` pass block: a stem-styled pass block (`[stem]`,
+        # `[stem%unnumbered]`) is a formula block in the notation the
+        # source adapter restored as the block's `stem` attribute; any
+        # other pass block is a passthrough in its `format` (metanorma
+        # when untagged).
+        def pass_block(parent, node, path)
+          style = node.attr("stem").to_s
+          return passthrough_block(parent, node, path) if style.empty?
+
+          notation = %w[latex latexmath].include?(style) ? "latex" : "asciimath"
+          stem_block = CORE::StemBlock.new(language: notation,
+                                           content: node.content.to_s)
+          formula = C::AncillaryBlocks::FormulaBlock.new(
+            id: id(node, path), stem: stem_element(stem_block, "true", path),
+          )
+          formula.unnumbered = true if node.attr("unnumbered").to_s == "true"
+          append(parent, "formula", formula)
         end
 
         # A `++++` passthrough block: the raw block content kept as a
-        # passthrough in the legacy default (metanorma) format.
+        # passthrough, in the format the source adapter restored from the
+        # block attribute list (metanorma when untagged).
         def passthrough_block(parent, node, path)
+          formats = node.attr("format").to_s
+          formats = "metanorma" if formats.empty?
           append(parent, "passthrough",
                  C::Blocks::Passthrough.new(
-                   formats: "metanorma",
+                   formats: formats,
                    content: node.content.to_s,
                  ))
         end

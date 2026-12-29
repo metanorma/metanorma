@@ -17,6 +17,8 @@ module Metanorma
 
           # The typographic substitutions AsciiDoc applies to text runs.
           autoload :Replacements, "#{__dir__}/ascii_doc/replacements"
+          # The Metanorma `span:role[text]` inline macro expansion.
+          autoload :Spans, "#{__dir__}/ascii_doc/spans"
 
           class << self
             def parse(source, format: nil, base_dir: nil,
@@ -41,6 +43,7 @@ module Metanorma
               reviewer_annotations(parsed, core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
+              Spans.apply(core)
               bare_link_labels(core)
               typography(core)
             end
@@ -112,29 +115,81 @@ module Metanorma
             def stem_notation(parsed, core)
               default = NOTATIONS.fetch(document_attribute(core, "stem"),
                                         "asciimath")
-              stem_block_notation(parsed, core, default)
+              pass_blocks(parsed, core, default)
               collect_nodes(core,
                             ::Ceradoc::CoreModel::StemElement).each do |node|
                 node.stem_type = default if node.stem_type.to_s == "stem"
               end
             end
 
-            def stem_block_notation(parsed, core, default)
-              styles = stem_block_styles(parsed)
-              blocks = collect_nodes(core, ::Ceradoc::CoreModel::StemBlock)
-              return if styles.size != blocks.size
+            # The AsciiDoc `++++` pass blocks: the parse model keeps every
+            # one as a Block::Pass carrying the block attribute list, while
+            # the CoreModel reads the plain stem styles as a StemBlock, the
+            # `%`-option stem style (`[stem%unnumbered]`) and the tagged
+            # pass blocks (`[format=html]`) as a PassBlock, dropping the
+            # style, options and named attributes. Pair the two sequences
+            # and restore: a stem-styled PassBlock records its notation in
+            # the `stem` element attribute, a stem StemBlock its language,
+            # and both carry the block options (`unnumbered`) and named
+            # attributes (`format`, `number-format`) the builder reads.
+            def pass_blocks(parsed, core, default)
+              originals = collect_nodes(
+                parsed, ::Ceradoc::AsciiDoc::Model::Block::Pass,
+              )
+              converted = collect_nodes(
+                core,
+                [::Ceradoc::CoreModel::PassBlock,
+                 ::Ceradoc::CoreModel::StemBlock,],
+              )
+              return if originals.size != converted.size
 
-              styles.zip(blocks).each do |style, block|
-                block.language = style == "stem" ? default : NOTATIONS.fetch(style)
+              originals.zip(converted).each do |original, node|
+                restore_pass_attributes(original, node, default)
               end
             end
 
-            def stem_block_styles(parsed)
-              Array(parsed.sections).filter_map do |block|
-                next unless block.is_a?(::Ceradoc::AsciiDoc::Model::Block::Pass)
+            def restore_pass_attributes(original, node, default)
+              attrs = original.attributes
+              token = Array(attrs&.positional).first&.value.to_s
+              style, *options = token.split("%")
+              style = nil if style.to_s.empty?
 
-                style = Array(block.attributes&.positional).first&.value
-                style if STEM_STYLES.include?(style)
+              if STEM_STYLES.include?(style)
+                restore_stem_style(node, style, default)
+              elsif node.is_a?(::Ceradoc::CoreModel::StemBlock)
+                return
+              end
+
+              options.each do |option|
+                next if option.to_s.empty?
+
+                node.set_attr(option.to_s, "true")
+              end
+              Array(attrs&.named).each do |attr|
+                node.set_attr(attr.name.to_s,
+                              Array(attr.value)
+                                .map { |value| unquote_attribute(value) }
+                                .join(","))
+              end
+            end
+
+            # An attribute list value written in quotes (`format="rfc,html"`)
+            # carries the quotes in the parse model; the quoted value is the
+            # text inside them.
+            def unquote_attribute(value)
+              text = value.to_s
+              return text[1...-1] if text.length >= 2 &&
+                text.start_with?('"') && text.end_with?('"')
+
+              text
+            end
+
+            def restore_stem_style(node, style, default)
+              notation = style == "stem" ? default : NOTATIONS.fetch(style)
+              if node.is_a?(::Ceradoc::CoreModel::StemBlock)
+                node.language = notation
+              else
+                node.set_attr("stem", notation)
               end
             end
 
@@ -210,12 +265,13 @@ module Metanorma
               end
               return [] unless node.is_a?(Lutaml::Model::Serializable)
 
-              out = node.is_a?(klass) ? [node] : []
+              klasses = klass.is_a?(Array) ? klass : [klass]
+              out = klasses.any? { |k| node.is_a?(k) } ? [node] : []
               node.class.attributes.each_key do |name|
                 value = node.public_send(name)
                 next unless value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
 
-                out.concat(collect_nodes(value, klass, seen))
+                out.concat(collect_nodes(value, klasses, seen))
               end
               out
             end

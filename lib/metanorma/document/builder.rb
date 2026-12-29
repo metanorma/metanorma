@@ -216,6 +216,8 @@ module Metanorma
 
         unless Array(node.element_attributes).empty? ||
             node.is_a?(CORE::SpanElement) ||
+            node.is_a?(CORE::PassBlock) ||
+            node.is_a?(CORE::StemBlock) ||
             node.is_a?(CORE::ReviewerBlock)
           unsupported(node, path,
                       "element attributes")
@@ -625,8 +627,16 @@ module Metanorma
       # the roles that name an element to that element (strike,
       # underline, smallcap, keyword), a css role to a styled span and a
       # custom-charset role to the span's character set; any other role
-      # leaves the text alone.
+      # leaves the text alone. A span the source adapter built from the
+      # `span:role[text]` macro carries the role as its class `element`
+      # attribute and becomes a span with that class.
       def span_element(parent, node, path)
+        if (class_attr = span_class(node))
+          element = C::Inline::SpanElement.new(class_attr: class_attr)
+          inline_content(element, node, path)
+          return append(parent, "span", element)
+        end
+
         role = span_role(node)
         if (mapping = SPAN_ROLES[role])
           tag, klass = mapping
@@ -644,6 +654,17 @@ module Metanorma
         else
           inline_content(parent, node, path)
         end
+      end
+
+      # The class of a `span:role[text]` macro span, carried as a `class`
+      # element attribute by the source adapter; nil for a role-quoted
+      # span (which carries a positional attrlist).
+      def span_class(node)
+        attr = Array(node.element_attributes).find do |item|
+          item.name.to_s == "class"
+        end
+        value = attr&.value.to_s
+        value unless value.empty?
       end
 
       # The role of a role-quoted span as the Asciidoctor shorthand
