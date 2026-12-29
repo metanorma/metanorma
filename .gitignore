@@ -50,3 +50,5 @@ Gemfile.lock
 /spec/examples/*.log.txt
 /spec/isodoc/assets/iso.doc
 /spec/relatondb/
+
+/rspec-shard-*.json
