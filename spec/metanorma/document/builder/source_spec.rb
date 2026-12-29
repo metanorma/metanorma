@@ -99,6 +99,14 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(spans.first.children.map(&:text)).to eq(["shall"])
       expect(spans.last.children[1]).to be_a(core::LinkElement)
     end
+
+    it "restores a block role on an example block" do
+      source = "= Example\n\n[.svgmap]\n====\nimage::x.svg[]\n====\n"
+      document = described_class.parse(source, format: :asciidoc)
+      block = nodes_of(document, core::ExampleBlock).first
+
+      expect(block.attr("role")).to eq("svgmap")
+    end
   end
 
   describe "Markdown" do

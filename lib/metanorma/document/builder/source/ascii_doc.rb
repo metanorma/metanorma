@@ -41,11 +41,47 @@ module Metanorma
             def normalize(parsed, core)
               stem_notation(parsed, core)
               reviewer_annotations(parsed, core)
+              block_roles(parsed, core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
               Spans.apply(core)
               bare_link_labels(core)
               typography(core)
+            end
+
+            # A block role (`[.svgmap]` on an example block, ...): the
+            # AsciiDoc parse model keeps the block attribute list, the
+            # CoreModel drops the role of an example block; restore it as
+            # the block's `role` element attribute.
+            def block_roles(parsed, core)
+              originals = collect_nodes(
+                parsed, ::Ceradoc::AsciiDoc::Model::Block::Example,
+              )
+              converted = collect_nodes(core,
+                                        ::Ceradoc::CoreModel::ExampleBlock)
+              return if originals.size != converted.size
+
+              originals.zip(converted).each do |original, node|
+                role = attribute_role(original.attributes)
+                node.set_attr("role", role) if role
+              end
+            end
+
+            # The role list of a block attribute list: the `.role`/`#id.role`
+            # positional shorthand and a `role=` named attribute.
+            def attribute_role(attrs)
+              roles = []
+              token = Array(attrs&.positional).first&.value.to_s.strip
+              if token.start_with?(".", "#")
+                before, _, after = token.partition("#")
+                roles << (after.empty? ? before.tr(".", " ") : after.partition(".").last.tr(".", " ")).strip
+              end
+              named = Array(attrs&.named).find { |attr| attr.name.to_s == "role" }
+              Array(named&.value).each do |value|
+                roles << unquote_attribute(value)
+              end
+              roles = roles.join(" ").split(/\s+/).reject(&:empty?)
+              roles.join(" ") unless roles.empty?
             end
 
             # A reviewer annotation's block attribute list (reviewer, date,
