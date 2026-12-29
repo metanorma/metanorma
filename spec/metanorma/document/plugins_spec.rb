@@ -32,7 +32,7 @@ RSpec.describe Metanorma::Document::Plugins do
       .to raise_error(ArgumentError, %r{Document component at document/})
   end
 
-  context "with AsciiDoc style shorthand" do
+  context "with AsciiDoc block attributes" do
     let(:resolved) { [] }
 
     before do
@@ -42,8 +42,8 @@ RSpec.describe Metanorma::Document::Plugins do
       end
     end
 
-    def parse_header(header)
-      doc = "= T\n\n== S\n\n[#{header}]\n----\nH2O\n----\n"
+    def parse_header(header, after: "")
+      doc = "= T\n\n== S\n\n[#{header}]\n----\nH2O\n----\n#{after}"
       root = Ceradoc::Metanorma::Builder.parse(doc, plugins: plugins)
       root.sections.clause.first
     end
@@ -52,6 +52,14 @@ RSpec.describe Metanorma::Document::Plugins do
       clause = parse_header("chem#w1")
       expect([resolved.map(&:id), Array(clause.formulas).map(&:id)])
         .to eq([["w1"], ["w1"]])
+    end
+
+    it "keeps the named ID on the source, formula and cross-reference" do
+      clause = parse_header("chem,id=w9", after: "\nSee <<w9>>.\n")
+      xml = Nokogiri::XML(clause.to_xml).remove_namespaces!
+      expect([resolved.map(&:id), xml.xpath("//formula/@id").map(&:value),
+              xml.xpath("//xref/@target").map(&:value)])
+        .to eq([["w9"], ["w9"], ["w9"]])
     end
 
     it "passes the shorthand option to the registered style" do

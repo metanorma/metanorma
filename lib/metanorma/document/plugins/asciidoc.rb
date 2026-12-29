@@ -51,10 +51,15 @@ module Metanorma
           return unless plugins.registered_style?(style)
 
           node.set_metadata("style", style)
+          preserve_named_attributes(node, attrs)
+          modifiers.each { |modifier| apply_modifier(node, modifier) }
+        end
+
+        def preserve_named_attributes(node, attrs)
           attrs.named.each do |attr|
             node.set_attr(attr.name, attribute_value(attr.value.first))
           end
-          modifiers.each { |modifier| apply_modifier(node, modifier) }
+          node.id ||= node.attr("id")
         end
 
         def block_style(attrs)
