@@ -92,8 +92,12 @@ module Metanorma
         end
 
         # The item from the parsed citation, for a citation the database has
-        # no record for.
+        # no record for: a non-ISO citation is the legacy reference renderer's
+        # formatted reference record, an ISO citation the reconstructed
+        # standard record.
         def from_citation(ref)
+          return unfetched_citation(ref) if ref[:process].to_i.zero?
+
           match = ref[:match]
           ::Relaton::Bib::ItemData.new(
             type: "standard",
@@ -104,6 +108,105 @@ module Metanorma
             language: Array(@converter.lang),
             script: Array(@converter.script),
           )
+        end
+
+        # The legacy reference renderer's record for a citation the database
+        # has no record for: the formatted reference text, the citation's
+        # identifiers and document number, the document's language and script.
+        def unfetched_citation(ref)
+          match = ref[:match]
+          code = ref[:analyse_code] || {}
+          year = unfetched_year(code[:id])
+          item = ::Relaton::Bib::ItemData.new(
+            formattedref: ::Metanorma::Document::FormattedReference.new(
+              format: "application/x-isodoc+xml",
+              content: formattedref_text(match_field(match, :text)),
+            ),
+            docidentifier: unfetched_identifiers(match, code),
+            docnumber: unfetched_docnumber(code),
+            date: [citation_date("published", year)].compact,
+            language: Array(@converter.lang),
+            script: Array(@converter.script),
+          )
+          item.schema_version = nil
+          item
+        end
+
+        def formattedref_text(text)
+          HTMLEntities.new.decode(text.to_s.gsub("&amp;amp;", "&amp;"))
+        end
+
+        def unfetched_identifiers(match, code)
+          values = [match_field(match, :usrlbl), code[:usrlabel]]
+          if (id = code[:id])
+            values << (/\A\d+\z/.match?(id) ? "[#{id}]" : id)
+          end
+          values.filter_map do |value|
+            unfetched_identifier(value, code[:type])
+          end
+        end
+
+        def unfetched_identifier(value, codetype = nil)
+          value = value.to_s
+          return if value.strip.empty?
+
+          if /\A\[\d+\]\z/.match?(value) || /\A\(.+\)/.match?(value)
+            docidentifier(meta_code(value), "metanorma")
+          elsif %w(attachment repo path).include?(codetype.to_s) ||
+              /\A\d+\z/.match?(value.strip)
+            docidentifier(strip_nofetch(value), nil)
+          else
+            idtype, = route_identifier(value)
+            docidentifier(strip_nofetch(value), idtype)
+          end
+        end
+
+        def strip_nofetch(value)
+          value.to_s.sub(/\Anofetch\((.+)\)\z/, "\\1")
+        end
+
+        def meta_code(code)
+          if code.start_with?("(")
+            balance, = extract_balanced_parentheses(code)
+            return "[#{balance}]" if balance
+          end
+          %w(dropid hidden nofetch local-file amend nostatus).reduce(code) do |value, key|
+            value.sub(/\A#{key}\((.+)\)\z/, "\\1")
+          end
+        end
+
+        def extract_balanced_parentheses(code)
+          return [nil, code] unless code.start_with?("(")
+
+          count = 0
+          code.each_char.with_index do |char, index|
+            count += 1 if char == "("
+            if char == ")"
+              count -= 1
+              count.zero? or next
+              return [code[1...index], code[(index + 1)..] || ""]
+            end
+          end
+          [nil, code]
+        end
+
+        def unfetched_docnumber(code)
+          id = code[:id].to_s
+          return nil if id.empty?
+
+          return nil if /\A\d+\z/.match?(id) || /\A\(.+\)\z/.match?(id)
+
+          id = id.sub(/[:-](?:19|20)[0-9][0-9]\z/, "")
+          number = HTMLEntities.new.decode(id).sub(/\A[^\d]*/, "")
+          number.empty? ? nil : number
+        end
+
+        def unfetched_year(id)
+          id = id.to_s
+          return nil if /[:-](?:19|20)[0-9][0-9].*?[:-](?:19|20)[0-9][0-9]\z/.match?(id)
+
+          match = /[:-]((?:19|20)[0-9][0-9])\z/.match(id)
+          match && match[1]
         end
 
         # A named capture of the reference parser's match: the parser's

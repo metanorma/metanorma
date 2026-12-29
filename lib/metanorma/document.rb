@@ -43,6 +43,7 @@ module Metanorma
     autoload :NativeModels, "metanorma/document/native_models"
     autoload :OrderedChildren, "metanorma/document/ordered_children"
     autoload :PlainText, "metanorma/document/plain_text"
+    autoload :FormattedReference, "metanorma/document/formatted_reference"
     autoload :ReferenceAnchor, "metanorma/document/reference_item"
     autoload :ReferenceItem, "metanorma/document/reference_item"
     autoload :Relaton, "metanorma/document/relaton"

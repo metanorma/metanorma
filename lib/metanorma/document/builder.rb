@@ -610,17 +610,6 @@ module Metanorma
       # Markdown and LaTeX math) — as the stem type the document model
       # records and the notation Plurimath parses the expression in.
       MATH_NOTATIONS = {
-        "stem" => %w[AsciiMath asciimath],
-        "asciimath" => %w[AsciiMath asciimath],
-        "latex" => %w[LaTeX latex],
-        "latexmath" => %w[LaTeX latex],
-      }.freeze
-
-      # The stem in its declared notation: Plurimath, the Metanorma math
-      # ecosystem, reads the expression and converts it to MathML as the
-      # semantic XML carries it (with the source notation kept alongside);
-      # a document that keeps AsciiMath carries the expression as written.
-      MATH_NOTATIONS = {
         "stem" => %w(AsciiMath asciimath),
         "asciimath" => %w(AsciiMath asciimath),
         "latex" => %w(LaTeX latex),
