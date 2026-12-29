@@ -27,6 +27,8 @@ module Metanorma
             image_block(parent, node, path)
           when CORE::SourceBlock, CORE::ListingBlock
             sourcecode_block(parent, node, path)
+          when CORE::LiteralBlock
+            literal_block(parent, node, path)
           when CORE::PassBlock
             passthrough_block(parent, node, path)
           when CORE::OpenBlock
@@ -63,6 +65,21 @@ module Metanorma
                    formats: "metanorma",
                    content: node.content.to_s,
                  ))
+        end
+
+        # A `....` literal block: a `<pre>` holding the literal text, in a
+        # container's literal_blocks collection (sections, paragraphs) or
+        # as a figure's single pre child.
+        def literal_block(parent, node, path)
+          text = node.content || Array(node.lines).join("\n")
+          literal = C::AncillaryBlocks::LiteralBlock.new(id: id(node, path))
+          append(literal, "#text", text) unless text.to_s.empty?
+          if parent.class.attributes.key?(:literal_blocks) ||
+              parent.class.attributes.key?(:pre)
+            append(parent, "pre", literal)
+          else
+            unsupported(node, path, "literal block in #{parent.class}")
+          end
         end
 
         def container_block(parent, node, path)
