@@ -39,6 +39,13 @@ RSpec.describe Metanorma::Log do
       expect(Precono.validate_profile(profile)).to be_empty
     end
 
+    it "contributes a JSON-LD context for its extension terms" do
+      expect(profile["profile_version"]).to eq "0.2.0"
+      expect(profile["context"].keys).to match_array(profile["extensions"].keys)
+      expect(profile["context"].values)
+        .to all(start_with("https://www.metanorma.org/ns/"))
+    end
+
     it "declares the metanorma compile and validate channels" do
       expect(Metanorma.precono_channels.map { |c| c["name"] })
         .to contain_exactly("metanorma.compile", "metanorma.validate")
