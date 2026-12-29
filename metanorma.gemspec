@@ -55,6 +55,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
+  spec.add_dependency "precono", "~> 0.1"
   spec.add_dependency "pubid", "~> 2.0.3"
   spec.add_dependency "relaton", "~> 3.1.30", ">= 3.1.53"
   # 0.3.72 falls back to lambdas on Ruby 3, where Ractors cannot share Methods.
