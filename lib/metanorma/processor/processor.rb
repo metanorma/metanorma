@@ -100,6 +100,20 @@ module Metanorma
       base.merge(contributed || {})
     end
 
+    # Apply the flavor's own document-attribute overrides to the input
+    # header attrs (mutated in place). A direct flavor carries its
+    # configuration in its processor (see e.g. metanorma-oiml); the base
+    # implementation is the identity. Tastes are applied separately by the
+    # compile front end when +options[:supplied_type]+ names a registered
+    # taste.
+    #
+    # @param attrs [Array<String>] input header attribute lines.
+    # @param options [Hash] processor options.
+    # @return [Array<String>] +attrs+, unchanged by default.
+    def process_input_adoc_overrides(attrs, _options)
+      attrs
+    end
+
     # Convert an input file to Metanorma semantic XML by routing it
     # through the {Metanorma::Input::Asciidoc} processor with this
     # processor's Asciidoctor backend. Override for non-Asciidoc

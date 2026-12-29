@@ -1400,6 +1400,64 @@ RSpec.describe Metanorma::Compile do
       expect(mapping).not_to have_key(:html)
       expect(mapping).not_to have_key(:doc)
     end
+
+    it "applies a direct flavor processor's input header overrides when no taste is registered" do
+      captured = nil
+      processor_class = Class.new(Metanorma::Processor) do
+        # rubocop:disable Lint/MissingSuper -- Processor#initialize raises;
+        # the class is abstract and has no state to chain
+        def initialize
+          @short = :mnoverride
+          @input_format = :asciidoc
+          @asciidoctor_backend = :standoc
+        end
+        # rubocop:enable Lint/MissingSuper
+
+        def process_input_adoc_overrides(attrs, _options)
+          attrs << ":publisher: Direct Flavor Publisher"
+          attrs
+        end
+
+        define_method(:input_to_isodoc) do |file, _filename, _options = {}|
+          captured = file
+          "<root><bibdata/></root>"
+        end
+      end
+      Metanorma::Registry.instance.register(processor_class)
+
+      begin
+        File.write("mnoverride.adoc", <<~ADOC)
+          = Document title
+          :nodoc:
+          :novalid:
+
+          Content
+        ADOC
+        c = Metanorma::Compile.new
+        c.compile("mnoverride.adoc", type: "mnoverride",
+                                     extension_keys: [:xml],
+                                     agree_to_terms: true, novalid: true)
+
+        expect(captured).to include(":publisher: Direct Flavor Publisher")
+      ensure
+        Metanorma::Registry.instance.processors.delete(:mnoverride)
+        FileUtils.rm_f(%w(mnoverride.adoc mnoverride.xml))
+      end
+    end
+
+    it "leaves input header attrs untouched with the default processor override" do
+      processor = Class.new(Metanorma::Processor) do
+        # rubocop:disable Lint/MissingSuper -- Processor#initialize raises;
+        # the class is abstract and has no state to chain
+        def initialize
+          @short = :mnplain
+        end
+        # rubocop:enable Lint/MissingSuper
+      end.new
+
+      attrs = [":a: 1"]
+      expect(processor.process_input_adoc_overrides(attrs, {})).to eq([":a: 1"])
+    end
   end
 
   private
