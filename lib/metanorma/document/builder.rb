@@ -320,6 +320,36 @@ module Metanorma
         ::Metanorma::Utils::SmartFormat.apply(string)
       end
 
+      # The AsciiDoc built-in attributes ({blank}, {empty}, ...) that carry
+      # no document attribute entry.
+      BUILTIN_ATTRIBUTES = {
+        "blank" => "", "empty" => "", "sp" => " ", "nbsp" => " ",
+        "zwsp" => "​", "wj" => "⁠", "apos" => "'",
+        "quot" => '"', "lt" => "<", "gt" => ">", "amp" => "&",
+      }.freeze
+
+      # Attribute references in a text run the source front end does not
+      # substitute (a section title): a document attribute entry or an
+      # AsciiDoc built-in; an unknown reference stays as written.
+      def substitute_attributes(text)
+        text.to_s.gsub(/\{([a-zA-Z0-9_][a-zA-Z0-9_-]*)\}/) do |match|
+          name = Regexp.last_match(1)
+          if @node&.attr?(name)
+            @node.attr(name).to_s
+          elsif BUILTIN_ATTRIBUTES.key?(name)
+            BUILTIN_ATTRIBUTES[name]
+          else
+            match
+          end
+        end
+      end
+
+      # A title's text: attribute references resolved and the typographic
+      # substitutions applied.
+      def title_text(text)
+        smart_text(substitute_attributes(text))
+      end
+
       def unsupported(node, path, detail = nil)
         raise UnsupportedNode,
               "#{node.class} at #{path}#{": #{detail}" if detail}"
@@ -469,8 +499,11 @@ module Metanorma
           section.type = values["type"] if values["type"]
           section.obligation = values["obligation"] if values["obligation"]
         end
-        section.title = C::Inline::TitleWithAnnotationElement.new
-        append(section.title, "#text", smart_text(node.title || node.content || ""))
+        title = title_text(node.title || node.content || "")
+        unless title.empty?
+          section.title = C::Inline::TitleWithAnnotationElement.new
+          append(section.title, "#text", title)
+        end
         section
       end
 
@@ -591,7 +624,6 @@ module Metanorma
 
         element = C::Inline::XrefElement.new
         element.target = target
-        element.type = "inline"
         @converter&.track_xref_target(element.target)
         inline_content(element, node, "document/xref") unless element.target.empty? ||
           node.content.to_s == element.target
@@ -709,7 +741,11 @@ module Metanorma
       # in AsciiDoc.
       def attribute_reference(node)
         name = node.target.to_s
-        return node.content.to_s unless @node&.attr?(name)
+        unless @node&.attr?(name)
+          return BUILTIN_ATTRIBUTES[name] if BUILTIN_ATTRIBUTES.key?(name)
+
+          return node.content.to_s
+        end
 
         Source::AsciiDoc.replacements(@node.attr(name).to_s)
       end
@@ -723,7 +759,10 @@ module Metanorma
       def bibliography(node, path)
         section = S::StandardReferencesSection.new(id: id(node, path),
                                                    normative: false)
-        section.title = C::Inline::TitleWithAnnotationElement.new(text: [node.title]) if node.title
+        title = title_text(node.title) if node.title
+        unless title.nil? || title.empty?
+          section.title = C::Inline::TitleWithAnnotationElement.new(text: [title])
+        end
         section.references = Array(node.entries).each_with_index.map do |entry, i|
           track_refid(entry.anchor_name)
           unsupported(entry, path, "bibliographic URL") if entry.url
@@ -741,7 +780,10 @@ module Metanorma
       def table(node, path)
         result = C::Tables::TableBlock.new(id: id(node, path),
                                            width: node.width)
-        result.name = C::Inline::NameWithIdElement.new(text: node.title) if node.title
+        name = title_text(node.title) if node.title
+        unless name.nil? || name.empty?
+          result.name = C::Inline::NameWithIdElement.new(text: name)
+        end
         unsupported(node, path, "table grid") if node.grid
         unless Array(node.cols).empty?
           result.colgroup = C::Tables::ColGroupElement.new(col: node.cols.map do |width|

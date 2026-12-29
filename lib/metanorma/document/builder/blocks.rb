@@ -61,7 +61,10 @@ module Metanorma
                          ["example", C::AncillaryBlocks::ExampleBlock]
                        end
           result = klass.new(id: id(node, path))
-          result.name = [C::Inline::NameWithIdElement.new(text: node.title)] if node.title && node.is_a?(CORE::ExampleBlock)
+          title = title_text(node.title) if node.title && node.is_a?(CORE::ExampleBlock)
+          unless title.nil? || title.empty?
+            result.name = [C::Inline::NameWithIdElement.new(text: title)]
+          end
           result.author = C::MultiParagraph::QuoteAuthorElement.new(text: node.attribution) if node.is_a?(CORE::QuoteBlock) && node.attribution
           children = Array(node.children)
           if children.empty? || children.all? do |c|
@@ -147,7 +150,10 @@ module Metanorma
                                            height: node.height || "auto")
           figure = C::AncillaryBlocks::FigureBlock.new(id: id(node, path),
                                                        image: image)
-          figure.name = C::Inline::NameWithIdElement.new(text: node.caption || node.title) if node.caption || node.title
+          caption = title_text(node.caption || node.title)
+          unless caption.empty?
+            figure.name = C::Inline::NameWithIdElement.new(text: caption)
+          end
           append(parent, "figure", figure)
         end
 
@@ -190,7 +196,10 @@ module Metanorma
           text = node.content || Array(node.lines).join("\n")
           code = C::AncillaryBlocks::SourcecodeBlock.new(id: id(node, path),
                                                          lang: node.language, content: text)
-          code.name = C::Inline::NameWithIdElement.new(text: node.title) if node.title
+          name = title_text(node.title) if node.title
+          unless name.nil? || name.empty?
+            code.name = C::Inline::NameWithIdElement.new(text: name)
+          end
           append(parent, "sourcecode", code)
         end
 
@@ -200,7 +209,10 @@ module Metanorma
                         "annotation #{node.annotation_type}")
           end
           note = C::Blocks::NoteBlock.new(id: id(node, path))
-          note.name = [C::Inline::NameWithIdElement.new(text: node.title)] if node.title
+          name = title_text(node.title) if node.title
+          unless name.nil? || name.empty?
+            note.name = [C::Inline::NameWithIdElement.new(text: name)]
+          end
           inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
           unless inlines.empty?
             append(note, "p",
