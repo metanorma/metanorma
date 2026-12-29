@@ -44,6 +44,10 @@ module Metanorma
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
 
+          attribute :passthrough,
+                    "Metanorma::Document::Components::Blocks::Passthrough",
+                    collection: true
+
           # Presentation XML wraps the note body in a semx slice
           # (<note><semx element="note"><p>…</p></semx></note>).
           attribute :semx, "Metanorma::Document::Components::Inline::SemxElement",
@@ -101,6 +105,7 @@ module Metanorma
             map_element "example", to: :example
             map_element "figure", to: :figure
             map_element "table", to: :table
+            map_element "passthrough", to: :passthrough
             map_element "semx", to: :semx
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name

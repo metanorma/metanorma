@@ -27,6 +27,8 @@ module Metanorma
             image_block(parent, node, path)
           when CORE::SourceBlock, CORE::ListingBlock
             sourcecode_block(parent, node, path)
+          when CORE::PassBlock
+            passthrough_block(parent, node, path)
           when CORE::OpenBlock
             # An open block without a rendering role is transparent: its
             # blocks stand in its place.
@@ -51,6 +53,16 @@ module Metanorma
           stem = stem_element(node, "true", path)
           append(parent, "formula",
                  C::AncillaryBlocks::FormulaBlock.new(id: id(node, path), stem: stem))
+        end
+
+        # A `++++` passthrough block: the raw block content kept as a
+        # passthrough in the legacy default (metanorma) format.
+        def passthrough_block(parent, node, path)
+          append(parent, "passthrough",
+                 C::Blocks::Passthrough.new(
+                   formats: "metanorma",
+                   content: node.content.to_s,
+                 ))
         end
 
         def container_block(parent, node, path)
