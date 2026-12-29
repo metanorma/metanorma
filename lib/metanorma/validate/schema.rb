@@ -4,6 +4,7 @@ require "leptris/xml/relaxng"
 require "tempfile"
 require "fileutils"
 require "pathname"
+require_relative "schema_positions"
 
 module Metanorma
   module Standoc
@@ -34,8 +35,37 @@ module Metanorma
         # failure class ("missing-required-attr", ...), nil when unknown.
         def schema_validate_errors(schema, file_path)
           rng = compiled_schema_rng(schema)
-          doc = Leptris::XML.parse(File.read(file_path), readonly: true)
-          rng.validate_report(doc)
+          xml = File.read(file_path)
+          doc = Leptris::XML.parse(xml, readonly: true)
+          errors = rng.validate_report(doc)
+          positions = SchemaPositions.new(xml, doc)
+          bookmarks_with_text(doc, xml).each do |bookmark|
+            errors << positions.end_tag(bookmark).merge(
+              kind: "text-not-allowed", offender: "bookmark",
+              message: BOOKMARK_TEXT_ERROR
+            )
+          end
+          return positions.normalize(errors) unless errors.empty?
+
+          # Leptris can reject a document without collecting a finding,
+          # for example when an interleave requires an absent attribute.
+          return [] if rng.valid?(doc)
+
+          [{ kind: "invalid", message: "RelaxNG validation failed" }]
+        end
+
+        # A bookmark is a point anchor. Leptris 1.10 rejects its text
+        # in valid? but omits the finding from both report APIs.
+        BOOKMARK_TEXT_ERROR =
+          "text not allowed here; expected the element end-tag".freeze
+
+        def bookmarks_with_text(doc, xml)
+          return [] unless xml.include?("bookmark")
+
+          ns = @conv&.xml_namespace
+          return [] if ns.to_s.empty?
+
+          doc.xpath("//m:bookmark[text()[normalize-space(.)]]", { "m" => ns })
         end
 
         # The packed toolchain serves gem files from a memfs that the
@@ -137,15 +167,73 @@ module Metanorma
           f = add_ns_to_fragment(xml_fragment) or
             return [true,
                     "Fragment is not well-formed XML, not validating"]
-          begin
-            temp_schema, schema = fragment_schema(f.root.name)
-            schema or return [false, "Did not expect element #{f.root.name}"]
-            validation_errors = schema.validate(f)
-            [validation_errors.none? do |x|
-              x.to_s.include?("Did not expect element")
-            end, validation_errors]
-          ensure
-            temp_schema.unlink
+          if bookmarks_with_text(f, xml_fragment).any?
+            return [false, [BOOKMARK_TEXT_ERROR]]
+          end
+
+          name = f.root.name
+          defines = element_defines(name)
+          defines.empty? and return [false, "Did not expect element #{name}"]
+          validate_fragment_against(f, name, defines)
+        rescue SystemCallError
+          [false, "Did not expect element #{name}"]
+        end
+
+        # leptris does not backtrack between same-named elements in a
+        # choice, so try each define alone until one accepts.
+        def validate_fragment_against(fragment, name, defines)
+          Dir.mktmpdir("metanorma_fragment") do |dir|
+            source = File.expand_path(schema_location)
+            staged = stage_schema_closure(source, dir)
+            first_failure = nil
+            defines.each do |define|
+              result = validate_fragment_as(fragment, name, define, staged)
+              return result if result.first
+
+              first_failure ||= result
+            end
+            first_failure
+          end
+        end
+
+        def validate_fragment_as(fragment, name, define, staged)
+          schema = fragment_schema(define, staged)
+          schema or return [false, "Did not expect element #{name}"]
+          errors = schema.validate(fragment)
+          [errors.none? { |x| x.to_s.match?(FRAGMENT_REJECTION) }, errors]
+        end
+
+        # leptris's wording for an element the grammar does not expect
+        FRAGMENT_REJECTION = /element "[^"]*" not allowed/
+
+        RNG_NS = { "r" => "http://relaxng.org/ns/structure/1.0" }.freeze
+
+        # Define names are not element names: <p> is "paragraph" and its
+        # variants, <link> is "hyperlink".
+        def element_defines(element)
+          schema_grammars.flat_map do |g|
+            g.xpath("//r:define/r:element", RNG_NS)
+              .select { |e| e["name"] == element }
+              .map { |e| e.parent["name"] }
+          end.uniq
+        end
+
+        def schema_grammars
+          pending = [File.expand_path(schema_location)]
+          grammars = {}
+          until pending.empty?
+            path = pending.pop
+            next if grammars.key?(path)
+
+            grammars[path] = Moxml.new(:leptris).parse(File.read(path))
+            pending.concat(included_paths(grammars[path], path))
+          end
+          grammars.values
+        end
+
+        def included_paths(grammar, path)
+          grammar.xpath("//r:include", RNG_NS).map do |link|
+            File.expand_path(link["href"], File.dirname(path))
           end
         end
 
@@ -162,21 +250,23 @@ module Metanorma
           nil
         end
 
-        def fragment_schema(root_element)
-          temp_schema = Tempfile.new(["dynamic_schema", ".rng"])
-          temp_schema.write(<<~SCHEMA)
-                    <grammar xmlns="http://relaxng.org/ns/structure/1.0">
-              <include href="#{schema_location}">
+        def fragment_schema(root_element, staged)
+          xml = <<~SCHEMA
+            <grammar xmlns="http://relaxng.org/ns/structure/1.0">
+              <include href="#{File.basename(staged)}">
                 <start combine="choice">
-                    <ref name="#{root_element}"/>
+                  <ref name="#{root_element}"/>
                 </start>
-            </include>
-                    </grammar>
+              </include>
+            </grammar>
           SCHEMA
-          temp_schema.close
-          [temp_schema, Moxml.new(:leptris).relaxng_file(temp_schema.path)]
+          Tempfile.create(["fragment", ".rng"], File.dirname(staged)) do |file|
+            file.write(xml)
+            file.close
+            Moxml.new(:leptris).relaxng_file(file.path)
+          end
         rescue StandardError # error because root_element is not in schema
-          [temp_schema, nil]
+          nil
         end
 
         SVG_NS = "http://www.w3.org/2000/svg".freeze

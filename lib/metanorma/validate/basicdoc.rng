@@ -285,6 +285,9 @@ in a document (e.g. sourcecode annotations)</a:documentation>
     <data type="IDREF"/>
   </define>
   <define name="RequiredId">
+    <ref name="Basic-RequiredId"/>
+  </define>
+  <define name="Basic-RequiredId">
     <a:documentation>Mandatory anchor of element, to be used for cross-references within the document</a:documentation>
     <attribute name="id">
       <data type="ID"/>
@@ -919,6 +922,9 @@ in case the table cannot be rendered accessibly (HTML 5)</a:documentation>
     </element>
   </define>
   <define name="TdAttributes">
+    <ref name="Basic-TdAttributes"/>
+  </define>
+  <define name="Basic-TdAttributes">
     <optional>
       <attribute name="colspan">
         <a:documentation>Number of columns in the underlying table grid which the cell spans</a:documentation>
@@ -1111,6 +1117,9 @@ ExampleBodyContent (metanorma-model-iso#160)</a:documentation>
     </element>
   </define>
   <define name="AdmonitionAttributes">
+    <ref name="Basic-AdmonitionAttributes"/>
+  </define>
+  <define name="Basic-AdmonitionAttributes">
     <attribute name="type">
       <a:documentation>Subclass of admonition determining how it is to be rendered. 
 Distinct admonition types are often associated with distinct icons or rendering</a:documentation>
@@ -1619,7 +1628,6 @@ bookmarks are intended as point anchors. For that reason, the Review block has a
 which can be bookmarks as well as block or section references</a:documentation>
     <element name="bookmark">
       <ref name="RequiredId"/>
-      <empty/>
     </element>
   </define>
   <define name="ReferenceFormat">
@@ -1651,6 +1659,9 @@ which can be bookmarks as well as block or section references</a:documentation>
     </ref>
   </define>
   <define name="erefAttributes">
+    <ref name="Basic-erefAttributes"/>
+  </define>
+  <define name="Basic-erefAttributes">
     <optional>
       <attribute name="normative">
         <a:documentation>Whether the reference is to be treated as normative or informative, particularly in the context of normative documents such as standards</a:documentation>
@@ -1684,6 +1695,9 @@ which can be bookmarks as well as block or section references</a:documentation>
     </element>
   </define>
   <define name="HyperlinkAttributes">
+    <ref name="Basic-HyperlinkAttributes"/>
+  </define>
+  <define name="Basic-HyperlinkAttributes">
     <attribute name="target">
       <a:documentation>The location or online identifier of the external document or resource</a:documentation>
       <data type="anyURI"/>
@@ -1708,6 +1722,9 @@ which can be bookmarks as well as block or section references</a:documentation>
     </element>
   </define>
   <define name="XrefAttributes">
+    <ref name="Basic-XrefAttributes"/>
+  </define>
+  <define name="Basic-XrefAttributes">
     <attribute name="target">
       <a:documentation>The identifier of a section, block or inlined element being referenced</a:documentation>
       <ref name="IdRefType"/>
@@ -1969,6 +1986,9 @@ and the MathML 3 -&gt; 4 migration: basicdoc-models#39 / metanorma#585.</a:docum
     <externalRef href="metanorma-mathml.rng"/>
   </define>
   <define name="StemAttributes">
+    <ref name="Basic-StemAttributes"/>
+  </define>
+  <define name="Basic-StemAttributes">
     <attribute name="type">
       <a:documentation>The notation used to mathematically format the text</a:documentation>
       <choice>
