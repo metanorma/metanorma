@@ -25,6 +25,9 @@ module Metanorma
                     collection: true
           attribute :bookmark, Metanorma::Document::Components::IdElements::Bookmark,
                     collection: true
+          attribute :passthrough,
+                    Metanorma::Document::Components::Blocks::Passthrough,
+                    collection: true
           attribute :attribution, "Metanorma::Document::Components::Inline::AttributionElement"
           attribute :json_type, :string
 
@@ -53,6 +56,7 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "formula", to: :formula
             map_element "bookmark", to: :bookmark
+            map_element "passthrough", to: :passthrough
             map_element "attribution", to: :attribution
           end
         end

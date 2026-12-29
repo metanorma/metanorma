@@ -63,6 +63,9 @@ module Metanorma
           attribute :admonition,
                     "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
                     collection: true
+          attribute :passthrough,
+                    "Metanorma::Document::Components::Blocks::Passthrough",
+                    collection: true
           attribute :fmt_name, "Metanorma::Document::Components::Inline::FmtNameElement"
           # Presented inline content directly in the item, as in the index
           # entries isodoc writes ("term, <semx><fmt-xref>3.1</fmt-xref></semx>").
@@ -98,6 +101,7 @@ module Metanorma
             map_element "quote", to: :quote
             map_element "table", to: :table
             map_element "admonition", to: :admonition
+            map_element "passthrough", to: :passthrough
             map_element "ul", to: :unordered_lists
             map_element "ol", to: :ordered_lists
             map_element "fmt-name", to: :fmt_name

@@ -16,6 +16,9 @@ module Metanorma
           attribute :ol, OrderedList, collection: true
           attribute :ul, UnorderedList, collection: true
           attribute :fmt_fn_body, "Metanorma::Document::Components::Inline::FmtFnBodyElement"
+          attribute :passthrough,
+                    "Metanorma::Document::Components::Blocks::Passthrough",
+                    collection: true
 
           xml do
             element "dd"
@@ -26,6 +29,7 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "ul", to: :ul
             map_element "fmt-fn-body", to: :fmt_fn_body
+            map_element "passthrough", to: :passthrough
           end
         end
       end

@@ -34,6 +34,7 @@ module Metanorma
             "requirement" => :requirement,
             "recommendation" => :recommendation,
             "permission" => :permission,
+            "passthrough" => :passthrough,
           }.freeze
 
           def apply(mapping)
@@ -108,6 +109,9 @@ module Metanorma
 
           # Key definitions inside table cells
           attribute :key, "Metanorma::Document::Components::AncillaryBlocks::KeyElement"
+          attribute :passthrough,
+                    "Metanorma::Document::Components::Blocks::Passthrough",
+                    collection: true
 
           # Presentation-specific elements
           attribute :semx_id, :string
