@@ -19,6 +19,8 @@ module Metanorma
           autoload :Replacements, "#{__dir__}/ascii_doc/replacements"
           # The Metanorma `span:role[text]` inline macro expansion.
           autoload :Spans, "#{__dir__}/ascii_doc/spans"
+          # The bibliography entry lists the CoreModel leaves as text.
+          autoload :Bibliographies, "#{__dir__}/ascii_doc/bibliographies"
 
           class << self
             def parse(source, format: nil, base_dir: nil,
@@ -44,6 +46,7 @@ module Metanorma
               block_roles(parsed, core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
+              Bibliographies.apply(core)
               Spans.apply(core)
               bare_link_labels(core)
               typography(core)

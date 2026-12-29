@@ -219,7 +219,8 @@ module Metanorma
             node.is_a?(CORE::PassBlock) ||
             node.is_a?(CORE::StemBlock) ||
             node.is_a?(CORE::ExampleBlock) ||
-            node.is_a?(CORE::ReviewerBlock)
+            node.is_a?(CORE::ReviewerBlock) ||
+            node.is_a?(CORE::BibliographyEntry)
           unsupported(node, path,
                       "element attributes")
         end

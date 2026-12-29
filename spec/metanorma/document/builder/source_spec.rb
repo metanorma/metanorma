@@ -107,6 +107,55 @@ RSpec.describe Metanorma::Document::Builder::Source do
 
       expect(block.attr("role")).to eq("svgmap")
     end
+
+    it "rebuilds a bibliography section's entries from its paragraph text" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        Text.
+
+        [bibliography,heading=Normative references]
+        == Normative references
+
+        * [[[ISO_1,ISO 1]]]
+        span:note.display[A note.]
+
+        * [[[ISO_2,ISO 2]]], Title of two
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      bibliography = nodes_of(document, core::Bibliography).first
+
+      expect(bibliography.title).to eq("Normative references")
+      entries = bibliography.entries
+      expect(entries.map(&:anchor_name)).to eq(%w[ISO_1 ISO_2])
+      expect(entries.map(&:document_id)).to eq(["ISO 1", "ISO 2"])
+      expect(entries.map(&:ref_text)).to eq([nil, "Title of two"])
+      expect(entries.first.attr("annotations"))
+        .to eq("span:note.display[A note.]")
+    end
+
+    it "hoists a bibliography nested in a section to the document body" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        === Subsection
+
+        [bibliography]
+        == Bibliography
+
+        * [[[ref1,ISO 1234]]]
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      clause = Array(document.children).grep(core::SectionElement).first
+      bibliography = Array(document.children).grep(core::Bibliography).first
+
+      expect(bibliography.entries.map(&:anchor_name)).to eq(["ref1"])
+      expect(nodes_of(clause, core::Bibliography)).to be_empty
+    end
   end
 
   describe "Markdown" do
