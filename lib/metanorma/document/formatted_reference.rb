@@ -13,7 +13,6 @@ module Metanorma
       xml do
         root "formattedref"
         map_attribute "format", to: :format
-        map_all to: :content
       end
     end
   end
