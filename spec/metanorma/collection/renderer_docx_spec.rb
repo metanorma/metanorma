@@ -16,12 +16,15 @@ RSpec.describe Metanorma::Collection::Renderer do
     Dir.glob("#{outdir}/**/*.docx")
   end
 
+  def word_document
+    xml = Zip::File.open(path) { |zip| zip.read("word/document.xml") }
+    Nokogiri::XML(xml, &:strict)
+  end
+
   # The front matter has its own (Roman-numbered) section. A next-page
   # break ending the decimal-numbered body separates consecutive members.
   def member_texts
-    xml = Zip::File.open(path) { |zip| zip.read("word/document.xml") }
-    document = Nokogiri::XML(xml, &:strict)
-    document.xpath("//w:body/w:p").slice_after do |paragraph|
+    word_document.xpath("//w:body/w:p").slice_after do |paragraph|
       paragraph.at_xpath("./w:pPr/w:sectPr[w:type/@w:val='nextPage']" \
                          "[w:pgNumType/@w:fmt='decimal']")
     end.map { |paragraphs| paragraphs.map(&:text).join(" ") }
@@ -86,6 +89,56 @@ RSpec.describe Metanorma::Collection::Renderer do
       xml = File.read(File.join(outdir, "collection.presentation.xml"))
       document = Nokogiri::XML(xml, &:strict).remove_namespaces!
       document.xpath("//doc-container[1]//align-cell/p").map(&:text)
+    end
+
+    def add_unheaded_blocks
+      File.write(manifest, <<~YAML, mode: "a")
+        prefatory-content: |
+          * Opening item
+        final-content: |
+          Closing paragraph
+
+          * Unordered item
+
+          //-
+
+          . Ordered item
+
+          //-
+
+          Glossary term:: Glossary definition
+
+          WARNING: Closing warning
+
+          [example]
+          Closing example
+
+          [quote]
+          Closing quotation
+
+          .Closing table
+          |===
+          |Closing cell
+          |===
+
+          .Closing figure
+          image::spec/assets/correct.png[]
+      YAML
+    end
+
+    def block_markers
+      ["Opening item", english, french, "Closing paragraph",
+       "Unordered item", "Ordered item", "Glossary term", "Glossary definition",
+       "Closing warning", "Closing example", "Closing quotation",
+       "Closing cell", "Closing figure"]
+    end
+
+    it "keeps unheaded collection blocks in order", :aggregate_failures do
+      add_unheaded_blocks
+      expect(render([:doc])).to eq([path])
+      body = word_document.at_xpath("//w:body")
+      expect(body.text.scan(Regexp.union(block_markers))).to eq(block_markers)
+      expect(body.xpath(".//w:drawing").size).to eq(1)
     end
 
     it "keeps both bodies in separate Word sections", :aggregate_failures do

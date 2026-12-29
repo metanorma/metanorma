@@ -1,1 +1,0 @@
-{"document":".","diagnostics":[{"rule_id":"rng:incomplete","stage":"validation","source_span":{"line":4,"column":179},"severity":2,"policy":"warning","message_ref":"STANDOC_7","message":"element \"copyright\" incomplete; missing required element \"owner\""}]}

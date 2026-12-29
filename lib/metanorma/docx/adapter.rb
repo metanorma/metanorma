@@ -217,7 +217,7 @@ module Metanorma
         @inline_renderer.footnote_cache.clear
         doc.page_break if position == :final
         @preface_renderer.render(model.preface, doc) if model.preface
-        visit_sections(model.sections, doc) if model.sections
+        walk_mixed_content(model.sections.clause.first, doc) if model.sections
         doc.page_break if position == :prefatory
       end
 
@@ -225,12 +225,19 @@ module Metanorma
         node = collection.at_xpath("/*/*[local-name()='#{position}-content']")
         return if !node || node.element_children.empty?
 
+        xml = "<metanorma>#{collection_content_xml(node)}</metanorma>"
+        parse_xml(XmlPreparer.new.prepare(xml))
+      end
+
+      def collection_content_xml(node)
         preface = node.element_children.any? do |child|
           TocBuilder::PREFACE_ATTRS.include?(child.name.to_sym)
         end
-        tag = preface ? "preface" : "sections"
-        xml = "<metanorma><#{tag}>#{node.inner_xml}</#{tag}></metanorma>"
-        parse_xml(XmlPreparer.new.prepare(xml))
+        return "<preface>#{node.inner_xml}</preface>" if preface
+
+        # Only a clause maps both loose blocks and nested clauses. Walk
+        # its children directly so the wrapper adds no heading level.
+        "<sections><clause>#{node.inner_xml}</clause></sections>"
       end
 
       def append_member(doc, member, last:)
