@@ -323,6 +323,10 @@ module Metanorma
           meta = @model.metadata || Metadata.new
           start = meta.start_route || "/"
           bundle_href = meta.href_for(BUNDLE_PATH)
+          skip_label = Metanorma::Document::I18nLabels.label(
+            Metanorma::Document::I18nLabels.table(meta.language),
+            "skip_to_content", "Skip to main content",
+          )
           lines = [
             "<!DOCTYPE html>",
             "<html lang=\"#{esc(meta.language || 'en')}\" " \
@@ -353,7 +357,7 @@ module Metanorma
             "</head>",
             "<body>",
             "  <a class=\"skip-link\" href=\"#main-content\">" \
-            "Skip to main content</a>",
+            "#{esc(skip_label)}</a>",
             "  <div id=\"metanorma-app\" " \
             "data-bundle=\"#{esc(bundle_href)}\" " \
             "data-start-route=\"#{esc(start)}\" " \

@@ -47,6 +47,13 @@ module Metanorma
         keyword_init: true,
       )
 
+      MergeBilingualOptions = Struct.new(
+        :zh_path,
+        :en_path,
+        :output,
+        keyword_init: true,
+      )
+
       CollectionOptions = Struct.new(
         :action,
         :config,
@@ -72,6 +79,8 @@ module Metanorma
           to_mirror(argv)
         when "to-html"
           to_html(argv)
+        when "merge-bilingual"
+          merge_bilingual(argv)
         when "validate"
           validate(argv)
         when "to-site"
@@ -342,6 +351,39 @@ module Metanorma
         nil
       end
 
+      # Merge a zh/en rendered HTML pair into the side-by-side bilingual
+      # reader (Metanorma::Document::Bilingual).
+      def self.merge_bilingual(argv)
+        options = parse_merge_bilingual_options(argv)
+        options.output ||= Bilingual.default_output_path(options.zh_path)
+        merger = Bilingual::Merger.new(File.read(options.zh_path),
+                                       File.read(options.en_path))
+        html = merger.merge
+        FileUtils.mkdir_p(File.dirname(options.output))
+        File.write(options.output, html)
+        puts "#{options.output}: #{merger.summary}"
+        html
+      end
+
+      def self.parse_merge_bilingual_options(argv)
+        options = MergeBilingualOptions.new
+        OptionParser.new do |opts|
+          opts.banner = "Usage: metanorma merge-bilingual <zh.html> <en.html> -o OUT [options]"
+          opts.on("-o", "--output PATH",
+                  "Output HTML path (default: <stem>-bilingual.html)") do |path|
+            options.output = path
+          end
+        end.parse!(argv)
+        options.zh_path = argv.shift
+        options.en_path = argv.shift
+        raise Error, "zh HTML path required" unless options.zh_path
+        raise Error, "en HTML path required" unless options.en_path
+        raise Error, "File not found: #{options.zh_path}" unless File.exist?(options.zh_path)
+        raise Error, "File not found: #{options.en_path}" unless File.exist?(options.en_path)
+
+        options
+      end
+
       # Tastes carry no model classes of their own: the mirror pipeline's
       # dispatch requires metanorma/<flavor>/document, so a taste name
       # ("wmo") silently falls back to the Standoc root and the flavor
@@ -590,6 +632,9 @@ module Metanorma
           Commands:
             to-mirror    Convert presentation XML to mirror JSON
             to-html      Render presentation XML to standalone HTML
+            merge-bilingual
+                         Merge a zh/en rendered HTML pair into the side-by-side
+                         bilingual reader with a zh/en/both toggle
             to-site      Build a multi-page site (one page per section) from a
                          collection XML or a single presentation XML
             collection   Validate, plan or build a collection site from the
