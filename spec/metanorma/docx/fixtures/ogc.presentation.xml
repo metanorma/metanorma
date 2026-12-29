@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" version="3.6.14" schema-version="v2.3.0" flavor="ogc">
+<bibdata type="standard">
+<title language="en" type="main">OGC DOCX converter fixture</title>
+<docidentifier primary="true">99-001</docidentifier><docnumber>99-001</docnumber><language current="true">en</language><script current="true">Latn</script><status><stage>published</stage></status><copyright><from>2026</from><owner><organization>
+<name>Open Geospatial Consortium</name>
+</organization></owner></copyright><ext><doctype>standard</doctype><flavor>ogc</flavor></ext></bibdata><localized-strings><localized-string key="table_of_contents" language="en">Table of contents</localized-string><localized-string key="scope" language="en">Scope</localized-string><localized-string key="termsdef" language="en">Terms and definitions</localized-string><localized-string key="bibliography" language="en">Bibliography</localized-string></localized-strings>
+<boilerplate><copyright-statement>
+<clause id="boilerplate-copyright"><title id="bc-t">Copyright notice</title><fmt-title depth="1" id="bc-ft"><semx element="title" source="bc-t">Copyright notice</semx></fmt-title>
+<p id="bc-p">Copyright text of the OGC fixture.</p>
+</clause>
+</copyright-statement><license-statement>
+<clause id="boilerplate-license"><title id="bl-t">License Agreement</title><fmt-title depth="1" id="bl-ft"><semx element="title" source="bl-t">License Agreement</semx></fmt-title>
+<p id="bl-p">License text of the OGC fixture.</p>
+</clause>
+</license-statement></boilerplate>
+<preface><clause type="toc" id="toc" displayorder="1"><fmt-title depth="1" id="toc-t">Table of contents</fmt-title></clause>
+<clause id="kw" type="keywords" displayorder="2"><title id="kw-t">Keywords</title><fmt-title depth="1" id="kw-ft"><semx element="title" source="kw-t">Keywords</semx></fmt-title>
+<p id="kw-p1">The following are keywords of the fixture.</p>
+<p id="kw-p2">ogcdoc, fixture keyword</p></clause>
+<clause id="subm" type="submitting_orgs" displayorder="3"><title id="sm-t">Submitting Organizations</title><fmt-title depth="1" id="sm-ft"><semx element="title" source="sm-t">Submitting Organizations</semx></fmt-title>
+<p id="sm-p">The following organizations submitted the fixture:</p>
+<ul id="sm-ul"><li id="sm-li"><fmt-name id="sm-n"><semx element="autonum" source="sm-li">•</semx></fmt-name>Fixture Organization One</li></ul></clause>
+</preface><sections><p class="zzSTDTitle1" displayorder="4">OGC DOCX converter fixture</p>
+<clause id="scope" anchor="scope" type="scope" obligation="normative" displayorder="5"><title id="sc-t">Scope</title><fmt-title depth="1" id="sc-ft"><span class="fmt-caption-label"><semx element="autonum" source="scope">1</semx><span class="fmt-autonum-delim">.</span></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="sc-t">Scope</semx></fmt-title>
+<p id="sc-p">Scope paragraph of the OGC fixture.</p>
+<clause id="sub" anchor="sub" obligation="normative"><title id="sub-t">Depth two subclause</title><fmt-title depth="2" id="sub-ft"><span class="fmt-caption-label"><semx element="autonum" source="scope">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="sub">1</semx><span class="fmt-autonum-delim">.</span></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="sub-t">Depth two subclause</semx></fmt-title>
+<p id="sub-p">Subclause paragraph of the OGC fixture.</p></clause>
+</clause>
+<terms id="terms" anchor="terms" obligation="normative" displayorder="6"><title id="tm-t">Terms and definitions</title><fmt-title depth="1" id="tm-ft"><span class="fmt-caption-label"><semx element="autonum" source="terms">2</semx><span class="fmt-autonum-delim">.</span></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="tm-t">Terms and definitions</semx></fmt-title>
+<term id="term-feature" anchor="term-feature"><fmt-name id="tf-n"><span class="fmt-caption-label"><semx element="autonum" source="terms">2</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="term-feature">1</semx><span class="fmt-clause-delim">.</span></span></fmt-name><preferred id="tf-pr"><expression><name id="tf-pn">feature</name></expression></preferred><fmt-preferred><p><semx element="preferred" source="tf-pr"><strong><semx element="expression/name" source="tf-pn">feature</semx></strong></semx></p></fmt-preferred>
+<definition id="tf-d"><verbal-definition id="tf-vd"><p id="tf-dp">Abstraction of real world phenomena.</p></verbal-definition></definition><fmt-definition id="tf-fd"><semx element="definition" source="tf-d"><p id="tf-fdp">Abstraction of real world phenomena.</p></semx></fmt-definition>
+<termsource id="tf-ts" status="identical"><origin bibitemid="ref1" type="inline" citeas="Fixture Ref 1"><localityStack><locality type="clause"><referenceFrom>4.1</referenceFrom></locality></localityStack></origin></termsource><fmt-termsource status="identical" id="tf-fts"><span class="fmt-source">SOURCE: </span><origin bibitemid="ref1" type="inline" citeas="Fixture Ref 1"><localityStack><locality type="clause"><referenceFrom>4.1</referenceFrom></locality></localityStack></origin>, <semx element="termsource" source="tf-ts">Fixture Ref 1, 4.1</semx></fmt-termsource>
+</term></terms>
+<clause id="formulas" anchor="formulas" obligation="normative" displayorder="7"><title id="fm-t">Formulas</title><fmt-title depth="1" id="fm-ft"><span class="fmt-caption-label"><semx element="autonum" source="formulas">3</semx><span class="fmt-autonum-delim">.</span></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="fm-t">Formulas</semx></fmt-title>
+<formula id="formula1" anchor="formula1" autonum="1"><fmt-name id="f1-n"><span class="fmt-caption-label"><span class="fmt-autonum-delim">(</span>1<span class="fmt-autonum-delim">)</span></span></fmt-name><stem block="true" type="MathML" id="f1-s"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true"><mi>r</mi><mo>=</mo><mi>s</mi><mo>+</mo><mi>t</mi></math><asciimath>r = s + t</asciimath></stem><fmt-stem type="MathML"><semx element="stem" source="f1-s"><math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="true"><mi>r</mi><mo>=</mo><mi>s</mi><mo>+</mo><mi>t</mi></math></semx></fmt-stem>
+<p id="f1-w">where</p>
+<dl id="f1-dl"><dt id="f1-dt1"><semx element="dt" source="f1-dt1">r</semx></dt><dd id="f1-dd1"><p id="f1-ddp1">is the sum;</p></dd><dt id="f1-dt2"><semx element="dt" source="f1-dt2">s</semx></dt><dd id="f1-dd2"><p id="f1-ddp2">is the first value.</p></dd></dl>
+</formula></clause>
+<clause id="reqts" anchor="reqts" obligation="normative" displayorder="8"><title id="rq-t">Requirements</title><fmt-title depth="1" id="rq-ft"><span class="fmt-caption-label"><semx element="autonum" source="reqts">4</semx><span class="fmt-autonum-delim">.</span></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="rq-t">Requirements</semx></fmt-title>
+<table id="A1" class="modspec" type="recommend">
+<thead><tr><th scope="colgroup" colspan="2"><p class="RecommendationTitle">Permission 1</p></th></tr></thead>
+<tbody>
+<tr><td scope="colgroup" colspan="2"><tt>/ogc/recommendation/wfs/2</tt></td></tr>
+<tr><td>Subject</td><td>user</td></tr>
+<tr><td>Priority</td><td>P0</td></tr>
+</tbody></table>
+</clause>
+</sections><bibliography><references id="normrefs" normative="true" obligation="informative" displayorder="9"><title id="nr-t">Normative references</title><fmt-title depth="1" id="nr-ft"><semx element="title" source="nr-t">Normative references</semx></fmt-title>
+<bibitem anchor="ref1" id="ref1"><biblio-tag>Fixture Ref 1, </biblio-tag>
+<formattedref format="application/x-isodoc+xml"><em>First reference title</em>.</formattedref><docidentifier>Fixture Ref 1</docidentifier><docidentifier scope="biblio-tag">Fixture Ref 1</docidentifier><language>en</language><script>Latn</script></bibitem>
+<bibitem anchor="ref2" id="ref2"><biblio-tag>Fixture Ref 2, </biblio-tag>
+<formattedref format="application/x-isodoc+xml"><em>Second reference title</em>.</formattedref><docidentifier>Fixture Ref 2</docidentifier><docidentifier scope="biblio-tag">Fixture Ref 2</docidentifier><language>en</language><script>Latn</script></bibitem>
+</references></bibliography></metanorma>

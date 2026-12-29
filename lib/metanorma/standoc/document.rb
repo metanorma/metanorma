@@ -20,6 +20,7 @@ module Metanorma
     autoload :OrderedContent, "metanorma/standoc/document/block_attributes"
     autoload :Blocks, "metanorma/standoc/document/blocks"
     autoload :Boilerplate, "metanorma/standoc/document/boilerplate"
+    autoload :Composition, "metanorma/standoc/document/composition"
     autoload :Elements, "metanorma/standoc/document/elements"
     autoload :Lists, "metanorma/standoc/document/lists"
     autoload :Metadata, "metanorma/standoc/document/metadata"
