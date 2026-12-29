@@ -10,6 +10,9 @@ module Metanorma
       class MetanormaExtension < Lutaml::Model::Serializable
         attribute :semantic_metadata, SemanticMetadata
         attribute :presentation_metadata, PresentationMetadata
+        attribute :table,
+                  Metanorma::Document::Components::Tables::TableBlock,
+                  collection: true
         attribute :unitsml, Unitsml::UnitsmlRoot
         attribute :source_highlighter_css, :string
         # <metanorma><source> carries the semantic vocabulary tree
@@ -21,6 +24,7 @@ module Metanorma
           element "metanorma-extension"
           map_element "semantic-metadata", to: :semantic_metadata
           map_element "presentation-metadata", to: :presentation_metadata
+          map_element "table", to: :table
           map_element "UnitsML", to: :unitsml
           map_element "source-highlighter-css", to: :source_highlighter_css
           map_element "metanorma", to: :metanorma
