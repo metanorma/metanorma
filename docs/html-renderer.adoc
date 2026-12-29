@@ -233,6 +233,26 @@ Structural numbers (clauses, annexes, figures, tables, notes, examples, formulas
 
 Footnotes are outside the LADL/MN 112 profile vocabulary. Footnote references and bodies are numbered and labelled in isodoc presentation XML (`fn_ref_label` → `<fmt-fn-label>`), and the HTML renderer prints those labels unchanged. A flavor that needs different footnote markup customizes its `PresentationXMLConvert#fn_ref_label`; the label style profile has no footnote labeller.
 
+== Images
+
+Raster images reserve their layout box before the file loads:
+
+* A local raster image resolves against the document directory (`localdir`, passed by the converter as the directory of the presentation XML file). The renderer reads the intrinsic pixel size from the image header (PNG, GIF, JPEG, WebP) without decoding the pixels and emits it as integer `width` and `height` attributes. Declared integer dimensions win; declared CSS lengths (for example `width="77.2mm"`) stay in the `style` attribute while the stylesheet's `height: auto` derives the height from the attribute aspect ratio.
+* The first raster image is `loading="eager"` (the likely largest-contentful-paint image); every later image is `loading="lazy"` with `decoding="async"`.
+
+=== Responsive delivery budget
+
+The renderer ships the image files as referenced; it does not generate
+resized variants. Keep sources near the largest CSS display width of a
+figure times the device pixel ratio: 1 mm is about 3.78 CSS px, so a
+77 mm figure is ~292 CSS px and a 2x variant is ~600 px wide; a
+full-column figure (~824 px) needs ~1650 px at 2x. Sources far above
+that budget (for example 2400 px art shown at 77 mm) are the first
+candidates for a pre-sizing step in the site pipeline. When resized
+variants exist, add `srcset`/`sizes` in a post-processing step over the
+generated HTML, pointing at the variant files copied alongside the
+document.
+
 == Asset Pipeline
 
 The `AssetPipeline` compiles CSS and JavaScript from modular source files into inline `<style>` and `<script>` blocks for self-contained output.
