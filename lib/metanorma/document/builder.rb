@@ -564,11 +564,9 @@ module Metanorma
           elsif format == "attribute_reference"
             append(parent, "#text", smart_text(attribute_reference(node)))
           elsif format == "footnote"
-            fn = C::Inline::FnElement.new(id: id(node, path),
-                                          reference: id(
-                                            node, path
-                                          ))
+            fn = C::Inline::FnElement.new(id: id(node, path))
             append(fn, "p", paragraph(node, "#{path}/p", authored: false))
+            fn.reference = footnote_reference(fn)
             append(parent, "fn", fn)
           elsif %w[hard_line_break line_break].include?(format)
             append(parent, "br", C::Inline::BrElement.new)
@@ -728,6 +726,27 @@ module Metanorma
         model
       end
 
+      # Footnote numbering of the legacy footnote cleanup: footnotes inside a
+      # table or figure are lettered per table/figure (duplicate content
+      # shares the reference), all others numbered in document order.
+      def footnote_reference(fn)
+        signature = ::Metanorma::Document::PlainText.call(Array(fn.p))
+        seen = (@footnote_seen ||= {})[@footnote_scope || :document] ||= {}
+        if @footnote_scope
+          seen[signature] ||= (seen.size + "a".ord).chr
+        else
+          seen[signature] ||= (seen.size + 1).to_s
+        end
+      end
+
+      def with_footnote_scope(scope)
+        previous = @footnote_scope
+        @footnote_scope = scope
+        yield
+      ensure
+        @footnote_scope = previous
+      end
+
       def paragraph(node, path, authored: true, children: nil)
         p = C::Paragraphs::ParagraphBlock.new(id: if authored
                                                     id(node,
@@ -798,22 +817,24 @@ module Metanorma
           end)
         end
         body = C::Tables::TableBodySection.new
-        Array(node.rows).each_with_index do |row, i|
-          tr = C::Tables::TextTableRow.new(id: row.id)
-          Array(row.cells).each_with_index do |cell, j|
-            if cell.style && !%w[
-              default d
-            ].include?(cell.style)
-              unsupported(cell, "#{path}/#{i}/#{j}",
-                          "table cell style")
+        with_footnote_scope(Object.new) do
+          Array(node.rows).each_with_index do |row, i|
+            tr = C::Tables::TextTableRow.new(id: row.id)
+            Array(row.cells).each_with_index do |cell, j|
+              if cell.style && !%w[
+                default d
+              ].include?(cell.style)
+                unsupported(cell, "#{path}/#{i}/#{j}",
+                            "table cell style")
+              end
+              klass = cell.header || row.header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
+              td = klass.new(id: cell.id, colspan: cell.colspan,
+                             rowspan: cell.rowspan, align: cell.alignment, valign: cell.vertical_alignment)
+              inline_content(td, cell, "#{path}/#{i}/#{j}")
+              append(tr, klass == C::Tables::HeaderTableCell ? "th" : "td", td)
             end
-            klass = cell.header || row.header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
-            td = klass.new(id: cell.id, colspan: cell.colspan,
-                           rowspan: cell.rowspan, align: cell.alignment, valign: cell.vertical_alignment)
-            inline_content(td, cell, "#{path}/#{i}/#{j}")
-            append(tr, klass == C::Tables::HeaderTableCell ? "th" : "td", td)
+            append(body, "tr", tr)
           end
-          append(body, "tr", tr)
         end
         result.tbody = body
         result
