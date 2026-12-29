@@ -464,12 +464,16 @@ module Metanorma
           rescue LoadError
             nil
           end
+          # WhitespaceTokenizer keeps its split-character tables in
+          # mutable array constants (SIMPLE_PRE, SIMPLE_POST, PAIR_PRE,
+          # PAIR_POST, PRE_N_POST), read on every #tokenize (the ISO/GB
+          # House Style text checks), and FS is a private Regexp constant.
+          # Seal the namespace constants and FS so a worker can tokenize.
+          defined?(::Tokenizer) and
+            seal_namespace_constants!(::Tokenizer, tolerant: true)
           return unless defined?(::Tokenizer::WhitespaceTokenizer)
 
-          # FS is a private Regexp constant read by Tokenizer#tokenize.
-          Ractor.make_shareable(
-            ::Tokenizer::WhitespaceTokenizer.const_get(:FS),
-          )
+          seal_private_constant!(::Tokenizer::WhitespaceTokenizer, :FS)
         end
 
       # Ruby's WeakRef keeps its referents in a class variable (@@__map),
