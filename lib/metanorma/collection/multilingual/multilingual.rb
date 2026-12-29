@@ -630,7 +630,10 @@ module Metanorma
       end
 
       def to_bilingual(input)
-        ctx = Moxml.new
+        # The two-column transform looks up the matching translation for
+        # every aligned element. On Leptris the JCGM collection takes over
+        # an hour. Keep libxslt local to this transform.
+        ctx = Moxml.new(:nokogiri)
         presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))
         doc_first_step1 =

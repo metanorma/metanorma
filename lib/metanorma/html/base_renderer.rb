@@ -214,13 +214,26 @@ module Metanorma
 
       # The document i18n table rides in the options (i18nyaml, script),
       # where the flavor's compile leg leaves it.
+      #
+      # site_chrome, breadcrumb and alternates are the publisher site-chrome
+      # inputs of a standalone document page: site_chrome (a SiteChrome
+      # record or Hash, overriding the theme's site_chrome) is the top bar;
+      # breadcrumb ([{label:, href:}]) and alternates ([{lang:, href:,
+      # label:, current:}]) are per-document and emitted as a breadcrumb
+      # trail, hreflang alternate links and an edition switcher.
       def generate_full_document(document, theme: nil, headless: false,
-        labeller_profile: nil, labeller_labels: nil, fonts: nil, **opts)
+        labeller_profile: nil, labeller_labels: nil, fonts: nil,
+        site_chrome: nil, breadcrumb: nil, alternates: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
         @theme = nil
         reset_document_collections
+        @site_chrome_override = coerce_site_chrome(site_chrome)
+        @breadcrumb_entries =
+          coerce_chrome_records(SiteChrome::Crumb, breadcrumb)
+        @alternate_entries =
+          coerce_chrome_records(SiteChrome::Alternate, alternates)
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])
         @labeller = build_labeller(labeller_profile, labeller_labels)
@@ -233,6 +246,35 @@ module Metanorma
       end
 
       private
+
+      # The site chrome option and the per-document breadcrumb/alternates
+      # records: a model instance passes through, a Hash (or array of
+      # Hashes) loads into the matching SiteChrome record.
+      def coerce_site_chrome(value)
+        case value
+        when nil then nil
+        when SiteChrome then value
+        when Hash then SiteChrome.from_hash(value)
+        else
+          raise ArgumentError,
+                "site_chrome must be a Hash or Metanorma::Html::SiteChrome, " \
+                "got #{value.class}"
+        end
+      end
+
+      def coerce_chrome_records(klass, value)
+        items = value.is_a?(Hash) ? [value] : Array(value)
+        items.map do |item|
+          case item
+          when klass then item
+          when Hash then klass.from_hash(item)
+          else
+            raise ArgumentError,
+                  "#{klass.name.split('::').last} entries must be Hashes, " \
+                  "got #{item.class}"
+          end
+        end
+      end
 
       # The document's label table: the flavor's i18n overlay over the
       # shared vocabulary (isodoc-i18n, the rhoella-backed engine). It
@@ -358,6 +400,9 @@ module Metanorma
         @current_section_id = nil
         @current_section_number = nil
         @chrome_labels = nil
+        @site_chrome_override = nil
+        @breadcrumb_entries = nil
+        @alternate_entries = nil
       end
 
       def next_table_footnote_scope
@@ -522,16 +567,76 @@ module Metanorma
           end
       end
 
-      # Site-mode hooks. A site build mixes Html::SitePage into the renderer:
-      # that module supplies the site top bar, the right-hand "on this page"
-      # rail and puts the site navigation in the sidebar, while a
-      # single-document render keeps the document's own chrome.
+      # Publisher site chrome. A site build mixes Html::SitePage into the
+      # renderer: that module supplies the site top bar from the site
+      # configuration, the right-hand "on this page" rail and puts the site
+      # navigation in the sidebar. A single-document render gets its site
+      # chrome from the Generator inputs (site_chrome, breadcrumb,
+      # alternates) and the theme's site_chrome record.
       def sidebar_toc_html
         build_toc_html(@toc_entries)
       end
 
       def site_topbar_html
-        nil
+        config = site_chrome_config
+        brand = config&.brand
+        nav = Array(config&.nav)
+        return nil if brand.nil? && nav.empty?
+
+        render_liquid("_site_topbar.html.liquid", {
+                        "brand_name" => brand&.name,
+                        "brand_logo" => brand&.logo,
+                        "brand_href" => brand&.href.to_s,
+                        "nav" => nav.map do |link|
+                          { "label" => link.label, "href" => link.href }
+                        end,
+                        "nav_label" => chrome_string("site_navigation", "Site"),
+                      })
+      end
+
+      def site_breadcrumb_html
+        crumbs = Array(@breadcrumb_entries)
+        return nil if crumbs.empty?
+
+        render_liquid("_site_breadcrumb.html.liquid", {
+                        "label" => chrome_string("breadcrumb", "Breadcrumb"),
+                        "crumbs" => crumbs.map do |crumb|
+                          { "label" => crumb.label.to_s,
+                            "href" => crumb.href.to_s }
+                        end,
+                      })
+      end
+
+      def site_alternates_html
+        entries = site_alternate_records
+        return nil if entries.empty?
+
+        render_liquid("_site_alternates.html.liquid", {
+                        "label" => chrome_string("language_editions",
+                                                 "Language editions"),
+                        "alternates" => entries,
+                      })
+      end
+
+      # The sibling-edition records emitted as `<link rel="alternate"
+      # hreflang=…>` in the document head.
+      def site_alternate_records
+        Array(@alternate_entries).filter_map do |alt|
+          lang = alt.lang.to_s
+          href = alt.href.to_s
+          next if lang.empty? || href.empty?
+
+          label = alt.label.to_s
+          { "lang" => lang, "href" => href,
+            "label" => label.empty? ? lang : label,
+            "current" => alt.current ? true : false }
+        end
+      end
+
+      # The site chrome record for this render: the Generator option wins
+      # over the theme's own `site_chrome` record.
+      def site_chrome_config
+        @site_chrome_override || theme.site_chrome
       end
 
       # The site navigation tree placed in the sidebar (SitePage supplies it
@@ -568,6 +673,9 @@ module Metanorma
                         "labels" => chrome_labels,
                         "labels_json" => labels_json,
                         "site_topbar" => site_topbar_html,
+                        "site_breadcrumb" => site_breadcrumb_html,
+                        "site_alternates" => site_alternates_html,
+                        "alternates" => site_alternate_records,
                         "site_right_rail" => site_right_rail_html,
                         "site_layout" => site_layout?,
                       })
@@ -685,6 +793,11 @@ module Metanorma
                                   default: "Scrollable formula" },
         "scrollable_code" => { key: "scrollable_code",
                                default: "Scrollable code" },
+        # Publisher site chrome (site_chrome, breadcrumb, alternates).
+        "site_navigation" => { key: "site_navigation", default: "Site" },
+        "breadcrumb" => { key: "breadcrumb", default: "Breadcrumb" },
+        "language_editions" => { key: "language_editions",
+                                 default: "Language editions" },
       }.freeze
       Ractor.make_shareable(CHROME_I18N_KEYS)
 

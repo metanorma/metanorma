@@ -7,6 +7,7 @@ module Metanorma
         class FnElement < Lutaml::Model::Serializable
           attribute :id, :string
           attribute :anchor, :string
+          attribute :language, :string
           attribute :reference, :string
           attribute :hiddenref, :boolean
           attribute :target, :string
@@ -81,6 +82,7 @@ module Metanorma
             ordered
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
+            map_attribute "language", to: :language
             map_attribute "reference", to: :reference
             map_attribute "hiddenref", to: :hiddenref
             map_attribute "target", to: :target

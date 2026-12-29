@@ -7,25 +7,19 @@ require_relative "../../util"
 module Metanorma
   class Collection
     class Renderer
-      # HTML fragment construction through the Moxml facade. The
-      # parse_html entry point gives the engine's HTML serializer, and
-      # parse_html_fragment gives the HTML fragment semantics the old
-      # builder's `<<` had (entities, inline markup, raw ampersands).
+      # HTML fragments for the collection's Liquid metadata.
       module HtmlTree
         module_function
 
-        # An empty document for HTML fragment construction. The Moxml
-        # element serializer writes the fragment; the HTML parser is not
-        # involved, so there is no implicit html/body root to remove.
+        # Liquid receives the serialized HTML as a string. Keep libxml's
+        # line breaks between list items, which index_object_docrefs flattens
+        # to spaces, without changing the adapter for collection XML.
         def document
-          Moxml.new.create_document
+          Moxml.new(:nokogiri).create_document
         end
 
-        # Serialize a constructed fragment through the Moxml facade.
-        # Moxml's element serializer writes U+00A0 literally; the HTML
-        # serializer this replaces emitted the named reference.
-        def serialize(node)
-          node.to_xml.gsub("\u00a0", "&nbsp;")
+        def serialize(document)
+          document.to_html(encoding: "UTF-8").chomp.gsub("\u00a0", "&nbsp;")
         end
 
         def append_element(parent, name, attrs = {})
@@ -238,9 +232,10 @@ module Metanorma
       # @param options [Hash]
       # @raise [ArgumentError]
       def check_options(options)
-        (options[:format].is_a?(Array) && (FORMATS & options[:format]).any?) or
+        formats = options[:format]
+        (formats.is_a?(Array) && FORMATS.intersect?(formats)) or
           raise ArgumentError,
-                "Need to specify formats (xml,html,pdf,pdf-portfolio,doc)"
+                "Need to specify formats (#{FORMATS.join(',')})"
       end
 
       def pdfconv(added_options)
@@ -395,7 +390,7 @@ module Metanorma
         builder.div do |div|
           node.children.each { |n| @isodoc.parse(n, div) }
         end
-        HtmlTree.serialize(document.root)
+        HtmlTree.serialize(document)
       end
 
       def eref2link(docxml, _presxml)

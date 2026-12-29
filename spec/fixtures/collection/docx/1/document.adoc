@@ -1,0 +1,26 @@
+= Multi-dimensional measuring instruments
+:docidentifier: OIML R 129-1
+:docnumber: 129
+:partnumber: 1
+:edition: 2020
+:revdate: 2020-01-01
+:copyright-year: 2020
+:language: en
+:title-main-en: Multi-dimensional measuring instruments
+:title-part-en: Metrological and technical requirements
+:title-main-fr: Instruments de mesure multidimensionnels
+:title-part-fr: Exigences métrologiques et techniques
+:doctype: international-recommendation
+:docstage: 60
+:docsubstage: 60
+:technical-committee-number: 7
+:technical-committee: Dimensional measuring instruments
+:toclevels-pdf: 2
+:mn-document-class: standoc
+:mn-output-extensions: xml,html,pdf,rxl
+:imagesdir: images
+:local-cache-only:
+
+== Scope
+
+This Recommendation specifies the metrological and technical requirements for the type evaluation of multi-dimensional measuring instruments used to determine the dimensions and/or dimensional volume of an object for the purpose of calculating charges for postage, freight or storage.
