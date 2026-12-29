@@ -69,7 +69,7 @@ module Metanorma
       #   +[nil, nil]+ if +file+ does not split.
       def header(file)
         file or return [nil, nil]
-        lines = file.split("\n")
+        lines = file.delete_prefix("\uFEFF").split("\n")
         trailing = file.end_with?("\n") ? "\n" : ""
         idx = header_end(lines)
         hdr = lines.take(idx)
@@ -80,20 +80,28 @@ module Metanorma
       # Comments, attributes and preprocessor directives may precede the
       # title. Only the title block can contain free-form author details.
       def header_end(lines)
-        idx = skip_header_entries(lines, 0)
-        return idx unless lines[idx]&.match?(/\A=\s+/)
+        start = skip_header_entries(lines, 0)
+        idx = start
+        idx += 1 while lines[idx]&.match?(/\A\[.*\]\s*\z/)
+        return start unless document_title?(lines, idx)
 
         idx += 1 while idx < lines.length && !lines[idx].strip.empty?
         skip_header_entries(lines, idx)
       end
       private :header_end
 
+      def document_title?(lines, idx)
+        lines[idx]&.match?(/\A[=#]\s+/) ||
+          lines[idx + 1]&.match?(/\A={2,}\s*\z/)
+      end
+      private :document_title?
+
       def skip_header_entries(lines, idx)
         entry = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
         while (line = lines[idx])
           break unless line.match?(entry)
 
-          idx += 1
+          idx = next_header_line(lines, idx)
           next unless line.start_with?(":")
 
           # A standalone + continues the attribute onto the following line.
@@ -102,6 +110,16 @@ module Metanorma
         idx
       end
       private :skip_header_entries
+
+      def next_header_line(lines, idx)
+        delimiter = lines[idx].rstrip
+        idx += 1
+        return idx unless delimiter.match?(%r{\A/{4,}\z})
+
+        idx += 1 while idx < lines.length && lines[idx].rstrip != delimiter
+        idx + 1
+      end
+      private :next_header_line
 
       # Read metanorma-specific attributes from an Asciidoc header.
       # Supports both bare (e.g. +:document-class:+) and +mn-+ prefixed

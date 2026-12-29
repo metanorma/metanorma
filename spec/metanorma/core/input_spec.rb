@@ -406,6 +406,14 @@ RSpec.describe Metanorma::Input::Asciidoc do
     end
   end
   describe "header extraction" do
+    ["[%hardbreaks]\n= T", "# T", "Title\n====="].each do |title|
+      it "reads options after the title #{title.inspect}" do
+        input = "#{title}\n:mn-document-class: standoc\n:novalid:\n\n== Scope"
+        expect(described_class.new.extract_metanorma_options(input))
+          .to eq(type: "standoc", novalid: true)
+      end
+    end
+
     ["// lead", ":foo: 1"].each do |prefix|
       it "finds the document class after #{prefix} and a separated title" do
         input = "#{prefix}\n\n= T\n:mn-document-class: standoc\n\n== Scope"

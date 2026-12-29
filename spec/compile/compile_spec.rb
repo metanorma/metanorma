@@ -45,17 +45,50 @@ RSpec.describe Metanorma::Compile do
       Dir.mktmpdir do |dir|
         input = File.join(dir, "t.adoc")
         File.write(input, content)
+        yield dir if block_given?
         formats = %i[xml presentation html]
         formats << :docx if docx
         described_class.new.compile(
-          input, extension_keys: formats,
+          input, extension_keys: formats, base_dir: dir,
                  output_dir: dir, install_fonts: false, **options
         )
-        outputs = %w[xml presentation.xml html].map do |ext|
-          File.read(File.join(dir, "t.#{ext}"))
+        read_outputs(dir, docx)
+      end
+    end
+
+    def read_outputs(dir, docx)
+      outputs = %w[xml presentation.xml html].map do |ext|
+        File.read(File.join(dir, "t.#{ext}"))
+      end
+      outputs << docx_body_text(File.join(dir, "t.docx")) if docx
+      outputs
+    end
+
+    ["\uFEFF", "////\nLicence\n////\n", "[[doc]]\n"].each do |prefix|
+      it "infers the type with #{prefix.inspect} before the title" do
+        outputs = compile_outputs("#{prefix}#{adoc}")
+        expect(outputs).to all(include("Body one."))
+      end
+    end
+
+    [1, 2].each do |count|
+      it "keeps novalid out of a body of #{count} includes",
+         :aggregate_failures do
+        outputs = compile_included_sections(count)
+        expect(outputs).to all(include("Body #{count}."))
+        expect(outputs.join).not_to include(":novalid:")
+      end
+    end
+
+    def compile_included_sections(count)
+      header = adoc.split("\n\n").first
+      includes = (1..count).map { |i| "include::s#{i}.adoc[]" }
+      input = "#{header}\n\n#{includes.join("\n\n")}\n"
+      compile_outputs(input, type: "standoc") do |dir|
+        (1..count).each do |i|
+          path = File.join(dir, "s#{i}.adoc")
+          File.write(path, "== Clause #{i}\nBody #{i}.\n")
         end
-        outputs << docx_body_text(File.join(dir, "t.docx")) if docx
-        outputs
       end
     end
 
