@@ -57,7 +57,8 @@ RSpec.describe Metanorma::Collection do
                                    bare: nil,
                                    sectionsplit: "true",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     f = "spec/fixtures/collection/test_sectionsplit.html_collection"
     expect(File.exist?("#{f}/index.html")).to be true
     index = File.read("#{f}/index.html")
@@ -192,7 +193,8 @@ RSpec.describe Metanorma::Collection do
                                    bare: nil,
                                    sectionsplit: "true",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     f = "spec/fixtures/collection/test_sectionsplit.html_collection"
     expect(File.exist?("#{f}/index.html")).to be true
     expect(File.exist?("#{f}/_test_sectionsplit_attachments/LICENSE.TXT")).to be true
@@ -227,7 +229,8 @@ RSpec.describe Metanorma::Collection do
                                    sectionsplit: "true",
                                    sectionsplit_filename: "file_{basename}_{document-num}_{sectionsplit-num}",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     f = "spec/fixtures/collection/test_sectionsplit.html_collection"
     expect(File.exist?("#{f}/index.html")).to be true
     index = File.read("#{f}/index.html")
@@ -297,7 +300,8 @@ RSpec.describe Metanorma::Collection do
                                    sectionsplit: "true",
                                    sectionsplit_filename: "outdir/file_{basename}_{document-num}_{sectionsplit-num}",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     expect(File.exist?("#{f}/index.html")).to be true
     index = File.read("#{f}/index.html")
     expect(index).not_to include '<a href="file_test_sectionsplit_0_1.html">'
@@ -359,6 +363,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("rice-en.final.presentation.xml.0.xml")).to be false
@@ -424,6 +429,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
 
@@ -507,6 +513,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("rice-en.final.presentation.xml.0.xml")).to be false
@@ -564,6 +571,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("#{OUTPATH}/collection.xml")).to be true
@@ -603,6 +611,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("#{OUTPATH}/footnotes.xml.1.html")).to be true
@@ -721,7 +730,8 @@ RSpec.describe Metanorma::Collection do
     original_add = Metanorma::Collection::Renderer.method(:render)
     allow(Metanorma::Collection::Renderer)
       .to receive(:render) do |col, opts|
-      original_add.call(col, opts.merge(compile: { install_fonts: false }))
+      original_add.call(col, opts.merge(compile: { install_fonts: false,
+                                                   novalid: true }))
     end
   end
 end
