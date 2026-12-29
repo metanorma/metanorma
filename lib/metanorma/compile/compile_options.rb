@@ -222,7 +222,7 @@ module Metanorma
       end
 
       def get_isodoc_fileparams(options, ret)
-        %i(i18nyaml relatonrenderconfig).each do |k|
+        %i(i18nyaml relatonrenderconfig htmlsitechrome).each do |k|
           dir = File.dirname(options[:filename])
           ret[k] or next
           (Pathname.new ret[k]).absolute? or

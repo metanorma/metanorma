@@ -18,6 +18,7 @@ require_relative "core/flavor_registry"
 require_relative "core/flavors"
 require_relative "core/flavor_loader"
 require_relative "core/ractor_publication"
+require_relative "core/html_site_chrome"
 require_relative "core/isodoc"
 require_relative "core/boilerplate"
 

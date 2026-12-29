@@ -222,7 +222,8 @@ module Metanorma
       # trail, hreflang alternate links and an edition switcher.
       def generate_full_document(document, theme: nil, headless: false,
         labeller_profile: nil, labeller_labels: nil, fonts: nil,
-        site_chrome: nil, breadcrumb: nil, alternates: nil, **opts)
+        site_chrome: nil, breadcrumb: nil, alternates: nil,
+        site_labels: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
@@ -235,6 +236,7 @@ module Metanorma
           coerce_chrome_records(SiteChrome::Alternate, alternates)
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])
+        apply_site_labels(site_labels)
         @labeller = build_labeller(labeller_profile, labeller_labels)
         @numbering = @labeller || flavor_numbering
         apply_document_fonts(fonts)
@@ -292,6 +294,15 @@ module Metanorma
       # unavailable.
       def i18n_labels
         @i18n&.get || {}
+      end
+
+      # The site-level label layer (the site-chrome file's `labels:` map)
+      # merged over the document's loaded label table: the footer credit
+      # and any other chrome string a publisher renames.
+      def apply_site_labels(labels)
+        return unless labels.is_a?(::Hash) && !labels.empty?
+
+        @i18n&.merge_labels(labels)
       end
 
       # The flat string vocabulary a LADL profile's {key} tokens resolve
@@ -395,7 +406,7 @@ module Metanorma
 
       # Renders only the document body content (no html/head/styles
       # assembly) — for embedding classic-rendered content into a host page.
-      def generate_body(document, theme: nil, **opts)
+      def generate_body(document, theme: nil, site_labels: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
@@ -403,6 +414,7 @@ module Metanorma
         reset_document_collections
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])
+        apply_site_labels(site_labels)
         @numbering = @labeller || flavor_numbering
         render(@document) || ""
       end
