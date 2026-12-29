@@ -203,7 +203,8 @@ module Metanorma
         return unless node.is_a?(CORE::Base)
 
         unless Array(node.element_attributes).empty? ||
-            node.is_a?(CORE::SpanElement)
+            node.is_a?(CORE::SpanElement) ||
+            node.is_a?(CORE::ReviewerBlock)
           unsupported(node, path,
                       "element attributes")
         end

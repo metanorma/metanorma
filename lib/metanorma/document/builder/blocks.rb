@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "base64"
+require "date"
 
 module Metanorma
   module Document
@@ -37,6 +38,8 @@ module Metanorma
             Array(node.children).each_with_index do |child, i|
               block(parent, child, "#{path}/open/#{i}")
             end
+          when CORE::ReviewerBlock
+            reviewer_annotation(node, path)
           when CORE::AnnotationBlock
             note_block(parent, node, path)
           when CORE::Block
@@ -239,9 +242,9 @@ module Metanorma
         end
 
         def note_block(parent, node, path)
-          unless node.annotation_type.to_s.downcase == "note"
-            unsupported(node, path,
-                        "annotation #{node.annotation_type}")
+          type = node.annotation_type.to_s.downcase
+          unless type.empty? || type == "note"
+            return admonition_block(parent, node, path, type)
           end
           note = C::Blocks::NoteBlock.new(id: id(node, path))
           name = title_text(node.title) if node.title
@@ -260,6 +263,56 @@ module Metanorma
             block(note, child, "#{path}/blocks/#{i}")
           end
           append(note_parent(parent) || parent, "note", note)
+        end
+
+        # A warning/caution/important/tip admonition block (the legacy
+        # Asciidoctor admonition: `<admonition type="warning">`).
+        def admonition_block(parent, node, path, type)
+          type = "editorial" if type == "editor"
+          admonition = C::MultiParagraph::AdmonitionBlock.new(
+            id: id(node, path), type: type,
+          )
+          inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
+          unless inlines.empty?
+            append(admonition, "p",
+                   paragraph(node, "#{path}/p", authored: false,
+                                                children: inlines))
+          end
+          blocks.each_with_index do |child, i|
+            block(admonition, child, "#{path}/blocks/#{i}")
+          end
+          append(parent, "admonition", admonition)
+        end
+
+        # A reviewer annotation block: the legacy sidebar annotation moves
+        # out of the flow into the document's `<annotation-container>`.
+        def reviewer_annotation(node, path)
+          unless @root.class.attributes.key?(:annotation_container)
+            unsupported(node, path, "reviewer annotation")
+          end
+
+          container = (@root.annotation_container ||=
+                         ::Metanorma::Standoc::Document::AnnotationContainer.new)
+          annotation = ::Metanorma::Standoc::Document::AnnotationContainer::
+            Annotation.new(
+              id: "_#{Metanorma::Utils.random_uuid}",
+              reviewer: node.attr("reviewer") || node.attr("source") ||
+                "(Unknown)",
+              from: node.attr("from"),
+              to: node.attr("to") || node.attr("from"),
+              type: node.attr("type") || "review",
+              date: annotation_date(node.attr("date")),
+            )
+          Array(node.children).each_with_index do |child, index|
+            block(annotation, child, "#{path}/annotation/#{index}")
+          end
+          append(container, "annotation", annotation)
+        end
+
+        def annotation_date(value)
+          date = value.to_s
+          date = ::Date.today.iso8601 if date.empty?
+          date.include?("T") ? date : "#{date}T00:00:00Z"
         end
 
         # The legacy annotation cleanup moves a note into its preceding block

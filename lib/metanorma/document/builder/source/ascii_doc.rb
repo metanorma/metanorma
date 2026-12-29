@@ -38,10 +38,34 @@ module Metanorma
 
             def normalize(parsed, core)
               stem_notation(parsed, core)
+              reviewer_annotations(parsed, core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
               bare_link_labels(core)
               typography(core)
+            end
+
+            # A reviewer annotation's block attribute list (reviewer, date,
+            # from, to): the AsciiDoc parse model keeps it on the reviewer
+            # comment block, the CoreModel ReviewerBlock drops it; restore
+            # the attributes on the paired nodes.
+            def reviewer_annotations(parsed, core)
+              originals = collect_nodes(
+                parsed, ::Ceradoc::AsciiDoc::Model::Block::ReviewerComment,
+              )
+              converted = collect_nodes(
+                core, ::Ceradoc::CoreModel::ReviewerBlock,
+              )
+              return if originals.empty? || converted.empty?
+
+              originals.zip(converted).each do |original, node|
+                next unless node
+
+                Array(original.attributes&.named).each do |attr|
+                  node.set_attr(attr.name.to_s,
+                                Array(attr.value).map(&:to_s).join(","))
+                end
+              end
             end
 
             # A bare-URL link macro (`url[]`) parses to a link whose content
