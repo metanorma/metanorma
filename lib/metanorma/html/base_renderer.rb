@@ -267,6 +267,8 @@ module Metanorma
       # defect and fails the render loudly.
       def build_labeller(profile_path, labels)
         profile_path.nil? || profile_path.empty? and return nil
+        return nil if presentation_fragment?
+
         Labeller.new(profile_path, labels: labeller_vocab(labels),
                                    root: @document)
       end
@@ -280,6 +282,7 @@ module Metanorma
       def flavor_numbering
         flavor = numbering_flavor
         return nil unless flavor && LabelProfile.kaleidl?(flavor)
+        return nil if presentation_fragment?
 
         path = LabelProfile.path_for(flavor) or return nil
         Labeller.new(path, labels: labeller_vocab(nil), root: @document,
@@ -289,6 +292,19 @@ module Metanorma
       rescue StandardError => e
         record_render_warning("kaleidl numbering skipped: #{e.class}: #{e.message}")
         nil
+      end
+
+      # A section-split page is a slice of a larger document's presentation
+      # XML: the collection cross-reference preprocessor restamps the root
+      # type with its internal key (not "presentation"), and the page keeps
+      # the whole document's isodoc autonums. The LADL profile numbers the
+      # fragment alone and would restart at 1, so a fragment keeps isodoc's
+      # numbers.
+      def presentation_fragment?
+        return false unless defined?(@document) && @document
+
+        type = safe_attr(@document, :type).to_s
+        !type.empty? && type != "presentation"
       end
 
       public

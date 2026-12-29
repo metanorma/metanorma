@@ -398,7 +398,7 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/_dummy_attachments/LICENSE1.TXT")).to be true
     rice = File.read("#{OUTPATH}/rice-en.final.xml.1.html")
     expect(rice).to include %(This document is updated in <a href="rice-amd.final.html">ISO 17301-1:2016/Amd.1:2017</a>)
-    expect(rice).to include %(It is not applicable to cooked rice products, which are not discussed in <a href="rice-en.final.xml.2.html#anotherclause_ISO_17301-1_2016_ISO_17301-1_2016_2_This_is_another_clause"><span class="citesec">Clause 2</span></a> or <a href="rice-en.final.xml.3.html#thirdclause_ISO_17301-1_2016_ISO_17301-1_2016_3_This_is_another_clause"><span class="citesec">Clause 3</span></a>.</p>)
+    expect(rice).to include %(It is not applicable to cooked rice products, which are not discussed in <a href="rice-en.final.xml.2.html#anotherclause_ISO_17301-1_2016_ISO_17301-1_2016_2_This_is_another_clause"><span class="xref-section"><span class="element-label">Clause</span> 2</span></a> or <a href="rice-en.final.xml.3.html#thirdclause_ISO_17301-1_2016_ISO_17301-1_2016_3_This_is_another_clause"><span class="xref-section"><span class="element-label">Clause</span> 3</span></a>.</p>)
     expect(rice).to include %(<div id=\"_scope_ISO_17301-1_2016_ISO_17301-1_2016_1_Scope\">)
     # resolves SVG references to Express
     expect(rice).to match %r{<a xlink:href="dummy.html#E1_ISO_17302">\s+<rect x="324\.69" y="450\.52"}m
@@ -548,13 +548,15 @@ RSpec.describe Metanorma::Collection do
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
       .to include %(This document is updated in <a href="rice-amd.final.html">ISO 17301-1:2016/Amd.1:2017</a>)
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
-      .to include %(It is not applicable to cooked rice products, which are not discussed in <a href="#anotherclause_ISO_17301-1_2016"><span class="citesec">Clause 2</span></a> or <a href="#thirdclause_ISO_17301-1_2016"><span class="citesec">Clause 3</span></a>.</p>)
+      .to include %(It is not applicable to cooked rice products, which are not discussed in <a href="#anotherclause_ISO_17301-1_2016" class="xref"><span class="xref-section"><span class="element-label">Clause</span> 2</span></a> or <a href="#thirdclause_ISO_17301-1_2016" class="xref"><span class="xref-section"><span class="element-label">Clause</span> 3</span></a>.</p>)
     # demonstrate that erefs are removed if they point to another document in the repository,
     # and point to the right sectionsplit file
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
       .to include %(This document is also unrelated to <a href="dummy.xml.3.html#what">)
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
-      .to include %{This document is also unrelated to <a href="dummy.xml.3.html#what"><span class="stdpublisher">current-metanorma-collection/ISO</span> <span class="stddocNumber">17302</span>:<span class="stdyear">2016</span> 3 What?</a>.</p><p id="_001_ISO_17301-1_2016">This document uses schemas <a href="#express-schema_E0_ISO_17301-1_2016">E0/A0</a>, <a href="dummy.xml.2.html#A1_ISO_17302_2016_ISO_17302_2016_2">E1/A1</a> and <a href="dummy.xml.4.html#E2_ISO_17302_2016_ISO_17302_2016_4">E2</a> as well as <a href="#express-schema_E0_ISO_17301-1_2016"><span class="stdpublisher">metanorma-collection</span> Missing:express-schema:E<span class="stddocNumber">0</span> / current-metanorma-collection/Missing:express-schema:E0</a>.}
+      .to include %{This document is also unrelated to <a href="dummy.xml.3.html#what"><span class="ref-publisher-name">current-metanorma-collection/ISO</span> <span class="ref-doc-number">17302</span>:<span class="ref-year">2016</span> 3 What?</a>.</p>}
+    expect(File.read("#{OUTPATH}/rice-en.final.html"))
+      .to include %{<p id="_001_ISO_17301-1_2016">This document uses schemas <a href="#express-schema_E0_ISO_17301-1_2016" class="xref">E0/A0</a>, <a href="dummy.xml.2.html#A1_ISO_17302_2016_ISO_17302_2016_2">E1/A1</a> and <a href="dummy.xml.4.html#E2_ISO_17302_2016_ISO_17302_2016_4">E2</a> as well as <a href="#express-schema_E0_ISO_17301-1_2016" class="xref"><span class="ref-publisher-name">metanorma-collection</span> Missing:express-schema:E<span class="ref-doc-number">0</span> / current-metanorma-collection/Missing:express-schema:E0</a>.}
     FileUtils.rm_rf of
   end
 
@@ -591,7 +593,7 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/rice-en.final.xml.2.html"))
       .to be true
     expect(File.read("#{OUTPATH}/rice-en.final.xml.1.html"))
-      .to include %(This document is updated in <b>** Unresolved reference to document ISO 17301-1:2016/Amd.1:2017 from eref</b>.</p>)
+      .to include %(This document is updated in <strong>** Unresolved reference to document ISO 17301-1:2016/Amd.1:2017 from eref</strong>.</p>)
     expect(File.read("#{OUTPATH}/rice-en.final.xml.1.html"))
       .to include %(This document uses schemas E0/A0, E1/A1 and express-schema/E2 as well as express-schema/E0)
     expect(File.read("#{OUTPATH}/rice-en.final.xml.1.html"))
