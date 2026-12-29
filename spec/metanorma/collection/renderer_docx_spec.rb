@@ -50,4 +50,24 @@ RSpec.describe Metanorma::Collection::Renderer do
     expect(render(%i[doc docx])).to eq([path])
     expect(Uniword::DocumentWriter).to have_received(:new).once
   end
+
+  context "with bilingual alignment" do
+    let(:manifest) { "spec/fixtures/collection/docx/bilingual.yml" }
+    let(:english) { "Measure the length in metres." }
+    let(:french) { "Mesurer la longueur en mètres." }
+
+    def aligned_paragraphs
+      xml = File.read(File.join(outdir, "collection.presentation.xml"))
+      document = Nokogiri::XML(xml, &:strict).remove_namespaces!
+      document.xpath("//doc-container[1]//align-cell/p").map(&:text)
+    end
+
+    it "keeps both bodies in separate Word sections", :aggregate_failures do
+      expect(render(%i[doc docx])).to eq([path])
+      expect(aligned_paragraphs).to eq([english, french])
+      sentences = Regexp.union(english, french)
+      expect(member_texts.map { |text| text.scan(sentences) })
+        .to eq([[english], [french]])
+    end
+  end
 end

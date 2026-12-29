@@ -260,52 +260,67 @@ module Metanorma
         warn "\n\n\n\n\nConcatenate: #{DateTime.now.strftime('%H:%M:%S')}"
         concatenate_presentation?(options) and
           options[:format] << :presentation
-        concatenate_prep(col, options)
-        concatenate_outputs(options)
+        word_xml = concatenate_prep(col, options)
+        concatenate_outputs(options, word_xml)
       end
 
       def concatenate_presentation?(options)
         options[:format].intersect?(%i(pdf doc docx)) ||
-          (@directives.detect { |d| d.key == "bilingual" } &&
-          options[:format].include?(:html))
+          (bilingual? && options[:format].include?(:html))
+      end
+
+      def bilingual?
+        @directives.any? { |d| d.key == "bilingual" }
       end
 
       def concatenate_prep(col, options)
-        warn options[:format]
-        %i(xml presentation).each do |e|
-          options[:format].include?(e) or next
-          ext = e == :presentation ? "presentation.xml" : e.to_s
-          File.open(File.join(@outdir, "collection.#{ext}"), "w:UTF-8") do |f|
-            b = concatenate1(col.clone, e).to_xml
-            e == :presentation and b = concatenate_presentation(b)
-            f.write(b)
-          end
+        formats = options[:format]
+        warn formats
+        if formats.include?(:xml)
+          write_collection_xml("xml", concatenate1(col.clone, :xml).to_xml)
         end
+        return unless formats.include?(:presentation)
+
+        concatenate_presentation(col, formats)
       end
 
-      def concatenate_presentation(xml)
-        @directives.detect { |d| d.key == "bilingual" } and
+      def write_collection_xml(extension, xml)
+        File.write(File.join(@outdir, "collection.#{extension}"), xml,
+                   encoding: "UTF-8")
+      end
+
+      def concatenate_presentation(col, formats)
+        xml = concatenate1(col.clone, :presentation).to_xml
+        if bilingual?
+          # Alignment flattens the first member's clauses into parallel cells.
+          # Word needs the original clause tree for each member's own section.
+          word_xml = xml if formats.intersect?(%i(doc docx))
           xml = Metanorma::Collection::Multilingual
             .new({ align_cross_elements: %w(p note) }).to_bilingual(xml)
-        xml
+        end
+        write_collection_xml("presentation.xml", xml)
+        word_xml
       end
 
-      def concatenate_outputs(options)
+      def concatenate_outputs(options, word_xml = nil)
+        formats = options[:format]
         pres, compile_opts = concatenate_outputs_prep(options)
         warn pp compile_opts
-        options[:format].include?(:pdf) and pdfconv(compile_opts).convert(pres)
-        options[:format].include?(:"pdf-portfolio") and
+        formats.include?(:pdf) and pdfconv(compile_opts).convert(pres)
+        formats.include?(:"pdf-portfolio") and
           pdfconv(pdf_portfolio_mn2pdf_options)
             .convert(pres, nil, nil,
                      File.join(@outdir, "collection.portfolio.pdf"))
-        options[:format].intersect?(%i(doc docx)) and concatenate_word(pres)
+        concatenate_word(formats, word_xml || pres)
         bilingual_output(options, pres)
       end
 
-      def concatenate_word(pres)
+      def concatenate_word(formats, input)
+        return unless formats.intersect?(%i(doc docx))
+
         require_relative "../../docx"
-        Metanorma::Docx::Adapter.new.convert_collection(
-          pres, File.join(@outdir, "collection.docx")
+        Metanorma::Docx::Adapter.new(base_dir: @outdir).convert_collection(
+          input, File.join(@outdir, "collection.docx")
         )
       end
 
@@ -348,8 +363,7 @@ module Metanorma
       end
 
       def bilingual_output(options, pres)
-        @directives.detect { |d| d.key == "bilingual" } &&
-          options[:format].include?(:html) and
+        bilingual? && options[:format].include?(:html) and
           Metanorma::Collection::Multilingual.new(
             { flavor: Util::taste2flavor(flavor).to_sym,
               converter_options: PdfOptionsNode.new(Util::taste2flavor(flavor),

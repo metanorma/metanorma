@@ -142,14 +142,19 @@ module Metanorma
                       source_dir: source_dir(xml_input))
       end
 
+      COLLECTION_MEMBERS = "/*/*[local-name()='doc-container']/" \
+                           "*[local-name()='metanorma']"
+
+      # Accept a presentation file or the collection XML before alignment.
       # Keep one builder and one set of bookmark and relationship IDs for
       # the package. Each inline document has its own cover, ToC and body.
       # Attachment containers have no metanorma root.
-      def convert_collection(path, output_path)
-        collection = Moxml.parse(File.read(path, encoding: "UTF-8"))
-        members = collection.xpath("/*/*[local-name()='doc-container']/" \
-                                   "*[local-name()='metanorma']")
-        doc = start_document(source_dir(path))
+      def convert_collection(xml_input, output_path)
+        directory = source_dir(xml_input)
+        xml = directory ? File.read(xml_input, encoding: "UTF-8") : xml_input
+        collection = Moxml.parse(xml)
+        members = collection.xpath(COLLECTION_MEMBERS)
+        doc = start_document(directory)
         members.each_with_index do |member, index|
           append_member(doc, member, last: index == members.size - 1)
         end

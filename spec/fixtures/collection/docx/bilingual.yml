@@ -1,0 +1,23 @@
+directives:
+  - documents-inline
+  - presentation-xml
+  - bilingual
+  - flavor: standoc
+bibdata:
+  title:
+    type: title-main
+    language: en
+    content: Measuring length
+  type: collection
+  docid:
+    type: JCGM
+    id: JCGM 1
+manifest:
+  level: collection
+  title: Measuring length
+  format: [xml, presentation]
+  docref:
+    - fileref: length-en.xml
+      identifier: JCGM 1 (EN)
+    - fileref: length-fr.xml
+      identifier: JCGM 1 (FR)
