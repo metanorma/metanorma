@@ -222,7 +222,22 @@ module Metanorma
           blocks.each_with_index do |child, i|
             block(note, child, "#{path}/blocks/#{i}")
           end
-          append(parent, "note", note)
+          append(note_parent(parent) || parent, "note", note)
+        end
+
+        # The legacy annotation cleanup moves a note into its preceding block
+        # when that block admits notes (a paragraph, list, figure or formula).
+        NOTE_PARENTS = %w(p ol ul dl figure formula).freeze
+
+        def note_parent(parent)
+          return nil if parent.class.name.include?("TableCell")
+
+          entry = Array(parent.element_order).last
+          name = entry.respond_to?(:name) ? entry.name.to_s : nil
+          return nil unless NOTE_PARENTS.include?(name)
+
+          value = parent.respond_to?(name) ? parent.public_send(name) : nil
+          Array(value).last
         end
       end
     end
