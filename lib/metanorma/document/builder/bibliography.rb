@@ -133,7 +133,9 @@ module Metanorma
         end
 
         def formattedref_text(text)
-          HTMLEntities.new.decode(text.to_s.gsub("&amp;amp;", "&amp;"))
+          decoded = HTMLEntities.new.decode(text.to_s.gsub("&amp;amp;", "&amp;"))
+          ::Metanorma::Utils::SmartFormat.triggers?(decoded) ?
+            ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
         end
 
         def unfetched_identifiers(match, code)
