@@ -46,7 +46,7 @@ RSpec.describe "incremental build survives sectionsplit" do
     Metanorma::Collection.parse(one).render(
       format: %i[xml], output_folder: File.join(work, "iso#{idx}"),
       preserve_unresolved: true, artifact_store_dir: @store,
-      compile: { install_fonts: false }
+      compile: { install_fonts: false, novalid: true }
     )
   ensure
     File.delete(one) if one && File.exist?(one)
@@ -62,7 +62,7 @@ RSpec.describe "incremental build survives sectionsplit" do
         format: %i[presentation html xml],
         output_folder: of,
         coverpage: "collection_cover.html",
-        compile: { install_fonts: false },
+        compile: { install_fonts: false, novalid: true },
         preserve_unresolved: true,
         artifact_store_dir: @store,
       )
@@ -124,7 +124,7 @@ RSpec.describe "incremental build survives sectionsplit" do
         expect do
           Metanorma::Collection.parse("reinflate.yml").render(
             format: %i[xml html], output_folder: "_site", reinflate: true,
-            compile: { install_fonts: false }
+            compile: { install_fonts: false, novalid: true }
           )
         end.not_to raise_error
       end

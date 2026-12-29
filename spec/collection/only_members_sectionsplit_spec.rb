@@ -26,7 +26,7 @@ RSpec.describe "only_members with sectionsplit" do
       .render(
         format: %i[xml html], output_folder: out,
         coverpage: "collection_cover.html",
-        compile: { install_fonts: false },
+        compile: { install_fonts: false, novalid: true },
         only_members: members,
       )
     out
@@ -66,7 +66,7 @@ RSpec.describe "only_members with sectionsplit" do
     col.render(
       format: %i[xml html], output_folder: out,
       coverpage: "collection_cover.html",
-      compile: { install_fonts: false },
+      compile: { install_fonts: false, novalid: true },
       only_members: guids,
     )
 
@@ -88,7 +88,7 @@ RSpec.describe "only_members with sectionsplit" do
     col.render(
       format: %i[xml html], output_folder: out,
       coverpage: "collection_cover.html",
-      compile: { install_fonts: false },
+      compile: { install_fonts: false, novalid: true },
       only_members: [resolved.first],
     )
 

@@ -239,9 +239,12 @@ module Metanorma
         # Carry the active taste through to Processor#output, so its taste-aware
         # document_transformers resolve there (metanorma-core#12).
         ret[:supplied_type] = options[:supplied_type]
+        # +novalid+ rides with the output options: the sectionsplit stage
+        # compiles the split presentation XML with these options, and a
+        # novalid compile must not gate there (metanorma#2048).
         %i(bare sectionsplit sectionsplit_filename install_fonts baseassetpath
            aligncrosselements tocfigures toctables tocrecommendations tocexamples
-           strict fonts)
+           strict fonts novalid)
           .each { |x| ret[x] ||= options[x] }
       end
 
