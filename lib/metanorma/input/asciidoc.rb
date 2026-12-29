@@ -71,39 +71,37 @@ module Metanorma
         file or return [nil, nil]
         lines = file.split("\n")
         trailing = file.end_with?("\n") ? "\n" : ""
-        blank = ->(l) { l.match?(/\A\s*\z/) }
-        attr_like = ->(l) { l.match?(%r{\A//}) || l.match?(/\A:/) }
-        # the header block runs to the first blank line; the block then
-        # extends across each run of (blank line + attribute entries),
-        # so entries separated from the block by blank lines are not
-        # dropped (metanorma-cli#528: "Please specify a standard type"
-        # on the second document of a site generate)
-        # Ignore leading blanks before the doctitle. Once the first block
-        # ends, only attribute entries and comments can extend the header.
-        idx = 0
-        idx += 1 while idx < lines.length && blank.(lines[idx])
-        idx += 1 while idx < lines.length && !blank.(lines[idx])
-        while idx < lines.length && blank.(lines[idx])
-          entry = idx + 1
-          entry += 1 while entry < lines.length && blank.(lines[entry])
-          break unless attr_like.(lines[entry].to_s)
-
-          idx = entry
-          while attr_like.(lines[idx].to_s)
-            idx += 1
-            # a `+` continuation marker: the next line belongs to the
-            # attribute value
-            idx += 1 if lines[idx].to_s.match?(/\A\+\s*\z/)
-          end
-        end
-        hdr_end = blank.(lines[idx].to_s) ? idx + 1 : idx
-        hdr = lines[0...hdr_end]
-        hdr.pop while !hdr.empty? && blank.(hdr[-1])
-        # hdr_end can pass the last index (an attribute entry ending the
-        # file without a trailing newline walks idx to lines.length);
-        # past-the-end slicing returns nil, not [].
-        [hdr.join("\n") + "\n", lines[hdr_end..].to_a.join("\n") + trailing]
+        idx = header_end(lines)
+        hdr = lines.take(idx)
+        hdr.pop while hdr.last&.strip == ""
+        ["#{hdr.join("\n")}\n", "#{lines.drop(idx).join("\n")}#{trailing}"]
       end
+
+      # Comments, attributes and preprocessor directives may precede the
+      # title. Only the title block can contain free-form author details.
+      def header_end(lines)
+        idx = skip_header_entries(lines, 0)
+        return idx unless lines[idx]&.match?(/\A=\s+/)
+
+        idx += 1 while idx < lines.length && !lines[idx].strip.empty?
+        skip_header_entries(lines, idx)
+      end
+      private :header_end
+
+      def skip_header_entries(lines, idx)
+        entry = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
+        while (line = lines[idx])
+          break unless line.match?(entry)
+
+          idx += 1
+          next unless line.start_with?(":")
+
+          # A standalone + continues the attribute onto the following line.
+          idx += 2 while lines[idx].to_s.match?(/\A\+\s*\z/)
+        end
+        idx
+      end
+      private :skip_header_entries
 
       # Read metanorma-specific attributes from an Asciidoc header.
       # Supports both bare (e.g. +:document-class:+) and +mn-+ prefixed

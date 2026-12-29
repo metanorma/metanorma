@@ -406,6 +406,24 @@ RSpec.describe Metanorma::Input::Asciidoc do
     end
   end
   describe "header extraction" do
+    ["// lead", ":foo: 1"].each do |prefix|
+      it "finds the document class after #{prefix} and a separated title" do
+        input = "#{prefix}\n\n= T\n:mn-document-class: standoc\n\n== Scope"
+        expect(described_class.new.extract_metanorma_options(input))
+          .to eq(type: "standoc")
+      end
+    end
+
+    ["ifdef::foo[]", "ifndef::foo[]", "include::a.adoc[]"].each do |directive|
+      it "reads attributes after a blank line and #{directive}" do
+        input = "= T\n:foo: 1\n\n#{directive}\n:mn-document-class: standoc\n"
+        input << "endif::[]\n" unless directive.start_with?("include")
+        input << "\n== Scope"
+        options = described_class.new.extract_metanorma_options(input)
+        expect(options).to eq(type: "standoc")
+      end
+    end
+
     it "detects the document class after two blank lines" do
       input = "= T\n\n\n:mn-document-class: standoc\n\n== Scope"
       options = described_class.new.extract_metanorma_options(input)

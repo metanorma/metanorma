@@ -19,7 +19,7 @@ RSpec.describe Metanorma::Compile do
     fail "Unexpected exit encountered"
   end
 
-  describe "compiling with validation disabled" do
+  describe "compiling AsciiDoc headers" do
     include DocxReader
 
     let(:adoc) do
@@ -41,31 +41,54 @@ RSpec.describe Metanorma::Compile do
       ADOC
     end
 
-    def compile_outputs(content, **options)
+    def compile_outputs(content, docx: false, **options)
       Dir.mktmpdir do |dir|
         input = File.join(dir, "t.adoc")
         File.write(input, content)
+        formats = %i[xml presentation html]
+        formats << :docx if docx
         described_class.new.compile(
-          input, type: "standoc",
-                 extension_keys: %i[xml presentation html docx],
+          input, extension_keys: formats,
                  output_dir: dir, install_fonts: false, **options
         )
         outputs = %w[xml presentation.xml html].map do |ext|
           File.read(File.join(dir, "t.#{ext}"))
         end
-        outputs << docx_body_text(File.join(dir, "t.docx"))
+        outputs << docx_body_text(File.join(dir, "t.docx")) if docx
+        outputs
       end
+    end
+
+    ["// lead", ":foo: 1"].each do |prefix|
+      it "infers the type after #{prefix} and a blank line" do
+        outputs = compile_outputs("#{prefix}\n\n#{adoc}")
+        expect(outputs).to all(include("Body one."))
+      end
+    end
+
+    it "infers the type from a conditional after a blank line" do
+      input = adoc.sub(":mn-document-class: standoc") do |entry|
+        "\nifndef::foo[]\n#{entry}\nendif::[]"
+      end
+      expect(compile_outputs(input)).to all(include("Body one."))
     end
 
     { header: {}, option: { novalid: true } }.each do |source, options|
       it "keeps novalid out of the body when set by the #{source}",
          :aggregate_failures do
         adoc.sub!(":novalid:\n", "") if source == :option
-        compile_outputs(adoc, **options).each do |output|
-          expect(output).to include("Body two.")
-          expect(output).not_to include(":novalid:")
-        end
+        outputs = compile_outputs(adoc, type: "standoc", docx: true, **options)
+        expect(outputs).to all(include("Body two."))
+        expect(outputs.join).not_to include(":novalid:")
       end
+    end
+
+    it "keeps novalid out of a document starting with a section",
+       :aggregate_failures do
+      body = adoc[adoc.index("== Scope")..]
+      outputs = compile_outputs(body, type: "standoc", novalid: true)
+      expect(outputs).to all(include("Body one."))
+      expect(outputs.join).not_to include(":novalid:")
     end
   end
 

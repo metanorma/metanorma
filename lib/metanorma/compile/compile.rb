@@ -440,7 +440,7 @@ module Metanorma
     def process_compile_dummy(flavor)
       file = Tempfile.new(%w(tmp .adoc))
       file.write <<~OUTPUT
-        Document Title
+        = Document Title
         :flavor: #{flavor}
         :mn-output-extensions: xml, presentation
 
