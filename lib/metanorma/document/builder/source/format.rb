@@ -40,9 +40,14 @@ module Metanorma
 
             private
 
+            # AsciiDoc's :safe mode permits an include to leave the
+            # including file's directory (e.g. a section including a
+            # sibling directory through ".."); Ceradoc's default resolver
+            # jails nested includes to their including file's directory.
             def resolve(document, base_dir)
               ::Ceradoc.resolve_includes(document,
-                                         base_dir: File.expand_path(base_dir))
+                                         base_dir: File.expand_path(base_dir),
+                                         allow_unsafe: true)
             end
           end
         end
