@@ -314,19 +314,19 @@ RSpec.describe Metanorma::Collection do
         .to include "<h1>ISO Collection 1"
       expect(File.exist?("#{OUTPATH}/dummy.html")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.xml")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.presentation.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.html")).to be true
-      # expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be true
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.presentation.xml"))
         .to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/rice-en.final.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-en.final.docx")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice-en.final.presentation.xml"))
@@ -339,7 +339,7 @@ RSpec.describe Metanorma::Collection do
         .to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.html")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/rice1-en.final.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/rice1-en.final.docx")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice1-en.final.xml")).to be true
       expect(File.exist?("#{OUTPATH}/rice1-en.final.presentation.xml"))
@@ -542,6 +542,22 @@ RSpec.describe Metanorma::Collection do
   # (MHTML) converter (metanorma/metanorma#1545): a :doc collection run
   # warns, writes no collection.doc, and still builds the other outputs.
   context "Word collection" do
+    def word_outputs(formats)
+      Dir.mktmpdir do |out|
+        col = described_class.parse("#{INPATH}/collection1.yml")
+        col.render(format: formats, output_folder: out,
+                   compile: { install_fonts: false, novalid: true })
+        Dir.children(out).grep(/\.docx?$/)
+      end
+    end
+
+    it "writes a DOCX for every document when only Word is requested" do
+      expect(word_outputs([:doc])).to contain_exactly(
+        "dummy.docx", "rice-en.final.docx", "rice1-en.final.docx",
+        "rice-amd.final.docx"
+      )
+    end
+
     it "skips collection.doc with a warning, no coverpages" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
@@ -562,9 +578,9 @@ RSpec.describe Metanorma::Collection do
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
       expect(File.exist?("#{OUTPATH}/rice-amd.final.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/rice-amd.final.docx")).to be true
       FileUtils.rm_rf of
     end
 

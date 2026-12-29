@@ -630,7 +630,9 @@ module Metanorma
       end
 
       def to_bilingual(input)
-        ctx = Moxml.new
+        # Use libxslt for alignment. The bilingual collection exceeds the
+        # one-hour render limit with the default Leptris XSLT engine.
+        ctx = Moxml.new(:nokogiri)
         presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))
         doc_first_step1 =

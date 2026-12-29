@@ -240,7 +240,7 @@ module Metanorma
       def check_options(options)
         (options[:format].is_a?(Array) && (FORMATS & options[:format]).any?) or
           raise ArgumentError,
-                "Need to specify formats (xml,html,pdf,pdf-portfolio,doc)"
+                "Need to specify formats (xml,html,pdf,pdf-portfolio,doc,docx)"
       end
 
       def pdfconv(added_options)

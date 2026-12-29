@@ -15,7 +15,7 @@ require_relative "../change_set"
 module Metanorma
   class Collection
     class Renderer
-      FORMATS = %i[html xml doc pdf pdf-portfolio].freeze
+      FORMATS = %i[html xml doc docx pdf pdf-portfolio].freeze
 
       # Worker count for the member render pool (metanorma#705).
       DEFAULT_MEMBER_POOL_SIZE = 4
@@ -23,6 +23,10 @@ module Metanorma
       attr_accessor :isodoc, :isodoc_presxml
       attr_reader :xml, :compile, :compile_options, :documents, :outdir,
                   :manifest, :fatal_errors
+
+      def word_requested?(formats = @format)
+        formats.intersect?(%i(doc docx))
+      end
 
       # Run the block with the renderer in nested mode, restoring the previous
       # mode afterwards. Nested mode (used by sectionsplit, which re-enters this
@@ -298,13 +302,14 @@ module Metanorma
           pdfconv(pdf_portfolio_mn2pdf_options)
             .convert(pres, nil, nil,
                      File.join(@outdir, "collection.portfolio.pdf"))
-        options[:format].include?(:doc) and warn_no_collection_word
+        word_requested?(options[:format]) and warn_no_collection_word
         bilingual_output(options, pres)
       end
 
       NO_COLLECTION_WORD =
         "[metanorma] Warning: no combined Word document is written for a " \
-        "collection; each document has its own DOCX.".freeze
+        "collection; each document gets a DOCX unless excluded by the " \
+        "manifest.".freeze
 
       # The combined Word document was built by the old HTML Word pipeline.
       # Warn, and go on with the other outputs.

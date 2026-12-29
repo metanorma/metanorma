@@ -157,8 +157,19 @@ module Metanorma
         files.empty? and return nil
         document = HtmlTree.document
         ul = HtmlTree.append_element(document, "ul")
-        files.each { |f| docrefs(f, ul) { |li| nested_docrefs(f, li) } }
-        HtmlTree.serialize(document.root).tr("\n", " ")
+        append_object_docrefs(ul, files)
+        HtmlTree.serialize(ul).tr("\n", " ")
+      end
+
+      # Liquid exposes this list as a single line. Keep the spaces around
+      # multiple items independent of the XML serializer's indentation.
+      def append_object_docrefs(list, files)
+        multiple = files.size > 1
+        list.add_child(list.document.create_text(" ")) if multiple
+        files.each do |file|
+          docrefs(file, list) { |li| nested_docrefs(file, li) }
+          list.add_child(list.document.create_text(" ")) if multiple
+        end
       end
 
       def liquid_docrefs(mnfs)

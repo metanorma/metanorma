@@ -43,33 +43,36 @@ module Metanorma
         @files_to_delete = []
         @disambig = Util::DisambigFiles.new
         @manifest = parent.manifest
-        read_files(@manifest.entry, parent.manifest)
+        # Resolve defaults per render so a later render of this collection
+        # can request different formats without changing manifest overrides.
+        defaults = %i(xml presentation html)
+        parent.word_requested? and defaults << :doc
+        read_files(@manifest.entry, derive_format(@manifest, defaults))
       end
 
-      def read_files(entries, parent, idx = 0)
+      def read_files(entries, inherited_formats, idx = 0)
         Array(entries).each do |e|
-          derive_format(e, parent)
+          formats = derive_format(e, inherited_formats)
           if e.file
-            read_file(e, idx)
+            read_file(e, idx, formats)
             idx += 1
           end
-          idx = read_files(e.entry, e, idx)
+          idx = read_files(e.entry, formats, idx)
         end
         idx
       end
 
-      def derive_format(entry, parent)
-        entry.attachment and return
-        if Array(entry.format).empty?
-          parent_fmt = Array(parent.format)
-          entry.format = parent_fmt.empty? ? %w(xml presentation html) : parent_fmt.dup
-        end
-        entry.format |= ["xml", "presentation"]
+      def derive_format(entry, inherited_formats)
+        formats = Array(entry.format).map(&:to_sym)
+        entry.attachment and return formats
+        formats.empty? and formats = inherited_formats
+        formats | %i(xml presentation)
       end
 
-      def read_file(manifest, idx)
+      def read_file(manifest, idx, formats)
         i, k = read_file_idents(manifest)
         entry = file_entry(manifest, k, idx) or return
+        entry[:format] = formats
         bibdata_process(entry, i)
         bibitem_process(entry)
         @files[entry_key(i)] = entry
@@ -150,7 +153,6 @@ module Metanorma
                   output_filename: ref.output_filename,
                   sectionsplit_filename: ref.sectionsplit_filename,
                   pdffile: ref.pdffile,
-                  format: ref.format&.map(&:to_sym),
                   header_options: self.class.header_options(adoc) }
                   .compact
               else { type: "id", ref: ref.id }
