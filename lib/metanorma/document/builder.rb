@@ -854,8 +854,15 @@ module Metanorma
       # AsciiDoc cell) are attached as blocks.
       def table_cell_content(cell_model, cell, path)
         children = Array(cell.children)
-        if children.none? { |child| !inline_child?(child) }
+        blocks = children.reject { |child| inline_child?(child) }
+        if blocks.empty?
           inline_content(cell_model, cell, path)
+          return
+        end
+        if cell.style == "asciidoc"
+          blocks.each_with_index do |child, index|
+            block(cell_model, child, "#{path}/#{index}")
+          end
           return
         end
         run = []
