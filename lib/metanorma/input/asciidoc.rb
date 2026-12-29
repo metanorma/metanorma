@@ -83,8 +83,12 @@ module Metanorma
         idx = 0
         idx += 1 while idx < lines.length && blank.(lines[idx])
         idx += 1 while idx < lines.length && !blank.(lines[idx])
-        while blank.(lines[idx].to_s) && attr_like.(lines[idx + 1].to_s)
-          idx += 1
+        while idx < lines.length && blank.(lines[idx])
+          entry = idx + 1
+          entry += 1 while entry < lines.length && blank.(lines[entry])
+          break unless attr_like.(lines[entry].to_s)
+
+          idx = entry
           while attr_like.(lines[idx].to_s)
             idx += 1
             # a `+` continuation marker: the next line belongs to the

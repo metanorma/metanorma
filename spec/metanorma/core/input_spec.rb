@@ -406,6 +406,12 @@ RSpec.describe Metanorma::Input::Asciidoc do
     end
   end
   describe "header extraction" do
+    it "detects the document class after two blank lines" do
+      input = "= T\n\n\n:mn-document-class: standoc\n\n== Scope"
+      options = described_class.new.extract_metanorma_options(input)
+      expect(options[:type]).to eq("standoc")
+    end
+
     it "spans blank lines between the doctitle and the attributes" do
       input = <<~INPUT
         = Document title
