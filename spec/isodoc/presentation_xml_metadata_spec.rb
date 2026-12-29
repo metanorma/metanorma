@@ -301,6 +301,8 @@ RSpec.describe IsoDoc do
     expect(File.exist?("_test_attachments/spec_helper.rb")).to be true
     expect(File.read("_test_attachments/spec_helper.rb"))
       .to include("VCR.configure")
+  ensure
+    FileUtils.rm_rf("_test_attachments")
   end
 
   it "completes incomplete logo presentation metadata" do
