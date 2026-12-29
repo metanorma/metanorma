@@ -47,17 +47,35 @@ module Metanorma
         def preserve_attributes(node, attrs, plugins)
           return unless attrs.is_a?(Ceradoc::AsciiDoc::Model::AttributeList)
 
-          style = attribute_value(block_style(attrs))
+          style, *modifiers = block_style(attrs)
           return unless plugins.registered_style?(style)
 
           node.set_metadata("style", style)
           attrs.named.each do |attr|
             node.set_attr(attr.name, attribute_value(attr.value.first))
           end
+          modifiers.each { |modifier| apply_modifier(node, modifier) }
         end
 
         def block_style(attrs)
-          attrs.positional.first&.value || attrs["style"]
+          positional = attrs.positional.first
+          return [attribute_value(attrs["style"])] unless positional
+
+          # Ceradoc keeps the style and its shorthand in one positional.
+          attribute_value(positional.value).split(/(?=[#.%])/)
+        end
+
+        def apply_modifier(node, modifier)
+          value = modifier[1..]
+          case modifier[0]
+          when "#" then node.id ||= value
+          when "." then append_attribute(node, "role", value, " ")
+          when "%" then append_attribute(node, "options", value, ",")
+          end
+        end
+
+        def append_attribute(node, name, value, separator)
+          node.set_attr(name, [node.attr(name), value].compact.join(separator))
         end
 
         def attribute_value(value)

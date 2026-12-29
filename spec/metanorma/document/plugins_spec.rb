@@ -32,6 +32,46 @@ RSpec.describe Metanorma::Document::Plugins do
       .to raise_error(ArgumentError, %r{Document component at document/})
   end
 
+  context "with AsciiDoc style shorthand" do
+    let(:resolved) { [] }
+
+    before do
+      plugins.register_block_resolver(:chem) do |node, context|
+        resolved << node
+        components::AncillaryBlocks::FormulaBlock.new(id: context.id)
+      end
+    end
+
+    def parse_header(header)
+      doc = "= T\n\n== S\n\n[#{header}]\n----\nH2O\n----\n"
+      root = Ceradoc::Metanorma::Builder.parse(doc, plugins: plugins)
+      root.sections.clause.first
+    end
+
+    it "keeps the shorthand ID on both the source and the formula" do
+      clause = parse_header("chem#w1")
+      expect([resolved.map(&:id), Array(clause.formulas).map(&:id)])
+        .to eq([["w1"], ["w1"]])
+    end
+
+    it "passes the shorthand option to the registered style" do
+      parse_header("chem%unnumbered")
+      expect(resolved.map { |node| node.attr("options") }).to eq(["unnumbered"])
+    end
+
+    it "passes the shorthand role to the registered style" do
+      parse_header("chem.big")
+      expect(resolved.map { |node| node.attr("role") }).to eq(["big"])
+    end
+
+    it "keeps combined shorthand and named attributes together" do
+      parse_header('chem.big#w1%unnumbered.red,structure="water"')
+      expect(resolved.map { |n| [n.metadata("style"), n.id, n.attr] })
+        .to eq([["chem", "w1", { "role" => "big red", "options" => "unnumbered",
+                                 "structure" => "water" }]])
+    end
+  end
+
   context "with a [chem] resolver" do
     before do
       plugins.register_block_resolver(:chem) do |node, context|
