@@ -1438,8 +1438,8 @@ module Metanorma
         item_id = safe_attr(item, :id)
         url = bibitem_url(item)
 
-        if item.biblio_tag
-          prefix, rest = split_biblio_tag(item.biblio_tag)
+        if (biblio_tag = safe_attr(item, :biblio_tag))
+          prefix, rest = split_biblio_tag(biblio_tag)
           ordinal_html = prefix.empty? ? nil : escape_html(prefix)
           pubid_html = rest&.filter_map do |child|
             render_inline_element(child)
@@ -1452,7 +1452,8 @@ module Metanorma
         # An identifier in the presentation tag can stand alone without
         # formattedref. An ordinal alone still needs the metadata fallback.
         pubid_html = dedupe_biblio_pubid(pubid_html)
-        content_html = if !pubid_html.to_s.strip.empty? && !item.formatted_ref
+        content_html = if !pubid_html.to_s.strip.empty? &&
+            !bibitem_formattedref(item)
                          ""
                        else
                          render_bibitem_content(item)
@@ -1521,8 +1522,34 @@ module Metanorma
 
       PREFERRED_LINK_TYPES = %w[src citation].freeze
 
+      # A bibliography item's outgoing links: Relaton's uri elements are
+      # the item's source collection; the document model's own link
+      # attribute is the same typed-URI collection.
+      def bibitem_links(item)
+        links = Array(safe_attr(item, :source))
+        links.empty? ? Array(safe_attr(item, :link)) : links
+      end
+
+      # The formatted reference text of a bibliography item: Relaton's
+      # formattedref (the document model's formatted string holds its
+      # mixed inline content).
+      def bibitem_formattedref(item)
+        safe_attr(item, :formattedref) || safe_attr(item, :formatted_ref)
+      end
+
+      # A bibliographic date's display text: Relaton's Date carries it in
+      # at/from (the XML <on>/<from>), the document model in on/text.
+      def bibitem_date_text(date)
+        value = safe_attr(date, :on) || safe_attr(date, :at) ||
+          safe_attr(date, :from)
+        text = extract_text_value(value)
+        return text unless text.to_s.empty?
+
+        extract_text_value(safe_attr(date, :text))
+      end
+
       def bibitem_url(item)
-        links = Array(item.link)
+        links = bibitem_links(item)
         return nil if links.empty?
 
         preferred = links.find { |l| PREFERRED_LINK_TYPES.include?(l.type) }
@@ -1549,7 +1576,7 @@ module Metanorma
 
       def render_bibitem_content(item)
         parts = []
-        if (fr = item.formatted_ref)
+        if (fr = bibitem_formattedref(item))
           frs = fr.is_a?(Array) ? fr : [fr]
           frs.each do |f|
             parts << (render_mixed_inline(f) || "")
@@ -1566,8 +1593,7 @@ module Metanorma
 
         if item.date && !item.date.empty?
           Array(item.date).each do |date|
-            date_on = date.is_a?(Metanorma::Document::Relaton::BibliographicDate) ? date.on : nil
-            date_val = extract_text_value(date_on || safe_attr(date, :text))
+            date_val = bibitem_date_text(date)
             if date_val && !date_val.to_s.empty?
               parts << render_liquid("_ref_date.html.liquid", {
                                        "prefix" => ":",
@@ -1642,8 +1668,7 @@ module Metanorma
         year = Array(item.date).filter_map do |date|
           next unless safe_attr(date, :type) == "published"
 
-          date_on = date.is_a?(Metanorma::Document::Relaton::BibliographicDate) ? date.on : nil
-          value = extract_text_value(date_on || safe_attr(date, :text)).to_s
+          value = bibitem_date_text(date).to_s
           value[/\d{4}/]
         end.first
 
