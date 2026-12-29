@@ -78,17 +78,11 @@ module Metanorma
         # so entries separated from the block by blank lines are not
         # dropped (metanorma-cli#528: "Please specify a standard type"
         # on the second document of a site generate)
-        idx = lines.index { |l| blank.(l) } || lines.length
-        # documents in the wild start with a blank line before the
-        # doctitle: the first blank is then not the header boundary.
-        # Advance to the next blank until the one whose following line
-        # is an attribute entry, or the file ends.
-        while blank.(lines[idx].to_s) && lines[idx + 1] &&
-            !attr_like.(lines[idx + 1].to_s)
-          nxt = ((idx + 1)...lines.length).find { |i| blank.(lines[i]) }
-          nxt or break
-          idx = nxt
-        end
+        # Ignore leading blanks before the doctitle. Once the first block
+        # ends, only attribute entries and comments can extend the header.
+        idx = 0
+        idx += 1 while idx < lines.length && blank.(lines[idx])
+        idx += 1 while idx < lines.length && !blank.(lines[idx])
         while blank.(lines[idx].to_s) && attr_like.(lines[idx + 1].to_s)
           idx += 1
           while attr_like.(lines[idx].to_s)

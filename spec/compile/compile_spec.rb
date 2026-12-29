@@ -19,6 +19,56 @@ RSpec.describe Metanorma::Compile do
     fail "Unexpected exit encountered"
   end
 
+  describe "compiling with validation disabled" do
+    include DocxReader
+
+    let(:adoc) do
+      <<~ADOC
+        = T
+        :docnumber: 1
+        :docidentifier: X 1
+        :mn-document-class: standoc
+        :novalid:
+
+        == Scope
+        Body one.
+
+        == Second
+        Body two.
+
+        == Third
+        Body three.
+      ADOC
+    end
+
+    def compile_outputs(content, **options)
+      Dir.mktmpdir do |dir|
+        input = File.join(dir, "t.adoc")
+        File.write(input, content)
+        described_class.new.compile(
+          input, type: "standoc",
+                 extension_keys: %i[xml presentation html docx],
+                 output_dir: dir, install_fonts: false, **options
+        )
+        outputs = %w[xml presentation.xml html].map do |ext|
+          File.read(File.join(dir, "t.#{ext}"))
+        end
+        outputs << docx_body_text(File.join(dir, "t.docx"))
+      end
+    end
+
+    { header: {}, option: { novalid: true } }.each do |source, options|
+      it "keeps novalid out of the body when set by the #{source}",
+         :aggregate_failures do
+        adoc.sub!(":novalid:\n", "") if source == :option
+        compile_outputs(adoc, **options).each do |output|
+          expect(output).to include("Body two.")
+          expect(output).not_to include(":novalid:")
+        end
+      end
+    end
+  end
+
   it "passes asciidoc options onto isodoc" do
     log = Metanorma::Utils::Log.new
     mock_iso_processor_output(
