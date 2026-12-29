@@ -44,9 +44,11 @@ module Metanorma
       autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
       autoload :Labels, "#{__dir__}/builder/labels"
       autoload :Locality, "#{__dir__}/builder/locality"
+      autoload :MathCleanup, "#{__dir__}/builder/math_cleanup"
       autoload :Source, "#{__dir__}/builder/source"
       include Blocks
       include ExtensionMetadata
+      include MathCleanup
 
       # The flavor's model root, or the shared Standoc root when the flavor
       # table has no model for the type.
@@ -147,6 +149,10 @@ module Metanorma
         if @root_class.attributes.key?(:metanorma_extension)
           root.metanorma_extension = metanorma_extension(root)
         end
+        if @root_class.attributes.key?(:boilerplate) &&
+           (boilerplate = boilerplate_for(root))
+          root.boilerplate = boilerplate
+        end
         root
       end
 
@@ -155,6 +161,12 @@ module Metanorma
       end
 
       private
+
+      # The flavor's <boilerplate> section, when it generates one (the
+      # legacy front end parses the flavor's boilerplate template).
+      def boilerplate_for(_root)
+        nil
+      end
 
       # A localized document label (e.g. a references section title) from
       # the isodoc label packs, in the document language.
@@ -690,9 +702,11 @@ module Metanorma
         element.target = target
         @converter&.track_xref_target(element.target)
         content = node.content.to_s
-        unless element.target.empty? || content == element.target
+        children = Array(node.children)
+        if !element.target.empty? && content != element.target &&
+           !(content.empty? && children.empty?)
           display = C::Inline::DisplayTextElement.new
-          if Array(node.children).empty?
+          if children.empty?
             OrderedChildren.attach_text(display, smart_text(content))
           else
             inline_content(display, node, "document/xref")
@@ -790,7 +804,7 @@ module Metanorma
       def math_model(mathml)
         model = C::Inline::SemanticMathElement.from_xml(mathml)
         model.display = nil
-        model
+        cleanup_math_model(model)
       end
 
       # Footnote numbering of the legacy footnote cleanup: footnotes inside a

@@ -13,6 +13,8 @@ module Metanorma
           extension = ::Metanorma::Standoc::Document::Metadata::MetanormaExtension.new
           extension.semantic_metadata = semantic_metadata(root)
           extension.presentation_metadata = presentation_metadata
+          unitsml = unitsml_extension
+          extension.unitsml = unitsml if unitsml
           extension
         end
 

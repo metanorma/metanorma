@@ -9,7 +9,7 @@ module Metanorma
           attribute :id, :string
           attribute :semx_id, :string
 
-          attribute :unit_system, UnitSystem
+          attribute :unit_system, UnitSystem, collection: true
           attribute :unit_name, UnitName
           attribute :unit_symbol, UnitSymbol, collection: true
           attribute :root_units, RootUnits

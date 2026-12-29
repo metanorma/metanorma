@@ -80,9 +80,9 @@ module Metanorma
                 kids.each_with_index do |child, index|
                   prev = index.positive? ? kids[index - 1] : nil
                   if child.is_a?(::Ceradoc::CoreModel::TextContent) &&
-                      child.text.to_s.strip == "[]" &&
                       prev.is_a?(::Ceradoc::CoreModel::LinkElement)
-                    child.text = ""
+                    child.text =
+                      child.text.to_s.sub(/\A\[\]/, "")
                   end
                   bare_link_labels(child, seen)
                 end

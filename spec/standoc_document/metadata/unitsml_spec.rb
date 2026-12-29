@@ -64,9 +64,9 @@ RSpec.describe "StandardDocument metadata classes" do
       end
 
       it "parses UnitSystem, UnitName, UnitSymbol and RootUnits", :aggregate_failures do
-        expect(unit.unit_system.name).to eq("SI")
-        expect(unit.unit_system.type).to eq("SI_base")
-        expect(unit.unit_system.lang).to eq("en-US")
+        expect(unit.unit_system.first.name).to eq("SI")
+        expect(unit.unit_system.first.type).to eq("SI_base")
+        expect(unit.unit_system.first.lang).to eq("en-US")
         expect(unit.unit_name.text).to eq("mm")
         expect(unit.unit_symbol.map(&:type)).to eq(%w[HTML MathMl])
         expect(unit.root_units.enumerated_root_unit.first.unit).to eq("metre")
