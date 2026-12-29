@@ -507,13 +507,32 @@ module Metanorma
       # from its target), and the target registered so the reference queue
       # can tell cross-reference targets from bibliographic citations.
       def inline_xref(node)
+        target = node.target.to_s
+        if (citeas = reference_citation(target))
+          element = C::Inline::ErefElement.new
+          element.bibitemid = target
+          element.citeas = citeas
+          element.type = "inline"
+          unless node.content.to_s.empty?
+            inline_content(element, node, "document/xref")
+          end
+          return element
+        end
+
         element = C::Inline::XrefElement.new
-        element.target = node.target.to_s
+        element.target = target
         element.type = "inline"
         @converter&.track_xref_target(element.target)
         inline_content(element, node, "document/xref") unless element.target.empty? ||
           node.content.to_s == element.target
         element
+      end
+
+      # The citation a cross reference's target resolves to (the bibliography
+      # entry's rendered identifier), when the target is a bibliography
+      # anchor; nil for an ordinary cross reference.
+      def reference_citation(_target)
+        nil
       end
 
       # The math notations a source stem declares — the CoreModel labels the
