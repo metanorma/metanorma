@@ -261,6 +261,37 @@ module Metanorma
         Metanorma::Utils.to_ncname(text.to_s.gsub(/[[:space:]]+/, "-"))
       end
 
+      # The term designations registered so far, by anchor slug: a term
+      # reference resolves against them (its normalized refterm text names a
+      # registered designation); an unregistered reference is the generator
+      # error message the legacy term lookup emits.
+      def term_lookup
+        @term_lookup ||= {}
+      end
+
+      def register_term_designation(name, anchor)
+        return if anchor.nil? || anchor.to_s.empty?
+
+        term_lookup[anchor_slug(name)] = anchor.to_s
+      end
+
+      def term_reference_anchor(name)
+        term_lookup[anchor_slug(name)]
+      end
+
+      def term_error_message(refterm, renderterm)
+        message = C::Inline::ErrorMessage.new
+        append(message, "#text", "term ")
+        append(message, "tt", C::Inline::TtElement.new(text: [refterm.to_s]))
+        if !renderterm.to_s.empty? && renderterm != refterm
+          append(message, "#text", ", display ")
+          append(message, "tt", C::Inline::TtElement.new(text: [renderterm.to_s]))
+        end
+        append(message, "#text", " not resolved via ID ")
+        append(message, "tt", C::Inline::TtElement.new(text: [refterm.to_s]))
+        message
+      end
+
       def unsupported(node, path, detail = nil)
         raise UnsupportedNode,
               "#{node.class} at #{path}#{": #{detail}" if detail}"
@@ -455,11 +486,17 @@ module Metanorma
         when CORE::TermElement
           refterm, renderterm = node.content.to_s.split(",", 2)
           renderterm = refterm if renderterm.to_s.strip.empty?
+          refterm = refterm.to_s.strip
+          renderterm = renderterm.to_s.strip
           concept = C::Inline::ConceptElement.new(
-            refterm: [refterm.to_s.strip],
-            renderterm: [renderterm.to_s.strip],
-            xref: [C::Inline::XrefElement.new(target: "term-#{anchor_slug(refterm)}")],
+            refterm: [refterm],
+            renderterm: [renderterm],
           )
+          if (anchor = term_reference_anchor(refterm))
+            concept.xref = [C::Inline::XrefElement.new(target: anchor)]
+          else
+            concept.errormsg = term_error_message(refterm, renderterm)
+          end
           append(parent, "concept", concept)
         when CORE::InlineElement
           format = node.resolve_format_type
