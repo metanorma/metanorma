@@ -141,6 +141,7 @@ module Metanorma
           end
           list_class = ordered ? C::Lists::OrderedList : C::Lists::UnorderedList
           list = list_class.new(id: id(node, path))
+          list.type = "arabic" if ordered
           list.start = node.start.to_s if ordered && node.start
           Array(node.items).each_with_index do |item, i|
             at = "#{path}/items/#{i}"
