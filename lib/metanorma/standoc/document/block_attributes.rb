@@ -70,6 +70,9 @@ module Metanorma
           attribute :fmt_footnote_containers,
                     Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,
                     collection: true
+          attribute :passthrough,
+                    Metanorma::Document::Components::Blocks::Passthrough,
+                    collection: true
         end
       end
     end
@@ -166,6 +169,7 @@ module Metanorma
         "termsource" => :term_sources,
         "pre" => :literal_blocks,
         "fmt-footnote-container" => :fmt_footnote_containers,
+        "passthrough" => :passthrough,
       }.freeze
 
       def self.apply_block_mappings(mapping)
