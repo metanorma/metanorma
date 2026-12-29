@@ -477,7 +477,10 @@ module Metanorma
           elsif %w[hard_line_break line_break].include?(format)
             append(parent, "br", C::Inline::BrElement.new)
           elsif format == "xref"
-            append(parent, "xref", inline_xref(node))
+            element = inline_xref(node)
+            append(parent,
+                   element.is_a?(C::Inline::ErefElement) ? "eref" : "xref",
+                   element)
           elsif format == "stem"
             append(parent, "stem", stem_element(node, "false", path))
           elsif (mapping = INLINE[format])
@@ -513,7 +516,7 @@ module Metanorma
           element.bibitemid = target
           element.citeas = citeas
           element.type = "inline"
-          unless node.content.to_s.empty?
+          unless node.content.to_s.empty? || node.content.to_s == target
             inline_content(element, node, "document/xref")
           end
           return element
