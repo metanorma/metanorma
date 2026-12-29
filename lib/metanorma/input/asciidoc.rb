@@ -80,16 +80,15 @@ module Metanorma
       # Comments, attributes and preprocessor directives may precede the
       # title. Only the title block can contain free-form author details.
       def header_end(lines)
-        start = skip_header_entries(lines, 0)
-        idx = start
+        idx, body_start = scan_header_entries(lines, 0)
         idx += 1 while lines[idx]&.match?(/\A\[.*\]\s*\z/)
-        return start unless document_title?(lines, idx)
+        return body_start unless document_title?(lines, idx)
 
         # A blank line inside a block comment does not end the title block.
         while idx < lines.length && !lines[idx].strip.empty?
           idx = next_header_line(lines, idx)
         end
-        skip_header_entries(lines, idx)
+        scan_header_entries(lines, idx).last
       end
       private :header_end
 
@@ -99,28 +98,32 @@ module Metanorma
       end
       private :document_title?
 
-      def skip_header_entries(lines, idx)
+      # Return the scan position and the body start. An include can introduce
+      # a paragraph, so keep it with the body unless an attribute or title
+      # follows it in the header.
+      def scan_header_entries(lines, idx)
         entry = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
-        while (line = lines[idx])
-          break unless line.match?(entry)
-
+        first_include = nil
+        while entry.match?(lines[idx])
+          first_include ||= idx if lines[idx].start_with?("include::")
+          first_include = nil if lines[idx].start_with?(":")
           idx = next_header_line(lines, idx)
-          next unless line.start_with?(":")
-
-          # A standalone + continues the attribute onto the following line.
-          idx += 2 while lines[idx].to_s.match?(/\A\+\s*\z/)
         end
-        idx
+        [idx, first_include || idx]
       end
-      private :skip_header_entries
+      private :scan_header_entries
 
       def next_header_line(lines, idx)
-        delimiter = lines[idx].rstrip
+        line = lines[idx].rstrip
         idx += 1
-        return idx unless delimiter.match?(%r{\A/{4,}\z})
-
-        idx += 1 while idx < lines.length && lines[idx].rstrip != delimiter
-        idx + 1
+        if line.start_with?(":")
+          # A standalone + continues the attribute onto the following line.
+          idx += 2 while lines[idx].to_s.match?(/\A\+\s*\z/)
+        elsif line.match?(%r{\A/{4,}\z})
+          idx += 1 while idx < lines.length && lines[idx].rstrip != line
+          idx += 1
+        end
+        idx
       end
       private :next_header_line
 

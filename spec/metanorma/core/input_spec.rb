@@ -461,6 +461,18 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(options[:type]).to eq("standoc")
     end
 
+    it "keeps only includes preceding a title or attributes in the header" do
+      header = "include::setup.adoc[]\n= T\n\ninclude::attrs.adoc[]\n:foo: 1\n"
+      body = "include::a.adoc[]\ninclude::b.adoc[]\ncontinued.\n"
+      expect(described_class.new.header("#{header}\n#{body}"))
+        .to eq([header, body])
+    end
+
+    it "keeps a leading include with a titleless paragraph" do
+      body = "include::start.adoc[]\ncontinued.\n"
+      expect(described_class.new.header(body).last).to eq(body)
+    end
+
     it "spans blank lines between the doctitle and the attributes" do
       input = <<~INPUT
         = Document title

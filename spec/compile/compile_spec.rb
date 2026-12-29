@@ -80,6 +80,14 @@ RSpec.describe Metanorma::Compile do
       end
     end
 
+    it "keeps an included paragraph together with its continuation" do
+      input = "= T\n\ninclude::start.adoc[]\ncontinued.\n"
+      outputs = compile_outputs(input, type: "standoc") do |dir|
+        File.write(File.join(dir, "start.adoc"), "== Scope\nParagraph\n")
+      end
+      expect(outputs).to all(match(/Paragraph\s+continued\./))
+    end
+
     def compile_included_sections(count)
       header = adoc.split("\n\n").first
       includes = (1..count).map { |i| "include::s#{i}.adoc[]" }
