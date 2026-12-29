@@ -494,11 +494,10 @@ module Metanorma
       def section_model(node, at, parent)
         section = clause_class.new(id: "_#{Metanorma::Utils.random_uuid}")
         section.anchor = node.id if node.id && !node.id.to_s.empty?
-        if node.respond_to?(:attributes) && node.attributes
-          values = Array(node.attributes.entries).to_h { |entry| [entry.key.to_s, entry.value.to_s] }
-          section.type = values["type"] if values["type"]
-          section.obligation = values["obligation"] if values["obligation"]
-        end
+        values = Array(node.attributes&.entries)
+          .to_h { |entry| [entry.key.to_s, entry.value.to_s] }
+        section.type = values["type"] if values["type"]
+        section.obligation = values["obligation"] if values["obligation"]
         title = title_text(node.title || node.content || "")
         unless title.empty?
           section.title = C::Inline::TitleWithAnnotationElement.new
@@ -628,8 +627,7 @@ module Metanorma
         content = node.content.to_s
         unless element.target.empty? || content == element.target
           display = C::Inline::DisplayTextElement.new
-          children = node.respond_to?(:children) ? Array(node.children) : []
-          if children.empty?
+          if Array(node.children).empty?
             OrderedChildren.attach_text(display, smart_text(content))
           else
             inline_content(display, node, "document/xref")
@@ -726,7 +724,7 @@ module Metanorma
 
       def math_model(mathml)
         model = C::Inline::SemanticMathElement.from_xml(mathml)
-        model.display = nil if model.respond_to?(:display=)
+        model.display = nil
         model
       end
 

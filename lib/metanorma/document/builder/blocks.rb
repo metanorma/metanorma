@@ -232,15 +232,14 @@ module Metanorma
         def note_parent(parent)
           return nil if parent.class.name.include?("TableCell")
 
-          entry = Array(parent.element_order).last
-          name = entry.respond_to?(:name) ? entry.name.to_s : nil
+          entry = Array(parent.element_order).last or return nil
+          name = entry.name.to_s
           return nil unless NOTE_PARENTS.include?(name)
 
           rule = parent.class.mappings_for(:xml).elements.find do |mapping|
             mapping.name.to_s == name
           end or return nil
-          value = parent.respond_to?(rule.to) ? parent.public_send(rule.to) : nil
-          Array(value).last
+          Array(parent.public_send(rule.to)).last
         end
       end
     end
