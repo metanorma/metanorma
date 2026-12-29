@@ -70,7 +70,7 @@ module Metanorma
             return nil unless bibdata
 
             ids = begin
-              bibdata.doc_identifier
+              bibdata.docidentifier
             rescue StandardError
               nil
             end
@@ -106,7 +106,7 @@ module Metanorma
             return nil unless bibdata
 
             titles = begin
-              bibdata.titles
+              bibdata.title
             rescue StandardError
               nil
             end
@@ -126,19 +126,16 @@ module Metanorma
           def formatted_title
             return title unless bibdata
 
-            # The composed model #title can raise on documents whose front
-            # lacks the title structure it expects; fall back to the
-            # generic wrapper title rather than failing the transform.
-            iso_title = begin
+            titles = begin
               bibdata.title
             rescue StandardError
               nil
             end
-            return title unless iso_title
+            return title unless titles
 
-            main = abstract_title_value(iso_title.title_main)
-            part_prefix = abstract_title_value(iso_title.title_part_prefix)
-            part = abstract_title_value(iso_title.title_part)
+            main = title_component(titles, "title-main", "main")
+            part_prefix = title_component(titles, "title-part-prefix")
+            part = title_component(titles, "title-part")
             segments = [main]
             if part_prefix && !part_prefix.empty?
               segments << (part && !part.empty? ? "#{part_prefix}:#{part}" : part_prefix)
@@ -151,15 +148,21 @@ module Metanorma
             segments.join(" — ")
           end
 
+          # The first Relaton title entry whose type is one of +types+ and
+          # whose content is non-empty, as plain text.
+          def title_component(titles, *types)
+            entry = Array(titles).find do |candidate|
+              types.include?(candidate.type.to_s) &&
+                !abstract_title_value(candidate).to_s.empty?
+            end
+            abstract_title_value(entry)
+          end
+
           def abstract_title_value(abstract)
             return nil if abstract.nil?
 
-            val = begin
-              abstract.value
-            rescue StandardError
-              nil
-            end
-            val&.to_s&.strip
+            value = text_of(abstract)
+            value.empty? ? nil : value
           end
 
           def copyright_year

@@ -148,7 +148,7 @@ module Metanorma
 
             # The prefix may be separated by a no-break space (U+00A0),
             # which \s does not match; [[:space:]] does.
-            value = (urn.id || urn.to_s).to_s.strip.sub(/\AURN[[:space:]]+/i, "")
+            value = urn.content.to_s.strip.sub(/\AURN[[:space:]]+/i, "")
             value.empty? ? nil : value
           end
 
@@ -176,12 +176,12 @@ module Metanorma
             primary = ids.find { |i| !i.type } || ids.first
             return nil unless primary
 
-            val = primary.id || primary.to_s
+            val = primary.content || primary.to_s
             val.to_s.strip
           end
 
           def extract_formattedref(bibitem)
-            fr = bibitem.formatted_ref
+            fr = bibitem.formattedref
             return nil unless fr
 
             text = RenderedTextExtractor.text_of(fr)
