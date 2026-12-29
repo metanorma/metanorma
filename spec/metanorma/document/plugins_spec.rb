@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "metanorma/document/plugins"
+
+RSpec.describe Metanorma::Document::Plugins do
+  let(:plugins) { described_class.new }
+  let(:source) do
+    core::SourceBlock.new(id: "water", content: "H2O").tap do |node|
+      node.set_metadata("style", "chem")
+      node.set_attr("structure", "InChI=1S/H2O/h1H2")
+    end
+  end
+
+  def core = Ceradoc::CoreModel
+  def components = Metanorma::Document::Components
+
+  def build(*nodes)
+    document = core::DocumentElement.new(children: nodes)
+    Ceradoc::Metanorma::Builder.build(document, plugins: plugins)
+  end
+
+  it "rejects conflicting registrations for the same style" do
+    plugins.register_block_resolver(:chem) { raise "unexpected dispatch" }
+    expect { plugins.register_block_resolver("chem", method(:sample_blocks)) }
+      .to raise_error(ArgumentError, /Already registered: chem/)
+  end
+
+  it "reports a bad resolver result at the source path" do
+    plugins.register_block_resolver(:chem) { "raw XML" }
+    expect { build(source) }
+      .to raise_error(ArgumentError, %r{Document component at document/})
+  end
+
+  context "with a [chem] resolver" do
+    before do
+      plugins.register_block_resolver(:chem) do |node, context|
+        formula = components::AncillaryBlocks::FormulaBlock.new(id: context.id)
+        data = { source: node.content, structure: node.attr("structure") }
+        described_class.bind_data(formula, :asciichem, data)
+      end
+    end
+
+    let(:root) do
+      before = core::ParagraphBlock.new(content: "Before")
+      after = core::ParagraphBlock.new(content: "After")
+      build(before, source, after)
+    end
+    let(:formula) { root.sections.clause.first.formulas.first }
+
+    it "inserts the formula in the authored position with its anchor" do
+      xml = Nokogiri::XML(root.to_xml).remove_namespaces!
+      expect(xml.xpath("//clause/*").map { |n| [n.name, n["id"], n.text] })
+        .to match([["p", anything, "Before"], ["formula", "water", ""],
+                   ["p", anything, "After"]])
+    end
+
+    def serialize_molecule(component)
+      data = described_class.data_for(component, :asciichem)
+      Nokogiri::XML::Builder.new do |out|
+        out.molecule(data[:source], id: component.id, inchi: data[:structure])
+      end.doc.root.to_xml
+    end
+
+    it "serializes the source and structure identity from the built formula" do
+      expect(serialize_molecule(formula))
+        .to eq('<molecule id="water" inchi="InChI=1S/H2O/h1H2">H2O</molecule>')
+    end
+
+    it "leaves the source graph available to another build" do
+      build(source)
+      expect([source.metadata("style"), source.attr("structure")])
+        .to eq(["chem", "InChI=1S/H2O/h1H2"])
+    end
+
+    it "keeps native source blocks alongside plugin blocks" do
+      normal = core::SourceBlock.new(content: "code")
+      section = build(source, normal).sections.clause.first
+      expect(section.sourcecode_blocks.first.content).to eq("code")
+    end
+
+    it "recognizes styles preserved as element attributes" do
+      source.metadata_entries = []
+      source.set_attr("style", "chem")
+      expect(formula.id).to eq("water")
+    end
+
+    it "avoids authored IDs when assigning a plugin block ID" do
+      source.id = nil
+      normal = core::SourceBlock.new(id: "_ceradoc_sourceblock_1")
+      section = build(source, normal).sections.clause.first
+      expect(section.formulas.first.id).to eq("_ceradoc_sourceblock_1_")
+    end
+
+    it "rejects duplicate authored IDs even on resolved blocks" do
+      expect { build(source, core::ParagraphBlock.new(id: "water")) }
+        .to raise_error(ArgumentError, /Duplicate authored ID/)
+    end
+
+    it "keeps registrations local to a flavor" do
+      document = core::DocumentElement.new(children: [source])
+      builder = Ceradoc::Metanorma::Builder
+      expect { builder.build(document, plugins: described_class.new) }
+        .to raise_error(Ceradoc::Metanorma::UnsupportedNode, /attributes/)
+    end
+  end
+
+  it "renders a Lutaml data binding and inserts multiple components" do
+    plugins.register_data_binding(:samples, method(:load_sample))
+    plugins.register_block_resolver("chem", method(:sample_blocks))
+    clause = build(source).sections.clause.first
+    expect(clause.sourcecode_blocks.map(&:content)).to eq(["H2O", "second"])
+  end
+
+  def load_sample(text)
+    components::TextElements::Asciiml.new(value: text)
+  end
+
+  def sample_blocks(node, context)
+    sample = context.data(:samples, node.content)
+    text = context.render("{{ sample.value }}", sample: sample)
+    [text, "second"].map do |value|
+      components::AncillaryBlocks::SourcecodeBlock.new(content: value)
+    end
+  end
+end
