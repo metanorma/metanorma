@@ -25,6 +25,7 @@ module Metanorma
           attribute :nopage, :string
           attribute :alt, :string
           attribute :text, :string, collection: true
+          attribute :display_text, DisplayTextElement
           attribute :location, LocationElement, collection: true
 
           xml do
@@ -40,6 +41,7 @@ module Metanorma
             map_attribute "nopage", to: :nopage
             map_attribute "alt", to: :alt
             map_content to: :text
+            map_element "display-text", to: :display_text
             map_element "location", to: :location
             Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)
           end

@@ -625,8 +625,17 @@ module Metanorma
         element = C::Inline::XrefElement.new
         element.target = target
         @converter&.track_xref_target(element.target)
-        inline_content(element, node, "document/xref") unless element.target.empty? ||
-          node.content.to_s == element.target
+        content = node.content.to_s
+        unless element.target.empty? || content == element.target
+          display = C::Inline::DisplayTextElement.new
+          children = node.respond_to?(:children) ? Array(node.children) : []
+          if children.empty?
+            OrderedChildren.attach_text(display, smart_text(content))
+          else
+            inline_content(display, node, "document/xref")
+          end
+          element.display_text = display
+        end
         element
       end
 
