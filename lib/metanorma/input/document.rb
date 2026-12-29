@@ -28,7 +28,11 @@ module Metanorma
           converter: converter,
           node: node,
         )
-        root.to_xml(declaration: true, encoding: "UTF-8")
+        # The model's text is character data: escape it on emission rather
+        # than passing named entities (a literal `&nbsp;` in the source)
+        # through as markup, which would emit a non-XML entity reference.
+        root.to_xml(declaration: true, encoding: "UTF-8",
+                    escape_entities: true)
       end
     end
   end
