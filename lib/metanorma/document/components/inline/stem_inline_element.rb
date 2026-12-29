@@ -26,8 +26,8 @@ module Metanorma
             map_attribute "id", to: :id
             map_attribute "block", to: :block
             map_attribute "type", to: :stem_type
-            map_element "asciimath", to: :asciimath
             map_element "math", to: :math
+            map_element "asciimath", to: :asciimath
             map_element "latexmath", to: :latexmath
           end
         end

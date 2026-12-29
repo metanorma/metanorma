@@ -35,6 +35,7 @@ module Metanorma
       autoload :ExtensionMetadata, "#{__dir__}/builder/extension_metadata"
       autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
       autoload :Labels, "#{__dir__}/builder/labels"
+      autoload :Locality, "#{__dir__}/builder/locality"
       autoload :Source, "#{__dir__}/builder/source"
       include Blocks
       include ExtensionMetadata
@@ -265,18 +266,35 @@ module Metanorma
       # reference resolves against them (its normalized refterm text names a
       # registered designation); an unregistered reference is the generator
       # error message the legacy term lookup emits.
+      TermReference = Struct.new(:anchor, :designation)
+
       def term_lookup
         @term_lookup ||= {}
       end
 
-      def register_term_designation(name, anchor)
+      # Register a designation against its anchor: +designation+ is what a
+      # reference text displays when it resolves through this key (the
+      # primary designation when an alias resolves to it).
+      def register_term_designation(name, anchor, designation: nil)
         return if anchor.nil? || anchor.to_s.empty?
 
-        term_lookup[anchor_slug(name)] = anchor.to_s
+        term_lookup[anchor_slug(name)] =
+          TermReference.new(anchor.to_s, (designation || name).to_s)
       end
 
-      def term_reference_anchor(name)
-        term_lookup[anchor_slug(name)]
+      # A term reference resolved to its registered designation: by its own
+      # designation key, or by the unique registered designation whose key
+      # ends with the reference (a domain-qualified designation named
+      # without its domain).
+      def term_reference(name)
+        key = anchor_slug(name)
+        entry = term_lookup[key]
+        return entry if entry
+
+        candidates = term_lookup.select { |k, _| k.end_with?("-#{key}") }.values
+        return TermReference.new(candidates.first.anchor, name.to_s) if candidates.size == 1
+
+        nil
       end
 
       def term_error_message(refterm, renderterm)
@@ -290,6 +308,16 @@ module Metanorma
         append(message, "#text", " not resolved via ID ")
         append(message, "tt", C::Inline::TtElement.new(text: [refterm.to_s]))
         message
+      end
+
+      # The typographic substitutions the legacy text cleanup applies to
+      # every text node (dashes, quotes, apostrophes), over the decoded
+      # text content.
+      def smart_text(text)
+        string = text.to_s
+        return string unless ::Metanorma::Utils::SmartFormat.triggers?(string)
+
+        ::Metanorma::Utils::SmartFormat.apply(string)
       end
 
       def unsupported(node, path, detail = nil)
@@ -442,13 +470,13 @@ module Metanorma
           section.obligation = values["obligation"] if values["obligation"]
         end
         section.title = C::Inline::TitleWithAnnotationElement.new
-        append(section.title, "#text", node.title || node.content || "")
+        append(section.title, "#text", smart_text(node.title || node.content || ""))
         section
       end
 
       def inline_content(target, node, path, children: nil)
         if node.is_a?(CORE::TextContent)
-          append(target, "#text", node.text.to_s) unless node.text.nil?
+          append(target, "#text", smart_text(node.text)) unless node.text.nil?
           return
         end
 
@@ -464,7 +492,7 @@ module Metanorma
         if children.empty?
           text = node.content
           text ||= Array(node.lines).join("\n") if node.is_a?(CORE::Block) && !Array(node.lines).empty?
-          append(target, "#text", text.to_s) unless text.nil?
+          append(target, "#text", smart_text(text)) unless text.nil?
         else
           children.each_with_index do |child, i|
             inline(target, child, "#{path}/#{i}")
@@ -482,17 +510,17 @@ module Metanorma
           append(parent, "image",
                  C::IdElements::Image.new(source: node.src, alt: node.alt, width: node.width, height: node.height))
         when CORE::TextContent
-          append(parent, "#text", node.text.to_s)
+          append(parent, "#text", smart_text(node.text))
         when CORE::TermElement
           refterm, renderterm = node.content.to_s.split(",", 2)
           renderterm = refterm if renderterm.to_s.strip.empty?
           refterm = refterm.to_s.strip
           renderterm = renderterm.to_s.strip
           concept = C::Inline::ConceptElement.new
-          if (anchor = term_reference_anchor(refterm))
-            concept.refterm = [refterm]
+          if (reference = term_reference(refterm))
+            concept.refterm = [reference.designation]
             concept.renderterm = [renderterm]
-            concept.xref = [C::Inline::XrefElement.new(target: anchor)]
+            concept.xref = [C::Inline::XrefElement.new(target: reference.anchor)]
           else
             concept.errormsg = term_error_message(refterm, renderterm)
           end
@@ -502,7 +530,7 @@ module Metanorma
           if format == "text"
             inline_content(parent, node, path)
           elsif format == "attribute_reference"
-            append(parent, "#text", attribute_reference(node))
+            append(parent, "#text", smart_text(attribute_reference(node)))
           elsif format == "footnote"
             fn = C::Inline::FnElement.new(id: id(node, path),
                                           reference: id(
@@ -552,8 +580,11 @@ module Metanorma
           element.bibitemid = target
           element.citeas = citeas
           element.type = "inline"
-          unless node.content.to_s.empty? || node.content.to_s == target
-            inline_content(element, node, "document/xref")
+          content = node.content.to_s
+          unless content.empty? || content == target
+            locality = Locality.parse(content)
+            element.locality_stack = locality.stacks unless locality.stacks.empty?
+            element.text = [smart_text(locality.text)] unless locality.text.empty?
           end
           return element
         end
@@ -586,25 +617,87 @@ module Metanorma
       }.freeze
 
       # The stem in its declared notation: Plurimath, the Metanorma math
-      # ecosystem, reads the expression, so a stem its notation does not
-      # parse is rejected here; the presentation stage renders the stem to
-      # MathML from the notation the model records.
+      # ecosystem, reads the expression and converts it to MathML as the
+      # semantic XML carries it (with the source notation kept alongside);
+      # a document that keeps AsciiMath carries the expression as written.
+      MATH_NOTATIONS = {
+        "stem" => %w(AsciiMath asciimath),
+        "asciimath" => %w(AsciiMath asciimath),
+        "latex" => %w(LaTeX latex),
+        "latexmath" => %w(LaTeX latex),
+      }.freeze
+
+      MARKUP_MATH = /&lt;([^:>&]+:)?math(\s+[^>&]+)?&gt;|<([^:>&]+:)?math(\s+[^>&]+)?>/x
+
+      # A numeric AsciiMath expression is its own MathML number.
+      NUMERIC_MATH = /\A((\+|-)?\d*\.?\d+)([eE](\+|-){1}\d+)?\z/
+
       def stem_element(node, block, path)
         label = node.is_a?(CORE::StemElement) ? node.stem_type.to_s.downcase : node.language.to_s.downcase
-        stem_type, notation = MATH_NOTATIONS[label]
-        unsupported(node, path, "math notation #{label.inspect}") unless notation
-
         text = node.content.to_s
         if text.empty? && node.is_a?(CORE::StemBlock) && !Array(node.lines).empty?
           text = Array(node.lines).join("\n")
         end
-        begin
+        if label == "mathml" || MARKUP_MATH.match?(text)
+          return C::Inline::StemInlineElement.new(
+            block: block, stem_type: "MathML", math: [math_model(text)],
+          )
+        end
+
+        stem_type, notation = MATH_NOTATIONS[label]
+        unsupported(node, path, "math notation #{label.inspect}") unless notation
+
+        parsed = begin
           ::Plurimath::Math.parse(text, notation)
         rescue ::Plurimath::Math::ParseError
           unsupported(node, path, "#{stem_type} math Plurimath cannot read")
         end
-        C::Inline::StemInlineElement.new(block: block, stem_type: stem_type,
-                                         text: [text])
+        if notation == "asciimath" && keep_asciimath?
+          return C::Inline::StemInlineElement.new(block: block,
+                                                  stem_type: stem_type,
+                                                  text: [text])
+        end
+
+        element = C::Inline::StemInlineElement.new(block: block,
+                                                   stem_type: "MathML")
+        element.math = [math_model(mathml_fragment(parsed, block, notation,
+                                                   text))]
+        if notation == "asciimath"
+          element.asciimath = [C::Inline::AsciimathElement.new(text: text)]
+        else
+          element.latexmath = [
+            C::TextElements::LatexmathElement.new(value: text),
+          ]
+        end
+        element
+      end
+
+      def keep_asciimath?
+        value = @node&.attr("mn-keep-asciimath")
+        !value.nil? && value.to_s != "false"
+      end
+
+      # The MathML of a stem expression as the legacy math cleanup stores
+      # it: the display attribute is dropped, the displaystyle kept.
+      def mathml_fragment(parsed, block, notation, text)
+        if notation == "asciimath" && NUMERIC_MATH.match?(text)
+          return %(<math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mn>#{text}</mn></math>)
+        end
+
+        options = { display_style: block == "true" }
+        if notation == "asciimath" && text.include?("unitsml")
+          options[:unitsml] = { xml: true, multiplier: :space }
+        end
+        parsed.to_mathml(**options)
+          .gsub(/ xml="http:\/\/www\.w3\.org\/XML\/1998\/namespace"/, "")
+          .gsub(/ display="block"/, "")
+          .sub(/\A<\?[^>]+\?>/, "")
+      end
+
+      def math_model(mathml)
+        model = C::Inline::SemanticMathElement.from_xml(mathml)
+        model.display = nil if model.respond_to?(:display=)
+        model
       end
 
       def paragraph(node, path, authored: true, children: nil)
