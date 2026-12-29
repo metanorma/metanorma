@@ -208,6 +208,40 @@ module FigureIndexFixture
   end
 end
 
+# An OGC standard in presentation XML: boilerplate, keywords and
+# submitting-organization clauses, a term with its source, a formula with
+# its "where" list, a modspec table and rendered bibliography entries.
+module OgcDocxFixture
+  FIXTURE = File.expand_path("fixtures/ogc.presentation.xml", __dir__)
+  NS = { "w" => BasicDocxFixture::W }.freeze
+
+  module_function
+
+  def result
+    @result ||= Dir.mktmpdir("ogc-docx") do |dir|
+      docx_path = File.join(dir, "ogc.docx")
+      Metanorma::Docx.convert(FIXTURE, docx_path)
+      document = Zip::File.open(docx_path) { |z| z.read("word/document.xml") }
+      { paragraphs: Nokogiri::XML(document).xpath("//w:body//w:p", NS),
+        check: DocxContentCheck.check(FIXTURE, docx_path) }
+    end
+  end
+
+  def check
+    result[:check]
+  end
+
+  def lines
+    @lines ||= result[:paragraphs].reject do |p|
+      p.at_xpath("w:pPr/w:pStyle[starts-with(@w:val, 'TOC')]", NS)
+    end.map { |p| p.xpath(".//w:t", NS).map(&:text).join.strip }
+  end
+
+  def position(text)
+    lines.index { |line| line.include?(text) }
+  end
+end
+
 # Boilerplate statements of each kind (as ISO and ITU presentation XML
 # write them), ahead of a ToC, a foreword and one clause.
 module BoilerplateDocxFixture
@@ -468,6 +502,35 @@ RSpec.describe Metanorma::Docx::Adapter do
       expect(headings.transform_values(&:first))
         .to eq("Annex A" => "Heading1", "A.1." => "Heading2",
                "A.1.1." => "Heading3", "A.2." => "Heading2")
+    end
+  end
+
+  describe "an OGC standard" do
+    let(:ogc) { OgcDocxFixture }
+
+    [
+      "Copyright notice", "License Agreement", "Keywords",
+      "Submitting Organizations", "Depth two subclause",
+      "Copyright text of the OGC fixture.", "ogcdoc, fixture keyword",
+      "Fixture Organization One", "Abstraction of real world phenomena.",
+      "First reference title", "Second reference title",
+      "/ogc/recommendation/wfs/2", "Permission 1"
+    ].each do |text|
+      it "writes #{text.inspect}" do
+        expect(ogc.position(text)).not_to be_nil
+      end
+    end
+
+    it "writes the term's source line" do
+      expect(ogc.lines.grep(/\ASOURCE: .*Fixture Ref 1/)).not_to be_empty
+    end
+
+    it "writes the formula \"where\" paragraph before its symbol list" do
+      expect(ogc.position("where")).to be < ogc.position("is the sum;")
+    end
+
+    it "loses nothing by the content check, in order" do
+      expect(ogc.check["ok"]).to be(true), ogc.check.inspect
     end
   end
 end
