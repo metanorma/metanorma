@@ -8,6 +8,7 @@ module Metanorma
         class RequirementComponent < Lutaml::Model::Serializable
           attribute :id, :string
           attribute :class_attr, :string
+          attribute :exclude, :string, default: "false"
           attribute :p, Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
           attribute :ul, Metanorma::Document::Components::Lists::UnorderedList,
@@ -33,6 +34,7 @@ module Metanorma
             ordered
             map_attribute "id", to: :id
             map_attribute "class", to: :class_attr
+            map_attribute "exclude", to: :exclude, render_default: true
             map_element "p", to: :p
             map_element "ul", to: :ul
             map_element "ol", to: :ol
