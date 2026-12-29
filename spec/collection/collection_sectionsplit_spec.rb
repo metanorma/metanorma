@@ -466,18 +466,18 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/rice-en.final_4.xml")).to be true
     expect(File.exist?("#{OUTPATH}/rice-en.final_5.xml")).to be true
 
-    # Diagnostics reports stay in root; no err.html is written
-    expect(File.exist?("#{OUTPATH}/rice-en.final_0.diagnostics.json")).to be true
+    # A novalid build writes no diagnostics report and no err.html
+    expect(File.exist?("#{OUTPATH}/rice-en.final_0.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_0.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_1.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_1.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_1.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_2.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_2.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_2.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_3.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_3.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_3.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_4.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_4.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_4.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_5.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_5.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_5.err.html")).to be false
 
     # Test dummy (document 1, no sectionsplit) - generates regular files, not split
@@ -681,31 +681,27 @@ RSpec.describe Metanorma::Collection do
     # and the fmt-annotation-body elements, but the document HTML engine
     # emits only the annotation pane's template chrome -- no renderer
     # path emits the body content into the page (metanorma-document).
-    # The assertions stay; the rescue pends them while the content is
-    # dropped, and once the engine renders it they pass through and the
-    # pending marker must be removed.
-    begin
-      expect(file0).to include("First annotation")
-      expect(file0).to include("Second annotation")
-      expect(file0).not_to include("Third annotation")
-      expect(file0).not_to include("Fourth annotation")
-      expect(file0).not_to include("Fifth annotation")
-      expect(file0).not_to include("Sixth annotation")
-      expect(file1).not_to include("First annotation")
-      expect(file1).not_to include("Second annotation")
-      expect(file1).to include("Third annotation")
-      expect(file1).to include("Fourth annotation")
-      expect(file1).not_to include("Fifth annotation")
-      expect(file1).not_to include("Sixth annotation")
-      expect(file2).not_to include("First annotation")
-      expect(file2).not_to include("Second annotation")
-      expect(file2).not_to include("Third annotation")
-      expect(file2).not_to include("Fourth annotation")
-      expect(file2).to include("Fifth annotation")
-      expect(file2).to include("Sixth annotation")
-    rescue RSpec::Expectations::ExpectationNotMetError
-      pending "review annotations render through the document HTML engine (metanorma-document)"
-    end
+    # Once the engine renders it these pass and the pending marker must be
+    # removed.
+    pending "review annotations render through the document HTML engine (metanorma-document)"
+    expect(file0).to include("First annotation")
+    expect(file0).to include("Second annotation")
+    expect(file0).not_to include("Third annotation")
+    expect(file0).not_to include("Fourth annotation")
+    expect(file0).not_to include("Fifth annotation")
+    expect(file0).not_to include("Sixth annotation")
+    expect(file1).not_to include("First annotation")
+    expect(file1).not_to include("Second annotation")
+    expect(file1).to include("Third annotation")
+    expect(file1).to include("Fourth annotation")
+    expect(file1).not_to include("Fifth annotation")
+    expect(file1).not_to include("Sixth annotation")
+    expect(file2).not_to include("First annotation")
+    expect(file2).not_to include("Second annotation")
+    expect(file2).not_to include("Third annotation")
+    expect(file2).not_to include("Fourth annotation")
+    expect(file2).to include("Fifth annotation")
+    expect(file2).to include("Sixth annotation")
   end
 
   private

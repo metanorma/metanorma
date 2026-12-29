@@ -38,6 +38,8 @@ RSpec.describe "only_members with sectionsplit" do
     split_parts = Dir[File.join(out, "rice-en.final.xml.*.html")]
       .reject { |f| f.include?(".err.") }
     expect(split_parts).not_to be_empty
+    split_html = split_parts.map { |f| File.read(f) }.join
+    expect(split_html).to include("minimum requirements and test methods for rice")
   ensure
     FileUtils.rm_rf(out) if out
   end
