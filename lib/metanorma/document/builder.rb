@@ -488,11 +488,10 @@ module Metanorma
           renderterm = refterm if renderterm.to_s.strip.empty?
           refterm = refterm.to_s.strip
           renderterm = renderterm.to_s.strip
-          concept = C::Inline::ConceptElement.new(
-            refterm: [refterm],
-            renderterm: [renderterm],
-          )
+          concept = C::Inline::ConceptElement.new
           if (anchor = term_reference_anchor(refterm))
+            concept.refterm = [refterm]
+            concept.renderterm = [renderterm]
             concept.xref = [C::Inline::XrefElement.new(target: anchor)]
           else
             concept.errormsg = term_error_message(refterm, renderterm)
