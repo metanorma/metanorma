@@ -190,6 +190,13 @@ RSpec.describe Metanorma::Generic do
         )
         expect(diagnostics_text)
           .to include("bogus is not a recognised status")
+        finding = a_hash_including(
+          "rule_id" => "generic.status", "message_ref" => "GENERIC_2",
+          "params" => { "stage" => "bogus" }, "channel" => "generic",
+          "severity" => 2, "policy" => "warning"
+        )
+        expect(JSON.parse(File.read("test.diagnostics.json"))["diagnostics"])
+          .to include(finding)
 
         # a taste's stage repertoire (:docstage-valid:) supersedes the
         # flavour's own

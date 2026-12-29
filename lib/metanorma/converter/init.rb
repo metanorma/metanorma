@@ -74,6 +74,8 @@ module Metanorma
 
       def init_log(node)
         @log or return
+        @log.catalog.language = node.attr("language") || "en"
+        init_diagnostic_catalog(node)
         @semantic_headless and return
         severity = node.attr("log-filter-severity")&.to_i || 4
         category = csv_split(node.attr("log-filter-category"), ",")
@@ -109,7 +111,7 @@ module Metanorma
       end
 
       # Declarative validation suppression (metanorma-standoc#1369).
-      # Resolution chain: flavor config < taste config < document config.
+      # Resolution chain: flavor < taste < document < invocation.
       # Absent layers are skipped silently; a malformed layer raises
       # naming the layer. The resolved config is injected into the log
       # (utils Log suppression hook), and one Suppression entry
@@ -123,14 +125,17 @@ module Metanorma
         taste_cfg, taste_src = taste_suppression_config(node)
         doc_cfg, doc_src = document_suppression_config(node)
 
-        layers = [flavor_cfg, taste_cfg, doc_cfg].compact
-        return if layers.empty?
+        path = node.options[:validation_config] if node.respond_to?(:options)
+        invocation = load_suppression_config(path, "invocation") if path
+        higher = [taste_cfg, doc_cfg, invocation].compact
+          .reduce { |base, layer| base.merge(layer) }
+        config = [flavor_cfg, higher].compact.reduce(&:merge)
+        config = nil if config && config.empty?
+        @log.configure_suppression(config, Array(@taste_policy_codes), higher,
+                                   invocation:)
+        return unless config
 
-        config = layers.reduce { |base, higher| base.merge(higher) }
-        return if config.empty?
-
-        @log.suppression = config
-        log_suppression_dump([flavor_src, taste_src, doc_src].compact,
+        log_suppression_dump([flavor_src, taste_src, doc_src, path].compact,
                              config)
       end
 
@@ -150,18 +155,46 @@ module Metanorma
         gem_suppression_config("metanorma-taste-#{taste}", taste, "taste")
       end
 
+      # Publishers and tastes can overlay the engine's catalog beside
+      # their existing validation policy. Document rules apply on emit.
+      def init_diagnostic_catalog(node)
+        @taste_policy_codes = []
+        flavor = validation_flavor_name
+        load_catalog_layer("metanorma-#{flavor}", flavor)
+        taste = node.attr("taste") || ENV["METANORMA_TASTE"] or return
+        @taste_policy_codes =
+          load_catalog_layer("metanorma-taste-#{taste}", taste)
+      end
+
+      def load_catalog_layer(gem_name, dir)
+        path = validation_policy_path(gem_name, dir, "messages.yml") or return []
+        entries = YAML.safe_load_file(path)
+        @log.catalog.overlay(entries)
+        entries.filter_map do |code, entry|
+          code if entry.key?("severity") || entry.key?("policy")
+        end
+      end
+
       # A gem layer: +gem_name+ ships
       # lib/metanorma/<dir>/validation_policy/metanorma.yml. Absent gem
       # or absent file: layer skipped silently; a malformed file raises
       # naming the layer. Gem::Specification cannot be queried from a
       # non-main Ractor; GemDirs answers from its main-Ractor snapshot.
       def gem_suppression_config(gem_name, dir, layer)
-        gem_dir = Metanorma::Core::GemDirs.dir(gem_name) or return nil
-        path = File.join(gem_dir, "lib", "metanorma", dir,
-                         "validation_policy", "metanorma.yml")
-        return unless File.exist?(path)
-
+        path = validation_policy_path(gem_name, dir, "metanorma.yml") or return
         [load_suppression_config(path, layer), path]
+      end
+
+      def validation_policy_path(gem_name, dir, filename)
+        gem_dir = Metanorma::Core::GemDirs.dir(gem_name)
+        # Standoc and Generic also ship in the combined metanorma gem.
+        if %w[metanorma-standoc metanorma-generic].include?(gem_name)
+          gem_dir ||= Metanorma::Core::GemDirs.dir("metanorma")
+        end
+        gem_dir or return
+        path = File.join(gem_dir, "lib", "metanorma", dir,
+                         "validation_policy", filename)
+        path if File.file?(path)
       end
 
       def load_suppression_config(path, layer)
@@ -220,16 +253,8 @@ module Metanorma
         cfg
       end
 
-      # Alias migration (behavior-preserving): the legacy
-      # log-filter-error-ids and log-filter-category attributes translate
-      # 1:1 onto Config rules. Their enforcement remains with the
-      # untouched suppress_log path, which drops those entries before the
-      # suppression hook is consulted, so existing behavior is
-      # bit-identical; the translation surfaces them in the
-      # effective-config dump and prepares the deprecation-notice
-      # release. log-filter-severity, log-filter-error-regex and
-      # log-filter-error-loc have no v1 Config equivalent and stay
-      # suppress_log-only.
+      # These two legacy document filters also have a Config spelling.
+      # An invocation policy can override them just like document rules.
       def legacy_suppression_config(node)
         cfg = Validate::Suppression::Config.new
         ids = Array(csv_split(node.attr("log-filter-error-ids"), ","))
