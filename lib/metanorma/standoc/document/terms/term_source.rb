@@ -9,6 +9,7 @@ module Metanorma
         include Metanorma::Document::Components::Inline::Vocabulary
 
         attribute :status, Metanorma::Standoc::Document::Terms::TermSourceStatus
+        attribute :type, :string
         attribute :status, :string
         attribute :origin, Metanorma::Document::Components::ReferenceElements::Citation
         attribute :modification,
@@ -28,6 +29,7 @@ module Metanorma
           mixed_content
           map_content to: :text
           map_attribute "status", to: :status
+          map_attribute "type", to: :type
           map_element "origin", to: :origin
           map_element "modification", to: :modification
 

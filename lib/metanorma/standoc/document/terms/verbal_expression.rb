@@ -5,6 +5,7 @@ module Metanorma
     module Terms
       # Verbal expression of the term.
       class VerbalExpression < Lutaml::Model::Serializable
+        attribute :id, :string
         attribute :paragraph,
                   Metanorma::Document::Components::Paragraphs::ParagraphBlock, collection: true
         attribute :ol, Metanorma::Document::Components::Lists::OrderedList,
@@ -31,6 +32,7 @@ module Metanorma
           map_element "dl", to: :dl
           map_element "formula", to: :formula
 
+          map_attribute "id", to: :id
           map_attribute "semx-id", to: :semx_id
           map_attribute "original-id", to: :original_id
         end

@@ -6,6 +6,7 @@ module Metanorma
       # The definition of a term applied in the current
       # document.
       class TermDefinition < Lutaml::Model::Serializable
+        attribute :id, :string
         attribute :verbalexpression, Metanorma::Standoc::Document::Terms::VerbalExpression
         attribute :nonverbalrepresentation, Metanorma::Standoc::Document::Terms::NonVerbalRepresentation
         attribute :source, Metanorma::Standoc::Document::Terms::TermSource,
@@ -42,6 +43,7 @@ module Metanorma
           map_element "ul", to: :ul
           map_element "formula", to: :formula
 
+          map_attribute "id", to: :id
           map_attribute "semx-id", to: :semx_id
           map_attribute "original-id", to: :original_id
         end
