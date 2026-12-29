@@ -156,6 +156,7 @@ module Metanorma
         def render_key(...)         = @renderer.render_key(...)
         def record_render_warning(...) = @renderer.record_render_warning(...)
         def render_image(...) = @renderer.render_image(...)
+        def render_figure_svg(...) = @renderer.render_figure_svg(...)
         def render_stem_content(...) = @renderer.render_stem_content(...)
         def register_figure_entry(...) = @renderer.register_figure_entry(...)
         def render_note_children(...) = @renderer.render_note_children(...)
@@ -1215,6 +1216,7 @@ module Metanorma
       end
 
       def render_image(image) = @block_renderer.render_image(image)
+      def render_figure_svg(svg_xml) = @block_renderer.render_figure_svg(svg_xml)
       def render_video(video) = @block_renderer.render_video(video)
       def render_audio(audio) = @block_renderer.render_audio(audio)
       def render_note(note, **) = @block_renderer.render_note(note, **)
