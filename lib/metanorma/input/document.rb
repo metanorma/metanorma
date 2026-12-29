@@ -15,6 +15,7 @@ module Metanorma
           base_dir: options[:base_dir] ||
             File.dirname(File.expand_path(filename || ".")),
           resolve_includes: options.fetch(:resolve_includes, true),
+          docfile: filename,
         )
         node = Metanorma::Document::Builder::Attributes.from_document(
           core, filename:, backend: type, output_dir: options[:output_dir],

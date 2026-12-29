@@ -13,15 +13,41 @@ module Metanorma
         # declare their format names (Format.format_names).
         ADAPTERS = {} # rubocop:disable Style/MutableConstant
 
+        # One source parse's document context, exposed to source
+        # preprocessors registered on Ceradoc's before_parse hook. Plugin
+        # macros (metanorma-plugin-*) resolve their file paths against the
+        # document's directory and keep per-document state in +attributes+
+        # across the document and its includes.
+        class Context
+          attr_reader :base_dir, :docfile, :attributes
+
+          def initialize(base_dir: nil, docfile: nil, attributes: nil)
+            @base_dir = base_dir && File.expand_path(base_dir)
+            @docfile = if docfile
+                         File.expand_path(docfile)
+                       elsif @base_dir
+                         File.join(@base_dir, "document.adoc")
+                       end
+            @attributes = attributes || {}
+            @attributes["docfile"] ||= @docfile if @docfile
+          end
+        end
+
+        CONTEXT_KEY = :metanorma_document_source_context
+
         class << self
           # +format+ is a Ceradoc input format name (:asciidoc, :markdown,
           # :latex, ...); includes resolve against +base_dir+ when asked.
           def parse(source, format: :asciidoc, base_dir: nil,
-                    resolve_includes: false)
-            adapter_for(format).parse(
-              source, format: format, base_dir: base_dir,
-                      resolve_includes: resolve_includes
-            )
+                    resolve_includes: false, docfile: nil)
+            adapter = adapter_for(format)
+            with_document_context(base_dir: base_dir, docfile: docfile) do
+              source = preprocess_source(adapter, source)
+              adapter.parse(
+                source, format: format, base_dir: base_dir,
+                        resolve_includes: resolve_includes
+              )
+            end
           end
 
           # The adapter serving +format+: the one that declared the name,
@@ -31,6 +57,25 @@ module Metanorma
             ADAPTERS.fetch(format.to_s.downcase, Format)
           end
 
+          # The document context of the source parse currently running on
+          # this thread/fiber, or nil outside a source parse. Source
+          # preprocessors read it; Ceradoc's own parse of an included file
+          # runs inside the same context.
+          def document_context
+            Thread.current[CONTEXT_KEY]
+          end
+
+          def with_document_context(base_dir: nil, docfile: nil,
+                                    attributes: nil)
+            previous = Thread.current[CONTEXT_KEY]
+            Thread.current[CONTEXT_KEY] = Context.new(
+              base_dir: base_dir, docfile: docfile, attributes: attributes
+            )
+            yield
+          ensure
+            Thread.current[CONTEXT_KEY] = previous
+          end
+
           # Every adapter autoloads; loading registers its format names.
           private
 
@@ -38,6 +83,19 @@ module Metanorma
             constants(false).each do |name|
               const_get(name) if autoload?(name)
             end
+          end
+
+          # The AsciiDoc adapter parses the format module directly (it needs
+          # the AsciiDoc parse model as well as the CoreModel), so the
+          # generic Ceradoc before_parse hook is invoked here; the generic
+          # Format adapter reaches Ceradoc.parse, which invokes it itself.
+          # Included files go through Ceradoc.parse in the include resolver
+          # and invoke the hook there.
+          def preprocess_source(adapter, source)
+            return source unless defined?(::Ceradoc::Hooks)
+            return source unless adapter <= AsciiDoc
+
+            ::Ceradoc::Hooks.invoke(:before_parse, source, format: :asciidoc)
           end
         end
 
