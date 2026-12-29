@@ -31,6 +31,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "base64"
   spec.add_dependency "bigdecimal"
   spec.add_dependency "ceradoc", "~> 3.0"
+  spec.add_dependency "ceradoc-adoc", "~> 2.0"
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"

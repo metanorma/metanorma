@@ -29,6 +29,10 @@ module Metanorma
         @resolvers[style]
       end
 
+      def registered_style?(style)
+        @resolvers.key?(style)
+      end
+
       def data(name, ...)
         @bindings.fetch(name.to_s).call(...)
       end
@@ -80,6 +84,13 @@ module Metanorma
       # Ceradoc selects the builder subclass from the flavor root. Extend only
       # the selected instance so builds without a registry use native dispatch.
       module Build
+        def parse(source, format: :asciidoc, plugins: nil, **options)
+          return super unless %i[asciidoc adoc].include?(format.to_sym)
+
+          require_relative "plugins/asciidoc"
+          AsciiDoc.with_plugins(plugins) { super }
+        end
+
         def build(document, plugins: nil,
                   root_class: ::Metanorma::Standoc::Document::Root)
           return super(document, root_class: root_class) unless plugins

@@ -67,6 +67,43 @@ RSpec.describe Metanorma::Document::Plugins do
         .to eq('<molecule id="water" inchi="InChI=1S/H2O/h1H2">H2O</molecule>')
     end
 
+    it "resolves an authored [chem] block through Builder.parse" do
+      root = Ceradoc::Metanorma::Builder.parse(asciidoc, plugins: plugins)
+      molecule = root.sections.clause.first.formulas.first
+      expect(serialize_molecule(molecule))
+        .to eq('<molecule id="water" inchi="InChI=1S/H2O/h1H2">H2O</molecule>')
+    end
+
+    it "leaves unregistered source styles to Ceradoc in the same clause" do
+      doc = "#{asciidoc}\n[source,ruby]\n----\nputs 1\n----\n"
+      builder = Ceradoc::Metanorma::Builder
+      root = builder.parse(doc, format: :adoc, plugins: plugins)
+      block = root.sections.clause.first.sourcecode_blocks.first
+      expect([block.lang, block.content]).to eq(["ruby", "puts 1"])
+    end
+
+    it "limits the style to parses using this registry" do
+      builder = Ceradoc::Metanorma::Builder
+      builder.parse(asciidoc, plugins: plugins)
+      root = builder.parse(asciidoc)
+      expect(root.sections.clause.first.sourcecode_blocks.first.id)
+        .to eq("water")
+    end
+
+    def asciidoc
+      <<~ADOC
+        = Samples
+
+        == Liquids
+
+        [[water]]
+        [chem,structure="InChI=1S/H2O/h1H2"]
+        ----
+        H2O
+        ----
+      ADOC
+    end
+
     it "leaves the source graph available to another build" do
       build(source)
       expect([source.metadata("style"), source.attr("structure")])
