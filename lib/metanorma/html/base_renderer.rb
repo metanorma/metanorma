@@ -1094,6 +1094,7 @@ module Metanorma
 
       def footnote_label_text(fn) = @inline_renderer.footnote_label_text(fn)
       def fn_content_html(fn) = @inline_renderer.fn_content_html(fn)
+      def caption_label_split(node) = @inline_renderer.caption_label_split(node)
 
       def render_mixed_inline(node)
         @inline_renderer.render_mixed_inline(node)

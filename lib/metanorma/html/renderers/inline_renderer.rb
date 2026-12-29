@@ -230,7 +230,7 @@ module Metanorma
           elsif caption_label_span?(obj)
             state[0] += 1
           else
-            state.last << extract_plain_text(obj).to_s
+            state.last << coordinator.extract_plain_text(obj).to_s
           end
         end
 
