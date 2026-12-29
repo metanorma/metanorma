@@ -51,6 +51,7 @@ module Metanorma
 
           attribute :json_type, :string
           attribute :type_attr, :string
+          attribute :language, :string
           attribute :format, :string
           attribute :semx_id, :string
           attribute :autonum, :string
@@ -84,6 +85,7 @@ module Metanorma
             element "note"
             ordered
             map_attribute "type", to: :type_attr
+            map_attribute "language", to: :language
             map_attribute "format", to: :format
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum, render_empty: true
