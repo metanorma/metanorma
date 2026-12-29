@@ -46,7 +46,25 @@ module Metanorma
           value&.strip
         end
 
+        # A nested label value, e.g. an i18n mapping block
+        # (`["title_prefixes", "part"]`): the pack entry walked by keys.
+        def nested_label(path, language: nil)
+          keys = Array(path).map(&:to_s)
+          value = lookup_path(language, keys)
+          value = lookup_path("en", keys) if value.nil?
+          value.is_a?(String) ? value.strip : nil
+        end
+
         private
+
+        def lookup_path(language, keys)
+          pack = pack_for(language) or return nil
+          keys.reduce(pack) do |acc, key|
+            return nil unless acc.is_a?(Hash)
+
+            acc[key]
+          end
+        end
 
         def lookup(language, key)
           pack = pack_for(language) or return
