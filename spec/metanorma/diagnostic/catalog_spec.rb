@@ -49,9 +49,9 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
 
     after { FileUtils.remove_entry(root) }
 
-    def configure(attributes, rule = figure)
+    def configure(attributes, rule = figure, severity: "escalate")
       path = File.join(root, "invocation.yml")
-      File.write(path, "rules:\n  #{rule}:\n    severity: escalate\n")
+      File.write(path, "rules:\n  #{rule}:\n    severity: #{severity}\n")
       input = Asciidoctor.load("= Test\n#{attributes}\n",
                                validation_config: path)
       converter.init_log(input)
@@ -63,6 +63,43 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
       log.add(figure, node, display: false)
       log.add("standoc.style.table-title", node, display: false)
       log.filter_locations
+    end
+
+    def next_document(attributes = "")
+      input = Asciidoctor.load("= Next\n#{attributes}\n")
+      converter.init_log(input)
+      converter.init_suppression(input)
+    end
+
+    it "filters the promoted figure by its severity, not STANDOC_48's" do
+      next_document(":log-filter-severity: 2")
+      log.catalog.overlay(figure => { "severity" => 1 })
+      emit_titles
+      expect(log.gate_failures.map(&:rule_id)).to eq([figure])
+    end
+
+    %w[escalate off].each do |severity|
+      it "clears invocation #{severity} on an unconfigured document" do
+        configure("", severity:)
+        log.add(figure, node, display: false)
+        next_document
+        expect(log.add(figure, nil, display: false))
+          .to have_attributes(policy: "warning", severity: 2)
+      end
+    end
+
+    it "clears an invocation exemption from document filters" do
+      configure("")
+      next_document(":log-filter-severity: 2")
+      expect(log.add(figure, node, display: false)).to be_nil
+    end
+
+    it "restores an independently installed hook after the invocation" do
+      hook = category_suppression
+      log.suppression = hook
+      configure("")
+      next_document
+      expect(log.suppression).to equal(hook)
     end
 
     { "error-ids" => "STANDOC_48", "category" => "Style", "severity" => "2",
@@ -231,6 +268,83 @@ RSpec.describe Metanorma::Diagnostic::Catalog do
   it "rejects a string count before recording anything" do
     expect { log.add(code, node, params: counts.merge(callouts: "2")) }
       .to raise_error(ArgumentError, /callouts/)
+  end
+
+  it "keeps a catalog error whose wording starts with Fetching" do
+    log.catalog.overlay(code => { "error" => "Fetching annotations failed" })
+    mismatch
+    expect(log.gate_failures.map(&:rule_id)).to eq([code])
+  end
+
+  context "when a channel emits a typed finding directly" do
+    before do
+      log.catalog.language = "fr"
+      log.catalog.overlay(code => {
+                            "translations" => { "fr" => "{callouts} renvois" },
+                            "citation" => "Guide §4", "policy" => "error"
+                          })
+    end
+
+    def emit_counts(**fields)
+      diagnostic = Metanorma::Diagnostic.new(
+        rule_id: code, stage: "validation", message_ref: "STANDOC_47",
+        params: counts.transform_keys(&:to_s), severity: 2, **fields
+      )
+      log.emit(diagnostic, display: false)
+    end
+
+    it "renders the localized message and supplies citation and origin" do
+      expect(emit_counts).to have_attributes(
+        message: "2 renvois", citation: "Guide §4", channel: "standoc",
+      )
+    end
+
+    it "applies the catalog policy independently of supplied severity" do
+      emit_counts
+      expect(log.gate_failures).to match([
+        have_attributes(rule_id: code, severity: 2, policy: "error"),
+      ])
+    end
+
+    it "keeps explicit channel fields" do
+      fields = { channel: "schema", citation: "Other", message: "Rendered",
+                 policy: "info" }
+      expect(emit_counts(**fields)).to have_attributes(fields)
+    end
+
+    it "validates direct interpolation slots before recording" do
+      expect { emit_counts(params: counts.merge(callouts: "2")) }
+        .to raise_error(ArgumentError, /callouts/)
+    end
+  end
+
+  context "when the catalog suppresses a finding" do
+    before { log.catalog.overlay(code => { "policy" => "suppressed" }) }
+
+    it "does not display the finding" do
+      expect { log.add(code, node, params: counts) }.not_to output.to_stderr
+    end
+
+    it "keeps the finding out of the active stores and JSON report" do
+      mismatch
+      json = JSON.parse(report.from_log(log, document: "doc").to_json)
+      expect([log.messages, log.diagnostics, json.fetch("diagnostics")])
+        .to all(be_empty)
+    end
+
+    it "audits the original severity, message and rule" do
+      mismatch
+      expect(log.suppressed_messages).to match([
+        a_hash_including(original_severity: 0, error: expected[:message],
+                         suppressed_by: a_string_including(code)),
+      ])
+    end
+
+    it "allows a higher policy to re-enable the finding" do
+      log.suppression = Metanorma::Standoc::Validate::Suppression::Config
+        .from_yaml_string("rules:\n  #{code}:\n    severity: escalate\n")
+      expect(mismatch).to have_attributes(policy: "error")
+    end
   end
 
   # Run the former positional message definitions independently of the

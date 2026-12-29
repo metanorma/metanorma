@@ -45,15 +45,43 @@ module Metanorma
 
       def build(ref, entry, params, stage)
         rule = @messages.fetch(ref.to_sym)
-        values = parameters(rule, params)
-        entry = entry.merge(rule.slice(:channel, :citation),
-                            error_id: rule.fetch(:rule_id),
-                            message_ref: ref.to_s, error: render(rule, values))
-        entry[:params] = values.transform_keys(&:to_s) unless values.empty?
+        entry = entry.merge(error_id: rule.fetch(:rule_id),
+                            message_ref: ref.to_s)
+        params = rule.fetch(:slots).keys.zip(params).to_h if params.is_a?(Array)
+        entry[:params] = params unless params.empty?
         Diagnostic.from_log_entry(entry, stage:)
       end
 
+      # Both #add and channels emitting a Diagnostic directly resolve the
+      # catalog here, before filtering. Explicit channel fields survive.
+      def apply(diagnostic)
+        ref = @refs[diagnostic.rule_id.to_s]
+        diagnostic.message_ref = ref.to_s if ref
+        rule = @messages[diagnostic.message_ref.to_s.to_sym] or return
+
+        apply_policy(diagnostic, rule)
+        apply_message(diagnostic, rule) if rule[:rule_id]
+      end
+
       private
+
+      def apply_policy(diagnostic, rule)
+        diagnostic.severity ||= rule[:severity]
+        diagnostic.policy ||= rule[:policy] ||
+          SEVERITY_POLICY[diagnostic.severity]
+      end
+
+      def apply_message(diagnostic, rule)
+        diagnostic.channel ||= rule[:channel]
+        diagnostic.citation ||= rule[:citation]
+        interpolate(diagnostic, rule) if diagnostic.message.to_s.empty?
+      end
+
+      def interpolate(diagnostic, rule)
+        values = parameters(rule, diagnostic.params || {})
+        diagnostic.params = values.transform_keys(&:to_s) unless values.empty?
+        diagnostic.message = render(rule, values)
+      end
 
       def validate_overlay(changes)
         unknown = changes.keys - %i[error translations severity policy citation]
@@ -65,9 +93,9 @@ module Metanorma
 
       def parameters(rule, params)
         slots = rule.fetch(:slots)
-        values = params.is_a?(Array) ? slots.keys.zip(params).to_h : params
+        values = params.transform_keys(&:to_sym)
         slots.each do |name, type|
-          values.fetch(name).is_a?(type) or
+          values[name].is_a?(type) or
             raise ArgumentError, "#{rule[:rule_id]} expects #{type} for #{name}"
         end
         values.slice(*slots.keys)

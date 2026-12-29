@@ -4,7 +4,8 @@ require_relative "../metanorma/diagnostic/catalog"
 module Metanorma
   module Utils
     class Log
-      attr_accessor :suppress_log, :suppression
+      attr_accessor :suppress_log
+      attr_reader :suppression
 
       # messages: hash of message IDs to {error, severity, category}
       # severity: 0: abort; 1: serious; 2: not serious; 3: info only
@@ -48,7 +49,7 @@ module Metanorma
       def add_prep(id)
         id = id.to_sym
         definition = @msg[id] or raise "Logging: Error #{id} is not defined!"
-        return if logging_disabled?([id])
+        return if legacy_logging_disabled?(definition)
         return if suppress_log?(id) && !invocation_policy?([id])
 
         @log[definition[:category]] ||= []
@@ -138,7 +139,7 @@ module Metanorma
       # severity when it has none, and is also recorded in the hash store
       # under the message id, so err.html lists it as #add would.
       def emit(diagnostic, display: true)
-        message_defaults(diagnostic)
+        catalog.apply(diagnostic)
         keep_diagnostic?(diagnostic) or return nil
         record_message_entry(diagnostic, display)
         store_diagnostic(diagnostic,
@@ -176,16 +177,6 @@ module Metanorma
         catalog.build(id, entry, params, stage)
       end
 
-      def message_defaults(diagnostic)
-        id = message_id(diagnostic) or return
-        diagnostic.severity.nil? or return
-        definition = @msg[id.to_sym]
-        diagnostic.severity = definition[:severity]
-        diagnostic.policy ||= definition[:policy]
-        diagnostic.policy ||=
-          Metanorma::Diagnostic::SEVERITY_POLICY[diagnostic.severity]
-      end
-
       def record_message_entry(diagnostic, display)
         id = message_id(diagnostic) or return
         category = @msg[id.to_sym][:category]
@@ -202,17 +193,28 @@ module Metanorma
       end
 
       def keep_diagnostic?(diagnostic)
-        diagnostic_filtered?(diagnostic) and return false
+        return false if @novalid
+
         action = diagnostic_suppression_action(diagnostic)
-        action.is_a?(::Hash) or return true
-        if %i(off exclude allow).include?(action[:action])
-          record_suppressed(diagnostic_entry(diagnostic), action)
-          return false
-        end
-        action[:action] == :reclassify and
+        suppression = apply_policy(diagnostic, action)
+        return !diagnostic_filtered?(diagnostic) unless suppression
+
+        record_suppressed(diagnostic_entry(diagnostic), suppression)
+        false
+      end
+
+      # A document or invocation may re-enable a catalog-suppressed rule.
+      # Only a suppression that survives resolution goes to the audit.
+      def apply_policy(diagnostic, action)
+        case action&.[](:action)
+        when :off, :exclude, :allow then return action
+        when :reclassify
           reclassify_diagnostic(diagnostic, action[:severity])
-        action[:action] == :escalate and diagnostic.policy = "error"
-        true
+        when :escalate then diagnostic.policy = "error"
+        end
+        return unless diagnostic.policy == "suppressed"
+
+        { reason: "suppressed by catalog (#{diagnostic.rule_id})" }
       end
 
       # An explicit invocation policy takes precedence over the document's
@@ -227,30 +229,33 @@ module Metanorma
 
       def diagnostic_filtered?(diagnostic)
         ids = diagnostic_ids(diagnostic)
-        return true if logging_disabled?(ids)
         return false if invocation_policy?(ids)
 
-        document_filtered?(diagnostic, ids)
+        severity = diagnostic.severity
+        (!severity.nil? && @suppress_log[:severity] <= severity) ||
+          suppressed_message?(diagnostic.message.to_s) ||
+          ids.any? { |id| rule_filtered?(id) }
       end
 
-      def document_filtered?(diagnostic, ids)
-        suppressed_message?(diagnostic.message.to_s) ||
-          ids.any? { |id| rule_filtered?(id, diagnostic.severity) }
+      def rule_filtered?(id)
+        @suppress_log[:error_ids].include?(id) ||
+          @suppress_log[:category].include?(@msg.dig(id.to_sym, :category))
       end
 
-      def rule_filtered?(id, severity)
-        @suppress_log[:error_ids].include?(id) and return true
-        @msg.key?(id.to_sym) && suppress_log?(id.to_sym) and return true
-        !severity.nil? && @suppress_log[:severity] <= severity
+      # A caller-installed hook is the fallback for documents that have
+      # no configuration of their own on a shared log.
+      def suppression=(hook)
+        @default_suppression = hook
+        configure_suppression(nil, [], nil)
       end
 
       # A taste catalog supersedes the flavor's severity actions for
       # these codes. Keep the inherited message filters for each alias.
       def configure_suppression(config, taste_codes, higher, invocation: nil)
-        @suppression = config
+        @suppression = config || @default_suppression
         @invocation = invocation
         @suppression_overrides = {}
-        taste_codes.empty? and return
+        return if config.nil? || taste_codes.empty?
 
         filters = config.content_filters
         effective = higher ? filters.merge(higher) : filters
@@ -362,17 +367,14 @@ module Metanorma
         end
       end
 
-      def logging_disabled?(ids)
-        @novalid || ids.any? do |id|
-          definition = @msg[id.to_sym]
-          definition&.dig(:category) && /^Fetching /.match?(definition[:error])
-        end
+      def legacy_logging_disabled?(definition)
+        @novalid ||
+          (definition[:category] && /^Fetching /.match?(definition[:error]))
       end
 
       def suppress_log?(id)
         @suppress_log[:severity] <= @msg[id][:severity] ||
-          @suppress_log[:category].include?(@msg[id][:category]) ||
-          @suppress_log[:error_ids].include?(id.to_s)
+          rule_filtered?(id.to_s)
       end
 
       # Message-text suppressions (`log-filter-error-regex`): drop entries

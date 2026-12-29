@@ -130,10 +130,11 @@ module Metanorma
         higher = [taste_cfg, doc_cfg, invocation].compact
           .reduce { |base, layer| base.merge(layer) }
         config = [flavor_cfg, higher].compact.reduce(&:merge)
-        return if config.nil? || config.empty?
-
+        config = nil if config && config.empty?
         @log.configure_suppression(config, Array(@taste_policy_codes), higher,
                                    invocation:)
+        return unless config
+
         log_suppression_dump([flavor_src, taste_src, doc_src, path].compact,
                              config)
       end
