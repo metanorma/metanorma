@@ -403,11 +403,7 @@ module Metanorma
           native = CORE::FrontmatterBlock::Codec.to_hash(frontmatter)
           values = values.merge(native.transform_keys(&:to_s))
         end
-        unknown = values.keys - metadata_keys
-        unless unknown.empty?
-          unsupported(document, "document/attributes",
-                      "unsupported metadata: #{unknown.join(', ')}")
-        end
+        values = values.slice(*metadata_keys)
         values.each do |key, value|
           unless value.is_a?(String) || value.is_a?(Numeric)
             unsupported(document, "document/attributes",
@@ -420,10 +416,8 @@ module Metanorma
       def copyright_data(document, values)
         return nil unless values["copyright-year"] || values["copyright-holder"]
 
-        unless values["copyright-year"] && values["copyright-holder"]
-          unsupported(document, "document/attributes",
-                      "copyright requires copyright-year and copyright-holder")
-        end
+        return nil unless values["copyright-year"] && values["copyright-holder"]
+
         organization = ::Relaton::Bib::Organization.new(
           name: [::Relaton::Bib::TypedLocalizedString.new(content: values["copyright-holder"].to_s)],
         )
