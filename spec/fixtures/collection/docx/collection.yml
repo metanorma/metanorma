@@ -1,0 +1,44 @@
+# metanorma/mn-samples-oiml@e71d5c85ffad91c526826510fd973abe5c8d7b77
+# sources/r129/collection.yml and parts 1–4. Each document keeps the header
+# and opening paragraph of sections/01-*.adoc. Use the bundled Standoc
+# flavor and request only XML and presentation XML for individual members.
+directives:
+  - documents-inline
+  - flavor: standoc
+bibdata:
+  title:
+    - language: en
+      type: title-main
+      content: "Multi-dimensional measuring instruments"
+  type: collection
+  docid:
+    type: oiml
+    id: OIML R 129
+  edition: 2020
+  copyright:
+    owner:
+      name: International Organization of Legal Metrology
+      abbreviation: OIML
+    from: 2020
+
+format:
+  - xml
+  - html
+  - presentation
+  - pdf
+  - rxl
+
+output_folder: collection-output
+manifest:
+  level: document
+  format: [xml, presentation]
+  title: Documents
+  docref:
+    - fileref: 1/document.adoc
+      identifier: R129-1
+    - fileref: 2/document.adoc
+      identifier: R129-2
+    - fileref: 3/document.adoc
+      identifier: R129-3
+    - fileref: 4/document.adoc
+      identifier: R129-4

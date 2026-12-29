@@ -15,7 +15,7 @@ require_relative "../change_set"
 module Metanorma
   class Collection
     class Renderer
-      FORMATS = %i[html xml doc pdf pdf-portfolio].freeze
+      FORMATS = %i[html xml doc docx pdf pdf-portfolio].freeze
 
       # Worker count for the member render pool (metanorma#705).
       DEFAULT_MEMBER_POOL_SIZE = 4
@@ -55,7 +55,7 @@ module Metanorma
       # @param folder [String] input folder
       # @param options [Hash]
       # @option options [String] :coverpage cover page HTML (Liquid template)
-      # @option options [Array<Symbol>] :format list of formats (xml,html,doc,pdf)
+      # @option options [Array<Symbol>] :format requested output formats
       # @option options [String] :output_folder output directory
       #
       # We presuppose that the bibdata of the document is equivalent to that of
@@ -260,56 +260,68 @@ module Metanorma
         warn "\n\n\n\n\nConcatenate: #{DateTime.now.strftime('%H:%M:%S')}"
         concatenate_presentation?(options) and
           options[:format] << :presentation
-        concatenate_prep(col, options)
-        concatenate_outputs(options)
+        word_xml = concatenate_prep(col, options)
+        concatenate_outputs(options, word_xml)
       end
 
       def concatenate_presentation?(options)
-        !(options[:format] & %i(pdf doc)).empty? ||
-          (@directives.detect { |d| d.key == "bilingual" } &&
-          options[:format].include?(:html))
+        options[:format].intersect?(%i(pdf doc docx)) ||
+          (bilingual? && options[:format].include?(:html))
+      end
+
+      def bilingual?
+        @directives.any? { |d| d.key == "bilingual" }
       end
 
       def concatenate_prep(col, options)
-        warn options[:format]
-        %i(xml presentation).each do |e|
-          options[:format].include?(e) or next
-          ext = e == :presentation ? "presentation.xml" : e.to_s
-          File.open(File.join(@outdir, "collection.#{ext}"), "w:UTF-8") do |f|
-            b = concatenate1(col.clone, e).to_xml
-            e == :presentation and b = concatenate_presentation(b)
-            f.write(b)
-          end
+        formats = options[:format]
+        warn formats
+        if formats.include?(:xml)
+          write_collection_xml("xml", concatenate1(col.clone, :xml).to_xml)
         end
+        return unless formats.include?(:presentation)
+
+        concatenate_presentation(col, formats)
       end
 
-      def concatenate_presentation(xml)
-        @directives.detect { |d| d.key == "bilingual" } and
+      def write_collection_xml(extension, xml)
+        File.write(File.join(@outdir, "collection.#{extension}"), xml,
+                   encoding: "UTF-8")
+      end
+
+      def concatenate_presentation(col, formats)
+        xml = concatenate1(col.clone, :presentation).to_xml
+        if bilingual?
+          # Alignment flattens the first member's clauses into parallel cells.
+          # Word needs the original clause tree for each member's own section.
+          word_xml = xml if formats.intersect?(%i(doc docx))
           xml = Metanorma::Collection::Multilingual
             .new({ align_cross_elements: %w(p note) }).to_bilingual(xml)
-        xml
+        end
+        write_collection_xml("presentation.xml", xml)
+        word_xml
       end
 
-      def concatenate_outputs(options)
+      def concatenate_outputs(options, word_xml = nil)
+        formats = options[:format]
         pres, compile_opts = concatenate_outputs_prep(options)
         warn pp compile_opts
-        options[:format].include?(:pdf) and pdfconv(compile_opts).convert(pres)
-        options[:format].include?(:"pdf-portfolio") and
+        formats.include?(:pdf) and pdfconv(compile_opts).convert(pres)
+        formats.include?(:"pdf-portfolio") and
           pdfconv(pdf_portfolio_mn2pdf_options)
             .convert(pres, nil, nil,
                      File.join(@outdir, "collection.portfolio.pdf"))
-        options[:format].include?(:doc) and warn_no_collection_word
+        concatenate_word(formats, word_xml || pres)
         bilingual_output(options, pres)
       end
 
-      NO_COLLECTION_WORD =
-        "[metanorma] Warning: no combined Word document is written for a " \
-        "collection; each document has its own DOCX.".freeze
+      def concatenate_word(formats, input)
+        return unless formats.intersect?(%i(doc docx))
 
-      # The combined Word document was built by the old HTML Word pipeline.
-      # Warn, and go on with the other outputs.
-      def warn_no_collection_word
-        ::Metanorma::Util.log(NO_COLLECTION_WORD, :warning)
+        require_relative "../../docx"
+        Metanorma::Docx::Adapter.new(base_dir: @outdir).convert_collection(
+          input, File.join(@outdir, "collection.docx")
+        )
       end
 
       def concatenate_outputs_prep(_options)
@@ -351,8 +363,7 @@ module Metanorma
       end
 
       def bilingual_output(options, pres)
-        @directives.detect { |d| d.key == "bilingual" } &&
-          options[:format].include?(:html) and
+        bilingual? && options[:format].include?(:html) and
           Metanorma::Collection::Multilingual.new(
             { flavor: Util::taste2flavor(flavor).to_sym,
               converter_options: PdfOptionsNode.new(Util::taste2flavor(flavor),
