@@ -618,13 +618,8 @@ module Metanorma
           if svg_xml && !svg_xml.empty?
             # Native parity: isodoc inlines embedded SVG markup (its text
             # nodes are page text), not a base64 <img> data URI.
-            return render_liquid("_element.html.liquid", {
-                                   "tag" => "span",
-                                   "extra_attrs" => element_attrs(
-                                     **inline_svg_image_attrs(image, svg_xml),
-                                   ),
-                                   "content" => clean_inline_svg(svg_xml),
-                                 })
+            return render_inline_svg(svg_xml,
+                                     inline_svg_image_attrs(image, svg_xml))
           end
 
           src = image_source(image)
@@ -638,6 +633,25 @@ module Metanorma
             **(raster ? image_dimension_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        # An svg root sitting directly under <figure> -- the collection
+        # svgmap processing unnests the <image> wrapper around it -- has no
+        # <image> attributes; the wrapper still carries the figure-svg class
+        # and the svg root's own dimensions.
+        def render_figure_svg(svg_xml)
+          svg_xml = site_svg(svg_xml)
+          return nil if svg_xml.nil? || svg_xml.empty?
+
+          render_inline_svg(svg_xml, inline_svg_image_attrs(nil, svg_xml))
+        end
+
+        def render_inline_svg(svg_xml, attrs)
+          render_liquid("_element.html.liquid", {
+                          "tag" => "span",
+                          "extra_attrs" => element_attrs(**attrs),
+                          "content" => clean_inline_svg(svg_xml),
+                        })
         end
 
         CSS_DIMENSION = /

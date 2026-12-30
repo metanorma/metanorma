@@ -69,6 +69,7 @@ module Metanorma
                         "nav" => Array(config.nav).map do |link|
                           { "label" => link.label, "href" => site_href(link.href) }
                         end,
+                        "nav_label" => chrome_string("site_navigation", "Site"),
                       })
       end
 

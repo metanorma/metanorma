@@ -64,13 +64,14 @@ RSpec.describe Metanorma::Input::Asciidoc do
       :pdf-stylesheet: bc
       :pdf-stylesheet-override: bd
       :relaton-render-config: be
+      :html-site-chrome: bf
     INPUT
     output = { aligncrosselements: "ab", bare: "w", baseassetpath: "aa",
                bodyfont: "b", breakupurlsintables: true, datauriimage: false,
                doctoclevels: "s", documentscheme: "av",
                fontlicenseagreement: "at", fonts: "as", header: "m",
                headerfont: "c", hierarchicalassets: true, htmlcoverpage: "g",
-               htmlintropage: "h", htmlstylesheet: "f",
+               htmlintropage: "h", htmlsitechrome: "bf", htmlstylesheet: "f",
                htmlstylesheet_override: "x", htmltoclevels: "r", i18nyaml: "e",
                ieeedtd: "aw", isowordbgstripcolor: "ay", isowordtemplate: "au",
                localizenumber: "ax", modspecidentifierbase: "az", olstyle: "q",
@@ -154,6 +155,7 @@ RSpec.describe Metanorma::Input::Asciidoc do
       :pdf-stylesheet: bc
       :pdf-stylesheet-override: bd
       :relaton-render-config: be
+      :html-site-chrome: bf
     INPUT
     expect(Metanorma::Input::Asciidoc.new
         .extract_options(input)).to eq output

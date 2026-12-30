@@ -134,4 +134,26 @@ RSpec.describe "HTML renderer image dimensions and inline SVG" do
     expect(figure_svg_span(html))
       .to include(%(style="width: 22mm; height: 22mm"))
   end
+
+  # The collection svgmap processing unnests the <image> wrapper around an
+  # svg, leaving the svg root directly under <figure>. The figure must still
+  # render the svg, not an empty figure.
+  def unnested_svg
+    render_figure(
+      %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" ) +
+        %(width="22mm" height="22mm" preserveAspectRatio="xMidYMin slice">) +
+        %(<rect width="37" height="37" fill="#fff"/></svg>),
+    )
+  end
+
+  it "renders an svg root sitting directly under the figure" do
+    html = unnested_svg
+
+    aggregate_failures do
+      expect(figure_svg_span(html))
+        .to include(%(style="width: 22mm; height: 22mm"))
+      expect(figure_svg_content(html)).to include("<rect")
+      expect(figure_svg_content(html)).not_to include("preserveAspectRatio")
+    end
+  end
 end

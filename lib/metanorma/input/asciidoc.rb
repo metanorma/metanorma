@@ -215,7 +215,8 @@ module Metanorma
            pdf-stylesheet pdf-stylesheet-override relaton-render-config
            fonts font-license-agreement pdf-allow-access-content
            pdf-encrypt-metadata iso-word-template document-scheme
-           localize-number iso-word-bg-strip-color modspec-identifier-base)
+           localize-number iso-word-bg-strip-color modspec-identifier-base
+           html-site-chrome)
           .freeze
 
       # Boolean Asciidoc attributes that default to +true+ if the

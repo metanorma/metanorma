@@ -356,8 +356,14 @@ module Metanorma
       def self.merge_bilingual(argv)
         options = parse_merge_bilingual_options(argv)
         options.output ||= Bilingual.default_output_path(options.zh_path)
-        merger = Bilingual::Merger.new(File.read(options.zh_path),
-                                       File.read(options.en_path))
+        zh_path = options.zh_path
+        en_path = options.en_path
+        zh_html = File.read(zh_path)
+        en_html = File.read(en_path)
+        alternates = Bilingual.pair_alternates(zh_path, en_path,
+                                               zh_html, en_html)
+        merger = Bilingual::Merger.new(zh_html, en_html,
+                                       alternates: alternates)
         html = merger.merge
         FileUtils.mkdir_p(File.dirname(options.output))
         File.write(options.output, html)
