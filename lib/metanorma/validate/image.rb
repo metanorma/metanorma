@@ -199,17 +199,17 @@ module Metanorma
           result
         end
 
-        attr_writer :svg_font_sources
-
-        # Cleanup remembers the sources whose image attributes disappear
-        # in maps and altmedia. Log against the final figure IDs.
+        # fonts="embedded" asks for the SVG's own fonts: warn when its text
+        # has none to use, as the document fonts will render it instead. An
+        # altmedia source can override the image's choice.
         def svg_fonts_validate(doc)
-          doc.xpath("//image[@fonts='embedded']").each do |image|
-            @log.add("STANDOC_80", image.parent) if svg_lacks_fonts?(image)
-          end
-          @svg_font_sources&.each do |figure, sources|
-            sources.any? { |source| svg_lacks_fonts?(source) } and
-              @log.add("STANDOC_80", figure)
+          images = "//image[@fonts='embedded' or altsource[@fonts='embedded']]"
+          doc.xpath(images).each do |i|
+            missing = [i, *i.xpath("./altsource")].any? do |source|
+              (source["fonts"] || i["fonts"]) == "embedded" &&
+                svg_lacks_fonts?(source)
+            end
+            @log.add("STANDOC_80", i.parent) if missing
           end
         end
 

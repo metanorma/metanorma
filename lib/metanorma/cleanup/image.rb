@@ -4,11 +4,6 @@ require "crass"
 module Metanorma
   module Standoc
     module Image
-      # Sources to check after cleanup assigns the final figure IDs.
-      def svg_font_sources
-        @svg_font_sources ||= {}
-      end
-
       def svgmap_cleanup(xmldoc)
         xmldoc.at("//svgmap") or return xmldoc
         svgmap_moveattrs(xmldoc)
@@ -43,12 +38,17 @@ module Metanorma
             s.delete("anchor")
           end
           svgmap_moveattrs1(s, f)
-          # Vectory replaces the first image, including in subfigures.
-          image = f.at(".//image")
-          if image && image["fonts"] == "embedded"
-            (@embedded_maps ||= {})[image.parent["id"]] = true
-          end
+          svgmap_inline_font_source(f.at(".//image"))
         end
+      end
+
+      # Vectory replaces the first image with its mapped SVG. With an
+      # inline source it replaces only the SVG, keeping the font choice
+      # on the image even when it belongs to a nested figure.
+      def svgmap_inline_font_source(image)
+        return unless image && image["fonts"]
+
+        read_in_if_svg?(image, @localdir) and image["src"] = ""
       end
 
       def svgmap_moveattrs1(svgmap, figure)
@@ -83,12 +83,6 @@ module Metanorma
       end
 
       def img_cleanup(xmldoc)
-        if @embedded_maps
-          xmldoc.xpath("//figure/m:svg", "m" => SVG_NS).each do |svg|
-            figure = svg.parent
-            @embedded_maps[figure["id"]] and svg_font_sources[figure] = [figure]
-          end
-        end
         altmedia_cleanup(xmldoc)
         @datauriimage and datauri_image(xmldoc)
         svg_cleanup(xmldoc)
@@ -119,14 +113,11 @@ module Metanorma
           img << "<altsource tag='#{e[:dt]}'/>"
           image_attr_copy(e[:dd], img.elements.last)
           altsource_attr_copy(e[:dd], img.elements.last, img)
-          if (e[:dd]["fonts"] || img["fonts"]) == "embedded"
-            (svg_font_sources[img.parent] ||= []) << img.elements.last
-          end
         end
       end
 
       def image_attr_copy(src, dest)
-        %w(src mimetype filename alt).each do |k|
+        %w(src mimetype filename alt fonts).each do |k|
           src[k] and dest[k] = src[k]
         end
       end

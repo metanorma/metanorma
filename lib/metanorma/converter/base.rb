@@ -142,12 +142,10 @@ module Metanorma
 
       def makexml(node)
         result = makexml1(node)
-        sources = {}
-        ret1 = cleanup(result) { |processor| sources = processor.svg_font_sources }
+        ret1 = cleanup(result)
         Metanorma::Utils::GcBudget.gc_when_bloated!
         unless @novalid || in_isolated_conversion?
           validate_processor = validate_class.new(self)
-          validate_processor.svg_font_sources = sources unless sources.empty?
           validate_processor.validate(ret1)
           Metanorma::Utils::GcBudget.gc_when_bloated!
           @files_to_delete = validate_processor.files_to_delete
@@ -183,7 +181,6 @@ module Metanorma
         @nocleanup and return ret1
         cleanup_processor = cleanup_class.new(self)
         ret1 = cleanup_processor.cleanup(ret1)
-        yield cleanup_processor if block_given?
         @log = cleanup_processor.log # Sync log back from cleanup
         @files_to_delete = cleanup_processor.files_to_delete
         ret1
