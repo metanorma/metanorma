@@ -21,6 +21,7 @@ module Metanorma
             "ul" => :ul,
             "ol" => :ol,
             "figure" => :figure,
+            "pre" => :literal_blocks,
             "formula" => :formula,
             "note" => :note,
             "example" => :example,
@@ -75,6 +76,11 @@ module Metanorma
           attribute :ol, "Metanorma::Document::Components::Lists::OrderedList",
                     collection: true
           attribute :figure, "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
+                    collection: true
+          # A literal block inside a table cell is a bare <pre> (the legacy
+          # front end's table-cell literal, metanorma#1616).
+          attribute :literal_blocks,
+                    "Metanorma::Document::Components::AncillaryBlocks::LiteralBlock",
                     collection: true
           attribute :formula, "Metanorma::Document::Components::AncillaryBlocks::FormulaBlock",
                     collection: true

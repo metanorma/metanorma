@@ -19,14 +19,16 @@ module Metanorma
         end
 
         def semantic_metadata(root)
-          ::Metanorma::Standoc::Document::Metadata::SemanticMetadata.new(
+          metadata = ::Metanorma::Standoc::Document::Metadata::SemanticMetadata.new(
             stage_published: extension_stage_published(root),
           )
+          apply_metadata_attributes(metadata, "semantic-metadata")
+          metadata
         end
 
         def presentation_metadata
           levels = toc_levels
-          ::Metanorma::Standoc::Document::Metadata::PresentationMetadata.new(
+          metadata = ::Metanorma::Standoc::Document::Metadata::PresentationMetadata.new(
             document_scheme: document_scheme,
             output_extensions: output_extensions,
             toc_heading_levels: levels[:toc],
@@ -34,6 +36,51 @@ module Metanorma
             doc_toc_heading_levels: levels[:doc],
             pdf_toc_heading_levels: levels[:pdf],
           )
+          metadata.index_case_sensitive = index_case_sensitive
+          apply_metadata_attributes(metadata, "presentation-metadata")
+          metadata
+        end
+
+        # The document attributes whose names carry processor metadata
+        # (`presentation-metadata-<name>`, `semantic-metadata-<name>`): each
+        # value's CSV items become entries of the typed metadata child the
+        # name maps to (converter/base.rb metadata_attrs).
+        def apply_metadata_attributes(metadata, prefix)
+          attributes = @node&.attributes
+          return unless attributes.respond_to?(:to_h)
+
+          rules = metadata.class.mappings_for(:xml).elements.to_h do |rule|
+            [rule.name.to_s, rule.to]
+          end
+          attributes.to_h.each do |name, value|
+            key = name.to_s
+            next unless key.start_with?("#{prefix}-")
+
+            attribute = rules[key.delete_prefix("#{prefix}-")] or next
+            text = ::Metanorma::Utils.unescape_html(
+              value.to_s.gsub("&amp;#", "&#"),
+            )
+            values = ::Metanorma::Utils.csv_split(text, ",") || []
+            next if values.empty?
+
+            definition = metadata.class.attributes[attribute]
+            assigned = if definition&.collection?
+                         Array(metadata.public_send(attribute)) + values
+                       elsif values.size == 1
+                         values.first
+                       else
+                         text
+                       end
+            metadata.public_send("#{attribute}=", assigned)
+          end
+        end
+
+        # The index case-folding opt-out (metanorma/metanorma#298).
+        def index_case_sensitive
+          value = @node&.attr("index-case-sensitive")
+          return if value.nil? || value == "false"
+
+          "true"
         end
 
         # The :docstage-published: attribute trumps; otherwise the stage of

@@ -7,14 +7,20 @@ module Metanorma
       #
       # Current serialization uses typed children (toc-heading-levels,
       # document-scheme, the OGC color-* family, OIML doctype-alias/fonts,
-      # isodoc html-details-open). The legacy serialization (still emitted
-      # into misc-container by some flavors) uses <name>/<value> pairs
-      # instead. Both shapes are mapped here so either round-trips
-      # losslessly. map_element order matches the order emitted by
-      # metanorma across spec fixtures.
+      # isodoc html-details-open, the taste theme fields). The legacy
+      # serialization (still emitted into misc-container by some flavors)
+      # uses <name>/<value> pairs instead. Both shapes are mapped here so
+      # either round-trips losslessly. map_element order matches the order
+      # emitted by metanorma across spec fixtures.
       class PresentationMetadata < Lutaml::Model::Serializable
+        attribute :color_secondary, :string
+        attribute :backcover_text, :string
         attribute :doctype_alias, :string
+        attribute :stage_alias, :string
+        attribute :middle_title, :string
+        attribute :annex_delim, :string
         attribute :document_scheme, :string
+        attribute :index_case_sensitive, :string
         attribute :color_admonition_caution, :string
         attribute :color_admonition_editor, :string
         attribute :color_admonition_important, :string
@@ -35,6 +41,13 @@ module Metanorma
         attribute :color_background_text_label_legacy, :string
         attribute :color_secondary_shade1, :string
         attribute :color_secondary_shade2, :string
+        attribute :color_secondary_shade3, :string
+        attribute :color_secondary_shade4, :string
+        attribute :color_list_label, :string
+        attribute :color_cover_title, :string
+        attribute :color_cover_background, :string
+        attribute :color_clause_union_background, :string
+        attribute :color_backpage_background, :string
         attribute :color_text, :string
         attribute :color_text_title, :string
         attribute :toc_heading_levels, :string
@@ -45,13 +58,34 @@ module Metanorma
         attribute :output_extensions, :string
         attribute :fonts, :string, collection: true
         attribute :ol_label_list, :string, collection: true
+        attribute :ul_label_list, :string, collection: true
+        attribute :ol_label_template_alphabet, :string
+        attribute :ol_label_template_alphabet_upper, :string
+        attribute :ol_label_template_roman, :string
+        attribute :ol_label_template_roman_upper, :string
+        attribute :ol_label_template_arabic, :string
+        attribute :layout_columns, :string
+        attribute :wmo_cover_class, :string
+        attribute :coverpage_image, :string
+        attribute :cover_subtitle, :string
+        attribute :adopted_comment, :string, collection: true
+        attribute :custom_charset_font, :string
+        attribute :cie_preface_roman_case, :string
+        attribute :render_document_annotations, :string
+        attribute :pdf_debug, :string
         attribute :name, :string
         attribute :value, :string
 
         xml do
           element "presentation-metadata"
+          map_element "color-secondary", to: :color_secondary
+          map_element "backcover-text", to: :backcover_text
           map_element "doctype-alias", to: :doctype_alias
+          map_element "stage-alias", to: :stage_alias
+          map_element "middle-title", to: :middle_title
+          map_element "annex-delim", to: :annex_delim
           map_element "document-scheme", to: :document_scheme
+          map_element "index-case-sensitive", to: :index_case_sensitive
           map_element "output-extensions", to: :output_extensions
           map_element "color-admonition-caution",
                       to: :color_admonition_caution
@@ -93,6 +127,17 @@ module Metanorma
                       to: :color_secondary_shade1
           map_element "color-secondary-shade-2",
                       to: :color_secondary_shade2
+          map_element "color-secondary-shade-3",
+                      to: :color_secondary_shade3
+          map_element "color-secondary-shade-4",
+                      to: :color_secondary_shade4
+          map_element "color-list-label", to: :color_list_label
+          map_element "color-cover-title", to: :color_cover_title
+          map_element "color-cover-background", to: :color_cover_background
+          map_element "color-clause-union-background",
+                      to: :color_clause_union_background
+          map_element "color-backpage-background",
+                      to: :color_backpage_background
           map_element "color-text", to: :color_text
           map_element "color-text-title", to: :color_text_title
           map_element "toc-heading-levels", to: :toc_heading_levels
@@ -102,6 +147,28 @@ module Metanorma
           map_element "html-details-open", to: :html_details_open
           map_element "fonts", to: :fonts
           map_element "ol-label-list", to: :ol_label_list
+          map_element "ul-label-list", to: :ul_label_list
+          map_element "ol-label-template-alphabet",
+                      to: :ol_label_template_alphabet
+          map_element "ol-label-template-alphabet_upper",
+                      to: :ol_label_template_alphabet_upper
+          map_element "ol-label-template-roman",
+                      to: :ol_label_template_roman
+          map_element "ol-label-template-roman_upper",
+                      to: :ol_label_template_roman_upper
+          map_element "ol-label-template-arabic",
+                      to: :ol_label_template_arabic
+          map_element "layout-columns", to: :layout_columns
+          map_element "wmo-cover-class", to: :wmo_cover_class
+          map_element "coverpage-image", to: :coverpage_image
+          map_element "cover-subtitle", to: :cover_subtitle
+          map_element "adopted-comment", to: :adopted_comment
+          map_element "custom-charset-font", to: :custom_charset_font
+          map_element "cie-preface-roman-case",
+                      to: :cie_preface_roman_case
+          map_element "render-document-annotations",
+                      to: :render_document_annotations
+          map_element "pdf-debug", to: :pdf_debug
           map_element "name", to: :name
           map_element "value", to: :value
         end

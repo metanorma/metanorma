@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require_relative "../../spec_helper"
+require "ceradoc"
+
+RSpec.describe "Metanorma::Document::Builder table cell content" do
+  let(:core) { Ceradoc::CoreModel }
+
+  def cell(style: nil, children: nil)
+    core::TableCell.new(style: style, children: children || [
+      core::TextContent.new(text: "Cell"),
+    ])
+  end
+
+  def build_table(cell)
+    table = core::Table.new(rows: [
+      core::TableRow.new(cells: [cell]),
+    ])
+    document = core::DocumentElement.new(title: "Example", children: [table])
+    Metanorma::Document::Builder.build(document)
+      .sections.clause.first.tables.first
+  end
+
+  it "wraps an AsciiDoc-style cell's inline content in a paragraph" do
+    built = build_table(cell(style: "asciidoc"))
+    td = built.tbody.tr.first.td.first
+    expect(td.p).not_to be_empty
+  end
+
+  it "keeps a plain cell's inline content direct" do
+    built = build_table(cell)
+    td = built.tbody.tr.first.td.first
+    expect(td.p).to be_nil
+  end
+
+  def build_source(source)
+    document = Metanorma::Document::Builder::Source.parse(
+      source, format: :asciidoc, resolve_includes: false,
+    )
+    node = Metanorma::Document::Builder::Attributes.from_document(document)
+    Metanorma::Document::Builder.build(document, node: node)
+  end
+
+  it "puts an implicit header row in thead and leaves h| body cells in tbody" do
+    header = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      h| A h| B
+
+      h| row | val
+      |===
+    ADOC
+    clause = header.sections.clause.first
+    expect(clause.tables.first.thead.tr.length).to eq(1)
+    expect(clause.tables.first.tbody.tr.length).to eq(1)
+
+    body = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      h| A h| B
+      h| row | val
+      |===
+    ADOC
+    table = body.sections.clause.first.tables.first
+    expect(table.thead).to be_nil
+    expect(table.tbody.tr.length).to eq(2)
+    expect(table.tbody.tr.first.th.first.text.join).to eq("A")
+  end
+
+  it "still wraps inline runs around a block inside an AsciiDoc cell" do
+    footnote = core::FootnoteElement.new(content: "note")
+    built = build_table(cell(style: "asciidoc", children: [
+      core::TextContent.new(text: "Lead"),
+      footnote,
+    ]))
+    td = built.tbody.tr.first.td.first
+    expect(td.p).not_to be_nil
+  end
+end

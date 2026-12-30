@@ -15,6 +15,9 @@ module Metanorma
         class AsciiDoc < Format
           format_names :asciidoc, :adoc, :ascii_doc
 
+          # The AsciiDoc admonition types a block attribute list names.
+          NOTE_TYPES = %w(NOTE TIP WARNING CAUTION IMPORTANT).freeze
+
           # The typographic substitutions AsciiDoc applies to text runs.
           autoload :Replacements, "#{__dir__}/ascii_doc/replacements"
           # The Metanorma `span:role[text]` inline macro expansion.
@@ -35,7 +38,10 @@ module Metanorma
                       resolve_includes: false)
               parsed = ::Ceradoc::AsciiDoc.parse(source)
               core = ::Ceradoc::AsciiDoc.parse_to_core(source)
-              core = resolve(core, base_dir) if resolve_includes && base_dir
+              if resolve_includes && base_dir
+                parsed = resolve_parsed(parsed, base_dir)
+                core = resolve(core, base_dir)
+              end
               normalize(parsed, core)
               check_frontmatter(parsed, core)
               core
@@ -51,9 +57,14 @@ module Metanorma
             def normalize(parsed, core)
               stem_notation(parsed, core)
               reviewer_annotations(parsed, core)
+              reviewer_bookmarks(core)
               block_roles(parsed, core)
+              block_attributes(parsed, core)
+              literal_notes(core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
+              literal_cross_references(core)
+              xref_display_children(core)
               Tables.apply(parsed, core)
               ListItems.apply(core)
               Footnotes.apply(core)
@@ -99,6 +110,326 @@ module Metanorma
               roles.join(" ") unless roles.empty?
             end
 
+            # Resolve the AsciiDoc parse model's includes too, so the
+            # block-level rules pair its nodes with the resolved CoreModel.
+            def resolve_parsed(parsed, base_dir)
+              ::Ceradoc::AsciiDoc::Model::Resolver.new(includes: true)
+                .resolve_document(parsed, File.expand_path(base_dir))
+            rescue StandardError
+              parsed
+            end
+
+            # The AsciiDoc block attribute lists Ceradoc's AsciiDoc parse
+            # model keeps and the CoreModel drops: the paragraph `[align=]`
+            # and `.variant-title` roles, the list styles, and the table
+            # options/cols. The attributes are restored on the paired
+            # CoreModel nodes.
+            def block_attributes(parsed, core)
+              copy_paragraph_attributes(parsed, core)
+              copy_list_attributes(parsed, core)
+              copy_table_attributes(parsed, core)
+              copy_image_attributes(parsed, core)
+              copy_note_attributes(parsed, core)
+            end
+
+            def copy_image_attributes(parsed, core)
+              source = []
+              collect_source_blocks(parsed,
+                                     [::Ceradoc::AsciiDoc::Model::Image::BlockImage],
+                                     source)
+              target = []
+              collect_core_blocks(core, [::Ceradoc::CoreModel::Image], target)
+              return unless source.size == target.size
+
+              source.zip(target).each do |original, node|
+                copy_attribute_list(parsed_attribute_list(original), node)
+                # The block anchor the CoreModel drops survives on the
+                # parse model's image block.
+                node.id = original.id if node.id.to_s.empty? &&
+                  !original.id.to_s.empty?
+              end
+            end
+
+            # The notation of a delimited note (`[NOTE,keep-separate=true]`)
+            # lives on the AsciiDoc parse model's attribute list; restore its
+            # named attributes on the paired annotation block.
+            def copy_note_attributes(parsed, core)
+              originals = []
+              collect_source_blocks(parsed,
+                                     [::Ceradoc::AsciiDoc::Model::Block::Example],
+                                     originals)
+              originals.select! do |node|
+                list = parsed_attribute_list(node)
+                next false unless list
+
+                tokens = Array(list.positional).map { |attr| attr.value.to_s }
+                tokens.any? { |token| NOTE_TYPES.include?(token.upcase) } ||
+                  Array(list.named).any? do |attr|
+                    attr.name.to_s == "keep-separate"
+                  end
+              end
+              return if originals.empty?
+
+              converted = []
+              collect_core_blocks(core,
+                                  [::Ceradoc::CoreModel::AnnotationBlock],
+                                  converted)
+              originals.each do |original|
+                target = converted.find do |node|
+                  note_attribute_target?(original, node)
+                end or next
+                copy_named_attribute_list(parsed_attribute_list(original),
+                                          target)
+              end
+            end
+
+            def note_attribute_target?(original, node)
+              return false unless node.source_line == original.source_line
+
+              signature = note_signature(parsed_note_text(original))
+              candidate = note_signature(node.content)
+              signature.empty? || candidate.start_with?(signature) ||
+                signature.start_with?(candidate)
+            end
+
+            def parsed_note_text(node)
+              Array(node.lines).map do |line|
+                next "" unless line.is_a?(::Ceradoc::AsciiDoc::Model::TextElement)
+
+                content = line.content
+                content.is_a?(Array) ? content.map(&:to_s).join : content.to_s
+              end.join(" ")
+            end
+
+            def note_signature(text)
+              text.to_s.gsub(/[^A-Za-z0-9]/, "").downcase[0, 24].to_s
+            end
+
+            def copy_named_attribute_list(list, node)
+              return if list.nil? || node.nil?
+
+              Array(list.named).each do |attr|
+                value = Array(attr.value).map(&:to_s).join(",")
+                value = value.sub(/\A(["'])(.*)\1\z/m, "\\2")
+                node.set_attr(attr.name.to_s, value) unless value.empty?
+              end
+            end
+
+            # The Ceradoc CoreModel leaves a single-line `NOTE:` paragraph as
+            # literal text in some containers (inside a quote, a list item or
+            # next to a block delimiter); restore the annotation block the
+            # AsciiDoc source declares.
+            def literal_notes(node)
+              if node.is_a?(::Ceradoc::CoreModel::ListBlock)
+                Array(node.items).each { |item| literal_notes(item) }
+                return
+              end
+              return unless node.is_a?(::Ceradoc::CoreModel::HasChildren)
+
+              children = node.children
+              return unless children.is_a?(Array)
+
+              children.each_with_index do |child, index|
+                if literal_note_paragraph?(child)
+                  children[index] = literal_note_block(child)
+                else
+                  literal_notes(child)
+                end
+              end
+              return unless node.is_a?(::Ceradoc::CoreModel::ListItem)
+
+              literal_notes(node.nested_list) if node.nested_list
+            end
+
+            def literal_note_paragraph?(node)
+              node.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                /\ANOTE:\s+/.match?(node.content.to_s)
+            end
+
+            def literal_note_block(paragraph)
+              paragraph.content = paragraph.content.to_s.sub(/\ANOTE:\s+/, "")
+              first = Array(paragraph.children).find do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent)
+              end
+              if first
+                first.text = first.text.to_s.sub(/\ANOTE:\s+/, "")
+              end
+              ::Ceradoc::CoreModel::AnnotationBlock.new(
+                annotation_type: "NOTE",
+                source_line: paragraph.source_line,
+                content: paragraph.content,
+                children: [paragraph],
+              )
+            end
+
+            def copy_paragraph_attributes(parsed, core)
+              source = parsed_section_paragraphs(parsed)
+              target = core_section_paragraphs(core)
+              return unless source.size == target.size
+
+              source.zip(target).each do |original, node|
+                copy_attribute_list(parsed_attribute_list(original), node)
+              end
+            end
+
+            def parsed_section_paragraphs(node, out = [],
+                                          seen = {}.compare_by_identity)
+              return out if node.nil? || seen[node]
+
+              seen[node] = true
+              case node
+              when ::Ceradoc::AsciiDoc::Model::Document
+                Array(node.sections).each do |section|
+                  parsed_section_paragraphs(section, out, seen)
+                end
+              when ::Ceradoc::AsciiDoc::Model::Section
+                Array(node.contents).each do |child|
+                  if child.is_a?(::Ceradoc::AsciiDoc::Model::Paragraph)
+                    out << child
+                  elsif child.is_a?(::Ceradoc::AsciiDoc::Model::Section)
+                    parsed_section_paragraphs(child, out, seen)
+                  end
+                end
+                Array(node.sections).each do |section|
+                  parsed_section_paragraphs(section, out, seen)
+                end
+              end
+              out
+            end
+
+            def core_section_paragraphs(node, out = [])
+              case node
+              when ::Ceradoc::CoreModel::DocumentElement
+                Array(node.children).each do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::SectionElement)
+                    core_section_paragraphs(child, out)
+                  end
+                end
+              when ::Ceradoc::CoreModel::SectionElement
+                Array(node.children).each do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                    out << child
+                  elsif child.is_a?(::Ceradoc::CoreModel::SectionElement)
+                    core_section_paragraphs(child, out)
+                  end
+                end
+              end
+              out
+            end
+
+            def copy_list_attributes(parsed, core)
+              source = []
+              collect_source_blocks(parsed,
+                                     [::Ceradoc::AsciiDoc::Model::List::Core],
+                                     source)
+              target = []
+              collect_core_blocks(core, [::Ceradoc::CoreModel::ListBlock],
+                                  target)
+              copy_paired_attributes(source, target)
+            end
+
+            def copy_table_attributes(parsed, core)
+              source = []
+              collect_source_blocks(parsed,
+                                     [::Ceradoc::AsciiDoc::Model::Table],
+                                     source)
+              target = []
+              collect_core_blocks(core, [::Ceradoc::CoreModel::Table],
+                                  target)
+              copy_paired_attributes(source, target)
+            end
+
+            def copy_paired_attributes(source, target)
+              return unless source.size == target.size
+
+              source.zip(target).each do |original, node|
+                copy_attribute_list(parsed_attribute_list(original), node)
+              end
+            end
+
+            def parsed_attribute_list(node)
+              if node.class.attributes.key?(:attributes)
+                node.attributes
+              elsif node.class.attributes.key?(:attrs)
+                node.attrs
+              end
+            end
+
+            def copy_attribute_list(list, node)
+              return if list.nil? || node.nil?
+
+              named = {}
+              Array(list.named).each do |attr|
+                value = Array(attr.value).map(&:to_s).join(",")
+                value = value.sub(/\A(["'])(.*)\1\z/m, "\\2")
+                named[attr.name.to_s] = value unless value.empty?
+              end
+              Array(list.positional).each_with_index do |attr, index|
+                value = attr.value.to_s
+                next if value.empty?
+
+                key = index.zero? ? "style" : "style#{index + 1}"
+                named[key] = value unless named.key?(key)
+              end
+              named.each { |key, value| node.set_attr(key, value) }
+            end
+
+            def collect_source_blocks(node, classes, out,
+                                      seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each do |child|
+                  collect_source_blocks(child, classes, out, seen)
+                end
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              out << node if classes.any? { |klass| node.is_a?(klass) }
+              node.class.attributes.each_key do |name|
+                next if name == :attributes || name == :attrs
+
+                value = begin
+                  node.public_send(name)
+                rescue StandardError
+                  nil
+                end
+                if value.is_a?(Array) ||
+                   value.is_a?(Lutaml::Model::Serializable)
+                  collect_source_blocks(value, classes, out, seen)
+                end
+              end
+            end
+
+            def collect_core_blocks(node, classes, out,
+                                    seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each do |child|
+                  collect_core_blocks(child, classes, out, seen)
+                end
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              out << node if classes.any? { |klass| node.is_a?(klass) }
+              node.class.attributes.each_key do |name|
+                value = begin
+                  node.public_send(name)
+                rescue StandardError
+                  nil
+                end
+                if value.is_a?(Array) ||
+                   value.is_a?(Lutaml::Model::Serializable)
+                  collect_core_blocks(value, classes, out, seen)
+                end
+              end
+            end
+
             # A reviewer annotation's block attribute list (reviewer, date,
             # from, to): the AsciiDoc parse model keeps it on the reviewer
             # comment block, the CoreModel ReviewerBlock drops it; restore
@@ -120,6 +451,153 @@ module Metanorma
                                 Array(attr.value).map(&:to_s).join(","))
                 end
               end
+            end
+
+            # Where a review bookmark goes: the node and attribute holding
+            # the children, and the index of the text run it precedes.
+            BookmarkLocation = Struct.new(:owner, :attribute, :index)
+            private_constant :BookmarkLocation
+
+            # The CoreModel nodes the legacy bookmark destination does not
+            # reach into (Standoc::Review::Review#available_bookmark_destination):
+            # comments, annotations, verbatim blocks, stems, figures and
+            # the document header.
+            BOOKMARK_SKIP = [
+              ::Ceradoc::CoreModel::ReviewerBlock,
+              ::Ceradoc::CoreModel::CommentBlock,
+              ::Ceradoc::CoreModel::CommentLine,
+              ::Ceradoc::CoreModel::FrontmatterBlock,
+              ::Ceradoc::CoreModel::HeaderElement,
+              ::Ceradoc::CoreModel::StemBlock,
+              ::Ceradoc::CoreModel::StemElement,
+              ::Ceradoc::CoreModel::SourceBlock,
+              ::Ceradoc::CoreModel::LiteralBlock,
+              ::Ceradoc::CoreModel::PassBlock,
+              ::Ceradoc::CoreModel::Image,
+            ].freeze
+            private_constant :BOOKMARK_SKIP
+
+            # The legacy review cleanup anchors every review annotation to a
+            # generated bookmark placed before the first text of the sibling
+            # block nearest the annotation: the previous sibling, or the
+            # following one when there is none. The bookmark's id and
+            # anchor are the annotation's from/to (Standoc::Review::Review
+            # #review_set_location).
+            def reviewer_bookmarks(core)
+              each_child_list(core) do |parent, attribute, children|
+                children.each_with_index do |child, index|
+                  next unless child.is_a?(::Ceradoc::CoreModel::ReviewerBlock)
+                  next unless child.attr("from").to_s.empty?
+
+                  location = review_bookmark_location(children, index)
+                  next unless location
+
+                  id = "_#{Metanorma::Utils.random_uuid}"
+                  anchor = ::Ceradoc::CoreModel::InlineElement.new(
+                    id: id, target: id, format_type: "anchor",
+                  )
+                  insert_bookmark(location, anchor)
+                  child.set_attr("from", id)
+                  child.set_attr("to", id)
+                end
+              end
+            end
+
+            # Every model object's child collections, with the owner and
+            # the attribute holding each collection.
+            def each_child_list(node, seen = {}.compare_by_identity, &blk)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| each_child_list(child, seen, &blk) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              node.class.attributes.each_key do |name|
+                next if %i[element_order metadata_entries element_attributes
+                           edges].include?(name)
+
+                value = node.public_send(name)
+                if value.is_a?(Array)
+                  yield(node, name, value)
+                  value.each { |child| each_child_list(child, seen, &blk) }
+                elsif value.is_a?(Lutaml::Model::Serializable)
+                  each_child_list(value, seen, &blk)
+                end
+              end
+            end
+
+            def review_bookmark_location(children, index)
+              previous = (index - 1).downto(0).map { |i| children[i] }
+              following = ((index + 1)...children.size).map { |i| children[i] }
+              (previous + following).each do |sibling|
+                location = bookmark_text_location(sibling)
+                return location if location
+              end
+              nil
+            end
+
+            # The first non-empty text run of a block, skipping the nodes
+            # the legacy destination does not reach. A section anchors in
+            # its title; a paragraph or list in its first text.
+            def bookmark_text_location(node)
+              return nil unless node.is_a?(::Ceradoc::CoreModel::Base)
+              return nil if BOOKMARK_SKIP.any? { |klass| node.is_a?(klass) }
+
+              if node.is_a?(::Ceradoc::CoreModel::SectionElement)
+                return paragraph_text_location(node, :title_children)
+              end
+
+              node.class.attributes.each_key do |name|
+                next if %i[element_order metadata_entries element_attributes
+                           edges].include?(name)
+
+                value = node.public_send(name)
+                if name == :children && value.is_a?(Array)
+                  value.each_with_index do |child, i|
+                    if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                      return BookmarkLocation.new(node, :children, i) unless
+                        child.text.to_s.strip.empty?
+                    elsif child.is_a?(::Ceradoc::CoreModel::Base)
+                      location = bookmark_text_location(child)
+                      return location if location
+                    end
+                  end
+                elsif value.is_a?(Array)
+                  value.each do |child|
+                    location = bookmark_text_location(child)
+                    return location if location
+                  end
+                elsif value.is_a?(::Ceradoc::CoreModel::Base)
+                  location = bookmark_text_location(value)
+                  return location if location
+                end
+              end
+              paragraph_text_location(node, :children)
+            end
+
+            # A block whose text lives only in its flattened content string
+            # (no children): materialize the text run so the bookmark has
+            # a place to sit.
+            def paragraph_text_location(node, attribute)
+              return nil unless node.class.attributes.key?(:children)
+              return nil unless Array(node.public_send(attribute)).empty?
+              return nil unless node.class.attributes.key?(:content)
+
+              text = node.content.to_s
+              return nil if text.strip.empty?
+
+              run = ::Ceradoc::CoreModel::TextContent.new(text: text)
+              node.public_send("#{attribute}=", [run])
+              BookmarkLocation.new(node, attribute, 0)
+            end
+
+            def insert_bookmark(location, anchor)
+              items = Array(location.owner.public_send(location.attribute)).dup
+              items.insert(location.index, anchor)
+              location.owner.public_send("#{location.attribute}=", items)
             end
 
             # A bare-URL link macro (`url[]`) parses to a link whose content
@@ -279,6 +757,171 @@ module Metanorma
               originals.zip(converted).each do |original, node|
                 node.content = nil if Array(original.args).empty?
               end
+            end
+
+            # A cross reference whose display text carries a passthrough
+            # (`<<target,text:pass:[<tab/>]text>>`) reaches the CoreModel as
+            # literal text around its inline siblings; the AsciiDoc syntax
+            # is a cross reference whose display text is that inline content.
+            def literal_cross_references(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| literal_cross_references(child, seen) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              node.class.attributes.each_key do |name|
+                value = node.public_send(name)
+                if value.is_a?(Array)
+                  next if value.empty?
+
+                  merged = merge_literal_cross_references(value)
+                  node.public_send("#{name}=", merged) unless merged.equal?(value)
+                  literal_cross_references(merged, seen)
+                elsif value.is_a?(Lutaml::Model::Serializable)
+                  literal_cross_references(value, seen)
+                end
+              end
+            end
+
+            def merge_literal_cross_references(items)
+              return items unless items.any? do |item|
+                item.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  item.text.to_s.include?("<<")
+              end
+
+              out = []
+              index = 0
+              while index < items.length
+                item = items[index]
+                if item.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                   item.text.to_s.include?("<<")
+                  replacement, next_index =
+                    literal_xref_sequence(items, index)
+                  if replacement
+                    out.concat(replacement)
+                    index = next_index
+                    next
+                  end
+                end
+                out << item
+                index += 1
+              end
+              out
+            end
+
+            def literal_xref_sequence(items, start)
+              text = items[start].text.to_s
+              open_at = text.index("<<")
+              prefix = text[0...open_at]
+              pieces = [text[(open_at + 2)..] || ""]
+              suffix = nil
+              index = start + 1
+              while index < items.length
+                item = items[index]
+                if item.is_a?(::Ceradoc::CoreModel::TextContent)
+                  value = item.text.to_s
+                  close_at = value.index(">>")
+                  if close_at
+                    pieces << value[0...close_at]
+                    suffix = value[(close_at + 2)..]
+                    break
+                  end
+                  pieces << value
+                elsif item.is_a?(::Ceradoc::CoreModel::InlineElement)
+                  pieces << item
+                else
+                  return nil
+                end
+                index += 1
+              end
+              return nil if suffix.nil?
+
+              target, display = split_literal_xref(pieces)
+              return nil if target.nil? || target.empty?
+
+              xref = ::Ceradoc::CoreModel::CrossReferenceElement.new(
+                target: target,
+              )
+              xref.children = display
+              result = []
+              unless prefix.empty?
+                result << ::Ceradoc::CoreModel::TextContent.new(text: prefix)
+              end
+              result << xref
+              unless suffix.to_s.empty?
+                result << ::Ceradoc::CoreModel::TextContent.new(text: suffix)
+              end
+              [result, index + 1]
+            end
+
+            def split_literal_xref(pieces)
+              head = pieces.first.to_s
+              comma = head.index(",")
+              if comma
+                target = head[0...comma].strip
+                display_head = head[(comma + 1)..]
+              else
+                target = head.strip
+                display_head = ""
+              end
+              display = []
+              unless display_head.to_s.empty?
+                display << ::Ceradoc::CoreModel::TextContent.new(
+                  text: display_head,
+                )
+              end
+              pieces[1..].to_a.each do |piece|
+                if piece.is_a?(String)
+                  unless piece.empty?
+                    display << ::Ceradoc::CoreModel::TextContent.new(text: piece)
+                  end
+                else
+                  display << piece
+                end
+              end
+              [target, display]
+            end
+
+            # The display text of a cross reference whose display carries
+            # inline markup (`<<target,*bold* text>>`): the CoreModel keeps
+            # the display as one content string, so parse the inline
+            # content back into its inline children.
+            def xref_display_children(core)
+              collect_nodes(core,
+                            ::Ceradoc::CoreModel::CrossReferenceElement)
+                .each do |xref|
+                  content = xref.content.to_s
+                  next if content.empty? ||
+                    content == xref.target.to_s ||
+                    !Array(xref.children).empty? ||
+                    !inline_display_markup?(content)
+
+                  children = parse_inline_content(content)
+                  xref.children = children unless children.empty?
+                end
+            end
+
+            INLINE_DISPLAY_MARKUP = /(
+              \*\S|_\S|stem:\[|\(\(|link:|https?:\[|index
+            )/x
+
+            def inline_display_markup?(text)
+              INLINE_DISPLAY_MARKUP.match?(text)
+            end
+
+            def parse_inline_content(text)
+              core = ::Ceradoc::AsciiDoc.parse_to_core(text)
+              paragraph = collect_nodes(
+                core, [::Ceradoc::CoreModel::ParagraphBlock],
+              ).first
+              paragraph ||= collect_nodes(
+                core, [::Ceradoc::CoreModel::ListItem],
+              ).first
+              paragraph ? Array(paragraph.children) : []
             end
 
             # The typographic substitutions on the text runs of the source

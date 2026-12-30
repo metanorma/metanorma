@@ -30,6 +30,7 @@ module Metanorma
             element "ul"
             ordered
             map_attribute "id", to: :id
+            map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "original-id", to: :original_id
             map_attribute "nobullet", to: :nobullet

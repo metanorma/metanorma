@@ -34,6 +34,10 @@ module Metanorma
         "keyword" => ["keyword", C::Inline::KeywordElement],
       }.freeze
 
+      # The xref attributes a flavor's `%`-suffixed cross-reference tokens
+      # select (`<<target,pagenumber%>>`); the flavor declares the names.
+      XREF_FLAG_ATTRIBUTES = %w[pagenumber nosee nopage].freeze
+
       # A source construct the builder has no document-model counterpart for.
       class UnsupportedNode < ArgumentError; end
 
@@ -216,11 +220,14 @@ module Metanorma
 
         unless Array(node.element_attributes).empty? ||
             node.is_a?(CORE::SpanElement) ||
-            node.is_a?(CORE::PassBlock) ||
-            node.is_a?(CORE::StemBlock) ||
-            node.is_a?(CORE::ExampleBlock) ||
-            node.is_a?(CORE::ReviewerBlock) ||
-            node.is_a?(CORE::BibliographyEntry)
+            node.is_a?(CORE::Block) ||
+            node.is_a?(CORE::BibliographyEntry) ||
+            node.is_a?(CORE::DefinitionList) ||
+            node.is_a?(CORE::Image) ||
+            node.is_a?(CORE::ListBlock) ||
+            node.is_a?(CORE::Table) ||
+            node.is_a?(CORE::TableCell) ||
+            node.is_a?(CORE::TableRow)
           unsupported(node, path,
                       "element attributes")
         end
@@ -267,6 +274,28 @@ module Metanorma
         candidate = "_#{Metanorma::Utils.random_uuid}"
         @ids[candidate] = path
         @generated[path] = candidate
+      end
+
+      # A block's id in the document model: always generated, as the
+      # legacy id_attr fixes it. The source block's authored id is the
+      # block's anchor (see #identify).
+      def block_id(path)
+        return @generated[path] if @generated.key?(path)
+
+        candidate = "_#{Metanorma::Utils.random_uuid}"
+        @ids[candidate] = path
+        @generated[path] = candidate
+      end
+
+      # A block's identity in the document model: its generated id, with
+      # the source block's authored anchor as the model's `anchor` when
+      # the model declares one (the legacy id_attr: the id is generated,
+      # the authored id is the anchor).
+      def block_identity(model, node, path)
+        model.id = block_id(path)
+        anchor = authored_anchor(node)
+        model.anchor = anchor if anchor && model.class.attributes.key?(:anchor)
+        model
       end
 
       # A generated anchor unique in the document: <prefix>-<ncname(text)>,
@@ -518,12 +547,26 @@ module Metanorma
           .to_h { |entry| [entry.key.to_s, entry.value.to_s] }
         section.type = values["type"] if values["type"]
         section.obligation = values["obligation"] if values["obligation"]
-        title = title_text(node.title || node.content || "")
-        unless title.empty?
-          section.title = C::Inline::TitleWithAnnotationElement.new
-          append(section.title, "#text", title)
+        title_nodes = Array(node.title_children)
+        if !title_nodes.empty?
+          title = C::Inline::TitleWithAnnotationElement.new
+          inline_content(title, node, "#{at}/title", children: title_nodes)
+          section.title = title unless empty_title?(title)
+        else
+          title = title_text(node.title || node.content || "")
+          unless title.empty?
+            section.title = C::Inline::TitleWithAnnotationElement.new
+            append(section.title, "#text", title)
+          end
         end
         section
+      end
+
+      # A title whose inline content renders to nothing (a blank attribute
+      # reference) carries no title, as the legacy title extraction.
+      def empty_title?(title)
+        Array(title.text).all? { |run| run.to_s.empty? } &&
+          ordered_elements(title).empty?
       end
 
       def inline_content(target, node, path, children: nil)
@@ -543,6 +586,11 @@ module Metanorma
         children ||= Array(node.children)
         if children.empty?
           text = node.content
+          unless text.nil? || node.is_a?(CORE::Block)
+            # A macro's content string keeps the source's character
+            # references (the parser decodes them only in text runs).
+            text = ::Metanorma::Utils.unescape_html(text)
+          end
           text ||= Array(node.lines).join("\n") if node.is_a?(CORE::Block) && !Array(node.lines).empty?
           append(target, "#text", smart_text(text)) unless text.nil?
         else
@@ -595,6 +643,10 @@ module Metanorma
             append(parent,
                    element.is_a?(C::Inline::ErefElement) ? "eref" : "xref",
                    element)
+          elsif format == "anchor"
+            append(parent, "bookmark",
+                   C::IdElements::Bookmark.new(id: id(node, path),
+                                               anchor: node.target.to_s))
           elsif format == "stem"
             append(parent, "stem", stem_element(node, "false", path))
           elsif format == "highlight"
@@ -603,6 +655,11 @@ module Metanorma
             append(parent, "span", element)
           elsif format == "span"
             span_element(parent, node, path)
+          elsif %w[index-concealed index-range].include?(format)
+            append(parent, "index", index_element(node, path))
+          elsif format == "index-visible"
+            inline_content(parent, node, path)
+            append(parent, "index", index_element(node, path))
           elsif (mapping = INLINE[format])
             tag, klass = mapping
             element = klass.new
@@ -623,6 +680,18 @@ module Metanorma
         else
           unsupported(node, path, "expected inline content")
         end
+      end
+
+      # An index term carried as a typed CoreModel inline element: the
+      # index term text (with its inline markup) becomes the primary
+      # entry; a range target attaches `to` to the index element.
+      def index_element(node, path)
+        index = C::EmptyElements::IndexElement.new
+        index.to = node.target unless node.target.to_s.empty?
+        primary = C::EmptyElements::IndexTermText.new
+        inline_content(primary, node, "#{path}/primary")
+        index.primary = primary
+        index
       end
 
       # A role-quoted span (`[.role]#text#`): the legacy front end maps
@@ -712,19 +781,18 @@ module Metanorma
           element.bibitemid = target
           element.citeas = citeas
           element.type = "inline"
-          content = node.content.to_s
-          unless content.empty? || content == target
-            locality = Locality.parse(content)
-            element.locality_stack = locality.stacks unless locality.stacks.empty?
-            element.text = [smart_text(locality.text)] unless locality.text.empty?
-          end
+          style = reference_eref_style(target)
+          element.style = style if style
+          eref_content(element, node, target)
           return element
         end
 
         element = C::Inline::XrefElement.new
         element.target = target
         @converter&.track_xref_target(element.target)
-        content = node.content.to_s
+        source_text = node.content.to_s
+        source_text = reference_arg_text(node) if source_text.empty?
+        content = apply_xref_flags(element, source_text)
         children = Array(node.children)
         if !element.target.empty? && content != element.target &&
            !(content.empty? && children.empty?)
@@ -739,11 +807,83 @@ module Metanorma
         element
       end
 
+      # The `%`-suffixed cross-reference tokens a flavor recognizes as
+      # xref attributes (e.g. BIPM's `pagenumber%`, `nosee%`, `nopage%`).
+      def xref_flag_names
+        []
+      end
+
+      # Strip the flavor's xref flag tokens from the display text and set
+      # the corresponding xref attributes.
+      def apply_xref_flags(element, content)
+        result = content
+        xref_flag_names.each do |name|
+          token = "#{name}%"
+          next unless result.include?(token)
+
+          result = result.sub(token, "")
+          if XREF_FLAG_ATTRIBUTES.include?(name)
+            element.public_send("#{name}=", "true")
+          end
+        end
+        result
+      end
+
       # The citation a cross reference's target resolves to (the bibliography
       # entry's rendered identifier), when the target is a bibliography
       # anchor; nil for an ordinary cross reference.
       def reference_citation(_target)
         nil
+      end
+
+      # The eref rendering style for the target's bibliography entry, when
+      # the flavor's citation cleanup names one (e.g. BIPM-long).
+      def reference_eref_style(_target)
+        nil
+      end
+
+      # The display text and locality of a bibliographic cross reference:
+      # a locality ("page 54") becomes a locality stack, any remaining
+      # text the display text.
+      def eref_content(element, node, target)
+        args = Array(node.reference_args)
+        unless args.empty?
+          stack = Metanorma::Document::Relaton::LocalityStack.new
+          args.each do |arg|
+            locality = Metanorma::Document::Relaton::BibItemLocality.new(
+              type: arg.name.to_s,
+            )
+            locality.reference_from = arg.value.to_s
+            stack.locality << locality
+          end
+          element.locality_stack = [stack]
+          return
+        end
+
+        content = node.content.to_s
+        return if content.empty? || content == target
+
+        locality = Locality.parse(content)
+        element.locality_stack = locality.stacks unless locality.stacks.empty?
+        return if locality.text.empty?
+
+        display = C::Inline::DisplayTextElement.new
+        children = Array(node.children)
+        if locality.stacks.empty? && !children.empty?
+          inline_content(display, node, "document/xref")
+        else
+          OrderedChildren.attach_text(display, smart_text(locality.text))
+        end
+        element.display_text = display
+      end
+
+      # The display text of a cross reference whose source wrote named
+      # reference arguments (`<<target,clause=4.4>>`): the arguments as
+      # written, before the locality cleanup reads them.
+      def reference_arg_text(node)
+        Array(node.reference_args).map do |arg|
+          "#{arg.name}=#{arg.value}"
+        end.join(",")
       end
 
       # The math notations a source stem declares — the CoreModel labels the
@@ -852,16 +992,25 @@ module Metanorma
       end
 
       def paragraph(node, path, authored: true, children: nil)
-        p = C::Paragraphs::ParagraphBlock.new(id: if authored
-                                                    id(node,
-                                                       path)
-                                                  else
-                                                    id(
-                                                      CORE::ParagraphBlock.new, path
-                                                    )
-                                                  end)
+        p = block_identity(
+          C::Paragraphs::ParagraphBlock.new,
+          authored ? node : CORE::ParagraphBlock.new, path
+        )
+        apply_paragraph_attributes(p, node)
         inline_content(p, node, path, children: children)
         p
+      end
+
+      # The typed CoreModel block attribute list carried by Ceradoc on a
+      # paragraph: alignment and role/type attributes the document model
+      # maps onto the paragraph element.
+      def apply_paragraph_attributes(paragraph, node)
+        align = node.attr("align")
+        paragraph.alignment = align unless align.to_s.empty?
+        role = node.attr("role")
+        paragraph.class_attr = role unless role.to_s.empty?
+        type = node.attr("type")
+        paragraph.type_attr = type unless type.to_s.empty?
       end
 
       # A source attribute reference (the AsciiDoc {name} syntax)
@@ -941,14 +1090,16 @@ module Metanorma
             tr = C::Tables::TextTableRow.new(
               id: "_#{Metanorma::Utils.random_uuid}",
             )
-            Array(row.cells).each_with_index do |cell, j|
+            row_cells = Array(row.cells)
+            row_header = row.header
+            row_cells.each_with_index do |cell, j|
               if cell.style && !%w[
                 default d asciidoc h
               ].include?(cell.style)
                 unsupported(cell, "#{path}/#{i}/#{j}",
                             "table cell style")
               end
-              header = cell.header || row.header || cell.style == "h"
+              header = cell.header || row_header || cell.style == "h"
               klass = header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
               td = klass.new(id: "_#{Metanorma::Utils.random_uuid}", colspan: cell.colspan,
                              rowspan: cell.rowspan,
@@ -957,7 +1108,7 @@ module Metanorma
               table_cell_content(td, cell, "#{path}/#{i}/#{j}")
               append(tr, header ? "th" : "td", td)
             end
-            if row.header
+            if row_header
               head ||= C::Tables::TableHeadSection.new
               append(head, "tr", tr)
             else
@@ -979,17 +1130,19 @@ module Metanorma
       end
 
       # A table cell's content: inline runs form a paragraph; blocks (an
-      # AsciiDoc cell) are attached as blocks.
+      # AsciiDoc cell) are attached as blocks. An AsciiDoc-style cell
+      # (`a|`) wraps its inline content in a paragraph, as the legacy
+      # parser does; other cell styles keep their inline runs direct.
       def table_cell_content(cell_model, cell, path)
         children = Array(cell.children)
         blocks = children.reject { |child| inline_child?(child) }
         if blocks.empty?
-          inline_content(cell_model, cell, path)
-          return
-        end
-        if cell.style == "asciidoc"
-          blocks.each_with_index do |child, index|
-            block(cell_model, child, "#{path}/#{index}")
+          if cell.style == "asciidoc" && !children.empty?
+            append(cell_model, "p",
+                   paragraph(cell, "#{path}/p", authored: false,
+                                                children: children))
+          else
+            inline_content(cell_model, cell, path)
           end
           return
         end

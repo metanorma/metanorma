@@ -7,6 +7,7 @@ module Metanorma
         # Definition list, composed of definitions rather than list items.
         class DefinitionList < List
           attribute :id, :string
+          attribute :anchor, :string
           attribute :semx_id, :string
           attribute :key, :string
           attribute :newline, :string
@@ -35,6 +36,7 @@ module Metanorma
             element "dl"
             ordered
             map_attribute "id", to: :id
+            map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "key", to: :key
             map_attribute "newline", to: :newline

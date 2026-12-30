@@ -11,6 +11,7 @@ module Metanorma
           attribute :note,
                     Metanorma::Document::Components::Blocks::NoteBlock, collection: true
           attribute :id, :string
+          attribute :anchor, :string
           # The list title, and its rendered form in presentation XML.
           attribute :name,
                     Metanorma::Document::Components::Inline::NameWithIdElement
@@ -21,6 +22,7 @@ module Metanorma
             element "list"
             ordered
             map_attribute "id", to: :id
+            map_attribute "anchor", to: :anchor
             map_element "name", to: :name
             map_element "fmt-name", to: :fmt_name
             map_element "li", to: :listitem

@@ -201,6 +201,37 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(rows.map { |row| row.cells.map(&:style) })
         .to eq([["h", nil, nil], ["h", nil, nil]])
     end
+
+    it "marks the implicit header row (first row followed by a blank line)" do
+      source = <<~ADOC
+        = Example
+
+        |===
+        h| A h| B
+
+        h| row | val
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      rows = nodes_of(document, core::Table).first.rows
+
+      expect(rows.map(&:header)).to eq([true, false])
+    end
+
+    it "keeps h| cells in the body when no blank line follows the first row" do
+      source = <<~ADOC
+        = Example
+
+        |===
+        h| A h| B
+        h| row | val
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      rows = nodes_of(document, core::Table).first.rows
+
+      expect(rows.map(&:header)).to eq([false, false])
+    end
   end
 
   describe "Markdown" do

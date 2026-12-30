@@ -46,15 +46,33 @@ module Metanorma
             end
 
             def restore(original, table)
-              header_row = header_row?(original)
               source_rows = Array(original.rows)
               target_rows = Array(table.rows)
               return unless source_rows.size == target_rows.size
 
+              head = header_row?(original) || implicit_header_row?(source_rows)
               source_rows.zip(target_rows).each_with_index do |(row, core), i|
-                core.header = header_row && i.zero?
+                core.header = head && i.zero?
                 restore_cells(row, core)
               end
+            end
+
+            # AsciiDoc's implicit header row: the first row followed by a
+            # blank line (`header=true` on the parse model row is the
+            # parser's all-header-cells guess, not this rule). The blank
+            # line shows as a source-line gap before the second row.
+            def implicit_header_row?(source_rows)
+              return false if source_rows.size < 2
+
+              first = source_row_lines(source_rows[0])
+              second = source_row_lines(source_rows[1])
+              return false if first.empty? || second.empty?
+
+              second.min - first.max > 1
+            end
+
+            def source_row_lines(row)
+              Array(row.columns).filter_map(&:source_line)
             end
 
             def header_row?(table)

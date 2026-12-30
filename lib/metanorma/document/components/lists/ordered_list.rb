@@ -32,6 +32,7 @@ module Metanorma
             element "ol"
             ordered
             map_attribute "id", to: :id
+            map_attribute "anchor", to: :anchor
             map_attribute "type", to: :type
             map_attribute "semx-id", to: :semx_id
             map_attribute "displayorder", to: :displayorder

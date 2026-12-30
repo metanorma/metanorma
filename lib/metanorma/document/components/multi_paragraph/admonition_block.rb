@@ -15,6 +15,7 @@ module Metanorma
           #     tip, warning, box
           #   isostandard.rng / un.rng: danger, safety precautions
           #   bsi.rng / jis.rng: commentary
+          attribute :anchor, :string
           attribute :type, :string,
                     values: %w[danger caution warning important
                                safety\ precautions editorial tip note
@@ -109,6 +110,7 @@ module Metanorma
             element "admonition"
             ordered
             map_attribute "id", to: :id
+            map_attribute "anchor", to: :anchor
             map_attribute "type", to: :type
             map_element "name", to: :name
             map_attribute "class", to: :block_class

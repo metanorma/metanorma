@@ -17,7 +17,7 @@ module Metanorma
           when CORE::QuoteBlock, CORE::ExampleBlock
             container_block(parent, node, path)
           when CORE::ParagraphBlock
-            append(parent, "p", paragraph(node, path))
+            styled_paragraph_block(parent, node, path)
           when CORE::DefinitionList
             definition_list_block(parent, node, path)
           when CORE::ListBlock
@@ -43,8 +43,12 @@ module Metanorma
           when CORE::AnnotationBlock
             note_block(parent, node, path)
           when CORE::Block
-            if node.resolve_semantic_type == :paragraph
+            case node.resolve_semantic_type
+            when :paragraph
               append(parent, "p", paragraph(node, path))
+            when :page_break
+              append(parent, "pagebreak",
+                     C::EmptyElements::PageBreakElement.new)
             else
               unsupported(node, path,
                           "block type #{node.resolve_semantic_type}")
@@ -54,10 +58,33 @@ module Metanorma
           end
         end
 
+        # A paragraph carrying a block style: `[example]` and `[quote]` turn
+        # an open paragraph into the styled container the legacy parser
+        # renders, as Asciidoctor does.
+        def styled_paragraph_block(parent, node, path)
+          case node.attr("style").to_s.strip
+          when "example"
+            container_block(parent, styled_paragraph(node, CORE::ExampleBlock.new), path)
+          when "quote"
+            container_block(parent, styled_paragraph(node, CORE::QuoteBlock.new), path)
+          else
+            append(parent, "p", paragraph(node, path))
+          end
+        end
+
+        def styled_paragraph(node, wrapper)
+          wrapper.id = node.id unless node.id.to_s.empty?
+          wrapper.title = node.title if node.title
+          wrapper.children = Array(node.children)
+          wrapper.content = node.content
+          wrapper.lines = Array(node.lines)
+          wrapper
+        end
+
         def formula_block(parent, node, path)
           stem = stem_element(node, "true", path)
-          formula = C::AncillaryBlocks::FormulaBlock.new(
-            id: id(node, path), stem: stem,
+          formula = block_identity(
+            C::AncillaryBlocks::FormulaBlock.new(stem: stem), node, path,
           )
           formula.unnumbered = true if node.attr("unnumbered").to_s == "true"
           append(parent, "formula", formula)
@@ -75,8 +102,11 @@ module Metanorma
           notation = %w[latex latexmath].include?(style) ? "latex" : "asciimath"
           stem_block = CORE::StemBlock.new(language: notation,
                                            content: node.content.to_s)
-          formula = C::AncillaryBlocks::FormulaBlock.new(
-            id: id(node, path), stem: stem_element(stem_block, "true", path),
+          formula = block_identity(
+            C::AncillaryBlocks::FormulaBlock.new(
+              stem: stem_element(stem_block, "true", path),
+            ),
+            node, path,
           )
           formula.unnumbered = true if node.attr("unnumbered").to_s == "true"
           append(parent, "formula", formula)
@@ -95,19 +125,133 @@ module Metanorma
                  ))
         end
 
-        # A `....` literal block: a `<pre>` holding the literal text, in a
-        # container's literal_blocks collection (sections, paragraphs) or
-        # as a figure's single pre child.
+        # A `....` literal block: the legacy front end wraps it in a figure
+        # carrying the block title as its name and the literal as a `<pre>`
+        # child (Standoc::Blocks#literal). Inside a table cell an untitled
+        # literal stays a bare `<pre>`: the figure wrapper there is a
+        # phantom (metanorma#1616).
         def literal_block(parent, node, path)
           text = node.content || Array(node.lines).join("\n")
-          literal = C::AncillaryBlocks::LiteralBlock.new(id: id(node, path))
-          append(literal, "#text", text) unless text.to_s.empty?
-          if parent.class.attributes.key?(:literal_blocks) ||
-              parent.class.attributes.key?(:pre)
-            append(parent, "pre", literal)
-          else
-            unsupported(node, path, "literal block in #{parent.class}")
+          title = title_text(node.title) if node.title
+          if parent.is_a?(C::Tables::TableCell) && (title.nil? || title.empty?)
+            literal = block_identity(
+              C::AncillaryBlocks::LiteralBlock.new(alt: node.attr("alt")),
+              node, path,
+            )
+            append(literal, "#text", text) unless text.to_s.empty?
+            return append(parent, "pre", literal)
           end
+
+          figure = block_identity(C::AncillaryBlocks::FigureBlock.new, node, path)
+          unless title.nil? || title.empty?
+            figure.name = C::Inline::NameWithIdElement.new(
+              id: "_#{Metanorma::Utils.random_uuid}", text: title,
+            )
+          end
+          literal = C::AncillaryBlocks::LiteralBlock.new(
+            id: block_id("#{path}/pre"), alt: node.attr("alt"),
+          )
+          append(literal, "#text", text) unless text.to_s.empty?
+          append(figure, "pre", literal)
+          append(parent, "figure", figure)
+        end
+
+        # The element children of a built model node in serialization order:
+        # the recorded element_order entries, then the values assigned
+        # directly (which are never recorded) placed in mapping-declaration
+        # order, as the serializer's order reconciliation places them.
+        def ordered_elements(node)
+          rules = node.class.mappings_for(:xml).elements.select(&:to)
+          by_name = rules.to_h { |rule| [rule.name.to_s, rule] }
+          position = rules.each_with_index.to_h { |rule, index| [rule, index] }
+          counts = Hash.new(0)
+          resolved = Array(node.element_order).filter_map do |entry|
+            next unless entry.respond_to?(:element?) && entry.element?
+
+            rule = by_name[entry.name.to_s] or next
+            definition = node.class.attributes[rule.to]
+            value = node.public_send(rule.to)
+            if definition&.collection?
+              values = Array(value)
+              index = counts[rule]
+              counts[rule] += 1
+              value = values[index]
+            else
+              next if counts[rule].positive?
+
+              counts[rule] += 1
+            end
+            [rule, value] unless value.nil?
+          end
+          rules.each_with_index do |rule, index|
+            definition = node.class.attributes[rule.to]
+            value = node.public_send(rule.to)
+            values = definition&.collection? ? Array(value) : [value].compact
+            (values[counts[rule]..] || []).each do |item|
+              own = resolved.rindex { |r, _| r.equal?(rule) }
+              at = own ? own + 1 : (resolved.index do |r, _|
+                position[r] > index
+              end || resolved.length)
+              resolved.insert(at, [rule, item])
+            end
+          end
+          resolved.map { |rule, value| [rule.name.to_s, value] }
+        end
+
+        # The element children a legacy subfigure_cleanup admits beside
+        # figures in an example (Cleanup::Block#subfigure_cleanup).
+        SUBFIGURE_CHILDREN = %w[name figure index note key].freeze
+
+        # Legacy subfigure_cleanup: an example whose element children are
+        # all name, figure, index, note or key, and which holds at least one
+        # figure, becomes a figure.
+        def subfigure_cleanup(example)
+          return nil unless example.is_a?(C::AncillaryBlocks::ExampleBlock)
+
+          names = ordered_elements(example).map(&:first).uniq
+          return nil unless names.include?("figure")
+          return nil unless (names - SUBFIGURE_CHILDREN).empty?
+
+          figure = C::AncillaryBlocks::FigureBlock.new(
+            id: example.id, anchor: example.anchor, semx_id: example.semx_id,
+            autonum: example.autonum, unnumbered: example.unnumbered,
+            subsequence: example.subsequence,
+          )
+          ordered_elements(example).each do |name, child|
+            append(figure, name, child)
+          end
+          figure
+        end
+
+        # Legacy single_subfigure_cleanup: a figure carrying a single
+        # subfigure is replaced by that subfigure's children. A subfigure
+        # with a caption cannot be unwrapped when the figure already has
+        # one (the figure has a single name slot), so it stays nested.
+        def single_subfigure_cleanup(figure)
+          return figure unless figure.is_a?(C::AncillaryBlocks::FigureBlock)
+
+          subfigures = Array(figure.figure)
+          return figure unless subfigures.size == 1
+
+          inner = subfigures.first
+          return figure if figure.name && inner.name
+
+          result = C::AncillaryBlocks::FigureBlock.new(
+            id: figure.id, anchor: figure.anchor, semx_id: figure.semx_id,
+            autonum: figure.autonum, unnumbered: figure.unnumbered,
+            subsequence: figure.subsequence, number: figure.number,
+            figure_class: figure.figure_class, source: figure.source,
+            align: figure.align, height: figure.height, width: figure.width,
+            displayorder: figure.displayorder,
+          )
+          ordered_elements(figure).each do |name, child|
+            if name == "figure" && child.equal?(inner)
+              ordered_elements(inner).each { |n, c| append(result, n, c) }
+            else
+              append(result, name, child)
+            end
+          end
+          result
         end
 
         def container_block(parent, node, path)
@@ -116,7 +260,7 @@ module Metanorma
                        else
                          ["example", C::AncillaryBlocks::ExampleBlock]
                        end
-          result = klass.new(id: id(node, path))
+          result = block_identity(klass.new, node, path)
           title = title_text(node.title) if node.title && node.is_a?(CORE::ExampleBlock)
           unless title.nil? || title.empty?
             result.name = [C::Inline::NameWithIdElement.new(
@@ -132,11 +276,18 @@ module Metanorma
           else
             children.each_with_index { |c, i| block(result, c, "#{path}/#{i}") }
           end
+          if result.is_a?(C::AncillaryBlocks::ExampleBlock) &&
+             (figure = subfigure_cleanup(result))
+            result = single_subfigure_cleanup(figure)
+            tag = "figure"
+          elsif result.is_a?(C::AncillaryBlocks::FigureBlock)
+            result = single_subfigure_cleanup(result)
+          end
           append(parent, tag, result)
         end
 
         def definition_list_block(parent, node, path)
-          list = C::Lists::DefinitionList.new(id: id(node, path))
+          list = block_identity(C::Lists::DefinitionList.new, node, path)
           Array(node.items).each_with_index do |item, i|
             terms = Array(item.terms)
             terms = [item.term] if terms.empty?
@@ -149,9 +300,14 @@ module Metanorma
               append(list, "dt", dt)
             end
             dd = C::Lists::DdElement.new(id: id(item, "#{path}/#{i}/dd"))
-            Array(item.definitions).each_with_index do |text, j|
+            definitions = Array(item.definitions)
+            if definitions.empty? && !Array(item.definition_children).empty?
+              definitions = [""]
+            end
+            definitions.each_with_index do |text, j|
               append(dd, "p",
-                     paragraph(CORE::ParagraphBlock.new(content: text), "#{path}/#{i}/#{j}"))
+                     paragraph(definition_paragraph(item, text, j),
+                               "#{path}/#{i}/#{j}", authored: false))
             end
             block(dd, item.nested, "#{path}/#{i}/nested") if item.nested
             Array(item.attached_children).each_with_index do |child, j|
@@ -162,15 +318,24 @@ module Metanorma
           append(parent, "dl", list)
         end
 
+        # A definition item's body: the rich `definition_children` the
+        # Ceradoc front end supplies carry the inline markup (stems, indexes,
+        # links); the flattened `definitions` string is the fallback.
+        def definition_paragraph(item, text, index)
+          children = index.zero? ? Array(item.definition_children) : []
+          CORE::ParagraphBlock.new(content: text, children: children)
+        end
+
         def list_block(parent, node, path)
           ordered = node.marker_type == "ordered"
           unless %w[ordered unordered].include?(node.marker_type)
             unsupported(node, path, "list type #{node.marker_type}")
           end
           list_class = ordered ? C::Lists::OrderedList : C::Lists::UnorderedList
-          list = list_class.new(id: id(node, path))
-          list.type = "arabic" if ordered
-          list.start = node.start.to_s if ordered && node.start
+          list = block_identity(list_class.new, node, path)
+          anchor = block_style_anchor(node)
+          list.anchor ||= anchor if anchor
+          apply_list_attributes(list, node)
           Array(node.items).each_with_index do |item, i|
             at = "#{path}/items/#{i}"
             li = C::Lists::ListItem.new
@@ -193,6 +358,45 @@ module Metanorma
           append(parent, ordered ? "ol" : "ul", list)
         end
 
+        # The ordered-list styles the legacy front end renames
+        # (converter/lists.rb olist_style); any other declared style is the
+        # type as written.
+        ORDERED_LIST_STYLES = {
+          "loweralpha" => "alphabet", "lowerroman" => "roman",
+          "upperroman" => "roman_upper", "upperalpha" => "alphabet_upper",
+        }.freeze
+
+        # A list's block attributes (converter/lists.rb ol_attrs): the
+        # positional list style is the `type` (an unstyled ordered list
+        # carries none), the `.role`/`#id.role` positional shorthand or a
+        # `role` attribute the `class`, and `start` the starting number.
+        def apply_list_attributes(list, node)
+          return unless list.is_a?(C::Lists::OrderedList)
+
+          roles = node.attr("role").to_s.split
+          style = node.attr("style").to_s.strip
+          if style.start_with?(".", "#")
+            roles = style.split(".").reject do |token|
+              token.empty? || token.start_with?("#")
+            end + roles
+          elsif !style.empty?
+            list.type = ORDERED_LIST_STYLES.fetch(style, style)
+          end
+          list.class_attr = roles.join(" ") unless roles.empty?
+          start = node.attr("start") || node.start
+          list.start = start.to_s unless start.to_s.empty?
+        end
+
+        # The id of a `[#id...]` block attribute shorthand: the CoreModel
+        # keeps the positional shorthand as the block's `style` attribute,
+        # and the legacy parser makes its id the block's anchor.
+        def block_style_anchor(node)
+          token = node.attr("style").to_s.strip.split(".")
+            .find { |part| part.start_with?("#") }
+          id = token&.delete_prefix("#")
+          id unless id.nil? || id.empty?
+        end
+
         def inline_child?(node)
           node.is_a?(CORE::TextContent) || node.is_a?(CORE::InlineElement) ||
             node.is_a?(CORE::Image)
@@ -205,14 +409,19 @@ module Metanorma
           end
           source = image_source(node)
           media_type = image_type(source)
-          image = C::IdElements::Image.new(id: id(node, path),
+          image = C::IdElements::Image.new(id: block_id("#{path}/image"),
                                            source: image_uri(source, media_type),
                                            type: media_type,
                                            filename: source, alt: node.alt,
                                            width: node.width || "auto",
                                            height: node.height || "auto")
-          figure = C::AncillaryBlocks::FigureBlock.new(id: id(node, path),
-                                                       image: image)
+          figure = block_identity(
+            C::AncillaryBlocks::FigureBlock.new(image: image), node, path,
+          )
+          anchor = block_style_anchor(node)
+          figure.anchor ||= anchor if anchor
+          figure.width = node.width unless node.width.to_s.empty?
+          figure.height = node.height unless node.height.to_s.empty?
           caption = title_text(node.caption || node.title)
           unless caption.empty?
             figure.name = C::Inline::NameWithIdElement.new(
@@ -259,8 +468,11 @@ module Metanorma
                         "source callouts")
           end
           text = node.content || Array(node.lines).join("\n")
-          code = C::AncillaryBlocks::SourcecodeBlock.new(id: id(node, path),
-                                                         lang: node.language, content: text)
+          code = block_identity(
+            C::AncillaryBlocks::SourcecodeBlock.new(lang: node.language,
+                                                    content: text),
+            node, path,
+          )
           name = title_text(node.title) if node.title
           unless name.nil? || name.empty?
             code.name = C::Inline::NameWithIdElement.new(
@@ -275,13 +487,7 @@ module Metanorma
           unless type.empty? || type == "note"
             return admonition_block(parent, node, path, type)
           end
-          note = C::Blocks::NoteBlock.new(id: id(node, path))
-          name = title_text(node.title) if node.title
-          unless name.nil? || name.empty?
-            note.name = [C::Inline::NameWithIdElement.new(
-              id: "_#{Metanorma::Utils.random_uuid}", text: name,
-            )]
-          end
+          note = block_identity(C::Blocks::NoteBlock.new, node, path)
           inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
           unless inlines.empty?
             append(note, "p",
@@ -291,15 +497,20 @@ module Metanorma
           blocks.each_with_index do |child, i|
             block(note, child, "#{path}/blocks/#{i}")
           end
-          append(note_parent(parent) || parent, "note", note)
+          destination = if node.attr("keep-separate").to_s == "true"
+                          parent
+                        else
+                          note_parent(parent) || parent
+                        end
+          append(destination, "note", note)
         end
 
         # A warning/caution/important/tip admonition block (the legacy
         # Asciidoctor admonition: `<admonition type="warning">`).
         def admonition_block(parent, node, path, type)
           type = "editorial" if type == "editor"
-          admonition = C::MultiParagraph::AdmonitionBlock.new(
-            id: id(node, path), type: type,
+          admonition = block_identity(
+            C::MultiParagraph::AdmonitionBlock.new(type: type), node, path,
           )
           inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
           unless inlines.empty?
@@ -314,17 +525,19 @@ module Metanorma
         end
 
         # A reviewer annotation block: the legacy sidebar annotation moves
-        # out of the flow into the document's `<annotation-container>`.
+        # out of the flow into the document's `<annotation-container>`. The
+        # container and annotation models are the root's own (a flavor
+        # may carry a wider annotation body than the shared Standoc one).
         def reviewer_annotation(node, path)
-          unless @root.class.attributes.key?(:annotation_container)
+          container_type = @root.class.attributes[:annotation_container]&.type
+          annotation_type = container_type&.attributes&.[](:annotations)&.type
+          unless annotation_type.is_a?(Class)
             unsupported(node, path, "reviewer annotation")
           end
 
-          container = (@root.annotation_container ||=
-                         ::Metanorma::Standoc::Document::AnnotationContainer.new)
-          annotation = ::Metanorma::Standoc::Document::AnnotationContainer::
-            Annotation.new(
-              id: "_#{Metanorma::Utils.random_uuid}",
+          container = (@root.annotation_container ||= container_type.new)
+          annotation = annotation_type.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
               reviewer: node.attr("reviewer") || node.attr("source") ||
                 "(Unknown)",
               from: node.attr("from"),
@@ -345,8 +558,9 @@ module Metanorma
         end
 
         # The legacy annotation cleanup moves a note into its preceding block
-        # when that block admits notes (a paragraph, list, figure or formula).
-        NOTE_PARENTS = %w(p ol ul dl figure formula).freeze
+        # when that block admits notes (a paragraph, list, figure or formula),
+        # or into a preceding table (the table note cleanup).
+        NOTE_PARENTS = %w(p ol ul dl figure formula table).freeze
 
         def note_parent(parent)
           return nil if parent.class.name.include?("TableCell")
@@ -358,7 +572,9 @@ module Metanorma
           rule = parent.class.mappings_for(:xml).elements.find do |mapping|
             mapping.name.to_s == name
           end or return nil
-          Array(parent.public_send(rule.to)).last
+          target = parent.public_send(rule.to)
+          definition = parent.class.attributes[rule.to]
+          definition&.collection? ? Array(target).last : target
         end
       end
     end
