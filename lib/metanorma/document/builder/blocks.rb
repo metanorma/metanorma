@@ -19,7 +19,11 @@ module Metanorma
           when CORE::ParagraphBlock
             styled_paragraph_block(parent, node, path)
           when CORE::DefinitionList
-            definition_list_block(parent, node, path)
+            if key_block?(node)
+              key_block(parent, node, path)
+            else
+              definition_list_block(parent, node, path)
+            end
           when CORE::ListBlock
             list_block(parent, node, path)
           when CORE::Table
@@ -62,6 +66,8 @@ module Metanorma
         # an open paragraph into the styled container the legacy parser
         # renders, as Asciidoctor does.
         def styled_paragraph_block(parent, node, path)
+          return key_block(parent, node, path) if key_block?(node)
+
           case node.attr("style").to_s.strip
           when "example"
             container_block(parent, styled_paragraph(node, CORE::ExampleBlock.new), path)
@@ -287,6 +293,10 @@ module Metanorma
         end
 
         def definition_list_block(parent, node, path)
+          append(parent, "dl", definition_list_model(node, path))
+        end
+
+        def definition_list_model(node, path)
           list = block_identity(C::Lists::DefinitionList.new, node, path)
           Array(node.items).each_with_index do |item, i|
             terms = Array(item.terms)
@@ -315,7 +325,65 @@ module Metanorma
             end
             append(list, "dd", dd)
           end
-          append(parent, "dl", list)
+          list
+        end
+
+        # A `[%key]` block: the legacy key cleanup wraps the keyed block in
+        # a <key> element; a key immediately after a figure, table or
+        # formula is moved into that block, and otherwise stands in place.
+        def key_block?(node)
+          node.attr("key").to_s == "true"
+        end
+
+        def key_block(parent, node, path)
+          key = C::AncillaryBlocks::KeyElement.new
+          case node
+          when CORE::DefinitionList
+            key.dl = definition_list_model(node, path)
+          when CORE::ParagraphBlock
+            key.p = [paragraph(node, path)]
+          else
+            unsupported(node, path, "key block")
+          end
+          target = containing_key_target(parent)
+          if target
+            target.key = key
+          else
+            append(parent, "key", key)
+          end
+        end
+
+        KEY_TARGETS = %w(figure table formula).freeze
+        private_constant :KEY_TARGETS
+
+        # The preceding sibling block a key belongs to, when it admits one.
+        # A footnote-only paragraph between the block and its key is the
+        # legacy figure footnote cleanup's input: it does not stand
+        # between the figure and its key.
+        def containing_key_target(parent)
+          ordered_elements(parent).reverse_each do |name, target|
+            next if footnote_paragraph?(name, target)
+
+            return target if key_target?(name, target)
+            return nil
+          end
+          nil
+        end
+
+        def key_target?(name, target)
+          KEY_TARGETS.include?(name) &&
+            target.class.attributes.key?(:key) &&
+            !target.class.attributes[:key].collection?
+        end
+
+        def footnote_paragraph?(name, target)
+          return false unless name == "p"
+          return false unless target.class.attributes.key?(:fn)
+
+          entries = ordered_elements(target)
+          return false unless entries.size == 1 && entries.first.first == "fn"
+
+          Array(target.text).all? { |run| run.to_s.strip.empty? }
         end
 
         # A definition item's body: the rich `definition_children` the

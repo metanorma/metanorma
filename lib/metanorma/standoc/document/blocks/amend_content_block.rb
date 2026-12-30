@@ -47,6 +47,7 @@ module Metanorma
                   collection: true
 
         xml do
+          ordered
           map_element "p", to: :paragraphs
           map_element "note", to: :note
           map_element "ol", to: :ol

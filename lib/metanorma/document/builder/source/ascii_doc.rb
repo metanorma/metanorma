@@ -57,9 +57,11 @@ module Metanorma
             def normalize(parsed, core)
               stem_notation(parsed, core)
               reviewer_annotations(parsed, core)
-              reviewer_bookmarks(core)
               block_roles(parsed, core)
               block_attributes(parsed, core)
+              # After the block attributes are restored: a `[quote]` styled
+              # paragraph is a change-clause boundary like a quote block.
+              reviewer_bookmarks(core)
               literal_notes(core)
               authored_ids(parsed, core)
               bare_cross_references(parsed, core)
@@ -318,13 +320,24 @@ module Metanorma
             end
 
             def copy_list_attributes(parsed, core)
+              copy_paired_block_attributes(
+                parsed, core,
+                [::Ceradoc::AsciiDoc::Model::List::Core],
+                [::Ceradoc::CoreModel::ListBlock],
+              )
+              copy_paired_block_attributes(
+                parsed, core,
+                [::Ceradoc::AsciiDoc::Model::List::Definition],
+                [::Ceradoc::CoreModel::DefinitionList],
+              )
+            end
+
+            def copy_paired_block_attributes(parsed, core, source_classes,
+                                             target_classes)
               source = []
-              collect_source_blocks(parsed,
-                                     [::Ceradoc::AsciiDoc::Model::List::Core],
-                                     source)
+              collect_source_blocks(parsed, source_classes, source)
               target = []
-              collect_core_blocks(core, [::Ceradoc::CoreModel::ListBlock],
-                                  target)
+              collect_core_blocks(core, target_classes, target)
               copy_paired_attributes(source, target)
             end
 
@@ -368,6 +381,15 @@ module Metanorma
                 value = attr.value.to_s
                 next if value.empty?
 
+                if index.zero? && value.include?("%")
+                  style, *options = value.split("%")
+                  named["style"] = style unless style.empty? ||
+                    named.key?("style")
+                  options.each do |option|
+                    named[option] = "true" unless option.empty?
+                  end
+                  next
+                end
                 key = index.zero? ? "style" : "style#{index + 1}"
                 named[key] = value unless named.key?(key)
               end
@@ -485,22 +507,153 @@ module Metanorma
             # #review_set_location).
             def reviewer_bookmarks(core)
               each_child_list(core) do |parent, attribute, children|
-                children.each_with_index do |child, index|
+                inserts = []
+                children.each_with_index.to_a.each do |child, index|
                   next unless child.is_a?(::Ceradoc::CoreModel::ReviewerBlock)
                   next unless child.attr("from").to_s.empty?
 
-                  location = review_bookmark_location(children, index)
-                  next unless location
-
                   id = "_#{Metanorma::Utils.random_uuid}"
-                  anchor = ::Ceradoc::CoreModel::InlineElement.new(
-                    id: id, target: id, format_type: "anchor",
-                  )
-                  insert_bookmark(location, anchor)
-                  child.set_attr("from", id)
-                  child.set_attr("to", id)
+                  if preamble_title_bookmark?(parent, attribute, children,
+                                               index)
+                    set_review_bookmark(child, id)
+                  elsif isolated_change_bookmark?(parent, children, index)
+                    anchor = review_anchor(id)
+                    inserts << [index,
+                                ::Ceradoc::CoreModel::ParagraphBlock.new(
+                                  children: [anchor],
+                                )]
+                    set_review_bookmark(child, id)
+                  else
+                    location = review_bookmark_location(children, index)
+                    next unless location
+
+                    insert_bookmark(location, review_anchor(id))
+                    set_review_bookmark(child, id)
+                  end
                 end
+                apply_review_inserts(parent, attribute, children, inserts)
               end
+            end
+
+            def review_anchor(id)
+              ::Ceradoc::CoreModel::InlineElement.new(
+                id: id, target: id, format_type: "anchor",
+              )
+            end
+
+            def set_review_bookmark(review, id)
+              review.set_attr("from", id)
+              review.set_attr("to", id)
+            end
+
+            # Synthetic paragraphs inserted at a review annotation's
+            # position; inserted after the walk so the collection being
+            # iterated does not shift under it.
+            def apply_review_inserts(parent, attribute, children, inserts)
+              return if inserts.empty?
+
+              updated = children.dup
+              inserts.reverse_each do |index, paragraph|
+                updated.insert(index, paragraph)
+              end
+              parent.public_send("#{attribute}=", updated)
+            end
+
+            # A review annotation opening the document preamble anchors in
+            # the generated foreword title: the legacy preamble wraps the
+            # preamble in a foreword whose <title> precedes the annotation
+            # (Standoc::Blocks#preamble, Review).
+            def preamble_title_bookmark?(parent, attribute, children, index)
+              return false unless parent.is_a?(::Ceradoc::CoreModel::DocumentElement)
+              return false unless attribute == :children
+              return false unless children[0...index].all? do |node|
+                comment_node?(node) ||
+                  node.is_a?(::Ceradoc::CoreModel::ReviewerBlock) ||
+                  document_title_node?(node)
+              end
+
+              children.take_while do |node|
+                !node.is_a?(::Ceradoc::CoreModel::SectionElement)
+              end.any? { |node| preamble_content_node?(node) }
+            end
+
+            def comment_node?(node)
+              node.is_a?(::Ceradoc::CoreModel::CommentBlock) ||
+                node.is_a?(::Ceradoc::CoreModel::CommentLine)
+            end
+
+            def document_title_node?(node)
+              node.is_a?(::Ceradoc::CoreModel::HeaderElement) &&
+                node.document_title?
+            end
+
+            def preamble_content_node?(node)
+              !comment_node?(node) &&
+                !node.is_a?(::Ceradoc::CoreModel::ReviewerBlock) &&
+                !document_title_node?(node) &&
+                !node.is_a?(::Ceradoc::CoreModel::FrontmatterBlock) &&
+                !node.is_a?(::Ceradoc::CoreModel::Bibliography)
+            end
+
+            # A review annotation in a change clause (`[change=...]`) that
+            # stands alone in its amend description: the legacy amend split
+            # leaves it as the only child of the description, and the
+            # review cleanup inserts an empty paragraph to anchor its
+            # bookmark (Standoc::Review#review_insert_bookmark fallback).
+            def isolated_change_bookmark?(parent, children, index)
+              return false unless change_clause?(parent)
+
+              group = change_clause_group(children, index)
+              return false if group.nil?
+
+              group.none? do |sibling|
+                !sibling.equal?(children[index]) &&
+                  !BOOKMARK_SKIP.any? { |klass| sibling.is_a?(klass) } &&
+                  !bookmark_text_location(sibling).nil?
+              end
+            end
+
+            # A change clause (`[change=...]`): the attribute lives in the
+            # section's metadata attributes.
+            def change_clause?(node)
+              return false unless node.is_a?(::Ceradoc::CoreModel::SectionElement)
+
+              value = node.attr("change")
+              attributes = node.attributes
+              if value.nil? && attributes
+                entry = Array(attributes.entries).find do |item|
+                  item.key.to_s == "change"
+                end
+                value = entry&.value
+              end
+              !value.to_s.strip.empty?
+            end
+
+            # The blocks of a change clause that land together in one amend
+            # section: the description before the first quote or clause,
+            # or the trailing description after the last; nil inside the
+            # new content.
+            def change_clause_group(children, index)
+              boundaries = children.each_index.select do |i|
+                change_clause_boundary?(children[i])
+              end
+              return children if boundaries.empty?
+              return children[0...boundaries.first] if index < boundaries.first
+              if index > boundaries.last
+                return children[(boundaries.last + 1)..]
+              end
+
+              nil
+            end
+
+            # A block the legacy amend split treats as new content: a quote
+            # (a quote block or a `[quote]` styled paragraph) or a clause.
+            def change_clause_boundary?(child)
+              return true if child.is_a?(::Ceradoc::CoreModel::QuoteBlock) ||
+                child.is_a?(::Ceradoc::CoreModel::SectionElement)
+
+              child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                child.attr("style").to_s.strip == "quote"
             end
 
             # Every model object's child collections, with the owner and
