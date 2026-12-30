@@ -4,19 +4,16 @@ module Metanorma
   module Document
     module Components
       module BibData
-        # Presentation XML adds localised copies of edition. Every copy is
-        # read into edition_variants, which also writes them back, and
-        # edition is the unlocalised one (no or empty language, preferably
-        # not numberonly), else the first, whatever the element order.
-        # A plain mapping, as custom from/to methods make lutaml drop the
-        # element when bibdata is written as part of its document.
+        # Map every Presentation XML edition so Lutaml can write them back
+        # inside a document. Covers read a single edition using the same
+        # preference as IsoDoc's collapse_lang_variants!.
         module UnlocalisedEdition
           def edition
             unlocalised_edition(Array(@edition_variants)) || super
           end
 
-          # An edition set in code replaces the copies read, and nil clears
-          # them.
+          # Assigning a replacement discards the old copies. Selecting one
+          # of the parsed objects for the singular JSON field keeps them.
           def edition=(value)
             super
             return if @edition &&
@@ -25,8 +22,7 @@ module Metanorma
             self.edition_variants = @edition && [@edition]
           end
 
-          # An edition given to new, or alone in JSON, sets no
-          # edition_variants.
+          # Constructors and older JSON can supply just the singular field.
           def edition_variants
             read = super
             Array(read).empty? && edition ? [edition] : read

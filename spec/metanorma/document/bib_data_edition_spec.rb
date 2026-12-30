@@ -8,6 +8,12 @@ require "metanorma/standoc/document"
  Metanorma::Standoc::Document::Root,
  Metanorma::Generic::Document::Root].each do |root|
   RSpec.describe root do
+    let(:localised) { '<edition language="en">second edition</edition>' }
+    let(:plain) { "<edition>2</edition>" }
+    let(:copies) { bibdata(localised + plain) }
+    let(:model) { bibdata("").class }
+    let(:edition) { Metanorma::Document::Relaton::Edition.new(content: "3") }
+
     def document(editions)
       described_class.from_xml(<<~XML)
         <metanorma xmlns="https://www.metanorma.org/ns/standoc">
@@ -24,30 +30,46 @@ require "metanorma/standoc/document"
       model.to_xml.scan(%r{<edition[^>]*>([^<]*)</edition>}).flatten
     end
 
-    it "reads the unlocalised edition after a localised copy" do
-      localised = '<edition language="en">second edition</edition>'
-      ["<edition>2</edition>", '<edition language="">2</edition>']
-        .each do |plain|
-          read = bibdata(localised + plain)
-          expect([read.edition.content, read.edition.language.to_s])
-            .to eq(["2", ""])
-          expect(written(read)).to eq(["second edition", "2"])
-        end
+    it "reads the unlocalised edition after a copy", :aggregate_failures do
+      expect([copies.edition.content, copies.edition.language.to_s])
+        .to eq(["2", ""])
+      expect(written(copies)).to eq(["second edition", "2"])
+    end
+
+    it "treats an empty language as unlocalised", :aggregate_failures do
+      read = bibdata(%(#{localised}<edition language="">2</edition>))
+      expect([read.edition.content, read.edition.language.to_s])
+        .to eq(["2", ""])
+      expect(written(read)).to eq(["second edition", "2"])
     end
 
     it "writes every edition back as part of its document" do
-      editions = '<edition language="en">second edition</edition>' \
-                 "<edition>2</edition>"
-      expect(written(document(editions))).to eq(["second edition", "2"])
+      expect(written(document(localised + plain)))
+        .to eq(["second edition", "2"])
+    end
+
+    it "round-trips a single numbered edition through the document" do
+      doc = document('<edition number="2">Second</edition>')
+      saved = described_class.from_xml(doc.to_xml).bibdata.edition
+      expect([saved.number, saved.content]).to eq(["2", "Second"])
+    end
+
+    it "keeps an unlocalised edition that comes first", :aggregate_failures do
+      read = bibdata(plain + localised)
+      expect([read.edition.content, read.edition.language.to_s])
+        .to eq(["2", ""])
+      expect(written(read)).to eq(["2", "second edition"])
     end
 
     it "writes an edition set in code in place of the copies read" do
-      read = bibdata('<edition language="en">second edition</edition>' \
-                     "<edition>2</edition>")
-      read.edition = Metanorma::Document::Relaton::Edition.new(content: "3")
-      expect(written(read)).to eq(["3"])
-      read.edition = nil
-      expect(written(read)).to eq([])
+      copies.edition = edition
+      expect(written(copies)).to eq(["3"])
+    end
+
+    it "clears the copies when the replacement is cleared" do
+      copies.edition = edition
+      copies.edition = nil
+      expect(written(copies)).to eq([])
     end
 
     it "writes later changes to an edition equal to the one it replaced" do
@@ -58,25 +80,25 @@ require "metanorma/standoc/document"
     end
 
     it "writes an edition however bibdata was given it" do
-      model = bibdata("").class
-      edition = Metanorma::Document::Relaton::Edition.new(content: "3")
       given = [model.new(edition: edition), model.new("edition" => edition),
                model.new(edition: { content: "3" }),
                model.from_json('{"edition":{"content":"3"}}')]
       expect(given.map { |bib| written(bib) }).to all(eq(["3"]))
     end
 
-    it "keeps every edition through JSON" do
-      read = bibdata('<edition language="en">second edition</edition>' \
-                     "<edition>2</edition>")
-      again = read.class.from_json(read.to_json)
+    it "writes the selected edition to the singular JSON field" do
+      expect(JSON.parse(copies.to_json).dig("edition", "content")).to eq("2")
+    end
+
+    it "keeps every edition through JSON", :aggregate_failures do
+      again = model.from_json(copies.to_json)
       expect([again.edition.content, written(again)])
         .to eq(["2", ["second edition", "2"]])
       again.edition.content = "3"
       expect(written(again)).to eq(["second edition", "3"])
     end
 
-    it "skips an unlocalised number-only copy" do
+    it "skips an unlocalised number-only copy", :aggregate_failures do
       read = bibdata('<edition numberonly="true">second</edition>' \
                      "<edition>2</edition>")
       expect(read.edition.content).to eq("2")
