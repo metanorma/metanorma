@@ -902,4 +902,39 @@ RSpec.describe IsoDoc do
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml
   end
+
+  it "drops a newcontent quote left with only whitespace" do
+    input = <<~INPUT
+      <standard-document xmlns='https://www.metanorma.org/ns/standoc'>
+        <bibdata type='standard'>
+          <title language='en' format='text/plain'>Document title</title>
+          <language>en</language>
+          <script>Latn</script>
+          <status><stage>published</stage></status>
+          <copyright><from>2020</from></copyright>
+          <ext><doctype>article</doctype></ext>
+        </bibdata>
+        <sections>
+          <clause id='A' obligation='normative'>
+            <title>Change</title>
+            <amend id='B' change='add'>
+              <description><p id='C'>Add:</p></description>
+              <newcontent>
+                <clause id='D' obligation='normative'>
+                  <title>New clause</title>
+                  <p id='E'>Body.</p>
+                </clause>
+              </newcontent>
+            </amend>
+          </clause>
+        </sections>
+      </standard-document>
+    INPUT
+    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", input, true)
+    quotes = moxml_tree(output).xpath(
+      "//xmlns:quote[@type='newcontent'][not(*) and normalize-space(.)='']",
+    )
+    expect(quotes.size).to eq(0)
+  end
 end
