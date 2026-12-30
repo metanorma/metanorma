@@ -1,5 +1,6 @@
 require "mime/types"
 require "base64"
+require "uri"
 require "English"
 require "plurimath"
 
@@ -153,10 +154,23 @@ module Metanorma
           nodetarget.prepend("/")
         end
         uri = node.image_uri(nodetarget)
+        return svg_data_uri(uri) if %r{\Adata:image/svg\+xml[;,]}i.match?(uri)
+
         if Gem.win_platform? && /^\/[a-zA-Z]:/.match?(uri)
           uri = uri[1..]
         end
         uri
+      end
+
+      # Vectory expects base64 when detecting and reading data images.
+      def svg_data_uri(uri)
+        return uri if uri.start_with?("data:image/svg+xml;base64,")
+
+        meta, data = uri.split(",", 2)
+        data or return uri
+        bytes = URI::DEFAULT_PARSER.unescape(data)
+        bytes = Base64.decode64(bytes) if /;base64\z/i.match?(meta)
+        "data:image/svg+xml;base64,#{Base64.strict_encode64(bytes)}"
       end
 
       # empty-string dimensions (image::x.png["","",""]) must fall back to

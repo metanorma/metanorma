@@ -1581,6 +1581,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
             font.gsub("style>", "text>")].map do |body|
       "data:image/svg+xml;base64,#{Base64.strict_encode64(svg.call(body))}"
     end
+    encoded = URI::DEFAULT_PARSER.escape(svg.call(text), /[^a-zA-Z0-9]/)
     input = <<~INPUT
       = Document title
       Author
@@ -1598,18 +1599,33 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
       #{data.map { |d| "image::#{d}[fonts=embedded]" }.join("\n\n")}
 
+      image::data:image/svg+xml,#{encoded}[fonts=embedded]
+
       [altmedia,fonts=embedded]
       --
       default:: image:nofont.svg[]
       --
     INPUT
     errors = convert_and_capture_errors(input)
-    expect(errors.scan("has text but no embedded fonts").size).to eq 9
+    expect(errors.scan("has text but no embedded fonts").size).to eq 10
     off = input.sub(":no-pdf:", ":svg-conform-profile: none\n:no-pdf:")
     expect(convert_and_capture_errors(off))
       .not_to include("has text but no embedded fonts")
   ensure
     FileUtils.rm_f "nofont.svg"
+  end
+
+  it "requires a family and an embedded src in the same SVG font rule" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    src = "src: url('data:font/woff2;base64,d09GMgAB')"
+    expect(validator.css_embeds_font?("@font-face { font-family: a; #{src} }"))
+      .to be true
+    expect(validator.css_embeds_font?("@font-face { #{src} }")).to be false
+    expect(validator.css_embeds_font?("@font-face { font-family: ''; #{src} }"))
+      .to be false
+    expect(validator.css_embeds_font?("@font-face { font-family: a; } " \
+                                      "@font-face { #{src} }")).to be false
   end
 
   it "validates SVG in svgmap context" do
