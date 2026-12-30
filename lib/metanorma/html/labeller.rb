@@ -188,11 +188,7 @@ module Metanorma
       }.freeze
 
       ANNEX_CLAUSE_CONTEXT = "AnnexClauseContext"
-      # UN repeats the same three sequences at deeper levels. A chapter
-      # starts Roman, an annex's first clause starts decimal.
-      UN_SUBCLAUSES = %w[roman_subclause alpha_subclause
-                         decimal_subclause].freeze
-      CLAUSE_TYPES = (%w[clause subclause] + UN_SUBCLAUSES).freeze
+      CLAUSE_TYPES = %w[clause subclause nested_subclause].freeze
 
       # Projected types no labeller numbers.
       UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
@@ -520,6 +516,7 @@ module Metanorma
         if type == "box" && @bibliography
           node["number"] = (@bibliography_boxes += 1).to_s
         end
+        child_params = child_params_for(kind, type, depth, annex)
         node["children"] = within_preface(kind) do
           within_example(type) do
             within_figure(type) do
@@ -527,8 +524,7 @@ module Metanorma
                 within_bibliography(element) do
                   within_skipped(type, annex) do
                     children_of(element, kind).map do |child|
-                      project(child,
-                              **child_params_for(kind, type, depth, annex))
+                      project(child, **child_params)
                     end
                   end
                 end
@@ -537,6 +533,7 @@ module Metanorma
           end
         end
         node["id"] = node_id(element)
+        number_nested_clauses(node, **child_params) if @un_levels
         if @un_levels && type == "annex"
           @annex_roots[node["id"]] = annex_section_root(element, node)
         end
@@ -623,7 +620,7 @@ module Metanorma
           if child["type"] == "paragraph"
             qualify_paragraph(child["id"], path, slot)
           elsif numbered_clause?(child)
-            position = annex_section_number(path.size, slot)
+            position = un_section_number(path.size, slot, annex: true)
             qualify_section(child, path + [position])
             slot += 1
           end
@@ -636,7 +633,7 @@ module Metanorma
 
       def qualify_paragraph(id, path, slot)
         label = labels_by_id[id] or return
-        position = annex_section_number(path.size, slot)
+        position = un_section_number(path.size, slot, annex: true)
         reference = [*path, position, label.sequence_value].join(".").freeze
         labels_by_id[id] = qualified_label(label, reference)
       end
@@ -654,8 +651,25 @@ module Metanorma
         copy.freeze
       end
 
-      def annex_section_number(depth, slot)
-        case depth % 3
+      # Reusing a labeller after two intervening levels binds to the earlier
+      # ancestor. One recursive labeller counts levels 3, 6, 9 and so on.
+      # Supply the intervening sequence segments per parent.
+      def number_nested_clauses(node, depth:, annex:)
+        level = depth + 1
+        return if level < 4 || (level % 3).zero?
+
+        slot = 0
+        node["children"].each do |child|
+          next unless child["type"] == "nested_subclause"
+
+          slot += 1
+          child["number"] = un_section_number(level, slot, annex: annex)
+        end
+      end
+
+      # Level one is Roman in the body and decimal beneath the annex.
+      def un_section_number(level, slot, annex:)
+        case (annex ? level : level + 1) % 3
         when 1 then slot.to_s
         when 2 then RomanNumerals.to_roman(slot)
         else ("A".ord + slot - 1).chr
@@ -949,10 +963,10 @@ module Metanorma
             return [:section, "paragraph"]
           end
 
-          return [:section, clause_type(depth, annex)]
+          return [:section, clause_type(depth)]
         end
         if @hoisted_id && element_id(element) == @hoisted_id
-          return [:section, clause_type(depth, annex)]
+          return [:section, clause_type(depth)]
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
@@ -965,11 +979,11 @@ module Metanorma
         return [:section, "unnumbered"] if unnumbered?(element, depth)
 
         if term?(element)
-          type = @un_levels ? clause_type(depth, annex) : "subclause"
+          type = @un_levels ? clause_type(depth) : "subclause"
           return [:section, type]
         end
         if section?(element)
-          return [:section, clause_type(depth, annex)]
+          return [:section, clause_type(depth)]
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
         return [:block, box_type(element)] if box?(element)
@@ -1083,23 +1097,22 @@ module Metanorma
 
       # A caller-supplied style may use just one subclause labeller.
       def un_clause_levels?(profile)
-        return profile.labeller("DecimalSubclauseLabeller") if
+        return profile.labeller("NestedSubclauseLabeller") if
           profile.respond_to?(:labeller)
 
         profile["instances"].any? do |instance|
-          instance["name"] == "DecimalSubclauseLabeller"
+          instance["name"] == "NestedSubclauseLabeller"
         end
       end
 
-      def clause_type(depth, annex)
+      def clause_type(depth)
         return "clause" if depth.zero?
-        return "subclause" unless @un_levels && depth > 1
 
-        UN_SUBCLAUSES[(depth + (annex ? 2 : 0)) % 3]
+        @un_levels && depth > 1 ? "nested_subclause" : "subclause"
       end
 
       def clause_context_type(type, depth)
-        return "subclause" if UN_SUBCLAUSES.include?(type)
+        return "subclause" if type == "nested_subclause"
         return type unless type == "paragraph"
 
         depth.zero? ? "clause" : "subclause"

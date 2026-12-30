@@ -233,6 +233,34 @@ RSpec.describe Metanorma::Html::Labeller do
     )
   end
 
+  def deep_clauses
+    parse(File.read(File.join(fixtures, "un_deep_clauses.presentation.xml")))
+  end
+
+  it "restarts sixth-level clauses under each parent in HTML" do
+    render("un", document: deep_clauses) do |html|
+      expect(html).to include('class="caption-label">1</span> Body',
+                              'class="caption-label">A</span> Annex')
+    end
+  end
+
+  def clause_paths(ids)
+    labeller = render("un", document: deep_clauses).numbering
+    ids.map { |id| labeller.label_for_id(id).global_value }
+  end
+
+  it "keeps every body ancestor when the clause sequences repeat" do
+    expect(clause_paths(%w[c6a c6b c6c c9])).to eq(
+      %w[I.A.1.I.A.1 I.A.1.I.B.1 I.A.1.I.B.2 I.A.1.I.B.1.I.A.1],
+    )
+  end
+
+  it "keeps every annex ancestor when the clause sequences repeat" do
+    expect(clause_paths(%w[d6a d6b d6c d9])).to eq(
+      %w[I.1.I.A.1.I.A I.1.I.A.1.II.A I.1.I.A.1.II.B I.1.I.A.1.II.A.1.I.A],
+    )
+  end
+
   def chapter_with_terms
     parse(<<~XML)
       <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="un">

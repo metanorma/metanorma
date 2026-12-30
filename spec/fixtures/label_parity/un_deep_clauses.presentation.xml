@@ -1,0 +1,35 @@
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="un">
+  <bibdata type="standard"><language>en</language></bibdata>
+  <sections>
+    <clause id="c1"><clause id="c2"><clause id="c3"><clause id="c4">
+      <clause id="c5a">
+        <clause id="c6a"><clause id="p1"><p>First</p></clause></clause>
+      </clause>
+      <clause id="c5b">
+        <clause id="c6b">
+          <title>Body</title>
+          <fmt-title><span class="fmt-caption-label"><semx element="autonum" source="c6b">1</semx></span> Body</fmt-title>
+          <clause id="p2"><p>Second</p></clause>
+          <clause id="c7"><clause id="c8"><clause id="c9"><title>Deep</title></clause></clause></clause>
+        </clause>
+        <clause id="c6c"><title>Next</title></clause>
+      </clause>
+    </clause></clause></clause></clause>
+  </sections>
+  <annex id="annex">
+    <clause id="d1"><clause id="d2"><clause id="d3"><clause id="d4">
+      <clause id="d5a">
+        <clause id="d6a"><clause id="ap1"><p>First</p></clause></clause>
+      </clause>
+      <clause id="d5b">
+        <clause id="d6b">
+          <title>Annex</title>
+          <fmt-title><span class="fmt-caption-label"><semx element="autonum" source="d6b">A</semx></span> Annex</fmt-title>
+          <clause id="ap2"><p>Second</p></clause>
+          <clause id="d7"><clause id="d8"><clause id="d9"><title>Deep</title></clause></clause></clause>
+        </clause>
+        <clause id="d6c"><title>Next</title></clause>
+      </clause>
+    </clause></clause></clause></clause>
+  </annex>
+</metanorma>

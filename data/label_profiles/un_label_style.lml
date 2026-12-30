@@ -10,15 +10,11 @@ instance UnLabelStyle < LabelStyle {
     "id:annex_box_labeller",
     "id:clause_labeller",
     "id:subclause_labeller",
-    "id:decimal_subclause_labeller",
-    "id:roman_subclause_labeller",
-    "id:alpha_subclause_labeller",
+    "id:nested_subclause_labeller",
     "id:annex_labeller",
     "id:annex_clause_labeller",
     "id:annex_subclause_labeller",
-    "id:annex_alpha_subclause_labeller",
-    "id:annex_decimal_subclause_labeller",
-    "id:annex_roman_subclause_labeller",
+    "id:annex_nested_subclause_labeller",
     "id:annex_note_labeller",
     "id:annex_example_labeller",
     "id:subclause_note_labeller",
@@ -181,38 +177,17 @@ instance SubclauseLabeller < Labeller {
   definition "Labeller for subclauses within clauses"
 }
 
-// Further levels repeat the chapter, part and decimal sequences.
-instance DecimalSubclauseLabeller < Labeller {
-  id = "decimal_subclause_labeller"
+// Recurse through the immediate parent. The projection supplies the
+// repeating sequence segments below the third level.
+instance NestedSubclauseLabeller < Labeller {
+  id = "nested_subclause_labeller"
   sequence = DecimalNumericSequence
   context = ClauseContext
   parent = SubclauseLabeller
-  type = "decimal_subclause"
+  type = "nested_subclause"
   template = NestedTemplate
   global_template = NestedTemplate
-  definition "Decimal body clauses below a lettered part"
-}
-
-instance RomanSubclauseLabeller < Labeller {
-  id = "roman_subclause_labeller"
-  sequence = RomanUpperNumericSequence
-  context = ClauseContext
-  parent = DecimalSubclauseLabeller
-  type = "roman_subclause"
-  template = NestedTemplate
-  global_template = NestedTemplate
-  definition "Roman body clauses below a decimal clause"
-}
-
-instance AlphaSubclauseLabeller < Labeller {
-  id = "alpha_subclause_labeller"
-  sequence = AlphaUpperNumericSequence
-  context = ClauseContext
-  parent = RomanSubclauseLabeller
-  type = "alpha_subclause"
-  template = NestedTemplate
-  global_template = NestedTemplate
-  definition "Lettered body clauses below a Roman subclause"
+  definition "Body clauses below a lettered part"
 }
 
 // Annex labeling
@@ -291,37 +266,15 @@ instance AnnexSubclauseLabeller < Labeller {
   definition "Labeller for subclauses within annex clauses"
 }
 
-instance AnnexAlphaSubclauseLabeller < Labeller {
-  id = "annex_alpha_subclause_labeller"
+instance AnnexNestedSubclauseLabeller < Labeller {
+  id = "annex_nested_subclause_labeller"
   sequence = AlphaUpperNumericSequence
   context = AnnexClauseContext
   parent = AnnexSubclauseLabeller
-  type = "alpha_subclause"
+  type = "nested_subclause"
   template = NestedTemplate
   global_template = NestedTemplate
-  definition "Lettered annex subclauses"
-}
-
-instance AnnexDecimalSubclauseLabeller < Labeller {
-  id = "annex_decimal_subclause_labeller"
-  sequence = DecimalNumericSequence
-  context = AnnexClauseContext
-  parent = AnnexAlphaSubclauseLabeller
-  type = "decimal_subclause"
-  template = NestedTemplate
-  global_template = NestedTemplate
-  definition "Decimal annex subclauses"
-}
-
-instance AnnexRomanSubclauseLabeller < Labeller {
-  id = "annex_roman_subclause_labeller"
-  sequence = RomanUpperNumericSequence
-  context = AnnexClauseContext
-  parent = AnnexDecimalSubclauseLabeller
-  type = "roman_subclause"
-  template = NestedTemplate
-  global_template = NestedTemplate
-  definition "Roman annex subclauses below decimal subclauses"
+  definition "Annex clauses below a Roman subclause"
 }
 
 // Notes and examples inside annexes: bound to the annex clause context
