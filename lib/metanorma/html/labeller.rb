@@ -142,9 +142,10 @@ module Metanorma
       # Where isodoc prints such an element's own number.
       CAPTION_ATTRIBUTES = { "paragraph" => :fmt_title,
                              "box" => :fmt_name }.freeze
-      BOX_NUMBER = /(?:[A-Z]+[.。])?\d+(?=[.。]?\s*\z)/
+      # An unnumbered UN annex has an empty prefix, as in "Box .1".
+      BOX_NUMBER = /(?:[A-Z]*[.。])?\d+(?=[.。]?\s*\z)/
       PARAGRAPH_NUMBER = /\d+(?=\.?\s*\z)/
-      REFERENCE_NUMBER = /(?:[A-Z0-9]+[.。])*\d+(?=[.。]?\s*\z)/
+      REFERENCE_NUMBER = /[.。]?(?:[A-Z0-9]+[.。])*\d+(?=[.。]?\s*\z)/
       FMT_XREF_NAME = "Metanorma::Document::Components::Inline::FmtXrefElement"
 
       STANDOC_CLAUSE_SECTION =
@@ -567,11 +568,18 @@ module Metanorma
       def explicit_number(element, type, annex)
         number = attribute_value(element, :number)
         return number unless @un_levels
-        if type == "annex" || (type == "clause" && !annex)
-          return roman_number(type, number)
-        end
+        return un_annex_number(element, number) if type == "annex"
+        return roman_number(type, number) if type == "clause" && !annex
 
         number unless CLAUSE_TYPES.include?(type)
+      end
+
+      # An empty override keeps the annex as the parent of its own sequences
+      # without advancing either the profile's counter or a Roman override.
+      def un_annex_number(element, number)
+        return "" if attribute_value(element, :unnumbered) == "true"
+
+        roman_number("annex", number)
       end
 
       # Kaleidl prints a numeric override verbatim, but a Roman override
@@ -601,10 +609,10 @@ module Metanorma
       # between that parent and the paragraph's own sequence segment.
       def qualify_annex_paragraphs
         @annex_roots.each do |id, node|
-          next unless node
-
           label = labels_by_id[id] or next
-          qualify_section(node, [label.sequence_value])
+          # The empty prefix belongs only to the descendant labels.
+          labels_by_id.delete(id) if label.sequence_value.empty?
+          qualify_section(node, [label.sequence_value]) if node
         end
         @annex_roots.clear
       end

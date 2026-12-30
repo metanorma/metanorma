@@ -49,6 +49,9 @@ RSpec.describe Metanorma::Html::Labeller do
   let(:annex_xml) do
     File.read(File.join(fixtures, "un_annex.presentation.xml"))
   end
+  let(:unnumbered_annex_xml) do
+    File.read(File.join(fixtures, "un_unnumbered_annex.presentation.xml"))
+  end
   let(:description_xml) do
     File.read(File.join(fixtures, "un_description.presentation.xml"))
   end
@@ -64,6 +67,21 @@ RSpec.describe Metanorma::Html::Labeller do
   it "numbers admonitions as boxes, by annex inside an annex" do
     expect(numbers(render("un"), %w[box1 skip box2 box3]))
       .to eq("box1" => "1", "skip" => nil, "box2" => "2", "box3" => "I.1")
+  end
+
+  it "keeps the empty annex prefix in box captions and links" do
+    render("un", document: parse(unnumbered_annex_xml)) do |html|
+      expect(html).to include(">Box .1</span>", ">Box I.1</span>",
+                              ">Box</span> .1</a>", ">Box</span> I.1</a>",
+                              ">paragraph .1.1</a>")
+    end
+  end
+
+  it "restarts boxes without consuming a number for an unnumbered annex" do
+    xml = unnumbered_annex_xml.sub(' autonum="I"', "")
+    renderer = render("un", document: parse(xml))
+    expect(numbers(renderer, %w[A bx1 B bx2]))
+      .to eq("A" => nil, "bx1" => ".1", "B" => "I", "bx2" => "I.1")
   end
 
   it "keeps the Chinese separator in annex captions and references" do
