@@ -19,7 +19,9 @@ module Metanorma
                          "[normalize-space(@d) or m:*]".freeze
         # first bytes of a WOFF, WOFF2, OpenType, TrueType or collection file
         FONT_SIGNATURE_RE = /\A(?:wOFF|wOF2|OTTO|true|ttcf|\x00\x01\x00\x00)/n
-        LONG_DATA_URI_RE = %r{data:[^,"'()\s]*,[\w+/=%-]{64,}}i
+        # Only shorten complete URLs. Let Crass decode CSS escapes such as
+        # line continuations in quoted strings before checking the font.
+        LONG_DATA_URI_RE = %r{data:[^,"'()\s]*,[\w+/=%-]{64,}(?=["']|\s*\))}i
 
         def image_validate(doc)
           image_exists(doc)
@@ -199,11 +201,15 @@ module Metanorma
 
         # fonts="embedded" asks for the SVG's own fonts: warn when its text
         # has none to use, as the document fonts will render it instead. An
-        # altmedia image holds its SVGs in altsource children
+        # altmedia source can override the image's choice.
         def svg_fonts_validate(doc)
-          doc.xpath("//image[@fonts = 'embedded']").each do |i|
-            [i, *i.xpath("./altsource")].any? { |s| svg_lacks_fonts?(s) } and
-              @log.add("STANDOC_80", i.parent)
+          images = "//image[@fonts='embedded' or altsource[@fonts='embedded']]"
+          doc.xpath(images).each do |i|
+            missing = [i, *i.xpath("./altsource")].any? do |source|
+              (source["fonts"] || i["fonts"]) == "embedded" &&
+                svg_lacks_fonts?(source)
+            end
+            @log.add("STANDOC_80", i.parent) if missing
           end
         end
 

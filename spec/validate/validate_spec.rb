@@ -1643,6 +1643,69 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     end
   end
 
+  it "accepts quoted SVG font data with CSS line continuations" do
+    data = Base64.strict_encode64(svg_font_bytes)
+    wrapped = data.scan(/.{1,76}/).join("\\\n")
+    File.write("wrapped.svg", svg_with_font(wrapped))
+    File.write("unwrapped.svg", svg_with_font(data))
+    input = <<~INPUT
+      #{VALIDATING_BLANK_HDR}
+      == Clause
+
+      image::wrapped.svg[fonts=embedded]
+
+      image::unwrapped.svg[fonts=embedded]
+    INPUT
+    expect(convert_and_capture_errors(input)).not_to include("STANDOC_80")
+  ensure
+    FileUtils.rm_f %w[wrapped.svg unwrapped.svg]
+  end
+
+  it "preserves and validates each altmedia SVG's font choice" do
+    File.write("with-font.svg", svg_with_font)
+    File.write("no-font.svg", <<~SVG)
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+        <text x="1" y="9">a</text>
+      </svg>
+    SVG
+    input = <<~INPUT
+      #{VALIDATING_BLANK_HDR.sub(':nodoc:', ':no-pdf:')}
+      == Clause
+
+      [altmedia]
+      --
+      default:: image:no-font.svg[fonts=embedded]
+      pdf:: image:with-font.svg[fonts=embedded]
+      --
+
+      [altmedia,fonts=embedded]
+      --
+      default:: image:no-font.svg[fonts=document]
+      pdf:: image:with-font.svg[]
+      --
+    INPUT
+    errors = convert_and_capture_errors(input)
+    aggregate_failures do
+      report = JSON.parse(File.read("test.diagnostics.json"))
+      warnings = report["diagnostics"].select { |d| d["rule_id"] == "STANDOC_80" }
+      first = Nokogiri::XML(File.read("test.xml")).at("//xmlns:figure")
+      expect(warnings.map { |d| d["node_id"] }).to eq([first["id"]])
+      expect(errors).not_to include('attribute "fonts" not allowed')
+      %w[test.xml test.presentation.xml].each do |file|
+        doc = Nokogiri::XML(File.read(file))
+        sources = doc.xpath("//xmlns:altsource")
+        expect(sources.map { |s| s["fonts"] })
+          .to eq(["embedded", "embedded", "document", nil])
+      end
+      pres = Nokogiri::XML(File.read("test.presentation.xml"))
+      wrappers = pres.xpath("//xmlns:altsource/xmlns:image")
+      expect(wrappers.map { |i| i["fonts"] })
+        .to eq(%w[embedded embedded document embedded])
+    end
+  ensure
+    FileUtils.rm_f %w[with-font.svg no-font.svg]
+  end
+
   it "requires a family and an embedded src in the same SVG font rule" do
     converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
     validator = Metanorma::Standoc::Validate.new(converter)
@@ -2632,6 +2695,15 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   # TestBox contains a single rectangular glyph mapped to "a".
   def svg_font_bytes
     File.binread("spec/fixtures/box.woff2")
+  end
+
+  def svg_with_font(data = Base64.strict_encode64(svg_font_bytes))
+    <<~SVG
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+        <style>@font-face { font-family: a; src: url("data:font/woff2;base64,#{data}"); }</style>
+        <text x="1" y="9" font-family="a">a</text>
+      </svg>
+    SVG
   end
 
   def svg_font_with_cmap(platform, encoding, format)

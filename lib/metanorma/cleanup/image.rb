@@ -121,7 +121,7 @@ module Metanorma
       end
 
       def image_attr_copy(src, dest)
-        %w(src mimetype filename alt).each do |k|
+        %w(src mimetype filename alt fonts).each do |k|
           src[k] and dest[k] = src[k]
         end
       end
