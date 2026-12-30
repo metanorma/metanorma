@@ -93,40 +93,48 @@ module Metanorma
           end
         end
 
+        # The staged tree starts at the folder that holds every file of the
+        # closure, so an include from a neighbouring folder
+        # ("../validate/standoc.rng") stays inside dir.
         def stage_schema_closure(schema_path, dir)
-          top_dir = File.dirname(schema_path)
-          staged = File.join(dir, File.basename(schema_path))
-          FileUtils.mkdir_p(File.dirname(staged))
-          FileUtils.cp(schema_path, staged)
-          copy_include_closure(schema_path, top_dir, dir)
-          staged
+          files = include_closure(schema_path)
+          top_dir = common_dir(files)
+          files.each do |file|
+            staged = staged_path(file, top_dir, dir)
+            FileUtils.mkdir_p(File.dirname(staged))
+            FileUtils.cp(file, staged)
+          end
+          staged_path(schema_path, top_dir, dir)
         end
 
-        def copy_include_closure(source, top_dir, dir)
+        # The schema and every file it includes, directly or not.
+        def include_closure(source)
           pending = [source]
-          visited = []
+          files = []
           until pending.empty?
             src = pending.pop
-            next if visited.include?(src)
+            next if files.include?(src)
 
-            visited << src
-            hrefs(src).each do |href|
-              next if href.start_with?("http:", "https:", "file:", "/")
-
-              target = File.expand_path(href, File.dirname(src))
-              next unless File.file?(target)
-
-              stage_include_target(target, top_dir, dir)
-              pending << target
-            end
+            files << src
+            pending.concat(include_targets(src))
           end
+          files
         end
 
-        def stage_include_target(target, top_dir, dir)
-          rel = Pathname.new(target).relative_path_from(Pathname.new(top_dir))
-          staged = File.join(dir, rel.to_s)
-          FileUtils.mkdir_p(File.dirname(staged))
-          FileUtils.cp(target, staged) unless File.exist?(staged)
+        def include_targets(src)
+          hrefs(src)
+            .reject { |href| href.start_with?("http:", "https:", "file:", "/") }
+            .map { |href| File.expand_path(href, File.dirname(src)) }
+            .select { |target| File.file?(target) }
+        end
+
+        def common_dir(files)
+          files.map { |file| Pathname.new(file).dirname.ascend.to_a }
+            .reduce(:&).first
+        end
+
+        def staged_path(file, top_dir, dir)
+          File.join(dir, Pathname.new(file).relative_path_from(top_dir).to_s)
         end
 
         def hrefs(path)
