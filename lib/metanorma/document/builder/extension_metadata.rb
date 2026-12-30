@@ -37,8 +37,36 @@ module Metanorma
             pdf_toc_heading_levels: levels[:pdf],
           )
           metadata.index_case_sensitive = index_case_sensitive
+          metadata.coverpage_image = coverpage_images("coverpage-image")
+          metadata.innercoverpage_image =
+            coverpage_images("innercoverpage-image")
+          metadata.tocside_image = coverpage_images("tocside-image")
+          metadata.backpage_image = coverpage_images("backpage-image")
           apply_metadata_attributes(metadata, "presentation-metadata")
           metadata
+        end
+
+        COVERPAGE_IMAGE_ATTR = /\A(?:image:)?([^\[]+)\[([^\]]*)\]\z/.freeze
+        private_constant :COVERPAGE_IMAGE_ATTR
+
+        def coverpage_images(name)
+          value = @node&.attr(name)
+          return if value.nil? || value.empty?
+
+          images = value.to_s.split(",").filter_map do |item|
+            match = COVERPAGE_IMAGE_ATTR.match(item)
+            src, alt = match ? [match[1], match[2]] : [item, nil]
+            next if src.empty?
+
+            ::Metanorma::Standoc::Document::Metadata::CoverpageImage::Image.new(
+              src: image_uri(src, image_type(src)), alt: alt,
+            )
+          end
+          return if images.empty?
+
+          ::Metanorma::Standoc::Document::Metadata::CoverpageImage.new(
+            image: images,
+          )
         end
 
         # The document attributes whose names carry processor metadata

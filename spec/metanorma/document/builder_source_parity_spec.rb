@@ -210,4 +210,36 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     xref = first_clause(root).paragraphs.first.xref.first
     expect(xref.display_text.text.join).to eq("spaced display")
   end
+
+  it "joins CJK source lines without inserting a space" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      最初の行。
+      次の行。
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.text.join).to eq("最初の行。次の行。")
+  end
+
+  it "recovers header attributes declared before a comment line" do
+    document = Metanorma::Document::Builder::Source.parse(<<~ADOC,
+      = Example
+      :title-main-en: Example title
+      // parked note
+      :language: en
+
+      == Clause
+
+      Text.
+    ADOC
+      format: :asciidoc, resolve_includes: false,
+    )
+    attributes = Metanorma::Document::Builder::Attributes.from_document(document)
+    expect(attributes.attr("title-main-en")).to eq("Example title")
+    expect(attributes.attr("language")).to eq("en")
+  end
 end

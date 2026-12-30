@@ -66,7 +66,10 @@ module Metanorma
         attribute :ol_label_template_arabic, :string
         attribute :layout_columns, :string
         attribute :wmo_cover_class, :string
-        attribute :coverpage_image, :string
+        attribute :coverpage_image, CoverpageImage
+        attribute :innercoverpage_image, CoverpageImage
+        attribute :tocside_image, CoverpageImage
+        attribute :backpage_image, CoverpageImage
         attribute :cover_subtitle, :string
         attribute :adopted_comment, :string, collection: true
         attribute :custom_charset_font, :string
@@ -89,6 +92,10 @@ module Metanorma
           map_element "document-scheme", to: :document_scheme
           map_element "index-case-sensitive", to: :index_case_sensitive
           map_element "output-extensions", to: :output_extensions
+          map_element "coverpage-image", to: :coverpage_image
+          map_element "innercoverpage-image", to: :innercoverpage_image
+          map_element "tocside-image", to: :tocside_image
+          map_element "backpage-image", to: :backpage_image
           map_element "color-admonition-caution",
                       to: :color_admonition_caution
           map_element "color-admonition-editor",
@@ -162,7 +169,6 @@ module Metanorma
                       to: :ol_label_template_arabic
           map_element "layout-columns", to: :layout_columns
           map_element "wmo-cover-class", to: :wmo_cover_class
-          map_element "coverpage-image", to: :coverpage_image
           map_element "cover-subtitle", to: :cover_subtitle
           map_element "adopted-comment", to: :adopted_comment
           map_element "custom-charset-font", to: :custom_charset_font

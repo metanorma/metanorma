@@ -3,6 +3,7 @@
 module Metanorma
   module Standoc::Document
     module Metadata
+      autoload :CoverpageImage, "#{__dir__}/metadata/coverpage_image"
       autoload :EditorialGroupType, "#{__dir__}/metadata/editorial_group_type"
       autoload :IcsType, "#{__dir__}/metadata/ics_type"
       autoload :MetanormaExtension,

@@ -106,6 +106,7 @@ module Metanorma
                 core = resolve(core, base_dir, resolver: recorder)
                 texts.concat(recorder.texts)
               end
+              recover_header_attributes(core, texts.first)
               normalize(parsed, core)
               AnchorRuns.apply(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
@@ -121,6 +122,31 @@ module Metanorma
               ::Ceradoc::AsciiDoc.parse(text)
             rescue ::Lutaml::Model::InvalidFormatError
               nil
+            end
+
+            # The AsciiDoc substitution could not parse this header's
+            # comment lines: the CoreModel keeps only attribute entries
+            # after a header comment, so recover the earlier entries from
+            # the source header text.
+            HEADER_ATTRIBUTE_LINE = /\A:([^:]+):[ \t]*(.*)\z/.freeze
+            private_constant :HEADER_ATTRIBUTE_LINE
+
+            def recover_header_attributes(core, text)
+              entries = []
+              text.to_s.each_line do |line|
+                stripped = line.chomp
+                break if stripped.empty?
+                next if stripped.start_with?("//")
+
+                match = HEADER_ATTRIBUTE_LINE.match(stripped)
+                entries << [match[1], match[2]] if match
+              end
+              return if entries.empty?
+
+              core.attributes ||= ::Ceradoc::CoreModel::Metadata.new
+              entries.each do |name, value|
+                core.attributes[name] = value unless core.attributes.key?(name)
+              end
             end
 
             # The AsciiDoc typographic substitutions over a text run.
@@ -2109,10 +2135,15 @@ module Metanorma
             # The typographic substitutions on the text runs of the source
             # (formatted spans, titles, verbatim and stem content are
             # substituted differently in AsciiDoc and are left alone).
+            CJK_SPACE_BETWEEN = /(#{::Metanorma::Utils::CJK}) (?=(?:#{::Metanorma::Utils::CJK}))/.freeze
+            private_constant :CJK_SPACE_BETWEEN
+
             def typography(core)
               collect_nodes(core,
                             ::Ceradoc::CoreModel::TextContent).each do |node|
-                node.text = Replacements.apply(node.text)
+                text = Replacements.apply(node.text)
+                text = text.gsub(CJK_SPACE_BETWEEN) { Regexp.last_match(1) }
+                node.text = text
               end
             end
 
