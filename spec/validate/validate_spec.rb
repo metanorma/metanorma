@@ -1759,6 +1759,16 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect_missing_svg_font(svg_font_bytes, "woff2")
   end
 
+  # These single-byte changes leave the WOFF2 header lengths intact but
+  # cause Fontisan to raise NoMethodError or TypeError while reading tables.
+  { 49 => 79, 69 => 2, 208 => 117, 210 => 121 }.each do |offset, value|
+    it "warns and finishes conversion for WOFF2 corruption at byte #{offset}" do
+      woff2 = svg_font_bytes
+      woff2.setbyte(offset, value)
+      expect_missing_svg_font(woff2, "woff2")
+    end
+  end
+
   # Give the same glyph in TestBox a single cmap in each encoding.
   [[3, 0, 4], [3, 1, 6], [1, 0, 6], [1, 0, 0]].each do |platform, encoding, format|
     it "accepts an embedded font with just cmap #{platform}/#{encoding} format #{format}" do

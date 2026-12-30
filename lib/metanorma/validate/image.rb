@@ -306,13 +306,12 @@ module Metanorma
             bytes.unpack1("@20N").between?(1, bytes.bytesize - 48)
         end
 
-        # Fontisan can wrap a truncated table's EOF in RuntimeError or
-        # propagate EINVAL from a read using a corrupt length.
+        # Malformed tables can surface as ordinary Ruby errors throughout
+        # font loading and glyph lookup. Treat a failed probe as unreadable.
         def readable_font?(path)
           font = Fontisan::FontLoader.load(path)
           font.valid? && mapped_glyph?(font)
-        rescue Fontisan::Error, IOError, ArgumentError, RangeError,
-               RuntimeError, Errno::EINVAL
+        rescue StandardError
           false
         end
 
