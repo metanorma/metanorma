@@ -25,5 +25,5 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
-          bundler-cache: true
+      - run: bundle install
       - run: bundle exec rspec --options benchmark/.rspec benchmark/gb_html_ratchet_spec.rb
