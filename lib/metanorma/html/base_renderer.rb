@@ -322,11 +322,11 @@ module Metanorma
         profile_path.nil? || profile_path.empty? and return nil
         return nil if presentation_fragment?
 
-        flavor = numbering_flavor
-        Labeller.new(profile_path, labels: labeller_vocab(labels),
-                                   root: @document,
-                                   running_paragraphs: LabelProfile.running_paragraphs?(flavor),
-                                   boxes: LabelProfile.boxes?(flavor))
+        Labeller.new(
+          profile_path,
+          labels: labeller_vocab(labels), root: @document,
+          **LabelProfile.paragraph_and_box_options(numbering_flavor)
+        )
       end
 
       # The flavor's own numbering profile, when the flavor prints
@@ -345,8 +345,7 @@ module Metanorma
                            sourcecode_figures: LabelProfile.sourcecode_figures?(flavor),
                            figures_in_blocks: LabelProfile.figures_in_blocks?(flavor),
                            units_notes: LabelProfile.units_notes?(flavor),
-                           running_paragraphs: LabelProfile.running_paragraphs?(flavor),
-                           boxes: LabelProfile.boxes?(flavor))
+                           **LabelProfile.paragraph_and_box_options(flavor))
       rescue StandardError => e
         record_render_warning("kaleidl numbering skipped: #{e.class}: #{e.message}")
         nil
@@ -373,7 +372,7 @@ module Metanorma
         numbering&.number_for_id(source)
       end
 
-      # isodoc writes every number it assigns inside
+      # isodoc writes most numbers it assigns inside
       # <semx element="autonum" source="ID">: in titles, captions,
       # notes, examples, terms, cross-references and the contents list
       # alike. With kaleidl numbering on, the number there is kaleidl's.
@@ -381,9 +380,12 @@ module Metanorma
         return nil unless numbering
         return nil unless node.is_a?(Metanorma::Document::Components::Inline::SemxElement)
         return nil unless node.element_attr == "autonum"
-        return nil if numbering.written_as_text?(node.source)
 
         kaleidl_number(node.source)
+      end
+
+      def numbered_text(node, text)
+        numbering ? numbering.numbered_text(node, text) : text
       end
 
       # An element's own number: kaleidl's when numbering is on, else

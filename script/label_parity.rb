@@ -174,8 +174,7 @@ module LabelParity
                sourcecode_figures: Metanorma::Html::LabelProfile.sourcecode_figures?(flavor),
                figures_in_blocks: Metanorma::Html::LabelProfile.figures_in_blocks?(flavor),
                units_notes: Metanorma::Html::LabelProfile.units_notes?(flavor),
-               running_paragraphs: Metanorma::Html::LabelProfile.running_paragraphs?(flavor),
-               boxes: Metanorma::Html::LabelProfile.boxes?(flavor)
+               **Metanorma::Html::LabelProfile.paragraph_and_box_options(flavor)
     )
     compare(numbered_elements(root), labeller, samples: samples)
   end

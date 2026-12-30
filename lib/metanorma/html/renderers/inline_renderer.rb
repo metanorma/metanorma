@@ -31,7 +31,9 @@ module Metanorma
 
             if el.text?
               text = el.text_content
-              yield :text, text if text && block
+              if text && block
+                yield :text, coordinator.numbered_text(node, text)
+              end
             elsif el.element?
               if el.name == "tab"
                 yield :tab, nil if block

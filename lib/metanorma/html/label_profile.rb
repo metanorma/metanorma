@@ -54,17 +54,18 @@ module Metanorma
                                          oiml iec cie jcgm].freeze
 
       # Flavors that number a clause holding paragraphs and no subclauses
-      # from one running paragraph sequence (isodoc un/xref.rb). A profile
-      # with no "paragraph" labeller leaves those clauses isodoc's numbers;
-      # likewise "box" below.
-      # Numbers the presentation XML writes as plain text, not as autonum
-      # markers, are printed as written; these conventions give the same.
+      # from one running paragraph sequence (isodoc un/xref.rb).
       RUNNING_PARAGRAPH_FLAVORS = %w[un].freeze
 
       # Flavors that number every admonition as a box (isodoc un/xref.rb).
       BOX_FLAVORS = %w[un].freeze
 
       module_function
+
+      def paragraph_and_box_options(flavor)
+        { running_paragraphs: running_paragraphs?(flavor),
+          boxes: boxes?(flavor) }
+      end
 
       # Whether the flavor numbers leaf clauses as running paragraphs.
       def running_paragraphs?(flavor)
@@ -100,6 +101,10 @@ module Metanorma
       def path_for(flavor)
         name = flavor.to_s
         return nil unless /\A[a-z0-9][a-z0-9_-]*\z/.match?(name)
+
+        # The released UN gem still ships the ISO clause sequences and
+        # lacks the paragraph and box labellers.
+        return bundled_profile(name) if name == "un"
 
         [gem_profile(name), taste_profile(name), bundled_profile(name)]
           .find { |path| path && File.file?(path) }

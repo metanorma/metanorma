@@ -126,6 +126,9 @@ module Metanorma
       # Where isodoc prints such an element's own number.
       CAPTION_ATTRIBUTES = { "paragraph" => :fmt_title,
                              "box" => :fmt_name }.freeze
+      BOX_NUMBER = /(?:[A-Z]+\.)?\d+(?=\.?\s*\z)/
+      PARAGRAPH_NUMBER = /\d+(?=\.?\s*\z)/
+      FMT_XREF_NAME = "Metanorma::Document::Components::Inline::FmtXrefElement"
 
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
@@ -211,7 +214,8 @@ module Metanorma
         @running_paragraphs = running_paragraphs
         @boxes = boxes
         @box_ids = {}
-        @text_captions = {}
+        @text_captions = {}.compare_by_identity
+        @text_references = {}
         @bibliography_members = {}.compare_by_identity
         @figures_in_blocks = figures_in_blocks
         @units_notes = units_notes
@@ -279,11 +283,16 @@ module Metanorma
         label.sequence_value
       end
 
-      # Whether the element's caption writes its number as plain text (UN
-      # paragraphs and boxes). It stays isodoc's, so cross-references to it
-      # must too.
-      def written_as_text?(key)
-        @text_captions.key?(@anchor_ids[key.to_s] || key.to_s)
+      # UN writes the number directly in the caption label and in paragraph
+      # references. Only replace a reference that repeats the generated label,
+      # since the author can supply arbitrary link text.
+      def numbered_text(node, text)
+        return text if @text_captions.empty? && @text_references.empty?
+
+        id = @text_captions[node] || text_reference_id(node, text)
+        return text unless id
+
+        replace_caption_number(id, text)
       end
 
       # The local label for a model element, or nil when it is unlabeled.
@@ -468,7 +477,7 @@ module Metanorma
             within_figure(type) do
               within_labelled_block(element, type) do
                 within_bibliography(element) do
-                  within_skipped(element, type, annex) do
+                  within_skipped(type, annex) do
                     children_of(element, kind).map do |child|
                       project(child,
                               **child_params_for(kind, type, depth, annex))
@@ -504,30 +513,39 @@ module Metanorma
           preface_context_for(element, kind) ||
           block_context_for(type, kind)
         node["context"] = context if context && labeled_descendants?(node)
-        record_isodoc_autonum(element, node["id"])
+        record_isodoc_autonum(element, node["id"], type)
         record_text_caption(element, type, node["id"])
         node
+      end
+
+      def replace_caption_number(id, text)
+        number = number_for_id(id) or return text
+        pattern = @box_ids[id] ? BOX_NUMBER : PARAGRAPH_NUMBER
+        text.sub(pattern) { number }
+      end
+
+      def text_reference_id(node, text)
+        return unless kind_of_any?(node, [FMT_XREF_NAME])
+
+        id = @anchor_ids[node.target] || node.target
+        id if @text_references[id] == text.strip
       end
 
       def record_text_caption(element, type, id)
         name = CAPTION_ATTRIBUTES[type]
         return unless name && element.class.attributes.key?(name)
 
-        captions = Array(element.public_send(name))
-        return if captions.empty?
-
-        @text_captions[id] = true unless
-          captions.any? { |caption| autonum_marker?(caption, id) }
+        Array(element.public_send(name)).each do |caption|
+          record_caption_label(caption, id)
+        end
       end
 
-      def autonum_marker?(model, id)
-        if semx_element?(model)
-          source = model.source.to_s
-          return model.element_attr == "autonum" &&
-              (@anchor_ids[source] || source) == id
+      def record_caption_label(caption, id)
+        spans = Array(caption.span)
+        @text_captions[caption] = id if spans.empty?
+        spans.each do |span|
+          @text_captions[span] = id if span.class_attr == "fmt-caption-label"
         end
-
-        declared_children(model).any? { |child| autonum_marker?(child, id) }
       end
 
       def remember_appendices(annex)
@@ -541,20 +559,25 @@ module Metanorma
       # <fmt-xref-label>. The marker text is the sequence segment ("1")
       # normally, and the whole branch number ("A 1.1") when the source
       # sets an explicit branch-number.
-      def record_isodoc_autonum(element, id)
-        autonum = isodoc_autonum(element)
+      def record_isodoc_autonum(element, id, type)
+        label = xref_label(element) or return
+        if CAPTION_ATTRIBUTES.key?(type)
+          @text_references[id] = mixed_text(label).strip
+        end
+        autonum = isodoc_autonum(element, label)
         @isodoc_autonum[id] = autonum if autonum
       end
 
-      def isodoc_autonum(element)
+      def xref_label(element)
         return nil unless element.class.attributes.key?(:fmt_xref_label)
 
-        label = Array(element.fmt_xref_label).find do |l|
+        Array(element.fmt_xref_label).find do |l|
           l.is_a?(Metanorma::Document::Components::Inline::FmtXrefLabelElement) &&
             l.container.to_s.empty?
         end
-        return nil unless label
+      end
 
+      def isodoc_autonum(element, label)
         keys = %i[id anchor].filter_map { |name| attribute_value(element, name) }
         return nil if keys.empty?
 
@@ -677,7 +700,7 @@ module Metanorma
 
       # isodoc un/xref.rb skips an unnumbered clause of an annex together
       # with everything under it.
-      def within_skipped(element, type, annex)
+      def within_skipped(type, annex)
         outer = @in_skipped
         @in_skipped = true if @running_paragraphs && annex &&
           type == "unnumbered"
@@ -815,16 +838,20 @@ module Metanorma
       # except in an annex.
       def running_paragraph?(element, annex)
         return false unless @running_paragraphs && !bibliography?(element)
-
-        # An annex's own clauses may share the annex model.
-        name = xml_element_name(element)
-        name = "clause" if annex && name == "annex"
-        return false unless PARAGRAPH_HOLDERS.include?(name)
-        return false if annex && attribute_value(element, :unnumbered) == "true"
+        return false unless paragraph_holder?(element, annex)
 
         children = child_element_names(element)
         !children.intersect?(NONTERMINAL_ELEMENTS) &&
           children.intersect?(PARAGRAPH_ELEMENTS)
+      end
+
+      def paragraph_holder?(element, annex)
+        # An annex's own clauses may share the annex model.
+        name = xml_element_name(element)
+        name = "clause" if annex && name == "annex"
+        return false unless PARAGRAPH_HOLDERS.include?(name)
+
+        !annex || attribute_value(element, :unnumbered) != "true"
       end
 
       # The XML elements under this one, in a parsed or a built model.
