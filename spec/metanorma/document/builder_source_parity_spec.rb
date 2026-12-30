@@ -108,4 +108,17 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     body_row = table.tbody.tr.first
     expect(body_row.td.map(&:align)).to eq(%w[left center])
   end
+
+  it "preserves whitespace at the edges of mtext as non-breaking spaces" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      Equation stem:[ii(S) = k " ln " ii Omega].
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.to_xml).to include("<mtext>\u00a0ln\u00a0</mtext>")
+  end
 end

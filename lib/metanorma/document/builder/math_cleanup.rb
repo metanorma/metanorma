@@ -111,10 +111,27 @@ module Metanorma
         def cleanup_math_model(model, number_format: nil)
           return model unless model.is_a?(Mml::V3::Math)
 
+          mathml_preserve_space(model)
           mathml_mathvariant(model)
           mathml_number_format(model, number_format)
           mathml_unitsml(model)
           model
+        end
+
+        # Leading and trailing whitespace in <mtext> becomes non-breaking,
+        # as the legacy math cleanup preserves it.
+        def mathml_preserve_space(math)
+          model_descendants(math).each do |node|
+            next unless node.is_a?(Mml::V3::Mtext)
+
+            values = Array(node.value)
+            next if values.empty?
+
+            values = values.map(&:to_s)
+            values[0] = values[0].gsub(/^\s/, "\u00a0")
+            values[-1] = values[-1].gsub(/\s$/, "\u00a0")
+            node.value = values
+          end
         end
 
         def mathml_mi_italics
