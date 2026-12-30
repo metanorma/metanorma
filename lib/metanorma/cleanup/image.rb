@@ -39,7 +39,9 @@ module Metanorma
             s.delete("anchor")
           end
           svgmap_moveattrs1(s, f)
-          image = f.at("./image[@fonts]") and images[f["id"]] = image.dup
+          # Vectory rewrites the first descendant image, including subfigures.
+          image = f.at(".//image") or next
+          image["fonts"] and images[image.parent["id"]] = image.dup
         end
       end
 

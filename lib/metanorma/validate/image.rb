@@ -263,7 +263,9 @@ module Metanorma
           data or return false
           bytes = URI::DEFAULT_PARSER.unescape(data)
           if /;\s*base64\s*\z/i.match?(meta)
-            bytes = Base64.strict_decode64(bytes.delete(" \t\r\n"))
+            payload = bytes.delete(" \t\r\n\f")
+            payload << ("=" * (-payload.size % 4)) unless payload.end_with?("=")
+            bytes = Base64.strict_decode64(payload)
           end
           FONT_SIGNATURE_RE.match?(bytes) && font_has_glyphs?(bytes)
         rescue ArgumentError

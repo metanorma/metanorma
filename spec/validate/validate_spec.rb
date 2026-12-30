@@ -1647,6 +1647,64 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     end
   end
 
+  it "accepts complete embedded WOFF2 data with or without base64 padding" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    uri = "data:#{svg_font_src}"
+    expect(validator.font_data_uri?(uri)).to be true
+    expect(validator.font_data_uri?(uri.delete_suffix("=="))).to be true
+    expect(validator.font_data_uri?(uri.delete_suffix("="))).to be false
+  end
+
+  { "document" => 1, "embedded" => 2 }.each do |second, warnings|
+    it "keeps nested svgmap font choices when the second uses #{second} fonts" do
+      svg = <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+          <a href="http://foo"><text x="1" y="9">a</text></a>
+        </svg>
+      SVG
+      File.write("first-map.svg", svg)
+      File.write("second-map.svg", svg)
+      input = <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :no-pdf:
+        :no-isobib:
+
+        == Clause
+
+        [[a]]
+        === A
+
+        [.svgmap]
+        ====
+        .F
+        =====
+        image::first-map.svg[fonts=embedded]
+
+        image::second-map.svg[fonts=#{second}]
+        =====
+
+        * <<a,x>>; http://foo
+        ====
+      INPUT
+      errors = convert_and_capture_errors(input)
+      files = %w[test.xml test.presentation.xml]
+      aggregate_failures do
+        files.each do |path|
+          doc = Nokogiri::XML(File.read(path)).remove_namespaces!
+          images = doc.xpath("//figure/figure/image[svg]")
+          choices = images.map { |img| img["fonts"] }
+          expect(choices).to eq(["embedded", second]), path
+        end
+        expect(errors.scan(/^STANDOC_80 /).size).to eq warnings
+      end
+    ensure
+      FileUtils.rm_f %w[first-map.svg second-map.svg]
+    end
+  end
+
   it "keeps the font choice and warns once for a fontless embedded svgmap" do
     File.write("map-text.svg", <<~SVG)
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
