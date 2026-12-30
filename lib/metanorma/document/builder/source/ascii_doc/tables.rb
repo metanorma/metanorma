@@ -50,10 +50,62 @@ module Metanorma
               target_rows = Array(table.rows)
               return unless source_rows.size == target_rows.size
 
-              head = header_row?(original) || implicit_header_row?(source_rows)
+              headers = header_row_count(original)
+              if headers.zero? &&
+                  (header_row?(original) || implicit_header_row?(source_rows))
+                headers = 1
+              end
+              footers = footer_row_count(original)
               source_rows.zip(target_rows).each_with_index do |(row, core), i|
-                core.header = head && i.zero?
+                core.header = i < headers
+                core.set_attr("footer", "true") if i >= source_rows.size - footers
                 restore_cells(row, core)
+              end
+              apply_column_alignments(table, target_rows)
+            end
+
+            def header_row_count(table)
+              named_attribute(table, "headerrows").to_i
+            end
+
+            def footer_row_count(table)
+              count = named_attribute(table, "footerrows").to_i
+              return count if count.positive?
+
+              table_options(table).include?("footer") ? 1 : 0
+            end
+
+            def named_attribute(table, name)
+              attr = Array(table.attrs&.named).find do |a|
+                a.name.to_s == name
+              end
+              Array(attr&.value).map { |value| unquote(value) }.join(",")
+            end
+
+            def table_options(table)
+              named_attribute(table, "options").split(/[,\s]+/) +
+                Array(table.attrs&.positional).first&.value.to_s
+                  .split("%")
+            end
+
+            # AsciiDoc column alignment shorthand from the table's `cols`.
+            COLUMN_ALIGNMENTS = {
+              "<" => "left", "^" => "center", ">" => "right",
+            }.freeze
+
+            def apply_column_alignments(table, rows)
+              cols = Array(table.cols).map do |col|
+                COLUMN_ALIGNMENTS[col.to_s.strip] || col.to_s.strip
+              end
+              return if cols.empty?
+
+              rows.each do |row|
+                Array(row.cells).each_with_index do |cell, index|
+                  alignment = cols[index]
+                  next if alignment.to_s.empty?
+
+                  cell.alignment = alignment if cell.alignment.to_s.empty?
+                end
               end
             end
 

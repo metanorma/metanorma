@@ -155,8 +155,13 @@ module Metanorma
             format = node.resolve_format_type
             if format == "link"
               target = escape_markup(node.target.to_s)
-              inner.empty? ? %(<link target="#{target}"/>) :
+              link_text = node.target.to_s.sub(/\Amailto:/, "")
+              empty = inner.empty? || formatted_plain(node) == link_text
+              empty ? %(<link target="#{target}"/>) :
                 %(<link target="#{target}">#{inner}</link>)
+            elsif format == "span"
+              tag = entry_span_tag(node)
+              tag ? "<#{tag}>#{inner}</#{tag}>" : inner
             elsif (tag = INLINE_MARKUP[format])
               "<#{tag}>#{inner}</#{tag}>"
             else
@@ -165,6 +170,28 @@ module Metanorma
           else
             escape_markup(formatted_text(node.to_s))
           end
+        end
+
+        def self.formatted_plain(node)
+          nested = Array(node.children)
+          nested = Array(node.nested_elements) if nested.empty?
+          return nested.map { |child| formatted_plain(child) }.join unless nested.empty?
+
+          node.respond_to?(:text) ? node.text.to_s : node.content.to_s
+        end
+
+        SPAN_TAGS = {
+          "smallcap" => "smallcap", "strike" => "strike",
+          "underline" => "underline", "keyword" => "keyword",
+        }.freeze
+
+        def self.entry_span_tag(node)
+          attr = Array(node.element_attributes).find do |item|
+            item.name.to_s == "positional"
+          end
+          role = attr&.value.to_s.strip
+          role = role.delete_prefix(".") if role.start_with?(".")
+          SPAN_TAGS[role]
         end
 
         def self.entry_markup_inner(node)

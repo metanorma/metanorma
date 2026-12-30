@@ -11,7 +11,7 @@ module Metanorma
           attribute :ref, :boolean
           attribute :linkmention, :boolean
           attribute :linkref, :boolean
-          attribute :refterm, :string, collection: true
+          attribute :refterm, Metanorma::Document::Components::Inline::ConceptReftermElement, collection: true
           attribute :renderterm, :string, collection: true
           attribute :xref, XrefElement, collection: true
           attribute :eref, Metanorma::Document::Components::Inline::ErefElement

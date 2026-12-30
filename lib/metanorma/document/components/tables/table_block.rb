@@ -77,10 +77,10 @@ module Metanorma
             map_element "thead", to: :thead
             map_element "tbody", to: :tbody
             map_element "tfoot", to: :tfoot
+            map_element "key", to: :key
             map_element "note", to: :note
             map_element "dl", to: :dl
             map_element "colgroup", to: :colgroup
-            map_element "key", to: :key
             map_element "example", to: :example
             map_element "sourcecode", to: :sourcecode
             map_element "fmt-name", to: :fmt_name

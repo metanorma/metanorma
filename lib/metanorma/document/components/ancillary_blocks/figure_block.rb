@@ -136,8 +136,8 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "ul", to: :ul
             map_element "pre", to: :pre
-            map_element "key", to: :key
             map_element "fn", to: :footnotes
+            map_element "key", to: :key
             map_element "note", to: :note
             map_element "source", to: :sources
             map_element "fmt-figure", to: :fmt_figure

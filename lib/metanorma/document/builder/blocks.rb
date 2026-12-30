@@ -10,7 +10,7 @@ module Metanorma
       module Blocks
         private
 
-        def block(parent, node, path)
+        def block(parent, node, path, figure_footnote: nil)
           case node
           when CORE::StemBlock
             formula_block(parent, node, path)
@@ -29,7 +29,8 @@ module Metanorma
           when CORE::Table
             append(parent, "table", table(node, path))
           when CORE::Image
-            image_block(parent, node, path)
+            image_block(parent, node, path,
+                        footnote_paragraph: figure_footnote)
           when CORE::SourceBlock, CORE::ListingBlock
             sourcecode_block(parent, node, path)
           when CORE::LiteralBlock
@@ -260,6 +261,51 @@ module Metanorma
           result
         end
 
+        # The `[quote, attribution, citation]` attribute list: the author
+        # and the cited work the quote block carries.
+        def apply_quote_metadata(quote, node)
+          author, citation = quote_attributes(node)
+          unless author.to_s.empty?
+            quote.author = C::MultiParagraph::QuoteAuthorElement.new(text: author)
+          end
+          source = quote_source(citation)
+          quote.source = source if source
+        end
+
+        def quote_attributes(node)
+          positional = Array(node.element_attributes).select do |attr|
+            attr.name.to_s == "positional"
+          end.map { |attr| attr.value.to_s.strip }
+          author = node.attribution.to_s
+          author = positional[0].to_s if author.empty? && positional[0]
+          citation = positional[1]
+          if citation.nil? && !node.language.to_s.empty? &&
+              node.language.to_s != author
+            citation = node.language.to_s
+          end
+          [author, citation]
+        end
+
+        def quote_source(citation)
+          text = citation.to_s.strip
+          return nil if text.empty?
+
+          text = text[1..-2] if text.length >= 2 &&
+            (text.start_with?('"') && text.end_with?('"') ||
+             text.start_with?("'") && text.end_with?("'"))
+          target, locality_text = text.split(",", 2)
+          target = target.to_s.strip
+          return nil if target.empty?
+
+          source = C::ReferenceElements::ReferenceToCitationElement.new
+          source.type = "inline"
+          source.bibitemid = target
+          source.citeas = reference_citation(target).to_s
+          locality = Locality.parse(locality_text.to_s.strip)
+          source.locality_stack = locality.stacks unless locality.stacks.empty?
+          source
+        end
+
         def container_block(parent, node, path)
           tag, klass = if node.is_a?(CORE::QuoteBlock)
                          ["quote", C::MultiParagraph::QuoteBlock]
@@ -273,14 +319,21 @@ module Metanorma
               id: "_#{Metanorma::Utils.random_uuid}", text: title,
             )]
           end
-          result.author = C::MultiParagraph::QuoteAuthorElement.new(text: node.attribution) if node.is_a?(CORE::QuoteBlock) && node.attribution
+          apply_quote_metadata(result, node) if node.is_a?(CORE::QuoteBlock)
           children = Array(node.children)
           if children.empty? || children.all? do |c|
             c.is_a?(CORE::TextContent) || c.is_a?(CORE::InlineElement)
           end
             append(result, "p", paragraph(node, "#{path}/p", authored: false))
           else
-            children.each_with_index { |c, i| block(result, c, "#{path}/#{i}") }
+            consumed = {}.compare_by_identity
+            footnotes = figure_footnote_paragraphs(children, consumed)
+            children.each_with_index do |c, i|
+              next if consumed[c]
+
+              block(result, c, "#{path}/#{i}",
+                    figure_footnote: footnotes[c])
+            end
           end
           if result.is_a?(C::AncillaryBlocks::ExampleBlock) &&
              (figure = subfigure_cleanup(result))
@@ -301,8 +354,15 @@ module Metanorma
           Array(node.items).each_with_index do |item, i|
             terms = Array(item.terms)
             terms = [item.term] if terms.empty?
-            terms.each_with_index do |term, _j|
-              dt = C::Lists::DtElement.new(content: [term])
+            terms.each_with_index do |term, j|
+              dt = C::Lists::DtElement.new
+              rich = j.zero? ? Array(item.term_children) : []
+              if rich.empty?
+                dt.content = [term]
+              else
+                inline_content(dt, item, "#{path}/#{i}/dt/#{j}",
+                               children: rich)
+              end
               if @in_definitions
                 dt.id = "_#{Metanorma::Utils.random_uuid}"
                 dt.anchor = unique_anchor("symbol", term)
@@ -470,7 +530,7 @@ module Metanorma
             node.is_a?(CORE::Image)
         end
 
-        def image_block(parent, node, path)
+        def image_block(parent, node, path, footnote_paragraph: nil)
           if node.link || node.float || node.role
             unsupported(node, path,
                         "linked, floating or styled image")
@@ -491,13 +551,46 @@ module Metanorma
           figure.anchor ||= anchor if anchor
           figure.width = node.width unless node.width.to_s.empty?
           figure.height = node.height unless node.height.to_s.empty?
-          caption = title_text(node.caption || node.title)
+          caption = substitute_attributes(node.caption || node.title)
           unless caption.empty?
             figure.name = C::Inline::NameWithIdElement.new(
               id: "_#{Metanorma::Utils.random_uuid}", text: caption,
             )
           end
+          if footnote_paragraph
+            with_footnote_scope(figure) do
+              Array(footnote_paragraph.children).each_with_index do |child, i|
+                inline(figure, child, "#{path}/fn/#{i}")
+              end
+            end
+          end
           append(parent, "figure", figure)
+        end
+
+        # The legacy figure cleanup moves a paragraph holding only
+        # footnotes directly after a figure into the figure itself.
+        def figure_footnote_paragraphs(nodes, consumed)
+          footnotes = {}.compare_by_identity
+          Array(nodes).each_cons(2) do |image, following|
+            next unless image.is_a?(CORE::Image)
+            next unless figure_footnote_paragraph?(following)
+
+            footnotes[image] = following
+            consumed[following] = true
+          end
+          footnotes
+        end
+
+        def figure_footnote_paragraph?(node)
+          return false unless node.is_a?(CORE::ParagraphBlock)
+
+          children = Array(node.children)
+          return false if children.empty? || !footnote_node?(children.first)
+
+          children.none? do |child|
+            child.is_a?(CORE::TextContent) &&
+              child.text.to_s.match?(/[[:alpha:]]/)
+          end
         end
 
         # A relative image target resolves under +imagesdir+, as
@@ -532,14 +625,9 @@ module Metanorma
         end
 
         def sourcecode_block(parent, node, path)
-          unless Array(node.callouts).empty?
-            unsupported(node, path,
-                        "source callouts")
-          end
           text = node.content || Array(node.lines).join("\n")
           code = block_identity(
-            C::AncillaryBlocks::SourcecodeBlock.new(lang: node.language,
-                                                    content: text),
+            C::AncillaryBlocks::SourcecodeBlock.new(lang: node.language),
             node, path,
           )
           name = title_text(node.title) if node.title
@@ -548,7 +636,57 @@ module Metanorma
               id: "_#{Metanorma::Utils.random_uuid}", text: name,
             )
           end
+          callouts = Array(node.callouts)
+          if callouts.empty?
+            code.content = text
+          else
+            sourcecode_callouts(code, node, text, callouts, path)
+          end
           append(parent, "sourcecode", code)
+        end
+
+        # A listing carrying callouts: the callout markers in the listing
+        # text become <callout> references to the generated ids of the
+        # <callout-annotation> elements that follow the body.
+        CALL_OUT_MARKER = /<(\d+)>/.freeze
+
+        def sourcecode_callouts(code, node, text, callouts, path)
+          by_index = callouts.to_h { |callout| [callout.index.to_i, callout] }
+          targets = callouts.to_h do |callout|
+            [callout.index.to_i, "_#{Metanorma::Utils.random_uuid}"]
+          end
+          body = C::AncillaryBlocks::SourcecodeBody.new
+          position = 0
+          text.scan(CALL_OUT_MARKER) do
+            match = Regexp.last_match
+            index = match[1].to_i
+            next unless by_index.key?(index)
+
+            segment = text[position...match.begin(0)]
+            append(body, "#text", segment) unless segment.empty?
+            append(body, "callout",
+                   C::ReferenceElements::Callout.new(
+                     target_attr: targets[index], text: [index.to_s],
+                   ))
+            position = match.end(0)
+          end
+          tail = text[position..].to_s
+          append(body, "#text", tail) unless tail.empty?
+          code.body = body
+          callouts.each do |callout|
+            index = callout.index.to_i
+            annotation = C::AncillaryBlocks::CalloutAnnotation.new(
+              id: "_#{Metanorma::Utils.random_uuid}",
+              anchor: targets[index],
+            )
+            paragraph_node = CORE::ParagraphBlock.new(
+              children: [CORE::TextContent.new(text: callout.content.to_s)],
+            )
+            append(annotation, "p",
+                   paragraph(paragraph_node, "#{path}/callout/#{index}",
+                             authored: false))
+            append(code, "callout-annotation", annotation)
+          end
         end
 
         def note_block(parent, node, path)

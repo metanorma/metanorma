@@ -85,8 +85,12 @@ module Metanorma
               reviewer_annotations(parsed, core)
               block_roles(parsed, core)
               block_attributes(parsed, core)
+              anchor_reftext_ids(core)
+              formula_keys(core)
+              source_callouts(core)
               paragraph_continuations(parsed, core)
               list_item_breaks(parsed, core)
+              table_cell_comments(core)
               table_cell_blocks(core)
               nested_lists(core)
               # After the block attributes are restored: a `[quote]` styled
@@ -518,6 +522,41 @@ module Metanorma
               marker.match?(/\A[*.]+\z/) ? marker.length : 1
             end
 
+            # AsciiDoc comment lines inside a table cell's raw text are
+            # dropped by the legacy parser; the CoreModel keeps them.
+            COMMENT_LINE = /\A\s*\/\/(?!\/)/.freeze
+
+            def table_cell_comments(core)
+              each_child_list(core) do |_parent, _attribute, children|
+                children.each do |cell|
+                  next unless cell.is_a?(::Ceradoc::CoreModel::TableCell)
+                  next if %w[literal source l s].include?(cell.style.to_s)
+
+                  strip_cell_comments(cell)
+                end
+              end
+            end
+
+            def strip_cell_comments(cell)
+              original = Array(cell.children)
+              updated = original.filter_map do |child|
+                next child unless child.is_a?(::Ceradoc::CoreModel::TextContent)
+
+                text = child.text.to_s
+                next child unless text.match?(COMMENT_LINE)
+                lines = text.lines.reject { |line| line.match?(COMMENT_LINE) }
+                next if lines.join.empty?
+                child.text = lines.join
+                child
+              end
+              cell.children = updated if updated != original
+              return unless updated != original
+
+              cell.content = updated.map do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) ? child.text.to_s : ""
+              end.join
+            end
+
             # An AsciiDoc-style table cell (`a|`) whose body starts on the
             # line after the cell spec reaches the CoreModel as one flat
             # text run; parse the body with the AsciiDoc CoreModel parser
@@ -601,6 +640,121 @@ module Metanorma
               copy_table_attributes(parsed, core)
               copy_image_attributes(parsed, core)
               copy_note_attributes(parsed, core)
+            end
+
+            # An AsciiDoc block anchor `[[id,reftext]]`: the CoreModel keeps
+            # the reftext in the node id, while the rendered anchor is the
+            # id alone.
+            def anchor_reftext_ids(core)
+              collect_nodes(core, ::Ceradoc::CoreModel::Base).each do |node|
+                id = node.id.to_s
+                next unless id.include?(",")
+
+                anchor = id.split(",", 2).first.strip
+                node.id = anchor unless anchor.empty?
+              end
+            end
+
+            # The legacy formula cleanup moves a "where" paragraph and the
+            # definition list it introduces into the formula as its key.
+            FORMULA_WHERE = /\A\s*where[^a-z]*\z/i.freeze
+
+            def formula_keys(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated, changed = absorb_formula_keys(children)
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def absorb_formula_keys(children)
+              updated = []
+              changed = false
+              index = 0
+              while index < children.size
+                child = children[index]
+                unless formula_block_node?(child)
+                  updated << child
+                  index += 1
+                  next
+                end
+                where = children[index + 1]
+                list = children[index + 2]
+                if where.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                    where.content.to_s.match?(FORMULA_WHERE) &&
+                    list.is_a?(::Ceradoc::CoreModel::DefinitionList)
+                  list.set_attr("key", "true")
+                  updated << child << list
+                  index += 3
+                  changed = true
+                else
+                  updated << child
+                  index += 1
+                end
+              end
+              [updated, changed]
+            end
+
+            def formula_block_node?(node)
+              node.is_a?(::Ceradoc::CoreModel::StemBlock) ||
+                (node.is_a?(::Ceradoc::CoreModel::PassBlock) &&
+                  !node.attr("stem").to_s.empty?)
+            end
+
+            # The AsciiDoc parser leaves callout markers as text inside the
+            # source block and the `<n> annotation` paragraphs as ordinary
+            # paragraphs; restore the Callout records the model builder
+            # renders as callout references and annotations.
+            CALL_OUT_ANNOTATION = /\A\s*<(\d+)>\s*(.*)\z/m.freeze
+
+            def source_callouts(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated, changed = absorb_source_callouts(children)
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def absorb_source_callouts(children)
+              updated = []
+              changed = false
+              index = 0
+              while index < children.size
+                child = children[index]
+                unless child.is_a?(::Ceradoc::CoreModel::SourceBlock) &&
+                    Array(child.callouts).empty?
+                  updated << child
+                  index += 1
+                  next
+                end
+                callouts, following = source_callouts_after(children, index)
+                if callouts.empty?
+                  updated << child
+                  index += 1
+                  next
+                end
+                child.callouts = callouts
+                updated << child
+                index = following
+                changed = true
+              end
+              [updated, changed]
+            end
+
+            def source_callouts_after(children, index)
+              callouts = []
+              position = index + 1
+              while position < children.size
+                node = children[position]
+                break unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+                match = CALL_OUT_ANNOTATION.match(node.content.to_s)
+                break unless match
+
+                callouts << ::Ceradoc::CoreModel::Callout.new(
+                  index: match[1].to_i, content: match[2].strip,
+                )
+                position += 1
+              end
+              [callouts, position]
             end
 
             def copy_image_attributes(parsed, core)
@@ -975,6 +1129,7 @@ module Metanorma
             # anchor are the annotation's from/to (Standoc::Review::Review
             # #review_set_location).
             def reviewer_bookmarks(core)
+              term_sections = term_entry_sections(core)
               each_child_list(core) do |parent, attribute, children|
                 inserts = []
                 children.each_with_index.to_a.each do |child, index|
@@ -993,7 +1148,9 @@ module Metanorma
                                 )]
                     set_review_bookmark(child, id)
                   else
-                    location = review_bookmark_location(children, index)
+                    location = review_bookmark_location(
+                      parent, children, index, term_sections
+                    )
                     next unless location
 
                     insert_bookmark(location, review_anchor(id))
@@ -1002,6 +1159,55 @@ module Metanorma
                 end
                 apply_review_inserts(parent, attribute, children, inserts)
               end
+            end
+
+            # The term entry sections of the document's terms section: a
+            # section directly under a section whose heading classifies as
+            # the terms clause.
+            def term_entry_sections(core)
+              found = {}.compare_by_identity
+              seen = {}.compare_by_identity
+              visit = lambda do |node, parent|
+                return if node.nil? || seen[node]
+
+                seen[node] = true
+                if node.is_a?(Array)
+                  node.each { |child| visit.call(child, parent) }
+                  return
+                end
+                return unless node.is_a?(Lutaml::Model::Serializable)
+
+                if node.is_a?(::Ceradoc::CoreModel::SectionElement) &&
+                    parent.is_a?(::Ceradoc::CoreModel::SectionElement) &&
+                    terms_section?(parent)
+                  found[node] = true
+                end
+                node.class.attributes.each_key do |name|
+                  next if %i[element_order metadata_entries
+                             element_attributes edges].include?(name)
+
+                  value = node.public_send(name)
+                  if value.is_a?(Array) ||
+                     value.is_a?(Lutaml::Model::Serializable)
+                    visit.call(value, node)
+                  end
+                end
+              end
+              visit.call(core, nil)
+              found
+            end
+
+            def terms_section?(node)
+              type = node.attr("type").to_s.strip
+              if !type.empty?
+                entry = ::Metanorma::Document::ClauseTypes.default
+                  .entry_for_type(type)
+                return true if entry&.type == "terms"
+              end
+              ::Metanorma::Document::ClauseTypes.default
+                .type_for(node.title.to_s)&.type == "terms"
+            rescue StandardError
+              false
             end
 
             def review_anchor(id)
@@ -1151,12 +1357,172 @@ module Metanorma
               end
             end
 
-            def review_bookmark_location(children, index)
+            def review_bookmark_location(parent, children, index,
+                                         term_sections)
+              if term_sections && term_sections[parent]
+                location = term_review_bookmark_location(parent, children,
+                                                         index)
+                return location if location
+              end
               previous = (index - 1).downto(0).map { |i| children[i] }
-              following = ((index + 1)...children.size).map { |i| children[i] }
-              (previous + following).each do |sibling|
+              previous.each_with_index do |sibling, offset|
+                source_index = index - 1 - offset
+                next if skip_review_sibling?(children, source_index)
+
                 location = bookmark_text_location(sibling)
                 return location if location
+              end
+              if parent.is_a?(::Ceradoc::CoreModel::SectionElement) &&
+                  !(term_sections && term_sections[parent]) &&
+                  !change_clause?(parent)
+                location = section_title_bookmark_location(parent)
+                return location if location
+              end
+              ((index + 1)...children.size).each do |i|
+                next if skip_review_sibling?(children, i)
+
+                location = bookmark_text_location(children[i])
+                return location if location
+              end
+              nil
+            end
+
+            # In a term entry the legacy term cleanup moves termnote,
+            # termexample, source and nested term elements after the review
+            # annotations; the review bookmark therefore lands in the
+            # definition's first paragraph, or in the preferred name when
+            # that paragraph holds only math.
+            def term_review_bookmark_location(node, children, index)
+              definition = Array(children[0...index]).find do |child|
+                term_definition_block?(child)
+              end
+              if definition
+                location = bookmark_text_location(definition)
+                return location if location
+              end
+              section_title_bookmark_location(node)
+            end
+
+            def term_definition_block?(child)
+              return false unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+              return false if term_macro_paragraph?(child)
+              return false if source_paragraph?(child)
+              return false if child.attr("style").to_s.strip == "example"
+
+              true
+            end
+
+            def term_macro_paragraph?(node)
+              children = Array(node.children).reject do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  child.text.to_s.strip.empty?
+              end
+              return false if children.empty?
+
+              children.all? do |child|
+                child.is_a?(::Ceradoc::CoreModel::TermElement) &&
+                  term_designation_format?(child.format_type.to_s)
+              end
+            end
+
+            def term_designation_format?(format)
+              %w[preferred alt admitted deprecated domain].include?(format)
+            end
+
+            # Siblings the legacy cleanup moves out of the annotation's
+            # sibling list before the review bookmark is placed: a table or
+            # block note inside its preceding block, a figure's trailing
+            # footnote paragraph, a key attached to its block, and a figure
+            # example.
+            def skip_review_sibling?(children, index)
+              sibling = children[index]
+              return true if skip_footnote_paragraph?(children, index)
+
+              return true if key_block_node?(sibling) &&
+                key_target_before?(children, index)
+
+              return true if absorbed_note?(children, index)
+
+              figure_example?(sibling)
+            end
+
+            def skip_footnote_paragraph?(children, index)
+              sibling = children[index]
+              return false unless sibling.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              kids = Array(sibling.children)
+              return false if kids.empty? || !footnote_element?(kids.first)
+              return false if kids.any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  child.text.to_s.match?(/[[:alpha:]]/)
+              end
+
+              previous_element(children, index).then do |previous|
+                previous.is_a?(::Ceradoc::CoreModel::Image) ||
+                  figure_example?(previous)
+              end
+            end
+
+            def footnote_element?(node)
+              node.is_a?(::Ceradoc::CoreModel::FootnoteElement)
+            end
+
+            def key_block_node?(node)
+              node.is_a?(::Ceradoc::CoreModel::DefinitionList) &&
+                node.attr("key").to_s == "true"
+            end
+
+            def key_target_before?(children, index)
+              previous_element(children, index).then do |previous|
+                previous.is_a?(::Ceradoc::CoreModel::Image) ||
+                  previous.is_a?(::Ceradoc::CoreModel::Table) ||
+                  previous.is_a?(::Ceradoc::CoreModel::StemBlock) ||
+                  figure_example?(previous) ||
+                  (previous.is_a?(::Ceradoc::CoreModel::PassBlock) &&
+                    !previous.attr("stem").to_s.empty?)
+              end
+            end
+
+            def figure_example?(node)
+              node.is_a?(::Ceradoc::CoreModel::ExampleBlock) &&
+                !Array(node.children).empty? &&
+                Array(node.children).all? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::Image)
+                end
+            end
+
+            def absorbed_note?(children, index)
+              sibling = children[index]
+              return false unless sibling.is_a?(::Ceradoc::CoreModel::AnnotationBlock)
+              return false if sibling.attr("keep-separate").to_s == "true"
+
+              previous_element(children, index).then do |previous|
+                previous.is_a?(::Ceradoc::CoreModel::Table) ||
+                  previous.is_a?(::Ceradoc::CoreModel::Image) ||
+                  figure_example?(previous) ||
+                  previous.is_a?(::Ceradoc::CoreModel::ParagraphBlock) ||
+                  previous.is_a?(::Ceradoc::CoreModel::ListBlock) ||
+                  previous.is_a?(::Ceradoc::CoreModel::DefinitionList) ||
+                  previous.is_a?(::Ceradoc::CoreModel::StemBlock) ||
+                  (previous.is_a?(::Ceradoc::CoreModel::PassBlock) &&
+                    !previous.attr("stem").to_s.empty?)
+              end
+            end
+
+            # The nearest preceding sibling legacy keeps after its cleanup.
+            def previous_element(children, index)
+              position = index - 1
+              while position >= 0
+                sibling = children[position]
+                unless sibling.is_a?(::Ceradoc::CoreModel::CommentBlock) ||
+                    sibling.is_a?(::Ceradoc::CoreModel::CommentLine) ||
+                    sibling.is_a?(::Ceradoc::CoreModel::ReviewerBlock) ||
+                    sibling.is_a?(::Ceradoc::CoreModel::AnnotationBlock) ||
+                    key_block_node?(sibling) ||
+                    skip_footnote_paragraph?(children, position)
+                  return sibling
+                end
+                position -= 1
               end
               nil
             end
@@ -1167,9 +1533,15 @@ module Metanorma
             def bookmark_text_location(node)
               return nil unless node.is_a?(::Ceradoc::CoreModel::Base)
               return nil if BOOKMARK_SKIP.any? { |klass| node.is_a?(klass) }
+              return nil if source_paragraph?(node)
 
               if node.is_a?(::Ceradoc::CoreModel::SectionElement)
-                return paragraph_text_location(node, :title_children)
+                return section_title_bookmark_location(node)
+              end
+              if node.is_a?(::Ceradoc::CoreModel::TermElement)
+                return nil if node.content.to_s.strip.empty?
+
+                return BookmarkLocation.new(node, :children, 0)
               end
 
               node.class.attributes.each_key do |name|
@@ -1198,6 +1570,38 @@ module Metanorma
                 end
               end
               paragraph_text_location(node, :children)
+            end
+
+            def source_paragraph?(node)
+              return false unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              role = node.attr("role").to_s
+              style = node.attr("style").to_s.strip
+              role.split(/[%,]/).map(&:strip).include?("source") ||
+                style == ".source" || style.split("%").include?("source")
+            end
+
+            def section_title_bookmark_location(node)
+              children = Array(node.title_children)
+              if children.empty?
+                title = node.title.to_s
+                return nil if title.strip.empty?
+
+                run = ::Ceradoc::CoreModel::TextContent.new(text: title)
+                node.title_children = [run]
+                return BookmarkLocation.new(node, :title_children, 0)
+              end
+              children.each_with_index do |child, index|
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  return BookmarkLocation.new(node, :title_children, index) unless
+                    child.text.to_s.strip.empty?
+                elsif child.is_a?(::Ceradoc::CoreModel::Base) &&
+                    !BOOKMARK_SKIP.any? { |klass| child.is_a?(klass) }
+                  location = bookmark_text_location(child)
+                  return location if location
+                end
+              end
+              nil
             end
 
             # A block whose text lives only in its flattened content string

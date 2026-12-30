@@ -501,8 +501,10 @@ module Metanorma
       def populate_sections(container, nodes, path)
         stack = []
         loose = nil
+        consumed = {}.compare_by_identity
+        footnotes = figure_footnote_paragraphs(nodes, consumed)
         nodes.each_with_index do |node, index|
-          next if comment?(node)
+          next if comment?(node) || consumed[node]
 
           at = "#{path}/#{index}"
           if node.is_a?(CORE::FrontmatterBlock)
@@ -535,7 +537,7 @@ module Metanorma
                                clause_class.new(id: id(CORE::SectionElement.new, "#{path}/preamble")))
               target = loose
             end
-            block(target, node, at)
+            block(target, node, at, figure_footnote: footnotes[node])
           end
         end
       end
@@ -643,7 +645,12 @@ module Metanorma
           renderterm = renderterm.to_s.strip
           concept = C::Inline::ConceptElement.new
           if (reference = term_reference(refterm))
-            concept.refterm = [reference.designation]
+            element = C::Inline::ConceptReftermElement.new
+            Array(node.children).each_with_index do |child, i|
+              inline(element, child, "#{path}/refterm/#{i}")
+            end
+            append(element, "#text", reference.designation.to_s)
+            concept.refterm = [element]
             concept.renderterm = [renderterm]
             concept.xref = [C::Inline::XrefElement.new(target: reference.anchor)]
           else
@@ -665,9 +672,14 @@ module Metanorma
             append(parent, "br", C::Inline::BrElement.new)
           elsif format == "xref"
             element = inline_xref(node)
-            append(parent,
-                   element.is_a?(C::Inline::ErefElement) ? "eref" : "xref",
-                   element)
+            if element.is_a?(C::Inline::ErefElement)
+              append(parent, "eref", element)
+              if (fn = eref_status_footnote(element))
+                append(parent, "fn", fn)
+              end
+            else
+              append(parent, "xref", element)
+            end
           elsif format == "anchor"
             append(parent, "bookmark",
                    C::IdElements::Bookmark.new(id: id(node, path),
@@ -861,6 +873,13 @@ module Metanorma
         nil
       end
 
+      # The footnote a flavor inserts after the first citation of an
+      # unpublished bibliographic entry (the ISO withdrawn/draft status
+      # note); no flavor renders one by default.
+      def eref_status_footnote(_element)
+        nil
+      end
+
       # The eref rendering style for the target's bibliography entry, when
       # the flavor's citation cleanup names one (e.g. BIPM-long).
       def reference_eref_style(_target)
@@ -871,36 +890,40 @@ module Metanorma
       # a locality ("page 54") becomes a locality stack, any remaining
       # text the display text.
       def eref_content(element, node, target)
-        args = Array(node.reference_args)
-        unless args.empty?
-          stack = Metanorma::Document::Relaton::LocalityStack.new
-          args.each do |arg|
-            locality = Metanorma::Document::Relaton::BibItemLocality.new(
-              type: arg.name.to_s,
-            )
-            locality.reference_from = arg.value.to_s
-            stack.locality << locality
-          end
-          element.locality_stack = [stack]
-          return
+        content = node.content.to_s
+        if (flag = EREF_FOOTNOTE_MODIFIER.match(content))
+          element.type = "footnote"
+          content = flag[2].to_s
         end
 
-        content = node.content.to_s
-        return if content.empty? || content == target
+        args = Array(node.reference_args)
+        text = if args.empty?
+                 content
+               else
+                 args.map do |arg|
+                   arg.name.to_s.empty? ? arg.value.to_s : "#{arg.name}=#{arg.value}"
+                 end.join(",")
+               end
+        return if text.empty?
+        return if args.empty? && text == target
 
-        locality = Locality.parse(content)
+        locality = Locality.parse(text)
         element.locality_stack = locality.stacks unless locality.stacks.empty?
         return if locality.text.empty?
 
         display = C::Inline::DisplayTextElement.new
         children = Array(node.children)
-        if locality.stacks.empty? && !children.empty?
+        if locality.stacks.empty? && args.empty? && !children.empty?
           inline_content(display, node, "document/xref")
         else
           OrderedChildren.attach_text(display, smart_text(locality.text))
         end
         element.display_text = display
       end
+
+      # The legacy `fn` cross-reference modifier: `<<anchor,fn>>` renders
+      # the citation as a footnote reference with no display text.
+      EREF_FOOTNOTE_MODIFIER = /\A(fn:?\s*)(.*)\z/m.freeze
 
       # The display text of a cross reference whose source wrote named
       # reference arguments (`<<target,clause=4.4>>`): the arguments as
@@ -1103,13 +1126,15 @@ module Metanorma
           )
         end
         unsupported(node, path, "table grid") if node.grid
-        unless Array(node.cols).empty?
-          result.colgroup = C::Tables::ColGroupElement.new(col: node.cols.map do |width|
+        cols = Array(node.cols).map(&:to_s)
+        if cols.size > 1 && cols.all? { |col| col.match?(/\d/) }
+          result.colgroup = C::Tables::ColGroupElement.new(col: cols.map do |width|
             C::Tables::ColElement.new(width: width)
           end)
         end
         body = C::Tables::TableBodySection.new
         head = nil
+        foot = nil
         with_footnote_scope(Object.new) do
           Array(node.rows).each_with_index do |row, i|
             tr = C::Tables::TextTableRow.new(
@@ -1117,6 +1142,7 @@ module Metanorma
             )
             row_cells = Array(row.cells)
             row_header = row.header
+            row_footer = row.attr("footer").to_s == "true"
             row_cells.each_with_index do |cell, j|
               if cell.style && !%w[
                 default d asciidoc h
@@ -1136,6 +1162,9 @@ module Metanorma
             if row_header
               head ||= C::Tables::TableHeadSection.new
               append(head, "tr", tr)
+            elsif row_footer
+              foot ||= C::Tables::TableFootSection.new
+              append(foot, "tr", tr)
             else
               append(body, "tr", tr)
             end
@@ -1143,6 +1172,7 @@ module Metanorma
         end
         result.thead = head if head
         result.tbody = body
+        result.tfoot = foot if foot
         result
       end
 

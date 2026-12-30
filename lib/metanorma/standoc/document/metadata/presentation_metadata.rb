@@ -84,6 +84,8 @@ module Metanorma
           map_element "stage-alias", to: :stage_alias
           map_element "middle-title", to: :middle_title
           map_element "annex-delim", to: :annex_delim
+          map_element "render-document-annotations",
+                      to: :render_document_annotations
           map_element "document-scheme", to: :document_scheme
           map_element "index-case-sensitive", to: :index_case_sensitive
           map_element "output-extensions", to: :output_extensions
@@ -166,8 +168,6 @@ module Metanorma
           map_element "custom-charset-font", to: :custom_charset_font
           map_element "cie-preface-roman-case",
                       to: :cie_preface_roman_case
-          map_element "render-document-annotations",
-                      to: :render_document_annotations
           map_element "pdf-debug", to: :pdf_debug
           map_element "name", to: :name
           map_element "value", to: :value

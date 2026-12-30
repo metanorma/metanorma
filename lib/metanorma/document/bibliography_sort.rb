@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
+require "moxml"
 
 module Metanorma
   module Document
@@ -229,7 +230,22 @@ module Metanorma
         types = Array(rules["types"])
         titles = Array(item.title)
         main = titles.find { |t| types.include?(t.type.to_s) } || titles.first
-        main&.content&.to_s || item.formattedref&.content&.to_s
+        main&.content&.to_s || formattedref_title(item)
+      end
+
+      # The formatted reference's text content, not its markup: the legacy
+      # sort reads the formattedref element's text (formatted references
+      # carry smallcap/em/link markup).
+      def formattedref_title(item)
+        content = item.formattedref&.content
+        return nil if content.nil?
+
+        text = content.to_s
+        return text unless text.include?("<")
+
+        Moxml::DocumentFragment.parse(text).text
+      rescue StandardError
+        text
       end
     end
   end

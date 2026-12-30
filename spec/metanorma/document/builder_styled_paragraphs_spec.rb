@@ -74,7 +74,7 @@ RSpec.describe "Metanorma::Document::Builder styled paragraphs" do
     expect(annotation.to).to eq(bookmark.id)
   end
 
-  it "anchors a review annotation before content on the following block" do
+  it "anchors a review annotation at the start of a clause in its title" do
     root = build_source(<<~ADOC)
       = Example
 
@@ -89,8 +89,7 @@ RSpec.describe "Metanorma::Document::Builder styled paragraphs" do
     ADOC
 
     annotation = root.annotation_container.annotations.first
-    paragraph = first_clause(root).paragraphs.first
-    bookmark = Array(paragraph.bookmark).first
+    bookmark = Array(first_clause(root).title.bookmark).first
     expect(bookmark.anchor).to eq(bookmark.id)
     expect(annotation.from).to eq(bookmark.id)
   end

@@ -14,7 +14,6 @@ module Metanorma
           xml do
             element "reference-element"
             map_attribute "type", to: :type
-            map_element "text", to: :text
             map_attribute "alt", to: :alt
           end
         end

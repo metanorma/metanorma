@@ -5,14 +5,15 @@ module Metanorma
     class Builder
       class Source
         class AsciiDoc
-          # A named footnote reuse `footnote:name[]` (empty brackets)
-          # repeats the content of the earlier `footnote:name[text]`
-          # definition; the AsciiDoc CoreModel leaves the reuse as literal
-          # text. Each reuse becomes a footnote element with the
-          # definition's content.
+          # Named footnotes: `footnote:name[text]` defines the content and
+          # `footnote:name[]` repeats it. The CoreModel leaves a long
+          # definition (or a reuse of one) as literal text or an empty
+          # footnote, so recover the definition from the text run and fill
+          # the reuse from it. Plain `footnote:[...]` definitions the
+          # parser left as literal text are recovered too.
           class Footnotes
-            REUSE = /footnote:([^\s\[]+)\[\]/.freeze
-            private_constant :REUSE
+            MACRO = /footnote:(?:([^\s\[]+)\[([^\]]*)\]|\[([^\]]*)\])/.freeze
+            private_constant :MACRO
 
             def self.apply(core)
               new.apply(core)
@@ -22,7 +23,7 @@ module Metanorma
             def apply(core)
               @definitions = {}
               collect_definitions(core)
-              walk(core) unless @definitions.empty?
+              walk(core)
             end
 
             private
@@ -34,15 +35,43 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| collect_definitions(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
-                if node.is_a?(::Ceradoc::CoreModel::FootnoteElement) &&
-                    !node.target.to_s.empty?
-                  @definitions[node.target.to_s] ||= node
+                remember_definition(node) if
+                  node.is_a?(::Ceradoc::CoreModel::FootnoteElement)
+                if node.is_a?(::Ceradoc::CoreModel::TextContent)
+                  collect_literal_definitions(node)
                 end
                 node.class.attributes.each_key do |name|
                   value = node.public_send(name)
                   collect_definitions(value, seen) if
                     value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
                 end
+              end
+            end
+
+            def remember_definition(node)
+              target = node.target.to_s
+              return if target.empty?
+              return if node.content.to_s.empty? &&
+                Array(node.children).empty?
+
+              @definitions[target] ||= node
+            end
+
+            def collect_literal_definitions(node)
+              text = node.text.to_s
+              return unless text.include?("footnote:")
+
+              text.scan(MACRO) do
+                match = Regexp.last_match
+                target = match[1]
+                content = target ? match[2] : match[3]
+                next if target.nil? || content.empty?
+
+                @definitions[target] ||=
+                  ::Ceradoc::CoreModel::FootnoteElement.new(
+                    target: target, content: content,
+                    source_line: node.source_line,
+                  )
               end
             end
 
@@ -53,6 +82,7 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| walk(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
+                fill_reuse(node)
                 node.class.attributes.each_key do |name|
                   value = node.public_send(name)
                   if value.is_a?(Array) && inline_children?(value)
@@ -68,6 +98,20 @@ module Metanorma
                   end
                 end
               end
+            end
+
+            def fill_reuse(node)
+              return unless node.is_a?(::Ceradoc::CoreModel::FootnoteElement)
+              return unless Array(node.children).empty? &&
+                node.content.to_s.empty?
+
+              definition = @definitions[node.target.to_s]
+              return if definition.nil? || definition.equal?(node)
+
+              node.content = definition.content unless
+                definition.content.to_s.empty?
+              node.children = Array(definition.children).dup unless
+                Array(definition.children).empty?
             end
 
             def inline_children?(value)
@@ -98,23 +142,36 @@ module Metanorma
               out = []
               pos = 0
               changed = false
-              text.scan(REUSE) do
+              text.scan(MACRO) do
                 match = Regexp.last_match
-                name = match[1]
-                definition = @definitions[name]
-                next unless definition
+                target = match[1]
+                content = target ? match[2] : match[3]
+                next if content.empty? && (target.nil? ||
+                  !@definitions[target])
 
                 changed = true
                 if match.begin(0) > pos
                   out << text_node(text[pos...match.begin(0)], node)
                 end
-                out << reuse_node(definition)
+                out << if content.empty?
+                         reuse_node(@definitions[target])
+                       else
+                         footnote_node(target, content, node)
+                       end
                 pos = match.end(0)
               end
               return unless changed
 
               out << text_node(text[pos..], node) if pos < text.length
               out
+            end
+
+            def footnote_node(target, content, source)
+              node = ::Ceradoc::CoreModel::FootnoteElement.new(
+                target: target, content: content,
+                source_line: source.source_line,
+              )
+              node
             end
 
             def reuse_node(definition)
