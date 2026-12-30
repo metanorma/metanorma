@@ -14,6 +14,9 @@ gem "debug"
 gem "guard", "~> 2.14"
 gem "guard-rspec", "~> 4.7"
 gem "moxml", github: "lutaml/moxml", branch: "main"
+# Spec-only: the spec suite reads rendered HTML/DOCX output with Nokogiri and
+# runs the Nokogiri parity harness; not a runtime dependency.
+gem "nokogiri", "~> 1.19"
 gem "openssl"
 gem "rake"
 gem "rspec", "~> 3.6"
@@ -24,6 +27,9 @@ gem "rubocop-rspec"
 gem "sassc-embedded", "~> 1"
 gem "simplecov", "~> 0.15"
 gem "timecop", "~> 0.9"
+# Flavor gems (metanorma-iso, metanorma-gb) depend on tokenizer; the Ractor
+# seal spec exercises its constants in a worker.
+gem "tokenizer", "~> 0.3"
 gem "vcr", "~> 6.1.0"
 gem "webmock"
 

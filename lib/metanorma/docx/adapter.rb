@@ -153,11 +153,10 @@ module Metanorma
         directory = source_dir(xml_input)
         xml = directory ? File.read(xml_input, encoding: "UTF-8") : xml_input
         collection = Moxml.parse(xml)
-        members = collection.xpath(COLLECTION_MEMBERS)
         doc = start_document(directory)
-        members.each_with_index do |member, index|
-          append_member(doc, member, last: index == members.size - 1)
-        end
+        append_collection_content(doc, collection, :prefatory)
+        append_members(doc, collection.xpath(COLLECTION_MEMBERS))
+        append_collection_content(doc, collection, :final)
         set_collection_title(doc, collection)
         save_document(doc.model, output_path)
       end
@@ -200,6 +199,45 @@ module Metanorma
         title = collection.at_xpath("/*/*[local-name()='bibdata']/" \
                                     "*[local-name()='title']")&.text
         doc.model.core_properties.title = title if title
+      end
+
+      def append_members(doc, members)
+        members.each_with_index do |member, index|
+          append_member(doc, member, last: index == members.size - 1)
+        end
+      end
+
+      # Collection#prefatory_extract_xml keeps the children of either
+      # sections or preface. Render just those children, without a member
+      # cover, table of contents or section numbering.
+      def append_collection_content(doc, collection, position)
+        model = collection_content_model(collection, position)
+        return unless model
+
+        @inline_renderer.footnote_cache.clear
+        doc.page_break if position == :final
+        @preface_renderer.render(model.preface, doc) if model.preface
+        walk_mixed_content(model.sections.clause.first, doc) if model.sections
+        doc.page_break if position == :prefatory
+      end
+
+      def collection_content_model(collection, position)
+        node = collection.at_xpath("/*/*[local-name()='#{position}-content']")
+        return if !node || node.element_children.empty?
+
+        xml = "<metanorma>#{collection_content_xml(node)}</metanorma>"
+        parse_xml(XmlPreparer.new.prepare(xml))
+      end
+
+      def collection_content_xml(node)
+        preface = node.element_children.any? do |child|
+          TocBuilder::PREFACE_ATTRS.include?(child.name.to_sym)
+        end
+        return "<preface>#{node.inner_xml}</preface>" if preface
+
+        # Only a clause maps both loose blocks and nested clauses. Walk
+        # its children directly so the wrapper adds no heading level.
+        "<sections><clause>#{node.inner_xml}</clause></sections>"
       end
 
       def append_member(doc, member, last:)

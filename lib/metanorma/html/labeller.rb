@@ -16,8 +16,9 @@ module Metanorma
     # feature probes.
     #
     # What is numbered follows the document's own structure: body
-    # clauses, terms, annexes and the normative references number;
-    # preface sections, clauses marked unnumbered, the informative
+    # clauses, terms, annexes and the visible normative references
+    # number; preface sections, clauses marked unnumbered, hidden
+    # sections (isodoc's counter skips them), the informative
     # bibliography and the revision-history clause do not.
     #
     # Elements with labeled descendants declare the context that scopes
@@ -740,11 +741,14 @@ module Metanorma
         element.type == "revision"
       end
 
-      # Sections the document marks as unnumbered, and the informative
-      # bibliography (top-level references not marked normative; a
-      # references section inside a clause numbers as its subclause).
+      # Sections the document marks as unnumbered or hides (isodoc's
+      # xref counter leaves a hidden section without a number and does
+      # not advance the sequence), and the informative bibliography
+      # (top-level references not marked normative; a references section
+      # inside a clause numbers as its subclause).
       def unnumbered?(element, depth)
         return true if attribute_value(element, :unnumbered) == "true"
+        return true if attribute_value(element, :hidden) == "true"
         return false unless depth.zero? && kind_of_any?(element, REFERENCES_NAMES)
 
         attribute_value(element, :normative) != "true"

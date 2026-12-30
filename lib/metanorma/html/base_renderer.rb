@@ -156,6 +156,7 @@ module Metanorma
         def render_key(...)         = @renderer.render_key(...)
         def record_render_warning(...) = @renderer.record_render_warning(...)
         def render_image(...) = @renderer.render_image(...)
+        def render_figure_svg(...) = @renderer.render_figure_svg(...)
         def render_stem_content(...) = @renderer.render_stem_content(...)
         def register_figure_entry(...) = @renderer.register_figure_entry(...)
         def render_note_children(...) = @renderer.render_note_children(...)
@@ -222,7 +223,8 @@ module Metanorma
       # trail, hreflang alternate links and an edition switcher.
       def generate_full_document(document, theme: nil, headless: false,
         labeller_profile: nil, labeller_labels: nil, fonts: nil,
-        site_chrome: nil, breadcrumb: nil, alternates: nil, **opts)
+        site_chrome: nil, breadcrumb: nil, alternates: nil,
+        site_labels: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
@@ -235,6 +237,7 @@ module Metanorma
           coerce_chrome_records(SiteChrome::Alternate, alternates)
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])
+        apply_site_labels(site_labels)
         @labeller = build_labeller(labeller_profile, labeller_labels)
         @numbering = @labeller || flavor_numbering
         apply_document_fonts(fonts)
@@ -294,6 +297,15 @@ module Metanorma
         @i18n&.get || {}
       end
 
+      # The site-level label layer (the site-chrome file's `labels:` map)
+      # merged over the document's loaded label table: the footer credit
+      # and any other chrome string a publisher renames.
+      def apply_site_labels(labels)
+        return unless labels.is_a?(::Hash) && !labels.empty?
+
+        @i18n&.merge_labels(labels)
+      end
+
       # The flat string vocabulary a LADL profile's {key} tokens resolve
       # against: the i18n table minus nested/non-string entries (punct
       # maps and the like), which the engine cannot interpolate.
@@ -308,6 +320,8 @@ module Metanorma
       # defect and fails the render loudly.
       def build_labeller(profile_path, labels)
         profile_path.nil? || profile_path.empty? and return nil
+        return nil if presentation_fragment?
+
         Labeller.new(profile_path, labels: labeller_vocab(labels),
                                    root: @document)
       end
@@ -321,6 +335,7 @@ module Metanorma
       def flavor_numbering
         flavor = numbering_flavor
         return nil unless flavor && LabelProfile.kaleidl?(flavor)
+        return nil if presentation_fragment?
 
         path = LabelProfile.path_for(flavor) or return nil
         Labeller.new(path, labels: labeller_vocab(nil), root: @document,
@@ -330,6 +345,19 @@ module Metanorma
       rescue StandardError => e
         record_render_warning("kaleidl numbering skipped: #{e.class}: #{e.message}")
         nil
+      end
+
+      # A section-split page is a slice of a larger document's presentation
+      # XML: the collection cross-reference preprocessor restamps the root
+      # type with its internal key (not "presentation"), and the page keeps
+      # the whole document's isodoc autonums. The LADL profile numbers the
+      # fragment alone and would restart at 1, so a fragment keeps isodoc's
+      # numbers.
+      def presentation_fragment?
+        return false unless defined?(@document) && @document
+
+        type = safe_attr(@document, :type).to_s
+        !type.empty? && type != "presentation"
       end
 
       public
@@ -395,7 +423,7 @@ module Metanorma
 
       # Renders only the document body content (no html/head/styles
       # assembly) — for embedding classic-rendered content into a host page.
-      def generate_body(document, theme: nil, **opts)
+      def generate_body(document, theme: nil, site_labels: nil, **opts)
         Metanorma::Html.seed_flavors!
         @document = document
         @theme_override = theme
@@ -403,6 +431,7 @@ module Metanorma
         reset_document_collections
         validate_presentation_xml!
         @i18n = build_i18n(opts[:i18nyaml], opts[:script])
+        apply_site_labels(site_labels)
         @numbering = @labeller || flavor_numbering
         render(@document) || ""
       end
@@ -781,6 +810,35 @@ module Metanorma
         "breadcrumb" => { key: "breadcrumb", default: "Breadcrumb" },
         "language_editions" => { key: "language_editions",
                                  default: "Language editions" },
+        # Bilingual reader bar (Metanorma::Document::Bilingual::Chrome):
+        # shown on the merged bilingual edition; the defaults are the
+        # bilingual (zh/en) wording.
+        "bilingual_bar_title" => { key: "bilingual_bar_title",
+                                   default: "双语对照" },
+        "bilingual_bar_subtitle" => { key: "bilingual_bar_subtitle",
+                                      default: "Bilingual edition" },
+        "bilingual_bar_aria" => { key: "bilingual_bar_aria",
+                                  default: "Language view 语言视图" },
+        "bilingual_view_both" => { key: "bilingual_view_both",
+                                   default: "对照" },
+        "bilingual_view_both_title" => {
+          key: "bilingual_view_both_title",
+          default: "Side by side · 对照 (1)"
+        },
+        "bilingual_view_zh" => { key: "bilingual_view_zh", default: "中文" },
+        "bilingual_view_zh_title" => { key: "bilingual_view_zh_title",
+                                       default: "中文 (2)" },
+        "bilingual_view_en" => { key: "bilingual_view_en", default: "EN" },
+        "bilingual_view_en_title" => { key: "bilingual_view_en_title",
+                                       default: "English (3)" },
+        "bilingual_colhead_zh" => { key: "bilingual_colhead_zh",
+                                    default: "中文 · Chinese" },
+        "bilingual_colhead_en" => { key: "bilingual_colhead_en",
+                                    default: "English" },
+        "bilingual_solo_zh" => { key: "bilingual_solo_zh",
+                                 default: "中文 only" },
+        "bilingual_solo_en" => { key: "bilingual_solo_en",
+                                 default: "EN only" },
       }.freeze
       Ractor.make_shareable(CHROME_I18N_KEYS)
 
@@ -1328,6 +1386,7 @@ module Metanorma
       end
 
       def render_image(image) = @block_renderer.render_image(image)
+      def render_figure_svg(svg_xml) = @block_renderer.render_figure_svg(svg_xml)
       def render_video(video) = @block_renderer.render_video(video)
       def render_audio(audio) = @block_renderer.render_audio(audio)
       def render_note(note, **) = @block_renderer.render_note(note, **)

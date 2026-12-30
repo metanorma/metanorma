@@ -17,6 +17,16 @@ module IsoDoc
       postprocess(ret)
     end
 
+    # Merge an additional label layer (a Hash of string-keyed overrides)
+    # over the loaded pack — e.g. a publisher's site-level labels such as
+    # `generated_by`. Returns self, so callers can chain.
+    def merge_labels(layer)
+      return self unless layer.is_a?(::Hash) && !layer.empty?
+
+      @labels = postprocess(merge_hash_layer(@labels, layer))
+      self
+    end
+
     def effective_punctuation_binding(declared)
       return @punctuation if @punctuation && @punctuation[:profile]
       return (declared || {}).merge(@punctuation) if @punctuation
