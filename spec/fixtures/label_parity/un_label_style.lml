@@ -1,0 +1,122 @@
+instance UnTestLabelStyle < LabelStyle {
+  name = "Un Test Label Style"
+  definition "Invented UN numbering"
+
+  labellers = [
+    "id:clause_labeller",
+    "id:subclause_labeller",
+    "id:annex_labeller",
+    "id:paragraph_labeller",
+    "id:annex_paragraph_labeller",
+    "id:box_labeller",
+    "id:annex_box_labeller"
+  ]
+  sequences = [DecimalNumericSequence, AlphaUpperNumericSequence, RomanUpperNumericSequence]
+  templates = [PlainTemplate, NestedTemplate]
+  contexts = [DocumentContext, ClauseContext, SubclauseContext, AnnexContext]
+}
+
+instance DocumentContext < LabelContext {
+  name = "document"
+  definition "document"
+}
+
+instance ClauseContext < LabelContext {
+  name = "clause"
+  parent = DocumentContext
+  definition "clause"
+}
+
+instance SubclauseContext < LabelContext {
+  name = "subclause"
+  parent = ClauseContext
+  definition "subclause"
+}
+
+instance AnnexContext < LabelContext {
+  name = "annex"
+  parent = DocumentContext
+  definition "annex"
+}
+
+instance PlainTemplate < LabelTemplate {
+  pattern = "%n"
+  definition "PlainTemplate"
+}
+
+instance NestedTemplate < LabelTemplate {
+  pattern = "%pn.%n"
+  definition "NestedTemplate"
+}
+
+instance ClauseLabeller < Labeller {
+  id = "clause_labeller"
+  sequence = RomanUpperNumericSequence
+  context = DocumentContext
+  type = "clause"
+  template = PlainTemplate
+  global_template = PlainTemplate
+  definition "ClauseLabeller"
+}
+
+instance SubclauseLabeller < Labeller {
+  id = "subclause_labeller"
+  sequence = AlphaUpperNumericSequence
+  context = ClauseContext
+  parent = ClauseLabeller
+  type = "subclause"
+  template = NestedTemplate
+  global_template = NestedTemplate
+  definition "SubclauseLabeller"
+}
+
+instance AnnexLabeller < Labeller {
+  id = "annex_labeller"
+  sequence = AlphaUpperNumericSequence
+  context = DocumentContext
+  type = "annex"
+  template = PlainTemplate
+  global_template = PlainTemplate
+  definition "AnnexLabeller"
+}
+
+instance ParagraphLabeller < Labeller {
+  id = "paragraph_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "paragraph"
+  template = PlainTemplate
+  global_template = PlainTemplate
+  definition "ParagraphLabeller"
+}
+
+instance AnnexParagraphLabeller < Labeller {
+  id = "annex_paragraph_labeller"
+  sequence = DecimalNumericSequence
+  context = AnnexContext
+  type = "paragraph"
+  template = PlainTemplate
+  global_template = PlainTemplate
+  definition "AnnexParagraphLabeller"
+}
+
+instance BoxLabeller < Labeller {
+  id = "box_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "box"
+  template = PlainTemplate
+  global_template = PlainTemplate
+  definition "BoxLabeller"
+}
+
+instance AnnexBoxLabeller < Labeller {
+  id = "annex_box_labeller"
+  sequence = DecimalNumericSequence
+  context = AnnexContext
+  parent = AnnexLabeller
+  type = "box"
+  template = NestedTemplate
+  global_template = NestedTemplate
+  definition "AnnexBoxLabeller"
+}

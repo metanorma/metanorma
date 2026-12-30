@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="un">
+<bibdata type="standard"><title language="en">Invented UN numbering sample</title><language>en</language></bibdata>
+<sections>
+<clause id="one" anchor="one" displayorder="1"><title id="t-one">Title</title><fmt-title id="ft-one"><span class="fmt-caption-label"><semx element="autonum" source="one">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-one">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="one">90</semx></fmt-xref-label>
+<clause id="a" anchor="a"><title id="t-a">Title</title><fmt-title id="ft-a"><span class="fmt-caption-label"><semx element="autonum" source="a">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-a">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="a">90</semx></fmt-xref-label>
+<p id="p-a">Text.</p>
+</clause>
+<clause id="sub" anchor="sub"><title id="t-sub">Title</title><fmt-title id="ft-sub"><span class="fmt-caption-label"><semx element="autonum" source="sub">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-sub">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="sub">90</semx></fmt-xref-label>
+<clause id="b" anchor="b"><title id="t-b">Title</title><fmt-title id="ft-b"><span class="fmt-caption-label"><semx element="autonum" source="b">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-b">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="b">90</semx></fmt-xref-label>
+<p id="p-b">Text.</p>
+<admonition id="box1" anchor="box1" type="important"><fmt-name id="fn-box1"><span class="fmt-element-name">Box</span> <semx element="autonum" source="box1">90</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Box</span> <semx element="autonum" source="box1">90</semx></fmt-xref-label><p id="p-box1">Boxed.</p></admonition>
+</clause>
+</clause>
+<clause id="c" anchor="c"><title id="t-c">Title</title><fmt-title id="ft-c"><span class="fmt-caption-label"><semx element="autonum" source="c">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-c">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="c">90</semx></fmt-xref-label>
+<p id="p-c">Text.</p>
+</clause>
+</clause>
+<clause id="d" anchor="d" unnumbered="true" displayorder="2"><title id="t-d">Title</title><fmt-title id="ft-d"><span class="fmt-caption-label"><semx element="autonum" source="d">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-d">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="d">90</semx></fmt-xref-label>
+<p id="p-d">Text.</p>
+</clause>
+<clause id="two" anchor="two" displayorder="3"><title id="t-two">Title</title><fmt-title id="ft-two"><span class="fmt-caption-label"><semx element="autonum" source="two">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-two">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="two">90</semx></fmt-xref-label>
+<clause id="e" anchor="e" number="40"><title id="t-e">Title</title><fmt-title id="ft-e"><span class="fmt-caption-label"><semx element="autonum" source="e">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-e">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="e">90</semx></fmt-xref-label>
+<p id="p-e">Text.</p>
+<admonition id="skip" anchor="skip" type="important" unnumbered="true"><fmt-name id="fn-skip"><span class="fmt-element-name">Box</span> <semx element="autonum" source="skip">90</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Box</span> <semx element="autonum" source="skip">90</semx></fmt-xref-label><p id="p-skip">Boxed.</p></admonition>
+</clause>
+<clause id="last" anchor="last"><title id="t-last">Title</title><fmt-title id="ft-last"><span class="fmt-caption-label"><semx element="autonum" source="last">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-last">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="last">90</semx></fmt-xref-label>
+<admonition id="box2" anchor="box2" type="important" number="41"><fmt-name id="fn-box2"><span class="fmt-caption-label">Box 90</span></fmt-name><fmt-xref-label><span class="fmt-element-name">Box</span> <semx element="autonum" source="box2">90</semx></fmt-xref-label><p id="p-box2">Boxed.</p></admonition>
+</clause>
+</clause>
+</sections>
+<annex id="first" anchor="first" displayorder="4"><title id="t-first">Title</title><fmt-title id="ft-first"><span class="fmt-caption-label"><semx element="autonum" source="first">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-first">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="first">90</semx></fmt-xref-label>
+<clause id="f" anchor="f"><title id="t-f">Title</title><fmt-title id="ft-f"><span class="fmt-caption-label"><semx element="autonum" source="f">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-f">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="f">90</semx></fmt-xref-label>
+<p id="p-f">Text.</p>
+</clause>
+<clause id="g" anchor="g"><title id="t-g">Title</title><fmt-title id="ft-g"><span class="fmt-caption-label"><semx element="autonum" source="g">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-g">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="g">90</semx></fmt-xref-label>
+<p id="p-g">Text.</p>
+<admonition id="box3" anchor="box3" type="important"><fmt-name id="fn-box3"><span class="fmt-element-name">Box</span> <semx element="autonum" source="box3">A.1</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Box</span> <semx element="autonum" source="box3">A.1</semx></fmt-xref-label><p id="p-box3">Boxed.</p></admonition>
+</clause>
+</annex>
+<annex id="second" anchor="second" displayorder="5"><title id="t-second">Title</title><fmt-title id="ft-second"><span class="fmt-caption-label"><semx element="autonum" source="second">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-second">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="second">90</semx></fmt-xref-label>
+<clause id="skipped" anchor="skipped" unnumbered="true"><title id="t-skipped">Title</title><fmt-title id="ft-skipped"><span class="fmt-caption-label"><semx element="autonum" source="skipped">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-skipped">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="skipped">90</semx></fmt-xref-label>
+<clause id="under" anchor="under"><title id="t-under">Title</title><fmt-title id="ft-under"><span class="fmt-caption-label"><semx element="autonum" source="under">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-under">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="under">90</semx></fmt-xref-label>
+<p id="p-under">Text.</p>
+<admonition id="underbox" anchor="underbox" type="important"><p id="p-underbox">Boxed.</p></admonition>
+</clause>
+</clause>
+<references id="refs" anchor="refs" normative="false"><title id="t-refs">Title</title><fmt-title id="ft-refs"><span class="fmt-caption-label"><semx element="autonum" source="refs">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-refs">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="refs">90</semx></fmt-xref-label><bibitem id="r1" anchor="r1"/></references>
+<clause id="h" anchor="h"><title id="t-h">Title</title><fmt-title id="ft-h"><span class="fmt-caption-label"><semx element="autonum" source="h">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-h">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="h">90</semx></fmt-xref-label>
+<p id="p-h">Text.</p>
+<admonition id="box4" anchor="box4" type="important"><fmt-name id="fn-box4"><span class="fmt-element-name">Box</span> <semx element="autonum" source="box4">Z.9</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Box</span> <semx element="autonum" source="box4">Z.9</semx></fmt-xref-label><p id="p-box4">Boxed.</p></admonition>
+</clause>
+</annex>
+<bibliography><references id="bib" anchor="bib" normative="false" displayorder="6"><title id="t-bib">Title</title><fmt-title id="ft-bib"><span class="fmt-caption-label"><semx element="autonum" source="bib">90</semx></span><span class="fmt-caption-delim"><tab/></span><semx element="title" source="t-bib">Title</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="bib">90</semx></fmt-xref-label><admonition id="bibbox" anchor="bibbox" type="important"><fmt-name id="fn-bibbox"><span class="fmt-element-name">Box</span> <semx element="autonum" source="bibbox">90</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Box</span> <semx element="autonum" source="bibbox">90</semx></fmt-xref-label><p id="p-bibbox">Boxed.</p></admonition>
+</references><clause id="bibclause" anchor="bibclause" displayorder="7"><title>Title</title><p id="p-bibclause">Text.</p><admonition id="clausebox" anchor="clausebox" type="important"><p id="p-clausebox">Boxed.</p></admonition><admonition id="clausebox2" anchor="clausebox2" type="important"><p id="p-clausebox2">Boxed.</p></admonition></clause></bibliography>
+</metanorma>

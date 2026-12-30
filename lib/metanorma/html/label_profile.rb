@@ -53,7 +53,28 @@ module Metanorma
       UNNUMBERED_UNITS_NOTE_FLAVORS = %w[iso gb jis dsa elf enosema icc
                                          oiml iec cie jcgm].freeze
 
+      # Flavors that number a clause holding paragraphs and no subclauses
+      # from one running paragraph sequence (isodoc un/xref.rb). A profile
+      # with no "paragraph" labeller leaves those clauses isodoc's numbers;
+      # likewise "box" below.
+      # Numbers the presentation XML writes as plain text, not as autonum
+      # markers, are printed as written; these conventions give the same.
+      RUNNING_PARAGRAPH_FLAVORS = %w[un].freeze
+
+      # Flavors that number every admonition as a box (isodoc un/xref.rb).
+      BOX_FLAVORS = %w[un].freeze
+
       module_function
+
+      # Whether the flavor numbers leaf clauses as running paragraphs.
+      def running_paragraphs?(flavor)
+        RUNNING_PARAGRAPH_FLAVORS.include?(flavor.to_s)
+      end
+
+      # Whether the flavor numbers admonitions as boxes.
+      def boxes?(flavor)
+        BOX_FLAVORS.include?(flavor.to_s)
+      end
 
       # Whether the flavor numbers a note of type units.
       def units_notes?(flavor)

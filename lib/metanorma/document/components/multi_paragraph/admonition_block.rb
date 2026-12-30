@@ -65,6 +65,9 @@ module Metanorma
                     collection: true
 
           # Presentation-specific elements
+          attribute :fmt_xref_label,
+                    Metanorma::Document::Components::Inline::FmtXrefLabelElement,
+                    collection: true
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
 
           attribute :json_type, :string
@@ -99,6 +102,7 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "quote", to: :quote
             map_element "figure", to: :figure
+            map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name
           end
         end

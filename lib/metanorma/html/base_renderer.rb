@@ -308,8 +308,11 @@ module Metanorma
       # defect and fails the render loudly.
       def build_labeller(profile_path, labels)
         profile_path.nil? || profile_path.empty? and return nil
+        flavor = numbering_flavor
         Labeller.new(profile_path, labels: labeller_vocab(labels),
-                                   root: @document)
+                                   root: @document,
+                                   running_paragraphs: LabelProfile.running_paragraphs?(flavor),
+                                   boxes: LabelProfile.boxes?(flavor))
       end
 
       # The flavor's own numbering profile, when the flavor prints
@@ -326,7 +329,9 @@ module Metanorma
         Labeller.new(path, labels: labeller_vocab(nil), root: @document,
                            sourcecode_figures: LabelProfile.sourcecode_figures?(flavor),
                            figures_in_blocks: LabelProfile.figures_in_blocks?(flavor),
-                           units_notes: LabelProfile.units_notes?(flavor))
+                           units_notes: LabelProfile.units_notes?(flavor),
+                           running_paragraphs: LabelProfile.running_paragraphs?(flavor),
+                           boxes: LabelProfile.boxes?(flavor))
       rescue StandardError => e
         record_render_warning("kaleidl numbering skipped: #{e.class}: #{e.message}")
         nil
@@ -348,6 +353,7 @@ module Metanorma
         return nil unless numbering
         return nil unless node.is_a?(Metanorma::Document::Components::Inline::SemxElement)
         return nil unless node.element_attr == "autonum"
+        return nil if numbering.written_as_text?(node.source)
 
         kaleidl_number(node.source)
       end

@@ -110,6 +110,22 @@ module Metanorma
       # numbering must not descend into it.
       SEMX_NAME = "Metanorma::Document::Components::Inline::SemxElement"
 
+      ADMONITION_NAME =
+        "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock"
+
+      # The XML elements a running paragraph may be, and those that make a
+      # clause a parent of clauses instead (isodoc un/xref.rb
+      # leaf_section?).
+      PARAGRAPH_HOLDERS = %w[clause references].freeze
+      NONTERMINAL_ELEMENTS = %w[clause term terms definitions
+                                references].freeze
+      PARAGRAPH_ELEMENTS = %w[p bibitem].freeze
+      # isodoc un/xref.rb counts these, whatever number the author set.
+      SEQUENCE_ONLY_TYPES = %w[paragraph box].freeze
+      # Where isodoc prints such an element's own number.
+      CAPTION_ATTRIBUTES = { "paragraph" => :fmt_title,
+                             "box" => :fmt_name }.freeze
+
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
 
@@ -179,11 +195,23 @@ module Metanorma
       #   labelled_ancestor (plateau)
       # @param units_notes [Boolean] whether the flavor numbers a note of
       #   type units
+      # @param running_paragraphs [Boolean] the flavor convention (UN) for
+      #   a clause holding paragraphs and no subclauses: it takes no clause
+      #   number and is projected as a "paragraph", which the profile
+      #   numbers in one sequence across clauses (and one per annex)
+      # @param boxes [Boolean] the flavor convention (UN) of numbering
+      #   every admonition, projected as a "box"
 
       def initialize(profile_path, root:, labels: {},
                      numbered_preface_introduction: false,
                      sourcecode_figures: true, figures_in_blocks: true,
-                     units_notes: true)
+                     units_notes: true, running_paragraphs: false,
+                     boxes: false)
+        @running_paragraphs = running_paragraphs
+        @boxes = boxes
+        @box_ids = {}
+        @text_captions = {}
+        @bibliography_members = {}.compare_by_identity
         @figures_in_blocks = figures_in_blocks
         @units_notes = units_notes
         @numbered_preface_introduction = numbered_preface_introduction
@@ -238,12 +266,23 @@ module Metanorma
         label = label_for_id(key) or return nil
 
         id = labels_by_id.key?(key.to_s) ? key.to_s : @anchor_ids[key.to_s]
+        # A box prints its whole number ("A.1"), whatever the presentation
+        # marker says: isodoc writes it as one autonum.
+        return box_number(label) if @box_ids[id]
+
         autonum = @isodoc_autonum[id]
         if autonum && squash_text(autonum) == squash_text(label.value)
           return label.value
         end
 
         label.sequence_value
+      end
+
+      # Whether the element's caption writes its number as plain text (UN
+      # paragraphs and boxes). It stays isodoc's, so cross-references to it
+      # must too.
+      def written_as_text?(key)
+        @text_captions.key?(@anchor_ids[key.to_s] || key.to_s)
       end
 
       # The local label for a model element, or nil when it is unlabeled.
@@ -260,6 +299,11 @@ module Metanorma
       private
 
       attr_reader :labels_by_id
+
+      def box_number(label)
+        (label.hierarchical if label.respond_to?(:hierarchical)) ||
+          label.sequence_value
+      end
 
       # JIS list references count from 1 in each subclause. The JIS profile
       # supplies only a clause list labeller, so deeper lists share its counter.
@@ -422,8 +466,13 @@ module Metanorma
           within_example(type) do
             within_figure(type) do
               within_labelled_block(element, type) do
-                children_of(element, kind).map do |child|
-                  project(child, **child_params_for(kind, type, depth, annex))
+                within_bibliography(element) do
+                  within_skipped(element, type, annex) do
+                    children_of(element, kind).map do |child|
+                      project(child,
+                              **child_params_for(kind, type, depth, annex))
+                    end
+                  end
                 end
               end
             end
@@ -431,6 +480,7 @@ module Metanorma
         end
         node = { "id" => node_id(element), "type" => type,
                  "children" => children }
+        @box_ids[node["id"]] = true if type == "box"
         # Clause 0 takes no place in the clause sequence (kaleidl 0.1.12).
         node["number"] = "0" if @zero_id && node["id"] == @zero_id
         # An author's hand-set number ("3bis", "0") is used verbatim.
@@ -439,15 +489,42 @@ module Metanorma
         # The same holds for the appendices of an annex.
         number ||= attribute_value(element, :autonum) if !annex && kind_of_any?(element, ANNEX_NAMES)
         number ||= attribute_value(element, :autonum) if @appendices.key?(element)
-        node["number"] = number if number && !UNLABELED_TYPES.include?(type)
+        node["number"] = number if number && !UNLABELED_TYPES.include?(type) &&
+          !SEQUENCE_ONLY_TYPES.include?(type)
+        # isodoc counts each bibliography section's boxes from 1.
+        if type == "box" && @bibliography == :informative
+          node["number"] = (@bibliography_boxes += 1).to_s
+        end
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
-        context = context_for(type, annex, element) ||
+        # A running paragraph scopes its own notes as the clause it is.
+        context_type = type == "paragraph" ? clause_type(depth) : type
+        context = context_for(context_type, annex, element) ||
           preface_context_for(element, kind) ||
           block_context_for(type, kind)
         node["context"] = context if context && labeled_descendants?(node)
         record_isodoc_autonum(element, node["id"])
+        record_text_caption(element, type, node["id"])
         node
+      end
+
+      def record_text_caption(element, type, id)
+        name = CAPTION_ATTRIBUTES[type]
+        return unless name && element.class.attributes.key?(name)
+
+        captions = Array(element.public_send(name))
+        return if captions.empty?
+
+        @text_captions[id] = true unless
+          captions.any? { |caption| autonum_marker?(caption, id) }
+      end
+
+      def autonum_marker?(model, id)
+        if semx_element?(model)
+          return model.element_attr == "autonum" && model.source == id
+        end
+
+        declared_children(model).any? { |child| autonum_marker?(child, id) }
       end
 
       def remember_appendices(annex)
@@ -595,6 +672,46 @@ module Metanorma
         !@figures_in_blocks && @in_labelled_block && %w[figure subfigure].include?(type)
       end
 
+      # isodoc un/xref.rb skips an unnumbered clause of an annex together
+      # with everything under it.
+      def within_skipped(element, type, annex)
+        outer = @in_skipped
+        @in_skipped = true if @running_paragraphs && annex &&
+          type == "unnumbered"
+        yield
+      ensure
+        @in_skipped = outer
+      end
+
+      # isodoc un/xref.rb numbers no paragraph of the bibliography, and
+      # its boxes join the body's sequence only in normative references;
+      # elsewhere each of its sections counts its own.
+      def within_bibliography(element)
+        outer = @bibliography
+        if @bibliography_members.key?(element)
+          @bibliography = normative?(element) ? :normative : :informative
+          @bibliography_boxes = 0
+        end
+        yield
+      ensure
+        @bibliography = outer
+      end
+
+      def bibliography?(element)
+        @bibliography || @bibliography_members.key?(element)
+      end
+
+      # isodoc un/xref.rb numbers no clause of the bibliography either.
+      def unnumbered_back_matter?(element)
+        @running_paragraphs && bibliography?(element) &&
+          section?(element) && !normative?(element)
+      end
+
+      def normative?(element)
+        kind_of_any?(element, REFERENCES_NAMES) &&
+          attribute_value(element, :normative) == "true"
+      end
+
       def within_example(type)
         outer = @in_example
         @in_example = true if type == "example"
@@ -651,19 +768,29 @@ module Metanorma
         return [:preface, "preface"] if preface?(element)
         # An annex nested in an annex is one of its clauses ("B.1").
         if kind_of_any?(element, ANNEX_NAMES)
-          return [:section, annex ? clause_type(depth) : "annex"]
+          return [:section, "annex"] unless annex
+          return [:section, "unnumbered"] if skipped?(element)
+          if running_paragraph?(element, annex)
+            return [:section, "paragraph"]
+          end
+
+          return [:section, clause_type(depth)]
         end
         if @hoisted_id && element_id(element) == @hoisted_id
           return [:section, clause_type(depth)]
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
+        return [:section, "unnumbered"] if @in_skipped && section?(element)
+        return [:section, "unnumbered"] if unnumbered_back_matter?(element)
+        return [:section, "paragraph"] if running_paragraph?(element, annex)
         return [:section, "unnumbered"] if unnumbered?(element, depth)
         return [:section, "subclause"] if term?(element)
         if section?(element)
           return [:section, clause_type(depth)]
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
+        return [:block, box_type(element)] if box?(element)
 
         BLOCK_KINDS.each do |block_name, type|
           klass = self.class.model_class(block_name)
@@ -680,6 +807,46 @@ module Metanorma
         end
 
         [:other, "other"]
+      end
+
+      # isodoc un/xref.rb numbers these even when marked unnumbered,
+      # except in an annex.
+      def running_paragraph?(element, annex)
+        return false unless @running_paragraphs && !bibliography?(element)
+
+        # An annex's own clauses may share the annex model.
+        name = xml_element_name(element)
+        name = "clause" if annex && name == "annex"
+        return false unless PARAGRAPH_HOLDERS.include?(name)
+        return false if annex && attribute_value(element, :unnumbered) == "true"
+
+        children = child_element_names(element)
+        !children.intersect?(NONTERMINAL_ELEMENTS) &&
+          children.intersect?(PARAGRAPH_ELEMENTS)
+      end
+
+      # The XML elements under this one, in a parsed or a built model.
+      def child_element_names(element)
+        parsed = element.element_order.to_a.select(&:element?).map(&:name)
+        return parsed unless parsed.empty?
+
+        element_rules(element).filter_map do |name, attribute|
+          name unless Array(element.public_send(attribute)).empty?
+        end
+      end
+
+      def box?(element)
+        @boxes && kind_of_any?(element, [ADMONITION_NAME])
+      end
+
+      def box_type(element)
+        attribute_value(element, :unnumbered) == "true" ? "other" : "box"
+      end
+
+      # An unnumbered clause of an annex, or one under it.
+      def skipped?(element)
+        @running_paragraphs &&
+          (@in_skipped || attribute_value(element, :unnumbered) == "true")
       end
 
       # A units note the flavor leaves unnumbered takes no number from the
@@ -715,8 +882,12 @@ module Metanorma
 
       # Whether the element's model class maps one of the XML elements.
       def maps_element?(element, names)
-        mapping = element.class.mappings_for(:xml, element.lutaml_register)
-        mapping ? names.include?(mapping.root_element.to_s) : false
+        names.include?(xml_element_name(element))
+      end
+
+      def xml_element_name(element)
+        element.class.mappings_for(:xml, element.lutaml_register)
+          &.root_element.to_s
       end
 
       def clause_type(depth)
@@ -754,7 +925,7 @@ module Metanorma
         case type
         when "document" then { depth: 0, annex: false }
         when "annex" then { depth: 0, annex: true }
-        when "clause", "subclause", "unnumbered"
+        when "clause", "subclause", "paragraph", "unnumbered"
           { depth: depth + 1, annex: annex }
         else { depth: depth, annex: annex }
         end
@@ -787,13 +958,23 @@ module Metanorma
           members.concat(ordered_children(sections, SECTIONS_CONTAINER_CHILDREN))
         end
         members.concat(declared_members(element, %i[annex]))
-        declared_members(element, %i[bibliography]).each do |bibliography|
-          members.concat(ordered_children(bibliography, %i[references clause]))
-        end
+        members.concat(bibliography_members(element))
         sort_by_displayorder(members)
       end
 
+      # Remembered for within_bibliography.
+      def bibliography_members(root)
+        wrappers = declared_members(root, %i[bibliography])
+        members = wrappers.flat_map do |bibliography|
+          ordered_children(bibliography, %i[references clause])
+        end
+        members.each { |member| @bibliography_members[member] = true }
+      end
+
       def hoisted_preface_introduction(preface)
+        # isodoc un/xref.rb numbers nothing in the preface as a clause.
+        return [] if @running_paragraphs
+
         introduction = declared_members(preface, %i[introduction]).first
         return [] if introduction.nil?
 
@@ -948,6 +1129,7 @@ module Metanorma
         @relevant_names ||= SECTION_NAMES + REFERENCES_NAMES + ANNEX_NAMES +
           TERM_NAMES + LIST_NAMES + BLOCK_KINDS.keys + [SOURCECODE_NAME]
         kind_of_any?(element, @relevant_names) || term?(element) ||
+          box?(element) ||
           maps_element?(element, SECTION_ELEMENTS)
       end
     end
