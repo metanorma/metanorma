@@ -51,6 +51,9 @@ module IsoDoc
     def presxml_convert_init(docxml, filename, dir)
       @outputdir = dir
       @outputfile = Pathname.new(filename).basename.to_s
+      # Caption index-term stripping runs once per captioned block; when the
+      # document has no index terms at all, skip those per-caption queries.
+      @doc_has_index = !docxml.at(ns("//index")).nil?
       docid_prefixes(docxml) # feeds @xrefs.parse citation processing
       provide_ids docxml # feeds @xrefs.parse
       bibitem_lookup(docxml) # feeds citeas

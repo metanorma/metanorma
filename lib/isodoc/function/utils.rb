@@ -32,14 +32,6 @@ module IsoDoc
         Metanorma::Utils::noko_html(&)
       end
 
-      # Character data an XML fragment parse returns as one text node
-      # holding it unchanged. "<" and "&" begin markup and entity
-      # references (a stray "&" is dropped), a carriage return becomes a
-      # line feed, "]]>" is not character data, and the C0 controls other
-      # than tab and line feed -- with U+FFFE and U+FFFF -- are dropped.
-      FRAGMENT_PARSED_AWAY =
-        /[<&\r]|\]\]>|[\x00-\x08\x0B\x0C\x0E-\x1F\u{FFFE}\u{FFFF}]/
-
       # Calls a reused Moxml context serves before it is retired and a
       # fresh one minted. A Moxml context can retain every wrapper minted
       # against it for its lifetime (strong table on some rubies), so it
@@ -50,8 +42,7 @@ module IsoDoc
       # text node holding +text+ unchanged? Only such text can skip the
       # parser: anything else comes out of it different from what went in.
       def fragment_verbatim_text?(text)
-        text.is_a?(String) && text.encoding == Encoding::UTF_8 &&
-          text.valid_encoding? && !text.match?(FRAGMENT_PARSED_AWAY)
+        Metanorma::Utils.fragment_verbatim_text?(text)
       end
 
       # +text+ serialised as the one text node a fragment parse of it
@@ -63,6 +54,13 @@ module IsoDoc
       # the document is per call, the context is renewed periodically,
       # and the nodes are dropped the moment they are serialised.
       def text_node_xml(text)
+        # Verbatim character data serialises to itself, with one exception:
+        # the text-node serializer escapes ">" as "&gt;". Returning the
+        # string directly skips minting a Moxml document and text node for
+        # every label and identifier (thousands per presentation build).
+        text.is_a?(String) && fragment_verbatim_text?(text) &&
+          !text.include?(">") and return text
+
         calls = @text_node_xml_calls = @text_node_xml_calls.to_i + 1
         if @text_node_xml_context.nil? || calls > TEXT_NODE_XML_CALLS
           @text_node_xml_context = Moxml.new
