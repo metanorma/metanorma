@@ -340,9 +340,21 @@ module Metanorma
             # The parser loses the text of a string split by a comment or a
             # processing instruction. CDATA keeps anything that looks alike.
             xml = source.to_xml.gsub(SKIPPED) { Regexp.last_match(1) }
-            whole = wrapper.from_xml("<wrapper>#{xml}</wrapper>").element
+            whole = wrapper
+              .from_xml("<wrapper#{namespaces(source)}>#{xml}</wrapper>").element
             whole.lutaml_parent = node.lutaml_parent
             whole
+          end
+
+          # The prefixes declared further up, which the element's own XML
+          # leaves out: without them <o:license> would read as <license>.
+          def namespaces(source)
+            source.in_scope_namespaces.filter_map do |ns|
+              next if ns.prefix == "xml"
+
+              name = ns.prefix.to_s.empty? ? "xmlns" : "xmlns:#{ns.prefix}"
+              " #{name}=#{ns.uri.to_s.encode(xml: :attr)}"
+            end.join
           end
 
           def wrap(type, name)

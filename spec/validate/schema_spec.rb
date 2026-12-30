@@ -795,6 +795,24 @@ RSpec.describe Metanorma::Standoc do
         .to contain_exactly(a_string_including("'allxowed' is not a license"))
     end
 
+    it "leaves out an element of a namespace declared on the root" do
+      licenses = "<o:license>x</o:license><license>allowed</license>"
+      expect(license_findings(licenses)).to be_empty
+    end
+
+    it "reads the value of a document in the Metanorma namespace" do
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(license_rules("[allowed]"))
+      root = Moxml.new.parse(<<~XML).root
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" xmlns:o="urn:a&amp;b"><bibdata>
+          <license>x</license><o:license>y</o:license><docnumber>1</docnumber>
+        </bibdata></metanorma>
+      XML
+      model_validator.schematron_validate(root)
+      expect(converter.log.diagnostics.map(&:message))
+        .to contain_exactly(a_string_including("'x' is not a license"))
+    end
+
     it "treats an empty string field as absent, whatever the list holds" do
       expect(license_findings("<license/>", allowed: "['']"))
         .to contain_exactly(a_string_including("'' is not a license"))
