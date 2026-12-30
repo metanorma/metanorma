@@ -50,6 +50,7 @@ module Metanorma
       autoload :Locality, "#{__dir__}/builder/locality"
       autoload :MathCleanup, "#{__dir__}/builder/math_cleanup"
       autoload :Source, "#{__dir__}/builder/source"
+      autoload :TableColumns, "#{__dir__}/builder/table_columns"
       include Blocks
       include ExtensionMetadata
       include MathCleanup
@@ -723,8 +724,10 @@ module Metanorma
                 (line_break_node?(children[i - 1]) ||
                  footnote_node?(children[i + 1]))
               text = child.text.to_s
-              text = " #{text}" if line_break_node?(children[i - 1]) &&
-                !text.empty? && !text.match?(/\A\s/)
+              if line_break_node?(children[i - 1]) && !text.empty? &&
+                  !text.match?(/\A(?:#{::Metanorma::Utils::CJK})/)
+                text = " #{text}"
+              end
               text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
               append(target, "#text", smart_text(text)) unless text.empty?
             else
@@ -951,7 +954,7 @@ module Metanorma
         @converter&.track_xref_target(element.target)
         source_text = node.content.to_s
         source_text = reference_arg_text(node) if source_text.empty?
-        content = apply_xref_flags(element, source_text)
+        content = apply_xref_flags(element, source_text).strip
         children = Array(node.children)
         if !element.target.empty? && content != element.target &&
            !(content.empty? && children.empty?)
@@ -960,7 +963,8 @@ module Metanorma
             if children.empty?
               OrderedChildren.attach_text(display, smart_text(content))
             else
-              inline_content(display, node, "document/xref")
+              inline_content(display, node, "document/xref",
+                             children: trimmed_display_children(children))
             end
           end
           element.display_text = display
@@ -1028,6 +1032,7 @@ module Metanorma
                    arg.name.to_s.empty? ? arg.value.to_s : "#{arg.name}=#{arg.value}"
                  end.join(",")
                end
+        text = text.strip
         return if text.empty?
         return if args.empty? && text == target
 
@@ -1038,11 +1043,35 @@ module Metanorma
         display = C::Inline::DisplayTextElement.new
         children = Array(node.children)
         if locality.stacks.empty? && args.empty? && !children.empty?
-          inline_content(display, node, "document/xref")
+          inline_content(display, node, "document/xref",
+                         children: trimmed_display_children(children))
         else
           OrderedChildren.attach_text(display, smart_text(locality.text))
         end
         element.display_text = display
+      end
+
+      def trimmed_display_children(children)
+        result = Array(children).dup
+        first = result.first
+        if first.is_a?(CORE::TextContent)
+          text = first.text.to_s.lstrip
+          if text.empty?
+            result.shift
+          else
+            result[0] = first.dup.tap { |node| node.text = text }
+          end
+        end
+        last = result.last
+        if last.is_a?(CORE::TextContent)
+          text = last.text.to_s.rstrip
+          if text.empty?
+            result.pop
+          else
+            result[-1] = last.dup.tap { |node| node.text = text }
+          end
+        end
+        result
       end
 
       # The legacy `fn` cross-reference modifier: `<<anchor,fn>>` renders
@@ -1252,10 +1281,12 @@ module Metanorma
           )
         end
         unsupported(node, path, "table grid") if node.grid
-        cols = Array(node.cols).map(&:to_s)
-        if cols.size > 1 && cols.all? { |col| col.match?(/\d/) }
-          result.colgroup = C::Tables::ColGroupElement.new(col: cols.map do |width|
-            C::Tables::ColElement.new(width: width)
+        columns = TableColumns.parse(node.cols)
+        if columns.size > 1
+          result.colgroup = C::Tables::ColGroupElement.new(col: columns.map do |column|
+            C::Tables::ColElement.new(
+              width: TableColumns.width_string(column.percentage),
+            )
           end)
         end
         body = C::Tables::TableBodySection.new

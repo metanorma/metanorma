@@ -121,4 +121,93 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     paragraph = first_clause(root).paragraphs.first
     expect(paragraph.to_xml).to include("<mtext>\u00a0ln\u00a0</mtext>")
   end
+
+  it "gives columns the AsciiDoc percentages, alignment and cell style" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="3a,22a"]
+      |===
+      | Name | Definition
+      |===
+    ADOC
+
+    table = first_clause(root).tables.first
+    expect(table.colgroup.col.map(&:width)).to eq(%w[12% 88%])
+    cell = table.tbody.tr.first.td.first
+    expect(cell.align).to eq("left")
+    expect(cell.p).not_to be_empty
+  end
+
+  it "does not treat a multi-line first row as an implicit header row" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="1a,1a,2a"]
+      |===
+      h| Name 2+| First line +
+      second line
+
+      * one
+      * two
+      h| Row 2+| Value
+      |===
+    ADOC
+
+    table = first_clause(root).tables.first
+    expect(table.thead).to be_nil
+    expect(table.tbody.tr.size).to eq(2)
+    expect(table.tbody.tr.first.th.first.text).to eq(["Name"])
+    expect(table.tbody.tr.first.td.first.p.first.br.size).to eq(1)
+  end
+
+  it "collapses a hard line break before CJK without a space" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      Paragraph +
+      基準地域メッシュ
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.text).to eq(["Paragraph", "基準地域メッシュ"])
+    expect(paragraph.br.size).to eq(1)
+  end
+
+  it "keeps the line indentation after a hard line break" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      Paragraph +
+        indented line
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.text).to eq(["Paragraph", "   indented line"])
+    expect(paragraph.br.size).to eq(1)
+  end
+
+  it "trims the display text of a cross reference" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See <<target,  spaced display >>.
+
+      [[target]]
+      === Target
+    ADOC
+
+    xref = first_clause(root).paragraphs.first.xref.first
+    expect(xref.display_text.text.join).to eq("spaced display")
+  end
 end

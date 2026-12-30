@@ -17,6 +17,7 @@ module Metanorma
           attribute :semx_id, :string
           attribute :autonum, :string
           attribute :displayorder, :integer
+          attribute :colgroup, ColGroupElement
           attribute :thead, TableHeadSection
           attribute :tbody, TableBodySection
           attribute :tfoot, TableFootSection
@@ -30,7 +31,6 @@ module Metanorma
           attribute :sourcecode,
                     Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
                     collection: true
-          attribute :colgroup, ColGroupElement
 
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
           attribute :fmt_xref_label,
@@ -76,13 +76,13 @@ module Metanorma
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum
             map_attribute "displayorder", to: :displayorder
+            map_element "colgroup", to: :colgroup
             map_element "thead", to: :thead
             map_element "tbody", to: :tbody
             map_element "tfoot", to: :tfoot
             map_element "key", to: :key
             map_element "note", to: :note
             map_element "dl", to: :dl
-            map_element "colgroup", to: :colgroup
             map_element "example", to: :example
             map_element "sourcecode", to: :sourcecode
             map_element "fmt-name", to: :fmt_name

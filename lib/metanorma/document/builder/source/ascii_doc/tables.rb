@@ -61,7 +61,7 @@ module Metanorma
                 core.set_attr("footer", "true") if i >= source_rows.size - footers
                 restore_cells(row, core)
               end
-              apply_column_alignments(table, target_rows)
+              apply_column_specs(table, target_rows)
             end
 
             def header_row_count(table)
@@ -88,24 +88,32 @@ module Metanorma
                   .split("%")
             end
 
-            # AsciiDoc column alignment shorthand from the table's `cols`.
-            COLUMN_ALIGNMENTS = {
-              "<" => "left", "^" => "center", ">" => "right",
-            }.freeze
-
-            def apply_column_alignments(table, rows)
-              cols = Array(table.cols).map do |col|
-                COLUMN_ALIGNMENTS[col.to_s.strip] || col.to_s.strip
-              end
-              return if cols.empty?
+            def apply_column_specs(table, rows)
+              columns = ::Metanorma::Document::Builder::TableColumns
+                .parse(table.cols)
+              return if columns.empty?
 
               rows.each do |row|
-                Array(row.cells).each_with_index do |cell, index|
-                  alignment = cols[index]
-                  next if alignment.to_s.empty?
-
-                  cell.alignment = alignment if cell.alignment.to_s.empty?
+                column = 0
+                Array(row.cells).each do |cell|
+                  spec = columns[column]
+                  apply_cell_column_spec(cell, spec, row) if spec
+                  column += cell.colspan.to_i.positive? ?
+                    cell.colspan.to_i : 1
                 end
+              end
+            end
+
+            def apply_cell_column_spec(cell, spec, row)
+              header = cell.header || row.header || cell.style == "h"
+              if !header && cell.style.to_s.empty? && spec.style
+                cell.style = spec.style
+              end
+              if cell.alignment.to_s.empty? && spec.halign
+                cell.alignment = spec.halign
+              end
+              if cell.vertical_alignment.to_s.empty? && spec.valign
+                cell.vertical_alignment = spec.valign
               end
             end
 
@@ -124,7 +132,15 @@ module Metanorma
             end
 
             def source_row_lines(row)
-              Array(row.columns).filter_map(&:source_line)
+              columns = Array(row.columns)
+              starts = columns.filter_map(&:source_line)
+              return [] if starts.empty?
+
+              start = starts.min
+              span = columns.map do |column|
+                Array(column.content).map(&:to_s).join.count("\n")
+              end.max.to_i
+              [start, start + span]
             end
 
             def header_row?(table)
