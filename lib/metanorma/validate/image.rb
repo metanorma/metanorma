@@ -285,12 +285,33 @@ module Metanorma
           false
         end
 
+        # A symbol or Macintosh font may have no Unicode subtable. Check each
+        # encoding for a readable glyph, without matching it to the SVG text.
         def mapped_glyph?(font)
           cmap = font.table("cmap") or return false
+          data = font.table_data("cmap")
           glyphs = Fontisan::GlyphAccessor.new(font)
-          cmap.unicode_mappings.any? do |_, id|
-            id.positive? && glyphs.glyph_for_id(id)
+          cmap.read_encoding_records(data).any? do |record|
+            table = cmap.extract_subtable_data(record, data) or next
+            cmap_glyph_ids(cmap, table).any? do |id|
+              id.positive? && glyphs.glyph_for_id(id)
+            end
           end
+        end
+
+        def cmap_glyph_ids(cmap, table)
+          mappings = {}
+          case table.unpack1("n")
+          when 0 # byte encoding table
+            return table.byteslice(6, 256).bytes if table.bytesize >= 262
+          when 6 # trimmed array
+            table.bytesize >= 10 or return []
+            count = table.unpack1("@8n")
+            return table.unpack("@10n#{count}") if table.bytesize >= 10 + (count * 2)
+          when 4 then cmap.parse_format_4(table, mappings)
+          when 12 then cmap.parse_format_12(table, mappings)
+          end
+          mappings.values
         end
 
         def svg_document(img)

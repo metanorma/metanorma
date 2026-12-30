@@ -1636,6 +1636,59 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(validator.font_data_uri?("data:#{svg_font_src(partial)}")).to be false
   end
 
+  # Give the same glyph in TestBox a single cmap in each encoding.
+  [[3, 0, 4], [3, 1, 6], [1, 0, 6], [1, 0, 0]].each do |platform, encoding, format|
+    it "accepts an embedded font with just cmap #{platform}/#{encoding} format #{format}" do
+      converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+      validator = Metanorma::Standoc::Validate.new(converter)
+      bytes = svg_font_with_cmap(platform, encoding, format)
+      uri = "data:font/ttf;base64,#{Base64.strict_encode64(bytes)}"
+      expect(validator.font_data_uri?(uri)).to be true
+    end
+  end
+
+  it "keeps the font choice and warns once for a fontless embedded svgmap" do
+    File.write("map-text.svg", <<~SVG)
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+        <text x="1" y="9">a</text>
+      </svg>
+    SVG
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :no-pdf:
+      :no-isobib:
+
+      == Clause
+
+      [[a]]
+      === A
+
+      [.svgmap]
+      ====
+      image::map-text.svg[fonts=embedded]
+
+      * <<a,x>>; http://foo
+      ====
+
+      [.svgmap]
+      ====
+      image::map-text.svg[fonts=document]
+
+      * <<a,x>>; http://foo
+      ====
+    INPUT
+    errors = convert_and_capture_errors(input)
+    doc = Nokogiri::XML(File.read("test.xml"))
+    images = doc.xpath("//*[local-name()='figure']/*[local-name()='image']" \
+                       "[*[local-name()='svg']]")
+    expect(images.map { |img| img["fonts"] }).to eq %w[embedded document]
+    expect(errors.scan(/^STANDOC_80 /).size).to eq 1
+  ensure
+    FileUtils.rm_f "map-text.svg"
+  end
+
   it "validates SVG in svgmap context" do
     FileUtils.cp "spec/fixtures/action_schemaexpg1.svg",
                  "action_schemaexpg1.svg"
@@ -2493,6 +2546,26 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   # TestBox contains a single rectangular glyph mapped to "a".
   def svg_font_bytes
     File.binread("spec/fixtures/box.woff2")
+  end
+
+  def svg_font_with_cmap(platform, encoding, format)
+    tables = Fontisan::FontLoader.load("spec/fixtures/box.woff2").table_data.dup
+    header = [0, 1, platform, encoding, 12].pack("n4N")
+    tables["cmap"] = header + single_glyph_subtable(format, tables["cmap"])
+    Fontisan::SfntBuilder.build(flavor: 0x10000, tables: tables.sort.to_h)
+  end
+
+  def single_glyph_subtable(format, cmap)
+    case format
+    when 0 then [0, 262, 0, 1].pack("n3x97Cx158") # 'a' => glyph 1
+    when 6 then [6, 12, 0, 97, 1, 1].pack("n*")
+    when 4
+      # Change TestBox's first segment from 'a' to the symbol at U+F04A.
+      table = cmap[12..]
+      table[14, 2] = table[20, 2] = [0xF04A].pack("n")
+      table[24, 2] = [1 - 0xF04A].pack("n")
+      table
+    end
   end
 
   def svg_font_src(bytes = svg_font_bytes)

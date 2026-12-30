@@ -6,7 +6,7 @@ module Metanorma
     module Image
       def svgmap_cleanup(xmldoc)
         xmldoc.at("//svgmap") or return xmldoc
-        svgmap_moveattrs(xmldoc)
+        images = svgmap_moveattrs(xmldoc)
         svgmap_populate(xmldoc)
         processed = Vectory::SvgMapping.new(xmldoc, @localdir).call.to_xml
 
@@ -21,6 +21,7 @@ module Metanorma
         end
 
         new_doc = Moxml.new.parse(processed)
+        svgmap_restore_images(new_doc, images) unless images.empty?
         old_root = xmldoc.root
         new_root = new_doc.root
         old_root.children.each(&:remove)
@@ -29,7 +30,7 @@ module Metanorma
       end
 
       def svgmap_moveattrs(xmldoc)
-        xmldoc.xpath("//svgmap").each do |s|
+        xmldoc.xpath("//svgmap").each_with_object({}) do |s, images|
           f = s.at(".//figure") or next
           (t = s.at("./name")) && !f.at("./name") and
             f.add_first_child t.remove
@@ -38,6 +39,17 @@ module Metanorma
             s.delete("anchor")
           end
           svgmap_moveattrs1(s, f)
+          image = f.at("./image[@fonts]") and images[f["id"]] = image.dup
+        end
+      end
+
+      # Vectory replaces the image with its link-rewritten SVG. Keep explicit
+      # font choices on the standard image wrapper, keyed by the surviving figure.
+      def svgmap_restore_images(doc, images)
+        doc.xpath("//figure/m:svg", "m" => SVG_NS).each do |svg|
+          image = images[svg.parent["id"]] or next
+          svg.replace(image)
+          image << svg
         end
       end
 
