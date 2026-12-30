@@ -551,12 +551,16 @@ module Metanorma
         node["children"].each do |child|
           if child["type"] == "paragraph"
             qualify_paragraph(child["id"], path, slot)
-          elsif CLAUSE_TYPES.include?(child["type"])
-            label = labels_by_id[child["id"]] or next
-            qualify_section(child, path + [label.sequence_value])
+          elsif numbered_clause?(child)
+            position = annex_section_number(path.size, slot)
+            qualify_section(child, path + [position])
             slot += 1
           end
         end
+      end
+
+      def numbered_clause?(node)
+        CLAUSE_TYPES.include?(node["type"]) && labels_by_id.key?(node["id"])
       end
 
       def qualify_paragraph(id, path, slot)

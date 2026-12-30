@@ -116,6 +116,13 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(refs).to eq(%w[I.1.I.A.1 II.1.1])
   end
 
+  it "uses the annex parent's position even when its number is explicit" do
+    sections.annex.first.clause.first.number = "40"
+    render("un", document: sections) do |html|
+      expect(html).to include(">paragraph I.1.I.A.1</a>")
+    end
+  end
+
   it "updates the full annex path in links and the local number in titles" do
     render("un", document: sections) do |html|
       expect(html).to include(">paragraph I.1.I.A.1</a>",
