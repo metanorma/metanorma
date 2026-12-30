@@ -32,13 +32,20 @@ module Metanorma
             TITLED_INCLUDE = /^[.][^\n]+\n(?:[ \t]*\n)*include::([^\[]+)\[[^\]]*\]/
 
             def call(target:, base_dir:, options:, context:)
-              content = @resolver.call(target: target, base_dir: base_dir,
-                                       options: options, context: context)
+              content = ensure_newline(
+                @resolver.call(target: target, base_dir: base_dir,
+                               options: options, context: context)
+              )
               content = inline_titled_includes(
                 content, File.dirname(File.expand_path(target, base_dir))
               )
               @texts << content
               content
+            end
+
+            def ensure_newline(content)
+              text = content.to_s
+              text.empty? || text.end_with?("\n") ? text : "#{text}\n"
             end
 
             # The Ceradoc AsciiDoc parser folds a block title immediately
@@ -50,8 +57,10 @@ module Metanorma
               content.gsub(TITLED_INCLUDE) do
                 directive = Regexp.last_match(0)
                 target = Regexp.last_match(1).strip
-                included = @resolver.call(target: target, base_dir: base_dir,
-                                          options: nil, context: {})
+                included = ensure_newline(
+                  @resolver.call(target: target, base_dir: base_dir,
+                                 options: nil, context: {})
+                )
                 @texts << included
                 prefix = directive[/\A.*?\n/].to_s
                 "#{prefix}\n#{included}"
@@ -72,6 +81,12 @@ module Metanorma
           autoload :Tables, "#{__dir__}/ascii_doc/tables"
           # The list item anchors the CoreModel leaves as literal text.
           autoload :ListItems, "#{__dir__}/ascii_doc/list_items"
+          # The index macros Ceradoc drops from definition items.
+          autoload :DefinitionLists, "#{__dir__}/ascii_doc/definition_lists"
+          # The extra anchors on a multi-anchor source line.
+          autoload :AnchorRuns, "#{__dir__}/ascii_doc/anchor_runs"
+          # The legacy quote move around index elements.
+          autoload :QuoteIndexes, "#{__dir__}/ascii_doc/quote_indexes"
           # The named footnote reuse `footnote:name[]`.
           autoload :Footnotes, "#{__dir__}/ascii_doc/footnotes"
           # Bare autolink trailing punctuation.
@@ -80,9 +95,11 @@ module Metanorma
           class << self
             def parse(source, format: nil, base_dir: nil,
                       resolve_includes: false)
-              parsed = ::Ceradoc::AsciiDoc.parse(source)
-              core = ::Ceradoc::AsciiDoc.parse_to_core(source)
-              texts = [source]
+              text = source.to_s
+              text = "#{text}\n" unless text.empty? || text.end_with?("\n")
+              parsed = ::Ceradoc::AsciiDoc.parse(text)
+              core = ::Ceradoc::AsciiDoc.parse_to_core(text)
+              texts = [text]
               if resolve_includes && base_dir
                 parsed = resolve_parsed(parsed, base_dir)
                 recorder = IncludeTextRecorder.new(base_dir)
@@ -90,6 +107,7 @@ module Metanorma
                 texts.concat(recorder.texts)
               end
               normalize(parsed, core)
+              AnchorRuns.apply(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
               check_frontmatter(parsed, core)
               core
@@ -114,6 +132,8 @@ module Metanorma
               list_item_breaks(parsed, core)
               table_cell_comments(core)
               nested_lists(core)
+              DefinitionLists.apply(parsed, core)
+              QuoteIndexes.apply(core)
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core)
@@ -355,6 +375,16 @@ module Metanorma
               end
               return out unless node.is_a?(Lutaml::Model::Serializable)
 
+              if node.is_a?(::Ceradoc::AsciiDoc::Model::Inline::Macro)
+                out << node.text.to_s
+                return out
+              end
+              if node.is_a?(
+                ::Ceradoc::AsciiDoc::Model::Inline::CrossReference
+              )
+                out << Array(node.args).first.to_s
+                return out
+              end
               value = begin node.content rescue nil end
               case value
               when String then out << value
@@ -394,6 +424,8 @@ module Metanorma
               case child
               when ::Ceradoc::CoreModel::TextContent
                 child.text.to_s
+              when ::Ceradoc::CoreModel::CrossReferenceElement
+                xref_flat_text(child)
               when ::Ceradoc::CoreModel::InlineElement
                 if Array(child.children).empty?
                   child.content.to_s
@@ -405,6 +437,16 @@ module Metanorma
               else
                 child.respond_to?(:flat_text) ? child.flat_text.to_s : ""
               end
+            end
+
+            # The text a cross-reference displays, as the builder emits it:
+            # an xref whose content is just its target has no display text.
+            def xref_flat_text(child)
+              children = Array(child.children)
+              content = child.content.to_s
+              return content if children.empty? && content != child.target.to_s
+
+              children.map { |c| child_flat_text(c) }.join
             end
 
             # A hard line break (` +` at the end of a line) inside an
@@ -457,32 +499,45 @@ module Metanorma
               cut_index = 0
               skip_space = false
               Array(item.children).each do |child|
-                unless child.is_a?(::Ceradoc::CoreModel::TextContent)
-                  new_children << child
-                  next
-                end
-
-                text = child.text.to_s
-                start = 0
-                start += 1 if skip_space && text.start_with?(" ")
-                skip_space = false
+                flat = child_flat_text(child)
+                length = flat.length
                 while cut_index < cut_positions.size &&
-                    cut_positions[cut_index] <= position + text.length
-                  cut = cut_positions[cut_index] - position
-                  segment = text[start...cut]
-                  new_children << ::Ceradoc::CoreModel::TextContent.new(text: segment) unless segment.empty?
+                    cut_positions[cut_index] == position
                   new_children << ::Ceradoc::CoreModel::HardLineBreakElement.new
-                  start = cut
-                  if start >= text.length
-                    skip_space = true
-                  elsif text[start] == " "
-                    start += 1
-                  end
                   cut_index += 1
+                  skip_space = true
                 end
-                tail = text[start..].to_s
-                new_children << ::Ceradoc::CoreModel::TextContent.new(text: tail) unless tail.empty?
-                position += text.length
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  text = child.text.to_s
+                  start = 0
+                  start += 1 if skip_space && text.start_with?(" ")
+                  skip_space = false
+                  while cut_index < cut_positions.size &&
+                      cut_positions[cut_index] <= position + text.length
+                    cut = cut_positions[cut_index] - position
+                    segment = text[start...cut]
+                    new_children << ::Ceradoc::CoreModel::TextContent.new(text: segment) unless segment.empty?
+                    new_children << ::Ceradoc::CoreModel::HardLineBreakElement.new
+                    start = cut
+                    if start >= text.length
+                      skip_space = true
+                    elsif text[start] == " "
+                      start += 1
+                    end
+                    cut_index += 1
+                  end
+                  tail = text[start..].to_s
+                  new_children << ::Ceradoc::CoreModel::TextContent.new(text: tail) unless tail.empty?
+                else
+                  new_children << child
+                  if cut_index < cut_positions.size &&
+                      cut_positions[cut_index] == position + length
+                    new_children << ::Ceradoc::CoreModel::HardLineBreakElement.new
+                    cut_index += 1
+                    skip_space = true
+                  end
+                end
+                position += length
               end
               if cut_index.positive?
                 item.children = new_children
@@ -508,14 +563,16 @@ module Metanorma
               children.each do |child|
                 if child.is_a?(::Ceradoc::CoreModel::ListBlock)
                   depth = list_depth(child)
-                  if !stack.empty? && depth > stack.last.first
+                  if !stack.empty? && depth > stack.last.first &&
+                      !separate_styled_list?(stack.last.last, child)
                     attach_nested_list(stack.last.last, child)
                     stack << [depth, child]
                     changed = true
                     next
                   end
                   stack.pop while !stack.empty? &&
-                    depth <= stack.last.first
+                    (depth <= stack.last.first ||
+                     separate_styled_list?(stack.last.last, child))
                   if stack.empty?
                     result << child
                   else
@@ -529,6 +586,21 @@ module Metanorma
                 end
               end
               changed ? result : nil
+            end
+
+            # A deeper-marker list introduced by its own block attribute list
+            # after a blank line starts a new sibling list, as Asciidoctor
+            # breaks the nesting there; without the blank line (or without an
+            # attribute list) the deeper list nests under the last item.
+            def separate_styled_list?(previous, child)
+              return false if Array(child.element_attributes).empty?
+
+              last_item = Array(previous.items).last
+              line = last_item&.source_line
+              child_line = child.source_line
+              return false unless line && child_line
+
+              child_line.to_i > line.to_i + 1
             end
 
             def attach_nested_list(list, nested)

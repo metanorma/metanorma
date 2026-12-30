@@ -77,6 +77,24 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(paragraph.br.size).to eq(1)
   end
 
+  it "restores a hard line break after an inline macro in a list item" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * The mole is called the ((Avogadro number)). +
+      The amount of substance is a measure.
+    ADOC
+
+    list = first_list(root, :ul)
+    paragraph = list.listitem.first.paragraphs.first
+    expect(paragraph.br.size).to eq(1)
+    expect(paragraph.text.join).to eq(
+      "The mole is called the Avogadro number. The amount of substance is a measure."
+    )
+  end
+
   it "keeps the space after a hard line break in a paragraph" do
     root = build_source(<<~ADOC)
       = Example
@@ -116,5 +134,25 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(nested.listitem.map { |item| item.paragraphs.first.text.join })
       .to eq(["a 2/3 majority votes in favour, and",
               "at least five bodies participate actively,"])
+  end
+
+  it "keeps a styled deeper list after a blank line as a sibling list" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * decides the proposal, provided that
+
+      [upperalpha]
+      .. a 2/3 majority votes in favour
+      .. at least five bodies participate actively
+    ADOC
+
+    clause = root.sections.clause.first
+    expect(clause.unordered_lists.first.listitem.first.ordered_lists).to be_nil
+    sibling = clause.ordered_lists.first
+    expect(sibling.type).to eq("alphabet_upper")
+    expect(sibling.listitem.size).to eq(2)
   end
 end

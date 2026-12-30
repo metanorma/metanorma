@@ -371,9 +371,37 @@ module Metanorma
       def smart_text(text)
         string = text.to_s
         return dumbquote_typography(string) unless smartquotes?
-        return string unless ::Metanorma::Utils::SmartFormat.triggers?(string)
 
-        ::Metanorma::Utils::SmartFormat.apply(string)
+        previous = @smart_prev
+        trigger = ::Metanorma::Utils::SmartFormat.triggers?(string)
+        if previous && string.match?(/\A["']/) && previous.match?(/\S\z/)
+          string = string.sub(/\A"/, "”").sub(/\A'/, "‘")
+        end
+        unless trigger
+          @smart_prev = string unless @smart_prev.nil?
+          return string
+        end
+
+        result = ::Metanorma::Utils::SmartFormat.apply(string)
+        @smart_prev = result unless @smart_prev.nil?
+        result
+      end
+
+      def with_smartquotes_state(previous = "")
+        saved = @smart_prev
+        @smart_prev = previous
+        yield
+      ensure
+        @smart_prev = saved
+      end
+
+      def with_smartquote_prev(previous)
+        if @smart_prev.nil?
+          with_smartquotes_state(previous) { yield }
+        else
+          @smart_prev = previous
+          yield
+        end
       end
 
       # The document attribute `:smartquotes: false` disables the legacy
@@ -416,7 +444,7 @@ module Metanorma
       # A title's text: attribute references resolved and the typographic
       # substitutions applied.
       def title_text(text)
-        smart_text(substitute_attributes(text))
+        with_smartquotes_state { smart_text(substitute_attributes(text)) }
       end
 
       def unsupported(node, path, detail = nil)
@@ -426,6 +454,10 @@ module Metanorma
 
       # Attach a child model to its container, in document order.
       def append(parent, element_name, value)
+        if element_name == "p" && legacy_index_only_paragraph?(value) &&
+            place_legacy_index_terms(parent, value)
+          return value
+        end
         if element_name == "#text"
           OrderedChildren.attach_text(parent, value.to_s)
         else
@@ -433,6 +465,81 @@ module Metanorma
         end
       rescue ArgumentError => e
         raise UnsupportedNode, e.message
+      end
+
+      # The legacy index cleanup: a paragraph whose only children are index
+      # terms (and elements with no text, such as bookmarks) is removed and
+      # its children move into the enclosing container or the preceding
+      # block, as Standoc::Index#para_index_cleanup does.
+      LEGACY_INDEX_CONTAINERS = [
+        C::Lists::ListItem, C::Lists::DtElement, C::Lists::DdElement,
+        C::Tables::TextTableCell, C::Tables::HeaderTableCell,
+        C::MultiParagraph::QuoteBlock, C::MultiParagraph::AdmonitionBlock,
+        C::AncillaryBlocks::ExampleBlock, C::AncillaryBlocks::FigureBlock,
+        C::AncillaryBlocks::FormulaBlock, C::AncillaryBlocks::SourcecodeBlock,
+        C::Blocks::NoteBlock,
+      ].freeze
+      LEGACY_INDEX_ELEMENTS = {
+        C::EmptyElements::IndexElement => "index",
+        C::IdElements::Bookmark => "bookmark",
+      }.freeze
+
+      def legacy_index_only_paragraph?(para)
+        return false unless para.is_a?(C::Paragraphs::ParagraphBlock)
+
+        items = para.each_mixed_content.to_a
+        has_index = false
+        items.each do |item|
+          if item.is_a?(String)
+            return false unless item.strip.empty?
+          elsif item.is_a?(C::EmptyElements::IndexElement)
+            has_index = true
+          elsif item.is_a?(C::IdElements::Bookmark)
+            next
+          else
+            return false
+          end
+        end
+        has_index
+      end
+
+      def legacy_index_items(para)
+        para.each_mixed_content.filter_map do |item|
+          name = LEGACY_INDEX_ELEMENTS[item.class]
+          [name, item] if name
+        end
+      end
+
+      def place_legacy_index_terms(parent, para)
+        items = legacy_index_items(para)
+        return false if items.empty?
+
+        names = items.map(&:first).uniq
+        target = legacy_index_target(parent, names)
+        return false unless target
+
+        items.each { |name, item| append(target, name, item) }
+        true
+      end
+
+      def legacy_index_target(parent, names)
+        if LEGACY_INDEX_CONTAINERS.any? { |klass| parent.is_a?(klass) } &&
+            names.all? { |name| accepts_model_element?(parent, name) }
+          return parent
+        end
+
+        previous = ordered_elements(parent).reverse_each.find do |_name, node|
+          !node.is_a?(C::IdElements::Image) &&
+            !node.is_a?(C::AncillaryBlocks::LiteralBlock) &&
+            !node.is_a?(C::AncillaryBlocks::SourcecodeBlock) &&
+            names.all? { |child| accepts_model_element?(node, child) }
+        end
+        previous&.last
+      end
+
+      def accepts_model_element?(node, name)
+        mapping = node.class.mappings_for(:xml)
+        mapping && mapping.elements.any? { |rule| rule.name.to_s == name }
       end
 
       def native_root_class?
@@ -849,10 +956,12 @@ module Metanorma
         if !element.target.empty? && content != element.target &&
            !(content.empty? && children.empty?)
           display = C::Inline::DisplayTextElement.new
-          if children.empty?
-            OrderedChildren.attach_text(display, smart_text(content))
-          else
-            inline_content(display, node, "document/xref")
+          with_smartquote_prev("dummy") do
+            if children.empty?
+              OrderedChildren.attach_text(display, smart_text(content))
+            else
+              inline_content(display, node, "document/xref")
+            end
           end
           element.display_text = display
         end
@@ -1060,7 +1169,9 @@ module Metanorma
           authored ? node : CORE::ParagraphBlock.new, path
         )
         apply_paragraph_attributes(p, node)
-        inline_content(p, node, path, children: children)
+        with_smartquotes_state do
+          inline_content(p, node, path, children: children)
+        end
         p
       end
 

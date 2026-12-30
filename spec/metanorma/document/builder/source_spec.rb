@@ -232,6 +232,95 @@ RSpec.describe Metanorma::Document::Builder::Source do
 
       expect(rows.map(&:header)).to eq([false, false])
     end
+
+    it "restores index terms inside a definition item's definition" do
+      source = <<~ADOC
+        = Example
+
+        *_Unit of force_*.:: The unit ((kilogram)) and (((metre (stem:["unitsml(m)"])))) is *bold*.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      visible = item.definition_children.grep(core::InlineElement)
+        .select { |node| node.format_type == "index-visible" }
+      concealed = item.definition_children.grep(core::InlineElement)
+        .select { |node| node.format_type == "index-concealed" }
+
+      expect(visible.map(&:content)).to eq(["kilogram"])
+      expect(concealed.map(&:content)).to eq(['metre (stem:["unitsml(m)"])'])
+      expect(concealed.first.children.grep(core::StemElement).map(&:content))
+        .to eq(['"unitsml(m)"'])
+      expect(item.definition_children.grep(core::BoldElement).map(&:content))
+        .to eq(["bold"])
+    end
+
+    it "restores a hard line break inside a definition item" do
+      source = <<~ADOC
+        = Example
+
+        The values:: stem:[a = 1] +
+        stem:[b = 2]
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      children = item.definition_children
+
+      expect(children.map(&:class)).to eq([
+        core::StemElement, core::HardLineBreakElement, core::StemElement,
+      ])
+    end
+
+    it "keeps the space between a wrapped definition item's lines" do
+      source = <<~ADOC
+        = Example
+
+        CCM:: Comité consultatif pour la masse et les grandeurs apparentées/
+        Consultative Committee for Mass and Related Quantities (((mass)))
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      text = item.definition_children.grep(core::TextContent).map(&:text).join
+
+      expect(text).to include("apparentées/ Consultative Committee")
+    end
+
+    it "closes a block delimiter at end of file without a trailing newline" do
+      source = "= Example\n\n____\n\nQuoted text.\n____"
+      document = described_class.parse(source, format: :asciidoc)
+      quote = nodes_of(document, core::QuoteBlock).first
+
+      expect(quote.children.first.content).to eq("Quoted text.")
+    end
+
+    it "restores every anchor on a multi-anchor source line" do
+      source = "= Example\n\nPara.\n[[a]] [[b]]\nMore.\n"
+      document = described_class.parse(source, format: :asciidoc)
+      anchors = nodes_of(document, core::InlineElement)
+        .select { |node| node.resolve_format_type == "anchor" }
+
+      expect(anchors.map(&:target)).to eq(%w[a b])
+    end
+
+    it "moves a quote before a concealed index term, but not before a stem term" do
+      source = <<~ADOC
+        = Example
+
+        Concealed A: "foo(((bar)))" baz. Concealed B: "foo(((bar)))", qux. Stem: "foo(((bar (stem:["unitsml(A)"]))))" qux.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      paragraph = nodes_of(document, core::ParagraphBlock).first
+      texts = paragraph.children.grep(core::TextContent).map(&:text)
+
+      expect(texts[0]).to eq('Concealed A: "foo"')
+      expect(texts[1]).to eq(' baz. Concealed B: "foo",')
+      expect(texts[2]).to eq(' qux. Stem: "foo')
+      expect(texts[3]).to eq('" qux.')
+      stem_index = paragraph.children.reverse.find do |child|
+        child.is_a?(core::InlineElement) &&
+          child.resolve_format_type == "index-concealed"
+      end
+      expect(stem_index.children.grep(core::StemElement).size).to eq(1)
+    end
   end
 
   describe "Markdown" do
