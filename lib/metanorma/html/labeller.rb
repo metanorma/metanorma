@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "kaleidl"
+require "roman-numerals"
 
 module Metanorma
   module Html
@@ -128,6 +129,7 @@ module Metanorma
                              "box" => :fmt_name }.freeze
       BOX_NUMBER = /(?:[A-Z]+\.)?\d+(?=\.?\s*\z)/
       PARAGRAPH_NUMBER = /\d+(?=\.?\s*\z)/
+      REFERENCE_NUMBER = /(?:[A-Z0-9]+\.)*\d+(?=\.?\s*\z)/
       FMT_XREF_NAME = "Metanorma::Document::Components::Inline::FmtXrefElement"
 
       STANDOC_CLAUSE_SECTION =
@@ -170,6 +172,11 @@ module Metanorma
       }.freeze
 
       ANNEX_CLAUSE_CONTEXT = "AnnexClauseContext"
+      # UN repeats the same three sequences at deeper levels. A chapter
+      # starts Roman, an annex's first clause starts decimal.
+      UN_SUBCLAUSES = %w[roman_subclause alpha_subclause
+                         decimal_subclause].freeze
+      CLAUSE_TYPES = (%w[clause subclause] + UN_SUBCLAUSES).freeze
 
       # Projected types no labeller numbers.
       UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
@@ -226,6 +233,7 @@ module Metanorma
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
         profile = Kaleidl.load_profile(profile_path)
+        @un_levels = running_paragraphs && un_clause_levels?(profile)
         profile, @context_names, @preface_contexts = prepare_profile(profile)
         @preface_element = {}.compare_by_identity
         @unnamed = 0
@@ -233,6 +241,7 @@ module Metanorma
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
           .except(@zero_id)
+        qualify_annex_paragraphs(content) if @un_levels
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -289,10 +298,12 @@ module Metanorma
       def numbered_text(node, text)
         return text if @text_captions.empty? && @text_references.empty?
 
-        id = @text_captions[node] || text_reference_id(node, text)
-        return text unless id
+        id = @text_captions[node]
+        return replace_caption_number(id, text) if id
 
-        replace_caption_number(id, text)
+        id = text_reference_id(node, text) or return text
+        label = label_for_id(id) or return text
+        text.sub(REFERENCE_NUMBER) { label_reference(label) }
       end
 
       # The local label for a model element, or nil when it is unlabeled.
@@ -303,10 +314,14 @@ module Metanorma
       # The global cross-reference label for a model element, or nil.
       def global_for(element)
         label = label_for(element) or return nil
-        RUNTIME_ENGINE ? label.global_value : label.reference
+        label_reference(label)
       end
 
       private
+
+      def label_reference(label)
+        RUNTIME_ENGINE ? label.global_value : label.reference
+      end
 
       attr_reader :labels_by_id
 
@@ -508,7 +523,7 @@ module Metanorma
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
         # A running paragraph scopes its own notes as the clause it is.
-        context_type = type == "paragraph" ? clause_type(depth) : type
+        context_type = clause_context_type(type, depth)
         context = context_for(context_type, annex, element) ||
           preface_context_for(element, kind) ||
           block_context_for(type, kind)
@@ -516,6 +531,60 @@ module Metanorma
         record_isodoc_autonum(element, node["id"], type)
         record_text_caption(element, type, node["id"])
         node
+      end
+
+      # UN xref gives each leaf the next clause position without advancing
+      # that counter. Kaleidl scopes the running sequence to the annex, so
+      # its parent is the annex even several clauses down. Insert the path
+      # between that parent and the paragraph's own sequence segment.
+      def qualify_annex_paragraphs(document)
+        document["children"].each do |node|
+          next unless node["type"] == "annex"
+
+          label = labels_by_id[node["id"]] or next
+          qualify_section(node, [label.sequence_value])
+        end
+      end
+
+      def qualify_section(node, path)
+        slot = 1
+        node["children"].each do |child|
+          if child["type"] == "paragraph"
+            qualify_paragraph(child["id"], path, slot)
+          elsif CLAUSE_TYPES.include?(child["type"])
+            label = labels_by_id[child["id"]] or next
+            qualify_section(child, path + [label.sequence_value])
+            slot += 1
+          end
+        end
+      end
+
+      def qualify_paragraph(id, path, slot)
+        label = labels_by_id[id] or return
+        position = annex_section_number(path.size, slot)
+        reference = [*path, position, label.sequence_value].join(".").freeze
+        labels_by_id[id] = qualified_label(label, reference)
+      end
+
+      def qualified_label(label, reference)
+        # The engine freezes labels. Keep the local heading and sequence
+        # intact and supply the qualified reference on our own copy.
+        copy = label.dup
+        copy.hierarchical = reference
+        if RUNTIME_ENGINE
+          copy.global_value = reference
+        else
+          copy.reference = reference
+        end
+        copy.freeze
+      end
+
+      def annex_section_number(depth, slot)
+        case depth % 3
+        when 1 then slot.to_s
+        when 2 then RomanNumerals.to_roman(slot)
+        else ("A".ord + slot - 1).chr
+        end
       end
 
       def replace_caption_number(id, text)
@@ -542,7 +611,6 @@ module Metanorma
 
       def record_caption_label(caption, id)
         spans = Array(caption.span)
-        @text_captions[caption] = id if spans.empty?
         spans.each do |span|
           @text_captions[span] = id if span.class_attr == "fmt-caption-label"
         end
@@ -799,10 +867,10 @@ module Metanorma
             return [:section, "paragraph"]
           end
 
-          return [:section, clause_type(depth)]
+          return [:section, clause_type(depth, annex)]
         end
         if @hoisted_id && element_id(element) == @hoisted_id
-          return [:section, clause_type(depth)]
+          return [:section, clause_type(depth, annex)]
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
@@ -812,7 +880,7 @@ module Metanorma
         return [:section, "unnumbered"] if unnumbered?(element, depth)
         return [:section, "subclause"] if term?(element)
         if section?(element)
-          return [:section, clause_type(depth)]
+          return [:section, clause_type(depth, annex)]
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
         return [:block, box_type(element)] if box?(element)
@@ -919,7 +987,27 @@ module Metanorma
           &.root_element.to_s
       end
 
-      def clause_type(depth)
+      # A caller-supplied style may use just one subclause labeller.
+      def un_clause_levels?(profile)
+        return profile.labeller("DecimalSubclauseLabeller") if
+          profile.respond_to?(:labeller)
+
+        profile["instances"].any? do |instance|
+          instance["name"] == "DecimalSubclauseLabeller"
+        end
+      end
+
+      def clause_type(depth, annex)
+        return "clause" if depth.zero?
+        return "subclause" unless @un_levels && depth > 1
+
+        UN_SUBCLAUSES[(depth + (annex ? 2 : 0)) % 3]
+      end
+
+      def clause_context_type(type, depth)
+        return "subclause" if UN_SUBCLAUSES.include?(type)
+        return type unless type == "paragraph"
+
         depth.zero? ? "clause" : "subclause"
       end
 
@@ -957,7 +1045,7 @@ module Metanorma
         case type
         when "document" then { depth: 0, annex: false }
         when "annex" then { depth: 0, annex: true }
-        when "clause", "subclause", "paragraph", "unnumbered"
+        when *CLAUSE_TYPES, "paragraph", "unnumbered"
           { depth: depth + 1, annex: annex }
         else { depth: depth, annex: annex }
         end

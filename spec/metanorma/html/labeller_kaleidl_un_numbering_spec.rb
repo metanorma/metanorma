@@ -43,6 +43,9 @@ RSpec.describe Metanorma::Html::Labeller do
   end
 
   let(:section_ids) { %w[one a sub b c d two e last first f g second h] }
+  let(:sections) do
+    parse(File.read(File.join(fixtures, "un_sections.presentation.xml")))
+  end
 
   it "runs paragraph numbers across clauses and restarts them in an annex" do
     expect(numbers(render("un"), section_ids)).to eq(
@@ -91,6 +94,34 @@ RSpec.describe Metanorma::Html::Labeller do
 
   def parse(xml)
     Metanorma::Standoc::Document::Root.from_xml(xml)
+  end
+
+  it "preserves digits in authored headings and box names" do
+    render("un", document: sections) do |html|
+      expect(html).to include("Report 2026", "Targets for 2030")
+    end
+  end
+
+  it "cycles Roman, letter and decimal clause numbers in the body" do
+    ids = %w[chapter part leaf third fourth fifth sixth next]
+    expect(numbers(render("un", document: sections), ids)).to eq(
+      "chapter" => "I", "part" => "A", "leaf" => "1", "third" => "1",
+      "fourth" => "I", "fifth" => "A", "sixth" => "1", "next" => "2"
+    )
+  end
+
+  it "distinguishes paragraph 1 in two annexes by its full section path" do
+    labeller = render("un", document: sections).numbering
+    refs = %w[east west].map { |id| labeller.label_for_id(id).global_value }
+    expect(refs).to eq(%w[I.1.I.A.1 II.1.1])
+  end
+
+  it "updates the full annex path in links and the local number in titles" do
+    render("un", document: sections) do |html|
+      expect(html).to include(">paragraph I.1.I.A.1</a>",
+                              ">paragraph II.1.1</a>", ">report X.9.8</a>",
+                              'class="caption-label">1</span>')
+    end
   end
 
   def autonum(source)

@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<metanorma xmlns='https://www.metanorma.org/ns/standoc' type='presentation' flavor='un'>
+  <bibdata type='standard'>
+    <title language='en'>Invented UN numbering sample</title>
+    <language>en</language>
+  </bibdata>
+  <sections>
+    <clause id='chapter'>
+      <clause id='part'>
+        <clause id='leaf'>
+          <p id='leaf-p'>Text</p>
+        </clause>
+        <clause id='third'>
+          <clause id='fourth'>
+            <clause id='fifth'>
+              <clause id='sixth'>
+                <title>Title</title>
+              </clause>
+            </clause>
+          </clause>
+        </clause>
+        <clause id='next'>
+          <title>Next</title>
+        </clause>
+      </clause>
+    </clause>
+    <clause id='report'>
+      <title>Report 2026</title>
+      <fmt-title>Report 2026</fmt-title>
+      <p id='intro'>Text</p>
+      <admonition id='box' type='important'>
+        <fmt-name>Targets for 2030</fmt-name>
+        <p id='note'>Text</p>
+      </admonition>
+    </clause>
+    <clause id='body'>
+      <p id='links'>
+        <semx element='xref'>
+          <fmt-xref target='east'>paragraph IX.9.I.A.8</fmt-xref>
+        </semx>
+        <semx element='xref'>
+          <fmt-xref target='west'>paragraph X.9.8</fmt-xref>
+        </semx>
+        <semx element='xref'>
+          <fmt-xref target='west'>report X.9.8</fmt-xref>
+        </semx>
+      </p>
+    </clause>
+  </sections>
+  <annex id='first'>
+    <clause id='outer'>
+      <clause id='inner'>
+        <clause id='east'>
+          <title>East</title>
+          <fmt-title>
+            <span class='fmt-caption-label'>8</span>
+          </fmt-title>
+          <fmt-xref-label>paragraph IX.9.I.A.8</fmt-xref-label>
+          <p id='p1'>Text</p>
+        </clause>
+      </clause>
+    </clause>
+  </annex>
+  <annex id='second'>
+    <clause id='west'>
+      <title>West</title>
+      <fmt-xref-label>paragraph X.9.8</fmt-xref-label>
+      <p id='p2'>Text</p>
+    </clause>
+  </annex>
+</metanorma>
