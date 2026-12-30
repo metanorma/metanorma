@@ -38,6 +38,12 @@ module Metanorma
       raise "This is an abstract class!"
     end
 
+    # The flavor's data package (a Metanorma::Taste::Base) when the flavor
+    # ships one; nil for flavors without a data package.
+    def flavor_data
+      nil
+    end
+
     # Mapping of output-format name to file extension. Subclasses
     # typically extend this with HTML / Word / PDF entries.
     #
