@@ -119,7 +119,7 @@ module Metanorma
 
         def resolve(entry)
           ref = reference(entry)
-          item = fetch(ref) || from_citation(ref)
+          item = fetch(ref) || from_citation(ref, self.class.entry_markup(entry))
           anchor = entry.anchor_name.to_s
           unless anchor.empty?
             item.extend(::Metanorma::Document::ReferenceAnchor)
@@ -127,6 +127,64 @@ module Metanorma
             item.id = "_#{Metanorma::Utils.random_uuid}"
           end
           item
+        end
+
+        # The formatted reference content: the entry's typed inline children
+        # rendered as the basicdoc markup the formattedref content carries
+        # (an emphasised reference title becomes <em>...</em>), nil when the
+        # entry carries only its flattened text.
+        INLINE_MARKUP = {
+          "bold" => "strong", "italic" => "em", "monospace" => "tt",
+          "underline" => "underline", "strikethrough" => "strike",
+          "subscript" => "sub", "superscript" => "sup",
+        }.freeze
+
+        def self.entry_markup(entry)
+          children = Array(entry.children)
+          return nil if children.empty?
+
+          children.map { |child| entry_markup_node(child) }.join
+        end
+
+        def self.entry_markup_node(node)
+          case node
+          when ::Ceradoc::CoreModel::TextContent
+            escape_markup(formatted_text(node.text.to_s))
+          when ::Ceradoc::CoreModel::InlineElement
+            inner = entry_markup_inner(node)
+            format = node.resolve_format_type
+            if format == "link"
+              target = escape_markup(node.target.to_s)
+              inner.empty? ? %(<link target="#{target}"/>) :
+                %(<link target="#{target}">#{inner}</link>)
+            elsif (tag = INLINE_MARKUP[format])
+              "<#{tag}>#{inner}</#{tag}>"
+            else
+              inner
+            end
+          else
+            escape_markup(formatted_text(node.to_s))
+          end
+        end
+
+        def self.entry_markup_inner(node)
+          nested = Array(node.children)
+          nested = Array(node.nested_elements) if nested.empty?
+          return nested.map { |child| entry_markup_node(child) }.join unless nested.empty?
+
+          escape_markup(formatted_text(node.content.to_s))
+        end
+
+        # The typographic substitutions on a text run (the legacy
+        # smart-format cleanup the formatted reference content receives).
+        def self.formatted_text(text)
+          decoded = ::Metanorma::Utils.unescape_html(text.to_s.gsub("&amp;amp;", "&amp;"))
+          ::Metanorma::Utils::SmartFormat.triggers?(decoded) ?
+            ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
+        end
+
+        def self.escape_markup(text)
+          text.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
         end
 
         private
@@ -182,8 +240,8 @@ module Metanorma
         # no record for: a non-ISO citation is the legacy reference renderer's
         # formatted reference record, an ISO citation the reconstructed
         # standard record.
-        def from_citation(ref)
-          return unfetched_citation(ref) if ref[:process].to_i.zero?
+        def from_citation(ref, markup = nil)
+          return unfetched_citation(ref, markup) if ref[:process].to_i.zero?
 
           ::Relaton::Bib::ItemData.new(
             type: "standard",
@@ -199,13 +257,13 @@ module Metanorma
         # The legacy reference renderer's record for a citation the database
         # has no record for: the formatted reference text, the citation's
         # identifiers and document number, the document's language and script.
-        def unfetched_citation(ref)
+        def unfetched_citation(ref, markup = nil)
           code = ref[:analyse_code] || {}
           year = unfetched_year(code[:id])
           item = ::Relaton::Bib::ItemData.new(
             formattedref: ::Metanorma::Document::FormattedReference.new(
               format: "application/x-isodoc+xml",
-              content: formattedref_text(ref[:text]),
+              content: markup || formattedref_text(ref[:text]),
             ),
             docidentifier: unfetched_identifiers(ref),
             docnumber: unfetched_docnumber(code),
@@ -218,11 +276,10 @@ module Metanorma
         end
 
         def formattedref_text(text)
-          decoded = ::Metanorma::Utils.unescape_html(text.to_s.gsub("&amp;amp;", "&amp;"))
+          decoded = self.class.formatted_text(text)
           return no_information_available if decoded.strip.empty?
 
-          ::Metanorma::Utils::SmartFormat.triggers?(decoded) ?
-            ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
+          decoded
         end
 
         def no_information_available
