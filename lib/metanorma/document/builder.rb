@@ -503,6 +503,7 @@ module Metanorma
         loose = nil
         consumed = {}.compare_by_identity
         footnotes = figure_footnote_paragraphs(nodes, consumed)
+        register_figure_footnotes(footnotes)
         nodes.each_with_index do |node, index|
           next if comment?(node) || consumed[node]
 
@@ -537,7 +538,7 @@ module Metanorma
                                clause_class.new(id: id(CORE::SectionElement.new, "#{path}/preamble")))
               target = loose
             end
-            block(target, node, at, figure_footnote: footnotes[node])
+            block(target, node, at)
           end
         end
       end
@@ -1189,7 +1190,7 @@ module Metanorma
       # (`a|`) wraps its inline content in a paragraph, as the legacy
       # parser does; other cell styles keep their inline runs direct.
       def table_cell_content(cell_model, cell, path)
-        children = Array(cell.children)
+        children = table_cell_children(cell)
         blocks = children.reject { |child| inline_child?(child) }
         if blocks.empty?
           if cell.style == "asciidoc" && !children.empty?
@@ -1219,6 +1220,23 @@ module Metanorma
 
         append(cell_model, "p",
                paragraph(cell, "#{path}/p", authored: false, children: run))
+      end
+
+      # An AsciiDoc-style cell body that arrives as one multi-line text run
+      # (the source front end keeps `a|` cell bodies flat) is parsed into
+      # the cell's typed blocks, as the legacy front end does.
+      def table_cell_children(cell)
+        children = Array(cell.children)
+        return children unless cell.style.to_s == "asciidoc"
+        return children unless children.size == 1
+        return children unless children.first.is_a?(CORE::TextContent)
+
+        text = children.first.text.to_s
+        return children unless text.include?("\n")
+
+        parsed = ::Ceradoc::AsciiDoc.parse_to_core("#{text}\n")
+        blocks = Array(parsed.children)
+        blocks.empty? ? children : blocks
       end
     end
   end

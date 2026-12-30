@@ -10,7 +10,7 @@ module Metanorma
       module Blocks
         private
 
-        def block(parent, node, path, figure_footnote: nil)
+        def block(parent, node, path)
           case node
           when CORE::StemBlock
             formula_block(parent, node, path)
@@ -29,8 +29,8 @@ module Metanorma
           when CORE::Table
             append(parent, "table", table(node, path))
           when CORE::Image
-            image_block(parent, node, path,
-                        footnote_paragraph: figure_footnote)
+            image_block(parent, node, path)
+            attach_figure_footnote(parent, node, path)
           when CORE::SourceBlock, CORE::ListingBlock
             sourcecode_block(parent, node, path)
           when CORE::LiteralBlock
@@ -328,11 +328,11 @@ module Metanorma
           else
             consumed = {}.compare_by_identity
             footnotes = figure_footnote_paragraphs(children, consumed)
+            register_figure_footnotes(footnotes)
             children.each_with_index do |c, i|
               next if consumed[c]
 
-              block(result, c, "#{path}/#{i}",
-                    figure_footnote: footnotes[c])
+              block(result, c, "#{path}/#{i}")
             end
           end
           if result.is_a?(C::AncillaryBlocks::ExampleBlock) &&
@@ -530,7 +530,7 @@ module Metanorma
             node.is_a?(CORE::Image)
         end
 
-        def image_block(parent, node, path, footnote_paragraph: nil)
+        def image_block(parent, node, path)
           if node.link || node.float || node.role
             unsupported(node, path,
                         "linked, floating or styled image")
@@ -557,14 +557,44 @@ module Metanorma
               id: "_#{Metanorma::Utils.random_uuid}", text: caption,
             )
           end
-          if footnote_paragraph
-            with_footnote_scope(figure) do
-              Array(footnote_paragraph.children).each_with_index do |child, i|
-                inline(figure, child, "#{path}/fn/#{i}")
-              end
+          append(parent, "figure", figure)
+        end
+
+        def register_figure_footnotes(footnotes)
+          return if footnotes.empty?
+
+          @figure_footnotes ||= {}.compare_by_identity
+          @figure_footnotes.merge!(footnotes)
+        end
+
+        # The legacy figure cleanup moves a paragraph holding only
+        # footnotes directly after a figure into the figure itself. The
+        # paragraph is matched to the image before the block is built and
+        # attached to the figure the flavor's image_block appended.
+        def attach_figure_footnote(parent, node, path)
+          paragraph = @figure_footnotes&.delete(node)
+          return unless paragraph
+
+          figure = last_appended_figure(parent)
+          return unless figure
+
+          with_footnote_scope(figure) do
+            Array(paragraph.children).each_with_index do |child, i|
+              inline(figure, child, "#{path}/fn/#{i}")
             end
           end
-          append(parent, "figure", figure)
+        end
+
+        def last_appended_figure(parent)
+          entry = Array(parent.element_order).reverse.find do |item|
+            item.name.to_s == "figure"
+          end or return nil
+          rule = parent.class.mappings_for(:xml).elements.find do |mapping|
+            mapping.name.to_s == "figure"
+          end or return nil
+          target = parent.public_send(rule.to)
+          definition = parent.class.attributes[rule.to]
+          definition&.collection? ? Array(target).last : target
         end
 
         # The legacy figure cleanup moves a paragraph holding only

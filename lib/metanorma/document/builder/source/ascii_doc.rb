@@ -91,7 +91,6 @@ module Metanorma
               paragraph_continuations(parsed, core)
               list_item_breaks(parsed, core)
               table_cell_comments(core)
-              table_cell_blocks(core)
               nested_lists(core)
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
@@ -555,34 +554,6 @@ module Metanorma
               cell.content = updated.map do |child|
                 child.is_a?(::Ceradoc::CoreModel::TextContent) ? child.text.to_s : ""
               end.join
-            end
-
-            # An AsciiDoc-style table cell (`a|`) whose body starts on the
-            # line after the cell spec reaches the CoreModel as one flat
-            # text run; parse the body with the AsciiDoc CoreModel parser
-            # so its blocks (lists, paragraphs) and inline markup become
-            # typed children, as the legacy AsciiDoc converter parses cell
-            # content.
-            def table_cell_blocks(core)
-              each_child_list(core) do |_parent, _attribute, children|
-                children.each do |child|
-                  next unless child.is_a?(::Ceradoc::CoreModel::TableCell)
-                  next unless child.style.to_s == "asciidoc"
-
-                  nodes = Array(child.children)
-                  next unless nodes.size == 1 &&
-                    nodes.first.is_a?(::Ceradoc::CoreModel::TextContent)
-
-                  text = nodes.first.text.to_s
-                  next unless text.include?("\n")
-
-                  parsed = ::Ceradoc::AsciiDoc.parse_to_core(text)
-                  blocks = Array(parsed.children)
-                  next if blocks.empty?
-
-                  child.children = blocks
-                end
-              end
             end
 
             # A block role (`[.svgmap]` on an example block, ...): the
