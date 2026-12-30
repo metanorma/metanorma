@@ -17,6 +17,8 @@ module Metanorma
           # of the same class and with the same subsequence value, will be numbered consecutively
           # with the same number and in a subsequence: 7a, 7b, 7c etc.
           attribute :subsequence, :string
+          # The number the author set by hand.
+          attribute :number, :string
 
           # Indication that the formula is to be labelled as an Inequality, if inequalities are differentiated
           # from equations.
@@ -78,6 +80,7 @@ module Metanorma
             map_element "stem", to: :stem
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence
+            map_attribute "number", to: :number
             map_attribute "inequality", to: :inequality
             map_element "dl", to: :dl
             map_element "name", to: :name

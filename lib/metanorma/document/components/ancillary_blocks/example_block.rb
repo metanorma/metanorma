@@ -21,6 +21,8 @@ module Metanorma
           # same subsequence value, will be numbered consecutively
           # with the same number and in a subsequence: 7a, 7b, 7c etc.
           attribute :subsequence, :string
+          # The number the author set by hand.
+          attribute :number, :string
 
           # Formula blocks contributing to example content.
           attribute :formula, Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
@@ -115,6 +117,7 @@ module Metanorma
             map_element "name", to: :name
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence
+            map_attribute "number", to: :number
             map_element "formula", to: :formula
             map_element "list", to: :list
             map_element "note", to: :notes

@@ -110,6 +110,8 @@ module Metanorma
           attribute :anchor, :string
           attribute :semx_id, :string
           attribute :autonum, :string
+          # The section's whole number, set by hand ("7.2.1.5").
+          attribute :branch_number, :string
           attribute :displayorder, :integer
           attribute :fmt_title,
                     Metanorma::Document::Components::Inline::FmtTitleElement
@@ -240,6 +242,7 @@ module Metanorma
         mapping.map_attribute "anchor",        to: :anchor
         mapping.map_attribute "type",          to: :type
         mapping.map_attribute "number",        to: :number
+        mapping.map_attribute "branch-number", to: :branch_number
         mapping.map_attribute "obligation",    to: :obligation
         mapping.map_attribute "inline-header", to: :inline_header
         mapping.map_attribute "unnumbered",    to: :unnumbered
@@ -289,6 +292,7 @@ module Metanorma
       def self.apply_annex_attributes(mapping)
         mapping.map_attribute "id",            to: :id
         mapping.map_attribute "number",        to: :number
+        mapping.map_attribute "branch-number", to: :branch_number
         mapping.map_attribute "obligation",    to: :obligation,
                                                render_empty: true
         mapping.map_attribute "unnumbered",    to: :unnumbered
@@ -364,6 +368,7 @@ module Metanorma
         mapping.map_attribute "anchor",         to: :anchor
         mapping.map_attribute "type",           to: :type
         mapping.map_attribute "number",         to: :number
+        mapping.map_attribute "branch-number",  to: :branch_number
         mapping.map_attribute "obligation",     to: :obligation
         mapping.map_attribute "inline-header",  to: :inline_header
         mapping.map_attribute "unnumbered",     to: :unnumbered

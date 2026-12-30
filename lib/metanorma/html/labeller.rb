@@ -155,6 +155,12 @@ module Metanorma
       # Projected types no labeller numbers.
       UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
 
+      # Projected types that isodoc counts together.
+      SHARED_SEQUENCES = {
+        "clause" => %w[clause subclause], "subclause" => %w[clause subclause],
+        "figure" => %w[figure subfigure], "subfigure" => %w[figure subfigure]
+      }.freeze
+
       SECTIONS_CONTAINER_CHILDREN = %i[introduction clause terms
                                        definitions references floating_title].freeze
 
@@ -193,6 +199,8 @@ module Metanorma
         @zero_id = nil
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
+        @ids_by_type = {}
+        @hand_numbered = []
         profile = Kaleidl.load_profile(profile_path)
         profile, @context_names, @preface_contexts = prepare_profile(profile)
         @preface_element = {}.compare_by_identity
@@ -200,7 +208,7 @@ module Metanorma
         content = project(root, depth: 0, annex: false)
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
-          .except(@zero_id)
+          .except(@zero_id, *isodoc_numbered_ids)
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -420,11 +428,13 @@ module Metanorma
         remember_appendices(element) if kind_of_any?(element, ANNEX_NAMES)
         kind, type = classify(element, depth, annex)
         children = within_preface(kind) do
-          within_example(type) do
-            within_figure(type) do
-              within_labelled_block(element, type) do
-                children_of(element, kind).map do |child|
-                  project(child, **child_params_for(kind, type, depth, annex))
+          within_unnumbered(type) do
+            within_example(type) do
+              within_figure(type) do
+                within_labelled_block(element, type) do
+                  children_of(element, kind).map do |child|
+                    project(child, **child_params_for(kind, type, depth, annex))
+                  end
                 end
               end
             end
@@ -448,7 +458,39 @@ module Metanorma
           block_context_for(type, kind)
         node["context"] = context if context && labeled_descendants?(node)
         record_isodoc_autonum(element, node["id"])
+        remember_sequence(element, node)
         node
+      end
+
+      # Notes the element's id under its type, and whether the author numbers
+      # it in a way the profile cannot count on from.
+      def remember_sequence(element, node)
+        type = node["type"]
+        (@ids_by_type[type] ||= []) << node["id"]
+        @hand_numbered |= [type] if hand_numbered?(element, type)
+      end
+
+      # A branch-number is a section's whole number ("7.2.1.5"), a
+      # subsequence splits a number ("7a", "7b"), and a number that is not
+      # a whole one ("A.5") sets the pattern for those after it. Annexes
+      # take isodoc's letter anyway.
+      def hand_numbered?(element, type)
+        return false if type == "annex" || UNLABELED_TYPES.include?(type)
+        return true if attribute_value(element, :branch_number)
+        return true if attribute_value(element, :subsequence)
+
+        number = attribute_value(element, :number)
+        !number.nil? && !number.match?(/\A(0|[1-9]\d*)\z/)
+      end
+
+      # The elements that keep the numbers isodoc gave them: all of a type
+      # the author numbers by hand, since one such number moves the rest.
+      # A document isodoc has not numbered keeps the profile's.
+      def isodoc_numbered_ids
+        return [] if @isodoc_autonum.empty?
+
+        @hand_numbered.flat_map { |type| SHARED_SEQUENCES.fetch(type, [type]) }
+          .uniq.flat_map { |type| @ids_by_type.fetch(type, []) }
       end
 
       def remember_appendices(annex)
@@ -561,6 +603,16 @@ module Metanorma
         @in_preface = outer
       end
 
+      # isodoc numbers no section inside an unnumbered one (section_names1),
+      # and the sections after it do not count those either.
+      def within_unnumbered(type)
+        outer = @in_unnumbered
+        @in_unnumbered = true if type == "unnumbered"
+        yield
+      ensure
+        @in_unnumbered = outer
+      end
+
       # isodoc numbers a figure inside another figure (for example through
       # the figure's note) as its subfigure (xref_gen_seq.rb
       # subfigure_increment), however deeply it is nested.
@@ -660,6 +712,7 @@ module Metanorma
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
         return [:section, "unnumbered"] if unnumbered?(element, depth)
+        return [:section, "unnumbered"] if @in_unnumbered && (section?(element) || term?(element))
         return [:section, "subclause"] if term?(element)
         if section?(element)
           return [:section, clause_type(depth)]
@@ -684,10 +737,16 @@ module Metanorma
       end
 
       # A units note the flavor leaves unnumbered takes no number from the
-      # notes that follow it.
+      # notes that follow it. A figure with a class of its own ("Diagram 1")
+      # takes none from the figures (isodoc sequential_figure_class_names),
+      # and keeps isodoc's number.
       def unnumbered_block?(element, type)
         (!@units_notes && attribute_value(element, :type_attr) == "units") ||
-          unnumbered_nested_figure?(type)
+          unnumbered_nested_figure?(type) || classed_figure?(element)
+      end
+
+      def classed_figure?(element)
+        ![nil, "pseudocode"].include?(attribute_value(element, :figure_class))
       end
 
       def nested_figure_type(type)

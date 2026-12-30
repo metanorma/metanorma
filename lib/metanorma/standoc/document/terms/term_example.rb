@@ -11,6 +11,9 @@ module Metanorma
           attribute :anchor, :string
           attribute :semx_id, :string
           attribute :autonum, :string
+          # The number, and the subsequence of numbers, the author set by hand.
+          attribute :number, :string
+          attribute :subsequence, :string
           attribute :p, Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
           attribute :ol, Metanorma::Document::Components::Lists::OrderedList,
@@ -32,6 +35,8 @@ module Metanorma
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum, render_empty: true
+            map_attribute "number", to: :number
+            map_attribute "subsequence", to: :subsequence
             map_element "name", to: :name
             map_element "p", to: :p
             map_element "ol", to: :ol

@@ -56,6 +56,7 @@ module Metanorma
           attribute :semx_id, :string
           attribute :autonum, :string
           attribute :number, :string
+          attribute :subsequence, :string
 
           def json_type
             "note"
@@ -90,6 +91,7 @@ module Metanorma
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum, render_empty: true
             map_attribute "number", to: :number
+            map_attribute "subsequence", to: :subsequence
             map_attribute "anchor", to: :anchor
             map_attribute "removeInRFC", to: :remove_in_rfc
             map_element "name", to: :name

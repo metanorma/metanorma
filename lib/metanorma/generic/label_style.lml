@@ -23,6 +23,14 @@ instance GenericLabelStyle < LabelStyle {
     "id:annex_example_labeller",
     "id:subclause_note_labeller",
     "id:subclause_example_labeller",
+    "id:table_note_labeller",
+    "id:figure_note_labeller",
+    "id:requirement_note_labeller",
+    "id:recommendation_note_labeller",
+    "id:permission_note_labeller",
+    "id:requirement_example_labeller",
+    "id:recommendation_example_labeller",
+    "id:permission_example_labeller",
     "id:figure_labeller",
     "id:annex_figure_labeller",
     "id:subfigure_labeller",
@@ -101,7 +109,12 @@ instance GenericLabelStyle < LabelStyle {
     SubclauseContext,
     AnnexContext,
     AnnexClauseContext,
-    ListContext
+    ListContext,
+    TableContext,
+    FigureContext,
+    RequirementContext,
+    RecommendationContext,
+    PermissionContext
   ]
 }
 
@@ -480,6 +493,119 @@ instance SubclauseExampleLabeller < Labeller {
   template = [ExampleSingleLabelTemplate, ExampleMultipleLabelTemplate]
   global_template = [ExampleSingleGlobalLabelTemplate, ExampleMultipleGlobalLabelTemplate]
   definition "Labeller for examples within subclauses (counter restarts per subclause)"
+}
+
+// Notes inside a table, figure or requirement count from 1 in that block, and
+// so do the examples inside a requirement (isodoc nested_notes and
+// nested_examples). Other examples count with those of their section.
+instance TableContext < LabelContext {
+  name = "table"
+  parent = DocumentContext
+  definition "Context for the notes inside a table"
+}
+
+instance TableNoteLabeller < Labeller {
+  id = "table_note_labeller"
+  sequence = DecimalNumericSequence
+  context = TableContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes within a table (counter restarts per table)"
+}
+
+instance FigureContext < LabelContext {
+  name = "figure"
+  parent = DocumentContext
+  definition "Context for the notes inside a figure"
+}
+
+instance FigureNoteLabeller < Labeller {
+  id = "figure_note_labeller"
+  sequence = DecimalNumericSequence
+  context = FigureContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes within a figure (counter restarts per figure)"
+}
+
+instance RequirementContext < LabelContext {
+  name = "requirement"
+  parent = DocumentContext
+  definition "Context for the notes inside a requirement"
+}
+
+instance RequirementNoteLabeller < Labeller {
+  id = "requirement_note_labeller"
+  sequence = DecimalNumericSequence
+  context = RequirementContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes within a requirement (counter restarts per requirement)"
+}
+
+instance RecommendationContext < LabelContext {
+  name = "recommendation"
+  parent = DocumentContext
+  definition "Context for the notes inside a recommendation"
+}
+
+instance RecommendationNoteLabeller < Labeller {
+  id = "recommendation_note_labeller"
+  sequence = DecimalNumericSequence
+  context = RecommendationContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes within a recommendation (counter restarts per recommendation)"
+}
+
+instance PermissionContext < LabelContext {
+  name = "permission"
+  parent = DocumentContext
+  definition "Context for the notes inside a permission"
+}
+
+instance PermissionNoteLabeller < Labeller {
+  id = "permission_note_labeller"
+  sequence = DecimalNumericSequence
+  context = PermissionContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes within a permission (counter restarts per permission)"
+}
+
+instance RequirementExampleLabeller < Labeller {
+  id = "requirement_example_labeller"
+  sequence = DecimalNumericSequence
+  context = RequirementContext
+  type = "example"
+  template = [ExampleSingleLabelTemplate, ExampleMultipleLabelTemplate]
+  global_template = [ExampleSingleGlobalLabelTemplate, ExampleMultipleGlobalLabelTemplate]
+  definition "Labeller for examples within a requirement (counter restarts per requirement)"
+}
+
+instance RecommendationExampleLabeller < Labeller {
+  id = "recommendation_example_labeller"
+  sequence = DecimalNumericSequence
+  context = RecommendationContext
+  type = "example"
+  template = [ExampleSingleLabelTemplate, ExampleMultipleLabelTemplate]
+  global_template = [ExampleSingleGlobalLabelTemplate, ExampleMultipleGlobalLabelTemplate]
+  definition "Labeller for examples within a recommendation (counter restarts per recommendation)"
+}
+
+instance PermissionExampleLabeller < Labeller {
+  id = "permission_example_labeller"
+  sequence = DecimalNumericSequence
+  context = PermissionContext
+  type = "example"
+  template = [ExampleSingleLabelTemplate, ExampleMultipleLabelTemplate]
+  global_template = [ExampleSingleGlobalLabelTemplate, ExampleMultipleGlobalLabelTemplate]
+  definition "Labeller for examples within a permission (counter restarts per permission)"
 }
 
 // Formula labeling
