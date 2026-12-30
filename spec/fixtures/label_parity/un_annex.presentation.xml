@@ -10,6 +10,7 @@
       <p id="links">
         <semx element="xref"><fmt-xref target="A11">paragraph IX。9。V。8</fmt-xref></semx>
         <semx element="xref"><fmt-xref target="A21">paragraph IX。9。V。9</fmt-xref></semx>
+        <semx element="xref"><fmt-xref target="A3">paragraph IX。9.11</fmt-xref></semx>
         <semx element="xref"><fmt-xref target="y">专栏<semx element="autonum" source="y">IX。8</semx></fmt-xref></semx>
       </p>
     </clause>
@@ -31,6 +32,10 @@
         <fmt-xref-label>paragraph IX。9。V。9</fmt-xref-label>
         <p id="second">Text</p>
       </clause>
+    </clause>
+    <clause id="A3">
+      <fmt-xref-label>paragraph IX。9.11</fmt-xref-label>
+      <p id="third">Text</p>
     </clause>
   </annex>
 </metanorma>

@@ -119,8 +119,9 @@ module Metanorma
       # clause a parent of clauses instead (isodoc un/xref.rb
       # leaf_section?).
       PARAGRAPH_HOLDERS = %w[clause references].freeze
-      NONTERMINAL_ELEMENTS = %w[clause term terms definitions
-                                references].freeze
+      TERM_SECTIONS = %w[term terms definitions].freeze
+      NONTERMINAL_ELEMENTS = (PARAGRAPH_HOLDERS + TERM_SECTIONS).freeze
+      ANNEX_SECTION_TYPES = %w[paragraph clause].freeze
       PARAGRAPH_ELEMENTS = %w[p bibitem].freeze
       # isodoc un/xref.rb counts these, whatever number the author set.
       SEQUENCE_ONLY_TYPES = %w[paragraph box].freeze
@@ -219,6 +220,8 @@ module Metanorma
                      units_notes: true, running_paragraphs: false,
                      boxes: false)
         @running_paragraphs = running_paragraphs
+        @next_roman = {}
+        @annex_roots = {}
         @boxes = boxes
         @box_ids = {}
         @text_captions = {}.compare_by_identity
@@ -241,7 +244,7 @@ module Metanorma
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
           .except(@zero_id)
-        qualify_annex_paragraphs(content) if @un_levels
+        qualify_annex_paragraphs if @un_levels
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -332,9 +335,11 @@ module Metanorma
           label.sequence_value
       end
 
-      # Preserve the hierarchy separator isodoc chose for this presentation.
+      # Like isodoc's CJK localization, keep a period between digits.
       def localized_number(number, original)
-        original.to_s.include?("。") ? number.tr(".", "。") : number
+        return number unless original.to_s.include?("。")
+
+        number.gsub(/(?<!\d)\.|\.(?!\d)/, "。")
       end
 
       # JIS list references count from 1 in each subclause. The JIS profile
@@ -512,11 +517,13 @@ module Metanorma
         end
         node = { "id" => node_id(element), "type" => type,
                  "children" => children }
+        if @un_levels && type == "annex"
+          @annex_roots[node["id"]] = annex_section_root(element, node)
+        end
         @box_ids[node["id"]] = true if type == "box"
         # Clause 0 takes no place in the clause sequence (kaleidl 0.1.12).
         node["number"] = "0" if @zero_id && node["id"] == @zero_id
-        # An author's hand-set number ("3bis", "0") is used verbatim.
-        number = explicit_number(element, type)
+        number = explicit_number(element, type, annex)
         # An annex's letter can be set by the document (Directives: "SH").
         # The same holds for the appendices of an annex.
         number ||= attribute_value(element, :autonum) if !annex && kind_of_any?(element, ANNEX_NAMES)
@@ -540,24 +547,51 @@ module Metanorma
         node
       end
 
-      def explicit_number(element, type)
+      # UN respects explicit chapter and annex numbers, but uses sibling
+      # positions for the clauses below them.
+      def explicit_number(element, type, annex)
         number = attribute_value(element, :number)
-        return number unless @un_levels && type == "annex"
+        return number unless @un_levels
+        if type == "annex" || (type == "clause" && !annex)
+          return roman_number(type, number)
+        end
 
-        number&.match?(/\A\d+\z/) ? RomanNumerals.to_roman(number.to_i) : number
+        number unless CLAUSE_TYPES.include?(type)
+      end
+
+      # Kaleidl prints a numeric override verbatim, but a Roman override
+      # doesn't advance its counter. Continue from the override ourselves.
+      def roman_number(type, number)
+        return number if number && !number.match?(/\A\d+\z/)
+
+        position = number&.to_i || @next_roman[type] or return
+        @next_roman[type] = position + 1
+        RomanNumerals.to_roman(position)
+      end
+
+      # UN's annex_names gives a sole references, terms or definitions
+      # section the annex's own position (single_term_clause?).
+      def annex_section_root(element, node)
+        sections = child_element_names(element).select do |name|
+          NONTERMINAL_ELEMENTS.include?(name)
+        end
+        return node unless sections.one? && sections.first != "clause"
+
+        node["children"].find { |c| ANNEX_SECTION_TYPES.include?(c["type"]) }
       end
 
       # UN xref gives each leaf the next clause position without advancing
       # that counter. Kaleidl scopes the running sequence to the annex, so
       # its parent is the annex even several clauses down. Insert the path
       # between that parent and the paragraph's own sequence segment.
-      def qualify_annex_paragraphs(document)
-        document["children"].each do |node|
-          next unless node["type"] == "annex"
+      def qualify_annex_paragraphs
+        @annex_roots.each do |id, node|
+          next unless node
 
-          label = labels_by_id[node["id"]] or next
+          label = labels_by_id[id] or next
           qualify_section(node, [label.sequence_value])
         end
+        @annex_roots.clear
       end
 
       def qualify_section(node, path)
@@ -812,15 +846,21 @@ module Metanorma
         @bibliography || @bibliography_members.key?(element)
       end
 
-      # isodoc un/xref.rb numbers no clause of the bibliography either.
-      def unnumbered_back_matter?(element)
-        @running_paragraphs && bibliography?(element) &&
-          section?(element) && !normative?(element)
+      # UN's annex_names visits terms and definitions at the annex root.
+      # Below it annex_names1 visits only clauses and references. Keep
+      # traversing skipped sections for boxes without taking a position.
+      def nested_annex_terms?(element, depth, annex)
+        @un_levels && annex && depth.positive? &&
+          maps_element?(element, TERM_SECTIONS)
       end
 
-      def normative?(element)
-        kind_of_any?(element, REFERENCES_NAMES) &&
-          attribute_value(element, :normative) == "true"
+      # UN leaves the entire bibliography unnumbered, including normative
+      # references, just as it does for preface sections and their terms.
+      def excluded_un_section?(element)
+        return false unless @running_paragraphs
+        return false unless @in_preface || @in_skipped || bibliography?(element)
+
+        section?(element) || term?(element)
       end
 
       def within_example(type)
@@ -877,6 +917,7 @@ module Metanorma
         return [:root, "document"] if document_root?(element)
         return [:root, "document"] if kind_of_any?(element, SECTIONS_CONTAINER_NAMES)
         return [:preface, "preface"] if preface?(element)
+
         # An annex nested in an annex is one of its clauses ("B.1").
         if kind_of_any?(element, ANNEX_NAMES)
           return [:section, "annex"] unless annex
@@ -892,11 +933,18 @@ module Metanorma
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
-        return [:section, "unnumbered"] if @in_skipped && section?(element)
-        return [:section, "unnumbered"] if unnumbered_back_matter?(element)
+
+        if excluded_un_section?(element) ||
+            nested_annex_terms?(element, depth, annex)
+          return [:section, "unnumbered"]
+        end
         return [:section, "paragraph"] if running_paragraph?(element, annex)
         return [:section, "unnumbered"] if unnumbered?(element, depth)
-        return [:section, "subclause"] if term?(element)
+
+        if term?(element)
+          type = @un_levels ? clause_type(depth, annex) : "subclause"
+          return [:section, type]
+        end
         if section?(element)
           return [:section, clause_type(depth, annex)]
         end

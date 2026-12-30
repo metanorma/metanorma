@@ -69,7 +69,24 @@ RSpec.describe Metanorma::Html::Labeller do
   it "keeps the Chinese separator in annex captions and references" do
     render("un", document: parse(annex_xml)) do |html|
       expect(html).to include(">专栏I。1</span>", ">专栏I。1</a>",
-                              ">paragraph I。1。I。1</a>")
+                              ">paragraph I。1。I。1</a>", ">paragraph I。3.3</a>")
+    end
+  end
+
+  def annex_with(section)
+    xml = annex_xml.tr("。", ".")
+      .sub('<clause id="A11">', %(<#{section} id="nested"/><clause id="A11">))
+      .sub('<clause id="A2">', %(<#{section} id="root"/><clause id="A2">))
+    parse(xml)
+  end
+
+  %w[terms definitions].each do |section|
+    it "counts #{section} only at the annex root", :aggregate_failures do
+      renderer = render("un", document: annex_with(section)) do |html|
+        expect(html).to include(">paragraph I.1.I.1</a>",
+                                ">paragraph I.3.I.2</a>")
+      end
+      expect(numbers(renderer, %w[nested root]).values).to eq([nil, "2"])
     end
   end
 
@@ -129,12 +146,12 @@ RSpec.describe Metanorma::Html::Labeller do
              "clausebox2" => "2")
   end
 
-  it "counts the boxes of normative references from 1 too" do
+  it "numbers boxes inside unnumbered normative bibliography sections" do
     document = source("un").sub('id="bib" anchor="bib" normative="false"',
                                 'id="bib" anchor="bib" normative="true"')
     renderer = render("un", document: parse(document))
-    expect(numbers(renderer, %w[box2 bibbox clausebox]))
-      .to eq("box2" => "2", "bibbox" => "1", "clausebox" => "1")
+    expect(numbers(renderer, %w[box2 bib bibbox clausebox]))
+      .to eq("box2" => "2", "bib" => nil, "bibbox" => "1", "clausebox" => "1")
   end
 
   it "prints its number over a marker that names the box by its anchor" do
@@ -163,10 +180,40 @@ RSpec.describe Metanorma::Html::Labeller do
     )
   end
 
+  def chapter_with_terms
+    parse(<<~XML)
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="un">
+        <sections>
+          <clause id="chapter"><terms id="terms"><term id="a"/><term id="b"/></terms></clause>
+        </sections>
+      </metanorma>
+    XML
+  end
+
+  it "numbers terms at the depth of their entries", :aggregate_failures do
+    renderer = render("un", document: chapter_with_terms)
+    expect(numbers(renderer, %w[chapter terms a b]).values).to eq(%w[I A 1 2])
+    expect(renderer.numbering.label_for_id("a").global_value).to eq("I.A.1")
+  end
+
+  it "uses a Roman chapter number and continues from an explicit number" do
+    xml = source("un").sub('<clause id="one"', '<clause id="one" number="6"')
+    expect(numbers(render("un", document: parse(xml)), %w[one two]).values)
+      .to eq(%w[VI VII])
+  end
+
   it "distinguishes paragraph 1 in two annexes by its full section path" do
     labeller = render("un", document: sections).numbering
     refs = %w[east west].map { |id| labeller.label_for_id(id).global_value }
     expect(refs).to eq(%w[I.1.I.A.1 II.1.1])
+  end
+
+  it "shares the annex position with a sole references section" do
+    xml = annex_xml.sub(%r{<annex id="A">.*</annex>}m, <<~XML)
+      <annex id="A"><references id="refs"><bibitem id="r"/></references></annex>
+    XML
+    labeller = render("un", document: parse(xml)).numbering
+    expect(labeller.label_for_id("refs").global_value).to eq("I.1")
   end
 
   it "uses the annex parent's position even when its number is explicit" do
