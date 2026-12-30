@@ -1381,6 +1381,8 @@ module Metanorma
       def render_bibliography(bib, level: 1, **_opts)
         parts = []
         bib.references&.each do |ref|
+          next if hidden_reference?(ref)
+
           parts << (render_references_section(ref, level: level) || "")
         end
         bib.clause&.each { |cl| parts << (render(cl, level: level) || "") }
@@ -1389,6 +1391,21 @@ module Metanorma
                         "extra_attrs" => "",
                         "content" => parts.join,
                       })
+      end
+
+      # A presentation XML flag ("true" or the boolean the model decodes
+      # it to).
+      def truthy_attr?(node, name)
+        value = safe_attr(node, name)
+        value == true || value.to_s == "true"
+      end
+
+      # Presentation XML hides a references section whose bibitems are
+      # all hidden (isodoc section_refs hidden_items) and single hidden
+      # bibitems: they carry cross-reference bookkeeping, and isodoc
+      # prints neither the hidden section nor a hidden entry.
+      def hidden_reference?(node)
+        truthy_attr?(node, :hidden)
       end
 
       # Paragraphs, quoted entries and source code blocks, in written order.
@@ -1416,7 +1433,9 @@ module Metanorma
       end
 
       def render_references_section(section, level: 1, **_opts)
-        is_normative = safe_attr(section, :normative) == "true"
+        return "" if hidden_reference?(section)
+
+        is_normative = truthy_attr?(section, :normative)
         attrs = element_attrs(id: safe_attr(section, :id))
         parts = []
         parts << (render_standard_title(section, level,
@@ -1429,7 +1448,8 @@ module Metanorma
         Array(safe_attr(section, :ul)).each do |list|
           parts << (render_unordered_list(list) || "")
         end
-        section.references&.each_with_index do |bibitem, i|
+        visible = Array(section.references).reject { |b| hidden_reference?(b) }
+        visible.each_with_index do |bibitem, i|
           parts << (render_bibitem(bibitem, i + 1,
                                    normative: is_normative) || "")
         end

@@ -67,6 +67,25 @@ RSpec.describe "kaleidl UN numbering" do
              "clausebox2" => "2")
   end
 
+  it "counts the boxes of normative references from 1 too" do
+    document = source("un").sub('id="bib" anchor="bib" normative="false"',
+                                'id="bib" anchor="bib" normative="true"')
+    renderer = render("un", document: Metanorma::Standoc::Document::Root
+      .from_xml(document))
+    expect(numbers(renderer, %w[box2 bibbox clausebox]))
+      .to eq("box2" => "2", "bibbox" => "1", "clausebox" => "1")
+  end
+
+  it "prints its number over a marker that names the box by its anchor" do
+    document = source("un").sub('<admonition id="box1" anchor="box1"',
+                                '<admonition id="box1-id" anchor="box1"')
+    renderer = render("un", document: Metanorma::Standoc::Document::Root
+      .from_xml(document))
+    marker = Metanorma::Document::Components::Inline::SemxElement
+      .new(element_attr: "autonum", source: "box1")
+    expect(renderer.kaleidl_autonum(marker)).to eq("1")
+  end
+
   it "leaves a cross-reference as written when the caption is plain text" do
     renderer = render("un")
     printed = %w[box1 box2].map do |id|

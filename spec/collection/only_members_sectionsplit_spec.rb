@@ -26,7 +26,7 @@ RSpec.describe "only_members with sectionsplit" do
       .render(
         format: %i[xml html], output_folder: out,
         coverpage: "collection_cover.html",
-        compile: { install_fonts: false },
+        compile: { install_fonts: false, novalid: true },
         only_members: members,
       )
     out
@@ -38,6 +38,8 @@ RSpec.describe "only_members with sectionsplit" do
     split_parts = Dir[File.join(out, "rice-en.final.xml.*.html")]
       .reject { |f| f.include?(".err.") }
     expect(split_parts).not_to be_empty
+    split_html = split_parts.map { |f| File.read(f) }.join
+    expect(split_html).to include("minimum requirements and test methods for rice")
   ensure
     FileUtils.rm_rf(out) if out
   end
@@ -66,7 +68,7 @@ RSpec.describe "only_members with sectionsplit" do
     col.render(
       format: %i[xml html], output_folder: out,
       coverpage: "collection_cover.html",
-      compile: { install_fonts: false },
+      compile: { install_fonts: false, novalid: true },
       only_members: guids,
     )
 
@@ -88,7 +90,7 @@ RSpec.describe "only_members with sectionsplit" do
     col.render(
       format: %i[xml html], output_folder: out,
       coverpage: "collection_cover.html",
-      compile: { install_fonts: false },
+      compile: { install_fonts: false, novalid: true },
       only_members: [resolved.first],
     )
 

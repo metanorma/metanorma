@@ -63,7 +63,8 @@ module Metanorma
           :standoc, presxml: false, html_engine: :document,
                     lang: node.attr("language") || "en",
                     script: html_extract_attributes(node)[:script] || "Latn",
-                    fonts: document_fonts(node)
+                    fonts: document_fonts(node),
+                    **Metanorma::Core::HtmlSiteChrome.options(node, @localdir)
         )
       end
 

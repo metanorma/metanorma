@@ -15,8 +15,16 @@ module IsoDoc
 
     def svg_wrap(elem)
       elem.parent.name == "image" and return
-      elem.wrap("<image src='' mimetype='image/svg+xml' height='auto' " \
-                "width='auto'></image>")
+      # A markup string wrapped around the svg is parsed in the svg's
+      # namespace context, so an unprefixed <image> inherits the SVG
+      # namespace. The wrapper is a document element: create it in the
+      # document, with no namespace declaration of its own.
+      image = elem.document.create_element("image")
+      image["src"] = ""
+      image["mimetype"] = "image/svg+xml"
+      image["height"] = "auto"
+      image["width"] = "auto"
+      elem.wrap(image)
     end
 
     def svg_scale(elem)

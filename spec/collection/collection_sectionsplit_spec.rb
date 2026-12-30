@@ -57,7 +57,8 @@ RSpec.describe Metanorma::Collection do
                                    bare: nil,
                                    sectionsplit: "true",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     f = "spec/fixtures/collection/test_sectionsplit.html_collection"
     expect(File.exist?("#{f}/index.html")).to be true
     index = File.read("#{f}/index.html")
@@ -192,7 +193,8 @@ RSpec.describe Metanorma::Collection do
                                    bare: nil,
                                    sectionsplit: "true",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     f = "spec/fixtures/collection/test_sectionsplit.html_collection"
     expect(File.exist?("#{f}/index.html")).to be true
     expect(File.exist?("#{f}/_test_sectionsplit_attachments/LICENSE.TXT")).to be true
@@ -227,7 +229,8 @@ RSpec.describe Metanorma::Collection do
                                    sectionsplit: "true",
                                    sectionsplit_filename: "file_{basename}_{document-num}_{sectionsplit-num}",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     f = "spec/fixtures/collection/test_sectionsplit.html_collection"
     expect(File.exist?("#{f}/index.html")).to be true
     index = File.read("#{f}/index.html")
@@ -297,7 +300,8 @@ RSpec.describe Metanorma::Collection do
                                    sectionsplit: "true",
                                    sectionsplit_filename: "outdir/file_{basename}_{document-num}_{sectionsplit-num}",
                                    datauriimage: true,
-                                   agree_to_terms: true)
+                                   agree_to_terms: true,
+                                   novalid: true)
     expect(File.exist?("#{f}/index.html")).to be true
     index = File.read("#{f}/index.html")
     expect(index).not_to include '<a href="file_test_sectionsplit_0_1.html">'
@@ -359,6 +363,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("rice-en.final.presentation.xml.0.xml")).to be false
@@ -393,7 +398,7 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/_dummy_attachments/LICENSE1.TXT")).to be true
     rice = File.read("#{OUTPATH}/rice-en.final.xml.1.html")
     expect(rice).to include %(This document is updated in <a href="rice-amd.final.html">ISO 17301-1:2016/Amd.1:2017</a>)
-    expect(rice).to include %(It is not applicable to cooked rice products, which are not discussed in <a href="rice-en.final.xml.2.html#anotherclause_ISO_17301-1_2016_ISO_17301-1_2016_2_This_is_another_clause"><span class="citesec">Clause 2</span></a> or <a href="rice-en.final.xml.3.html#thirdclause_ISO_17301-1_2016_ISO_17301-1_2016_3_This_is_another_clause"><span class="citesec">Clause 3</span></a>.</p>)
+    expect(rice).to include %(It is not applicable to cooked rice products, which are not discussed in <a href="rice-en.final.xml.2.html#anotherclause_ISO_17301-1_2016_ISO_17301-1_2016_2_This_is_another_clause"><span class="xref-section"><span class="element-label">Clause</span> 2</span></a> or <a href="rice-en.final.xml.3.html#thirdclause_ISO_17301-1_2016_ISO_17301-1_2016_3_This_is_another_clause"><span class="xref-section"><span class="element-label">Clause</span> 3</span></a>.</p>)
     expect(rice).to include %(<div id=\"_scope_ISO_17301-1_2016_ISO_17301-1_2016_1_Scope\">)
     # resolves SVG references to Express
     expect(rice).to match %r{<a xlink:href="dummy.html#E1_ISO_17302">\s+<rect x="324\.69" y="450\.52"}m
@@ -424,6 +429,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
 
@@ -460,18 +466,18 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/rice-en.final_4.xml")).to be true
     expect(File.exist?("#{OUTPATH}/rice-en.final_5.xml")).to be true
 
-    # Diagnostics reports stay in root; no err.html is written
-    expect(File.exist?("#{OUTPATH}/rice-en.final_0.diagnostics.json")).to be true
+    # A novalid build writes no diagnostics report and no err.html
+    expect(File.exist?("#{OUTPATH}/rice-en.final_0.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_0.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_1.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_1.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_1.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_2.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_2.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_2.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_3.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_3.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_3.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_4.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_4.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_4.err.html")).to be false
-    expect(File.exist?("#{OUTPATH}/rice-en.final_5.diagnostics.json")).to be true
+    expect(File.exist?("#{OUTPATH}/rice-en.final_5.diagnostics.json")).to be false
     expect(File.exist?("#{OUTPATH}/rice-en.final_5.err.html")).to be false
 
     # Test dummy (document 1, no sectionsplit) - generates regular files, not split
@@ -507,6 +513,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("rice-en.final.presentation.xml.0.xml")).to be false
@@ -541,13 +548,15 @@ RSpec.describe Metanorma::Collection do
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
       .to include %(This document is updated in <a href="rice-amd.final.html">ISO 17301-1:2016/Amd.1:2017</a>)
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
-      .to include %(It is not applicable to cooked rice products, which are not discussed in <a href="#anotherclause_ISO_17301-1_2016"><span class="citesec">Clause 2</span></a> or <a href="#thirdclause_ISO_17301-1_2016"><span class="citesec">Clause 3</span></a>.</p>)
+      .to include %(It is not applicable to cooked rice products, which are not discussed in <a href="#anotherclause_ISO_17301-1_2016" class="xref"><span class="xref-section"><span class="element-label">Clause</span> 2</span></a> or <a href="#thirdclause_ISO_17301-1_2016" class="xref"><span class="xref-section"><span class="element-label">Clause</span> 3</span></a>.</p>)
     # demonstrate that erefs are removed if they point to another document in the repository,
     # and point to the right sectionsplit file
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
       .to include %(This document is also unrelated to <a href="dummy.xml.3.html#what">)
     expect(File.read("#{OUTPATH}/rice-en.final.html"))
-      .to include %{This document is also unrelated to <a href="dummy.xml.3.html#what"><span class="stdpublisher">current-metanorma-collection/ISO</span> <span class="stddocNumber">17302</span>:<span class="stdyear">2016</span> 3 What?</a>.</p><p id="_001_ISO_17301-1_2016">This document uses schemas <a href="#express-schema_E0_ISO_17301-1_2016">E0/A0</a>, <a href="dummy.xml.2.html#A1_ISO_17302_2016_ISO_17302_2016_2">E1/A1</a> and <a href="dummy.xml.4.html#E2_ISO_17302_2016_ISO_17302_2016_4">E2</a> as well as <a href="#express-schema_E0_ISO_17301-1_2016"><span class="stdpublisher">metanorma-collection</span> Missing:express-schema:E<span class="stddocNumber">0</span> / current-metanorma-collection/Missing:express-schema:E0</a>.}
+      .to include %{This document is also unrelated to <a href="dummy.xml.3.html#what"><span class="ref-publisher-name">current-metanorma-collection/ISO</span> <span class="ref-doc-number">17302</span>:<span class="ref-year">2016</span> 3 What?</a>.</p>}
+    expect(File.read("#{OUTPATH}/rice-en.final.html"))
+      .to include %{<p id="_001_ISO_17301-1_2016">This document uses schemas <a href="#express-schema_E0_ISO_17301-1_2016" class="xref">E0/A0</a>, <a href="dummy.xml.2.html#A1_ISO_17302_2016_ISO_17302_2016_2">E1/A1</a> and <a href="dummy.xml.4.html#E2_ISO_17302_2016_ISO_17302_2016_4">E2</a> as well as <a href="#express-schema_E0_ISO_17301-1_2016" class="xref"><span class="ref-publisher-name">metanorma-collection</span> Missing:express-schema:E<span class="ref-doc-number">0</span> / current-metanorma-collection/Missing:express-schema:E0</a>.}
     FileUtils.rm_rf of
   end
 
@@ -564,6 +573,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("#{OUTPATH}/collection.xml")).to be true
@@ -583,7 +593,7 @@ RSpec.describe Metanorma::Collection do
     expect(File.exist?("#{OUTPATH}/rice-en.final.xml.2.html"))
       .to be true
     expect(File.read("#{OUTPATH}/rice-en.final.xml.1.html"))
-      .to include %(This document is updated in <b>** Unresolved reference to document ISO 17301-1:2016/Amd.1:2017 from eref</b>.</p>)
+      .to include %(This document is updated in <strong>** Unresolved reference to document ISO 17301-1:2016/Amd.1:2017 from eref</strong>.</p>)
     expect(File.read("#{OUTPATH}/rice-en.final.xml.1.html"))
       .to include %(This document uses schemas E0/A0, E1/A1 and express-schema/E2 as well as express-schema/E0)
     expect(File.read("#{OUTPATH}/rice-en.final.xml.1.html"))
@@ -603,6 +613,7 @@ RSpec.describe Metanorma::Collection do
       coverpage: "collection_cover.html",
       compile: {
         install_fonts: false,
+        novalid: true, # members have broken anchors on purpose; this tests rendering, not the gate
       },
     )
     expect(File.exist?("#{OUTPATH}/footnotes.xml.1.html")).to be true
@@ -672,31 +683,27 @@ RSpec.describe Metanorma::Collection do
     # and the fmt-annotation-body elements, but the document HTML engine
     # emits only the annotation pane's template chrome -- no renderer
     # path emits the body content into the page (metanorma-document).
-    # The assertions stay; the rescue pends them while the content is
-    # dropped, and once the engine renders it they pass through and the
-    # pending marker must be removed.
-    begin
-      expect(file0).to include("First annotation")
-      expect(file0).to include("Second annotation")
-      expect(file0).not_to include("Third annotation")
-      expect(file0).not_to include("Fourth annotation")
-      expect(file0).not_to include("Fifth annotation")
-      expect(file0).not_to include("Sixth annotation")
-      expect(file1).not_to include("First annotation")
-      expect(file1).not_to include("Second annotation")
-      expect(file1).to include("Third annotation")
-      expect(file1).to include("Fourth annotation")
-      expect(file1).not_to include("Fifth annotation")
-      expect(file1).not_to include("Sixth annotation")
-      expect(file2).not_to include("First annotation")
-      expect(file2).not_to include("Second annotation")
-      expect(file2).not_to include("Third annotation")
-      expect(file2).not_to include("Fourth annotation")
-      expect(file2).to include("Fifth annotation")
-      expect(file2).to include("Sixth annotation")
-    rescue RSpec::Expectations::ExpectationNotMetError
-      pending "review annotations render through the document HTML engine (metanorma-document)"
-    end
+    # Once the engine renders it these pass and the pending marker must be
+    # removed.
+    pending "review annotations render through the document HTML engine (metanorma-document)"
+    expect(file0).to include("First annotation")
+    expect(file0).to include("Second annotation")
+    expect(file0).not_to include("Third annotation")
+    expect(file0).not_to include("Fourth annotation")
+    expect(file0).not_to include("Fifth annotation")
+    expect(file0).not_to include("Sixth annotation")
+    expect(file1).not_to include("First annotation")
+    expect(file1).not_to include("Second annotation")
+    expect(file1).to include("Third annotation")
+    expect(file1).to include("Fourth annotation")
+    expect(file1).not_to include("Fifth annotation")
+    expect(file1).not_to include("Sixth annotation")
+    expect(file2).not_to include("First annotation")
+    expect(file2).not_to include("Second annotation")
+    expect(file2).not_to include("Third annotation")
+    expect(file2).not_to include("Fourth annotation")
+    expect(file2).to include("Fifth annotation")
+    expect(file2).to include("Sixth annotation")
   end
 
   private
@@ -721,7 +728,8 @@ RSpec.describe Metanorma::Collection do
     original_add = Metanorma::Collection::Renderer.method(:render)
     allow(Metanorma::Collection::Renderer)
       .to receive(:render) do |col, opts|
-      original_add.call(col, opts.merge(compile: { install_fonts: false }))
+      original_add.call(col, opts.merge(compile: { install_fonts: false,
+                                                   novalid: true }))
     end
   end
 end

@@ -16,8 +16,9 @@ module Metanorma
     # feature probes.
     #
     # What is numbered follows the document's own structure: body
-    # clauses, terms, annexes and the normative references number;
-    # preface sections, clauses marked unnumbered, the informative
+    # clauses, terms, annexes and the visible normative references
+    # number; preface sections, clauses marked unnumbered, hidden
+    # sections (isodoc's counter skips them), the informative
     # bibliography and the revision-history clause do not.
     #
     # Elements with labeled descendants declare the context that scopes
@@ -492,7 +493,7 @@ module Metanorma
         node["number"] = number if number && !UNLABELED_TYPES.include?(type) &&
           !SEQUENCE_ONLY_TYPES.include?(type)
         # isodoc counts each bibliography section's boxes from 1.
-        if type == "box" && @bibliography == :informative
+        if type == "box" && @bibliography
           node["number"] = (@bibliography_boxes += 1).to_s
         end
         # MN 112: "a ContentElement must be associated with a
@@ -521,7 +522,9 @@ module Metanorma
 
       def autonum_marker?(model, id)
         if semx_element?(model)
-          return model.element_attr == "autonum" && model.source == id
+          source = model.source.to_s
+          return model.element_attr == "autonum" &&
+              (@anchor_ids[source] || source) == id
         end
 
         declared_children(model).any? { |child| autonum_marker?(child, id) }
@@ -683,13 +686,12 @@ module Metanorma
         @in_skipped = outer
       end
 
-      # isodoc un/xref.rb numbers no paragraph of the bibliography, and
-      # its boxes join the body's sequence only in normative references;
-      # elsewhere each of its sections counts its own.
+      # isodoc un/xref.rb numbers no paragraph of the bibliography, and each
+      # of its sections, normative or not, counts its own boxes.
       def within_bibliography(element)
         outer = @bibliography
         if @bibliography_members.key?(element)
-          @bibliography = normative?(element) ? :normative : :informative
+          @bibliography = true
           @bibliography_boxes = 0
         end
         yield
@@ -911,11 +913,14 @@ module Metanorma
         element.type == "revision"
       end
 
-      # Sections the document marks as unnumbered, and the informative
-      # bibliography (top-level references not marked normative; a
-      # references section inside a clause numbers as its subclause).
+      # Sections the document marks as unnumbered or hides (isodoc's
+      # xref counter leaves a hidden section without a number and does
+      # not advance the sequence), and the informative bibliography
+      # (top-level references not marked normative; a references section
+      # inside a clause numbers as its subclause).
       def unnumbered?(element, depth)
         return true if attribute_value(element, :unnumbered) == "true"
+        return true if attribute_value(element, :hidden) == "true"
         return false unless depth.zero? && kind_of_any?(element, REFERENCES_NAMES)
 
         attribute_value(element, :normative) != "true"

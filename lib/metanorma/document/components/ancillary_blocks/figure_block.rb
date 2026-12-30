@@ -40,6 +40,13 @@ module Metanorma
           # The image file to be included in the figure as its main content.
           attribute :image, Metanorma::Document::Components::IdElements::Image
 
+          # An SVG figure whose svg root sits directly under <figure>: the
+          # collection svgmap processing unnests the <image> wrapper around
+          # the svg (svg_unnest), so the presentation XML reaches the model
+          # without an <image>. Same raw element representation as
+          # Image#inline_svg.
+          attribute :inline_svg, :string
+
           # The video file to be included in the figure as its main content.
           attribute :video, Metanorma::Document::Components::IdElements::Video
 
@@ -127,6 +134,7 @@ module Metanorma
             map_element "name", to: :name
             map_attribute "class", to: :figure_class
             map_element "image", to: :image
+            map_element "svg", to: :inline_svg, raw: :element
             map_element "video", to: :video
             map_element "audio", to: :audio
             map_element "figure", to: :figure
