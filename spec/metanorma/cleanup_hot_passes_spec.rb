@@ -60,6 +60,24 @@ RSpec.describe Metanorma::Standoc::Cleanup do
       expect(doc.at("stem").text).to eq("\"x\"")
       expect(doc.at("sourcecode").text).to eq("\"y\"")
     end
+
+    it "merges repeated presentation metadata around a UnitsML block" do
+      cleanup = build_cleanup
+      doc = moxml_tree(
+        "<metanorma><metanorma-extension>" \
+        "<presentation-metadata><output-extensions>xml</output-extensions>" \
+        "</presentation-metadata>" \
+        "<UnitsML xmlns=\"https://schema.unitsml.org/unitsml/1.0\"/>" \
+        "<presentation-metadata><toc-heading-levels>3</toc-heading-levels>" \
+        "</presentation-metadata>" \
+        "</metanorma-extension></metanorma>",
+      )
+      cleanup.metadata_cleanup_final(doc)
+      expect(doc.xpath("//*[local-name()='presentation-metadata']").size).to eq(1)
+      expect(
+        doc.at("//*[local-name()='presentation-metadata']").children.map(&:name),
+      ).to eq(%w[output-extensions toc-heading-levels])
+    end
   end
 
   describe "#asciimath_to_mathml" do

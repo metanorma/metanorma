@@ -26,13 +26,13 @@ module Metanorma
       end
 
       def metadata_cleanup_final(xmldoc)
-        root = nil
         %w(semantic presentation).each do |k|
-          xmldoc.xpath("//#{k}-metadata").each_with_index do |x, i|
-            if i.zero? then root = x
-            else
-              root << x.remove.elements
-            end
+          elements = xmldoc.xpath("//*[local-name()='#{k}-metadata']")
+          next if elements.empty?
+
+          root = elements.first
+          elements.drop(1).each do |element|
+            root << element.remove.elements
           end
         end
       end
