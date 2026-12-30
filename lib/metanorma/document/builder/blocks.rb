@@ -527,7 +527,7 @@ module Metanorma
 
         def inline_child?(node)
           node.is_a?(CORE::TextContent) || node.is_a?(CORE::InlineElement) ||
-            node.is_a?(CORE::Image)
+            (node.is_a?(CORE::Image) && node.inline)
         end
 
         def image_block(parent, node, path)

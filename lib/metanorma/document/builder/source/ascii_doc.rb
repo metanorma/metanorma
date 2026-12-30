@@ -97,11 +97,11 @@ module Metanorma
                       resolve_includes: false)
               text = source.to_s
               text = "#{text}\n" unless text.empty? || text.end_with?("\n")
-              parsed = ::Ceradoc::AsciiDoc.parse(text)
+              parsed = parse_model(text)
               core = ::Ceradoc::AsciiDoc.parse_to_core(text)
               texts = [text]
               if resolve_includes && base_dir
-                parsed = resolve_parsed(parsed, base_dir)
+                parsed = resolve_parsed(parsed, base_dir) if parsed
                 recorder = IncludeTextRecorder.new(base_dir)
                 core = resolve(core, base_dir, resolver: recorder)
                 texts.concat(recorder.texts)
@@ -109,8 +109,18 @@ module Metanorma
               normalize(parsed, core)
               AnchorRuns.apply(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
-              check_frontmatter(parsed, core)
+              check_frontmatter(parsed, core) if parsed
               core
+            end
+
+            # The AsciiDoc parse model can fail to materialize a list with
+            # continuation paragraphs; the CoreModel still parses the
+            # source, and the source rules that need the paired parse
+            # model are skipped for that run.
+            def parse_model(text)
+              ::Ceradoc::AsciiDoc.parse(text)
+            rescue ::Lutaml::Model::InvalidFormatError
+              nil
             end
 
             # The AsciiDoc typographic substitutions over a text run.
@@ -121,28 +131,36 @@ module Metanorma
             private
 
             def normalize(parsed, core)
-              stem_notation(parsed, core)
-              reviewer_annotations(parsed, core)
-              block_roles(parsed, core)
-              block_attributes(parsed, core)
+              if parsed
+                stem_notation(parsed, core)
+                reviewer_annotations(parsed, core)
+                block_roles(parsed, core)
+                block_attributes(parsed, core)
+              end
               anchor_reftext_ids(core)
               formula_keys(core)
               source_callouts(core)
-              paragraph_continuations(parsed, core)
-              list_item_breaks(parsed, core)
+              if parsed
+                paragraph_continuations(parsed, core)
+                list_item_breaks(parsed, core)
+              end
               table_cell_comments(core)
               nested_lists(core)
-              DefinitionLists.apply(parsed, core)
+              flatten_list_continuations(core)
+              recover_image_blocks(core)
+              DefinitionLists.apply(parsed, core) if parsed
               QuoteIndexes.apply(core)
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core)
               literal_notes(core)
-              authored_ids(parsed, core)
-              bare_cross_references(parsed, core)
+              if parsed
+                authored_ids(parsed, core)
+                bare_cross_references(parsed, core)
+              end
               literal_cross_references(core)
               xref_display_children(core)
-              Tables.apply(parsed, core)
+              Tables.apply(parsed, core) if parsed
               ListItems.apply(core)
               Footnotes.apply(core)
               Autolinks.apply(core)
@@ -150,6 +168,79 @@ module Metanorma
               Spans.apply(core)
               bare_link_labels(core)
               typography(core)
+            end
+
+            # A list continuation (`+`) followed by a sibling list item at
+            # the same marker level: the CoreModel parser nests the following
+            # list inside the previous item, while the legacy parser makes
+            # its items siblings of that item.
+            def flatten_list_continuations(core)
+              collect_nodes(core, ::Ceradoc::CoreModel::ListBlock)
+                .each { |list| flatten_list_block(list) }
+            end
+
+            def flatten_list_block(list)
+              items = []
+              Array(list.items).each do |item|
+                nested = Array(item.children).select do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ListBlock) &&
+                    list_depth(child) <= list_depth(list)
+                end
+                unless nested.empty?
+                  item.children = Array(item.children) - nested
+                end
+                items << item
+                trim_list_item_text(item)
+                nested.each do |child|
+                  flatten_list_block(child)
+                  items.concat(Array(child.items))
+                end
+              end
+              list.items = items
+            end
+
+            def trim_list_item_text(item)
+              children = Array(item.children)
+              inline = children.take_while do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) ||
+                  child.is_a?(::Ceradoc::CoreModel::InlineElement) ||
+                  (child.is_a?(::Ceradoc::CoreModel::Image) && child.inline)
+              end
+              last = inline.last
+              return unless last.is_a?(::Ceradoc::CoreModel::TextContent)
+
+              last.text = last.text.to_s.rstrip
+            end
+
+            # An image block macro inside a list item continuation reaches
+            # the CoreModel as literal paragraph text with its title; parse
+            # the macro back into the Image node the legacy parser makes.
+            def recover_image_blocks(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = children.map do |child|
+                  image_block_paragraph(child) || child
+                end
+                parent.public_send("#{attribute}=", updated) unless
+                  updated == children
+              end
+            end
+
+            def image_block_paragraph(node)
+              return unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              content = node.content.to_s
+              return if content.empty? || content.include?("\n") ||
+                !IMAGE_BLOCK_LINE.match?(content)
+
+              parsed = ::Ceradoc::AsciiDoc.parse_to_core("#{content}\n")
+              image = collect_nodes(parsed, ::Ceradoc::CoreModel::Image)
+                .first or return
+              image.title = node.title if image.title.to_s.empty? &&
+                !node.title.to_s.empty?
+              image.id = node.id if image.id.to_s.empty? &&
+                !node.id.to_s.empty?
+              image.source_line = node.source_line if node.source_line
+              image
             end
 
             # Ceradoc's AsciiDoc parser drops the block attribute list on

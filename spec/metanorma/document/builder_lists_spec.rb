@@ -110,6 +110,35 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(paragraph.br.size).to eq(1)
   end
 
+  it "keeps a continuation image as a figure and the next item as a sibling" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * first item
+      +
+      paragraph
+      +
+      .Image caption
+      image::images/x.png[width="200"]
+      +
+      * second item
+    ADOC
+
+    list = first_list(root, :ul)
+    expect(list.listitem.size).to eq(2)
+    first = list.listitem.first
+    expect(first.paragraphs.map { |p| p.text.join }).to eq(
+      ["first item", "paragraph"]
+    )
+    figure = first.figure.first
+    expect(Metanorma::Document::PlainText.call(figure.name))
+      .to eq("Image caption")
+    expect(list.listitem.last.paragraphs.first.text.join)
+      .to eq("second item")
+  end
+
   it "nests a deeper-marker list under the last item of the list before it" do
     root = build_source(<<~ADOC)
       = Example
