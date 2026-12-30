@@ -11,6 +11,10 @@
 # workflow, or located through SINOCRYPT_DOCS / ~/src/sinocrypt/docs.
 # Never loaded by the gem's pure suite.
 
+# Keep Relaton queries local: the corpus compile must not depend on
+# network latency. Set before relaton loads; an explicit value wins.
+ENV["RELATON_USE_API"] ||= "0"
+
 require "rspec"
 require "fileutils"
 require "tmpdir"
@@ -34,14 +38,14 @@ module GbHtmlRatchet
     {
       name: "table-heavy gbt-29829-2022",
       source: "sources/gbt-29829-2022/gbt-29829-2022-zh.adoc",
-      seconds: { total: 450, semantic: 150, presentation: 360, html: 120 },
-      allocated: 180_000_000,
+      seconds: { total: 240, semantic: 60, presentation: 160, html: 45 },
+      allocated: 130_000_000,
     },
     {
       name: "formula-heavy gbt-15852-1-2020",
       source: "sources/gbt-15852-1-2020/gbt-15852-1-2020-zh.adoc",
-      seconds: { total: 300, semantic: 120, presentation: 240, html: 90 },
-      allocated: 120_000_000,
+      seconds: { total: 100, semantic: 30, presentation: 50, html: 35 },
+      allocated: 70_000_000,
     },
   ].freeze
 
@@ -93,7 +97,9 @@ module GbHtmlRatchet
       attrs = event.attributes
       next unless attrs && attrs["metanorma.phase"]
 
-      phases[attrs["metanorma.phase"]] =
+      # The pipeline emits stage names as strings and output extensions
+      # (:presentation, :html) as symbols.
+      phases[attrs["metanorma.phase"].to_s] =
         attrs["metanorma.duration_ms"].to_f / 1000.0
     end
   end
