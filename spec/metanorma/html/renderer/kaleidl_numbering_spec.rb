@@ -112,12 +112,13 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
                                             publisher_abbr: abbreviation))
   end
 
-  def taste_document(declared, abbreviation)
+  def taste_document(declared, abbreviation, extra = "")
     publisher = '<contributor><role type="author"/><organization>' \
                 "<name>X</name><abbreviation>#{abbreviation}</abbreviation>" \
                 "</organization></contributor>"
     source = File.read(xml).sub('flavor="standoc"', %(flavor="#{declared}"))
       .sub("<language>", "#{publisher}<language>")
+      .sub('<p id="p1">', "#{extra}<p id=\"p1\">")
     Metanorma::Standoc::Document::Root.from_xml(source)
   end
 
@@ -165,6 +166,19 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       renderer.generate_body(taste_document(declared, "JCGM"))
       expect(renderer.send(:numbering_flavor).to_s).to eq("jcgm")
     end
+  end
+
+  # wmo rides iho, which prints kaleidl's numbers too: without its own
+  # entry a WMO document takes the IHO profile. Subfigures are what the
+  # wmo profile in metanorma-taste 1.1.50 numbers differently from isodoc.
+  it "numbers a WMO document from the wmo taste's profile" do
+    allow(Metanorma::Core::Flavors).to receive(:table)
+      .and_return(taste_registry(:iho, :wmo, "WMO"))
+    figures = '<figure id="f1"><figure id="s1"/><figure id="s2"/></figure>'
+    renderer = Metanorma::Html::StandardRenderer.new
+    renderer.generate_body(taste_document("iho", "WMO", figures))
+    expect(renderer.send(:numbering_flavor).to_s).to eq("wmo")
+    expect(renderer.numbering.label_for_id("s2").value).to eq("Figure 1-1-2")
   end
 
   it "resolves cie for a document declaring cie" do

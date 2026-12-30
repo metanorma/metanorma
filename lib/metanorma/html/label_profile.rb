@@ -34,9 +34,15 @@ module Metanorma
       # bipm, iho and ietf need the profiles that number subfigures,
       # per-clause assets and formulas as isodoc does (metanorma-bipm,
       # metanorma-iho and metanorma-ietf releases after 2026-12-18).
+      # wmo, a taste of iho, prints the numbers of its own profile in
+      # metanorma-taste. Measured 2026-12-29 on the S-411 sample
+      # (metanorma/mn-samples-wmo): no number differing. It needs a
+      # metanorma-taste release after 1.1.50, whose profile numbers
+      # subfigures as IHO does.
       KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc jis oiml
                            pdfa swf bsh iec itu un cc ribose cie jcgm
-                           bipm iho ietf ieee].freeze
+                           bipm iho ietf ieee
+                           wmo].freeze
 
       # Flavors whose isodoc numbers only <figure> as figures: OGC narrows
       # isodoc's FIGURE_NO_CLASS (isodoc/ogc/xref.rb), and so does CIE
