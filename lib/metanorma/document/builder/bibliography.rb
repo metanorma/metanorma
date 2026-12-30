@@ -173,11 +173,18 @@ module Metanorma
         end
 
         def self.formatted_plain(node)
-          nested = Array(node.children)
-          nested = Array(node.nested_elements) if nested.empty?
-          return nested.map { |child| formatted_plain(child) }.join unless nested.empty?
+          case node
+          when ::Ceradoc::CoreModel::TextContent
+            node.text.to_s
+          when ::Ceradoc::CoreModel::InlineElement
+            nested = Array(node.children)
+            nested = Array(node.nested_elements) if nested.empty?
+            return nested.map { |child| formatted_plain(child) }.join unless nested.empty?
 
-          node.respond_to?(:text) ? node.text.to_s : node.content.to_s
+            node.content.to_s
+          else
+            node.to_s
+          end
         end
 
         SPAN_TAGS = {

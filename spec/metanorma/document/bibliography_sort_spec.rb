@@ -27,6 +27,28 @@ RSpec.describe Metanorma::Document::BibliographySort do
     )
   end
 
+  def formatted_item(content)
+    Relaton::Bib::ItemData.new(
+      formattedref: Metanorma::Document::FormattedReference.new(
+        format: "application/x-isodoc+xml", content: content,
+      ),
+      docidentifier: [Relaton::Bib::Docidentifier.new(
+        type: "metanorma", content: "[1]",
+      )],
+    )
+  end
+
+  it "sorts formatted references by their text content, not their markup" do
+    items = [
+      formatted_item("<smallcap>Standard</smallcap> reference"),
+      formatted_item("Nitrogen reference"),
+    ]
+    sorted = described_class.new(flavor: "iso").sort(items)
+    expect(sorted.map { |item| item.formattedref.content }).to eq(
+      ["Nitrogen reference", "<smallcap>Standard</smallcap> reference"],
+    )
+  end
+
   it "orders ISO references by document number" do
     items = [
       item("ISO 31000:2018", docnumber: "31000", title: "Risk"),
