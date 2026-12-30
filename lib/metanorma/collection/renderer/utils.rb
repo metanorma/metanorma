@@ -11,11 +11,11 @@ module Metanorma
       module HtmlTree
         module_function
 
-        # Liquid receives the serialized HTML as a string. Keep libxml's
-        # line breaks between list items, which index_object_docrefs flattens
-        # to spaces, without changing the adapter for collection XML.
+        # Liquid receives the serialized HTML as a string. The line breaks
+        # between list items are kept in the serialization, which
+        # index_object_docrefs flattens to spaces.
         def document
-          Moxml.new(:nokogiri).create_document
+          Moxml.new.create_document
         end
 
         def serialize(document)
