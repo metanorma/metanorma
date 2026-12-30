@@ -49,6 +49,9 @@ RSpec.describe Metanorma::Html::Labeller do
   let(:annex_xml) do
     File.read(File.join(fixtures, "un_annex.presentation.xml"))
   end
+  let(:description_xml) do
+    File.read(File.join(fixtures, "un_description.presentation.xml"))
+  end
 
   it "runs paragraph numbers across clauses and restarts them in an annex" do
     expect(numbers(render("un"), section_ids)).to eq(
@@ -97,6 +100,16 @@ RSpec.describe Metanorma::Html::Labeller do
       offset = name == "box" ? 1 : 0
       expected = (1..3).map { |n| (n + offset).to_s }
       expect(numbers(renderer, %w[in box1 box2]).values).to eq(expected)
+    end
+  end
+
+  %w[requirement recommendation amend].each do |tag|
+    it "counts boxes in <#{tag}> descriptions", :aggregate_failures do
+      document = parse(description_xml.gsub("requirement", tag))
+      renderer = render("un", document: document) do |html|
+        expect(html).to include(">Box 2</span>", ">Box 2</a>")
+      end
+      expect(numbers(renderer, %w[inner later]).values).to eq(%w[1 2])
     end
   end
 
