@@ -1741,6 +1741,24 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(validator.font_data_uri?("data:#{svg_font_src(partial)}")).to be false
   end
 
+  it "warns and finishes conversion for a truncated embedded TrueType font" do
+    ttf = svg_font_with_cmap(3, 1, 6)
+    expect_missing_svg_font(ttf.byteslice(0, 100), "ttf")
+  end
+
+  it "warns and finishes conversion for an oversized WOFF2 compressed block" do
+    woff2 = svg_font_bytes
+    # The compressed block cannot occupy the entire file, including its header.
+    woff2[20, 4] = [woff2.bytesize].pack("N")
+    expect_missing_svg_font(woff2, "woff2")
+  end
+
+  it "treats EINVAL while reading an embedded WOFF2 as a missing font" do
+    # Reproduce the platform-specific read failure without a multi-GB read.
+    allow(Fontisan::FontLoader).to receive(:load).and_raise(Errno::EINVAL)
+    expect_missing_svg_font(svg_font_bytes, "woff2")
+  end
+
   # Give the same glyph in TestBox a single cmap in each encoding.
   [[3, 0, 4], [3, 1, 6], [1, 0, 6], [1, 0, 0]].each do |platform, encoding, format|
     it "accepts an embedded font with just cmap #{platform}/#{encoding} format #{format}" do
@@ -2710,10 +2728,35 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     File.binread("spec/fixtures/box.woff2")
   end
 
-  def svg_with_font(data = Base64.strict_encode64(svg_font_bytes))
+  def expect_missing_svg_font(bytes, format)
+    svg = svg_with_font(Base64.strict_encode64(bytes), format)
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        File.write("corrupt.svg", svg)
+        errors = convert_and_capture_errors(<<~INPUT)
+          #{VALIDATING_BLANK_HDR.sub(':nodoc:', ':no-pdf:')}
+          == Clause
+
+          image::corrupt.svg[fonts=embedded]
+        INPUT
+        expect_font_warning_and_outputs(errors)
+      end
+    end
+  end
+
+  def expect_font_warning_and_outputs(errors)
+    expect(errors.scan(/^STANDOC_80 /).size).to eq 1
+    expect(errors).not_to include("STANDOC_50")
+    %w[test.xml test.presentation.xml test.html test.docx].each do |file|
+      expect(File.size(file)).to be_positive
+    end
+  end
+
+  def svg_with_font(data = Base64.strict_encode64(svg_font_bytes),
+                    format = "woff2")
     <<~SVG
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
-        <style>@font-face { font-family: a; src: url("data:font/woff2;base64,#{data}"); }</style>
+        <style>@font-face { font-family: a; src: url("data:font/#{format};base64,#{data}"); }</style>
         <text x="1" y="9" font-family="a">a</text>
       </svg>
     SVG

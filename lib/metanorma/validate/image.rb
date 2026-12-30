@@ -286,17 +286,33 @@ module Metanorma
         end
 
         def font_has_glyphs?(bytes)
-          # WOFF and WOFF2 store the complete file length at offset 8.
-          if bytes.start_with?("wOFF", "wOF2")
-            bytes.unpack1("@8N") == bytes.bytesize or return false
-          end
+          return false unless valid_woff_lengths?(bytes)
+
           Tempfile.create("svg-font", binmode: true) do |file|
             file.write(bytes)
             file.flush
-            font = Fontisan::FontLoader.load(file.path)
-            font.valid? && mapped_glyph?(font)
+            readable_font?(file.path)
           end
-        rescue Fontisan::Error, IOError, ArgumentError, RangeError
+        end
+
+        def valid_woff_lengths?(bytes)
+          return true unless bytes.start_with?("wOFF", "wOF2")
+          return false unless bytes.unpack1("@8N") == bytes.bytesize
+          return true unless bytes.start_with?("wOF2")
+
+          # Fontisan passes totalCompressedSize directly to IO#read. The
+          # compressed block must fit after the 48-byte WOFF2 header.
+          bytes.bytesize >= 48 &&
+            bytes.unpack1("@20N").between?(1, bytes.bytesize - 48)
+        end
+
+        # Fontisan can wrap a truncated table's EOF in RuntimeError or
+        # propagate EINVAL from a read using a corrupt length.
+        def readable_font?(path)
+          font = Fontisan::FontLoader.load(path)
+          font.valid? && mapped_glyph?(font)
+        rescue Fontisan::Error, IOError, ArgumentError, RangeError,
+               RuntimeError, Errno::EINVAL
           false
         end
 
