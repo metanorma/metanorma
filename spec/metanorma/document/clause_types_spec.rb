@@ -76,4 +76,18 @@ RSpec.describe Metanorma::Document::ClauseTypes do
     expect(types.type_for("")).to be_nil
     expect(types.type_for(nil)).to be_nil
   end
+
+  it "resolves an authored type declaration before the title" do
+    expect(types.entry_for_type("terms")).to have_attributes(
+      type: "terms", element: "terms", variant: nil
+    )
+    expect(types.entry_for_type("definitions")).to have_attributes(
+      type: "definitions", element: "definitions", variant: nil
+    )
+    expect(types.entry_for_type("symbols")).to have_attributes(
+      type: "definitions", variant: "symbols"
+    )
+    expect(types.entry_for_type("not-a-type")).to be_nil
+    expect(types.entry_for_type("")).to be_nil
+  end
 end

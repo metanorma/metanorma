@@ -42,6 +42,30 @@ module Metanorma
         @index = build_index(load_locales(packs_glob))
       end
 
+      # The declared entry for an authored type name (`[type=terms]`); nil
+      # when the type is not declared in the clause-type data.
+      def entry_for_type(type)
+        name = type.to_s.strip
+        return nil if name.empty?
+
+        decl = @types[name]
+        if decl
+          return Entry.new(type: name, element: decl["element"].to_s,
+                           attributes: decl["attributes"] || {},
+                           variant: variant_for(name, decl), language: nil)
+        end
+        @types.each do |type_name, candidate|
+          variants = candidate["variants"] || {}
+          next unless variants.value?(name)
+
+          return Entry.new(type: type_name,
+                           element: candidate["element"].to_s,
+                           attributes: candidate["attributes"] || {},
+                           variant: name, language: nil)
+        end
+        nil
+      end
+
       # Classify an authored section title; nil when no declared type
       # recognises it.
       def type_for(title, language: nil)
@@ -63,6 +87,14 @@ module Metanorma
       end
 
       private
+
+      def variant_for(name, decl)
+        variants = decl["variants"] || {}
+        return variants[name] if variants.key?(name)
+        return name if variants.value?(name)
+
+        nil
+      end
 
       def load_types(path)
         data = YAML.safe_load_file(path, aliases: true) || {}

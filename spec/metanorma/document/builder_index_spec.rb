@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+require_relative "../../spec_helper"
+require "ceradoc"
+
+RSpec.describe "Metanorma::Document::Builder typed index terms" do
+  let(:core) { Ceradoc::CoreModel }
+
+  def paragraph_with(inline)
+    core::ParagraphBlock.new(children: [
+      core::TextContent.new(text: "The "),
+      inline,
+      core::TextContent.new(text: " is defined."),
+    ])
+  end
+
+  def build_paragraph(inline)
+    document = core::DocumentElement.new(title: "Example", children: [
+      paragraph_with(inline),
+    ])
+    Metanorma::Document::Builder.build(document)
+      .sections.clause.first.paragraphs.first
+  end
+
+  it "builds a concealed index term from a typed CoreModel inline" do
+    inline = core::InlineElement.new(
+      format_type: "index-concealed",
+      content: "Planck constant",
+      children: [core::TextContent.new(text: "Planck constant")],
+    )
+    paragraph = build_paragraph(inline)
+    expect(paragraph.index.size).to eq(1)
+    expect(paragraph.index.first.primary.to_xml).to include("Planck constant")
+    expect(paragraph.text.join).not_to include("Planck constant")
+  end
+
+  it "builds a visible index term with the term text in the paragraph" do
+    inline = core::InlineElement.new(
+      format_type: "index-visible",
+      content: "relativity",
+      children: [core::TextContent.new(text: "relativity")],
+    )
+    paragraph = build_paragraph(inline)
+    expect(paragraph.index.size).to eq(1)
+    expect(paragraph.text.join).to include("relativity")
+    expect(paragraph.index.first.primary.to_xml).to include("relativity")
+  end
+
+  it "attaches the range target to an index-range term" do
+    inline = core::InlineElement.new(
+      format_type: "index-range",
+      content: "International System of Units (SI)",
+      target: "si_3",
+      children: [core::TextContent.new(text: "International System of Units (SI)")],
+    )
+    paragraph = build_paragraph(inline)
+    expect(paragraph.index.size).to eq(1)
+    expect(paragraph.index.first.to).to eq("si_3")
+  end
+end

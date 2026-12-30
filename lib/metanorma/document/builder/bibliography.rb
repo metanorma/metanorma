@@ -219,8 +219,16 @@ module Metanorma
 
         def formattedref_text(text)
           decoded = ::Metanorma::Utils.unescape_html(text.to_s.gsub("&amp;amp;", "&amp;"))
+          return no_information_available if decoded.strip.empty?
+
           ::Metanorma::Utils::SmartFormat.triggers?(decoded) ?
             ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
+        end
+
+        def no_information_available
+          ::Metanorma::Document::Builder::Labels.default.label(
+            "no_information_available", language: @node&.attr("language")
+          ) || "[NO INFORMATION AVAILABLE]"
         end
 
         def unfetched_identifiers(ref)
