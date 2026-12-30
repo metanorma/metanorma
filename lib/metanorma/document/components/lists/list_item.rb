@@ -43,6 +43,9 @@ module Metanorma
           attribute :note,
                     "Metanorma::Document::Components::Blocks::NoteBlock",
                     collection: true
+          attribute :termnote,
+                    "Metanorma::Document::Components::Blocks::NoteBlock",
+                    collection: true
           attribute :quote,
                     "Metanorma::Document::Components::MultiParagraph::QuoteBlock",
                     collection: true
@@ -96,8 +99,10 @@ module Metanorma
             map_element "example", to: :example
             map_element "note", to: :note
             # Term entries embed <termnote> (a note with an autonum label)
-            # inside list items; capture it through the note model.
-            map_element "termnote", to: :note
+            # inside list items; a distinct attribute keeps each element's
+            # own name on serialization (one attribute mapped from two
+            # element names emits the value under both).
+            map_element "termnote", to: :termnote
             map_element "quote", to: :quote
             map_element "table", to: :table
             map_element "admonition", to: :admonition
