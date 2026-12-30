@@ -10,6 +10,11 @@ RSpec.describe Metanorma::Utils do
     expect(described_class.smartformat('注釈を"note to entry"としている。'))
       .to eq "注釈を“note to entry”としている。"
   end
+
+  it "preserves inline markup while formatting its text runs" do
+    expect(described_class.smartformat("9<sup>e</sup> réunion - A"))
+      .to eq "9<sup>e</sup> réunion\u2009—\u2009A"
+  end
 end
 
 RSpec.describe Metanorma::Utils::SmartFormat do

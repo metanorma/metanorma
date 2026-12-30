@@ -18,6 +18,12 @@ module Metanorma
     ENTITY_TRIGGER = /[&<>]/
     ENTITY_DECODE_TRIGGER = /&/
     ENTITY_ENCODE_TRIGGER = /[&<>"']/
+    # The inline markup a marked-up string carries as XML elements; the
+    # plain text between tags is smart-formatted, the tags are preserved.
+    SMARTFORMAT_TAG_PATTERN = %r{
+      (</?(?:em|strong|sub|sup|tt|underline|strike|smallcap|br|stem|p|
+            eref|xref|fn|link)(?:\s[^<>]*)?/?>)
+    }mx.freeze
 
     HTML_ESCAPE_MAP = {
       "&" => "&amp;".freeze, "<" => "&lt;".freeze, ">" => "&gt;".freeze,
@@ -95,6 +101,14 @@ module Metanorma
 
       # TODO needs internationalisation of quote
       def smartformat(text)
+        return smartformat_text(text) unless SMARTFORMAT_TAG_PATTERN.match?(text)
+
+        text.split(SMARTFORMAT_TAG_PATTERN).map.with_index do |part, index|
+          index.odd? ? part : smartformat_text(part)
+        end.join
+      end
+
+      def smartformat_text(text)
         return text unless ENTITY_TRIGGER.match?(text) ||
           SmartFormat.triggers?(text)
 

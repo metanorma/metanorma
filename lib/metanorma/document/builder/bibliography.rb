@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "moxml"
 require "relaton/db/registry"
 
 module Metanorma
@@ -126,7 +127,34 @@ module Metanorma
             item.anchor = anchor
             item.id = "_#{Metanorma::Utils.random_uuid}"
           end
+          add_abstract_paragraph_ids(item)
           item
+        end
+
+        # The legacy cleanup gives every paragraph outside bibdata a
+        # generated id (para_cleanup), including paragraphs inside a
+        # retrieved record's abstract markup.
+        def add_abstract_paragraph_ids(item)
+          Array(item.abstract).each do |abstract|
+            content = abstract.content
+            next unless content.is_a?(String) && content.include?("<p")
+
+            abstract.content = abstract_paragraph_ids(content)
+          end
+          Array(item.relation).each do |relation|
+            add_abstract_paragraph_ids(relation.bibitem) if relation.bibitem
+          end
+          item
+        end
+
+        def abstract_paragraph_ids(content)
+          doc = Moxml.parse("<root>#{content}</root>", strict: false)
+          doc.xpath("//p").each do |paragraph|
+            next unless paragraph["id"].to_s.empty?
+
+            paragraph["id"] = "_#{Metanorma::Utils.random_uuid}"
+          end
+          doc.root.children.to_xml
         end
 
         # The formatted reference content: the entry's typed inline children
