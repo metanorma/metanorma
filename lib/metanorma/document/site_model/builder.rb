@@ -746,13 +746,17 @@ module Metanorma
             return
           end
 
+          document = resolution.document || resolution.model
           resolver = ContentLinkResolver.new(
             index.targets, current_route: entry.route,
+                           scoped_targets: index.document_targets(document),
                            file_resolver: lambda do |target|
                              resolve_payload_file(resolution, entry, meta, target)
                            end,
                            locality_resolver: lambda do |target, locality|
-                             index.citation_locality_href(target, locality)
+                             index.citation_locality_href(
+                               target, locality, document: document,
+                             )
                            end
           )
           originals = rewrite_payload_assets(resolution, entry, meta)
@@ -760,9 +764,7 @@ module Metanorma
             link_resolver: resolver,
             renderer_class: @content_renderer_class,
             theme: @content_theme,
-            citation_localities: citation_localities_for(
-              resolution.document || resolution.model,
-            ),
+            citation_localities: citation_localities_for(document),
           )
           content = renderer.render(
             resolution.model,

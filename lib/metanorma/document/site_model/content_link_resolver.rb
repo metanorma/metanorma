@@ -15,8 +15,9 @@ module Metanorma
         attr_reader :missing
 
         def initialize(targets, current_route: nil, file_resolver: nil,
-                       locality_resolver: nil)
+                       locality_resolver: nil, scoped_targets: nil)
           @targets = targets
+          @scoped_targets = scoped_targets || {}
           @current_route = current_route
           @file_resolver = file_resolver
           @locality_resolver = locality_resolver
@@ -60,13 +61,17 @@ module Metanorma
         private
 
         def lookup(value)
-          href = @targets[value]
+          lookup_in(@scoped_targets, value) || lookup_in(@targets, value)
+        end
+
+        def lookup_in(targets, value)
+          href = targets[value]
           return href if href
 
           stripped = value.delete_prefix("#")
           return nil if stripped == value
 
-          @targets[stripped]
+          targets[stripped]
         end
 
         def external?(value)

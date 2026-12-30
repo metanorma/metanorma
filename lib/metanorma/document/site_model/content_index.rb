@@ -23,8 +23,10 @@ module Metanorma
           @resolutions = resolutions
           @aliases = aliases || {}
           @targets = {}
+          @document_targets = {}.compare_by_identity
           @document_heading_targets = {}.compare_by_identity
           @citation_documents = {}
+          @document_citation_documents = {}.compare_by_identity
           @entry_models = {}.compare_by_identity
           resolutions.each_value do |resolution|
             @entry_models[resolution.model] = true if resolution.model
@@ -101,30 +103,75 @@ module Metanorma
 
           seen[node] = true
           index_nested_node(node, entry, resolution)
+          index_nested_references(node, entry, resolution)
           ModelWalker.each_child(node) do |child|
             walk_nested(child, entry, resolution, root, seen)
           end
         end
 
         def index_nested_node(node, entry, resolution)
-          id = ModelWalker.attribute(node, :id).to_s
-          anchor = ModelWalker.attribute(node, :anchor).to_s
-          fragment = id.empty? ? anchor : id
-          return if fragment.empty?
+          href = register_element_target(
+            ModelWalker.attribute(node, :id),
+            ModelWalker.attribute(node, :anchor),
+            entry, resolution
+          )
+          return if href.nil?
 
-          href = "#{entry.route}##{fragment}"
           register_heading(resolution.document || resolution.model,
                            node_title_text(node), href,
                            number: heading_number(node))
-          keys = [id, anchor].reject(&:empty?)
-          doc_key = resolution.doc_key.to_s
-          unless doc_key.empty?
-            keys << "#{doc_key}##{fragment}"
-            keys.concat([id, anchor].reject(&:empty?).map do |key|
-              "#{doc_key}##{key}"
-            end)
+        end
+
+        def index_nested_references(node, entry, resolution)
+          ModelWalker.reference_items(node).each do |item|
+            index_reference_item(item, entry, resolution)
           end
-          keys.uniq.each { |key| @targets[key] ||= href }
+        end
+
+        # A bibliography entry is Relaton item data carried by the node that
+        # owns the references attribute: the renderer emits its id as the
+        # HTML id, citations name it by anchor, so both keys resolve to the
+        # page that carries the entry.
+        def index_reference_item(item, entry, resolution)
+          register_element_target(
+            ModelWalker.attribute(item, :id),
+            ModelWalker.attribute(item, :anchor),
+            entry, resolution
+          )
+        end
+
+        # Registers an element's id and anchor as link targets under the
+        # entry's route — qualified by its document key — and returns the
+        # route#fragment href, nil when the element carries neither.
+        def register_element_target(id_value, anchor_value, entry, resolution)
+          id = id_value.to_s
+          anchor = anchor_value.to_s
+          fragment = id.empty? ? anchor : id
+          return nil if fragment.empty?
+
+          href = "#{entry.route}##{fragment}"
+          keys = element_keys(id, anchor, fragment, resolution)
+          keys.each { |key| @targets[key] ||= href }
+          scoped = document_target_map(resolution.document || resolution.model)
+          keys.each { |key| scoped[key] ||= href }
+          href
+        end
+
+        def document_target_map(document)
+          @document_targets[document] ||= {}
+        end
+
+        def document_citation_map(document)
+          @document_citation_documents[document] ||= {}
+        end
+
+        def element_keys(id, anchor, fragment, resolution)
+          local = [id, anchor].reject(&:empty?)
+          doc_key = resolution.doc_key.to_s
+          return local if doc_key.empty?
+
+          local + ["#{doc_key}##{fragment}"] +
+            local.map { |key| "#{doc_key}##{key}" }
         end
 
         # -- cross-document references -----------------------------------
@@ -142,9 +189,13 @@ module Metanorma
               next if reference.nil?
 
               entry, target_document = reference
+              scoped_targets = document_target_map(document)
+              scoped_citations = document_citation_map(document)
               citation_keys(node).each do |key|
                 @targets[key] = entry.route
+                scoped_targets[key] = entry.route
                 @citation_documents[key] = target_document
+                scoped_citations[key] = target_document
               end
             end
           end
@@ -152,16 +203,30 @@ module Metanorma
 
         public
 
-        def citation_locality_href(target, locality)
-          document = @citation_documents[target.to_s]
-          return nil if document.nil?
+        # The targets in scope for a page rendered from `document`: the
+        # document's own anchors and citation routes, overriding the
+        # site-wide map where two documents reuse a local anchor.
+        def document_targets(document)
+          @document_targets[document] || {}
+        end
+
+        def citation_locality_href(target, locality, document: nil)
+          cited = citation_document_for(target, document)
+          return nil if cited.nil?
 
           type, text = parse_locality(locality)
-          heading_href_for(@document_heading_targets[document] || [],
+          heading_href_for(@document_heading_targets[cited] || [],
                            type, text)
         end
 
         private
+
+        def citation_document_for(target, document)
+          key = target.to_s
+          return @citation_documents[key] if document.nil?
+
+          (@document_citation_documents[document] || {})[key]
+        end
 
         def parse_locality(locality)
           text = locality.to_s.strip
@@ -320,9 +385,12 @@ module Metanorma
           @citations ||= {}.compare_by_identity
           @citations[document] ||= begin
             root_bibdata = root_bibdata(document)
-            ModelWalker.each_node(document).select do |node|
+            items = ModelWalker.each_node(document).select do |node|
               !node.equal?(root_bibdata) && bibliographic_item?(node)
             end
+            # The bibliography entries proper are Relaton item data, which
+            # the attribute-keyed node walk does not reach.
+            items.concat(ModelWalker.each_reference_item(document).to_a)
           end
         end
 
@@ -371,6 +439,8 @@ module Metanorma
           return nil unless model.class.attributes.key?(:bibdata)
 
           value = model.bibdata
+          return value if ModelWalker.reference_item?(value)
+
           value.is_a?(Lutaml::Model::Serializable) ? value : nil
         end
 
@@ -422,10 +492,11 @@ module Metanorma
             base = normalize_signature(undated_identifier(text))
             keys << base unless base.empty?
           end
-          titles = attribute_values(node, :title).map { |item| title_text(item) }
-          attribute_values(node, :title).each do |item|
-            key = normalize_signature(title_text(item))
-            keys << key unless key.empty?
+          # Only the complete title identifies a document: its intro, main
+          # and part components are shared by every part of a standard
+          # series, so a component alone would match unrelated parts.
+          titles = attribute_values(node, :title).map do |item|
+            title_text(item)
           end
           combined = normalize_signature(titles.join(" "))
           keys << combined unless combined.empty?
@@ -440,8 +511,21 @@ module Metanorma
         end
 
         def attribute_values(node, name)
+          if ModelWalker.reference_item?(node)
+            return reference_values(node, name)
+          end
+
           return [] unless node.is_a?(Lutaml::Model::Serializable)
           return [] unless node.class.attributes.key?(name)
+
+          value = node.public_send(name)
+          value.is_a?(Array) ? value.compact : [value].compact
+        end
+
+        # Relaton item data exposes its identifier and title collections as
+        # accessors rather than Lutaml attributes.
+        def reference_values(node, name)
+          return [] unless %i[docidentifier title].include?(name)
 
           value = node.public_send(name)
           value.is_a?(Array) ? value.compact : [value].compact

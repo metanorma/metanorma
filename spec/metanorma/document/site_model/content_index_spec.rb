@@ -203,4 +203,196 @@ RSpec.describe Metanorma::Document::SiteModel::ContentIndex do
     expect(index.citation_locality_href("ISO_32000_2", "table:146"))
       .to be_nil
   end
+
+  context "with Relaton bibliography item data" do
+    def standoc_root(part:, docid:, bibliography:)
+      Metanorma::Standoc::Document::Root.from_xml(<<~XML)
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="title-intro">Automation systems and integration</title>
+            <title language="en" type="title-main">Product data representation and exchange</title>
+            <title language="en" type="title-part">Integrated generic resource: Part #{part}</title>
+            <docidentifier type="test">#{docid}</docidentifier>
+          </bibdata>
+          <sections>
+            <clause id="s1" obligation="normative" autonum="4.2">
+              <title>Schema 1</title>
+              <p id="p1">See <xref target="ref_b">B</xref> and <xref target="ext_ref">External</xref>.</p>
+            </clause>
+          </sections>
+          <bibliography>
+            <references id="_refs" normative="false">
+              <title>Bibliography</title>
+              #{bibliography}
+            </references>
+          </bibliography>
+        </metanorma>
+      XML
+    end
+
+    def relaton_bibitem(id, docid, part)
+      <<~XML
+        <bibitem id="#{id}" anchor="#{id}" type="standard">
+          <formattedref>#{id}</formattedref>
+          <docidentifier type="test">#{docid}</docidentifier>
+          <title language="en" type="title-intro">Automation systems and integration</title>
+          <title language="en" type="title-main">Product data representation and exchange</title>
+          <title language="en" type="title-part">Integrated generic resource: Part #{part}</title>
+        </bibitem>
+      XML
+    end
+
+    let(:part_a) do
+      standoc_root(
+        part: "A", docid: "DEMO-A",
+        bibliography: [
+          relaton_bibitem("ref_b", "DEMO-B", "B"),
+          relaton_bibitem("ext_ref", "EXT-1", "99"),
+        ].join
+      )
+    end
+
+    let(:part_b) do
+      standoc_root(
+        part: "B", docid: "DEMO-B",
+        bibliography: [relaton_bibitem("ref_a", "DEMO-A", "A")].join
+      )
+    end
+
+    let(:index) { described_class.new(relaton_entries, relaton_resolutions) }
+
+    let(:fragment_index) do
+      described_class.new(
+        relaton_entries + [relaton_entry("part-a#s1", "/part-a/s1.html")],
+        relaton_resolutions.merge("part-a#s1" => relaton_fragment),
+      )
+    end
+
+    def relaton_entry(id, route)
+      site_model::ViewEntry.new(
+        id: id,
+        route: route,
+        node_type: "document",
+        title: id,
+        canonical_identity: "urn:test:#{id}",
+        payload: collection::PayloadReference.new(
+          family: "metanorma-document", ref: id,
+        ),
+      )
+    end
+
+    def relaton_resolution(document, key)
+      site_model::PayloadCatalog::Resolution.new(
+        model: document,
+        document: document,
+        content: nil,
+        source_ref: key,
+        doc_key: key,
+        family: "metanorma-document",
+      )
+    end
+
+    def relaton_resolutions
+      {
+        "part-a" => relaton_resolution(part_a, "part-a"),
+        "part-b" => relaton_resolution(part_b, "part-b"),
+      }
+    end
+
+    def relaton_entries
+      [
+        relaton_entry("part-a", "/part-a.html"),
+        relaton_entry("part-b", "/part-b.html"),
+      ]
+    end
+
+    def relaton_fragment
+      site_model::PayloadCatalog::Resolution.new(
+        model: part_a.sections.clause.first, document: part_a,
+        content: nil, source_ref: "part-a#s1", doc_key: "part-a",
+        family: "metanorma-document",
+      )
+    end
+
+    it "indexes a bibliography entry's anchor from Relaton item data" do
+      expect(index.targets).to include(
+        "ext_ref" => "/part-a.html#ext_ref", "ref_a" => "/part-a.html",
+      )
+    end
+
+    it "resolves a cross-document citation to the cited document's route" do
+      expect(index.targets["ref_b"]).to eq("/part-b.html")
+    end
+
+    it "does not match a citation by a shared title component" do
+      expect(index.targets["ext_ref"]).to eq("/part-a.html#ext_ref")
+    end
+
+    it "resolves a citation locality against the cited document's headings" do
+      expect(index.citation_locality_href("ref_b", "4.2"))
+        .to eq("/part-b.html#s1")
+    end
+
+    it "routes a clause fragment page's citation to the page carrying " \
+       "the bibliography entry" do
+      expect(fragment_index.targets).to include(
+        "s1" => "/part-a/s1.html#s1",
+        "ext_ref" => "/part-a.html#ext_ref",
+        "ref_b" => "/part-b.html",
+      )
+    end
+
+    context "with a local anchor shared by two documents" do
+      let(:colliding_a) do
+        standoc_root(
+          part: "A", docid: "DEMO-A",
+          bibliography: [
+            relaton_bibitem("shared", "DEMO-B", "B"),
+            relaton_bibitem("ext", "EXT-1", "99"),
+          ].join
+        )
+      end
+
+      let(:colliding_b) do
+        standoc_root(
+          part: "B", docid: "DEMO-B",
+          bibliography: [
+            relaton_bibitem("shared", "DEMO-A", "A"),
+            relaton_bibitem("ext", "EXT-1", "99"),
+          ].join
+        )
+      end
+
+      let(:collision_index) do
+        described_class.new(
+          [relaton_entry("part-a", "/part-a.html"),
+           relaton_entry("part-b", "/part-b.html")],
+          {
+            "part-a" => relaton_resolution(colliding_a, "part-a"),
+            "part-b" => relaton_resolution(colliding_b, "part-b"),
+          },
+        )
+      end
+
+      it "resolves each document's citation and anchor in its own scope" do
+        expect(collision_index.document_targets(colliding_a)).to include(
+          "shared" => "/part-b.html",
+          "ext" => "/part-a.html#ext",
+        )
+        expect(collision_index.document_targets(colliding_b)).to include(
+          "shared" => "/part-a.html",
+          "ext" => "/part-b.html#ext",
+        )
+      end
+
+      it "resolves a citation locality in the citing document's scope" do
+        expect(collision_index.citation_locality_href(
+                 "shared", "4.2", document: colliding_a,
+               )).to eq("/part-b.html#s1")
+        expect(collision_index.citation_locality_href(
+                 "shared", "4.2", document: colliding_b,
+               )).to eq("/part-a.html#s1")
+      end
+    end
+  end
 end

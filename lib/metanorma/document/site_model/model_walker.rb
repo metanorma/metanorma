@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "relaton/bib"
+
 module Metanorma
   module Document
     class SiteModel
@@ -27,6 +29,32 @@ module Metanorma
           end
         end
 
+        # Bibliography entries deserialize to Relaton item data (the bibitem
+        # serializer's model), not to a Lutaml::Model::Serializable node, so
+        # each_child never reaches them. The node that owns the references
+        # attribute carries them directly.
+        def each_reference_item(model, &block)
+          return enum_for(:each_reference_item, model) unless block
+
+          each_node(model) do |node|
+            reference_items(node).each(&block)
+          end
+        end
+
+        def reference_items(node)
+          return [] unless node.is_a?(Lutaml::Model::Serializable)
+          return [] unless node.class.attributes.key?(:references)
+
+          values_of(node.references).select do |value|
+            reference_item?(value)
+          end
+        end
+
+        def values_of(value)
+          value.is_a?(Array) ? value : [value]
+        end
+        private_class_method :values_of
+
         def children_of(value)
           case value
           when Array
@@ -39,6 +67,8 @@ module Metanorma
         end
 
         def attribute(node, name)
+          return reference_attribute(node, name) if reference_item?(node)
+
           return nil unless node.is_a?(Lutaml::Model::Serializable)
           return nil unless node.class.attributes.key?(name)
 
@@ -47,6 +77,27 @@ module Metanorma
           return nil if value.is_a?(Array)
 
           value
+        end
+
+        def reference_item?(node)
+          node.is_a?(::Relaton::Bib::ItemData)
+        end
+
+        def reference_attribute(node, name)
+          case name
+          when :id then node.id
+          when :anchor then reference_anchor(node)
+          end
+        end
+
+        # The citation anchor is the presentation accessor the document
+        # model adds to a Relaton item: ReferenceItemData on parse, the
+        # ReferenceAnchor extension on construction.
+        def reference_anchor(node)
+          return nil unless node.is_a?(Metanorma::Document::ReferenceAnchor) ||
+            node.is_a?(Metanorma::Document::ReferenceItemData)
+
+          node.anchor
         end
 
         def root_model?(model)
