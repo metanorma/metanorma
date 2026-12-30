@@ -99,4 +99,11 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
     expect(empty_inputs.map { |i| [i, convert.empty_xml?(i)] })
       .to eq(empty_inputs.map { |i| [i, parsed_empty_xml?(i)] })
   end
+
+  it "renders text_node_xml with the parse path's bytes" do
+    expect(["条 1", "a > b", "a & b"].to_h do |s|
+      [s, convert.text_node_xml(s)]
+    end).to eq("条 1" => "条 1", "a > b" => "a &gt; b",
+               "a & b" => "a &amp; b")
+  end
 end

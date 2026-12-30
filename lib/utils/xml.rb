@@ -110,6 +110,19 @@ module Metanorma
         Moxml::DocumentFragment.parse(xml)
       end
 
+      # Character data an XML fragment parse returns as one text node
+      # holding it unchanged. "<" and "&" begin markup and entity
+      # references (a stray "&" is dropped), a carriage return becomes a
+      # line feed, "]]>" is not character data, and the C0 controls other
+      # than tab and line feed -- with U+FFFE and U+FFFF -- are dropped.
+      FRAGMENT_PARSED_AWAY =
+        /[<&\r]|\]\]>|[\x00-\x08\x0B\x0C\x0E-\x1F\u{FFFE}\u{FFFF}]/
+
+      def fragment_verbatim_text?(text)
+        text.is_a?(String) && text.encoding == Encoding::UTF_8 &&
+          text.valid_encoding? && !text.match?(FRAGMENT_PARSED_AWAY)
+      end
+
       # The same few XPaths are rewritten millions of times in one build, so
       # keep each result. Bounded, because some XPaths embed ids.
       NS_CACHE_LIMIT = 10_000

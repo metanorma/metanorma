@@ -146,7 +146,8 @@ module IsoDoc
         x["original-id"] = x["id"]
         x.delete("id")
       end
-      sem_title.xpath(ns(".//index")).each(&:remove)
+      @doc_has_index != false &&
+        sem_title.xpath(ns(".//index")).each(&:remove)
     end
 
     def semx(node, label, element = "autonum")
