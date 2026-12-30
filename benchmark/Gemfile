@@ -3,3 +3,7 @@ source "https://rubygems.org"
 gemspec path: ".."
 gem "metanorma-gb", "~> 1.5"
 gem "rspec", "~> 3.13"
+# spec_helper (loaded by the root .rspec) and the existing OIML harness
+gem "canon", "~> 0.3"
+gem "nokogiri", "~> 1.19"
+gem "simplecov", "~> 1.0"
