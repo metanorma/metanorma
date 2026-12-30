@@ -2,8 +2,6 @@
 
 require_relative "core/version"
 require "asciidoctor"
-# The flavor gems still use Nokogiri without requiring it; core does not.
-require "nokogiri"
 require_relative "config/config"
 require_relative "context"
 require_relative "util/util"

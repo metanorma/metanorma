@@ -14,6 +14,9 @@ gem "debug"
 gem "guard", "~> 2.14"
 gem "guard-rspec", "~> 4.7"
 gem "moxml", github: "lutaml/moxml", branch: "main"
+# Spec-only: the spec suite reads rendered HTML/DOCX output with Nokogiri and
+# runs the Nokogiri parity harness; not a runtime dependency.
+gem "nokogiri", "~> 1.19"
 gem "openssl"
 gem "rake"
 gem "rspec", "~> 3.6"
