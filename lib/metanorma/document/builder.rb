@@ -370,9 +370,23 @@ module Metanorma
       # text content.
       def smart_text(text)
         string = text.to_s
+        return dumbquote_typography(string) unless smartquotes?
         return string unless ::Metanorma::Utils::SmartFormat.triggers?(string)
 
         ::Metanorma::Utils::SmartFormat.apply(string)
+      end
+
+      # The document attribute `:smartquotes: false` disables the legacy
+      # smart-format cleanup for the whole document: the AsciiDoc
+      # substitutions still apply, and the legacy dumb-quote cleanup turns
+      # a mid-word closing apostrophe back into a straight one.
+      def smartquotes?
+        @node.nil? || @node.attr("smartquotes") != "false"
+      end
+
+      def dumbquote_typography(text)
+        Source::AsciiDoc.replacements(text.to_s)
+          .gsub(/(?<=\p{Alnum})\u2019(?=\p{Alpha})/, "'")
       end
 
       # The AsciiDoc built-in attributes ({blank}, {empty}, ...) that carry

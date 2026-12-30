@@ -1,5 +1,12 @@
 # frozen_string_literal: true
 
+# Load the Relaton bibliographic models before any plugin pulls in a gem
+# that changes Lutaml's process-global default register (Uniword pins it to
+# :uniword on require): Relaton's Contributor imports its person and
+# organization choice attributes at class-definition time using the
+# default register, so loading it after that switch silently drops them.
+require "relaton/bib"
+
 class Array
   alias orig_filter filter
 end

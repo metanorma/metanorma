@@ -29,11 +29,33 @@ module Metanorma
               @texts = []
             end
 
+            TITLED_INCLUDE = /^[.][^\n]+\n(?:[ \t]*\n)*include::([^\[]+)\[[^\]]*\]/
+
             def call(target:, base_dir:, options:, context:)
               content = @resolver.call(target: target, base_dir: base_dir,
                                        options: options, context: context)
+              content = inline_titled_includes(
+                content, File.dirname(File.expand_path(target, base_dir))
+              )
               @texts << content
               content
+            end
+
+            # The Ceradoc AsciiDoc parser folds a block title immediately
+            # followed by an include directive into a titled paragraph
+            # holding the directive as text. Inline the included body here
+            # so the title attaches to the first block the include supplies,
+            # as the legacy front end resolves it.
+            def inline_titled_includes(content, base_dir)
+              content.gsub(TITLED_INCLUDE) do
+                directive = Regexp.last_match(0)
+                target = Regexp.last_match(1).strip
+                included = @resolver.call(target: target, base_dir: base_dir,
+                                          options: nil, context: {})
+                @texts << included
+                prefix = directive[/\A.*?\n/].to_s
+                "#{prefix}\n#{included}"
+              end
             end
           end
 
