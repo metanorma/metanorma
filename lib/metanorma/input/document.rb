@@ -33,7 +33,7 @@ module Metanorma
         # than passing named entities (a literal `&nbsp;` in the source)
         # through as markup, which would emit a non-XML entity reference.
         root.to_xml(declaration: true, encoding: "UTF-8",
-                    escape_entities: true)
+                    escape_entities: true, indent: 0)
       end
     end
   end
