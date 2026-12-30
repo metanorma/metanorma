@@ -168,10 +168,6 @@ module Metanorma
       # Removes nested image elements within svgmap, flattening the structure
       def svg_unnest(docxml)
         docxml.xpath(ns("//svgmap//image[.//*[name() = 'image']]")).each do |i|
-          # A raster inside the SVG also matches. Keep the author's font
-          # choice on the wrapper. Vectory rewrites the inline SVG in place.
-          next if i["fonts"]
-
           s = i.elements.detect { |e| e.name == "svg" } and
             i.replace(s)
         end

@@ -1581,7 +1581,6 @@ RSpec.describe Metanorma::Standoc, type: :validation do
             font.gsub("style>", "text>"), truncated + text].map do |body|
       "data:image/svg+xml;base64,#{Base64.strict_encode64(svg.call(body))}"
     end
-    encoded = URI::DEFAULT_PARSER.escape(svg.call(text), /[^a-zA-Z0-9]/)
     input = <<~INPUT
       = Document title
       Author
@@ -1599,15 +1598,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
       #{data.map { |d| "image::#{d}[fonts=embedded]" }.join("\n\n")}
 
-      image::data:image/svg+xml,#{encoded}[fonts=embedded]
-
       [altmedia,fonts=embedded]
       --
       default:: image:nofont.svg[]
       --
     INPUT
     errors = convert_and_capture_errors(input)
-    expect(errors.scan("has text but no embedded fonts").size).to eq 11
+    expect(errors.scan("has text but no embedded fonts").size).to eq 10
     off = input.sub(":no-pdf:", ":svg-conform-profile: none\n:no-pdf:")
     expect(convert_and_capture_errors(off))
       .not_to include("has text but no embedded fonts")
@@ -1661,7 +1658,22 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     FileUtils.rm_f %w[wrapped.svg unwrapped.svg]
   end
 
-  it "preserves and validates each altmedia SVG's font choice" do
+  it "warns for percent-encoded SVG sources without rewriting their URI" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    svg = "<svg xmlns='http://www.w3.org/2000/svg'><text>a</text></svg>"
+    encoded = URI::DEFAULT_PARSER.escape(svg, /[^a-zA-Z0-9]/)
+    uri = "data:image/svg+xml,#{encoded}"
+    doc = Moxml.parse(<<~XML)
+      <figure>
+        <image fonts="embedded" mimetype="image/svg+xml" src="#{uri}"/>
+      </figure>
+    XML
+    expect(validator.svg_lacks_fonts?(doc.at("//image"))).to be true
+    expect(doc.at("//image")["src"]).to eq(uri)
+  end
+
+  it "checks each altmedia SVG's font choice before cleanup" do
     File.write("with-font.svg", svg_with_font)
     File.write("no-font.svg", <<~SVG)
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
@@ -1684,24 +1696,11 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       pdf:: image:with-font.svg[]
       --
     INPUT
-    errors = convert_and_capture_errors(input)
-    aggregate_failures do
-      report = JSON.parse(File.read("test.diagnostics.json"))
-      warnings = report["diagnostics"].select { |d| d["rule_id"] == "STANDOC_80" }
-      first = Nokogiri::XML(File.read("test.xml")).at("//xmlns:figure")
-      expect(warnings.map { |d| d["node_id"] }).to eq([first["id"]])
-      expect(errors).not_to include('attribute "fonts" not allowed')
-      %w[test.xml test.presentation.xml].each do |file|
-        doc = Nokogiri::XML(File.read(file))
-        sources = doc.xpath("//xmlns:altsource")
-        expect(sources.map { |s| s["fonts"] })
-          .to eq(["embedded", "embedded", "document", nil])
-      end
-      pres = Nokogiri::XML(File.read("test.presentation.xml"))
-      wrappers = pres.xpath("//xmlns:altsource/xmlns:image")
-      expect(wrappers.map { |i| i["fonts"] })
-        .to eq(%w[embedded embedded document embedded])
-    end
+    convert_and_capture_errors(input)
+    report = JSON.parse(File.read("test.diagnostics.json"))
+    warnings = report["diagnostics"].select { |d| d["rule_id"] == "STANDOC_80" }
+    first = Nokogiri::XML(File.read("test.xml")).at("//xmlns:figure")
+    expect(warnings.map { |d| d["node_id"] }).to eq([first["id"]])
   ensure
     FileUtils.rm_f %w[with-font.svg no-font.svg]
   end
@@ -1748,7 +1747,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   { "document" => 1, "embedded" => 2 }.each do |second, warnings|
-    it "keeps nested svgmap font choices when the second uses #{second} fonts" do
+    it "checks both nested SVGs when the second uses #{second} fonts" do
       svg = <<~SVG
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
           <a href="http://foo"><text x="1" y="9">a</text></a>
@@ -1781,22 +1780,13 @@ RSpec.describe Metanorma::Standoc, type: :validation do
         ====
       INPUT
       errors = convert_and_capture_errors(input)
-      files = %w[test.xml test.presentation.xml]
-      aggregate_failures do
-        files.each do |path|
-          doc = Nokogiri::XML(File.read(path)).remove_namespaces!
-          images = doc.xpath("//figure/figure/image[svg]")
-          choices = images.map { |img| img["fonts"] }
-          expect(choices).to eq(["embedded", second]), path
-        end
-        expect(errors.scan(/^STANDOC_80 /).size).to eq warnings
-      end
+      expect(errors.scan(/^STANDOC_80 /).size).to eq warnings
     ensure
       FileUtils.rm_f %w[first-map.svg second-map.svg]
     end
   end
 
-  it "keeps the font choice and warns once for a fontless embedded svgmap" do
+  it "warns once for a fontless embedded svgmap without changing its XML" do
     File.write("map-text.svg", <<~SVG)
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
         <text x="1" y="9">a</text>
@@ -1829,10 +1819,8 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       ====
     INPUT
     errors = convert_and_capture_errors(input)
-    doc = Nokogiri::XML(File.read("test.xml"))
-    images = doc.xpath("//*[local-name()='figure']/*[local-name()='image']" \
-                       "[*[local-name()='svg']]")
-    expect(images.map { |img| img["fonts"] }).to eq %w[embedded document]
+    doc = Nokogiri::XML(File.read("test.xml")).remove_namespaces!
+    expect(doc.xpath("//figure/svg").size).to eq 2
     expect(errors.scan(/^STANDOC_80 /).size).to eq 1
   ensure
     FileUtils.rm_f "map-text.svg"

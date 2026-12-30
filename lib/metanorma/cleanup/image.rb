@@ -4,9 +4,14 @@ require "crass"
 module Metanorma
   module Standoc
     module Image
+      # Sources to check after cleanup assigns the final figure IDs.
+      def svg_font_sources
+        @svg_font_sources ||= {}
+      end
+
       def svgmap_cleanup(xmldoc)
         xmldoc.at("//svgmap") or return xmldoc
-        images = svgmap_moveattrs(xmldoc)
+        svgmap_moveattrs(xmldoc)
         svgmap_populate(xmldoc)
         processed = Vectory::SvgMapping.new(xmldoc, @localdir).call.to_xml
 
@@ -21,7 +26,6 @@ module Metanorma
         end
 
         new_doc = Moxml.new.parse(processed)
-        svgmap_restore_images(new_doc, images) unless images.empty?
         old_root = xmldoc.root
         new_root = new_doc.root
         old_root.children.each(&:remove)
@@ -30,7 +34,7 @@ module Metanorma
       end
 
       def svgmap_moveattrs(xmldoc)
-        xmldoc.xpath("//svgmap").each_with_object({}) do |s, images|
+        xmldoc.xpath("//svgmap").each do |s|
           f = s.at(".//figure") or next
           (t = s.at("./name")) && !f.at("./name") and
             f.add_first_child t.remove
@@ -39,19 +43,11 @@ module Metanorma
             s.delete("anchor")
           end
           svgmap_moveattrs1(s, f)
-          # Vectory rewrites the first descendant image, including subfigures.
-          image = f.at(".//image") or next
-          image["fonts"] and images[image.parent["id"]] = image.dup
-        end
-      end
-
-      # Vectory replaces the image with its link-rewritten SVG. Keep explicit
-      # font choices on the standard image wrapper, keyed by the surviving figure.
-      def svgmap_restore_images(doc, images)
-        doc.xpath("//figure/m:svg", "m" => SVG_NS).each do |svg|
-          image = images[svg.parent["id"]] or next
-          svg.replace(image)
-          image << svg
+          # Vectory replaces the first image, including in subfigures.
+          image = f.at(".//image")
+          if image && image["fonts"] == "embedded"
+            (@embedded_maps ||= {})[image.parent["id"]] = true
+          end
         end
       end
 
@@ -87,6 +83,12 @@ module Metanorma
       end
 
       def img_cleanup(xmldoc)
+        if @embedded_maps
+          xmldoc.xpath("//figure/m:svg", "m" => SVG_NS).each do |svg|
+            figure = svg.parent
+            @embedded_maps[figure["id"]] and svg_font_sources[figure] = [figure]
+          end
+        end
         altmedia_cleanup(xmldoc)
         @datauriimage and datauri_image(xmldoc)
         svg_cleanup(xmldoc)
@@ -117,11 +119,14 @@ module Metanorma
           img << "<altsource tag='#{e[:dt]}'/>"
           image_attr_copy(e[:dd], img.elements.last)
           altsource_attr_copy(e[:dd], img.elements.last, img)
+          if (e[:dd]["fonts"] || img["fonts"]) == "embedded"
+            (svg_font_sources[img.parent] ||= []) << img.elements.last
+          end
         end
       end
 
       def image_attr_copy(src, dest)
-        %w(src mimetype filename alt fonts).each do |k|
+        %w(src mimetype filename alt).each do |k|
           src[k] and dest[k] = src[k]
         end
       end

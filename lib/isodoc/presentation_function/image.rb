@@ -13,23 +13,18 @@ module IsoDoc
       docxml.xpath("//m:svg", SVG).each { |f| svg_scale(f) }
     end
 
-    # Create the wrapper in the document so it doesn't inherit the SVG
-    # namespace as it would if parsed from a markup string around the svg.
     def svg_wrap(elem)
       elem.parent.name == "image" and return
+      # A markup string wrapped around the svg is parsed in the svg's
+      # namespace context, so an unprefixed <image> inherits the SVG
+      # namespace. The wrapper is a document element: create it in the
+      # document, with no namespace declaration of its own.
       image = elem.document.create_element("image")
       image["src"] = ""
       image["mimetype"] = "image/svg+xml"
       image["height"] = "auto"
       image["width"] = "auto"
-      svg_alt_fonts(image, elem.parent)
       elem.wrap(image)
-    end
-
-    def svg_alt_fonts(image, source)
-      source.name == "altsource" or return
-      fonts = source["fonts"] || source.parent["fonts"]
-      image["fonts"] = fonts if fonts
     end
 
     def svg_scale(elem)
