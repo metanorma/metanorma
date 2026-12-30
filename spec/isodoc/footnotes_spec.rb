@@ -674,6 +674,27 @@ RSpec.describe IsoDoc do
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
   end
+
+  it "places a document annotation start before a section title" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <metanorma-extension><presentation-metadata><render-document-annotations>true</render-document-annotations></presentation-metadata></metanorma-extension>
+      <sections>
+      <clause id="sec1"><title>Scope</title><p id="p1">Text.</p></clause>
+      </sections>
+      <annotation-container>
+      <annotation reviewer="ISO" date="20170108T0000" from="sec1" to="sec1"><p id="_c54b9549-369f-4f85-b5b2-9db3fd3d4c08">Note.</p></annotation>
+      </annotation-container>
+      </iso-standard>
+    INPUT
+    pres_output = IsoDoc::PresentationXMLConvert
+      .new(presxml_options)
+      .convert("test", input, true)
+    doc = Moxml.parse(pres_output)
+    clause = doc.at("//*[local-name()='clause'][@id='sec1']")
+    names = clause.children.select(&:element?).map(&:name)
+    expect(names.first(2)).to eq(%w[fmt-annotation-start title])
+  end
 end
 
 RSpec.describe "table footnote identifier determinism" do

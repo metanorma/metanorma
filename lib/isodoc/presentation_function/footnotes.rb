@@ -210,7 +210,8 @@ module IsoDoc
 
     def comment_bookmarks_locate(elem)
       from = elem.document.at("//*[@id = '#{elem['from']}']")
-      f = from.at(".//text()#{AVOID_COMMENT_BOOKMARKS}") and from = f
+      from = from.at(ns("./title")) ||
+        from.at(".//text()#{AVOID_COMMENT_BOOKMARKS}") || from
       to = elem.document.at("//*[@id = '#{elem['to']}']") || from
       f = to.at(".//text()[last()]#{AVOID_COMMENT_BOOKMARKS}") and to = f
       [from, to]
