@@ -36,6 +36,11 @@ RSpec.describe "document HTML shell" do
     expect(doc.css("body > a.skip-nav").size).to eq(0)
   end
 
+  it "includes the section component's annex title rule" do
+    styles = doc.css("style").map(&:text).join("\n")
+    expect(styles).to match(/^\s*\.annex-title\s*\{/)
+  end
+
   it "emits the reader label map for the JS components" do
     labels = doc.at_css("script").text
     expect(labels).to include("window.MN_LABELS")
