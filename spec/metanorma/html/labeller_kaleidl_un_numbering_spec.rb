@@ -104,6 +104,24 @@ RSpec.describe Metanorma::Html::Labeller do
     parse(source("un").sub(first, container.sub("BOX", box) + first))
   end
 
+  def iso_figures(container)
+    box = '<admonition id="box"><figure id="nested"/></admonition>'
+    parse(<<~XML)
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="iso">
+        <sections><clause id="chapter">
+          <admonition id="direct"><figure id="first"/></admonition>
+          #{container.sub('BOX', box)}
+          <figure id="later"/>
+        </clause></sections>
+      </metanorma>
+    XML
+  end
+
+  def iso_figure_numbers(container)
+    renderer = render("iso", document: iso_figures(container))
+    numbers(renderer, %w[first nested later]).values
+  end
+
   {
     "table cell" => "<table><tbody><tr><td>BOX</td></tr></tbody></table>",
     "definition list" => "<dl><dt>Term</dt><dd>BOX</dd></dl>",
@@ -118,9 +136,18 @@ RSpec.describe Metanorma::Html::Labeller do
       expected = (1..3).map { |n| (n + offset).to_s }
       expect(numbers(renderer, %w[in box1 box2]).values).to eq(expected)
     end
+
+    it "keeps ISO figure numbers when a #{name} contains an admonition" do
+      expect(iso_figure_numbers(container)).to eq(["1", nil, "2"])
+    end
   end
 
   %w[requirement recommendation amend].each do |tag|
+    it "keeps ISO figure numbers with an admonition in <#{tag}> descriptions" do
+      container = "<#{tag}><description>BOX</description></#{tag}>"
+      expect(iso_figure_numbers(container)).to eq(["1", nil, "2"])
+    end
+
     it "counts boxes in <#{tag}> descriptions", :aggregate_failures do
       document = parse(description_xml.gsub("requirement", tag))
       renderer = render("un", document: document) do |html|
@@ -144,6 +171,14 @@ RSpec.describe Metanorma::Html::Labeller do
     expect(numbers(render("un"), %w[bibclause bibbox clausebox clausebox2]))
       .to eq("bibclause" => nil, "bibbox" => "1", "clausebox" => "1",
              "clausebox2" => "2")
+  end
+
+  it "numbers each bibliography box before its nested boxes" do
+    inner = '<admonition id="inner"><p>Inside</p></admonition>'
+    xml = source("un").sub('<p id="p-clausebox">') { |tag| inner + tag }
+    renderer = render("un", document: parse(xml))
+    expect(numbers(renderer, %w[bibbox clausebox inner clausebox2]).values)
+      .to eq(%w[1 1 2 3])
   end
 
   it "numbers boxes inside unnumbered normative bibliography sections" do

@@ -115,6 +115,20 @@ module Metanorma
       ADMONITION_NAME =
         "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock"
 
+      # These containers gained admonition mappings for box numbering.
+      # Other profiles must still see the original asset sequence, including
+      # figures in previously supported admonitions (e.g. in a clause).
+      BOX_ONLY_PARENTS = [
+        "Metanorma::Document::Components::Blocks::NoteBlock",
+        "Metanorma::Document::Components::Blocks::RequirementDescription",
+        "Metanorma::Document::Components::Lists::DdElement",
+        ADMONITION_NAME,
+        "Metanorma::Document::Components::MultiParagraph::QuoteBlock",
+        "Metanorma::Document::Components::Tables::TableCell",
+        "Metanorma::Standoc::Document::Blocks::AmendContentBlock",
+        "Metanorma::Standoc::Document::Terms::Term",
+      ].freeze
+
       # The XML elements a running paragraph may be, and those that make a
       # clause a parent of clauses instead (isodoc un/xref.rb
       # leaf_section?).
@@ -499,7 +513,13 @@ module Metanorma
         # Before the children, which read it.
         remember_appendices(element) if kind_of_any?(element, ANNEX_NAMES)
         kind, type = classify(element, depth, annex)
-        children = within_preface(kind) do
+        node = { "type" => type }
+        # Each bibliography section counts boxes from 1 in document order.
+        # Assign the outer box's number before descending into nested boxes.
+        if type == "box" && @bibliography
+          node["number"] = (@bibliography_boxes += 1).to_s
+        end
+        node["children"] = within_preface(kind) do
           within_example(type) do
             within_figure(type) do
               within_labelled_block(element, type) do
@@ -515,8 +535,7 @@ module Metanorma
             end
           end
         end
-        node = { "id" => node_id(element), "type" => type,
-                 "children" => children }
+        node["id"] = node_id(element)
         if @un_levels && type == "annex"
           @annex_roots[node["id"]] = annex_section_root(element, node)
         end
@@ -530,10 +549,6 @@ module Metanorma
         number ||= attribute_value(element, :autonum) if @appendices.key?(element)
         node["number"] = number if number && !UNLABELED_TYPES.include?(type) &&
           !SEQUENCE_ONLY_TYPES.include?(type)
-        # isodoc counts each bibliography section's boxes from 1.
-        if type == "box" && @bibliography
-          node["number"] = (@bibliography_boxes += 1).to_s
-        end
         # MN 112: "a ContentElement must be associated with a
         # LabelContext object if it has children to be labeled".
         # A running paragraph scopes its own notes as the clause it is.
@@ -999,7 +1014,12 @@ module Metanorma
       end
 
       def box?(element)
-        @boxes && kind_of_any?(element, [ADMONITION_NAME])
+        @boxes && admonition?(element)
+      end
+
+      def admonition?(element)
+        @admonition_class ||= self.class.model_class(ADMONITION_NAME)
+        @admonition_class && element.is_a?(@admonition_class)
       end
 
       def box_type(element)
@@ -1236,6 +1256,7 @@ module Metanorma
       def section_children(element)
         ordered_members(element).flat_map do |child|
           next [] if semx_element?(child)
+          next [] if skip_nested_admonition?(element, child)
 
           if relevant?(child) && !provision_layout?(element, child)
             [child]
@@ -1243,6 +1264,10 @@ module Metanorma
             section_children(child)
           end
         end
+      end
+
+      def skip_nested_admonition?(parent, child)
+        !@boxes && admonition?(child) && kind_of_any?(parent, BOX_ONLY_PARENTS)
       end
 
       # The table a requirement is laid out in (a Modspec box). isodoc makes
