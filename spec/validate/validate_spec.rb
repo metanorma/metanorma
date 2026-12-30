@@ -1556,6 +1556,62 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(File.exist?("test.xml")).to be true
   end
 
+  it "warns when a fonts=embedded SVG has text but no embedded fonts" do
+    font = "<style>@font-face { font-family: a; " \
+           "src: url('data:font/woff2;base64,d09GMgAB'); }</style>"
+    text = "<text x='1' y='9'>a</text>"
+    svg = lambda do |body|
+      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'>" \
+        "#{body}</svg>"
+    end
+    File.write("nofont.svg", svg.call(text))
+    # in order: has its font, the same in capitals, no text to render, no
+    # font, font commented out, data that is not the font's src, a font
+    # without data, an image as the font, a font rule quoted in another rule
+    # and one shown as text
+    area = "<textArea x='1' y='9'>a</textArea>"
+    capitals = font.sub("@font-face", "@FONT-FACE").sub("url", "URL")
+    not_src = font.sub("src: url", "src: local(a); --icon: url")
+    data = [font + text, capitals + text, "<path d='M0 0'/>", area,
+            "<!-- #{font} -->#{text}", not_src + text,
+            font.sub("font/woff2;base64,d09GMgAB", "") + text,
+            font.sub("font/woff2;base64,d09GMgAB",
+                     "image/png;base64,iVBORw0K") + text,
+            "<style>text { content: \"#{font[/@.*\}/]}\" }</style>#{text}",
+            font.gsub("style>", "text>")].map do |body|
+      "data:image/svg+xml;base64,#{Base64.strict_encode64(svg.call(body))}"
+    end
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :no-pdf:
+      :no-isobib:
+
+      == Clause
+
+      image::nofont.svg[fonts=embedded]
+
+      image::nofont.svg[fonts=document]
+
+      image::spec/assets/rice_image1.png[fonts=embedded]
+
+      #{data.map { |d| "image::#{d}[fonts=embedded]" }.join("\n\n")}
+
+      [altmedia,fonts=embedded]
+      --
+      default:: image:nofont.svg[]
+      --
+    INPUT
+    errors = convert_and_capture_errors(input)
+    expect(errors.scan("has text but no embedded fonts").size).to eq 9
+    off = input.sub(":no-pdf:", ":svg-conform-profile: none\n:no-pdf:")
+    expect(convert_and_capture_errors(off))
+      .not_to include("has text but no embedded fonts")
+  ensure
+    FileUtils.rm_f "nofont.svg"
+  end
+
   it "validates SVG in svgmap context" do
     FileUtils.cp "spec/fixtures/action_schemaexpg1.svg",
                  "action_schemaexpg1.svg"

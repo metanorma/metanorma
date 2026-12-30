@@ -1,6 +1,7 @@
 require "svg_conform"
 require "png_conform"
 require "yaml"
+require "crass"
 require_relative "../standoc/conform_profiles"
 
 module Metanorma
@@ -8,12 +9,18 @@ module Metanorma
     class Validate
       module Image
         SVG_NS = "http://www.w3.org/2000/svg".freeze
+        SVG_TEXT_XPATH = "//*[local-name() = 'text' or " \
+                         "local-name() = 'textArea'][normalize-space()]".freeze
+        # first bytes of a WOFF, WOFF2, OpenType, TrueType or collection file
+        FONT_SIGNATURE_RE = /\A(?:wOFF|wOF2|OTTO|true|ttcf|\x00\x01\x00\x00)/n
+        LONG_DATA_URI_RE = %r{(data:[^,"'()\s]*,[\w+/=%-]{64})[\w+/=%-]+}i
 
         def image_validate(doc)
           image_exists(doc)
           image_toobig(doc)
           png_validate(doc)
           svg_validate(doc)
+          svg_fonts_validate(doc)
         end
 
         def image_exists(doc)
@@ -182,6 +189,84 @@ module Metanorma
           svg_error("STANDOC_57", svg, result.warnings, display: false)
           svg_reference_violations(svg, result)
           result
+        end
+
+        # fonts="embedded" asks for the SVG's own fonts: warn when its text
+        # has none to use, as the document fonts will render it instead. An
+        # altmedia image holds its SVGs in altsource children
+        def svg_fonts_validate(doc)
+          conform_profile_resolution(:svg).first == :disabled and return
+          doc.xpath("//image[@fonts = 'embedded']").each do |i|
+            [i, *i.xpath("./altsource")].any? { |s| svg_lacks_fonts?(s) } and
+              @log.add("STANDOC_80", i.parent)
+          end
+        end
+
+        def svg_lacks_fonts?(img)
+          svg = svg_document(img) or return false
+          !svg.at_xpath(SVG_TEXT_XPATH).nil? &&
+            svg.xpath("//*[local-name() = 'style']")
+              .none? { |style| css_embeds_font?(style.text) }
+        end
+
+        # only an @font-face counts, as the profile rejects <font>; its last
+        # src is the one that applies. Crass takes seconds over megabytes of
+        # font, and the first bytes are enough
+        def css_embeds_font?(css)
+          css_font_faces(css.gsub(LONG_DATA_URI_RE, "\\1")).any? do |rule|
+            src = Crass.parse_properties(rule).reverse
+              .find { |n| n[:name].to_s.casecmp?("src") }
+            css_urls(src).any? { |url| font_data_uri?(url) }
+          end
+        end
+
+        # the body of each @font-face, also of those inside @media and the like
+        def css_font_faces(css)
+          Crass.parse(css).select { |n| n[:node] == :at_rule && n[:block] }
+            .flat_map do |rule|
+            body = Crass::Parser.stringify(rule[:block])
+            rule[:name].casecmp?("font-face") ? [body] : css_font_faces(body)
+          end
+        end
+
+        # Crass has a node for url(x), and a function holding a string for
+        # url("x")
+        def css_urls(property)
+          (property ? property[:children] : []).filter_map do |n|
+            case n[:node]
+            when :url then n[:value]
+            when :function
+              n[:name].casecmp?("url") &&
+                n[:value].find { |v| v[:node] == :string }&.dig(:value)
+            end
+          end
+        end
+
+        def font_data_uri?(uri)
+          meta, data = uri.b.match(/\A\s*data:([^,]*),(.*)/mi)&.captures
+          data or return false
+          start = data[0, 64].gsub(/%\h\h/) { |x| x[1, 2].hex.chr.b }
+          start = Base64.decode64(start) if /;\s*base64\s*\z/i.match?(meta)
+          FONT_SIGNATURE_RE.match?(start)
+        end
+
+        # nil for a remote image, which we do not fetch, and for an altmedia
+        # wrapper, which has no src of its own. Only base64 data URIs get this
+        # far: image_mimetype raises on any other
+        def svg_document(img)
+          svg = img.at("./m:svg", "m" => SVG_NS)&.to_xml || svg_source(img)
+          # a null byte is no SVG but a raster image, which has no text
+          svg && !svg.include?("\0") and Moxml.parse(svg, strict: false)
+        end
+
+        def svg_source(img)
+          src = img["src"].to_s
+          if Vectory::Utils::datauri?(src)
+            data = src[/;base64,(.+)\z/m, 1] and Base64.decode64(data)
+          else
+            path = expand_path(src)
+            File.binread(path) if path && File.file?(path)
+          end
         end
 
         # we are ignoring external references as out of our scope to resolve;
