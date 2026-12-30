@@ -91,6 +91,39 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  # isodoc's own numbers for these documents, read from its presentation XML.
+  {
+    "a formula inside a figure of a class of its own" => [
+      '<figure id="d" class="diagram"><dl id="l"><dt>a</dt><dd><formula id="f1"/></dd></dl></figure><formula id="f2"/>',
+      { "d" => nil, "f1" => "1", "f2" => "2" },
+    ],
+    "notes on both sides of an unnumbered table" => [
+      '<note id="n1"/><table id="t" unnumbered="true"><note id="t1"/><note id="t2"/></table><note id="n2"/>',
+      { "n1" => "1", "t" => nil, "t1" => "1", "t2" => "2", "n2" => "2" },
+    ],
+    "a subfigure of an unnumbered figure" => [
+      '<figure id="u" unnumbered="true"><figure id="s"/></figure><figure id="g"/>',
+      { "u" => nil, "s" => nil, "g" => "1" },
+    ],
+    "subfigures at different depths, one of them unnumbered" => [
+      '<figure id="g"><figure id="s1"><figure id="s2"/></figure><figure id="s3" unnumbered="true"/><figure id="s4"/></figure>',
+      { "g" => "1", "s1" => "1", "s2" => "2", "s3" => nil, "s4" => "4" },
+    ],
+  }.each do |content, (blocks, numbers)|
+    it "counts #{content} as isodoc does" do
+      source = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic"><sections>
+          <clause id="c">#{blocks}</clause>
+        </sections></metanorma>
+      XML
+      labeller = Metanorma::Html::Labeller.new(
+        Metanorma::Html::LabelProfile.path_for("generic"),
+        root: Metanorma::Standoc::Document::Root.from_xml(source),
+      )
+      expect(numbers.keys.to_h { |id| [id, labeller.number_for_id(id)] }).to eq(numbers)
+    end
+  end
+
   it "does not count a clause inside an unnumbered one" do
     source = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic"><sections>

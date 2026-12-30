@@ -201,6 +201,7 @@ module Metanorma
         @isodoc_autonum = {}
         @ids_by_type = {}
         @hand_numbered = []
+        @counted_only = []
         profile = Kaleidl.load_profile(profile_path)
         profile, @context_names, @preface_contexts = prepare_profile(profile)
         @preface_element = {}.compare_by_identity
@@ -208,7 +209,7 @@ module Metanorma
         content = project(root, depth: 0, annex: false)
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
-          .except(@zero_id, *isodoc_numbered_ids)
+          .except(@zero_id, *@counted_only, *isodoc_numbered_ids)
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -430,11 +431,9 @@ module Metanorma
         children = within_preface(kind) do
           within_unnumbered(type) do
             within_example(type) do
-              within_figure(type) do
+              within_figure(element, type) do
                 within_labelled_block(element, type) do
-                  children_of(element, kind).map do |child|
-                    project(child, **child_params_for(kind, type, depth, annex))
-                  end
+                  project_children(element, kind, type, depth, annex)
                 end
               end
             end
@@ -455,17 +454,37 @@ module Metanorma
         # LabelContext object if it has children to be labeled".
         context = context_for(type, annex, element) ||
           preface_context_for(element, kind) ||
-          block_context_for(type, kind)
+          block_context_for(element, kind)
         node["context"] = context if context && labeled_descendants?(node)
         record_isodoc_autonum(element, node["id"])
         remember_sequence(element, node)
         node
       end
 
+      def project_children(element, kind, type, depth, annex)
+        children_of(element, kind).flat_map do |child|
+          node = project(child, **child_params_for(kind, type, depth, annex))
+          node["type"] == "subfigure" ? [node, *lift_subfigures(node)] : [node]
+        end
+      end
+
+      # Takes the subfigures nested in this one out of it, to follow it:
+      # isodoc counts all the figures inside a figure in one sequence,
+      # whatever their depth (xref_gen_seq.rb subfigure_increment).
+      def lift_subfigures(node)
+        nested = node["children"].flat_map do |child|
+          deeper = lift_subfigures(child)
+          child["type"] == "subfigure" ? [child, *deeper] : deeper
+        end
+        node["children"] = node["children"].reject { |child| child["type"] == "subfigure" }
+        nested
+      end
+
       # Notes the element's id under its type, and whether the author numbers
       # it in a way the profile cannot count on from.
       def remember_sequence(element, node)
         type = node["type"]
+        @counted_only << node["id"] if type == "subfigure" && marked_unnumbered?(element)
         (@ids_by_type[type] ||= []) << node["id"]
         @hand_numbered |= [type] if hand_numbered?(element, type)
       end
@@ -580,11 +599,12 @@ module Metanorma
       # A numbered block (a table, say) whose own notes and examples count
       # from 1 inside it: isodoc nested_examples numbers them per
       # container. The profile opts in with a LabelContext named after
-      # the block type ("table").
-      def block_context_for(type, kind)
+      # the block type ("table"). A block without a number of its own scopes
+      # them too (isodoc nested_notes).
+      def block_context_for(element, kind)
         return nil unless kind == :block
 
-        @preface_contexts[type]
+        @preface_contexts[block_type(element)]
       end
 
       def preface_context_for(element, kind)
@@ -615,18 +635,20 @@ module Metanorma
 
       # isodoc numbers a figure inside another figure (for example through
       # the figure's note) as its subfigure (xref_gen_seq.rb
-      # subfigure_increment), however deeply it is nested.
-      def within_figure(type)
+      # subfigure_increment), however deeply it is nested. Its number starts
+      # with the outer figure's, so the figures inside one the profile does
+      # not number keep isodoc's numbers.
+      def within_figure(element, type)
         outer = @in_figure
-        @in_figure = true if %w[figure subfigure].include?(type)
+        @in_figure ||= type == "figure" ? :numbered : :unnumbered if figure?(element)
         yield
       ensure
         @in_figure = outer
       end
 
       # The block is told by its class, not its projected type: a table
-      # marked unnumbered projects as an unnumbered section, and the
-      # figures inside it stay unnumbered all the same.
+      # marked unnumbered projects as "other", and the figures inside it
+      # stay unnumbered all the same.
       def within_labelled_block(element, _type)
         outer = @in_labelled_block
         @in_labelled_block = true if labelled_block?(element)
@@ -636,12 +658,22 @@ module Metanorma
       end
 
       def labelled_block?(element)
-        BLOCK_KINDS.any? do |name, type|
-          next false unless LABELLED_BLOCKS.include?(type)
+        LABELLED_BLOCKS.include?(block_type(element))
+      end
 
+      # The LADL type of a numbered block, or nil for any other element.
+      def block_type(element)
+        return "figure" if sourcecode_figure?(element)
+
+        BLOCK_KINDS.each do |name, type|
           klass = self.class.model_class(name)
-          klass && element.is_a?(klass)
+          return type if klass && element.is_a?(klass)
         end
+        nil
+      end
+
+      def figure?(element)
+        %w[figure subfigure].include?(block_type(element))
       end
 
       def unnumbered_nested_figure?(type)
@@ -711,6 +743,8 @@ module Metanorma
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
+        block = block_type(element)
+        return [:block, projected_block_type(element, block)] if block
         return [:section, "unnumbered"] if unnumbered?(element, depth)
         return [:section, "unnumbered"] if @in_unnumbered && (section?(element) || term?(element))
         return [:section, "subclause"] if term?(element)
@@ -719,21 +753,17 @@ module Metanorma
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
 
-        BLOCK_KINDS.each do |block_name, type|
-          klass = self.class.model_class(block_name)
-          next unless klass && element.is_a?(klass)
-
-          return [:other, "other"] if unnumbered_block?(element, type)
-
-          return [:block, nested_figure_type(type)]
-        end
-        if sourcecode_figure?(element)
-          return [:other, "other"] if unnumbered_nested_figure?("figure")
-
-          return [:block, nested_figure_type("figure")]
-        end
-
         [:other, "other"]
+      end
+
+      # A block without a number still scopes and holds blocks that have one.
+      # A subfigure marked unnumbered takes its place in the sequence all the
+      # same (xref_gen_seq.rb subfigure_increment).
+      def projected_block_type(element, type)
+        return "other" if unnumbered_block?(element, type)
+        return marked_unnumbered?(element) ? "other" : type unless @in_figure && figure?(element)
+
+        @in_figure == :numbered ? "subfigure" : "other"
       end
 
       # A units note the flavor leaves unnumbered takes no number from the
@@ -747,10 +777,6 @@ module Metanorma
 
       def classed_figure?(element)
         ![nil, "pseudocode"].include?(attribute_value(element, :figure_class))
-      end
-
-      def nested_figure_type(type)
-        @in_figure && type == "figure" ? "subfigure" : type
       end
 
       def preface?(element)
@@ -806,11 +832,15 @@ module Metanorma
       # (top-level references not marked normative; a references section
       # inside a clause numbers as its subclause).
       def unnumbered?(element, depth)
-        return true if attribute_value(element, :unnumbered) == "true"
-        return true if attribute_value(element, :hidden) == "true"
+        return true if marked_unnumbered?(element)
         return false unless depth.zero? && kind_of_any?(element, REFERENCES_NAMES)
 
         attribute_value(element, :normative) != "true"
+      end
+
+      # Whether the document marks the element as unnumbered, or hides it.
+      def marked_unnumbered?(element)
+        %i[unnumbered hidden].any? { |name| attribute_value(element, name) == "true" }
       end
 
       def child_params_for(_kind, type, depth, annex)

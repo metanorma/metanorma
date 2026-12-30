@@ -11,6 +11,7 @@ module Metanorma
           attribute :anchor, :string
           # The figure's category ("diagram"), as on FigureBlock.
           attribute :figure_class, :string
+          attribute :unnumbered, :boolean
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
           attribute :image, Metanorma::Document::Components::IdElements::Image
           # An SVG subfigure whose svg root sits directly under <figure>;
@@ -31,6 +32,7 @@ module Metanorma
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "class", to: :figure_class
+            map_attribute "unnumbered", to: :unnumbered
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum
             map_element "name", to: :name
