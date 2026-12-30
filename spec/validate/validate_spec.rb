@@ -1615,6 +1615,34 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     FileUtils.rm_f "nofont.svg"
   end
 
+  { "a mapped glyph" => "<glyph unicode='a' d='M0 0h5v5z'/>",
+    "only a missing glyph" => "" }.each do |description, glyph|
+    it "checks an inline SVG font with #{description} under svg:base" do
+      svg = <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+          <defs>
+            <font id="f" horiz-adv-x="9">
+              <font-face font-family="a" units-per-em="9"/>
+              <missing-glyph d="M0 0h5v5z"/>
+              #{glyph}
+            </font>
+          </defs>
+          <text x="1" y="9" font-family="a">a</text>
+        </svg>
+      SVG
+      input = <<~INPUT
+        #{VALIDATING_BLANK_HDR.rstrip}
+        :svg-conform-profile: svg:base
+
+        == Clause
+
+        image::data:image/svg+xml;base64,#{Base64.strict_encode64(svg)}[fonts=embedded]
+      INPUT
+      errors = convert_and_capture_errors(input)
+      expect(errors.scan(/^STANDOC_80 /).size).to eq(glyph.empty? ? 1 : 0)
+    end
+  end
+
   it "requires a family and an embedded src in the same SVG font rule" do
     converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
     validator = Metanorma::Standoc::Validate.new(converter)

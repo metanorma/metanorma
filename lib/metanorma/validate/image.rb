@@ -14,6 +14,9 @@ module Metanorma
         SVG_NS = "http://www.w3.org/2000/svg".freeze
         SVG_TEXT_XPATH = ".//*[local-name() = 'text' or " \
                          "local-name() = 'textArea'][normalize-space()]".freeze
+        SVG_FONT_XPATH = ".//m:font[m:font-face[normalize-space(@font-family)]]" \
+                         "/m:glyph[string-length(@unicode) > 0]" \
+                         "[normalize-space(@d) or m:*]".freeze
         # first bytes of a WOFF, WOFF2, OpenType, TrueType or collection file
         FONT_SIGNATURE_RE = /\A(?:wOFF|wOF2|OTTO|true|ttcf|\x00\x01\x00\x00)/n
         LONG_DATA_URI_RE = %r{data:[^,"'()\s]*,[\w+/=%-]{64,}}i
@@ -206,9 +209,13 @@ module Metanorma
 
         def svg_lacks_fonts?(img)
           svg = svg_document(img) or return false
-          !svg.at_xpath(SVG_TEXT_XPATH).nil? &&
-            svg.xpath(".//*[local-name() = 'style']")
-              .none? { |style| css_embeds_font?(style.text) }
+          svg.at_xpath(SVG_TEXT_XPATH) or return false
+          # Profiles allowing SVG fonts can supply glyphs as paths or
+          # child graphics without any CSS @font-face rule.
+          return false if svg.at_xpath(SVG_FONT_XPATH, "m" => SVG_NS)
+
+          svg.xpath(".//*[local-name() = 'style']")
+            .none? { |style| css_embeds_font?(style.text) }
         end
 
         # Keep large font payloads out of the CSS tokenizer, then inspect
