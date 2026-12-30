@@ -39,6 +39,7 @@ module Metanorma
           attribute :unnumbered, :boolean
 
           # Paragraphs within the admonition.
+          attribute :admonition, AdmonitionBlock, collection: true
           attribute :ul,
                     "Metanorma::Document::Components::Lists::UnorderedList",
                     collection: true
@@ -97,6 +98,7 @@ module Metanorma
             map_attribute "unnumbered", to: :unnumbered
             map_element "uri", to: :uri
             map_element "p", to: :paragraphs
+            map_element "admonition", to: :admonition
             map_element "ul", to: :ul
             map_element "ol", to: :ol
             map_element "dl", to: :dl

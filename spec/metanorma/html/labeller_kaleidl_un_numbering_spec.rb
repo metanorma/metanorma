@@ -46,6 +46,9 @@ RSpec.describe Metanorma::Html::Labeller do
   let(:sections) do
     parse(File.read(File.join(fixtures, "un_sections.presentation.xml")))
   end
+  let(:annex_xml) do
+    File.read(File.join(fixtures, "un_annex.presentation.xml"))
+  end
 
   it "runs paragraph numbers across clauses and restarts them in an annex" do
     expect(numbers(render("un"), section_ids)).to eq(
@@ -58,6 +61,43 @@ RSpec.describe Metanorma::Html::Labeller do
   it "numbers admonitions as boxes, by annex inside an annex" do
     expect(numbers(render("un"), %w[box1 skip box2 box3]))
       .to eq("box1" => "1", "skip" => nil, "box2" => "2", "box3" => "I.1")
+  end
+
+  it "keeps the Chinese separator in annex captions and references" do
+    render("un", document: parse(annex_xml)) do |html|
+      expect(html).to include(">专栏I。1</span>", ">专栏I。1</a>",
+                              ">paragraph I。1。I。1</a>")
+    end
+  end
+
+  it "formats author-set annex numbers as Roman in paragraph references" do
+    xml = annex_xml.sub('<annex id="A"', '<annex id="A" number="6"')
+      .sub('<clause id="A1"', '<clause id="A1" number="4"').tr("。", ".")
+    render("un", document: parse(xml)) do |html|
+      expect(html).to include(">paragraph VI.1.I.1", ">paragraph VI.2.I.2")
+    end
+  end
+
+  def nested_boxes(container)
+    box = '<admonition id="in"><p>Inner</p></admonition>'
+    first = '<clause id="a"'
+    parse(source("un").sub(first, container.sub("BOX", box) + first))
+  end
+
+  {
+    "table cell" => "<table><tbody><tr><td>BOX</td></tr></tbody></table>",
+    "definition list" => "<dl><dt>Term</dt><dd>BOX</dd></dl>",
+    "quote" => "<quote>BOX</quote>",
+    "note" => "<note>BOX</note>",
+    "term" => "<terms><term id='entry'>BOX</term></terms>",
+    "box" => "<admonition id='outer'>BOX</admonition>",
+  }.each do |name, container|
+    it "counts a box inside a #{name} before later boxes" do
+      renderer = render("un", document: nested_boxes(container))
+      offset = name == "box" ? 1 : 0
+      expected = (1..3).map { |n| (n + offset).to_s }
+      expect(numbers(renderer, %w[in box1 box2]).values).to eq(expected)
+    end
   end
 
   it "skips an unnumbered annex clause and all under it" do

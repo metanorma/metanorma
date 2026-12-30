@@ -23,6 +23,9 @@ module Metanorma
                     "Metanorma::Document::Components::Lists::OrderedList",
                     collection: true
 
+          attribute :admonition,
+                    "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
+                    collection: true
           attribute :quote,
                     "Metanorma::Document::Components::MultiParagraph::QuoteBlock",
                     collection: true
@@ -95,10 +98,9 @@ module Metanorma
             map_element "name", to: :name
             map_element "p", to: :content
             map_element "formula", to: :formula
-            map_element "dl", to: :dl
-            map_element "ul", to: :ul
-            map_element "ol", to: :ol
+            %w[dl ul ol].each { |list| map_element list, to: list.to_sym }
             map_element "quote", to: :quote
+            map_element "admonition", to: :admonition
             map_element "sourcecode", to: :sourcecode
             map_element "example", to: :example
             map_element "figure", to: :figure

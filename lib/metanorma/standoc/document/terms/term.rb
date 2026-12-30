@@ -50,6 +50,9 @@ module Metanorma
                   Metanorma::Document::Components::Blocks::BasicBlock, collection: true
         attribute :definition, Metanorma::Standoc::Document::Terms::TermDefinition,
                   collection: true
+        attribute :admonition,
+                  "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
+                  collection: true
         attribute :note, Metanorma::Standoc::Document::Terms::TermNote,
                   collection: true
         attribute :example, Metanorma::Standoc::Document::Terms::TermExample,
@@ -87,6 +90,7 @@ module Metanorma
           map_element "subject", to: :subject
           map_element "usage-info", to: :usage_info
           map_element "definition", to: :definition
+          map_element "admonition", to: :admonition
           map_element "termnote", to: :note
           map_element "termexample", to: :example
           map_element "dl", to: :dl

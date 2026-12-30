@@ -18,6 +18,9 @@ module Metanorma
                     collection: true
           attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
+          attribute :admonition,
+                    "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
+                    collection: true
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList,
                     collection: true
           attribute :formula,
@@ -50,6 +53,7 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "table", to: :table
             map_element "note", to: :note
+            map_element "admonition", to: :admonition
             map_element "dl", to: :dl
             map_element "formula", to: :formula
             map_element "bookmark", to: :bookmark

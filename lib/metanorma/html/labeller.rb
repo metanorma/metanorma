@@ -127,9 +127,9 @@ module Metanorma
       # Where isodoc prints such an element's own number.
       CAPTION_ATTRIBUTES = { "paragraph" => :fmt_title,
                              "box" => :fmt_name }.freeze
-      BOX_NUMBER = /(?:[A-Z]+\.)?\d+(?=\.?\s*\z)/
+      BOX_NUMBER = /(?:[A-Z]+[.。])?\d+(?=[.。]?\s*\z)/
       PARAGRAPH_NUMBER = /\d+(?=\.?\s*\z)/
-      REFERENCE_NUMBER = /(?:[A-Z0-9]+\.)*\d+(?=\.?\s*\z)/
+      REFERENCE_NUMBER = /(?:[A-Z0-9]+[.。])*\d+(?=[.。]?\s*\z)/
       FMT_XREF_NAME = "Metanorma::Document::Components::Inline::FmtXrefElement"
 
       STANDOC_CLAUSE_SECTION =
@@ -282,9 +282,9 @@ module Metanorma
         id = labels_by_id.key?(key.to_s) ? key.to_s : @anchor_ids[key.to_s]
         # A box prints its whole number ("A.1"), whatever the presentation
         # marker says: isodoc writes it as one autonum.
-        return box_number(label) if @box_ids[id]
-
         autonum = @isodoc_autonum[id]
+        return localized_number(box_number(label), autonum) if @box_ids[id]
+
         if autonum && squash_text(autonum) == squash_text(label.value)
           return label.value
         end
@@ -303,7 +303,9 @@ module Metanorma
 
         id = text_reference_id(node, text) or return text
         label = label_for_id(id) or return text
-        text.sub(REFERENCE_NUMBER) { label_reference(label) }
+        text.sub(REFERENCE_NUMBER) do |old|
+          localized_number(label_reference(label), old)
+        end
       end
 
       # The local label for a model element, or nil when it is unlabeled.
@@ -328,6 +330,11 @@ module Metanorma
       def box_number(label)
         (label.hierarchical if label.respond_to?(:hierarchical)) ||
           label.sequence_value
+      end
+
+      # Preserve the hierarchy separator isodoc chose for this presentation.
+      def localized_number(number, original)
+        original.to_s.include?("。") ? number.tr(".", "。") : number
       end
 
       # JIS list references count from 1 in each subclause. The JIS profile
@@ -509,7 +516,7 @@ module Metanorma
         # Clause 0 takes no place in the clause sequence (kaleidl 0.1.12).
         node["number"] = "0" if @zero_id && node["id"] == @zero_id
         # An author's hand-set number ("3bis", "0") is used verbatim.
-        number = attribute_value(element, :number)
+        number = explicit_number(element, type)
         # An annex's letter can be set by the document (Directives: "SH").
         # The same holds for the appendices of an annex.
         number ||= attribute_value(element, :autonum) if !annex && kind_of_any?(element, ANNEX_NAMES)
@@ -531,6 +538,13 @@ module Metanorma
         record_isodoc_autonum(element, node["id"], type)
         record_text_caption(element, type, node["id"])
         node
+      end
+
+      def explicit_number(element, type)
+        number = attribute_value(element, :number)
+        return number unless @un_levels && type == "annex"
+
+        number&.match?(/\A\d+\z/) ? RomanNumerals.to_roman(number.to_i) : number
       end
 
       # UN xref gives each leaf the next clause position without advancing
@@ -594,7 +608,7 @@ module Metanorma
       def replace_caption_number(id, text)
         number = number_for_id(id) or return text
         pattern = @box_ids[id] ? BOX_NUMBER : PARAGRAPH_NUMBER
-        text.sub(pattern) { number }
+        text.sub(pattern) { |old| localized_number(number, old) }
       end
 
       def text_reference_id(node, text)
