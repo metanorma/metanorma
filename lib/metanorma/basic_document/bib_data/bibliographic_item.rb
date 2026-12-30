@@ -5,7 +5,7 @@ module Metanorma
     module BibData
       # Description of a bibliographic resource.
       class BibliographicItem < Lutaml::Model::Serializable
-        include Metanorma::Document::Components::BibData::UnlocalisedEdition
+        prepend Metanorma::Document::Components::BibData::UnlocalisedEdition
 
         attribute :id, :string
         attribute :type, Metanorma::Document::Relaton::BibItemType
@@ -23,6 +23,8 @@ module Metanorma
         attribute :contributor, Metanorma::Document::Relaton::ContributionInfo,
                   collection: true
         attribute :edition, Metanorma::Document::Relaton::Edition
+        attribute :edition_variants, Metanorma::Document::Relaton::Edition,
+                  collection: true
         attribute :version, Metanorma::Document::Relaton::VersionInfo
         attribute :note, Metanorma::Document::Relaton::TypedNote,
                   collection: true
@@ -68,9 +70,7 @@ module Metanorma
           map_element "docnumber", to: :docnumber
           map_element "date", to: :date
           map_element "contributor", to: :contributor
-          map_element "edition", to: :edition,
-                                 with: { from: :edition_from_xml,
-                                         to: :edition_to_xml }
+          map_element "edition", to: :edition_variants
           map_element "version", to: :version
           map_element "note", to: :note
           map_element "language", to: :language

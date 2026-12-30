@@ -7,7 +7,7 @@ module Metanorma
         # The bibliographic description of a BasicDocument.
         # BibData differs from BibliographicItem by making `title` and `copyright` mandatory.
         class BibData < Lutaml::Model::Serializable
-          include UnlocalisedEdition
+          prepend UnlocalisedEdition
 
           attribute :ext, Metanorma::Document::Components::BibData::BibDataExtensionType
           attribute :title, Metanorma::Document::Relaton::TypedTitleString,
@@ -22,6 +22,8 @@ module Metanorma
           attribute :contributor, Metanorma::Document::Relaton::ContributionInfo,
                     collection: true
           attribute :edition, Metanorma::Document::Relaton::Edition
+          attribute :edition_variants, Metanorma::Document::Relaton::Edition,
+                    collection: true
           attribute :version, Metanorma::Document::Relaton::VersionInfo
           attribute :language, Metanorma::Document::Components::DataTypes::Iso639Code,
                     collection: true
@@ -50,9 +52,7 @@ module Metanorma
             map_element "docnumber", to: :docnumber
             map_element "date", to: :date
             map_element "contributor", to: :contributor
-            map_element "edition", to: :edition,
-                                   with: { from: :edition_from_xml,
-                                           to: :edition_to_xml }
+            map_element "edition", to: :edition_variants
             map_element "version", to: :version
             map_element "language", to: :language
             map_element "script", to: :script

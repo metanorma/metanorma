@@ -4,29 +4,38 @@ module Metanorma
   module Document
     module Components
       module BibData
-        # Presentation XML adds localised copies of edition. Models holding
-        # one edition keep the unlocalised one (no or empty language,
-        # preferably not numberonly), else the first, whatever the element
-        # order. The copies read are kept for serialisation.
+        # Presentation XML adds localised copies of edition. Every copy is
+        # read into edition_variants, which also writes them back, and
+        # edition is the unlocalised one (no or empty language, preferably
+        # not numberonly), else the first, whatever the element order.
+        # A plain mapping, as custom from/to methods make lutaml drop the
+        # element when bibdata is written as part of its document.
         module UnlocalisedEdition
-          attr_accessor :edition_variants
-
-          def edition_from_xml(model, value)
-            attr = self.class.attributes(lutaml_register)[:edition]
-            editions = [value].flatten.map do |element|
-              attr.cast(element, :xml, lutaml_register)
-            end
-            model.edition_variants = editions
-            model.edition = unlocalised_edition(editions)
+          def edition
+            unlocalised_edition(Array(@edition_variants)) || super
           end
 
-          def edition_to_xml(model, parent, doc)
-            return unless model.edition
+          # An edition set in code replaces the copies read, and nil clears
+          # them.
+          def edition=(value)
+            super
+            return if @edition &&
+              Array(@edition_variants).any? { |e| e.equal?(@edition) }
 
-            variants = Array(model.edition_variants)
-            variants = [model.edition] unless
-              variants.any? { |e| e.equal?(model.edition) }
-            variants.each { |e| doc.add_element(parent, e.to_xml) }
+            self.edition_variants = @edition && [@edition]
+          end
+
+          # An edition given to new, or alone in JSON, sets no
+          # edition_variants.
+          def edition_variants
+            read = super
+            Array(read).empty? && edition ? [edition] : read
+          end
+
+          def edition_variants=(editions)
+            super
+            chosen = unlocalised_edition(Array(@edition_variants))
+            self.edition = chosen if chosen
           end
 
           private
