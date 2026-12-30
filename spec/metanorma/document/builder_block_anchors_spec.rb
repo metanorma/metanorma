@@ -108,4 +108,34 @@ RSpec.describe "Metanorma::Document::Builder block anchors" do
     expect(paragraph.id).to start_with("_")
     expect(paragraph.id).not_to eq("para1")
   end
+
+  it "marks a [%unnumbered] image figure unnumbered" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [%unnumbered]
+      image::img01.jpg[]
+    ADOC
+
+    figure = first_clause(root).figures.first
+    expect(figure.unnumbered).to be(true)
+  end
+
+  it "recovers an included image's [%unnumbered] block option" do
+    require "tmpdir"
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "part.adoc"),
+                 "[%unnumbered]\nimage::img01.jpg[]\n")
+      document = Metanorma::Document::Builder::Source.parse(
+        "= Example\n\n== Clause\n\ninclude::part.adoc[]\n",
+        format: :asciidoc, base_dir: dir, resolve_includes: true,
+      )
+      node = Metanorma::Document::Builder::Attributes.from_document(document)
+      root = Metanorma::Document::Builder.build(document, node: node)
+      figure = first_clause(root).figures.first
+      expect(figure.unnumbered).to be(true)
+    end
+  end
 end

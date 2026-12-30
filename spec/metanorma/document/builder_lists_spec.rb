@@ -61,4 +61,60 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(list.type).to be_nil
     expect(list.class_attr).to eq("steps")
   end
+
+  it "restores a hard line break inside a list item" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * first line +
+      second line
+    ADOC
+
+    paragraph = first_list(root, :ul).listitem.first.paragraphs.first
+    expect(paragraph.text).to eq(["first line", " second line"])
+    expect(paragraph.br.size).to eq(1)
+  end
+
+  it "keeps the space after a hard line break in a paragraph" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      A paragraph +
+      next line.
+    ADOC
+
+    paragraph = root.sections.clause.first.paragraphs.first
+    expect(paragraph.text).to eq(["A paragraph", " next line."])
+    expect(paragraph.br.size).to eq(1)
+  end
+
+  it "nests a deeper-marker list under the last item of the list before it" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * decides the proposal, provided that
+
+      .. a 2/3 majority votes in favour, and
+      .. at least five bodies participate actively,
+
+      and allocates the secretariat, or
+
+      * assigns the work to an existing committee.
+    ADOC
+
+    clause = root.sections.clause.first
+    expect(clause.ordered_lists).to be_nil
+    expect(clause.unordered_lists.size).to eq(2)
+    nested = clause.unordered_lists.first.listitem.first.ordered_lists.first
+    expect(nested.listitem.size).to eq(2)
+    expect(nested.listitem.map { |item| item.paragraphs.first.text.join })
+      .to eq(["a 2/3 majority votes in favour, and",
+              "at least five bodies participate actively,"])
+  end
 end

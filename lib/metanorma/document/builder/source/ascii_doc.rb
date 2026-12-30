@@ -15,6 +15,28 @@ module Metanorma
         class AsciiDoc < Format
           format_names :asciidoc, :adoc, :ascii_doc
 
+          # Captures the raw text of each included file while Ceradoc
+          # resolves includes, so source rules Ceradoc's AsciiDoc parser
+          # drops — the block attribute list on an image block — can be
+          # recovered from the source.
+          class IncludeTextRecorder
+            attr_reader :texts
+
+            def initialize(base_dir)
+              @resolver = ::Ceradoc::IncludeResolver::Filesystem.new(
+                base_dir: File.expand_path(base_dir), allow_unsafe: true,
+              )
+              @texts = []
+            end
+
+            def call(target:, base_dir:, options:, context:)
+              content = @resolver.call(target: target, base_dir: base_dir,
+                                       options: options, context: context)
+              @texts << content
+              content
+            end
+          end
+
           # The AsciiDoc admonition types a block attribute list names.
           NOTE_TYPES = %w(NOTE TIP WARNING CAUTION IMPORTANT).freeze
 
@@ -38,11 +60,15 @@ module Metanorma
                       resolve_includes: false)
               parsed = ::Ceradoc::AsciiDoc.parse(source)
               core = ::Ceradoc::AsciiDoc.parse_to_core(source)
+              texts = [source]
               if resolve_includes && base_dir
                 parsed = resolve_parsed(parsed, base_dir)
-                core = resolve(core, base_dir)
+                recorder = IncludeTextRecorder.new(base_dir)
+                core = resolve(core, base_dir, resolver: recorder)
+                texts.concat(recorder.texts)
               end
               normalize(parsed, core)
+              apply_image_block_attributes(core, image_block_attributes(texts))
               check_frontmatter(parsed, core)
               core
             end
@@ -60,6 +86,9 @@ module Metanorma
               block_roles(parsed, core)
               block_attributes(parsed, core)
               paragraph_continuations(parsed, core)
+              list_item_breaks(parsed, core)
+              table_cell_blocks(core)
+              nested_lists(core)
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core)
@@ -76,6 +105,107 @@ module Metanorma
               Spans.apply(core)
               bare_link_labels(core)
               typography(core)
+            end
+
+            # Ceradoc's AsciiDoc parser drops the block attribute list on
+            # an image block (only the image macro attributes survive), so
+            # read the `[%unnumbered]`/named attributes of an image's
+            # block attribute list from the source text. The included
+            # files' raw text was captured during include resolution.
+            IMAGE_BLOCK_ATTRIBUTE_LINE = /\A\[([^\]]*)\]\s*\z/.freeze
+            IMAGE_BLOCK_LINE = /\Aimage::([^\[]+)\[/.freeze
+
+            def image_block_attributes(texts)
+              records = Hash.new { |hash, key| hash[key] = [] }
+              texts.each do |text|
+                lines = text.to_s.lines.map(&:chomp)
+                lines.each_cons(2) do |line, following|
+                  attr = IMAGE_BLOCK_ATTRIBUTE_LINE.match(line)
+                  next unless attr
+
+                  image = IMAGE_BLOCK_LINE.match(following)
+                  next unless image
+
+                  records[image[1].strip] <<
+                    block_attribute_options(attr[1])
+                end
+              end
+              records
+            end
+
+            def block_attribute_options(content)
+              options = {}
+              split_attribute_tokens(content).each do |token|
+                token = token.strip
+                next if token.empty?
+
+                if token.start_with?("%")
+                  token.delete_prefix("%").split(".").each do |option|
+                    options[option] = "true" unless option.empty?
+                  end
+                elsif token.include?("=")
+                  key, value = token.split("=", 2)
+                  key = key.strip
+                  value = value.strip.sub(/\A(["'])(.*)\1\z/m, "\\2")
+                  options[key] = value unless key.empty?
+                end
+              end
+              options
+            end
+
+            def split_attribute_tokens(content)
+              tokens = []
+              current = +""
+              quote = nil
+              content.each_char do |char|
+                if quote
+                  current << char
+                  quote = nil if char == quote
+                elsif char == '"' || char == "'"
+                  quote = char
+                  current << char
+                elsif char == ","
+                  tokens << current
+                  current = +""
+                else
+                  current << char
+                end
+              end
+              tokens << current unless current.empty?
+              tokens
+            end
+
+            def apply_image_block_attributes(core, records)
+              return if records.empty?
+
+              collect_nodes(core, ::Ceradoc::CoreModel::Image).each do |node|
+                queue = records[node.src.to_s]
+                next if queue.nil? || queue.empty?
+
+                queue.shift.each do |key, value|
+                  next unless node.attr(key).nil?
+
+                  node.set_attr(key, value)
+                  assign_image_field(node, key, value)
+                end
+              end
+            end
+
+            def assign_image_field(node, key, value)
+              case key
+              when "alt"
+                node.alt = value if node.alt.to_s.empty?
+              when "caption"
+                node.caption = value if node.caption.to_s.empty?
+              when "role"
+                node.role = value if node.role.to_s.empty?
+              when "width"
+                node.width = value if node.width.to_s.empty?
+              when "height"
+                node.height = value if node.height.to_s.empty?
+              when "link"
+                node.link = value if node.link.to_s.empty?
+              end
             end
 
             # AsciiDoc requires a blank line before a list: a list marker
@@ -249,6 +379,170 @@ module Metanorma
                 end
               else
                 child.respond_to?(:flat_text) ? child.flat_text.to_s : ""
+              end
+            end
+
+            # A hard line break (` +` at the end of a line) inside an
+            # AsciiDoc list item: the AsciiDoc parse model keeps one text
+            # element per source line (the line carrying the break loses
+            # its source line), while the CoreModel flattens the item into
+            # one run. Split the run back into lines and insert the line
+            # break element.
+            def list_item_breaks(parsed, core)
+              originals = collect_nodes(
+                parsed, ::Ceradoc::AsciiDoc::Model::List::Item,
+              )
+              converted = collect_nodes(core,
+                                        ::Ceradoc::CoreModel::ListItem)
+              return unless originals.size == converted.size
+
+              originals.zip(converted).each do |original, item|
+                lines = parsed_item_lines(original)
+                breaks = parsed_item_breaks(original)
+                next if breaks.empty?
+
+                split_item_at_breaks(item, lines, breaks)
+              end
+            end
+
+            def parsed_item_lines(item)
+              Array(item.content).map do |line|
+                parsed_flat_text(line).to_s
+              end
+            end
+
+            def parsed_item_breaks(item)
+              Array(item.content).each_index.select do |index|
+                line = item.content[index]
+                line.respond_to?(:source_line) && line.source_line.nil?
+              end
+            end
+
+            def split_item_at_breaks(item, lines, breaks)
+              cut_positions = []
+              offset = 0
+              lines.each_with_index do |text, index|
+                offset += text.length
+                cut_positions << offset if breaks.include?(index)
+                offset += 1
+              end
+
+              new_children = []
+              position = 0
+              cut_index = 0
+              skip_space = false
+              Array(item.children).each do |child|
+                unless child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  new_children << child
+                  next
+                end
+
+                text = child.text.to_s
+                start = 0
+                start += 1 if skip_space && text.start_with?(" ")
+                skip_space = false
+                while cut_index < cut_positions.size &&
+                    cut_positions[cut_index] <= position + text.length
+                  cut = cut_positions[cut_index] - position
+                  segment = text[start...cut]
+                  new_children << ::Ceradoc::CoreModel::TextContent.new(text: segment) unless segment.empty?
+                  new_children << ::Ceradoc::CoreModel::HardLineBreakElement.new
+                  start = cut
+                  if start >= text.length
+                    skip_space = true
+                  elsif text[start] == " "
+                    start += 1
+                  end
+                  cut_index += 1
+                end
+                tail = text[start..].to_s
+                new_children << ::Ceradoc::CoreModel::TextContent.new(text: tail) unless tail.empty?
+                position += text.length
+              end
+              if cut_index.positive?
+                item.children = new_children
+                item.content = lines.join(" ")
+              end
+            end
+
+            # A nested list (`..` under `*`, `**` under `*`) reaches the
+            # CoreModel as a sibling list block: the item marker's run
+            # length is its nesting level, so attach each deeper list to
+            # the last item of the list before it.
+            def nested_lists(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = nest_list_siblings(children)
+                parent.public_send("#{attribute}=", updated) if updated
+              end
+            end
+
+            def nest_list_siblings(children)
+              changed = false
+              result = []
+              stack = []
+              children.each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::ListBlock)
+                  depth = list_depth(child)
+                  if !stack.empty? && depth > stack.last.first
+                    attach_nested_list(stack.last.last, child)
+                    stack << [depth, child]
+                    changed = true
+                    next
+                  end
+                  stack.pop while !stack.empty? &&
+                    depth <= stack.last.first
+                  if stack.empty?
+                    result << child
+                  else
+                    attach_nested_list(stack.last.last, child)
+                    changed = true
+                  end
+                  stack << [depth, child]
+                else
+                  stack.clear
+                  result << child
+                end
+              end
+              changed ? result : nil
+            end
+
+            def attach_nested_list(list, nested)
+              item = Array(list.items).last
+              return unless item
+
+              item.children = Array(item.children) + [nested]
+            end
+
+            def list_depth(list)
+              marker = Array(list.items).first&.marker.to_s
+              marker.match?(/\A[*.]+\z/) ? marker.length : 1
+            end
+
+            # An AsciiDoc-style table cell (`a|`) whose body starts on the
+            # line after the cell spec reaches the CoreModel as one flat
+            # text run; parse the body with the AsciiDoc CoreModel parser
+            # so its blocks (lists, paragraphs) and inline markup become
+            # typed children, as the legacy AsciiDoc converter parses cell
+            # content.
+            def table_cell_blocks(core)
+              each_child_list(core) do |_parent, _attribute, children|
+                children.each do |child|
+                  next unless child.is_a?(::Ceradoc::CoreModel::TableCell)
+                  next unless child.style.to_s == "asciidoc"
+
+                  nodes = Array(child.children)
+                  next unless nodes.size == 1 &&
+                    nodes.first.is_a?(::Ceradoc::CoreModel::TextContent)
+
+                  text = nodes.first.text.to_s
+                  next unless text.include?("\n")
+
+                  parsed = ::Ceradoc::AsciiDoc.parse_to_core(text)
+                  blocks = Array(parsed.children)
+                  next if blocks.empty?
+
+                  child.children = blocks
+                end
               end
             end
 

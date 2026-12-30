@@ -486,6 +486,7 @@ module Metanorma
           figure = block_identity(
             C::AncillaryBlocks::FigureBlock.new(image: image), node, path,
           )
+          figure.unnumbered = true if unnumbered_option?(node)
           anchor = block_style_anchor(node)
           figure.anchor ||= anchor if anchor
           figure.width = node.width unless node.width.to_s.empty?

@@ -595,9 +595,34 @@ module Metanorma
           append(target, "#text", smart_text(text)) unless text.nil?
         else
           children.each_with_index do |child, i|
-            inline(target, child, "#{path}/#{i}")
+            if child.is_a?(CORE::TextContent) &&
+                (line_break_node?(children[i - 1]) ||
+                 footnote_node?(children[i + 1]))
+              text = child.text.to_s
+              text = " #{text}" if line_break_node?(children[i - 1]) &&
+                !text.empty? && !text.match?(/\A\s/)
+              text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
+              append(target, "#text", smart_text(text)) unless text.empty?
+            else
+              inline(target, child, "#{path}/#{i}")
+            end
           end
         end
+      end
+
+      # A hard line break (` +` at the end of an AsciiDoc line): the legacy
+      # converter keeps the newline after the break in the following text
+      # run, which the line-break cleanup turns into a leading space.
+      def line_break_node?(node)
+        node.is_a?(CORE::InlineElement) &&
+          %w[hard_line_break line_break].include?(node.resolve_format_type)
+      end
+
+      # An inline footnote: the legacy text cleanup removes the whitespace
+      # immediately before a footnote (`textcleanup` collapses `\s+<fn `).
+      def footnote_node?(node)
+        node.is_a?(CORE::InlineElement) &&
+          node.resolve_format_type == "footnote"
       end
 
       def inline(parent, node, path)
@@ -1069,7 +1094,7 @@ module Metanorma
         result = C::Tables::TableBlock.new(
           id: "_#{Metanorma::Utils.random_uuid}", width: node.width,
         )
-        result.unnumbered = true if table_unnumbered?(node)
+        result.unnumbered = true if unnumbered_option?(node)
         result.anchor = node.id if node.id && !node.id.to_s.empty?
         name = title_text(node.title) if node.title
         unless name.nil? || name.empty?
@@ -1121,9 +1146,9 @@ module Metanorma
         result
       end
 
-      # A table's `%unnumbered` style option or `unnumbered=true` named
+      # A block's `%unnumbered` style option or `unnumbered=true` named
       # attribute.
-      def table_unnumbered?(node)
+      def unnumbered_option?(node)
         node.attr("unnumbered").to_s == "true" ||
           node.attr("style").to_s.split("%").include?("unnumbered") ||
           node.attr("options").to_s.split(/[,\s]+/).include?("unnumbered")

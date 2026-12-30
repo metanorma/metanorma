@@ -79,4 +79,18 @@ RSpec.describe "Metanorma::Document::Builder footnote numbering" do
     expect(paragraph_refs).to eq(%w[1 2])
     expect(table_refs(clause.tables.first)).to eq(["a"])
   end
+
+  it "drops the whitespace before an inline footnote" do
+    root = build(footnoted_paragraph("Note"))
+    paragraph = root.sections.clause.first.paragraphs.first
+    expect(paragraph.text).to eq(["Text"])
+    expect(paragraph.fn.first.reference).to eq("1")
+  end
+
+  it "drops the whitespace before an inline footnote in a table cell" do
+    root = build(table([footnoted_cell("Cell note")]))
+    cell = root.sections.clause.first.tables.first.tbody.tr.first.td.first
+    expect(cell.text).to eq(["Cell"])
+    expect(cell.fn.first.reference).to eq("a")
+  end
 end
