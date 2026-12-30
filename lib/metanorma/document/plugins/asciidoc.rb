@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
-require "ceradoc/asciidoc"
+# Native Ceradoc autoloads its own frontend. Only the Ruby distribution
+# needs the separate ceradoc-adoc gem, which exports the same require path.
+require "ceradoc/asciidoc" unless defined?(Ceradoc::AsciiDoc)
 
 module Metanorma
   module Document
@@ -16,22 +18,36 @@ module Metanorma
           Thread.current[:metanorma_block_plugins] = previous
         end
 
-        # Capture attributes while the parsed block and its CoreModel
-        # counterpart are paired, before Ceradoc discards the header.
-        def transform(model)
-          node = super
+        # The native frontend converts the entire document in one pass.
+        # MetanormaInput sees both trees on the native and Ruby frontends.
+        def transform(document, **)
+          core = super
           plugins = Thread.current[:metanorma_block_plugins]
-          return node unless plugins && node.is_a?(Ceradoc::CoreModel::Block)
+          preserve_blocks(document, core, plugins) if plugins
+          core
+        end
 
+        private
+
+        def preserve_blocks(document, core, plugins)
+          originals = collect_nodes(document, Ceradoc::AsciiDoc::Model::Attached)
+            .to_h { |block| [block.source_line, block] }
+          collect_nodes(core, Ceradoc::CoreModel::Block).each do |node|
+            next unless node.source_line
+
+            # Generated children can share their parent's source line.
+            model = originals.delete(node.source_line)
+            preserve_block(node, model, plugins) if model
+          end
+        end
+
+        def preserve_block(node, model, plugins)
           if model.is_a?(Ceradoc::AsciiDoc::Model::Admonition)
             unwrap_admonition(node)
           elsif model.respond_to?(:attributes)
             preserve_attributes(node, model.attributes, plugins)
           end
-          node
         end
-
-        private
 
         # The AsciiDoc frontend wraps a single-line note in a paragraph,
         # while the Metanorma builder expects the note's inline children.
@@ -64,10 +80,10 @@ module Metanorma
 
         def block_style(attrs)
           positional = attrs.positional.first
-          return [attribute_value(attrs["style"])] unless positional
+          return [attribute_value(attrs["style"]).strip] unless positional
 
           # Ceradoc keeps the style and its shorthand in one positional.
-          attribute_value(positional.value).split(/(?=[#.%])/)
+          attribute_value(positional.value).strip.split(/(?=[#.%])/)
         end
 
         def apply_modifier(node, modifier)
@@ -91,6 +107,6 @@ module Metanorma
   end
 end
 
-Ceradoc::AsciiDoc::Transform::ToCoreModel.singleton_class.prepend(
+Ceradoc::AsciiDoc::MetanormaInput.singleton_class.prepend(
   Metanorma::Document::Plugins::AsciiDoc,
 )

@@ -48,6 +48,18 @@ RSpec.describe Metanorma::Document::Plugins do
       root.sections.clause.first
     end
 
+    ["chem ", " chem", 'chem ,structure="x"'].each do |header|
+      it "dispatches [#{header}] with whitespace around the style" do
+        clause = parse_header(header)
+        expect(clause.formulas.size).to eq(1)
+      end
+    end
+
+    it "preserves named attributes when trimming the style" do
+      parse_header(' chem ,structure="x"')
+      expect(resolved.map { |node| node.attr("structure") }).to eq(["x"])
+    end
+
     it "keeps the shorthand ID on both the source and the formula" do
       clause = parse_header("chem#w1")
       expect([resolved.map(&:id), Array(clause.formulas).map(&:id)])
@@ -103,8 +115,12 @@ RSpec.describe Metanorma::Document::Plugins do
                    ["p", anything, "After"]])
     end
 
+    def molecule_data(component)
+      described_class.data_for(component, :asciichem)
+    end
+
     def serialize_molecule(component)
-      data = described_class.data_for(component, :asciichem)
+      data = molecule_data(component)
       Nokogiri::XML::Builder.new do |out|
         out.molecule(data[:source], id: component.id, inchi: data[:structure])
       end.doc.root.to_xml
@@ -144,6 +160,21 @@ RSpec.describe Metanorma::Document::Plugins do
       root = builder.parse(asciidoc)
       expect(root.sections.clause.first.sourcecode_blocks.first.id)
         .to eq("water")
+    end
+
+    it "uses one AsciiDoc frontend with and without a registry" do
+      builder = Ceradoc::Metanorma::Builder
+      builder.parse(asciidoc, plugins: nil)
+      builder.parse(asciidoc, plugins: plugins)
+      expect($LOADED_FEATURES.grep(%r{/ceradoc/asciidoc\.rb\z}).size).to eq(1)
+    end
+
+    it "keeps each block's structure when the source text repeats" do
+      doc = "#{asciidoc}\n[chem,structure=second]\n----\nH2O\n----\n"
+      root = Ceradoc::Metanorma::Builder.parse(doc, plugins: plugins)
+      formulas = root.sections.clause.first.formulas
+      expect(formulas.map { |f| molecule_data(f)[:structure] })
+        .to eq(["InChI=1S/H2O/h1H2", "second"])
     end
 
     def asciidoc

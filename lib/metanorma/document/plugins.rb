@@ -8,6 +8,21 @@ module Metanorma
   module Document
     # A flavor supplies its own registrations to Builder.build or Builder.parse.
     # Resolvers receive the original CoreModel block and its build context.
+    #
+    #   api = Metanorma::Document::Plugins
+    #   plugins = api.new
+    #   plugins.register_data_binding(:molecule) do |node|
+    #     { source: node.content, structure: node.attr("structure") }
+    #   end
+    #   plugins.register_block_resolver(:chem) do |node, context|
+    #     type = Metanorma::Document::Components::AncillaryBlocks::FormulaBlock
+    #     formula = type.new(id: context.id)
+    #     api.bind_data(formula, :chem, context.data(:molecule, node))
+    #   end
+    #   source = "= T\n\n== S\n\n[chem,structure=water]\n----\nH2O\n----\n"
+    #   root = Ceradoc::Metanorma::Builder.parse(source, plugins: plugins)
+    #   formula = root.sections.clause.first.formulas.first
+    #   api.data_for(formula, :chem) # => { source: "H2O", structure: "water" }
     class Plugins
       def initialize
         @resolvers = {}
@@ -87,7 +102,10 @@ module Metanorma
         def parse(source, format: :asciidoc, plugins: nil, **options)
           return super unless %i[asciidoc adoc].include?(format.to_sym)
 
-          require_relative "plugins/asciidoc"
+          require_relative "plugins/asciidoc" if plugins
+          return super unless defined?(AsciiDoc)
+
+          # A resolver can start another parse without its outer registry.
           AsciiDoc.with_plugins(plugins) { super }
         end
 
