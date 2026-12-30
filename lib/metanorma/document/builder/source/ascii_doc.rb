@@ -59,6 +59,7 @@ module Metanorma
               reviewer_annotations(parsed, core)
               block_roles(parsed, core)
               block_attributes(parsed, core)
+              paragraph_continuations(parsed, core)
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core)
@@ -75,6 +76,180 @@ module Metanorma
               Spans.apply(core)
               bare_link_labels(core)
               typography(core)
+            end
+
+            # AsciiDoc requires a blank line before a list: a list marker
+            # line directly after a paragraph line continues that paragraph
+            # (Asciidoctor keeps the marker lines as paragraph text). The
+            # CoreModel parser splits them into a paragraph and a list;
+            # restore the paragraph by appending the items' inline content,
+            # with the source markers as text, and dropping the list.
+            def paragraph_continuations(parsed, core)
+              continuations = parsed_continuations(parsed)
+              return if continuations.empty?
+
+              each_child_list(core) do |parent, attribute, children|
+                updated, changed = absorb_continuations(children,
+                                                        continuations)
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def absorb_continuations(children, continuations)
+              updated = []
+              changed = false
+              index = 0
+              while index < children.size
+                child = children[index]
+                following = children[index + 1]
+                record = if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                           continuations[child.source_line.to_i]
+                         end
+                if record &&
+                    following.is_a?(::Ceradoc::CoreModel::ListBlock) &&
+                    following.source_line.to_i == record[:list_line] &&
+                    child.content.to_s.strip == record[:text]
+                  merge_continuation(child, following, record[:markers])
+                  updated << child
+                  index += 2
+                  changed = true
+                else
+                  updated << child
+                  index += 1
+                end
+              end
+              [updated, changed]
+            end
+
+            # The parsed paragraphs directly followed by a list with no
+            # blank line between: paragraph source line => the paragraph's
+            # text, the list's source line and the item markers.
+            def parsed_continuations(parsed)
+              found = {}
+              each_parsed_list(parsed) do |blocks|
+                blocks.each_cons(2) do |first, second|
+                  next unless first.is_a?(::Ceradoc::AsciiDoc::Model::Paragraph)
+                  next unless second.is_a?(::Ceradoc::AsciiDoc::Model::List::Unordered) ||
+                    second.is_a?(::Ceradoc::AsciiDoc::Model::List::Ordered)
+
+                  next unless second.source_line.to_i ==
+                    parsed_end_line(first) + 1
+
+                  found[first.source_line.to_i] = {
+                    text: parsed_flat_text(first).strip,
+                    list_line: second.source_line.to_i,
+                    markers: parsed_item_markers(second),
+                  }
+                end
+              end
+              found
+            end
+
+            def each_parsed_list(node, seen = {}.compare_by_identity, &blk)
+              return if node.nil? || seen[node]
+              if node.is_a?(Array)
+                node.each { |child| each_parsed_list(child, seen, &blk) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              seen[node] = true
+              node.class.attributes.each_key do |name|
+                next if name == :parent
+
+                value = begin node.public_send(name) rescue nil end
+                next unless value.is_a?(Array)
+
+                yield value if value.size > 1 && value.all? do |child|
+                  child.is_a?(Lutaml::Model::Serializable)
+                end
+                each_parsed_list(value, seen, &blk)
+              end
+            end
+
+            def parsed_end_line(node, seen = {}.compare_by_identity)
+              return 0 if node.nil? || seen[node]
+              if node.is_a?(Array)
+                seen[node] = true
+                return node.map { |child| parsed_end_line(child, seen) }.max || 0
+              end
+              return 0 unless node.is_a?(Lutaml::Model::Serializable)
+
+              seen[node] = true
+              lines = [node.respond_to?(:source_line) ? node.source_line.to_i : 0]
+              node.class.attributes.each_key do |name|
+                next if name == :parent
+
+                value = begin node.public_send(name) rescue nil end
+                next unless value.is_a?(Array) ||
+                  value.is_a?(Lutaml::Model::Serializable)
+
+                lines << parsed_end_line(value, seen)
+              end
+              lines.max
+            end
+
+            def parsed_flat_text(node, out = +"")
+              if node.is_a?(Array)
+                node.each { |child| parsed_flat_text(child, out) }
+                return out
+              end
+              if node.is_a?(String)
+                out << node
+                return out
+              end
+              return out unless node.is_a?(Lutaml::Model::Serializable)
+
+              value = begin node.content rescue nil end
+              case value
+              when String then out << value
+              when Array then parsed_flat_text(value, out)
+              end
+              out
+            end
+
+            def parsed_item_markers(list)
+              Array(list.items).map do |item|
+                marker = item.respond_to?(:marker) ? item.marker.to_s : ""
+                if marker.empty? && list.respond_to?(:prefix)
+                  marker = list.prefix.to_s
+                end
+                marker.strip
+              end
+            end
+
+            def merge_continuation(paragraph, list, markers)
+              children = Array(paragraph.children).dup
+              appended = +""
+              Array(list.items).each_with_index do |item, index|
+                marker = Array(markers)[index].to_s
+                prefix = marker.empty? ? " " : " #{marker} "
+                children << ::Ceradoc::CoreModel::TextContent.new(text: prefix)
+                appended << prefix
+                Array(item.children).each do |child|
+                  children << child
+                  appended << child_flat_text(child)
+                end
+              end
+              paragraph.children = children
+              paragraph.content = "#{paragraph.content}#{appended}"
+            end
+
+            def child_flat_text(child)
+              case child
+              when ::Ceradoc::CoreModel::TextContent
+                child.text.to_s
+              when ::Ceradoc::CoreModel::InlineElement
+                if Array(child.children).empty?
+                  child.content.to_s
+                else
+                  Array(child.children).map do |c|
+                    child_flat_text(c)
+                  end.join
+                end
+              else
+                child.respond_to?(:flat_text) ? child.flat_text.to_s : ""
+              end
             end
 
             # A block role (`[.svgmap]` on an example block, ...): the

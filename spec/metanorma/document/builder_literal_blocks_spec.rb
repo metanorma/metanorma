@@ -148,4 +148,25 @@ RSpec.describe "Metanorma::Document::Builder literal blocks" do
     expect(note.name).to be_nil
     expect(note.to_xml).not_to include("<name")
   end
+
+  it "merges a list directly after a paragraph into the paragraph text" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [NOTE]
+      ====
+      The report distinguishes two types:
+      * one way;
+      * round trip.
+      ====
+    ADOC
+
+    note = first_clause(root).notes.first
+    expect(note.content.size).to eq(1)
+    expect(note.content.first.text.join)
+      .to eq("The report distinguishes two types: * one way; * round trip.")
+    expect(note.ul).to be_nil
+  end
 end
