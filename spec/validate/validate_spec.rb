@@ -1558,7 +1558,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
 
   it "warns when a fonts=embedded SVG has text but no embedded fonts" do
     font = "<style>@font-face { font-family: a; " \
-           "src: url('data:font/woff2;base64,d09GMgAB'); }</style>"
+           "src: url('data:#{svg_font_src}'); }</style>"
     text = "<text x='1' y='9'>a</text>"
     svg = lambda do |body|
       "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'>" \
@@ -1567,18 +1567,18 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     File.write("nofont.svg", svg.call(text))
     # in order: has its font, the same in capitals, no text to render, no
     # font, font commented out, data that is not the font's src, a font
-    # without data, an image as the font, a font rule quoted in another rule
-    # and one shown as text
+    # without data, an image as the font, a font rule quoted in another rule,
+    # one shown as text and a six-byte WOFF2 prefix
     area = "<textArea x='1' y='9'>a</textArea>"
     capitals = font.sub("@font-face", "@FONT-FACE").sub("url", "URL")
     not_src = font.sub("src: url", "src: local(a); --icon: url")
+    truncated = font.sub(svg_font_src, svg_font_src(svg_font_bytes[0, 6]))
     data = [font + text, capitals + text, "<path d='M0 0'/>", area,
             "<!-- #{font} -->#{text}", not_src + text,
-            font.sub("font/woff2;base64,d09GMgAB", "") + text,
-            font.sub("font/woff2;base64,d09GMgAB",
-                     "image/png;base64,iVBORw0K") + text,
+            font.sub(svg_font_src, "") + text,
+            font.sub(svg_font_src, "image/png;base64,iVBORw0K") + text,
             "<style>text { content: \"#{font[/@.*\}/]}\" }</style>#{text}",
-            font.gsub("style>", "text>")].map do |body|
+            font.gsub("style>", "text>"), truncated + text].map do |body|
       "data:image/svg+xml;base64,#{Base64.strict_encode64(svg.call(body))}"
     end
     encoded = URI::DEFAULT_PARSER.escape(svg.call(text), /[^a-zA-Z0-9]/)
@@ -1607,7 +1607,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       --
     INPUT
     errors = convert_and_capture_errors(input)
-    expect(errors.scan("has text but no embedded fonts").size).to eq 10
+    expect(errors.scan("has text but no embedded fonts").size).to eq 11
     off = input.sub(":no-pdf:", ":svg-conform-profile: none\n:no-pdf:")
     expect(convert_and_capture_errors(off))
       .not_to include("has text but no embedded fonts")
@@ -1618,7 +1618,7 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   it "requires a family and an embedded src in the same SVG font rule" do
     converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
     validator = Metanorma::Standoc::Validate.new(converter)
-    src = "src: url('data:font/woff2;base64,d09GMgAB')"
+    src = "src: url('data:#{svg_font_src}')"
     expect(validator.css_embeds_font?("@font-face { font-family: a; #{src} }"))
       .to be true
     expect(validator.css_embeds_font?("@font-face { #{src} }")).to be false
@@ -1626,6 +1626,14 @@ RSpec.describe Metanorma::Standoc, type: :validation do
       .to be false
     expect(validator.css_embeds_font?("@font-face { font-family: a; } " \
                                       "@font-face { #{src} }")).to be false
+  end
+
+  it "rejects a truncated WOFF2 even when its declared length matches" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    partial = svg_font_bytes[0, svg_font_bytes.size / 2]
+    partial[8, 4] = [partial.bytesize].pack("N")
+    expect(validator.font_data_uri?("data:#{svg_font_src(partial)}")).to be false
   end
 
   it "validates SVG in svgmap context" do
@@ -2481,6 +2489,15 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   private
+
+  # TestBox contains a single rectangular glyph mapped to "a".
+  def svg_font_bytes
+    File.binread("spec/fixtures/box.woff2")
+  end
+
+  def svg_font_src(bytes = svg_font_bytes)
+    "font/woff2;base64,#{Base64.strict_encode64(bytes)}"
+  end
 
   def mock_plurimath_error(times)
     expect(Plurimath::Math)

@@ -3,6 +3,8 @@ require "png_conform"
 require "yaml"
 require "crass"
 require "uri"
+require "tempfile"
+require "fontisan"
 require_relative "../standoc/conform_profiles"
 
 module Metanorma
@@ -14,7 +16,7 @@ module Metanorma
                          "local-name() = 'textArea'][normalize-space()]".freeze
         # first bytes of a WOFF, WOFF2, OpenType, TrueType or collection file
         FONT_SIGNATURE_RE = /\A(?:wOFF|wOF2|OTTO|true|ttcf|\x00\x01\x00\x00)/n
-        LONG_DATA_URI_RE = %r{(data:[^,"'()\s]*,[\w+/=%-]{64})[\w+/=%-]+}i
+        LONG_DATA_URI_RE = %r{data:[^,"'()\s]*,[\w+/=%-]{64,}}i
 
         def image_validate(doc)
           image_exists(doc)
@@ -209,16 +211,24 @@ module Metanorma
               .none? { |style| css_embeds_font?(style.text) }
         end
 
-        # Check the declaration, without resolving the font used by each text
-        # run. Limit large data URLs before tokenising CSS with Crass.
+        # Keep large font payloads out of the CSS tokenizer, then inspect
+        # the original bytes only for URLs used by a font-face src.
         def css_embeds_font?(css)
-          css_font_faces(css.gsub(LONG_DATA_URI_RE, "\\1")).any? do |rule|
+          urls = {}
+          short_css = css.gsub(LONG_DATA_URI_RE) do |uri|
+            key = "data:,#{urls.size}"
+            urls[key] = uri
+            key
+          end
+          css_font_faces(short_css).any? do |rule|
             descriptors = Crass.parse_properties(rule)
               .select { |n| n[:node] == :property }
               .to_h { |n| [n[:name].downcase, n] }
             family = descriptors.dig("font-family", :children)
             family&.any? { |n| font_family_name?(n) } or next
-            css_urls(descriptors["src"]).any? { |url| font_data_uri?(url) }
+            css_urls(descriptors["src"]).any? do |url|
+              font_data_uri?(urls.fetch(url, url))
+            end
           end
         end
 
@@ -251,9 +261,36 @@ module Metanorma
         def font_data_uri?(uri)
           meta, data = uri.b.match(/\A\s*data:([^,]*),(.*)/mi)&.captures
           data or return false
-          start = data[0, 64].gsub(/%\h\h/) { |x| x[1, 2].hex.chr.b }
-          start = Base64.decode64(start) if /;\s*base64\s*\z/i.match?(meta)
-          FONT_SIGNATURE_RE.match?(start)
+          bytes = URI::DEFAULT_PARSER.unescape(data)
+          if /;\s*base64\s*\z/i.match?(meta)
+            bytes = Base64.strict_decode64(bytes.delete(" \t\r\n"))
+          end
+          FONT_SIGNATURE_RE.match?(bytes) && font_has_glyphs?(bytes)
+        rescue ArgumentError
+          false
+        end
+
+        def font_has_glyphs?(bytes)
+          # WOFF and WOFF2 store the complete file length at offset 8.
+          if bytes.start_with?("wOFF", "wOF2")
+            bytes.unpack1("@8N") == bytes.bytesize or return false
+          end
+          Tempfile.create("svg-font", binmode: true) do |file|
+            file.write(bytes)
+            file.flush
+            font = Fontisan::FontLoader.load(file.path)
+            font.valid? && mapped_glyph?(font)
+          end
+        rescue Fontisan::Error, IOError, ArgumentError, RangeError
+          false
+        end
+
+        def mapped_glyph?(font)
+          cmap = font.table("cmap") or return false
+          glyphs = Fontisan::GlyphAccessor.new(font)
+          cmap.unicode_mappings.any? do |_, id|
+            id.positive? && glyphs.glyph_for_id(id)
+          end
         end
 
         def svg_document(img)
