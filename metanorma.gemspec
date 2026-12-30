@@ -30,8 +30,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "base64"
   spec.add_dependency "bigdecimal"
-  # The plugin API needs ceradoc/metanorma, absent in later releases.
-  spec.add_dependency "ceradoc", ">= 3.0.1", "< 3.0.24"
+  # 3.0.14 supports the AsciiDoc bindings and uses the same lutaml gem as
+  # Metanorma. Later releases dropped the ceradoc/metanorma builder.
+  spec.add_dependency "ceradoc", ">= 3.0.14", "< 3.0.24"
   # The standalone frontend autoloads MetanormaInput from 2.0.57.
   spec.add_dependency "ceradoc-adoc", "~> 2.0", ">= 2.0.57"
   spec.add_dependency "concurrent-ruby"

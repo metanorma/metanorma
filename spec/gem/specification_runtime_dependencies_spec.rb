@@ -8,6 +8,22 @@ RSpec.describe Gem::Specification, "#runtime_dependencies" do
     dependencies.find { |dep| dep.name == "ceradoc" }
   end
 
+  %w[3.0.1 3.0.2 3.0.3 3.0.4].each do |version|
+    it "excludes Ceradoc #{version} which rejects the AsciiDoc bindings" do
+      expect(ceradoc.requirement)
+        .not_to be_satisfied_by(Gem::Version.new(version))
+    end
+  end
+
+  it "excludes Ceradoc 3.0.13 which loads lutaml-model alongside lutaml" do
+    expect(ceradoc.requirement)
+      .not_to be_satisfied_by(Gem::Version.new("3.0.13"))
+  end
+
+  it "accepts Ceradoc 3.0.14 which uses lutaml for the AsciiDoc pipeline" do
+    expect(ceradoc.requirement).to be_satisfied_by(Gem::Version.new("3.0.14"))
+  end
+
   it "accepts Ceradoc 3.0.23 which ships the Metanorma builder" do
     expect(ceradoc.requirement).to be_satisfied_by(Gem::Version.new("3.0.23"))
   end
