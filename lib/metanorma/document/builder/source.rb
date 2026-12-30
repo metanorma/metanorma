@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../builder"
+
 module Metanorma
   module Document
     class Builder
