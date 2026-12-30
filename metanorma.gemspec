@@ -32,7 +32,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "bigdecimal"
   # The plugin API needs ceradoc/metanorma, absent in later releases.
   spec.add_dependency "ceradoc", ">= 3.0.1", "< 3.0.24"
-  spec.add_dependency "ceradoc-adoc", "~> 2.0"
+  # The standalone frontend autoloads MetanormaInput from 2.0.57.
+  spec.add_dependency "ceradoc-adoc", "~> 2.0", ">= 2.0.57"
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"
