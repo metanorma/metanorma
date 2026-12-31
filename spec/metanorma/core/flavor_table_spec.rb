@@ -22,6 +22,58 @@ RSpec.describe Metanorma::Core::Flavors do
     expect(described_class.renderer_for("", format: :html)).to eq(Object)
   end
 
+  it "treats a model root that raises while loading as unresolved" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "rspec_broken_flavor_model_root.rb")
+      File.write(path, "class RspecBrokenFlavorModelRoot < RspecMissingFlavorSuperclass\nend\n")
+      Object.autoload(:RspecBrokenFlavorModelRoot, path)
+
+      broken = Metanorma::Core::Flavor.new(
+        name: :rspec_broken, model_root: "RspecBrokenFlavorModelRoot",
+        renderers: { html: ->(_doc, **_o) { :broken } },
+      )
+      described_class.register(Metanorma::Core::Flavor.new(
+        name: :rspec_flavor, model_root: "String", renderers: { html: Object },
+      ))
+      described_class.register(broken)
+
+      document = Class.new(String).new("")
+      expect { expect(broken.model_root_class).to be_nil }
+        .to output(/flavor :rspec_broken model root/).to_stderr
+      expect { expect(broken.matches?(String, document)).to be(false) }
+        .to output(/flavor :rspec_broken model root/).to_stderr
+      expect { expect(described_class.flavor_for(document).name).to eq(:rspec_flavor) }
+        .to output(/flavor :rspec_broken model root/).to_stderr
+    ensure
+      if Object.const_defined?(:RspecBrokenFlavorModelRoot, false)
+        Object.send(:remove_const, :RspecBrokenFlavorModelRoot)
+      end
+    end
+  end
+
+  it "does not cache a model root lookup that failed to load" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "rspec_broken_flavor_model_root.rb")
+      File.write(path, "class RspecBrokenFlavorModelRoot < RspecMissingFlavorSuperclass\nend\n")
+      Object.autoload(:RspecBrokenFlavorModelRoot, path)
+      flavor = Metanorma::Core::Flavor.new(
+        name: :rspec_broken, model_root: "RspecBrokenFlavorModelRoot",
+      )
+
+      expect { expect(flavor.model_root_class).to be_nil }
+        .to output(/flavor :rspec_broken model root/).to_stderr
+
+      Object.send(:remove_const, :RspecBrokenFlavorModelRoot)
+      fixed = Module.new
+      Object.const_set(:RspecBrokenFlavorModelRoot, fixed)
+      expect(flavor.model_root_class).to equal(fixed)
+    ensure
+      if Object.const_defined?(:RspecBrokenFlavorModelRoot, false)
+        Object.send(:remove_const, :RspecBrokenFlavorModelRoot)
+      end
+    end
+  end
+
   it "chains tastes to canonical flavors" do
     described_class.register(Metanorma::Core::Flavor.new(
       name: :rspec_flavor, model_root: "String", renderers: { html: Object },

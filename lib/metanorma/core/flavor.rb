@@ -147,12 +147,21 @@ module Metanorma
         # Never cache a miss: the flavor gem may load after the first
         # lookup (lazy string roots resolve once the owning gem is
         # required), and a cached nil would poison every later walk.
+        # A broken sibling flavor (an autoload whose file raises while
+        # loading, e.g. a flavor gem subclassing a removed model) must
+        # not make flavor_for crash; treat its root as unresolved.
         klass = if model_root.is_a?(Class)
                   model_root
-                elsif model_root && Object.const_defined?(model_root)
-                  Object.const_get(model_root)
+                elsif model_root
+                  begin
+                    Object.const_defined?(model_root) ? Object.const_get(model_root) : nil
+                  rescue NameError => e
+                    warn "metanorma: flavor #{name.inspect} model root " \
+                         "#{model_root.inspect} could not be loaded: #{e.message}"
+                    nil
+                  end
                 end
-        @model_root_class = klass
+        @model_root_class = klass if klass
         klass
       end
 
