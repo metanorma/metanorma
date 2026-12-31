@@ -28,7 +28,8 @@ module Metanorma
       attribute :hidden, :boolean
       attribute :biblio_tag,
                 Metanorma::Document::Components::Inline::BiblioTagElement
-      attribute :biblio_tag_display, ::Relaton::Bib::Docidentifier
+      attribute :biblio_tag_display, ::Relaton::Bib::Docidentifier,
+                singular_tolerance: :first
       # Upstream documents carry several <formattedref> elements per
       # bibitem; keep the leading one, as Relaton's own bibitem does.
       attribute :formattedref,
@@ -39,6 +40,18 @@ module Metanorma
       # namespace; a document reference parses its own mapping.
       def self.namespace
         ::Relaton::Bib
+      end
+
+      # Hydrating a presentation XML: the display docidentifier is one of the
+      # bibitem's <docidentifier> elements and stays in the Relaton collection
+      # in document order; the trailing serialization attribute is set only
+      # by the builder for resolved records.
+      def self.from_xml(data, options = {})
+        model = super
+        if model.is_a?(ReferenceItem) || model.is_a?(ReferenceItemData)
+          model.biblio_tag_display = nil
+        end
+        model
       end
 
       xml do
