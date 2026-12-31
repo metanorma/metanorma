@@ -117,6 +117,12 @@ module Metanorma
         autoload :AsciiDoc, "#{__dir__}/source/ascii_doc"
         autoload :Format, "#{__dir__}/source/format"
         autoload :Markdown, "#{__dir__}/source/markdown"
+
+        # Resolve every adapter at load time and freeze the table: worker
+        # Ractors read it, and may neither observe a mutable constant nor
+        # autoload shared classes.
+        load_adapters
+        ADAPTERS.freeze
       end
     end
   end

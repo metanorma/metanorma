@@ -47,6 +47,7 @@ module Metanorma
           ThirdPartySeals
           StdlibSeals
           seal_other_constants!
+          seal_model_frontend!
           seal_liquid!
           seal_liquid_condition!
           seal_liquid_drops!
@@ -147,6 +148,27 @@ module Metanorma
             defined?(::Metanorma::Html)
           ::IsoDoc.publish_ractor_state! if defined?(::IsoDoc)
           seal_flavor_namespaces!
+        end
+
+        # The model front end builds documents inside worker Ractors: its
+        # registries and class trees (adapter table, inline-element tables,
+        # and the document model namespaces) must be loaded and shareable
+        # in main before the worker starts.
+        def seal_model_frontend!
+          defined?(::Metanorma::Document) or return
+          require "metanorma/document/builder"
+          require "metanorma/document/components"
+          roots = [::Metanorma::Document::Builder,
+                   ::Metanorma::Document::Components]
+          roots << ::Metanorma::Standoc::Document if
+            defined?(::Metanorma::Standoc::Document)
+          roots << ::Metanorma::Generic::Document if
+            defined?(::Metanorma::Generic::Document)
+          roots.each do |root|
+            seal_namespace_constants!(root, tolerant: true)
+          end
+        rescue NameError, LoadError
+          nil
         end
 
         # A flavor gem keeps read-only tables and VERSION strings in its
