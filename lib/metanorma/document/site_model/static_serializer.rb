@@ -1906,21 +1906,19 @@ module Metanorma
 
         def social_meta_lines(route, primary, meta)
           social = @model.site_profile&.metadata&.social
-          return [] if social.nil?
-
           lines = social_og_lines(route, primary, meta, social)
-          lines.concat(social_twitter_lines(primary, meta, social))
+          lines.concat(social_twitter_lines(primary, meta, social)) if social
           lines
         end
 
         def social_og_lines(route, primary, meta, social)
           lines = []
-          unless social.open_graph_type.to_s.empty?
-            lines << meta_property("og:type", social.open_graph_type)
-          end
-          unless meta.title.to_s.empty?
-            lines << meta_property("og:title", meta.title)
-          end
+          og_type = social&.open_graph_type.to_s
+          og_type = "website" if og_type.empty?
+          lines << meta_property("og:type", og_type)
+          title = meta.title.to_s
+          title = (primary&.title || route.title).to_s if title.empty?
+          lines << meta_property("og:title", title) unless title.empty?
           unless meta.site_name.to_s.empty?
             lines << meta_property("og:site_name", meta.site_name)
           end
@@ -1930,7 +1928,7 @@ module Metanorma
           end
           url = route.canonical_url.to_s
           lines << meta_property("og:url", url) unless url.empty?
-          image = profile_asset_href(meta, social.image)
+          image = social && profile_asset_href(meta, social.image)
           if image
             lines << meta_property("og:image", image)
             unless social.image_alt.to_s.empty?

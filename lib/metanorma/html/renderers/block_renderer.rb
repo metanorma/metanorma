@@ -629,14 +629,19 @@ module Metanorma
 
           src = image_source(image)
           raster = !svg_source?(src)
+          alt = safe_attr(image, :alt)
           attrs = element_attrs(
             id: safe_attr(image, :id),
             src: src,
-            alt: safe_attr(image, :alt),
+            alt: alt,
             loading: "lazy",
             decoding: "async",
             **(raster ? image_dimension_attrs(image) : {}),
           )
+          # an image without authored alt text still gets the empty alt
+          # attribute (decorative, described by its figure caption) rather
+          # than an inaccessible img tag
+          attrs += ' alt=""' if alt.to_s.empty? && attrs !~ /\balt="/
           render_liquid("_image.html.liquid", { "attrs" => attrs })
         end
 

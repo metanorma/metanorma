@@ -25,6 +25,22 @@ RSpec.describe "HTML renderer image dimensions and inline SVG" do
       %(alt="A picture" #{attrs}/>)
   end
 
+  def raster_without_alt(attrs)
+    %(<image mimetype="image/png" src="data:image/png;base64,AAAA" #{attrs}/>)
+  end
+
+  def render_figure_with_attrs(figure_attrs, image)
+    root = Metanorma::Standoc::Document::Root.from_xml(<<~XML)
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+        <bibdata><title language="en" type="main">Doc</title><language>en</language></bibdata>
+        <sections><clause id="c"><title>C</title>
+          <figure #{figure_attrs}>#{image}</figure>
+        </clause></sections>
+      </metanorma>
+    XML
+    Metanorma::Html::StandardRenderer.new.generate_full_document(root)
+  end
+
   def img_tag(html)
     html[%r{<img[^>]*alt="A picture"[^>]*>}]
   end
@@ -55,6 +71,20 @@ RSpec.describe "HTML renderer image dimensions and inline SVG" do
       expect(tag).to include(%(height="37"))
       expect(tag).not_to include("style=")
     end
+  end
+
+  it "uses the figure anchor as the element id when the figure has no id" do
+    html = render_figure_with_attrs("anchor=\"figure1\"",
+                                    raster('width="37" height="37"'))
+
+    expect(html).to include('<figure id="figure1" class="figure">')
+  end
+
+  it "gives an image without alt text the empty alt attribute" do
+    html = render_figure(raster_without_alt('width="37" height="37"'))
+    tag = html[%r{<img[^>]*>}]
+
+    expect(tag).to include(' alt=""')
   end
 
   it "defers lazy image decoding off the main thread" do

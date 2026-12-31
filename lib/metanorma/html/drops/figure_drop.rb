@@ -35,6 +35,7 @@ module Metanorma
 
         def self.build(figure, renderer)
           id = renderer.safe_attr(figure, :id)
+          id = renderer.safe_attr(figure, :anchor) if id.to_s.empty?
           fig_name = renderer.safe_attr(figure,
                                         :fmt_name) || renderer.safe_attr(
                                           figure, :name

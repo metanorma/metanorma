@@ -85,6 +85,25 @@ RSpec.describe "StaticSerializer streaming write" do
     end
   end
 
+  it "emits default Open Graph metadata without a social profile" do
+    m = model
+    m.metadata.base_url = "https://example.test"
+    m.routes.each do |route|
+      route.canonical_url = "https://example.test#{route.path}"
+    end
+    emitted = site_model::StaticSerializer.new(
+      m, asset_files: asset_files,
+    ).emit
+    expect(emitted).to be_valid
+    page = emitted.file("a.html").content
+
+    expect(page).to include('<meta property="og:type" content="website">')
+    expect(page).to include('<meta property="og:title" content="Demo">')
+    expect(page).to include(
+      '<meta property="og:url" content="https://example.test/a.html">',
+    )
+  end
+
   it "renders and writes each route before rendering the next (lazy order)" do
     Dir.mktmpdir("mxg-static-stream-order") do |dir|
       destination = File.join(dir, "site")
