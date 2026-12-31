@@ -19,6 +19,8 @@ instance GenericLabelStyle < LabelStyle {
     "id:annex_labeller",
     "id:annex_clause_labeller",
     "id:annex_subclause_labeller",
+    "id:annex_root_note_labeller",
+    "id:annex_root_example_labeller",
     "id:annex_note_labeller",
     "id:annex_example_labeller",
     "id:subclause_note_labeller",
@@ -260,9 +262,28 @@ instance AnnexSubclauseLabeller < Labeller {
   definition "Labeller for subclauses within annex clauses"
 }
 
-// Notes and examples inside annexes: bound to the annex clause context
-// so they label (and restart per annex clause) instead of falling
-// through to the main-document labellers.
+// Each annex and each clause within it starts its own note and example
+// sequences, including annexes with no clauses.
+instance AnnexRootNoteLabeller < Labeller {
+  id = "annex_root_note_labeller"
+  sequence = DecimalNumericSequence
+  context = AnnexContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes directly within an annex"
+}
+
+instance AnnexRootExampleLabeller < Labeller {
+  id = "annex_root_example_labeller"
+  sequence = DecimalNumericSequence
+  context = AnnexContext
+  type = "example"
+  template = [ExampleSingleLabelTemplate, ExampleMultipleLabelTemplate]
+  global_template = [ExampleSingleGlobalLabelTemplate, ExampleMultipleGlobalLabelTemplate]
+  definition "Labeller for examples directly within an annex"
+}
+
 instance AnnexNoteLabeller < Labeller {
   id = "annex_note_labeller"
   sequence = DecimalNumericSequence

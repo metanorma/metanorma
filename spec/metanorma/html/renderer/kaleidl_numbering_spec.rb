@@ -439,6 +439,50 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  context "with notes and examples directly in generic annexes" do
+    def annex_blocks(prefix)
+      %w[example note].map do |type|
+        id = "#{prefix}-#{type}"
+        <<~XML
+          <#{type} id="#{id}" autonum="99">
+            <fmt-name><span class="fmt-caption-label">#{type.upcase} <semx element="autonum" source="#{id}">99</semx></span></fmt-name>
+            <p>Text</p>
+          </#{type}>
+        XML
+      end.join
+    end
+
+    def annex_document
+      source = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="generic">
+          <bibdata type="standard"><title>Annexes</title><language>en</language></bibdata>
+          <sections/>
+          <annex id="a" autonum="A"><title>First</title>
+            #{annex_blocks('first')}#{annex_blocks('second')}
+            <clause id="sub"><title>Sub</title>#{annex_blocks('inside')}</clause>
+          </annex>
+          <annex id="b" autonum="B"><title>Second</title>#{annex_blocks('next')}</annex>
+        </metanorma>
+      XML
+      Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+        .flavor_class("generic").from_xml(source)
+    end
+
+    %w[note example].each do |type|
+      it "restarts the #{type} sequence in each annex and annex clause" do
+        ids = %W[first-#{type} second-#{type} inside-#{type} next-#{type}]
+        expect(generic_numbers(annex_document, ids).values).to eq(%w[1 2 1 1])
+      end
+    end
+
+    it "replaces stale note and example numbers before the first clause" do
+      html = Nokogiri::HTML(Metanorma::Html::Generator.generate(annex_document))
+      labels = html.css("#a .example-label, #a .note-label").map(&:text)
+      expect(labels).to eq(["EXAMPLE 1", "NOTE 1", "EXAMPLE 2", "NOTE 2",
+                            "EXAMPLE 1", "NOTE 1"])
+    end
+  end
+
   # In an annex isodoc points both caption markers at the subfigure.
   # Use stale numbers for both segments so preserving either cannot pass.
   context "with a generic annex subfigure" do
