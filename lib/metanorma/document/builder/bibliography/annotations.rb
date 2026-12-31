@@ -446,10 +446,8 @@ module Metanorma
             return if @keywords.empty?
 
             values = @keywords.map do |entry|
-              ::Relaton::Bib::Keyword.new(
-                vocab: ::Relaton::Bib::LocalizedString.new(
-                  content: entry[:value],
-                ),
+              ::Metanorma::Document::Relaton::Keyword.new(
+                content: entry[:value],
               )
             end
             item.keyword = Array(item.keyword) + values

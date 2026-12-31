@@ -208,8 +208,26 @@ module Metanorma
                   next
                 end
                 previous = out.last.to_s.strip
+                # A comment line between an element anchor and what follows
+                # makes Ceradoc's native parser drop the rest of the
+                # document (e.g. Z.100 `[[abbreviations]]` + `// ...`).
+                # Comments carry no document content, so drop them there.
+                if line.strip.start_with?("//") &&
+                    previous.match?(/\A\[\[[^\]]+\]\]\z/)
+                  next
+                end
                 if line.lstrip.start_with?("[")
                   line = line.sub(/,([ \t]*\][ \t]*\r?\n?)\z/, '\1')
+                end
+                # AsciiDoc's quoted monospace `"` + backtick span + `"`
+                # leaves the quotes literal around a monospace span in
+                # Asciidoctor; Ceradoc's parser reads it as a smart quote
+                # span and drops the monospace markup. Escape the quotes so
+                # the native parser produces the literal quotes and the
+                # monospace span the legacy renderer sees.
+                line = line.gsub(/"\x60([^\x60\n]+)\x60"/) do
+                  body = Regexp.last_match(1)
+                  '\"' + "`" + body + "`" + '\"'
                 end
                 if line.match?(/\A=+[ \t]+\S/) && !previous.empty? &&
                     !previous.start_with?("[", ":", "//", "|") &&
@@ -259,7 +277,8 @@ module Metanorma
               result = text.to_s.dup
               index = 0
               while index + 1 < result.length
-                if result[index] == '"' && result[index + 1] == "`"
+                if result[index] == '"' && result[index + 1] == "`" &&
+                    (index.zero? || result[index - 1] != "\\")
                   closing = result.index('"', index + 2)
                   if closing && result[closing - 1] != "`"
                     result[index + 1] = FOOTNOTE_QUOTE

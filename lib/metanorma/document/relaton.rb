@@ -25,6 +25,7 @@ module Metanorma
       autoload :DocumentStatus, "#{__dir__}/relaton/document_status"
       autoload :Edition, "#{__dir__}/relaton/edition"
       autoload :FullName, "#{__dir__}/relaton/full_name"
+      autoload :Keyword, "#{__dir__}/relaton/keyword"
       autoload :KeywordType, "#{__dir__}/relaton/keyword_type"
       autoload :LocalizedName, "#{__dir__}/relaton/localized_name"
       autoload :LogoElement, "#{__dir__}/relaton/logo_element"
