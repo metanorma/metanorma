@@ -124,7 +124,12 @@ module Metanorma
 
         def resolve(entry)
           ref = reference(entry)
-          item = fetch(ref) || from_citation(ref, self.class.entry_markup(entry))
+          fetched = fetch(ref)
+          markup = self.class.entry_markup(entry)
+          if markup.nil? && !entry.ref_text.to_s.strip.empty?
+            markup = self.class.text_markup(entry.ref_text.to_s)
+          end
+          item = fetched || from_citation(ref, markup)
           item.extend(::Metanorma::Document::ReferenceAnchor)
           annotations = Annotations.from_entry(entry)
           if annotations
@@ -147,7 +152,7 @@ module Metanorma
           code = ref[:analyse_code] || {}
           item.suppress_identifier = true if code[:dropid]
           item.hidden = true if code[:hidden]
-          apply_biblio_tag_display(item, entry)
+          apply_biblio_tag_display(item, entry, manual: fetched.nil?)
           apply_entry_i18n(item)
           cleanup_empty_name_elements(item)
           anchor = entry.anchor_name.to_s
@@ -297,9 +302,11 @@ module Metanorma
             .relative_path_from(Pathname.new(File.expand_path(output_dir))).to_s
         end
 
-        # `:biblio-tag-display: true` labels a resolved record with the
-        # author-supplied display text of its citation entry.
-        def apply_biblio_tag_display(item, entry)
+        # `:biblio-tag-display: true` labels a reference with the
+        # author-supplied display text of its citation entry: a manual
+        # entry inserts it right after its docidentifiers, while a resolved
+        # record appends it at the end of the bibitem.
+        def apply_biblio_tag_display(item, entry, manual: false)
           return unless @node&.attr("biblio-tag-display") == "true"
 
           display = entry.document_id.to_s.strip
@@ -310,10 +317,19 @@ module Metanorma
           display = bibliography_tag_display(display)
           return if display.empty? || display == entry.anchor_name.to_s
 
-          item.biblio_tag_display = ::Relaton::Bib::Docidentifier.new(
+          docid = ::Relaton::Bib::Docidentifier.new(
             type: "biblio-tag-display", scope: "biblio-tag",
             content: display,
           )
+          if manual
+            if item.formattedref.nil?
+              item.biblio_tag_display_after_docnumber = docid
+            else
+              item.docidentifier = Array(item.docidentifier) + [docid]
+            end
+          else
+            item.biblio_tag_display = docid
+          end
         end
 
         def bibliography_tag_display(display)
@@ -385,34 +401,47 @@ module Metanorma
           children = Array(entry.children)
           return nil if children.empty?
 
-          children.map { |child| entry_markup_node(child) }.join
+          state = +""
+          children.map { |child| entry_markup_node(child, state) }.join
         end
 
-        def self.entry_markup_node(node)
+        def self.entry_markup_node(node, state = +"")
           case node
           when ::Ceradoc::CoreModel::TextContent
-            escape_markup(formatted_text(node.text.to_s))
+            text = formatted_text_state(node.text.to_s, state)
+            state << text
+            escape_markup(text)
           when ::Ceradoc::CoreModel::InlineElement
-            inner = entry_markup_inner(node)
+            inner = entry_markup_inner(node, state)
             format = node.resolve_format_type
-            if format == "link"
-              target = escape_markup(node.target.to_s)
-              link_text = node.target.to_s.sub(/\Amailto:/, "")
-              empty = inner.empty? || formatted_plain(node) == link_text
-              empty ? %(<link target="#{target}"/>) :
-                %(<link target="#{target}">#{inner}</link>)
-            elsif format == "span"
-              return "" if entry_annotation_class(node) == "type"
-
-              tag = entry_span_tag(node)
-              tag ? "<#{tag}>#{inner}</#{tag}>" : inner
-            elsif (tag = INLINE_MARKUP[format])
-              "<#{tag}>#{inner}</#{tag}>"
-            else
-              inner
-            end
+            piece = if format == "link"
+                      target = escape_markup(node.target.to_s)
+                      link_text = node.target.to_s.sub(/\Amailto:/, "")
+                      empty = inner.empty? ||
+                        formatted_plain(node) == link_text
+                      if empty
+                        %(<link target="#{target}"/>)
+                      else
+                        %(<link target="#{target}">#{inner}</link>)
+                      end
+                    elsif format == "span"
+                      if entry_annotation_class(node) == "type"
+                        ""
+                      else
+                        tag = entry_span_tag(node)
+                        tag ? "<#{tag}>#{inner}</#{tag}>" : inner
+                      end
+                    elsif (tag = INLINE_MARKUP[format])
+                      "<#{tag}>#{inner}</#{tag}>"
+                    else
+                      inner
+                    end
+            state << piece unless piece.empty?
+            piece
           else
-            escape_markup(formatted_text(node.to_s))
+            text = formatted_text_state(node.to_s, state)
+            state << text
+            escape_markup(text)
           end
         end
 
@@ -469,20 +498,44 @@ module Metanorma
           end
         end
 
-        def self.entry_markup_inner(node)
+        def self.entry_markup_inner(node, state = +"")
           nested = Array(node.children)
           nested = Array(node.nested_elements) if nested.empty?
-          return nested.map { |child| entry_markup_node(child) }.join unless nested.empty?
+          return nested.map { |child| entry_markup_node(child, state) }.join unless nested.empty?
 
-          escape_markup(formatted_text(node.content.to_s))
+          text = formatted_text_state(node.content.to_s, state)
+          state << text
+          escape_markup(text)
         end
 
-        # The typographic substitutions on a text run (the legacy
-        # smart-format cleanup the formatted reference content receives).
+        def self.formatted_text_state(text, state)
+          decoded = ::Metanorma::Utils.unescape_html(
+            text.to_s.gsub("&amp;amp;", "&amp;"),
+          )
+          if state.to_s.match?(/\S\z/) && decoded.start_with?('"')
+            decoded = "”#{decoded[1..]}"
+          end
+          if ::Metanorma::Utils::SmartFormat.triggers?(decoded)
+            ::Metanorma::Utils::SmartFormat.apply(decoded)
+          else
+            decoded
+          end
+        end
+
         def self.formatted_text(text)
           decoded = ::Metanorma::Utils.unescape_html(text.to_s.gsub("&amp;amp;", "&amp;"))
           ::Metanorma::Utils::SmartFormat.triggers?(decoded) ?
             ::Metanorma::Utils::SmartFormat.apply(decoded) : decoded
+        end
+
+        URL = %r{(?:https?|file|ftp|irc)://[^\s\[\]<>"]+(?<![.,;:!?)\]])}.freeze
+        private_constant :URL
+
+        def self.text_markup(text)
+          escaped = escape_markup(formatted_text(text))
+          return nil if escaped.empty?
+
+          escaped.gsub(URL) { |url| %(<link target="#{url}"/>) }
         end
 
         def self.escape_markup(text)
@@ -545,15 +598,29 @@ module Metanorma
         def from_citation(ref, markup = nil)
           return unfetched_citation(ref, markup) if ref[:process].to_i.zero?
 
-          ::Relaton::Bib::ItemData.new(
+          title_text = markup || reference_text(ref[:text].to_s)
+          attributes = {
             type: "standard",
-            title: [citation_title(reference_text(ref[:text].to_s))],
             docidentifier: citation_identifiers(ref),
+            docnumber: citation_docnumber(ref),
             date: citation_dates(ref),
             contributor: citation_publishers(citation_code(ref)),
             language: Array(@converter.lang),
             script: Array(@converter.script),
-          )
+          }.compact
+          unless title_text.to_s.strip.empty?
+            attributes[:title] = [citation_title(title_text)]
+          end
+          ::Relaton::Bib::ItemData.new(**attributes)
+        end
+
+        def citation_docnumber(ref)
+          code = ref[:match_code].to_s
+          return nil if code.strip.empty?
+
+          number = ::Metanorma::Utils.unescape_html(code)
+            .sub(/\A[^\d]*/, "")
+          number.empty? ? nil : number
         end
 
         # The legacy reference renderer's record for a citation the database
@@ -665,7 +732,7 @@ module Metanorma
         end
 
         def citation_title(text)
-          ::Relaton::Bib::Title.new(type: "main", format: "text/plain", content: text)
+          ::Relaton::Bib::Title.new(format: "text/plain", content: text)
         end
 
         def reference_text(text)
@@ -745,38 +812,24 @@ module Metanorma
           end
         end
 
-        # The publisher organizations the citation code names, from the Pubid
-        # identifier: the publisher and its copublishers.
+        # The publisher organizations the citation code names, from its code
+        # prefix: the legacy iso_publisher cleanup writes the prefix(es) as
+        # the organization name without an abbreviation.
         def citation_publishers(code)
-          publisher_bodies(::Pubid.parse(code.to_s)).map do |body|
+          prefix = code.to_s.sub(/(?<! ) .*$/, "")
+          prefix.split("/").filter_map do |abbreviation|
+            stamp = abbreviation.strip
+            next if stamp.empty?
+
             ::Relaton::Bib::Contributor.new(
               role: [::Relaton::Bib::Contributor::Role.new(type: "publisher")],
-              organization: organization(body),
+              organization: ::Relaton::Bib::Organization.new(
+                name: [::Relaton::Bib::TypedLocalizedString.new(content: stamp)],
+              ),
             )
           end
         rescue StandardError
           []
-        end
-
-        def publisher_bodies(identifier)
-          publisher = identifier.publisher
-          return [] if publisher.nil?
-
-          bodies = [publisher.body]
-          bodies.concat(Array(identifier.copublishers).map(&:body))
-          bodies.compact.uniq
-        end
-
-        def organization(abbreviation)
-          record = ::Relaton.organization(abbreviation)
-          ::Relaton::Bib::Organization.new(
-            name: [::Relaton::Bib::TypedLocalizedString.new(content: record.name.to_s)],
-            abbreviation: ::Relaton::Bib::LocalizedString.new(content: abbreviation),
-          )
-        rescue StandardError
-          ::Relaton::Bib::Organization.new(
-            name: [::Relaton::Bib::TypedLocalizedString.new(content: abbreviation)],
-          )
         end
       end
     end

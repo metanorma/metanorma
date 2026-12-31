@@ -395,12 +395,32 @@ module Metanorma
     def process_input_document(filename, options)
       Util.log("[metanorma] Processing: document model input.", :info)
       file = read_file(filename)
-      update_options_after_preprocessing(file, options)
       options[:model_attributes] = model_input_attributes(file, options)
+      source = model_input_source(file, options)
+      legacy_source = process_input_adoc_hdr(file, options)
+      update_options_after_preprocessing(legacy_source, options)
       semantic = Metanorma::Input::Document.new.process(
-        file, filename, @processor.asciidoctor_backend, options
+        source, filename, @processor.asciidoctor_backend, options
       )
-      [file, semantic]
+      [legacy_source, semantic]
+    end
+
+    # The legacy front end injects `:novalid:` at the end of its header
+    # slice (`process_input_adoc_hdr`). Because Input::Asciidoc#header
+    # can consume body lines up to the last blank line, that line can
+    # become paragraph or reference text; feed the model the same source
+    # (without the header attribute overrides, which the model merges into
+    # its document attributes) so the model output carries the identical
+    # document content.
+    def model_input_source(file, options)
+      return file unless no_valid?(options)
+
+      header, rest = Metanorma::Input::Asciidoc.new.header(file)
+      return file if header.nil?
+
+      lines = header.split("\n")
+      lines << ":novalid:"
+      "#{lines.join("\n")}\n\n#{rest}"
     end
 
     # The document attributes the compile options and the active taste add

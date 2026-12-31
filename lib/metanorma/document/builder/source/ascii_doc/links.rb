@@ -23,10 +23,75 @@ module Metanorma
               core
             end
 
+            def self.repair_split_links(core)
+              new.repair_split_links(core)
+              core
+            end
+
             def apply(parsed, core)
+              strip_scheme_links(core)
+              repair_split_links(core)
               mark_autolinks(parsed, core) if parsed
               unwrap_unbound_autolinks(core)
               split_bare_emails(core)
+            end
+
+            def repair_split_links(core)
+              each_children(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                index = 0
+                while index < children.length
+                  child = children[index]
+                  following = children[index + 1]
+                  if child.is_a?(::Ceradoc::CoreModel::LinkElement) &&
+                      child.target.to_s.match?(%r{\A(?:https?|file|ftp|irc)://}) &&
+                      following.is_a?(::Ceradoc::CoreModel::TextContent)
+                    text = following.text.to_s
+                    match = /\A[^\s_]*[^\x00-\x7F][^\s_]*/.match(text)
+                    if match
+                      old_target = child.target.to_s
+                      prefix = match[0]
+                      child.target = "#{old_target}#{prefix}"
+                      if child.content.to_s == old_target
+                        child.content = child.target
+                      end
+                      rest = text[prefix.length..].to_s
+                      updated << child
+                      unless rest.empty?
+                        updated << ::Ceradoc::CoreModel::TextContent.new(
+                          text: rest, source_line: following.source_line,
+                        )
+                      end
+                      changed = true
+                      index += 2
+                      next
+                    end
+                  end
+                  updated << child
+                  index += 1
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def strip_scheme_links(core)
+              each_children(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::LinkElement) &&
+                      child.target.to_s.match?(/\A(?:https?|ftp|file|irc):\z/i)
+                    updated << ::Ceradoc::CoreModel::TextContent.new(
+                      text: child.target.to_s,
+                    )
+                    changed = true
+                  else
+                    updated << child
+                  end
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
             end
 
             private
@@ -159,6 +224,7 @@ module Metanorma
 
             def verbatim_email_parent?(node)
               return true if VERBATIM_BLOCKS.any? { |klass| node.is_a?(klass) }
+              return true if node.is_a?(::Ceradoc::CoreModel::TableCell)
               return true if node.is_a?(::Ceradoc::CoreModel::LinkElement)
               node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
                 VERBATIM_INLINE.include?(node.resolve_format_type)

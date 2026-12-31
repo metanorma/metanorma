@@ -52,9 +52,15 @@ module Metanorma
               target_rows = Array(table.rows)
               return unless source_rows.size == target_rows.size
 
+              cols = named_attribute(original, "cols")
+              unless cols.empty?
+                table.cols = cols.split(",").map(&:strip)
+              end
               headers = header_row_count(original)
+              implicit = implicit_header_row?(source_rows) &&
+                !explicit_header_cells?(source_rows.first)
               if headers.zero? && !noheader?(original) &&
-                  (header_row?(original) || implicit_header_row?(source_rows))
+                  (header_row?(original) || implicit)
                 headers = 1
               end
               footers = footer_row_count(original)
@@ -123,6 +129,12 @@ module Metanorma
             # blank line (`header=true` on the parse model row is the
             # parser's all-header-cells guess, not this rule). The blank
             # line shows as a source-line gap before the second row.
+            def explicit_header_cells?(row)
+              return false if row.nil?
+
+              Array(row.columns).any? { |column| column.style.to_s == "h" }
+            end
+
             def implicit_header_row?(source_rows)
               return false if source_rows.size < 2
 

@@ -84,7 +84,7 @@ module Metanorma
               content = @recorder.call(
                 target: path, base_dir: base_dir, options: nil, context: {},
               )
-              included = ::Ceradoc::AsciiDoc.parse(content)
+              included = parse_included(content)
               return [] if included.nil?
 
               Array(included.sections).flat_map do |section|
@@ -94,6 +94,45 @@ module Metanorma
               []
             ensure
               @active.delete(full) if full
+            end
+
+            # An included section file starts with a level-1 `==` heading
+            # and no document title; the AsciiDoc parse model recognizes
+            # sections only under a document header, so parse it under a
+            # synthetic title and shift its source lines back.
+            def parse_included(content)
+              first = content.to_s.lines.find { |line| !line.strip.empty? }
+              if first.to_s.match?(/\A=\s/)
+                return ::Ceradoc::AsciiDoc.parse(content)
+              end
+
+              prefixed = "= Included\n\n#{content}"
+              included = ::Ceradoc::AsciiDoc.parse(prefixed)
+              shift_source_lines(included, 2) if included
+              included
+            end
+
+            def shift_source_lines(node, delta, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| shift_source_lines(child, delta, seen) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              if node.class.attributes.key?(:source_line) && node.source_line
+                node.source_line = [node.source_line - delta, 1].max
+              end
+              node.class.attributes.each_key do |name|
+                next if SKIP_ATTRIBUTES.include?(name)
+
+                value = node.public_send(name)
+                shift_source_lines(value, delta, seen) if
+                  value.is_a?(Array) ||
+                    value.is_a?(Lutaml::Model::Serializable)
+              end
             end
           end
         end

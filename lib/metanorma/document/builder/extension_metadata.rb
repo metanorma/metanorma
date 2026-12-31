@@ -96,6 +96,7 @@ module Metanorma
             text = ::Metanorma::Utils.unescape_html(
               value.to_s.gsub("&amp;#", "&#"),
             )
+            text = escape_metadata_links(text)
             values = ::Metanorma::Utils.csv_split(text, ",") || []
             next if values.empty?
 
@@ -109,6 +110,29 @@ module Metanorma
                        end
             metadata.public_send("#{attribute}=", assigned)
           end
+        end
+
+        # Legacy LinkProtectPreprocessor escapes bare URLs in every input
+        # line Asciidoctor treats as body text, including processor
+        # metadata attribute overrides when the source opens with a blank
+        # line before the doctitle (then the overrides land after the
+        # header boundary and are preprocessed as body).
+        def escape_metadata_links(text)
+          return text unless legacy_header_attribute_escaped?
+          return text unless defined?(::Metanorma::Standoc::LinkProtectPreprocessor)
+
+          ::Metanorma::Standoc::LinkProtectPreprocessor.new
+            .escape_line(text, false)
+        rescue StandardError
+          text
+        end
+
+        def legacy_header_attribute_escaped?
+          path = @node&.attr("docfile").to_s
+          return false if path.empty? || !File.file?(path)
+
+          first = File.open(path, "rb") { |file| file.gets }.to_s
+          first.strip.empty?
         end
 
         # The index case-folding opt-out (metanorma/metanorma#298).

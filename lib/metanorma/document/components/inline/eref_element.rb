@@ -39,7 +39,7 @@ module Metanorma
             mapping.map_attribute "type", to: :type
             mapping.map_attribute "style", to: :style
             mapping.map_attribute "bibitemid", to: :bibitemid
-            mapping.map_attribute "citeas", to: :citeas
+            mapping.map_attribute "citeas", to: :citeas, render_empty: true
             mapping.map_attribute "normative", to: :normative
             mapping.map_attribute "alt", to: :alt
             mapping.map_attribute "displayFormat", to: :display_format

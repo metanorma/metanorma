@@ -93,6 +93,7 @@ module Metanorma
           end
           reference = index && children[index]
           return nil unless reference.is_a?(CORE::CrossReferenceElement)
+          return nil if external_source_reference?(reference)
 
           rest = children[(index + 1)..] || []
           modification_children = trim_source_children(rest)
@@ -107,6 +108,11 @@ module Metanorma
             )
           end
           source
+        end
+
+        def external_source_reference?(reference)
+          reference.target.to_s.match?(%r{\A[a-z][a-z0-9+.-]*://}i) ||
+            reference.target.to_s.start_with?("mailto:")
         end
 
         def source_status(node, modification_children)
@@ -484,17 +490,18 @@ module Metanorma
         end
 
         def container_block(parent, node, path)
+          if node.is_a?(CORE::ExampleBlock) && pseudocode_block?(node)
+            return pseudocode_block(parent, node, path)
+          end
           tag, klass = if node.is_a?(CORE::QuoteBlock)
                          ["quote", C::MultiParagraph::QuoteBlock]
                        else
                          ["example", C::AncillaryBlocks::ExampleBlock]
                        end
           result = block_identity(klass.new, node, path)
-          title = title_text(node.title) if node.title && node.is_a?(CORE::ExampleBlock)
-          unless title.nil? || title.empty?
-            result.name = [C::Inline::NameWithIdElement.new(
-              id: "_#{Metanorma::Utils.random_uuid}", text: title,
-            )]
+          if node.is_a?(CORE::ExampleBlock) &&
+              !node.title.to_s.empty?
+            result.name = [title_name_element(node.title, "#{path}/name")]
           end
           apply_quote_metadata(result, node) if node.is_a?(CORE::QuoteBlock)
           if result.is_a?(C::AncillaryBlocks::ExampleBlock)
@@ -524,6 +531,38 @@ module Metanorma
             result = single_subfigure_cleanup(result)
           end
           append(parent, tag, result)
+        end
+
+        def pseudocode_block?(node)
+          node.attr("pseudocode").to_s == "true" ||
+            node.attr("style").to_s.strip == "pseudocode" ||
+            node.attr("role").to_s.split.include?("pseudocode")
+        end
+
+        def pseudocode_block(parent, node, path)
+          result = block_identity(C::AncillaryBlocks::FigureBlock.new,
+                                  node, path)
+          result.figure_class = "pseudocode"
+          result.unnumbered = true if node.attr("unnumbered").to_s == "true"
+          title = title_text(node.title) if node.title
+          unless title.nil? || title.empty?
+            result.name = [C::Inline::NameWithIdElement.new(
+              id: "_#{Metanorma::Utils.random_uuid}", text: title,
+            )]
+          end
+          with_pseudocode do
+            Array(node.children).each_with_index do |child, index|
+              block(result, child, "#{path}/#{index}")
+            end
+          end
+          append(parent, "figure", result)
+        end
+
+        def with_pseudocode
+          @pseudocode_depth = @pseudocode_depth.to_i + 1
+          yield
+        ensure
+          @pseudocode_depth = @pseudocode_depth.to_i - 1
         end
 
         def definition_list_block(parent, node, path)
@@ -660,9 +699,19 @@ module Metanorma
                      paragraph(item, "#{at}/p", authored: false,
                                                 children: inlines))
             end
-            blocks.each_with_index { |child, j| block(li, child, "#{at}/blocks/#{j}") }
+            after_blocks = []
+            blocks.each_with_index do |child, j|
+              if child.attr("list-intervening").to_s == "true"
+                after_blocks << child
+              else
+                block(li, child, "#{at}/blocks/#{j}")
+              end
+            end
             block(li, item.nested_list, "#{at}/nested") if item.nested_list
             append(list, "li", li)
+            after_blocks.each_with_index do |child, j|
+              block(list, child, "#{at}/after/#{j}")
+            end
           end
           append(parent, ordered ? "ol" : "ul", list)
         end
@@ -697,6 +746,8 @@ module Metanorma
             end + roles
           elsif !style.empty?
             list.type = ORDERED_LIST_STYLES.fetch(style, style)
+          elsif (marker_type = ordered_list_type_from_marker(node))
+            list.type = marker_type
           elsif (default_type = ordered_list_default_type)
             list.type = default_type
           end
@@ -713,6 +764,19 @@ module Metanorma
             .find { |part| part.start_with?("#") }
           id = token&.delete_prefix("#")
           id unless id.nil? || id.empty?
+        end
+
+        # The implied ordered-list style of an AsciiDoc marker (`.` arabic,
+        # `..` loweralpha, `...` lowerroman, ...).
+        def ordered_list_type_from_marker(node)
+          marker = Array(node.items).first&.marker.to_s.strip
+          case marker
+          when "..." then "roman"
+          when ".." then "alphabet"
+          when "...." then "alphabet_upper"
+          when "....." then "roman_upper"
+          when ".", /\A\d+[.)]\z/ then "arabic"
+          end
         end
 
         def inline_child?(node)
@@ -749,9 +813,7 @@ module Metanorma
           figure.height = node.height unless node.height.to_s.empty?
           caption = substitute_attributes(node.caption || node.title)
           unless caption.empty?
-            figure.name = C::Inline::NameWithIdElement.new(
-              id: "_#{Metanorma::Utils.random_uuid}", text: caption,
-            )
+            figure.name = title_name_element(caption, "#{path}/name")
           end
           append(parent, "figure", figure)
         end
@@ -885,6 +947,7 @@ module Metanorma
             )
           end
           code.linenums = "true" if sourcecode_linenums?(node)
+          code.unnumbered = true if unnumbered_option?(node)
           keep = node.attr("keep-lines-together").to_s
           code.keep_lines_together = keep unless keep.empty?
           callouts = Array(node.callouts)

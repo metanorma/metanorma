@@ -187,8 +187,12 @@ module Metanorma
                 if comment?(node)
                   index += 1
                 elsif node.is_a?(::Ceradoc::CoreModel::AnnotationBlock)
-                  # A `+ NOTE:` continuation in the bibliography list is
-                  # dropped by the legacy bibliography cleanup.
+                  node.set_attr(
+                    "biblio-after",
+                    (Array(bibliography.entries).size - 1).to_s,
+                  )
+                  bibliography.children =
+                    Array(bibliography.children) + [node]
                   index += 1
                 elsif node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
                   if (entry = entry_paragraph(node))
@@ -240,7 +244,7 @@ module Metanorma
             # An entry whose `[[[anchor,display]]]` marker Ceradoc parsed as
             # an inline anchor node: the leading text ends with the list
             # marker `* [`, the anchor node carries `anchor,display`, and
-            # the following text starts with `],`.
+            # the following text starts with the closing bracket.
             def inline_anchor_entry(node, text)
               return unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
@@ -252,10 +256,9 @@ module Metanorma
                 anchor.is_a?(::Ceradoc::CoreModel::InlineElement) &&
                 anchor.format_type.to_s == "anchor" &&
                 following.is_a?(::Ceradoc::CoreModel::TextContent)
-              return unless %w[* + -].any? do |marker|
-                first.text.to_s.strip == "#{marker} ["
-              end
-              return unless following.text.to_s.start_with?("],")
+              return unless first.text.to_s.strip.match?(/\A[*+-]\s*\[\z/)
+              following_text = following.text.to_s
+              return unless following_text.start_with?("]")
 
               anchor_name, display = anchor.target.to_s.split(",", 2)
               return if anchor_name.to_s.strip.empty?
@@ -264,16 +267,17 @@ module Metanorma
                 anchor_name: anchor_name.strip,
                 document_id: nilify(display),
               )
-              rest = text.to_s.split("],", 2).last.to_s
+              rest = following_text.sub(/\A\]/, "")
               ref_text = ref_text(rest)
               entry.ref_text = ref_text unless ref_text.empty?
-              remainder = [::Ceradoc::CoreModel::TextContent.new(
-                text: rest.sub(/\A[\s,;]+/, ""),
-              )] + children[3..]
-              remainder = remainder.reject do |child|
-                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
-                  child.text.to_s.empty?
+              remainder = []
+              stripped = rest.sub(/\A[\s,;]+/, "")
+              unless stripped.empty?
+                remainder << ::Ceradoc::CoreModel::TextContent.new(
+                  text: stripped,
+                )
               end
+              remainder.concat(Array(children[3..]))
               entry.children = remainder unless remainder.empty?
               entry
             end
@@ -421,14 +425,19 @@ module Metanorma
               return unless core.is_a?(::Ceradoc::CoreModel::DocumentElement)
 
               bibliographies = []
-              remaining = Array(core.children).filter_map do |child|
+              remaining = []
+              children = Array(core.children)
+              index = 0
+              while index < children.length
+                child = children[index]
                 if child.is_a?(::Ceradoc::CoreModel::Bibliography)
                   bibliographies << child
-                  nil
-                else
-                  extract_bibliographies(child, bibliographies)
-                  child
+                  index = absorb_bibliography_tails(child, children, index + 1)
+                  next
                 end
+                extract_bibliographies(child, bibliographies)
+                remaining << child
+                index += 1
               end
               core.children = bibliographies + remaining
             end
@@ -436,15 +445,43 @@ module Metanorma
             def extract_bibliographies(node, out)
               return unless node.is_a?(::Ceradoc::CoreModel::SectionElement)
 
-              node.children = Array(node.children).filter_map do |child|
+              remaining = []
+              children = Array(node.children)
+              index = 0
+              while index < children.length
+                child = children[index]
                 if child.is_a?(::Ceradoc::CoreModel::Bibliography)
                   out << child
-                  nil
-                else
-                  extract_bibliographies(child, out)
-                  child
+                  index = absorb_bibliography_tails(child, children,
+                                                    index + 1)
+                  next
                 end
+                extract_bibliographies(child, out)
+                remaining << child
+                index += 1
               end
+              node.children = remaining
+            end
+
+            def absorb_bibliography_tails(bibliography, children, index)
+              while index < children.length &&
+                  bibliography_tail_block?(children[index])
+                tail = children[index]
+                tail.set_attr("bibliography-tail", "true")
+                bibliography.children =
+                  Array(bibliography.children) + [tail]
+                index += 1
+              end
+              index
+            end
+
+            def bibliography_tail_block?(node)
+              node.is_a?(::Ceradoc::CoreModel::SourceBlock) ||
+                node.is_a?(::Ceradoc::CoreModel::ListingBlock) ||
+                node.is_a?(::Ceradoc::CoreModel::AnnotationBlock) ||
+                node.is_a?(::Ceradoc::CoreModel::ExampleBlock) ||
+                node.is_a?(::Ceradoc::CoreModel::ParagraphBlock) ||
+                node.is_a?(::Ceradoc::CoreModel::Table)
             end
           end
         end

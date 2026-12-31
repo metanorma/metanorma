@@ -51,6 +51,8 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| walk(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
+                return if node.is_a?(::Ceradoc::CoreModel::TableCell)
+
                 walk_attributes(node, seen)
                 expand_content(node)
               end

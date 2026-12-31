@@ -54,7 +54,7 @@ module Metanorma
               )
               content = inline_titled_includes(content, File.dirname(full))
               @texts << content
-              content
+              AsciiDoc.normalize_source_text(content)
             end
 
             def ensure_newline(content)
@@ -95,6 +95,20 @@ module Metanorma
           autoload :Replacements, "#{__dir__}/ascii_doc/replacements"
           # The Metanorma `span:role[text]` inline macro expansion.
           autoload :Spans, "#{__dir__}/ascii_doc/spans"
+          # Constrained underscore emphasis the CoreModel leaves literal.
+          autoload :Italics, "#{__dir__}/ascii_doc/italics"
+          # Constrained asterisk emphasis the CoreModel leaves literal.
+          autoload :Bold, "#{__dir__}/ascii_doc/bold"
+          # Bare URLs the CoreModel leaves as literal text runs.
+          autoload :BareLinks, "#{__dir__}/ascii_doc/bare_links"
+          # The `identifier:[...]` inline macro.
+          autoload :IdentifierMacros, "#{__dir__}/ascii_doc/identifier_macros"
+          # The Metanorma `{{term}}` concept inline macro.
+          autoload :TermMacros, "#{__dir__}/ascii_doc/term_macros"
+          # Role-quoted inline spans the CoreModel leaves as literal text.
+          autoload :RoleSpans, "#{__dir__}/ascii_doc/role_spans"
+          # Inline code spans the CoreModel leaves as literal backticks.
+          autoload :CodeSpans, "#{__dir__}/ascii_doc/code_spans"
           # The bibliography entry lists the CoreModel leaves as text.
           autoload :Bibliographies, "#{__dir__}/ascii_doc/bibliographies"
           # The table header cells and header rows the CoreModel drops.
@@ -169,6 +183,43 @@ module Metanorma
               full == base || full.start_with?(prefix)
             end
 
+            # A wrapped paragraph line that starts with `= ` (e.g. an inline
+            # expression continued at the start of the next line) is not a
+            # section heading: AsciiDoc requires a blank line before a
+            # heading, but Ceradoc's native parser treats it as a level-1
+            # heading and truncates the rest of the document. Indent the
+            # continuation line so it stays plain paragraph text.
+            def normalize_source_text(text)
+              lines = text.to_s.lines
+              out = []
+              fence = nil
+              lines.each do |line|
+                stripped = line.strip
+                if fence
+                  fence = nil if stripped == fence
+                  out << line
+                  next
+                end
+                if %w[---- .... ++++ ////].include?(stripped)
+                  fence = stripped
+                  out << line
+                  next
+                end
+                previous = out.last.to_s.strip
+                if line.lstrip.start_with?("[")
+                  line = line.sub(/,([ \t]*\][ \t]*\r?\n?)\z/, '\1')
+                end
+                if line.match?(/\A=+[ \t]+\S/) && !previous.empty? &&
+                    !previous.start_with?("[", ":", "//", "|") &&
+                    !previous.match?(/\A[-=.*+_]{4,}\z/)
+                  out << " #{line}"
+                else
+                  out << line
+                end
+              end
+              out.join
+            end
+
             def parse(source, format: nil, base_dir: nil,
                       resolve_includes: false, docfile: nil)
               text = source.to_s
@@ -179,8 +230,9 @@ module Metanorma
                   File.join(root, "document.adoc")
                 text = rewrite_unresolved_includes(text, source_path, root)
               end
-              parsed = parse_model(text)
-              core = ::Ceradoc::AsciiDoc.parse_to_core(text)
+              parse_text = normalize_source_text(text)
+              parsed = parse_model(parse_text)
+              core = ::Ceradoc::AsciiDoc.parse_to_core(parse_text)
               texts = [text]
               if resolve_includes && base_dir
                 parsed = resolve_parsed(parsed, base_dir) if parsed
@@ -215,9 +267,15 @@ module Metanorma
 
             def recover_header_attributes(core, text)
               entries = []
+              started = false
               text.to_s.each_line do |line|
                 stripped = line.chomp
-                break if stripped.empty?
+                if stripped.empty?
+                  next unless started
+
+                  break
+                end
+                started = true
                 next if stripped.start_with?("//")
 
                 match = HEADER_ATTRIBUTE_LINE.match(stripped)
@@ -252,12 +310,15 @@ module Metanorma
                 paragraph_continuations(parsed, core)
                 list_item_breaks(parsed, core)
               end
+              year_list_continuations(core)
               table_cell_comments(core)
               nested_lists(core)
               merge_sibling_lists(core)
               flatten_list_continuations(core)
               mixed_marker_lists(core)
               recover_image_blocks(core)
+              recover_table_attribute_paragraphs(core)
+              drop_comment_paragraphs(core)
               recover_page_break_roles(core)
               DefinitionLists.apply(parsed, core) if parsed
               QuoteIndexes.apply(core)
@@ -274,13 +335,28 @@ module Metanorma
               Tables.apply(parsed, core) if parsed
               ListItems.apply(core)
               Footnotes.apply(core)
+              RoleSpans.apply(core)
+              IdentifierMacros.apply(core)
+              TermMacros.apply(core)
+              CodeSpans.apply(core)
+              BareLinks.apply(core)
               Autolinks.apply(core)
               Bibliographies.apply(core)
+              Links.repair_split_links(core)
               Spans.apply(core)
+              Italics.apply(core)
+              Bold.apply(core)
               bare_link_labels(core)
               TableStyles.apply(core)
+              restore_content_newlines(core, texts)
+              pseudocode_blocks(core)
+              escaped_backtick_links(core, texts)
+              recover_sourcecode_angles(core, texts)
+              collapse_consecutive_line_breaks(core)
               typography(core, texts)
+              quote_adjacent_monospace(core)
               Links.apply(parsed, core)
+              BareLinks.apply(core)
             end
 
             # Consecutive same-type list blocks with no intervening content
@@ -290,16 +366,58 @@ module Metanorma
               each_child_list(core) do |parent, attribute, children|
                 merged = []
                 changed = false
-                children.each do |child|
-                  previous = merged.last
-                  if mergeable_lists?(previous, child)
-                    previous.items = Array(previous.items) + Array(child.items)
-                    changed = true
-                  else
-                    merged << child
+                index = 0
+                while index < children.length
+                  child = children[index]
+                  if child.is_a?(::Ceradoc::CoreModel::ListBlock)
+                    previous = merged.last
+                    if mergeable_lists?(previous, child)
+                      previous.items = Array(previous.items) +
+                        Array(child.items)
+                      changed = true
+                      index += 1
+                      next
+                    end
                   end
+                  if merged.last.is_a?(::Ceradoc::CoreModel::ListBlock) &&
+                      list_intervening_block?(child)
+                    cursor = index
+                    between = []
+                    while cursor < children.length &&
+                        list_intervening_block?(children[cursor])
+                      between << children[cursor]
+                      cursor += 1
+                    end
+                    if !between.empty? && cursor < children.length &&
+                        mergeable_lists?(merged.last, children[cursor])
+                      attach_list_intervening(merged.last, between)
+                      merged.last.items = Array(merged.last.items) +
+                        Array(children[cursor].items)
+                      changed = true
+                      index = cursor + 1
+                      next
+                    end
+                  end
+                  merged << child
+                  index += 1
                 end
                 parent.public_send("#{attribute}=", merged) if changed
+              end
+            end
+
+            def list_intervening_block?(node)
+              node.is_a?(::Ceradoc::CoreModel::AnnotationBlock) ||
+                (node.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                  /\ANOTE:\s+/.match?(node.content.to_s))
+            end
+
+            def attach_list_intervening(list, blocks)
+              item = Array(list.items).last
+              return unless item
+
+              blocks.each do |block_node|
+                block_node.set_attr("list-intervening", "true")
+                item.children = Array(item.children) + [block_node]
               end
             end
 
@@ -435,19 +553,156 @@ module Metanorma
             def image_block_paragraph(node)
               return unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
-              content = node.content.to_s
+              content = node.content.to_s.strip
               return if content.empty? || content.include?("\n") ||
                 !IMAGE_BLOCK_LINE.match?(content)
 
               parsed = ::Ceradoc::AsciiDoc.parse_to_core("#{content}\n")
               image = collect_nodes(parsed, ::Ceradoc::CoreModel::Image)
-                .first or return
+                .first
+              unless image
+                match = /\Aimage::([^\[]+)\[([^\]]*)\]\z/.match(content)
+                return unless match
+
+                image = ::Ceradoc::CoreModel::Image.new(
+                  src: match[1].to_s.strip,
+                  alt: image_macro_alt(match[2].to_s),
+                  inline: false,
+                )
+              end
               image.title = node.title if image.title.to_s.empty? &&
                 !node.title.to_s.empty?
               image.id = node.id if image.id.to_s.empty? &&
                 !node.id.to_s.empty?
               image.source_line = node.source_line if node.source_line
               image
+            end
+
+            def image_macro_alt(attrs)
+              attrs = attrs.to_s.strip
+              return nil if attrs.empty?
+
+              named = attrs[/\balt=(?:"([^"]*)"|'([^']*)'|([^,\]]+))/]
+              return Regexp.last_match(1) || Regexp.last_match(2) ||
+                Regexp.last_match(3).to_s.strip if named
+
+              first = attrs.split(",", 2).first.to_s.strip
+              first.sub(/\A(["'])(.*)\1\z/, '\2')
+            end
+
+            # A table block attribute list Ceradoc's parser left as a
+            # paragraph (with the table's anchor/title attached): recover
+            # the attributes on the following table and drop the stray
+            # paragraph.
+            TABLE_ATTR_LINE = /\A\s*\[([^\]\n]*)\]\s*\z/.freeze
+            private_constant :TABLE_ATTR_LINE
+
+            def recover_table_attribute_paragraphs(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                index = 0
+                while index < children.size
+                  child = children[index]
+                  if table_attribute_paragraph?(child)
+                    following = next_table_child(children, index)
+                    if following
+                      apply_recovered_table_attributes(following[:node], child)
+                      index = following[:index] + 1
+                      changed = true
+                      next
+                    end
+                  end
+                  updated << child
+                  index += 1
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def table_attribute_paragraph?(node)
+              node.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                TABLE_ATTR_LINE.match?(node.content.to_s)
+            end
+
+            def next_table_child(children, index)
+              cursor = index + 1
+              while cursor < children.size
+                node = children[cursor]
+                if node.is_a?(::Ceradoc::CoreModel::Table)
+                  return { node: node, index: cursor }
+                end
+                return nil unless comment?(node)
+
+                cursor += 1
+              end
+              nil
+            end
+
+            def apply_recovered_table_attributes(table, paragraph)
+              match = TABLE_ATTR_LINE.match(paragraph.content.to_s)
+              if match
+                block_attribute_options(match[1]).each do |key, value|
+                  if key == "cols" && Array(table.cols).empty?
+                    table.cols = value.to_s.split(",").map(&:strip)
+                  end
+                  table.set_attr(key, value) if table.attr(key).nil?
+                end
+              end
+              if table.title.to_s.empty? && !paragraph.title.to_s.empty?
+                table.title = paragraph.title
+              end
+              if table.id.to_s.empty? && !paragraph.id.to_s.empty?
+                table.id = paragraph.id
+              end
+            end
+
+            # A source comment line (`// ...`) inside a compound block, or
+            # an injected `:novalid:` attribute entry after a heading that
+            # Ceradoc keeps as a paragraph: the legacy front end drops them
+            # before rendering.
+            def drop_comment_paragraphs(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                      child.content.to_s.lstrip.start_with?("// ")
+                    changed = true
+                    next
+                  end
+                  if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                      child.content.to_s.strip == ":novalid:"
+                    marker_paragraph(updated.last)
+                    changed = true
+                    next
+                  end
+                  updated << child
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def marker_paragraph(previous)
+              block = case previous
+                      when ::Ceradoc::CoreModel::ParagraphBlock
+                        previous
+                      when ::Ceradoc::CoreModel::AnnotationBlock
+                        Array(previous.children).reverse.find do |child|
+                          child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                        end
+                      end
+              return unless block
+              return if block.content.to_s.include?(":novalid:")
+
+              block.content = "#{block.content} :novalid:"
+              last = Array(block.children).last
+              if last.is_a?(::Ceradoc::CoreModel::TextContent)
+                last.text = "#{last.text} :novalid:"
+              else
+                block.children = Array(block.children) +
+                  [::Ceradoc::CoreModel::TextContent.new(text: " :novalid:")]
+              end
             end
 
             PAGE_BREAK_ROLE = /\A%([A-Za-z0-9_%.-]+)\]\z/.freeze
@@ -638,6 +893,70 @@ module Metanorma
                 end
               end
               [updated, changed]
+            end
+
+            # A wrapped paragraph line beginning with a year and a period
+            # (`2016. Ambiguities ...`) is parsed as an ordered list by the
+            # native parser even though AsciiDoc requires a blank line
+            # before a list; restore the paragraph continuation.
+            def year_list_continuations(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each do |child|
+                  if mergeable_year_list?(updated.last, child)
+                    merge_year_list(updated.last, child)
+                    changed = true
+                  else
+                    updated << child
+                  end
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def mergeable_year_list?(previous, list)
+              return false unless previous.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+              return false unless list.is_a?(::Ceradoc::CoreModel::ListBlock)
+              return false unless list.marker_type.to_s == "ordered"
+
+              items = Array(list.items)
+              return false unless items.size == 1
+
+              /\A(?:19|20)\d{2}\.\z/.match?(
+                items.first.marker.to_s.strip,
+              )
+            end
+
+            def merge_year_list(paragraph, list)
+              item = Array(list.items).first
+              marker = item.marker.to_s.strip
+              previous = Array(paragraph.children)
+              children = if previous.empty?
+                           text = paragraph.content.to_s
+                           text.empty? ? [] : [
+                             ::Ceradoc::CoreModel::TextContent.new(text: text),
+                           ]
+                         else
+                           previous.dup
+                         end
+              appended = +" #{marker} "
+              children << ::Ceradoc::CoreModel::TextContent.new(
+                text: " #{marker} ",
+              )
+              item_children = Array(item.children)
+              if item_children.empty?
+                text = item.content.to_s
+                children << ::Ceradoc::CoreModel::TextContent.new(text: text)
+                appended << text
+              else
+                item_children.each do |child|
+                  children << child
+                  appended << child_flat_text(child)
+                end
+              end
+              paragraph.children = children
+              paragraph.content = "#{paragraph.content}#{appended}"
             end
 
             # The parsed paragraphs directly followed by a list with no
@@ -1007,6 +1326,10 @@ module Metanorma
               Pairing.pair(originals, converted).each do |original, node|
                 role = attribute_role(original.attributes)
                 node.set_attr("role", role) if role
+                token = Array(original.attributes&.positional).first&.value
+                  .to_s.strip
+                style = token.split("%", 2).first.to_s.strip
+                node.set_attr("style", style) if style == "pseudocode"
                 copy_block_options(original.attributes, node)
               end
             end
@@ -2400,10 +2723,272 @@ module Metanorma
             CJK_CHAR = /\A(?:#{::Metanorma::Utils::CJK})\z/.freeze
             private_constant :CJK_GAP, :CJK_CHAR
 
+            # Ceradoc's CoreModel collapses the paragraph's source line
+            # breaks in its inline runs to spaces, while legacy keeps them
+            # until after typographic substitution: a hyphen at a line
+            # break (`December,\n2016` / `PDF/A-3 -\nISO 19005-3`) must not
+            # read as a spaced dash. Restore the source line breaks in
+            # plain-text paragraphs so the substitutions see them.
+            def restore_content_newlines(core, texts)
+              sources = nil
+              collect_nodes(core, ::Ceradoc::CoreModel::ParagraphBlock)
+                .each do |node|
+                content = node.content.to_s
+                children = Array(node.children)
+                next if children.empty?
+                unless children.all? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::TextContent)
+                end
+                  source_paragraph_runs(children).each do |run|
+                    text = run.text.to_s
+                    next if text.empty? || text.include?("\n")
+                    next unless ::Metanorma::Utils::SmartFormat.triggers?(text)
+
+                    sources ||= source_paragraph_lines(texts)
+                    restored = restore_source_paragraph(sources, text)
+                    run.text = restored if restored
+                  end
+                  next
+                end
+                joined = children.map { |child| child.text.to_s }.join
+                if content.include?("\n")
+                  next unless joined == content.gsub("\n", " ")
+
+                  node.children = [::Ceradoc::CoreModel::TextContent.new(
+                    text: content,
+                  )]
+                  next
+                end
+                next unless ::Metanorma::Utils::SmartFormat.triggers?(joined)
+
+                sources ||= source_paragraph_lines(texts)
+                restored = restore_source_paragraph(sources, joined)
+                next unless restored
+
+                node.children = [::Ceradoc::CoreModel::TextContent.new(
+                  text: restored,
+                )]
+              end
+            end
+
+            def source_paragraph_runs(children, out = [])
+              Array(children).each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  out << child
+                elsif child.is_a?(::Ceradoc::CoreModel::InlineElement)
+                  nested = Array(child.children)
+                  source_paragraph_runs(nested, out) unless nested.empty?
+                end
+              end
+              out
+            end
+
+            def source_paragraph_lines(texts)
+              Array(texts).map do |text|
+                lines = text.to_s.lines.map { |line| line.chomp.strip }
+                joined = +""
+                boundaries = []
+                lines.each_with_index do |line, index|
+                  joined << line
+                  next if index == lines.length - 1
+
+                  boundaries << joined.length
+                  joined << " "
+                end
+                { text: joined, boundaries: boundaries }
+              end
+            end
+
+            def restore_source_paragraph(sources, text)
+              [text, text.gsub(/\s+/, " ").strip].uniq.each do |needle|
+                next if needle.empty?
+
+                sources.each do |source|
+                  position = source[:text].index(needle) or next
+                  relative = source[:boundaries].filter_map do |boundary|
+                    next unless boundary >= position &&
+                      boundary < position + needle.length
+
+                    boundary - position
+                  end
+                  next if relative.empty?
+
+                  restored = needle.dup
+                  relative.each do |offset|
+                    restored[offset] = "\n" if restored[offset] == " "
+                  end
+                  return restored
+                end
+              end
+              nil
+            end
+
+            def quote_adjacent_monospace(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each_with_index do |child, index|
+                  following = children[index + 1]
+                  if child.is_a?(::Ceradoc::CoreModel::MonospaceElement) &&
+                      Array(child.children).empty? &&
+                      following.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                      following.text.to_s.match?(/\A["”']/)
+                    text = child.content.to_s
+                    node = ::Ceradoc::CoreModel::TextContent.new(
+                      text: "`#{text}",
+                    )
+                    node.source_line = child.source_line if child.source_line
+                    updated << node
+                    changed = true
+                  else
+                    updated << child
+                  end
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def recover_sourcecode_angles(core, texts)
+              originals = {}
+              Array(texts).each do |text|
+                text.to_s.each_line do |line|
+                  raw = line.chomp
+                  next unless raw.include?("<<") || raw.include?(">>")
+
+                  key = raw.gsub("<<", "").gsub(">>", "")
+                  originals[key] ||= raw
+                end
+              end
+              return if originals.empty?
+
+              collect_nodes(core, ::Ceradoc::CoreModel::SourceBlock)
+                .each do |block|
+                text = block.content.to_s
+                next if text.empty?
+
+                updated = text.lines.map do |line|
+                  newline = line.end_with?("\n") ? "\n" : ""
+                  raw = line.chomp
+                  replacement = originals[raw]
+                  replacement ? "#{replacement}#{newline}" : line
+                end.join
+                block.content = updated unless updated == text
+              end
+            end
+
+            def escaped_backtick_links(core, texts)
+              targets = {}
+              Array(texts).each do |text|
+                text.to_s.scan(
+                  /`\\((?:https?|file|ftp|irc):\/\/[^`\n]+)`/
+                ) { |match| targets[match[0]] = true }
+              end
+              return if targets.empty?
+
+              collect_nodes(core, ::Ceradoc::CoreModel::MonospaceElement)
+                .each do |node|
+                links = Array(node.children).select do |child|
+                  child.is_a?(::Ceradoc::CoreModel::LinkElement)
+                end
+                target = links.map { |link| link.target.to_s }
+                  .find { |url| targets[url] }
+                next unless target
+
+                node.children = [::Ceradoc::CoreModel::TextContent.new(
+                  text: target,
+                )]
+                node.content = target
+              end
+            end
+
+            def collapse_consecutive_line_breaks(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each do |child|
+                  if line_break_element?(child) &&
+                      line_break_element?(updated.last)
+                    changed = true
+                    next
+                  end
+                  updated << child
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def line_break_element?(node)
+              node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                %w[hard_line_break line_break].include?(
+                  node.resolve_format_type,
+                )
+            end
+
+            def pseudocode_blocks(core)
+              collect_nodes(core, ::Ceradoc::CoreModel::ExampleBlock)
+                .each do |node|
+                next unless pseudocode_block?(node)
+
+                node.set_attr("pseudocode", "true")
+                Array(node.children).each do |child|
+                  next unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+                  transform_pseudocode_paragraph(child)
+                end
+              end
+            end
+
+            def pseudocode_block?(node)
+              return false unless node.is_a?(::Ceradoc::CoreModel::ExampleBlock)
+
+              node.attr("role").to_s.split.include?("pseudocode") ||
+                node.attr("style").to_s.strip == "pseudocode" ||
+                node.attr("class").to_s.split.include?("pseudocode")
+            end
+
+            def transform_pseudocode_paragraph(paragraph)
+              text = paragraph.content.to_s
+              if !text.include?("\n") && !Array(paragraph.children).empty?
+                text = Array(paragraph.children).map do |child|
+                  child.is_a?(::Ceradoc::CoreModel::TextContent) ?
+                    child.text.to_s : ""
+                end.join
+              end
+              text = text.sub(/\n\z/, "")
+              lines = text.split("\n", -1)
+              children = []
+              lines.each_with_index do |line, index|
+                children << ::Ceradoc::CoreModel::HardLineBreakElement.new if
+                  index.positive?
+                converted = pseudocode_line(line)
+                node = ::Ceradoc::CoreModel::TextContent.new(text: converted)
+                node.set_attr("pseudocode", "true")
+                children << node
+              end
+              paragraph.children = children
+            end
+
+            def pseudocode_line(line)
+              match = /\A([ \t]*)(.*)\z/m.match(line.to_s)
+              return line.to_s unless match
+
+              prefix = match[1].to_s.gsub("\t", "\u00a0\u00a0\u00a0\u00a0")
+                .tr(" ", "\u00a0")
+              "#{prefix}#{match[2]}"
+            end
+
             def typography(core, texts)
               protected_spaces = authored_cjk_spaces(texts)
+              cell_texts = {}.compare_by_identity
+              collect_nodes(core, ::Ceradoc::CoreModel::TableCell).each do |cell|
+                collect_nodes(cell, ::Ceradoc::CoreModel::TextContent)
+                  .each { |node| cell_texts[node] = true }
+              end
               collect_nodes(core,
                             ::Ceradoc::CoreModel::TextContent).each do |node|
+                next if node.attr("pseudocode").to_s == "true"
+                next if cell_texts[node]
+
                 text = collapse_cjk_spaces(node.text.to_s, protected_spaces)
                 node.text = Replacements.apply(text)
               end

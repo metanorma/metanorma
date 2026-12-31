@@ -35,6 +35,8 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| collect_definitions(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
+                return if node.is_a?(::Ceradoc::CoreModel::TableCell)
+
                 remember_definition(node) if
                   node.is_a?(::Ceradoc::CoreModel::FootnoteElement)
                 if node.is_a?(::Ceradoc::CoreModel::TextContent)
@@ -82,6 +84,8 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| walk(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
+                return if node.is_a?(::Ceradoc::CoreModel::TableCell)
+
                 fill_reuse(node)
                 node.class.attributes.each_key do |name|
                   value = node.public_send(name)
@@ -122,17 +126,98 @@ module Metanorma
             end
 
             def expand_array(children)
-              changed = false
-              result = children.flat_map do |child|
+              collapsed = collapse_cross_footnotes(children)
+              changed = !collapsed.nil?
+              source = collapsed || children
+              result = source.flat_map do |child|
                 if child.is_a?(::Ceradoc::CoreModel::TextContent)
                   expanded = expand_text(child)
-                  changed ||= expanded
+                  changed ||= !expanded.nil?
                   expanded || [child]
                 else
                   [child]
                 end
               end
               changed ? result : nil
+            end
+
+            # A footnote macro whose text span carries inline markup
+            # (`footnote:[... _profile_ ...]`) arrives split across several
+            # children with the opening `footnote:[` in one text run and
+            # the closing `]` in a later one.
+            def collapse_cross_footnotes(children)
+              result = []
+              changed = false
+              index = 0
+              while index < children.length
+                child = children[index]
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  text = child.text.to_s
+                  open_at = text.index("footnote:[")
+                  if open_at && !text.index("]", open_at)
+                    folded, next_index = fold_cross_footnote(
+                      children, index, child, text, open_at
+                    )
+                    if folded
+                      result.concat(folded)
+                      index = next_index
+                      changed = true
+                      next
+                    end
+                  end
+                end
+                result << child
+                index += 1
+              end
+              changed ? result : nil
+            end
+
+            def fold_cross_footnote(children, index, child, text, open_at)
+              inner = []
+              rest = text[(open_at + "footnote:[".length)..].to_s
+              inner << ::Ceradoc::CoreModel::TextContent.new(
+                text: rest, source_line: child.source_line,
+              ) unless rest.empty?
+              cursor = index + 1
+              closing = nil
+              after = nil
+              while cursor < children.length
+                node = children[cursor]
+                if node.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                    node.text.to_s.include?("]")
+                  parts = node.text.to_s.split("]", 2)
+                  inner << ::Ceradoc::CoreModel::TextContent.new(
+                    text: parts[0], source_line: node.source_line,
+                  ) unless parts[0].empty?
+                  after = parts[1].to_s
+                  closing = node
+                  cursor += 1
+                  break
+                end
+                inner << node
+                cursor += 1
+              end
+              return [nil, index] unless closing
+
+              result = []
+              before = text[0...open_at].to_s
+              result << text_node(before, child) unless before.empty?
+              content = inner.map do |node|
+                if node.is_a?(::Ceradoc::CoreModel::TextContent)
+                  node.text.to_s
+                elsif node.is_a?(::Ceradoc::CoreModel::InlineElement)
+                  node.content.to_s
+                else
+                  ""
+                end
+              end.join
+              result << ::Ceradoc::CoreModel::FootnoteElement.new(
+                content: content,
+                children: inner,
+                source_line: child.source_line,
+              )
+              result << text_node(after, closing) unless after.empty?
+              [result, cursor]
             end
 
             def expand_text(node)
@@ -171,7 +256,35 @@ module Metanorma
                 target: target, content: content,
                 source_line: source.source_line,
               )
+              children = parse_footnote_children(content, source)
+              node.children = children unless children.empty?
               node
+            end
+
+            def parse_footnote_children(content, source)
+              return [] if content.to_s.empty? || @parsing_footnote
+
+              @parsing_footnote = true
+              core = ::Metanorma::Document::Builder::Source.parse(
+                content.to_s, format: :asciidoc,
+              )
+              result = []
+              Array(core.children).each do |block|
+                next if block.is_a?(::Ceradoc::CoreModel::CommentBlock) ||
+                  block.is_a?(::Ceradoc::CoreModel::CommentLine)
+
+                result << ::Ceradoc::CoreModel::TextContent.new(
+                  text: " ",
+                ) unless result.empty?
+                if block.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                  result.concat(Array(block.children))
+                else
+                  result << block
+                end
+              end
+              result
+            ensure
+              @parsing_footnote = false
             end
 
             def reuse_node(definition)
@@ -182,6 +295,10 @@ module Metanorma
               )
               unless Array(definition.children).empty?
                 node.children = Array(definition.children).dup
+              else
+                children = parse_footnote_children(definition.content,
+                                                   definition)
+                node.children = children unless children.empty?
               end
               node
             end

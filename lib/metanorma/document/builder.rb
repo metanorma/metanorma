@@ -25,6 +25,7 @@ module Metanorma
         "subscript" => ["sub", C::Inline::SubElement],
         "superscript" => ["sup", C::Inline::SupElement],
         "link" => ["link", C::Inline::LinkElement],
+        "identifier" => ["identifier", C::Inline::IdentifierElement],
       }.freeze
 
       # The role-quoted span roles that name an element of their own.
@@ -125,6 +126,7 @@ module Metanorma
         @sequence = Hash.new(0)
         @generated = {}
         @definition_sections = []
+        @internal_erefs = {}
         @generated_section_ids = generated_section_ids(document)
         unless document.is_a?(CORE::DocumentElement)
           raise ArgumentError,
@@ -175,8 +177,11 @@ module Metanorma
       # definitions section of each declared variant, each takes the
       # document language's label for its kind (`symbols`, `abbrev` or
       # `symbolsabbrev`), keeping inline footnotes, bookmarks and index
-      # terms in the title.
+      # terms in the title. The bibliography's numeric labels are also
+      # renumbered sequentially in document order (biblio_renumber).
       def apply_build_cleanups
+        add_internal_eref_bibliography(@root)
+        renumber_bibliography(@root)
         sections = Array(@definition_sections)
         return if sections.empty?
 
@@ -195,6 +200,64 @@ module Metanorma
 
           label = document_label(key)
           replace_section_title(section, label) if label && !label.empty?
+        end
+      end
+
+      # Legacy xref_to_internal_eref: a cross-reference target carrying a
+      # colon (`ISO_32000-2:2020`) names an internal reference namespace;
+      # it becomes an eref to the generated `PREFIX_SUFFIX` anchor and the
+      # cleanup adds a hidden references section carrying the internal
+      # bibitem (`docidentifier type="repository">PREFIX/SUFFIX`).
+      def add_internal_eref_bibliography(root)
+        return if @internal_erefs.nil? || @internal_erefs.empty?
+
+        section = ::Metanorma::Standoc::Document::Sections::StandardReferencesSection.new(
+          hidden: true, normative: false,
+        )
+        section.references = @internal_erefs.map do |bibitemid, prefix|
+          rest = bibitemid.delete_prefix("#{prefix}_")
+          ReferenceItem.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+            type: "internal",
+            anchor: bibitemid,
+            docidentifier: [
+              ::Relaton::Bib::Docidentifier.new(
+                type: "repository", content: "#{prefix}/#{rest}",
+              ),
+            ],
+          )
+        end
+        root.bibliography ||=
+          ::Metanorma::Standoc::Document::Sections::BibliographySection.new
+        append(root.bibliography, "references", section)
+      end
+
+      # Legacy biblio_renumber: the numeric metanorma docidentifiers in
+      # non-normative, non-hidden references sections are renumbered
+      # consecutively across the document.
+      def renumber_bibliography(root)
+        sections = []
+        SiteModel::ModelWalker.each_node(root) do |node|
+          if node.is_a?(
+            ::Metanorma::Standoc::Document::Sections::StandardReferencesSection,
+          )
+            sections << node
+          end
+        end
+        counter = 0
+        sections.each do |section|
+          next if section.hidden || section.normative
+
+          Array(section.references).each do |item|
+            next if item.hidden
+
+            counter += 1
+            docid = Array(item.docidentifier).find do |candidate|
+              candidate.type.to_s == "metanorma" &&
+                candidate.content.to_s.match?(/\A\[\d+\]\z/)
+            end
+            docid.content = "[#{counter}]" if docid
+          end
         end
       end
 
@@ -477,7 +540,9 @@ module Metanorma
       # text content.
       def smart_text(text)
         string = text.to_s
-        return dumbquote_typography(string) unless smartquotes?
+        return cleanup_text_lines(string) if @pseudocode_depth.to_i.positive?
+        return cleanup_text_lines(string) if @monospace_depth.to_i.positive?
+        return cleanup_text_lines(dumbquote_typography(string)) unless smartquotes?
 
         previous = @smart_prev
         trigger = ::Metanorma::Utils::SmartFormat.triggers?(string)
@@ -486,12 +551,18 @@ module Metanorma
         end
         unless trigger
           @smart_prev = string unless @smart_prev.nil?
-          return string
+          return cleanup_text_lines(string)
         end
 
         result = ::Metanorma::Utils::SmartFormat.apply(string)
         @smart_prev = result unless @smart_prev.nil?
-        result
+        cleanup_text_lines(result)
+      end
+
+      # The legacy text cleanup replaces source line breaks with spaces
+      # after the typographic substitutions.
+      def cleanup_text_lines(text)
+        text.gsub("\n", " ")
       end
 
       def with_smartquotes_state(previous = "")
@@ -500,6 +571,13 @@ module Metanorma
         yield
       ensure
         @smart_prev = saved
+      end
+
+      def with_monospace
+        @monospace_depth = @monospace_depth.to_i + 1
+        yield
+      ensure
+        @monospace_depth = @monospace_depth.to_i - 1
       end
 
       def with_smartquote_prev(previous)
@@ -589,7 +667,9 @@ module Metanorma
       def inline_title_paragraph(text)
         @inline_title_cache ||= {}
         @inline_title_cache[text] ||= begin
-          core = ::Ceradoc::AsciiDoc.parse_to_core("#{text}\n")
+          core = ::Metanorma::Document::Builder::Source.parse(
+            text.to_s, format: :asciidoc,
+          )
           find_first_paragraph(core)
         rescue StandardError
           nil
@@ -880,16 +960,19 @@ module Metanorma
         else
           children.each_with_index do |child, i|
             if child.is_a?(CORE::TextContent) &&
-                (line_break_node?(children[i - 1]) ||
+                ((i.positive? && line_break_node?(children[i - 1])) ||
                  footnote_node?(children[i + 1]))
               text = child.text.to_s
-              if line_break_node?(children[i - 1]) && !text.empty? &&
+              if i.positive? && line_break_node?(children[i - 1]) &&
+                  !text.empty? &&
                   !text.match?(/\A(?:#{::Metanorma::Utils::CJK})/)
                 text = " #{text}"
               end
               text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
               append(target, "#text", smart_text(text)) unless text.empty?
             else
+              @smart_prev = " " if i.positive? &&
+                line_break_node?(children[i - 1])
               inline(target, child, "#{path}/#{i}")
             end
           end
@@ -999,7 +1082,15 @@ module Metanorma
             element.target = node.target if format == "link"
             if format == "link"
               skip = link_without_visible_text?(node)
-              inline_content(element, node, path) unless skip
+              unless skip
+                with_smartquote_prev("dummy") do
+                  inline_content(element, node, path)
+                end
+              end
+            elsif format == "monospace"
+              with_monospace do
+                inline_content(element, node, path)
+              end
             else
               inline_content(element, node, path)
             end
@@ -1106,6 +1197,9 @@ module Metanorma
       # can tell cross-reference targets from bibliographic citations.
       def inline_xref(node)
         target = node.target.to_s
+        if (internal = internal_eref_target(target))
+          return internal_eref_element(internal)
+        end
         if (citeas = reference_citation(target))
           element = C::Inline::ErefElement.new
           element.bibitemid = target
@@ -1125,7 +1219,7 @@ module Metanorma
         content = apply_xref_flags(element, source_text).strip
         children = Array(node.children)
         if !element.target.empty? &&
-           !(content.empty? && children.empty?)
+           !((content.empty? || content == element.target) && children.empty?)
           display = C::Inline::DisplayTextElement.new
           with_smartquote_prev("dummy") do
             if children.empty?
@@ -1137,6 +1231,27 @@ module Metanorma
           end
           element.display_text = display
         end
+        element
+      end
+
+      def internal_eref_target(target)
+        return nil if target.empty? || target.include?("://")
+
+        parts = target.split(":", 3)
+        return nil if parts.size < 2 || parts[0].to_s.empty? ||
+          parts[1].to_s.empty?
+
+        parts
+      end
+
+      def internal_eref_element(parts)
+        prefix, suffix = parts
+        bibitemid = "#{prefix}_#{suffix}"
+        @internal_erefs ||= {}
+        @internal_erefs[bibitemid] ||= prefix
+        element = C::Inline::ErefElement.new
+        element.bibitemid = bibitemid
+        element.citeas = ""
         element
       end
 
@@ -1453,12 +1568,46 @@ module Metanorma
       # table or figure are lettered per table/figure (duplicate content
       # shares the reference), all others numbered in document order.
       def footnote_reference(fn)
-        signature = ::Metanorma::Document::PlainText.call(Array(fn.p))
+        signature = footnote_signature(fn)
         seen = (@footnote_seen ||= {})[@footnote_scope || :document] ||= {}
         if @footnote_scope
           seen[signature] ||= (seen.size + "a".ord).chr
         else
           seen[signature] ||= (seen.size + 1).to_s
+        end
+      end
+
+      def footnote_signature(fn)
+        parts = Array(fn.p)
+        text = ::Metanorma::Document::PlainText.call(parts)
+        return text unless text.empty?
+
+        targets = []
+        footnote_targets(parts, targets)
+        targets.join("\u001f")
+      end
+
+      def footnote_targets(node, out, seen = {}.compare_by_identity)
+        return if node.nil? || seen[node]
+
+        seen[node] = true
+        if node.is_a?(Array)
+          node.each { |child| footnote_targets(child, out, seen) }
+          return
+        end
+        return unless node.is_a?(Lutaml::Model::Serializable)
+
+        if node.class.attributes.key?(:target)
+          target = node.target.to_s
+          out << target unless target.empty?
+        end
+        node.class.attributes.each_key do |name|
+          next if %i[element_order metadata_entries element_attributes
+                     edges].include?(name)
+
+          value = node.public_send(name)
+          footnote_targets(value, out, seen) if
+            value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
         end
       end
 
@@ -1483,15 +1632,16 @@ module Metanorma
       end
 
       # The typed CoreModel block attribute list carried by Ceradoc on a
-      # paragraph: alignment and role/type attributes the document model
+      # paragraph: alignment, class and type attributes the document model
       # maps onto the paragraph element.
       def apply_paragraph_attributes(paragraph, node)
         align = node.attr("align")
         paragraph.alignment = align unless align.to_s.empty?
-        role = node.attr("role")
-        paragraph.class_attr = role unless role.to_s.empty?
-        type = node.attr("type")
-        paragraph.type_attr = type unless type.to_s.empty?
+        klass = node.attr("class")
+        paragraph.class_attr = klass unless klass.to_s.empty?
+        type = node.attr("type").to_s
+        type = "noindent" if type.empty? && node.attr("role").to_s == "noindent"
+        paragraph.type_attr = type unless type.empty?
       end
 
       # A source attribute reference (the AsciiDoc {name} syntax)
@@ -1595,7 +1745,8 @@ module Metanorma
                              align: cell.alignment || "left",
                              valign: cell.vertical_alignment || "top",
                              style: (cell_style.empty? ? nil : cell_style))
-              table_cell_content(td, cell, "#{path}/#{i}/#{j}")
+              table_cell_content(td, cell, "#{path}/#{i}/#{j}",
+                               header: header)
               append(tr, header ? "th" : "td", td)
             end
             if row_header
@@ -1627,8 +1778,12 @@ module Metanorma
       # AsciiDoc cell) are attached as blocks. An AsciiDoc-style cell
       # (`a|`) wraps its inline content in a paragraph, as the legacy
       # parser does; other cell styles keep their inline runs direct.
-      def table_cell_content(cell_model, cell, path)
-        children = table_cell_children(cell)
+      def table_cell_content(cell_model, cell, path, header: false)
+        children = table_cell_children(cell, inline_only: header)
+        if header
+          inline_content(cell_model, cell, path, children: children)
+          return
+        end
         blocks = children.reject { |child| inline_child?(child) }
         if blocks.empty?
           if cell.style == "asciidoc" && !children.empty?
@@ -1636,7 +1791,7 @@ module Metanorma
                    paragraph(cell, "#{path}/p", authored: false,
                                                 children: children))
           else
-            inline_content(cell_model, cell, path)
+            inline_content(cell_model, cell, path, children: children)
           end
           return
         end
@@ -1663,18 +1818,105 @@ module Metanorma
       # An AsciiDoc-style cell body that arrives as one multi-line text run
       # (the source front end keeps `a|` cell bodies flat) is parsed into
       # the cell's typed blocks, as the legacy front end does.
-      def table_cell_children(cell)
+      def table_cell_children(cell, inline_only: false)
         children = Array(cell.children)
-        return children unless cell.style.to_s == "asciidoc"
-        return children unless children.size == 1
-        return children unless children.first.is_a?(CORE::TextContent)
+        if cell.style.to_s == "asciidoc"
+          if !children.empty? && children.all? { |child| inline_child?(child) } &&
+              children.any? { |child| !child.is_a?(CORE::TextContent) }
+            return children.flat_map do |child|
+              if child.is_a?(CORE::TextContent) &&
+                  !child.text.to_s.empty?
+                inline = parse_table_cell_inline(child.text.to_s)
+                inline.empty? ? [child] : inline
+              else
+                [child]
+              end
+            end
+          end
+          text = table_cell_text(cell, children)
+          return children if text.nil? || text.empty?
 
-        text = children.first.text.to_s
-        return children unless text.include?("\n")
+          if inline_only
+            inline = parse_table_cell_inline(text)
+            return inline.empty? ? children : inline
+          end
+          blocks = parse_table_cell_blocks(text)
+          return blocks.empty? ? children : blocks
+        end
+        if children.empty?
+          text = cell.content.to_s
+          return children if text.empty? || !cell_markup_text?(text)
 
-        parsed = ::Ceradoc::AsciiDoc.parse_to_core("#{text}\n")
-        blocks = Array(parsed.children)
-        blocks.empty? ? children : blocks
+          inline = parse_table_cell_inline(text)
+          return inline.empty? ? children : inline
+        end
+        if children.size == 1 && children.first.is_a?(CORE::TextContent)
+          text = children.first.text.to_s
+          return children unless cell_markup_text?(text)
+
+          inline = parse_table_cell_inline(text)
+          return inline.empty? ? children : inline
+        end
+        children.flat_map do |child|
+          if child.is_a?(CORE::TextContent) &&
+              cell_markup_text?(child.text.to_s)
+            inline = parse_table_cell_inline(child.text.to_s)
+            inline.empty? ? [child] : inline
+          else
+            [child]
+          end
+        end
+      end
+
+      def cell_markup_text?(text)
+        text.include?("\n") ||
+          text.match?(/[*_`]/) ||
+          text.include?("footnote:[") ||
+          text.include?("identifier:[") ||
+          text.include?("<<") ||
+          text.match?(/\[[^\]]+\]#/) ||
+          text.match?(/\A\s*image::[^\[]+\[/) ||
+          text.match?(/\A\s*(?:NOTE|TIP|WARNING|CAUTION|IMPORTANT):/)
+      end
+
+      def table_cell_text(cell, children)
+        if children.size == 1 &&
+            children.first.is_a?(CORE::TextContent)
+          children.first.text.to_s
+        else
+          content = cell.content.to_s
+          content.empty? ? nil : content
+        end
+      end
+
+      def parse_table_cell_blocks(text)
+        parsed = ::Metanorma::Document::Builder::Source.parse(
+          text, format: :asciidoc,
+        )
+        Array(parsed.children).reject do |child|
+          child.is_a?(CORE::CommentBlock) ||
+            child.is_a?(CORE::CommentLine)
+        end
+      end
+
+      def parse_table_cell_inline(text)
+        blocks = parse_table_cell_blocks(text)
+        result = []
+        blocks.each do |block|
+          unless block.is_a?(CORE::ParagraphBlock)
+            result << CORE::TextContent.new(text: " ") unless result.empty?
+            result << block
+            next
+          end
+          result << CORE::TextContent.new(text: " ") unless result.empty?
+          children = Array(block.children)
+          if children.empty?
+            result << CORE::TextContent.new(text: block.content.to_s)
+          else
+            result.concat(children)
+          end
+        end
+        result
       end
     end
   end
