@@ -107,6 +107,18 @@ from other documents in the same doctype</a:documentation>
     <ref name="DocumentImages">
       <a:documentation>Coverpage and other images to be rendered with document</a:documentation>
     </ref>
+    <optional>
+      <element name="security">
+        <a:documentation>Security level classification. For example, "confidential", "client confidential"</a:documentation>
+        <text/>
+      </element>
+    </optional>
+    <optional>
+      <element name="recipient">
+        <a:documentation>Intended recipient of the document</a:documentation>
+        <text/>
+      </element>
+    </optional>
   </define>
   <define name="doctype">
     <a:documentation>Classification of the standardisation document</a:documentation>
