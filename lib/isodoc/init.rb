@@ -22,9 +22,11 @@ module IsoDoc
       payload = i18nyaml || @i18nyaml
       opts = { locale: locale, punctuation: @punctuation }.compact
       @i18n = if payload.is_a?(Hash)
-                I18n.new(lang, script, **opts.merge(i18nhash: payload))
+                Metanorma::I18n.new(lang, script,
+                                    **opts.merge(i18nhash: payload))
               else
-                I18n.new(lang, script, **opts.merge(i18nyaml: payload))
+                Metanorma::I18n.new(lang, script,
+                                    **opts.merge(i18nyaml: payload))
               end
     end
 
