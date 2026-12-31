@@ -277,9 +277,11 @@ module Metanorma
     # Generate output format from presentation XML
     def process_output_from_presentation_xml(ext, output_paths, options,
                                              isodoc_options)
-      @processor.output(nil, output_paths[:presentationxml],
-                        output_paths[:out], ext, isodoc_options)
-      wrap_html(options, output_paths[:ext], output_paths[:out])
+      with_model_cache do
+        @processor.output(nil, output_paths[:presentationxml],
+                          output_paths[:out], ext, isodoc_options)
+        wrap_html(options, output_paths[:ext], output_paths[:out])
+      end
       # Each extension converter leaves a full DOM of the presentation XML
       # behind; collect it before the next extension stacks its own.
       GC.start if Ractor.current == Ractor.main
@@ -319,6 +321,14 @@ module Metanorma
     end
 
     private
+
+    # Bind this compile's presentation model cache on the thread running one
+    # output leg, so the converters' parse_document/parse_xml calls share
+    # one model per XML digest and model class across the parallel legs.
+    def with_model_cache(&)
+      cache = @presentation_model_cache
+      cache ? Metanorma::Core::PresentationModelCache.with(cache, &) : yield
+    end
 
     # An output converter error (any format) becomes an error-policy
     # :presentation Diagnostic the gate fails the build on, as in

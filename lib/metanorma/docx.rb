@@ -53,9 +53,12 @@ module Metanorma
     # Convert presentation XML (a string or a file path) to a DOCX
     # package at +output_path+. +root_class+ is the flavor's document
     # root model; the standoc root covers every standoc-based flavor.
+    # +model_cache+ is the presentation model cache of the enclosing
+    # compile (default: the cache bound to the current thread).
     def self.convert(xml_input, output_path,
-                     root_class: Metanorma::Standoc::Document::Root, **)
-      Adapter.new(root_class: root_class, **)
+                     root_class: Metanorma::Standoc::Document::Root,
+                     model_cache: nil, **)
+      Adapter.new(root_class: root_class, model_cache: model_cache, **)
         .convert(xml_input, output_path)
     end
   end
