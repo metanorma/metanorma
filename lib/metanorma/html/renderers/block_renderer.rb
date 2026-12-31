@@ -119,9 +119,9 @@ module Metanorma
           )
           table_id = safe_attr(table, :id)
           name_el = safe_attr(table, :fmt_name) || safe_attr(table, :name)
+          name_text = name_el ? coordinator.extract_plain_text(name_el) : nil
           if table_id && name_el
-            register_table_entry(id: table_id,
-                                 text: coordinator.extract_plain_text(name_el))
+            register_table_entry(id: table_id, text: name_text)
           end
           col_count = table_column_count(table)
 
@@ -150,11 +150,16 @@ module Metanorma
           end
 
           tfoot_html = table_tfoot_html(table, fn_context, col_count)
+          summary = table_summary(table)
+          default_label = coordinator.chrome_string("table", "Table")
+          region_label = table_region_label(name_text, summary, default_label)
 
           render_liquid("_table.html.liquid", {
                           "attrs" => attrs,
                           "caption" => caption_html,
-                          "summary" => table_summary(table),
+                          "table_caption" => caption_html || summary ||
+                            escape_html(default_label),
+                          "region_label" => region_label,
                           "colgroup_html" => colgroup_html,
                           "thead_html" => thead_html,
                           "tbody_html" => tbody_html,
@@ -211,6 +216,15 @@ module Metanorma
           summary.empty? ? nil : escape_html(summary)
         end
 
+        # The scroll wrapper is a focusable region with an accessible name:
+        # the table's name, else its summary, else the localised "Table".
+        def table_region_label(name_text, summary, default_label)
+          text = name_text.to_s.strip
+          return escape_html(text) unless text.empty?
+
+          summary.to_s.empty? ? escape_html(default_label) : summary
+        end
+
         # <fn>s cited under the table (tfoot cells, notes, key) belong to
         # it as much as those in its cells, so these render in the same
         # footnote context before the footnote row is built.
@@ -218,7 +232,7 @@ module Metanorma
           table_fns = fn_context[:fns]
           tfoot_inner = notes_html = key_html = nil
           with_table_fn_context(fn_context) do
-            tfoot_inner = render_table_section_rows(table.tfoot) if table.tfoot
+            tfoot_inner = render_table_section_rows(table.tfoot, "tfoot") if table.tfoot
             notes_html = table_notes_row(table, col_count)
             key_html = table_key_row(table, col_count)
           end
@@ -350,22 +364,23 @@ module Metanorma
         end
 
         def render_table_section(section, tag_name)
-          inner = render_table_section_rows(section)
+          inner = render_table_section_rows(section, tag_name)
           render_liquid("_element.html.liquid", "tag" => tag_name,
                                                 "extra_attrs" => "", "content" => inner)
         end
 
-        def render_table_section_rows(section)
+        def render_table_section_rows(section, tag_name = nil)
+          cell_scope = table_cell_scope(tag_name)
           section.tr&.filter_map do |tr|
             inner_parts = []
             walked = coordinator.walk_ordered(tr) do |type, obj|
               next unless type == :element
 
-              inner_parts << (render_table_cell(obj) || "")
+              inner_parts << (render_table_cell(obj, nil, scope: cell_scope) || "")
             end
             unless walked
               Array(tr.th).each do |th|
-                inner_parts << (render_table_cell(th, "th") || "")
+                inner_parts << (render_table_cell(th, "th", scope: cell_scope) || "")
               end
               Array(tr.td).each do |td|
                 inner_parts << (render_table_cell(td, "td") || "")
@@ -374,6 +389,12 @@ module Metanorma
             render_liquid("_element.html.liquid", "tag" => "tr",
                                                   "extra_attrs" => "", "content" => inner_parts.join)
           end&.join
+        end
+
+        # Header cells name their column in thead/tfoot and their row in
+        # tbody (HTML scope).
+        def table_cell_scope(tag_name)
+          tag_name == "tbody" ? "row" : "col"
         end
 
         def render_unordered_list(ul, **_opts)
@@ -391,9 +412,10 @@ module Metanorma
                                           notes.values.flatten)
         end
 
-        def render_table_cell(cell, force_tag = nil)
+        def render_table_cell(cell, force_tag = nil, scope: nil)
           tag_name = force_tag || (cell.is_a?(Metanorma::Document::Components::Tables::HeaderTableCell) ? "th" : "td")
           attrs = element_attrs(
+            scope: tag_name == "th" ? scope : nil,
             colspan: safe_attr(cell, :colspan),
             rowspan: safe_attr(cell, :rowspan),
             align: safe_attr(cell, :alignment),
