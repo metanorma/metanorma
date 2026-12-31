@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "relaton/bib"
+require_relative "relaton/date_parser_compat"
 
 module Metanorma
   module Document
