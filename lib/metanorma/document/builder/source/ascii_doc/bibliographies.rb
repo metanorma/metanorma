@@ -170,14 +170,16 @@ module Metanorma
               result
             end
 
-            # A blank paragraph or a bare `[bibliography]` attribute line the
-            # parser left in the section is not part of the reference list.
+            # A blank paragraph, a bare `[bibliography]` attribute line, or a
+            # malformed entry line the parser could not read as an entry is
+            # not part of the reference list.
             def ignorable_bibliography_paragraph?(node)
               return false unless
                 node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
               text = node.content.to_s.strip
-              text.empty? || /\A\[bibliography(?:,[^\]]*)?\]\z/.match?(text)
+              text.empty? || /\A\[bibliography(?:,[^\]]*)?\]\z/.match?(text) ||
+                /\A[*+-]\s*\[\[\[/.match?(text)
             end
 
             # The paragraph siblings of a Bibliography node: an entry

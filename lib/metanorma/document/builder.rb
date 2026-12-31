@@ -1532,7 +1532,9 @@ module Metanorma
         element.math = [math_model(mathml_fragment(parsed, block, notation,
                                                    text))]
         if notation == "asciimath"
-          element.asciimath = [C::Inline::AsciimathElement.new(text: text)]
+          element.asciimath = [
+            C::Inline::AsciimathElement.new(text: text.delete("&")),
+          ]
         else
           element.latexmath = [
             C::TextElements::LatexmathElement.new(value: text),
@@ -1560,6 +1562,8 @@ module Metanorma
         parsed.to_mathml(**options)
           .gsub(/ xml="http:\/\/www\.w3\.org\/XML\/1998\/namespace"/, "")
           .gsub(/ display="block"/, "")
+          .gsub("<mo>&</mo>", "<mo/>")
+          .gsub(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x\h+);)/, "&amp;")
           .sub(/\A<\?[^>]+\?>/, "")
       end
 

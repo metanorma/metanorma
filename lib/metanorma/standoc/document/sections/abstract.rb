@@ -12,10 +12,13 @@ module Metanorma
 
         xml do
           element "abstract"
+          ordered
 
-          map_attribute "semx-id", to: :semx_id
+          Metanorma::Standoc::Document::SectionXmlMapping
+            .apply_content_section_attributes(self)
           map_attribute "original-id", to: :original_id
-          map_attribute "displayorder", to: :displayorder
+          Metanorma::Standoc::Document::SectionXmlMapping
+            .apply_content_section_elements(self)
           map_element "pagebreak", to: :pagebreak
         end
       end

@@ -2715,11 +2715,21 @@ module Metanorma
 
             def restore_pass_attributes(original, node, default)
               attrs = original.attributes
-              token = Array(attrs&.positional).first&.value.to_s
-              style, *options = token.split("%")
-              style = nil if style.to_s.empty?
+              # Stacked block attribute lists (`[%unnumbered]` then `[stem]`)
+              # arrive as two positional tokens; find the stem style among
+              # them and collect every option.
+              tokens = Array(attrs&.positional).map { |attr| attr.value.to_s }
+              style = nil
+              options = []
+              tokens.each do |token|
+                token_style, *token_options = token.split("%")
+                if STEM_STYLES.include?(token_style)
+                  style ||= token_style
+                end
+                options.concat(token_options)
+              end
 
-              if STEM_STYLES.include?(style)
+              if style
                 restore_stem_style(node, style, default)
               elsif node.is_a?(::Ceradoc::CoreModel::StemBlock)
                 return
