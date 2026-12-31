@@ -234,6 +234,7 @@ module Metanorma
       def orphan_entry_diagnostics
         route_paths = routes.map(&:path)
         view_entries.filter_map do |entry|
+          next if entry.omitted
           next if route_paths.include?(entry.route)
 
           diagnostic(

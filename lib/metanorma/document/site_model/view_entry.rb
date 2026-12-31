@@ -58,6 +58,9 @@ module Metanorma
         attribute :canonical_identity, :string
         attribute :payload, Collection::PayloadReference
         attribute :content, Content
+        # A fragment entry whose node has no counterpart in any payload
+        # model tree: marked rather than rendered as an empty page.
+        attribute :omitted, :boolean
 
         key_value do
           map "id", to: :id
@@ -79,6 +82,7 @@ module Metanorma
           map "canonical_identity", to: :canonical_identity, render_nil: false
           map "payload", to: :payload, render_nil: false
           map "content", to: :content, render_nil: false
+          map "omitted", to: :omitted, render_nil: false
         end
       end
     end

@@ -529,7 +529,7 @@ module Metanorma
         # -- payload content rendering -----------------------------------
 
         def attach_headings
-          @view_entries.group_by(&:route).each_value do |entries|
+          @view_entries.reject(&:omitted).group_by(&:route).each_value do |entries|
             HeadingExtractor.new(entries).apply
           end
         end
@@ -547,13 +547,76 @@ module Metanorma
             documents: @payload_documents,
           )
           resolutions = resolve_payloads(catalog)
-          return if resolutions.empty?
-
           index = ContentIndex.new(@view_entries, resolutions,
                                    aliases: entry_aliases)
           resolutions.each do |entry_id, resolution|
             entry = @entry_by_node_id[entry_id]
             render_entry_content(entry, resolution, meta, index)
+          end
+          omit_unresolved_fragment_entries(resolutions)
+        end
+
+        # A clause/section view entry with no payload of its own is rendered
+        # from a fragment of its ancestor payload's model tree. A node with
+        # no counterpart there (for example a heading swallowed by the
+        # source parser so absent from the presentation model) would render
+        # an empty page: mark it omitted and drop its route, with a warning.
+        def omit_unresolved_fragment_entries(resolutions)
+          aggregates = @skip_aggregate_content ? aggregate_entry_ids : {}
+          omitted = @view_entries.select do |entry|
+            next false if entry.content || resolutions.key?(entry.id)
+
+            fragment_entry?(entry) && !aggregates[entry.id.to_s]
+          end
+          return if omitted.empty?
+
+          record_omitted_fragments(omitted)
+        end
+
+        def fragment_entry?(entry)
+          PayloadCatalog::FRAGMENT_KINDS.include?(entry.node_type.to_s)
+        end
+
+        def record_omitted_fragments(omitted)
+          ids = {}
+          routes = {}
+          omitted.each do |entry|
+            ids[entry.id.to_s] = true
+            routes[entry.route.to_s] = true
+            entry.omitted = true
+            add_diagnostic(
+              "omitted_unresolved_fragment",
+              "View entry '#{entry.id}' has no counterpart in any payload " \
+              "model tree; its page is omitted",
+              entry.id,
+              {
+                "entry_id" => entry.id,
+                "node_id" => entry.id,
+                "kind" => entry.node_type.to_s,
+                "title" => entry.title.to_s,
+                "route" => entry.route.to_s,
+                "reason" => "no_payload_fragment",
+              },
+              severity: "warning",
+            )
+          end
+          @routes.reject! do |route|
+            route.entry_ids.any? { |id| ids[id.to_s] }
+          end
+          ids.each_key { |id| @route_by_node_id.delete(id) }
+          clean_omitted_references(ids, routes)
+        end
+
+        def clean_omitted_references(ids, routes)
+          @view_entries.each do |entry|
+            next if entry.omitted
+
+            Array(entry.breadcrumb).each do |crumb|
+              crumb.route = nil if ids[crumb.id.to_s]
+            end
+            Array(entry.links).each do |link|
+              link.route = nil if routes[link.route.to_s]
+            end
           end
         end
 
@@ -1531,7 +1594,9 @@ module Metanorma
         def build_navigation(meta)
           base_id = @view.name.to_s.empty? ? "main" : @view.name.to_s
           title = meta.title.to_s.empty? ? "Navigation" : meta.title
-          entries = @view_entries.reject { |entry| navigation_hidden?(entry) }
+          entries = @view_entries.reject do |entry|
+            entry.omitted || navigation_hidden?(entry)
+          end
           trees = [navigation_tree(base_id, title, nil, entries)]
           groups = entries.group_by { |entry| entry.variant.to_s }
             .reject { |variant, _| variant.empty? }
@@ -1709,8 +1774,11 @@ module Metanorma
             value = node.variant_scope.public_send(field).to_s
             next if value.empty? || seen[value]
 
+            route = @route_by_node_id[node.id.to_s]
+            next if route.nil?
+
             seen[value] = true
-            pairs << [value, @route_by_node_id[node.id.to_s]]
+            pairs << [value, route]
           end
           return nil if pairs.empty?
 
@@ -1740,7 +1808,9 @@ module Metanorma
         end
 
         def build_search
-          documents = @view_entries.map { |entry| search_document(entry) }
+          documents = @view_entries.reject(&:omitted).map do |entry|
+            search_document(entry)
+          end
           SiteBundle::SearchIndex.new(
             documents: documents,
             facets: search_facets(documents),

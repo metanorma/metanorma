@@ -168,22 +168,30 @@ RSpec.describe "Fragment payload entries" do
     )
   end
 
-  def graph
+  def graph(missing_clause: false)
     part = node(id: "part-a-en", kind: "part", title: "Part A")
     section = node(id: "part-a-section-100-en", kind: "section",
                    title: "Section 100 - General",
                    payload_ref: "part-a/a-100", number: "100")
     clause = node(id: "part-a-section-100-clause-a-101-en", kind: "clause",
                   title: "A-101 Purpose", anchor: "A-101")
-    collection::Graph.new(
-      nodes: [part, section, clause],
-      relations: [
-        collection::Relation.new(type: "contains", from: part.id,
-                                 to: section.id, order: 1, role: "section"),
-        collection::Relation.new(type: "contains", from: section.id,
-                                 to: clause.id, order: 1, role: "clause"),
-      ],
-    )
+    nodes = [part, section, clause]
+    relations = [
+      collection::Relation.new(type: "contains", from: part.id,
+                               to: section.id, order: 1, role: "section"),
+      collection::Relation.new(type: "contains", from: section.id,
+                               to: clause.id, order: 1, role: "clause"),
+    ]
+    if missing_clause
+      missing = node(id: "part-a-section-100-clause-z-999-en", kind: "clause",
+                     title: "Z-999 Missing Clause", anchor: "Z-999")
+      nodes << missing
+      relations << collection::Relation.new(
+        type: "contains", from: section.id, to: missing.id, order: 2,
+        role: "clause",
+      )
+    end
+    collection::Graph.new(nodes: nodes, relations: relations)
   end
 
   def model_root
@@ -207,7 +215,7 @@ RSpec.describe "Fragment payload entries" do
     )
   end
 
-  def build_model(kinds)
+  def build_model(kinds, missing_clause: false, payloads: true)
     view = collection::View.new(
       name: "pages",
       query: collection::NodeQuery.new(
@@ -220,11 +228,13 @@ RSpec.describe "Fragment payload entries" do
       name: "routes", strategy: "one-entry-per-route",
       path_template: "{ancestor_path}/{slug}.html",
     )
-    site_model.build(
-      graph: graph, view: view, layout: layout,
-      payloads: { "part-a/a-100" => model_root },
+    options = {
+      graph: graph(missing_clause: missing_clause), view: view,
+      layout: layout,
       content_renderer_class: FragmentPayloadSpecModels::Renderer,
-    )
+    }
+    options[:payloads] = { "part-a/a-100" => model_root } if payloads
+    site_model.build(**options)
   end
 
   it "fills a clause entry's content from the model fragment" do
@@ -250,6 +260,34 @@ RSpec.describe "Fragment payload entries" do
 
     expect(clause.route).to include("clause")
     expect(clause.route).to end_with(".html")
+  end
+
+  it "omits and warns for a clause with no counterpart in any payload model tree" do
+    model = build_model(%w[section clause], missing_clause: true)
+    missing = model.entry("part-a-section-100-clause-z-999-en")
+
+    expect(missing.omitted).to be true
+    expect(missing.content).to be_nil
+    expect(model.routes.map(&:path)).not_to include(missing.route)
+    warning = model.diagnostics.find do |diagnostic|
+      diagnostic.code == "omitted_unresolved_fragment"
+    end
+    expect(warning).not_to be_nil
+    expect(warning.severity).to eq("warning")
+    expect(warning.details["entry_id"]).to eq(missing.id)
+    expect(warning.details["reason"]).to eq("no_payload_fragment")
+    expect(model.warnings.map(&:code)).to include("omitted_unresolved_fragment")
+    expect(model).to be_valid
+
+    matched = model.entry("part-a-section-100-clause-a-101-en")
+    expect(matched.omitted).to be_falsey
+    expect(matched.content.html).to include("A-101 Purpose")
+    expect(model.routes.map(&:path)).to include(matched.route)
+    expect(model.search.documents.map(&:id)).to include(matched.id)
+    expect(model.search.documents.map(&:id)).not_to include(missing.id)
+    expect(model.sitemap.entries.map(&:path)).not_to include(missing.route)
+    expect(model.consistency_diagnostics.map(&:code))
+      .not_to include("orphan_view_entry")
   end
 end
 
