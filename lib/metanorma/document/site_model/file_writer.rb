@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "securerandom"
 
 module Metanorma
   module Document
@@ -35,8 +36,27 @@ module Metanorma
           end
 
           FileUtils.mkdir_p(File.dirname(target))
-          File.binwrite(target, file.content.to_s)
+          atomic_write(target, file.content.to_s)
           target
+        end
+
+        # Write to a unique temporary file in the target directory and
+        # rename it over the destination: readers and concurrent shards see
+        # either the old or the complete new bytes, never a partial file.
+        def atomic_write(target, content)
+          directory = File.dirname(target)
+          temp = File.join(
+            directory,
+            ".#{File.basename(target)}.#{Process.pid}." \
+            "#{SecureRandom.hex(8)}.tmp",
+          )
+          begin
+            File.binwrite(temp, content)
+            File.rename(temp, target)
+          rescue StandardError
+            File.delete(temp) if File.exist?(temp)
+            raise
+          end
         end
 
         def safe?(path)
