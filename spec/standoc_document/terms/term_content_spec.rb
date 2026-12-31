@@ -46,6 +46,24 @@ RSpec.describe Metanorma::Standoc::Document::Terms::Term do
       .to be_a(Metanorma::Document::Components::Inline::FmtTermsourceElement)
     end
 
+  it "maps the legacy termsource element spelling on a term" do
+    xml = <<~XML
+      <term id="_t1">
+        <termsource status="identical">
+          <origin bibitemid="RFC2119" type="inline" citeas="RFC 2119"/>
+        </termsource>
+      </term>
+    XML
+
+    term = described_class.from_xml(xml)
+
+    expect(term.source.size).to eq(1)
+    expect(term.source.first)
+      .to be_a(Metanorma::Standoc::Document::Terms::TermSource)
+    expect(term.source.first.status).to eq("identical")
+    expect(term.source.first.origin.bibitemid).to eq("RFC2119")
+  end
+
   it "maps formula, table and figure children of the formatted definition" do
     xml = <<~XML
       <term id="_t1">
