@@ -136,7 +136,7 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
   end
 
   it "keeps the base flavor's numbering for a taste that is not listed" do
-    html = render_taste_document(:iso, :iala, "IALA")
+    html = render_taste_document(:iso, :mbxif, "MBXIF")
     expect(html).to include("Table</span> 1</span>")
   end
 
