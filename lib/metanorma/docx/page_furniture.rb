@@ -59,9 +59,11 @@ module Metanorma
         @front_closed = false
       end
 
-      # Take the values of the placeholders from the bibdata of +xml+.
-      def read(xml)
-        @values = PageFields.new(xml).to_h
+      # Take the values of the placeholders from the document's <bibdata>
+      # (prepared document, <bibdata> element, or XML); empty values
+      # when it has none.
+      def read(source)
+        @values = PageFields.new(source).to_h
       end
 
       # Draw the logo when +position+ is where the caller wants it; nil
