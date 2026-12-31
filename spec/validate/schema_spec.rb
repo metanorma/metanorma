@@ -361,8 +361,8 @@ RSpec.describe Metanorma::Standoc do
     end
 
     # The full converter boots Moxml, which preloads every Leptris XML
-    # autoload for Ractors. Isolate Schema with just its Utils namespace
-    # so the load check measures the RNG compiler's own dependencies.
+    # autoload for Ractors. Load the RNG compiler with its cache context
+    # and Utils namespace in isolation.
     it "loads and compiles the RNG schema without loading Schematron" do
       lib = File.expand_path("../../lib", __dir__)
       script = <<~RUBY
@@ -371,6 +371,7 @@ RSpec.describe Metanorma::Standoc do
             module Utils; end
           end
         end
+        require "metanorma/context"
         require "metanorma/validate/schema"
         validator = Object.new.extend(Metanorma::Standoc::Validate::Schema)
         validator.compiled_schema_rng(ARGV.fetch(0))
@@ -425,6 +426,12 @@ RSpec.describe Metanorma::Standoc do
   describe "Schematron model rules" do
     let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
     let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
+
+    it "uses the walker without preempting the SiteModel autoload" do
+      site = Metanorma::Document::SiteModel
+      expect(site::ModelWalker).to respond_to(:each_node)
+      expect(site).to be < Lutaml::Model::Serializable
+    end
 
     context "with rules for different flavors sharing the metanorma tag" do
       let(:converter) { Metanorma::Generic::Converter.new(:generic, {}) }

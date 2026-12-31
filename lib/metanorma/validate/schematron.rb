@@ -2,7 +2,6 @@
 
 require "lutaml/model/validation/rule"
 require "lutaml/model/validation/issue"
-require_relative "../document/site_model/model_walker"
 
 module Metanorma
   module Standoc
