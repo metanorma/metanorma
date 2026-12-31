@@ -377,7 +377,7 @@ module Metanorma
         return nil unless node.is_a?(Metanorma::Document::Components::Inline::SemxElement)
         return nil unless node.element_attr == "autonum"
 
-        kaleidl_number(node.source)
+        numbering.number_for_marker(node)
       end
 
       # An element's own number: kaleidl's when numbering is on, else

@@ -200,6 +200,7 @@ module Metanorma
         @zero_id = nil
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
+        @caption_sources = {}.compare_by_identity
         @ids_by_type = {}
         @hand_numbered = []
         @counted_only = []
@@ -255,6 +256,10 @@ module Metanorma
         end
 
         label.sequence_value
+      end
+
+      def number_for_marker(marker)
+        number_for_id(@caption_sources.fetch(marker, marker.source))
       end
 
       # The local label for a model element, or nil when it is unlabeled.
@@ -578,10 +583,14 @@ module Metanorma
         end
         return nil unless label
 
-        keys = %i[id anchor].filter_map { |name| attribute_value(element, name) }
+        keys = autonum_sources(element)
         return nil if keys.empty?
 
         autonum_text(label, keys)
+      end
+
+      def autonum_sources(element)
+        %i[id anchor].filter_map { |name| attribute_value(element, name) }
       end
 
       # The text of the autonum marker whose source is the element itself.
@@ -680,13 +689,36 @@ module Metanorma
       # with the outer figure's, so the figures inside one the profile does
       # not number keep isodoc's numbers.
       def within_figure(element, type)
-        outer = @in_figure
+        outer = @outer_figure
         if figure?(element)
-          @in_figure ||= type == "figure" ? :numbered : :unnumbered
+          @outer_figure ||= type == "figure" ? element : :unnumbered
+          record_subfigure_caption(element) if type == "subfigure" && outer
         end
         yield
       ensure
-        @in_figure = outer
+        @outer_figure = outer
+      end
+
+      # In a hierarchical caption ("A.1-2") isodoc can give both the
+      # figure and subfigure markers the child's source. Redirect only
+      # the first of that pair, leaving the model and xrefs untouched.
+      def record_subfigure_caption(element)
+        keys = autonum_sources(element)
+        Array(element.fmt_name).each do |name|
+          name.span.each do |span|
+            marker = caption_parent_marker(span, keys)
+            @caption_sources[marker] = element_id(@outer_figure) if marker
+          end
+        end
+      end
+
+      def caption_parent_marker(span, keys)
+        return unless span.class_attr == "fmt-caption-label"
+
+        markers = span.semx.select do |marker|
+          marker.element_attr == "autonum" && keys.include?(marker.source)
+        end
+        markers.first if markers.size == 2
       end
 
       # The block is told by its class, not its projected type: a table
@@ -811,11 +843,11 @@ module Metanorma
       # same (xref_gen_seq.rb subfigure_increment).
       def projected_block_type(element, type)
         return "other" if unnumbered_block?(element, type)
-        unless @in_figure && figure?(element)
+        unless @outer_figure && figure?(element)
           return marked_unnumbered?(element) ? "other" : type
         end
 
-        @in_figure == :numbered ? "subfigure" : "other"
+        @outer_figure == :unnumbered ? "other" : "subfigure"
       end
 
       # A units note the flavor leaves unnumbered takes no number from the

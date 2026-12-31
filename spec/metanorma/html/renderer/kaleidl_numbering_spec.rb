@@ -364,6 +364,54 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  # In an annex isodoc points both caption markers at the subfigure.
+  # Use stale numbers for both segments so preserving either cannot pass.
+  context "with a generic annex subfigure" do
+    def figure_label(parent)
+      <<~XML.delete("\n")
+        <span class="fmt-element-name">Figure</span> <semx element="autonum" source="ann">A</semx>
+        <span class="fmt-autonum-delim">.</span><semx element="autonum" source="#{parent}">4</semx>
+        <span class="fmt-autonum-delim">-</span><semx element="autonum" source="second">7</semx>
+      XML
+    end
+
+    def annex_source
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="generic">
+          <bibdata type="standard"><title>Pictures</title><language>en</language></bibdata>
+          <sections><clause id="scope"><title>Scope</title>
+            <p id="see">See <xref target="second"><semx element="xref" source="x">
+              <fmt-xref target="second">#{figure_label('parent')}</fmt-xref>
+            </semx></xref>.</p>
+          </clause></sections>
+          <annex id="ann" autonum="A"><title>Pictures</title>
+            <figure id="parent" autonum="4">
+              <figure id="first"/>
+              <figure id="second" autonum="7">
+                <name id="name">Detail</name>
+                <fmt-name><span class="fmt-caption-label">#{figure_label('second')}</span><span class="fmt-caption-delim"> — </span><semx element="name" source="name">Detail</semx></fmt-name>
+                <fmt-xref-label>#{figure_label('parent')}</fmt-xref-label>
+              </figure>
+            </figure>
+          </annex>
+        </metanorma>
+      XML
+    end
+
+    let(:html) do
+      root = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+        .flavor_class("generic").from_xml(annex_source)
+      Nokogiri::HTML(Metanorma::Html::Generator.generate(root))
+    end
+
+    it "numbers the caption, list and reference alike", :aggregate_failures do
+      label = "Figure A.1-2"
+      expect(html.at_css("#second figcaption .caption-label").text).to eq(label)
+      expect(html.at_css('.toc-link[href="#second"]').text).to start_with(label)
+      expect(html.at_css('a.xref[href="#second"]').text).to eq(label)
+    end
+  end
+
   # The csa taste's own profile letters subfigures, which isodoc does not.
   context "with a CSA document declaring generic" do
     let(:renderer) { Metanorma::Html::StandardRenderer.new }
