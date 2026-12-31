@@ -84,6 +84,22 @@ RSpec.describe Metanorma::Standoc::Validate do
     expect(errors.first[:message]).to include("wrong")
   end
 
+  it "stages an include from a neighbouring folder inside the given folder" do
+    shared = File.join(schema_dir, "shared")
+    own = File.join(schema_dir, "own", "own.rng")
+    FileUtils.mkdir_p([shared, File.dirname(own)])
+    FileUtils.mv(File.join(schema_dir, "b.rng"), shared)
+    File.write(own, File.read(File.join(schema_dir, "a.rng"))
+      .sub("b.rng", "../shared/b.rng"))
+    Dir.mktmpdir do |outer|
+      staged = validator.stage_schema_closure(own, File.join(outer, "stage"))
+      expect(Dir.children(outer)).to eq(["stage"])
+      expect(File.file?(File.expand_path("../shared/b.rng", File.dirname(staged))))
+        .to be(true)
+    end
+    expect(validator.schema_validate_errors(own, write_doc(doc_xml))).to be_empty
+  end
+
   def write_interleaved_schema
     schema = File.join(schema_dir, "interleaved.rng")
     File.write(schema, <<~RNG)
