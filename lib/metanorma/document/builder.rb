@@ -49,6 +49,7 @@ module Metanorma
       autoload :ExtensionMetadata, "#{__dir__}/builder/extension_metadata"
       autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
       autoload :Labels, "#{__dir__}/builder/labels"
+      autoload :LinkProtect, "#{__dir__}/builder/link_protect"
       autoload :Locality, "#{__dir__}/builder/locality"
       autoload :MathCleanup, "#{__dir__}/builder/math_cleanup"
       autoload :Source, "#{__dir__}/builder/source"
@@ -1804,19 +1805,28 @@ module Metanorma
           if inline_child?(child)
             run << child
           else
-            unless run.empty?
+            unless blank_inline_run?(run)
               append(cell_model, "p",
                      paragraph(cell, "#{path}/p#{index}", authored: false,
                                                           children: run))
-              run = []
             end
+            run = []
             block(cell_model, child, "#{path}/#{index}")
           end
         end
-        return if run.empty?
+        return if blank_inline_run?(run)
 
         append(cell_model, "p",
                paragraph(cell, "#{path}/p", authored: false, children: run))
+      end
+
+      # Whether an inline run holds only whitespace, as the separators the
+      # cell parser places between block children do: such a run is not a
+      # paragraph of its own.
+      def blank_inline_run?(run)
+        run.all? do |child|
+          child.is_a?(CORE::TextContent) && child.text.to_s.strip.empty?
+        end
       end
 
       # An AsciiDoc-style cell body that arrives as one multi-line text run

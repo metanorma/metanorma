@@ -119,10 +119,8 @@ module Metanorma
         # header boundary and are preprocessed as body).
         def escape_metadata_links(text)
           return text unless legacy_header_attribute_escaped?
-          return text unless defined?(::Metanorma::Standoc::LinkProtectPreprocessor)
 
-          ::Metanorma::Standoc::LinkProtectPreprocessor.new
-            .escape_line(text, false)
+          LinkProtect.escape_line(text, false)
         rescue StandardError
           text
         end

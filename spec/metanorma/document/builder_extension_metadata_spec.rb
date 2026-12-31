@@ -2,6 +2,7 @@
 
 require_relative "../../spec_helper"
 require "ceradoc"
+require "tmpdir"
 
 RSpec.describe "Metanorma::Document::Builder extension metadata" do
   def build_source(source)
@@ -66,5 +67,45 @@ RSpec.describe "Metanorma::Document::Builder extension metadata" do
 
     expect(root.metanorma_extension.presentation_metadata.index_case_sensitive)
       .to eq("true")
+  end
+
+  it "protects bare URLs in metadata when the source starts with a blank line" do
+    Dir.mktmpdir("mxg-metadata-links") do |dir|
+      path = File.join(dir, "document.adoc")
+      File.write(path, "\n= Example\n" \
+                       ":presentation-metadata-backcover-text: https://pdfa.org\n\n" \
+                       "== Clause\n\nText.\n")
+      document = Metanorma::Document::Builder::Source.parse(
+        File.read(path), format: :asciidoc, base_dir: dir, docfile: path,
+                        resolve_includes: false,
+      )
+      node = Metanorma::Document::Builder::Attributes.from_document(
+        document, filename: path,
+      )
+      root = Metanorma::Document::Builder.build(document, node: node)
+
+      expect(root.metanorma_extension.presentation_metadata.backcover_text)
+        .to eq("link:++https://pdfa.org++[]")
+    end
+  end
+
+  it "keeps metadata URLs unescaped when the source has no leading blank line" do
+    Dir.mktmpdir("mxg-metadata-links") do |dir|
+      path = File.join(dir, "document.adoc")
+      File.write(path, "= Example\n" \
+                       ":presentation-metadata-backcover-text: https://pdfa.org\n\n" \
+                       "== Clause\n\nText.\n")
+      document = Metanorma::Document::Builder::Source.parse(
+        File.read(path), format: :asciidoc, base_dir: dir, docfile: path,
+                        resolve_includes: false,
+      )
+      node = Metanorma::Document::Builder::Attributes.from_document(
+        document, filename: path,
+      )
+      root = Metanorma::Document::Builder.build(document, node: node)
+
+      expect(root.metanorma_extension.presentation_metadata.backcover_text)
+        .to eq("https://pdfa.org")
+    end
   end
 end

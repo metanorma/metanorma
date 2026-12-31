@@ -9,13 +9,17 @@ require "yaml"
 require "fontist"
 require "fontist/manifest"
 require "metanorma-taste"
-# The lutaml plugin registers through the extension registry; the
-# consumer declares it (see macros.rb) — a bare library install
-# degrades to its absence rather than failing here.
-begin
-  require "metanorma/plugin/lutaml"
-rescue LoadError
-  # absent: lutaml diagram processing is not registered
+# Diagram and terminology plugins register their model front-end hooks
+# (Ceradoc before_parse) when their gem entry loads, as their legacy
+# Asciidoctor macros did. The consumer declares the plugins; a bare
+# library install degrades to their absence rather than failing here.
+%w(metanorma-plugin-glossarist metanorma-plugin-lutaml
+   metanorma-plugin-plantuml).each do |plugin|
+  begin
+    require plugin
+  rescue LoadError
+    # absent: the plugin's directives are not registered
+  end
 end
 require_relative "writeable"
 require_relative "validator"

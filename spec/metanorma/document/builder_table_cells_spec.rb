@@ -82,4 +82,25 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     td = built.tbody.tr.first.td.first
     expect(td.p).not_to be_nil
   end
+
+  it "does not emit an empty paragraph for whitespace between cell blocks" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="a,a,a"]
+      |===
+      | A | B | C
+
+      | X
+
+      NOTE: one
+
+      NOTE: two
+      |===
+    ADOC
+
+    expect(root.to_xml).not_to match(%r{<p[^>]*>\s*</p>})
+  end
 end
