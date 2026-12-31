@@ -284,9 +284,10 @@ module Metanorma
       private
 
       def outputdir(node)
-        if node.attr("output_dir").nil_or_empty?
+        dir = node.attr("output_dir")
+        if dir.nil? || dir.empty?
           Metanorma::Utils::localdir(node)
-        else File.join(node.attr("output_dir"), "")
+        else File.join(dir, "")
         end
       end
     end

@@ -13,6 +13,8 @@ RSpec.describe "model front-end build path without Asciidoctor" do
       require "metanorma/input"
       require "metanorma/document/builder"
       require "metanorma/document/builder/flavor_converter"
+      require "metanorma/standoc"
+      require "metanorma/generic"
 
       header, = Metanorma::Input::Asciidoc.new.header(
         "= Example\n:docnumber: 1\n\nBody.\n",
