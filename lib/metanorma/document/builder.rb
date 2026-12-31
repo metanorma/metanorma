@@ -1784,7 +1784,7 @@ module Metanorma
       # parser does; other cell styles keep their inline runs direct.
       def table_cell_content(cell_model, cell, path, header: false)
         children = table_cell_children(cell, inline_only: header)
-        if header
+        if header && children.all? { |child| inline_child?(child) }
           inline_content(cell_model, cell, path, children: children)
           return
         end
@@ -1856,6 +1856,11 @@ module Metanorma
           return children if text.nil? || text.empty?
 
           if inline_only
+            blocks = parse_table_cell_blocks(text)
+            if blocks.any? { |block| !block.is_a?(CORE::ParagraphBlock) }
+              return blocks
+            end
+
             inline = parse_table_cell_inline(text)
             return inline.empty? ? children : inline
           end
