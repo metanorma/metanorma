@@ -166,6 +166,61 @@ RSpec.describe Metanorma::Utils::AnchorRanges do
     end
   end
 
+  describe "one-pass subtree ranges" do
+    let(:id_only_doc) do
+      Nokogiri::XML(<<~XML)
+        <root anchor="r">
+          <section anchor="s1">
+            <para anchor="p1">Nested</para>
+          </section>
+          <para id="between">Id only</para>
+          <section anchor="s2"/>
+        </root>
+      XML
+    end
+
+    let(:nested_doc) do
+      Nokogiri::XML(<<~XML)
+        <root>
+          <outer anchor="o1">
+            <inner anchor="i1">
+              <leaf anchor="l1"/>
+            </inner>
+            <inner anchor="i2"/>
+          </outer>
+          <outer anchor="o2">
+            <leaf id="id-only"/>
+            <leaf anchor="l2"/>
+          </outer>
+        </root>
+      XML
+    end
+
+    it "matches the legacy range ends across id-only nodes" do
+      ranges = described_class.new(id_only_doc)
+      expect(ranges.anchor_map.map { |e| [e[:anchor], e[:next_anchor]] })
+        .to eq([["r", nil], ["s1", nil], ["p1", nil], [nil, "s2"],
+                ["s2", nil]])
+    end
+
+    it "keeps the trailing end when an id-only node follows the subtree" do
+      expect(described_class.new(id_only_doc).anchor_to_last_ord["s1"])
+        .to eq 4
+    end
+
+    it "tracks sibling and descendant ranges by nesting depth" do
+      expect(described_class.new(nested_doc).anchor_map
+        .map { |e| [e[:anchor], e[:next_anchor]] })
+        .to eq([["o1", "o2"], ["i1", "i2"], ["l1", "i2"], ["i2", "o2"],
+                ["o2", nil], [nil, "l2"], ["l2", nil]])
+    end
+
+    it "derives subtree ends from the linear enter/exit pass" do
+      expect(described_class.new(nested_doc).anchor_to_last_ord)
+        .to include("o1" => 3, "i1" => 2, "l1" => 2, "i2" => 3, "l2" => 6)
+    end
+  end
+
   describe "performance characteristics" do
     it "builds hash lookups only once" do
       # First call builds the hashes
