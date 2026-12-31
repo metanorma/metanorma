@@ -43,6 +43,14 @@ RSpec.describe "HTML renderer document order" do
     end
   end
 
+  %w[admonition quote].each do |block|
+    it "renders a listing between paragraphs inside <#{block}>" do
+      code = '<sourcecode id="code"><body>two</body></sourcecode>'
+      html = page("<#{block} id='b1'><p>one</p>#{code}<p>three</p></#{block}>")
+      expect(words(html.at_css("#b1"))).to eq(%w[one two three])
+    end
+  end
+
   it "puts the label first when a note starts with a list" do
     html = page("<note id='n1'><name>NOTE</name><fmt-name>NOTE</fmt-name>" \
                 "<ul id='u1'><li id='l1'><p>one</p></li></ul><p id='p1'>two</p></note>")

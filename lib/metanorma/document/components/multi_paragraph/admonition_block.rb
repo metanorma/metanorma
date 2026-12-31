@@ -66,6 +66,12 @@ module Metanorma
           attribute :table,
                     "Metanorma::Document::Components::Tables::TableBlock",
                     collection: true
+          attribute :formula,
+                    "Metanorma::Document::Components::AncillaryBlocks::FormulaBlock",
+                    collection: true
+          attribute :sourcecode,
+                    "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock",
+                    collection: true
 
           # Presentation-specific elements
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
@@ -103,6 +109,8 @@ module Metanorma
             map_element "quote", to: :quote
             map_element "figure", to: :figure
             map_element "table", to: :table
+            map_element "formula", to: :formula
+            map_element "sourcecode", to: :sourcecode
             map_element "fmt-name", to: :fmt_name
           end
         end

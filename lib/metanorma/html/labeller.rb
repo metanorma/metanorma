@@ -75,6 +75,7 @@ module Metanorma
       ].freeze
 
       SECTION_NAMES = [
+        *ANNEX_NAMES,
         "Metanorma::Document::Components::Sections::BasicSection",
         "Metanorma::Standoc::Document::Sections::ClauseSection",
         "Metanorma::Standoc::Document::Sections::ContentSection",
@@ -780,9 +781,9 @@ module Metanorma
         return [:root, "document"] if document_root?(element)
         return [:root, "document"] if kind_of_any?(element, SECTIONS_CONTAINER_NAMES)
         return [:preface, "preface"] if preface?(element)
-        # An annex nested in an annex is one of its clauses ("B.1").
-        if kind_of_any?(element, ANNEX_NAMES)
-          return [:section, annex ? clause_type(depth) : "annex"]
+        # Nested AnnexSections are clauses and follow the section rules below.
+        if !annex && kind_of_any?(element, ANNEX_NAMES)
+          return [:section, "annex"]
         end
         if @hoisted_id && element_id(element) == @hoisted_id
           return [:section, clause_type(depth)]
@@ -1091,7 +1092,7 @@ module Metanorma
       def relevant?(element)
         return false unless element.is_a?(Lutaml::Model::Serializable)
 
-        @relevant_names ||= SECTION_NAMES + REFERENCES_NAMES + ANNEX_NAMES +
+        @relevant_names ||= SECTION_NAMES + REFERENCES_NAMES +
           TERM_NAMES + LIST_NAMES + BLOCK_KINDS.keys + [SOURCECODE_NAME]
         kind_of_any?(element, @relevant_names) || term?(element) ||
           maps_element?(element, SECTION_ELEMENTS)

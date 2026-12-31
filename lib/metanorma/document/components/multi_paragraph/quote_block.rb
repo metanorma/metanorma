@@ -23,6 +23,9 @@ module Metanorma
           attribute :formula,
                     Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
                     collection: true
+          attribute :sourcecode,
+                    "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock",
+                    collection: true
           attribute :bookmark, Metanorma::Document::Components::IdElements::Bookmark,
                     collection: true
           attribute :attribution, "Metanorma::Document::Components::Inline::AttributionElement"
@@ -52,6 +55,7 @@ module Metanorma
             map_element "note", to: :note
             map_element "dl", to: :dl
             map_element "formula", to: :formula
+            map_element "sourcecode", to: :sourcecode
             map_element "bookmark", to: :bookmark
             map_element "attribution", to: :attribution
           end

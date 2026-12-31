@@ -97,10 +97,14 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
-  def generic_numbers(root, ids)
-    labeller = Metanorma::Html::Labeller.new(
+  def generic_labeller(root)
+    Metanorma::Html::Labeller.new(
       Metanorma::Html::LabelProfile.path_for("generic"), root: root
     )
+  end
+
+  def generic_numbers(root, ids)
+    labeller = generic_labeller(root)
     ids.to_h { |id| [id, labeller.number_for_id(id)] }
   end
 
@@ -115,6 +119,16 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
 
   # isodoc's own numbers for these documents, read from its presentation XML.
   {
+    "formulas and listings inside a warning and after it" => [
+      '<admonition type="warning"><formula id="foa"/>' \
+      '<sourcecode id="srca"/></admonition>' \
+      '<formula id="fob"/><sourcecode id="figb"/>',
+      { "foa" => "1", "srca" => "1", "fob" => "2", "figb" => "2" },
+    ],
+    "a quoted listing before another listing" => [
+      '<quote><sourcecode id="srca"/></quote><sourcecode id="figb"/>',
+      { "srca" => "1", "figb" => "2" },
+    ],
     "a formula in a requirement in the document sequence" => [
       '<formula id="f1"/><requirement id="r"><description>' \
       '<formula anchor="fr" original-id="fr"/></description>' \
@@ -189,6 +203,25 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       root = Metanorma::Standoc::Document::Root.from_xml(source)
       expect(generic_numbers(root, %w[s t])).to eq("s" => nil, "t" => nil)
     end
+  end
+
+  def document_with_unnumbered_annex_clause
+    source = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic">
+        <sections/><annex id="a" autonum="A">
+          <clause id="aa"/>
+          <clause id="ab" unnumbered="true"><clause id="abb"/></clause>
+          <clause id="ac"><clause id="ad"/></clause>
+        </annex>
+      </metanorma>
+    XML
+    Metanorma::Standoc::Document::Root.from_xml(source)
+  end
+
+  it "skips an unnumbered annex clause and its descendants" do
+    labels = generic_labeller(document_with_unnumbered_annex_clause)
+    expect(%w[aa ab abb ac ad].map { |id| labels.label_for_id(id)&.value })
+      .to eq(["A.1", nil, nil, "A.2", "A.2.1"])
   end
 
   it "does not count a clause inside an unnumbered one" do
