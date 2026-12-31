@@ -31,7 +31,7 @@ module Metanorma
       attr_reader :name, :base_flavor, :gem, :model_root, :processor,
                   :renderers, :pubid_module, :branding_dir,
                   :publisher_abbr, :doctype_map, :semantic_input,
-                  :html_engine, :label_style
+                  :html_engine, :label_style, :converter
 
       def self.engine_choice(kind, value)
         choices = ENGINE_OPTIONS.fetch(kind) do
@@ -49,7 +49,8 @@ module Metanorma
       def initialize(name:, base_flavor: nil, gem: nil, model_root: nil,
                      processor: nil, renderers: {}, pubid_module: nil,
                      branding_dir: nil, publisher_abbr: nil, doctype_map: {},
-                     semantic_input: false, html_engine: nil, label_style: nil)
+                     semantic_input: false, html_engine: nil, label_style: nil,
+                     converter: nil)
         @name = name&.to_sym
         @base_flavor = base_flavor&.to_sym
         @gem = gem || "metanorma-#{name}"
@@ -63,9 +64,22 @@ module Metanorma
         @semantic_input = semantic_input
         @html_engine = self.class.engine_choice(:html_engine, html_engine)
         @label_style = label_style
+        @converter = converter
       end
 
       def taste? = !!base_flavor
+
+      # The flavor's semantic converter class (Metanorma::<Flavor>::Converter):
+      # the class itself when the registration declared one, else the class
+      # the flavor converter registered in Metanorma's converter registry.
+      def converter_class
+        return converter if converter
+
+        defined?(Metanorma::Standoc::ConverterRegistry) or return nil
+        Metanorma::Standoc::ConverterRegistry.for(name) ||
+          (base_flavor &&
+            Metanorma::Standoc::ConverterRegistry.for(base_flavor))
+      end
 
       # The label-style profile the flavor declares for this document, or
       # nil when it declares none. A document-dependent resolver takes

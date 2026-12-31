@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "asciidoctor"
 require_relative "flavor_loader"
 
 module Metanorma
@@ -109,7 +108,7 @@ module Metanorma
       # @return [Object] The flavor's presentation XML converter, or a
       #   {DocumentHtmlConverter}, ready to pass to {.init}. Both accept the
       #   established +convert+ signature.
-      # @raise [RuntimeError] If no Asciidoctor converter is registered
+      # @raise [RuntimeError] If no Metanorma converter is registered
       #   for the resolved flavor, or if the converter does not support
       #   the requested output stage.
       def self.resolve_converter(flavor, presxml: true, html_engine: nil,
@@ -123,13 +122,14 @@ module Metanorma
         DocumentHtmlConverter.new(flavor)
       end
 
-      # The flavor's registered Asciidoctor converter's presentation-XML
-      # converter.
+      # The flavor's semantic converter's presentation-XML converter. The
+      # converter class is resolved through the flavor table (which each
+      # flavor converter populates from its register_for) and initialized
+      # for metadata-only use: no Asciidoctor converter machinery.
       def self.flavor_converter(resolved)
-        conv_class = ::Asciidoctor::Converter.for(resolved.to_s) ||
-          ::Asciidoctor::Converter.for(resolved) or
-          raise "No Asciidoctor converter registered for #{resolved}"
-        conv_instance = conv_class.new(resolved.to_s, {})
+        conv_class = Metanorma::Core::Flavors.converter_for(resolved) or
+          raise "No Metanorma converter registered for #{resolved}"
+        conv_instance = conv_class.for_model(resolved.to_s, nil)
         conv_instance.respond_to?(:presentation_xml_converter) or
           raise "Flavor #{resolved} does not support " \
                 "presentation XML conversion"

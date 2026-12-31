@@ -217,7 +217,8 @@ module Metanorma
       end
     end
 
-    # Get XML root tags for processors with Asciidoctor backends
+    # Get XML root tags for processors with backends, resolved through
+    # the flavor table's converter factory (no Asciidoctor document).
     #
     # @return [Hash<Symbol, String>] Hash mapping processor names to their XML root tags
     #
@@ -227,8 +228,11 @@ module Metanorma
     def root_tags
       @processors.inject({}) do |acc, (k, v)|
         if v.asciidoctor_backend
-          x = Asciidoctor.load nil, { backend: v.asciidoctor_backend }
-          acc[k] = x.converter.xml_root_tag
+          conv_class = Metanorma::Core::Flavors
+            .converter_for(v.asciidoctor_backend) or
+            raise "No Metanorma converter registered for " \
+                  "#{v.asciidoctor_backend}"
+          acc[k] = conv_class.for_model(v.asciidoctor_backend, nil).xml_root_tag
         end
         acc
       end

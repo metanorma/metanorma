@@ -15,7 +15,8 @@ module Metanorma
     # surface alone, without the Asciidoctor converter machinery.
     class FlavorConverter
       def self.for(backend, node)
-        converter_class = Metanorma::Standoc::ConverterRegistry.for(backend) or
+        converter_class = Metanorma::Core::Flavors.converter_for(backend) ||
+          Metanorma::Standoc::ConverterRegistry.for(backend) or
           raise ArgumentError,
                 "No Metanorma converter is registered for backend " \
                 "#{backend.inspect}"

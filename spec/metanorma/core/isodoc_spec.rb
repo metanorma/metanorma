@@ -90,21 +90,23 @@ RSpec.describe Metanorma::Core::Isodoc do
     end
     let(:converter_class) do
       klass = Class.new
-      allow(klass).to receive(:new).and_return(converter_instance)
+      allow(klass).to receive(:for_model).and_return(converter_instance)
       klass
     end
 
     before do
       allow(Metanorma::Core::FlavorLoader).to receive(:load_flavor)
         .with(:demo, log: nil).and_return(:demo)
-      allow(::Asciidoctor::Converter).to receive(:for).and_return(nil)
-      allow(::Asciidoctor::Converter).to receive(:for).with("demo")
-        .and_return(converter_class)
+      allow(Metanorma::Core::Flavors).to receive(:converter_for)
+        .and_return(nil)
+      allow(Metanorma::Core::Flavors).to receive(:converter_for)
+        .with(:demo).and_return(converter_class)
     end
 
-    it "returns presentation xml converter via Asciidoctor::Converter.for" do
+    it "returns the presentation xml converter via the flavor factory" do
       expect(described_class.resolve_converter(:demo, presxml: true))
         .to equal(isodoc_instance)
+      expect(converter_class).to have_received(:for_model).with("demo", nil)
       expect(converter_instance).to have_received(:presentation_xml_converter)
         .with(instance_of(Metanorma::Core::Isodoc::EmptyNode))
     end
@@ -121,13 +123,11 @@ RSpec.describe Metanorma::Core::Isodoc do
       end.to raise_error(ArgumentError, /Unknown html_engine :isodoc/)
     end
 
-    it "raises when no Asciidoctor converter is registered" do
-      allow(::Asciidoctor::Converter).to receive(:for).with("demo")
-        .and_return(nil)
-      allow(::Asciidoctor::Converter).to receive(:for).with(:demo)
+    it "raises when no Metanorma converter is registered" do
+      allow(Metanorma::Core::Flavors).to receive(:converter_for).with(:demo)
         .and_return(nil)
       expect { described_class.resolve_converter(:demo) }
-        .to raise_error(/No Asciidoctor converter registered/)
+        .to raise_error(/No Metanorma converter registered/)
     end
 
     it "raises when the flavor does not support the requested conversion" do

@@ -62,6 +62,18 @@ module Metanorma
           canonical
         end
 
+        # Compile-time: the flavor's semantic converter class for a
+        # backend or flavor name (tastes resolve through their base
+        # chain). The class comes from the flavor table's converter
+        # field, else the converter registry the flavor converters
+        # register in.
+        def converter_for(type)
+          entry = table.canonical(type) || table.find_by_name(type)
+          entry&.converter_class ||
+            (defined?(Metanorma::Standoc::ConverterRegistry) &&
+              Metanorma::Standoc::ConverterRegistry.for(type))
+        end
+
         # Render-time: renderer class for (document, format).
         def renderer_for(document, format:, **options)
           table.renderer_for(format, document, **options)
@@ -118,6 +130,7 @@ module Metanorma
               semantic_input: flavor.semantic_input,
               html_engine: flavor.html_engine,
               label_style: shareable_label_style(flavor),
+              converter: flavor.converter_class,
             },
           )
         rescue Ractor::IsolationError => e
