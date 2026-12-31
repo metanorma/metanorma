@@ -262,6 +262,52 @@ module Metanorma
         end
         private :schematron_root_class
 
+        # A flavor names its own Schematron file here, relative to the
+        # directory of the file that defines this method. Its rules read the
+        # unqualified tree, so they name elements without a namespace prefix.
+        def schematron_file
+          nil
+        end
+
+        def schematron_file_validate(doc)
+          schematron_file or return
+          svrl = schematron_report(doc)
+          svrl.xpath("//*[local-name() = 'failed-assert' or " \
+                     "local-name() = 'successful-report']").each do |finding|
+            # The log reads " :: " as the start of a context string.
+            @log.add("STANDOC_80",
+                     schematron_element(doc, finding["location"]),
+                     params: [finding.text.strip.gsub(/ ::(?= )/, ":")])
+          end
+        end
+
+        # A rule can match a text or comment node, which the log cannot
+        # locate: take the element holding it. Leptris gives "/text()" alone
+        # for an attribute, so that finding has no position.
+        def schematron_element(doc, location)
+          path = location.sub(%r{/(@[^/]+|(text|comment)\(\)(\[\d+\])?)\z}, "")
+          path.empty? ? nil : doc.at(path)
+        end
+        private :schematron_element
+
+        def schematron_report(doc)
+          path = schematron_path
+          schema = Leptris::XML::Schematron.parse(File.read(path))
+          report = schema.validate(Leptris::XML.parse(to_xml(doc)))
+          report.is_a?(String) and raise Leptris::XML::Error, report
+          report
+        rescue SystemCallError, Leptris::XML::Error => e
+          @conv.clean_abort("Schematron validation with #{path} failed " \
+                            "with error: #{e.message}", doc)
+        end
+        private :schematron_report
+
+        def schematron_path
+          source = method(:schematron_file).source_location.first
+          File.expand_path(schematron_file, File.dirname(source))
+        end
+        private :schematron_path
+
         def schematron_diagnostics(model)
           walker = Metanorma::Document::SiteModel::ModelWalker
           nodes = walker.each_node(model)

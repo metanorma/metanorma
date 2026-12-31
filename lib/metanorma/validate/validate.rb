@@ -93,6 +93,8 @@ module Metanorma
         image_validate(doc)
         block_validate(doc)
         math_validate(doc)
+        # Here, not in validate, which some flavors replace.
+        schematron_file_validate(doc)
       end
 
       # Stops the build when a diagnostic's policy resolves to error.
