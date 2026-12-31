@@ -46,6 +46,7 @@ module Metanorma
     autoload :FormattedReference, "metanorma/document/formatted_reference"
     autoload :ReferenceAnchor, "metanorma/document/reference_item"
     autoload :ReferenceItem, "metanorma/document/reference_item"
+    autoload :ReferenceItemData, "metanorma/document/reference_item"
     autoload :Relaton, "metanorma/document/relaton"
     autoload :RenderingContract, "metanorma/document/rendering_contract"
     autoload :Root, "metanorma/document/root"
