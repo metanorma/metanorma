@@ -99,11 +99,12 @@ module Metanorma
               if all_bibliography_entries?(children)
                 entries = []
                 children.each do |child|
-                  next if comment?(child) ||
-                    ignorable_bibliography_paragraph?(child)
+                  next if comment?(child)
 
                   if (entry = entry_paragraph(child))
                     entries << entry
+                  elsif ignorable_bibliography_paragraph?(child)
+                    next
                   else
                     append_annotations(entries.last, child)
                   end
@@ -122,12 +123,13 @@ module Metanorma
             def all_bibliography_entries?(children)
               entries = 0
               children.each do |child|
-                next if comment?(child) ||
-                  ignorable_bibliography_paragraph?(child)
+                next if comment?(child)
                 return false unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
                 if entry_paragraph(child)
                   entries += 1
+                elsif ignorable_bibliography_paragraph?(child)
+                  next
                 elsif annotation_paragraph?(child) && entries.positive?
                   next
                 else
@@ -152,14 +154,13 @@ module Metanorma
               result = []
               current = nil
               children.each do |child|
-                if ignorable_bibliography_paragraph?(child)
-                  current = nil
-                  next
-                end
                 if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
                     (entry = entry_paragraph(child))
                   result << entry
                   current = entry
+                elsif ignorable_bibliography_paragraph?(child)
+                  current = nil
+                  next
                 elsif current && annotation_paragraph?(child)
                   append_annotations(current, child)
                 else
@@ -204,8 +205,6 @@ module Metanorma
                 node = children[index]
                 if comment?(node)
                   index += 1
-                elsif ignorable_bibliography_paragraph?(node)
-                  index += 1
                 elsif node.is_a?(::Ceradoc::CoreModel::AnnotationBlock)
                   node.set_attr(
                     "biblio-after",
@@ -217,6 +216,8 @@ module Metanorma
                 elsif node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
                   if (entry = entry_paragraph(node))
                     add_entry(bibliography, entry)
+                    index += 1
+                  elsif ignorable_bibliography_paragraph?(node)
                     index += 1
                   elsif annotation_paragraph?(node) &&
                       !Array(bibliography.entries).empty?

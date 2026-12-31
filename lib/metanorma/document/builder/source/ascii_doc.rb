@@ -575,6 +575,7 @@ module Metanorma
               TermMacros.apply(core)
               CodeSpans.apply(core)
               BareLinks.apply(core)
+              demote_bare_scheme_links(core)
               Autolinks.apply(core)
               Bibliographies.apply(core)
               Links.repair_split_links(core)
@@ -2342,6 +2343,41 @@ module Metanorma
 
             # Every model object's child collections, with the owner and
             # the attribute holding each collection.
+            # A bare scheme word (`http` in `(http URIs)`) is not a URL: the
+            # legacy front end keeps it as text. Ceradoc's AsciiDoc parser
+            # turns it into a link whose target and text are the word.
+            def demote_bare_scheme_links(core)
+              each_child_list(core) do |parent, attribute, children|
+                changed = false
+                updated = children.map do |child|
+                  if bare_scheme_link?(child)
+                    changed = true
+                    node = ::Ceradoc::CoreModel::TextContent.new(
+                      text: child.target.to_s,
+                    )
+                    if node.respond_to?(:source_line=) &&
+                        child.respond_to?(:source_line) && child.source_line
+                      node.source_line = child.source_line
+                    end
+                    node
+                  else
+                    child
+                  end
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def bare_scheme_link?(node)
+              return false unless
+                node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                  node.resolve_format_type == "link"
+
+              target = node.target.to_s
+              /\A(?:https?|ftp|file|irc)\z/i.match?(target) &&
+                node.content.to_s.strip == target
+            end
+
             def each_child_list(node, seen = {}.compare_by_identity, &blk)
               return if node.nil? || seen[node]
 
