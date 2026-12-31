@@ -973,6 +973,7 @@ module Metanorma
           ol: %i[self render_ordered_list],
           dl: %i[self render_definition_list],
           table: %i[self render_table],
+          figure: %i[self render_figure],
           formula: %i[self render_formula],
           sourcecode: %i[self render_sourcecode],
           note: %i[coordinator render_note],

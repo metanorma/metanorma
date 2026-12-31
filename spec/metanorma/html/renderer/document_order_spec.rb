@@ -51,6 +51,12 @@ RSpec.describe "HTML renderer document order" do
     end
   end
 
+  it "renders a quoted figure between its surrounding paragraphs" do
+    figure = '<figure id="quoted"><pre>two</pre></figure>'
+    html = page(%(<quote id="q"><p>one</p>#{figure}<p>three</p></quote>))
+    expect(words(html.at_css("#q"))).to eq(%w[one two three])
+  end
+
   it "puts the label first when a note starts with a list" do
     html = page("<note id='n1'><name>NOTE</name><fmt-name>NOTE</fmt-name>" \
                 "<ul id='u1'><li id='l1'><p>one</p></li></ul><p id='p1'>two</p></note>")

@@ -470,15 +470,38 @@ module Metanorma
       end
 
       def project_children(element, kind, type, depth, annex)
+        params = child_params_for(kind, type, depth, annex)
         children_of(element, kind).flat_map do |child|
-          node = project(child, **child_params_for(kind, type, depth, annex))
-          if node["type"] == "subfigure"
-            [node, *lift_subfigures(node)]
-          elsif provision_context?(type) && provision_context?(node["type"])
-            nested_provision(node)
-          else
-            [node]
-          end
+          node = project(child, **params)
+          projected_siblings(node, type, params[:annex])
+        end
+      end
+
+      def projected_siblings(node, parent_type, annex)
+        type = node["type"]
+        return [node, *lift_subfigures(node)] if type == "subfigure"
+        if provision_context?(parent_type) && provision_context?(type)
+          return nested_provision(node)
+        end
+        return annex_table(node) if annex && type == "table"
+
+        [node]
+      end
+
+      # Kaleidl nests a table under its parent table ("A.1.1"). isodoc
+      # counts both in the annex ("A.1", "A.2"). Keep the outer table's
+      # contents in order and its note context on a separate wrapper.
+      def annex_table(node)
+        return [node] unless contains_table?(node)
+
+        contents = node.slice("context", "children")
+        [node.except("context").merge("children" => []),
+         contents.merge("id" => unnamed_id, "type" => "other")]
+      end
+
+      def contains_table?(node)
+        node["children"].any? do |child|
+          child["type"] == "table" || contains_table?(child)
         end
       end
 
@@ -776,7 +799,9 @@ module Metanorma
 
       def within_example(element)
         outer = @in_example
-        @in_example = true if block_type(element) == "example"
+        # FIGURE_NO_CLASS excludes source code inside <example> only.
+        # Listings inside <termexample> still take a figure number.
+        @in_example = true if maps_element?(element, %w[example])
         yield
       ensure
         @in_example = outer
@@ -1095,6 +1120,11 @@ module Metanorma
       def ordered_members(element)
         children = document_order(element).map(&:last)
         children = declared_children(element) if children.empty?
+        # Like StandardRenderer#render_term_definitions, use the formatted
+        # definition when present. Its blocks repeat the semantic ones.
+        if kind_of_any?(element, TERM_NAMES) && element.fmt_definition
+          children -= Array(element.definition)
+        end
         children.grep(Lutaml::Model::Serializable)
       end
 

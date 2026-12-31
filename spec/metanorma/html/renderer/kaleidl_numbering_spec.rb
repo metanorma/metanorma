@@ -129,6 +129,10 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       '<quote><sourcecode id="srca"/></quote><sourcecode id="figb"/>',
       { "srca" => "1", "figb" => "2" },
     ],
+    "a quoted figure before a body figure" => [
+      '<quote><figure id="quoted"/></quote><figure id="body"/>',
+      { "quoted" => "1", "body" => "2" },
+    ],
     "a formula in a requirement in the document sequence" => [
       '<formula id="f1"/><requirement id="r"><description>' \
       '<formula anchor="fr" original-id="fr"/></description>' \
@@ -236,6 +240,79 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       root = section_root(%(<clause id="c">#{blocks}</clause>))
       expect(generic_numbers(root, numbers.keys)).to eq(numbers)
     end
+  end
+
+  def term_and_following_clause(content, following)
+    section_root(<<~XML)
+      <terms id="terms"><term id="speed">#{content}</term></terms>
+      <clause id="after">#{following}</clause>
+    XML
+  end
+
+  def definition_with_formula
+    <<~XML
+      <definition id="d"><verbal-definition>
+        <formula anchor="ft" original-id="ft"/>
+      </verbal-definition></definition>
+      <fmt-definition><semx element="definition" source="d">
+        <formula id="ft" anchor="ft"/>
+      </semx></fmt-definition>
+    XML
+  end
+
+  it "counts a formula in both forms of a term definition only once" do
+    root = term_and_following_clause(definition_with_formula,
+                                     '<formula id="fb"/>')
+    expect(generic_numbers(root, %w[ft fb])).to eq("ft" => "1", "fb" => "2")
+  end
+
+  %w[termnote termexample].product(%w[formula table figure sourcecode])
+    .each do |container, block|
+    it "counts #{block} blocks in a #{container} in document order" do
+      pair = %(<#{block} id="a"/><#{block} id="b"/>)
+      content = "<#{container}>#{pair}</#{container}>"
+      root = term_and_following_clause(content, %(<#{block} id="later"/>))
+      expect(generic_numbers(root, %w[a b later]))
+        .to eq("a" => "1", "b" => "2", "later" => "3")
+    end
+  end
+
+  def term_note_with_listing
+    content = <<~XML
+      <termnote id="tn"><p>Illustrations</p>
+        <sourcecode id="listing"><body>code</body></sourcecode>
+        <figure id="sketch"><pre>sketch</pre></figure>
+      </termnote>
+    XML
+    term_and_following_clause(content, '<figure id="last"/>')
+  end
+
+  it "prints a term note's listing before the figure numbered after it" do
+    root = term_note_with_listing
+    root.type = "presentation"
+    html = Nokogiri::HTML(Metanorma::Html::Generator.generate(root))
+    expect(html.css("#tn figure").map { |node| node["id"] })
+      .to eq(%w[listing sketch])
+  end
+
+  def annex_with_nested_tables
+    source = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic">
+        <sections/><annex id="ann" autonum="A">
+          <table id="outer"><tbody><tr><td>
+            <table id="inner"><tbody><tr><td>Cell</td></tr></tbody></table>
+          </td></tr></tbody></table>
+          <table id="later"/>
+        </annex>
+      </metanorma>
+    XML
+    Metanorma::Standoc::Document::Root.from_xml(source)
+  end
+
+  it "counts nested annex tables in the annex sequence" do
+    labels = generic_labeller(annex_with_nested_tables)
+    expect(%w[outer inner later].map { |id| labels.label_for_id(id)&.value })
+      .to eq(["Table A.1", "Table A.2", "Table A.3"])
   end
 
   %w[number="5" subsequence="x"].each do |override|
