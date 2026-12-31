@@ -35,8 +35,6 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| collect_definitions(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
-                return if node.is_a?(::Ceradoc::CoreModel::TableCell)
-
                 remember_definition(node) if
                   node.is_a?(::Ceradoc::CoreModel::FootnoteElement)
                 if node.is_a?(::Ceradoc::CoreModel::TextContent)
@@ -84,8 +82,6 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| walk(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
-                return if node.is_a?(::Ceradoc::CoreModel::TableCell)
-
                 fill_reuse(node)
                 node.class.attributes.each_key do |name|
                   value = node.public_send(name)

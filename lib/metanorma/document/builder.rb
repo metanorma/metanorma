@@ -1825,6 +1825,7 @@ module Metanorma
       def table_cell_children(cell, inline_only: false)
         children = Array(cell.children)
         if cell.style.to_s == "asciidoc"
+          return children if children.any? { |child| !inline_child?(child) }
           if !children.empty? && children.all? { |child| inline_child?(child) } &&
               children.any? { |child| !child.is_a?(CORE::TextContent) }
             result = children.flat_map do |child|
