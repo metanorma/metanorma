@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "activation"
 require_relative "core/version"
 require "asciidoctor"
 require_relative "config/config"
