@@ -2,6 +2,7 @@
 
 require "base64"
 require "date"
+require "pathname"
 
 module Metanorma
   module Document
@@ -904,8 +905,12 @@ module Metanorma
         end
 
         # A relative image target resolves under +imagesdir+, as
-        # Asciidoctor does; the image cleanup that inlines the data URI
-        # reads the file from the resolved path.
+        # Asciidoctor does; the resolved path is normalized so a target
+        # reaching outside imagesdir (e.g. the plugin's
+        # ../_plantuml_images/<file>) comes back to its document-relative
+        # path, as Asciidoctor's own image path normalization does. The image
+        # cleanup that inlines the data URI reads the file from the resolved
+        # path.
         def image_source(node)
           target = node.src.to_s
           imagesdir = @node&.attr("imagesdir")
@@ -913,7 +918,7 @@ module Metanorma
           return target if target.start_with?("/", "data:") ||
             target.match?(/\A[a-z][a-z0-9+.-]*:/i)
 
-          File.join(imagesdir, target)
+          Pathname.new(File.join(imagesdir, target)).cleanpath.to_s
         end
 
         def image_type(source)

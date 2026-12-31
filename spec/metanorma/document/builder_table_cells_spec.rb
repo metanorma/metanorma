@@ -73,6 +73,26 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(table.tbody.tr.first.th.first.text.join).to eq("A")
   end
 
+  it "keeps a multi-line h| first row in tbody" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="a,a"]
+      |===
+      h| A
+      h| B
+
+      h| row | val
+      |===
+    ADOC
+    table = root.sections.clause.first.tables.first
+    expect(table.thead).to be_nil
+    expect(table.tbody.tr.length).to eq(2)
+    expect(table.tbody.tr.first.th.map { |th| th.text.join }).to eq(%w(A B))
+  end
+
   it "still wraps inline runs around a block inside an AsciiDoc cell" do
     footnote = core::FootnoteElement.new(content: "note")
     built = build_table(cell(style: "asciidoc", children: [

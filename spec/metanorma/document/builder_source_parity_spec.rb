@@ -308,6 +308,20 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(figure.unnumbered).to eq(true)
   end
 
+  it "normalizes a relative image target against imagesdir" do
+    root = build_source(<<~ADOC)
+      = Example
+      :imagesdir: images
+
+      == Clause
+
+      image::../_plantuml_images/a.svg[]
+    ADOC
+
+    figure = first_clause(root).figures.first
+    expect(figure.image.source).to eq("_plantuml_images/a.svg")
+  end
+
   it "leaves a bare cross reference without display text" do
     root = build_source(<<~ADOC)
       = Example

@@ -57,8 +57,7 @@ module Metanorma
                 table.cols = cols.split(",").map(&:strip)
               end
               headers = header_row_count(original)
-              implicit = implicit_header_row?(source_rows) &&
-                !explicit_header_cells?(source_rows.first)
+              implicit = implicit_header_row?(source_rows)
               if headers.zero? && !noheader?(original) &&
                   (header_row?(original) || implicit)
                 headers = 1
@@ -125,18 +124,26 @@ module Metanorma
               end
             end
 
-            # AsciiDoc's implicit header row: the first row followed by a
-            # blank line (`header=true` on the parse model row is the
-            # parser's all-header-cells guess, not this rule). The blank
-            # line shows as a source-line gap before the second row.
-            def explicit_header_cells?(row)
-              return false if row.nil?
+            # AsciiDoc's implicit header row: a single-line first row
+            # followed by a blank line (`header=true` on the parse model row
+            # is the parser's all-header-cells guess, not this rule). A first
+            # row that spans lines cancels the implicit header even when its
+            # cells carry the h| spec, as Asciidoctor's table parser does.
+            def single_line_row?(row)
+              columns = Array(row.columns)
+              return false if columns.empty?
 
-              Array(row.columns).any? { |column| column.style.to_s == "h" }
+              starts = columns.filter_map(&:source_line).uniq
+              return false if starts.size > 1
+
+              columns.all? do |column|
+                Array(column.content).map(&:to_s).join.count("\n").zero?
+              end
             end
 
             def implicit_header_row?(source_rows)
               return false if source_rows.size < 2
+              return false unless single_line_row?(source_rows.first)
 
               first = source_row_lines(source_rows[0])
               second = source_row_lines(source_rows[1])
