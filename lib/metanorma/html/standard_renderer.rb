@@ -1225,7 +1225,7 @@ module Metanorma
 
       def render_term_note(note)
         attrs = element_attrs(id: safe_attr(note, :id), class: "note-block")
-        label = extract_termnote_label(note)
+        label = numbered_termnote_label(note)
         parts = []
         note_content_parts = []
         note.p&.each do |para|
@@ -1868,6 +1868,35 @@ module Metanorma
         clauses.filter_map { |cl| render(cl, level: level + 1) }.join
       end
 
+      # A term note that stands alone is named without a number. When term
+      # notes have their own sequence, its label takes the place of the
+      # marked caption, and the rest of the formatted name stays.
+      def numbered_termnote_label(note)
+        caption = unnumbered_term_note_caption(note)
+        number = caption && numbering&.term_note_label(note)
+        @term_note_number = [caption, number] if number
+        extract_termnote_label(note)
+      ensure
+        @term_note_number = nil
+      end
+
+      # The caption isodoc marks in the formatted name, unless it carries
+      # a number already or the author named the note.
+      def unnumbered_term_note_caption(note)
+        return unless Array(safe_attr(note, :name)).empty?
+
+        spans = Array(safe_attr(note, :fmt_name)).flat_map { |n| Array(n.span) }
+        caption = spans.find { |span| span.class_attr == "fmt-caption-label" }
+        caption unless caption && extract_plain_text(caption).match?(/\d/)
+      end
+
+      def kaleidl_autonum(node)
+        caption, number = @term_note_number
+        return number if caption && node.equal?(caption)
+
+        super
+      end
+
       # The note's label including its delimiter ("Note 1 to entry:",
       # "NOTE –"). A formatted label already carries the delimiter its
       # language wants; the semantic fallbacks get the default colon.
@@ -1887,7 +1916,7 @@ module Metanorma
           return "Note #{element_autonum(note)} to entry:"
         end
 
-        "Note to entry:"
+        "#{numbering&.term_note_label(note) || 'Note to entry'}:"
       end
 
       # Semantic notes (e.g. inside amendment newcontent) carry their

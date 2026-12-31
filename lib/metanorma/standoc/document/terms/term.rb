@@ -62,6 +62,9 @@ module Metanorma
         attribute :semx_id, :string
         attribute :original_id, :string
 
+        attribute :fmt_ladl_label_data,
+                  Metanorma::Document::Components::Inline::FmtLadlLabelData
+
         xml do
           element "term"
           ordered
@@ -76,6 +79,7 @@ module Metanorma
           map_element "admitted", to: :admitted
           map_element "related", to: :related
           map_element "deprecates", to: :deprecates
+          map_element "fmt-ladl-label-data", to: :fmt_ladl_label_data
           map_element "fmt-name", to: :fmt_name
           map_element "fmt-preferred", to: :fmt_preferred
           map_element "fmt-admitted", to: :fmt_admitted
