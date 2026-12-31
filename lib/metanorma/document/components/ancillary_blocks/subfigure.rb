@@ -11,6 +11,9 @@ module Metanorma
           attribute :anchor, :string
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
           attribute :image, Metanorma::Document::Components::IdElements::Image
+          # An SVG subfigure whose svg root sits directly under <figure>;
+          # same raw element representation as FigureBlock#inline_svg.
+          attribute :inline_svg, :string
           attribute :figure, Subfigure, collection: true
           attribute :key, KeyElement
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
@@ -29,6 +32,7 @@ module Metanorma
             map_attribute "autonum", to: :autonum
             map_element "name", to: :name
             map_element "image", to: :image
+            map_element "svg", to: :inline_svg, raw: :element
             map_element "figure", to: :figure
             map_element "key", to: :key
             map_element "dl", to: :dl

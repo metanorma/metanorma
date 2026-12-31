@@ -35,7 +35,7 @@ RSpec.describe Metanorma::Standoc do
 
     def injected_violation_log
       allow_any_instance_of(Metanorma::Standoc::Validate::Schema)
-        .to receive(:schema_validate_errors)
+        .to receive(:schema_validate_xml_errors)
         .and_return([{ line: 1, column: 1, message: "injected violation" }])
       convert_in_tmpdir(valid_input)
     end

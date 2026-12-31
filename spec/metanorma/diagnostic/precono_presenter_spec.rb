@@ -38,9 +38,25 @@ RSpec.describe Metanorma::Diagnostic::PreconoPresenter do
     expect(presented.source).to eq "metanorma"
   end
 
-  it "maps the source span and node to a Precono::Location" do
-    expect(presented.location).to have_attributes(
-      document: "doc.adoc", line: 42, column: 7, element_id: "_sec1",
+  it "maps the source span and node to a Precono 0.2 Location" do
+    location = presented.location
+    expect(location).to be_a(Precono::Location)
+    expect(location.artifact).to eq "doc.adoc"
+    expect(location.pointer).to eq "_sec1"
+    expect(location.pointer_scheme).to eq "element-id"
+    expect(location.range.start).to have_attributes(line: 42, column: 7)
+    expect(location.range.end).to have_attributes(line: 42, column: 7)
+  end
+
+  it "serialises the location in the schema 0.2 shape" do
+    expect(presented.location.to_h).to eq(
+      "artifact" => "doc.adoc",
+      "range" => {
+        "start" => { "line" => 42, "column" => 7 },
+        "end" => { "line" => 42, "column" => 7 },
+      },
+      "pointer" => "_sec1",
+      "pointer_scheme" => "element-id",
     )
   end
 
@@ -134,13 +150,56 @@ RSpec.describe Metanorma::Diagnostic::PreconoPresenter do
     expect(described_class.present(bare).location).to be_nil
   end
 
+  def presented_location(file: nil, line: nil, column: nil, anchor: nil,
+    node_id: nil)
+    diagnostic = Metanorma::Diagnostic.new(
+      rule_id: "STANDOC_1", stage: "validation", severity: 1,
+      policy: "error", message: "msg", node_anchor: anchor, node_id: node_id,
+      source_span: Metanorma::Diagnostic::SourceSpan.new(
+        file: file, line: line, column: column,
+      ),
+    )
+    described_class.present(diagnostic).location
+  end
+
+  it "maps a line-only span to a point range without a column" do
+    location = presented_location(file: "doc.adoc", line: 12)
+    expect(location.range.start.to_h).to eq("line" => 12)
+    expect(location.range.end.to_h).to eq("line" => 12)
+  end
+
+  it "maps a column-only span to a point range without a line" do
+    location = presented_location(file: "doc.adoc", column: 3)
+    expect(location.range.start.to_h).to eq("column" => 3)
+    expect(location.range.end.to_h).to eq("column" => 3)
+  end
+
+  it "maps a span with only a file to an artifact and no range" do
+    location = presented_location(file: "sources/doc.adoc")
+    expect(location.artifact).to eq "sources/doc.adoc"
+    expect(location.range).to be_nil
+  end
+
+  it "maps a node anchor without a span to a pointer only" do
+    location = presented_location(anchor: "_sec2")
+    expect(location.artifact).to be_nil
+    expect(location.range).to be_nil
+    expect(location.pointer).to eq "_sec2"
+    expect(location.pointer_scheme).to eq "element-id"
+  end
+
+  it "omits the location when neither a span nor a node is known" do
+    expect(presented_location).to be_nil
+  end
+
   it "uses the element id when no anchor is present" do
     with_id = Metanorma::Diagnostic.new(
       rule_id: "STANDOC_2", stage: "validation", node_id: "_id1",
       severity: 1, policy: "error", message: "msg",
     )
     expect(described_class.present(with_id).location)
-      .to have_attributes(element_id: "_id1", document: nil, line: nil)
+      .to have_attributes(pointer: "_id1", pointer_scheme: "element-id",
+                          artifact: nil, range: nil)
   end
 
   it "replaces invalid UTF-8 in messages" do

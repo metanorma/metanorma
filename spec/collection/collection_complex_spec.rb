@@ -538,11 +538,8 @@ RSpec.describe Metanorma::Collection do
     end
   end
 
-  # Collection-level Word output was built on the deleted legacy Word
-  # (MHTML) converter (metanorma/metanorma#1545): a :doc collection run
-  # warns, writes no collection.doc, and still builds the other outputs.
   context "Word collection" do
-    it "skips collection.doc with a warning, no coverpages" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+    it "writes collection.docx without coverpages" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
@@ -554,10 +551,10 @@ RSpec.describe Metanorma::Collection do
             install_fonts: false,
           },
         )
-      end.to output(/no combined Word document is written/)
+      end.not_to output(/no combined Word document is written/)
         .to_stdout
       expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be true
       expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.pdf")).to be false
       expect(File.exist?("#{OUTPATH}/rice-amd.final.pdf")).to be false
@@ -568,7 +565,7 @@ RSpec.describe Metanorma::Collection do
       FileUtils.rm_rf of
     end
 
-    it "skips collection.doc with a warning, coverpage; format overrides in manifest; pdf-file name override" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+    it "writes collection.docx with coverpage and member format and filename overrides" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       file = "#{INPATH}/wordcollection_cover.yml"
       of = File.join(FileUtils.pwd, OUTPATH)
       col = Metanorma::Collection.parse file
@@ -580,10 +577,10 @@ RSpec.describe Metanorma::Collection do
             install_fonts: false,
           },
         )
-      end.to output(/no combined Word document is written/)
+      end.not_to output(/no combined Word document is written/)
         .to_stdout
       expect(File.exist?("#{OUTPATH}/collection.doc")).to be false
-      expect(File.exist?("#{OUTPATH}/collection.docx")).to be false
+      expect(File.exist?("#{OUTPATH}/collection.docx")).to be true
       expect(File.exist?("#{OUTPATH}/collection.pdf")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.docx")).to be true
       expect(File.exist?("#{OUTPATH}/dummy.doc")).to be false

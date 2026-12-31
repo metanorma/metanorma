@@ -84,6 +84,17 @@ module IsoDoc
 
     def l10n_zh(text, script, options)
       script ||= "Hans"
+      # Plain verbatim text parses to a single text node holding it
+      # unchanged, and serializes back unchanged: skip the fragment parse
+      # and the text-node round trip. ">" is excluded because the text-node
+      # serializer escapes it.
+      if Metanorma::Utils.fragment_verbatim_text?(text) &&
+          !text.include?(">")
+        return l10_zh1(cleanup_entities(text, is_xml: false),
+                       options[:prev].to_s, options[:foll].to_s,
+                       script, options)
+      end
+
       t, text_cache, xml, prev, _foll, esc_indices = l10n_prep(text, options)
       t.each_with_index do |n, i|
         next if esc_indices.include?(i) # Skip escaped nodes

@@ -12,8 +12,9 @@ module Metanorma
     # exactly as in the single-page output.
     module SitePage
       # Page = what the builder knows about the page being rendered.
-      Page = Struct.new(:node, :graph, :resolver, :order, :home_href, :nav_cache,
-                        :site, keyword_init: true)
+      Page = Struct.new(:node, :graph, :resolver, :order, :home_href,
+                        :nav_cache, :site, :sections_by_model,
+                        keyword_init: true)
 
       # What the navigation of every page of one document tree shares: the
       # pages in reading order, each one's place in it, title and depth. None
@@ -69,6 +70,7 @@ module Metanorma
                         "nav" => Array(config.nav).map do |link|
                           { "label" => link.label, "href" => site_href(link.href) }
                         end,
+                        "nav_label" => chrome_string("site_navigation", "Site"),
                       })
       end
 
@@ -124,10 +126,12 @@ module Metanorma
       end
 
       def sections_by_model(page)
-        # By identity: hashing a model hashes its whole subtree.
-        @sections_by_model ||= page.graph.nodes.each_with_object({}.compare_by_identity) do |n, by_model|
-          by_model[n.model] = n
-        end
+        # By identity: hashing a model hashes its whole subtree. The
+        # builder precomputes the map once for all pages of the build.
+        page.sections_by_model ||= page.graph.nodes
+          .each_with_object({}.compare_by_identity) do |n, by_model|
+            by_model[n.model] = n
+          end
       end
 
       def subpage_link(page, other)

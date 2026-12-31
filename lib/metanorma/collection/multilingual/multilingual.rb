@@ -630,6 +630,9 @@ module Metanorma
       end
 
       def to_bilingual(input)
+        # The two-column transform looks up the matching translation for
+        # every aligned element. It runs through Moxml's XSLT support on
+        # the default adapter.
         ctx = Moxml.new
         presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))

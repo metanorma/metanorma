@@ -17,6 +17,9 @@ module Metanorma
         "info" => "info", "suppressed" => "hint"
       }.freeze
       CODE_INVALID = /[^A-Z0-9]+/
+      # The Precono pointer_scheme for a document element anchor
+      # (Precono schema 0.2, PS 0001 "Migrating from 0.1").
+      POINTER_SCHEME_ELEMENT_ID = "element-id"
 
       attr_reader :diagnostic
 
@@ -75,7 +78,10 @@ module Metanorma
         attributes = {}
         add_span_location(attributes, item.source_span)
         element_id = element_id_for(item)
-        attributes[:element_id] = element_id if element_id
+        if element_id
+          attributes[:pointer] = element_id
+          attributes[:pointer_scheme] = POINTER_SCHEME_ELEMENT_ID
+        end
         attributes.empty? ? nil : Precono::Location.new(**attributes)
       end
 
@@ -127,12 +133,32 @@ module Metanorma
         Metanorma::Log::CODE_PREFIXES.any? { |prefix| code.start_with?(prefix) }
       end
 
+      # Schema 0.2 Location: the source file is the artifact (an RFC 3986
+      # URI reference — the relative path as given when the span names
+      # one), the source position a point range, the node anchor a
+      # pointer with the element-id scheme.
       def add_span_location(attributes, span)
         span or return
         file = PreconoPresenter.text(span.file)
-        attributes[:document] = file unless file.empty?
-        attributes[:line] = span.line if span.line.is_a?(Integer) && span.line.positive?
-        attributes[:column] = span.column if span.column.is_a?(Integer) && span.column.positive?
+        attributes[:artifact] = file unless file.empty?
+        range = span_range(span)
+        attributes[:range] = range if range
+      end
+
+      # SourceSpan knows only the start of the finding (1-based line and
+      # column), so the range is a point: start and end are the same
+      # position (PS 0001: "use the same position for a point").
+      def span_range(span)
+        line = positive_integer(span.line)
+        column = positive_integer(span.column)
+        return nil unless line || column
+
+        point = Precono::Position.new(line: line, column: column)
+        Precono::Range.new(start: point, end: point)
+      end
+
+      def positive_integer(value)
+        value.is_a?(Integer) && value.positive? ? value : nil
       end
 
       def element_id_for(item)

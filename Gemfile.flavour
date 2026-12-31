@@ -1,0 +1,11 @@
+# Flavour-bearing dev bundle (metanorma#2048): the collection and
+# sectionsplit HTML specs compile through a consumer-declared flavour gem,
+# which the default bundle (Gemfile + Gemfile.devel) does not carry. Run
+# them with BUNDLE_GEMFILE=Gemfile.flavour; the flavour-specs workflow does.
+eval_gemfile("Gemfile")
+
+gem "metanorma-iso"
+# metanorma-plugin-lutaml before the lutaml-based line (0.7.121) pulls
+# lutaml-model, which clashes with lutaml 0.12 at load time
+# (unknown keyword: :lml_export). Floor at the lutaml-based line.
+gem "metanorma-plugin-lutaml", ">= 0.7.121"

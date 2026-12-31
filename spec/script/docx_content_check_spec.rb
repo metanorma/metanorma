@@ -84,6 +84,15 @@ module DocxContentCheckBuilder
       '<p id="scope-p2">' }
   end
 
+  # As in OGC 19-004, normative references are stored last in <sections>
+  # but displayed before the clause.
+  SECTION_DISPLAY_ORDER = {
+    '<clause id="scope">' => '<clause id="scope" displayorder="10">',
+    %r{</sections>\s*<bibliography>} => "",
+    '<references id="normrefs"' => '<references id="normrefs" displayorder="7"',
+    "</bibliography>" => "</sections>",
+  }.freeze
+
   # A references section whose entries are all hidden: not rendered.
   HIDDEN_REFERENCES = {
     "</bibliography>" =>
@@ -498,6 +507,12 @@ module DocxContentCheckBuilder
                      "<w:hdr #{NS}>#{para('header text here')}</w:hdr>" } }
   end
 
+  def references_first
+    refs = %i[refs_title refs_p iso1 iso2]
+    order = ORDER - refs
+    order.insert(order.index(:scope_title), *refs)
+  end
+
   # ORDER with the table and the figure after it swapped.
   def swapped
     order = ORDER.dup
@@ -672,6 +687,21 @@ RSpec.describe DocxContentCheck do
     expect(check(order: builder::ORDER - %i[iso1 iso2])).to include(
       "ok" => false,
       "types" => a_hash_including("paragraphs" => lost(2, "ISO1", "ISO2")),
+    )
+  end
+
+  it "accepts a references section in numeric display order" do
+    report = check_edited(builder::SECTION_DISPLAY_ORDER,
+                          order: builder.references_first)
+    expect(report).to include("ok" => true, "order" => moved,
+                              "types" => a_hash_including(complete))
+  end
+
+  it "reports references left in XML order against their display order" do
+    report = check_edited(builder::SECTION_DISPLAY_ORDER)
+    expect(report).to include(
+      "ok" => false, "types" => a_hash_including(complete),
+      "order" => moved("normrefs-title", "normrefs-p", "ISO1", "ISO2")
     )
   end
 

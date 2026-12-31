@@ -133,6 +133,33 @@ RSpec.describe "Metanorma::Processor document-model leg" do
     processor.output("<r>S</r>", "in.xml", out, :dt, options)
     expect(options[:output_formats]).to eq(processor.output_formats)
   end
+
+  it "shares one presentation parse between outputs with the same reader" do
+    inp = File.join(@dir, "pres.xml")
+    File.write(inp, "<r>P</r>")
+    cache = Metanorma::Core::PresentationModelCache.new
+    first = File.join(@dir, "first.xml")
+    second = File.join(@dir, "second.xml")
+    Metanorma::Core::PresentationModelCache.with(cache) do
+      processor.output(nil, inp, first, :dt, {})
+      processor.output(nil, inp, second, :dt, {})
+    end
+
+    expect(File.read(second)).to eq(File.read(first))
+    expect(cache.stats).to eq(entries: 1, hits: 1, misses: 1)
+  end
+
+  it "does not cache the semantic leg" do
+    cache = Metanorma::Core::PresentationModelCache.new
+    Metanorma::Core::PresentationModelCache.with(cache) do
+      processor.output("<r>S</r>", "in.xml", File.join(@dir, "a.xml"),
+                       :dt, {})
+      processor.output("<r>S</r>", "in.xml", File.join(@dir, "b.xml"),
+                       :dt, {})
+    end
+
+    expect(cache.stats).to eq(entries: 0, hits: 0, misses: 0)
+  end
 end
 
 RSpec.describe "Metanorma::Processor#effective_document_transformers" do

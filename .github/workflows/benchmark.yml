@@ -1,0 +1,29 @@
+name: gb-html-ratchet
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ratchet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUNDLE_GEMFILE: benchmark/Gemfile
+      SINOCRYPT_DOCS: ${{ github.workspace }}/.deps/sinocrypt-docs
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: sinocrypt/docs
+          path: .deps/sinocrypt-docs
+          fetch-depth: 1
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+      - run: bundle install
+      - run: bundle exec rspec --options benchmark/.rspec benchmark/gb_html_ratchet_spec.rb

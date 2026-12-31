@@ -12,6 +12,7 @@ spec/examples/rice.html
 spec/examples/rice.xml
 spec/examples/rice_files/
 Gemfile.lock
+Gemfile.*.lock
 
 .rubocop-https--*
 
@@ -50,3 +51,5 @@ Gemfile.lock
 /spec/examples/*.log.txt
 /spec/isodoc/assets/iso.doc
 /spec/relatondb/
+
+/rspec-shard-*.json

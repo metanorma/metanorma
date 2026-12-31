@@ -113,11 +113,27 @@ module Metanorma
             m.parent.delete("validate")
           else
             math = mathml_sanitise(m.dup)
-            Plurimath::Math.parse(math, "mathml").to_mathml
+            error = math_validate_memo.fetch(math) do
+              math_validate_memo[math] = math_roundtrip_error(math)
+            end
+            error and math_validate_error(math, m, error)
           end
         rescue StandardError => e
           math_validate_error(math, m, e)
         end
+      end
+
+      def math_validate_memo
+        @math_validate_memo ||= {}
+      end
+
+      # The round-trip result depends only on the sanitised MathML string,
+      # so identical expressions share one parse; nil means it succeeded.
+      def math_roundtrip_error(math)
+        Plurimath::Math.parse(math, "mathml").to_mathml
+        nil
+      rescue StandardError => e
+        e
       end
 
       # The prefix strip matches element names only: a character class that
@@ -188,7 +204,7 @@ module Metanorma
       def validate(doc)
         @log.add_error_ranges(doc)
         content_validate(doc)
-        stripped = formattedstr_strip(doc.dup)
+        stripped = formattedstr_strip_for_validation(doc)
         add_validation_namespace(doc)
         add_validation_namespace(stripped)
         schema_validate(stripped, schema_location)

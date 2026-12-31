@@ -1,0 +1,26 @@
+= Multi-dimensional measuring instruments
+:docidentifier: OIML R 129-2
+:docnumber: 129
+:partnumber: 2
+:edition: 2020
+:revdate: 2020-01-01
+:copyright-year: 2020
+:language: en
+:title-main-en: Multi-dimensional measuring instruments
+:title-part-en: Metrological controls and performance tests
+:title-main-fr: Instruments de mesure multidimensionnels
+:title-part-fr: Contrôles métrologiques et essais de performance
+:doctype: international-recommendation
+:docstage: 60
+:docsubstage: 60
+:technical-committee-number: 7
+:technical-committee: Dimensional measuring instruments
+:toclevels-pdf: 2
+:mn-document-class: standoc
+:mn-output-extensions: xml,html,pdf,rxl
+:imagesdir: images
+:local-cache-only:
+
+== Type evaluation
+
+A type of instrument is presumed to comply with the requirements of R 129-1, 4.2, 4.3 and 4.4, if it has passed the examination and tests specified in Annex A.

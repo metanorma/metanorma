@@ -14,8 +14,23 @@ RSpec.describe Metanorma::Standoc::Validate do
     Class.new do
       include Metanorma::Standoc::Validate::Schema
 
+      attr_reader :log
+
+      def initialize(xml = nil)
+        return unless xml
+
+        @conv = Metanorma::Standoc::Converter.new(:standoc, {})
+        @log = Metanorma::Utils::Log.new
+        @log.add_msg(Metanorma::Standoc::Converter::STANDOC_LOG_MESSAGES)
+        @xml = xml
+      end
+
       def schema_file
         "a.rng"
+      end
+
+      def to_xml(_doc)
+        @xml
       end
     end
   end
@@ -39,6 +54,7 @@ RSpec.describe Metanorma::Standoc::Validate do
   end
 
   before do
+    reset_validate_caches
     File.write(File.join(schema_dir, "a.rng"), <<~RNG)
       <?xml version="1.0" encoding="UTF-8"?>
       <grammar xmlns="http://relaxng.org/ns/structure/1.0"
@@ -105,6 +121,53 @@ RSpec.describe Metanorma::Standoc::Validate do
     expect(errors.first[:message]).not_to be_empty
   end
 
+  describe "schema caching" do
+    let(:schema_path) { File.join(schema_dir, "a.rng") }
+
+    it "compiles the schema once for repeated validations" do
+      allow(Leptris::XML::RelaxNG).to receive(:parse_file).and_call_original
+      results = [validate_xml(schema_path, doc_xml),
+                 validate_xml(schema_path, doc_xml)]
+      expect(results).to eq([[], []])
+      expect(Leptris::XML::RelaxNG).to have_received(:parse_file).once
+    end
+
+    it "reports the same errors from the cached schema" do
+      first = validate_xml(schema_path, bad_doc_xml)
+      second = validate_xml(schema_path, bad_doc_xml)
+      expect(first).not_to be_empty
+      expect(second).to eq first
+    end
+
+    it "recompiles when an included schema file changes" do
+      expect(validate_xml(schema_path, doc_xml)).to be_empty
+      rewrite_included_schema
+      errors = validate_xml(schema_path, doc_xml)
+      expect(errors.map { |e| e[:message] }).to include(/req/)
+    end
+
+    it "recompiles when an included schema file's mtime changes" do
+      allow(Leptris::XML::RelaxNG).to receive(:parse_file).and_call_original
+      validate_xml(schema_path, doc_xml)
+      touch_included_schema
+      validate_xml(schema_path, doc_xml)
+      expect(Leptris::XML::RelaxNG).to have_received(:parse_file).twice
+    end
+
+    it "validates a serialized string with the same findings as a file" do
+      file_errors = validate_xml(schema_path, bad_doc_xml)
+      expect(string_errors(schema_path, bad_doc_xml)).to eq file_errors
+    end
+
+    it "validates a serialized document without a temporary file" do
+      doc_validator = validator_class.new(doc_xml)
+      allow(Tempfile).to receive(:open).and_call_original
+      expect { doc_validator.schema_validate(nil, schema_path) }
+        .to output(/Syntax Valid!/).to_stderr
+      expect(Tempfile).not_to have_received(:open)
+    end
+  end
+
   describe "passthrough fragments" do
     let(:fragment_validator) do
       conv = Metanorma::Standoc::Converter.new(:standoc, {})
@@ -136,10 +199,88 @@ RSpec.describe Metanorma::Standoc::Validate do
       expect(fragment_validator.validate_document_fragment("<thing></thing>"))
         .to eq([false, "Did not expect element thing"])
     end
+
+    def spy_fragment_compilation
+      allow(fragment_validator).to receive(:schema_grammars).and_call_original
+      allow(fragment_validator).to receive(:stage_schema_closure)
+        .and_call_original
+    end
+
+    def thing_fragment_result
+      fragment_validator.validate_document_fragment("<thing></thing>").first
+    end
+
+    it "reuses fragment grammars and define tables across fragments" do
+      spy_fragment_compilation
+      results = [thing_fragment_result, thing_fragment_result]
+      expect(results).to eq [true, true]
+      expect(fragment_validator).to have_received(:schema_grammars).once
+      expect(fragment_validator).to have_received(:stage_schema_closure).once
+    end
+  end
+
+  describe "DOM duplication" do
+    it "returns the document itself when nothing needs stripping" do
+      doc = plain_doc
+      expect(validator.formattedstr_strip_for_validation(doc)).to equal(doc)
+    end
+
+    it "duplicates and strips when an extension needs stripping" do
+      doc = extension_doc
+      stripped = validator.formattedstr_strip_for_validation(doc)
+      expect(stripped).not_to equal(doc)
+      expect(doc.xpath("//*[@bar]")).not_to be_empty
+      expect(stripped.xpath("//*[@bar]")).to be_empty
+    end
   end
 
   after do
     FileUtils.remove_entry(schema_dir)
+  end
+
+  def plain_doc
+    Nokogiri::XML(<<~XML)
+      <metanorma>
+        <sections><clause id="a"><p id="b">x</p></clause></sections>
+      </metanorma>
+    XML
+  end
+
+  def extension_doc
+    Nokogiri::XML(<<~XML)
+      <metanorma>
+        <metanorma-extension><child bar="1"/></metanorma-extension>
+      </metanorma>
+    XML
+  end
+
+  def reset_validate_caches
+    %i(metanorma_validation_rng_cache
+       metanorma_validation_schema_signatures
+       metanorma_validation_schema_defines
+       metanorma_validation_fragment_schemas).each do |key|
+      Metanorma::Context.current.reset!(key)
+    end
+  end
+
+  def validate_xml(schema, xml)
+    validator.schema_validate_errors(schema, write_doc(xml))
+  end
+
+  def string_errors(schema, xml)
+    validator.schema_validate_xml_errors(schema, xml)
+  end
+
+  def rewrite_included_schema
+    included = File.join(schema_dir, "b.rng")
+    File.write(included,
+               File.read(included).sub("<empty/>", '<attribute name="req"/>'))
+  end
+
+  def touch_included_schema
+    included = File.join(schema_dir, "b.rng")
+    touched = Time.now + 60
+    File.utime(touched, touched, included)
   end
 
   def write_doc(xml)

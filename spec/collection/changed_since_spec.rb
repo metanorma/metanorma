@@ -125,6 +125,86 @@ RSpec.describe "collection changed_since" do
       end
     end
 
+    context "with the complete input closure" do
+      let(:root) { File.realpath(@dir) }
+
+      def put(name, text)
+        path = File.join(root, name)
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, text)
+        path
+      end
+
+      def commit_base
+        git(root, "add", ".")
+        git(root, "commit", "-q", "-m", "closure inputs")
+        git(root, "tag", "-f", "base")
+      end
+
+      it "counts a change in an embedded file" do
+        put("embedded-doc.adoc", "= Doc\n\nembed::embedded.adoc[]\n")
+        put("embedded.adoc", "= Embedded\n\nbody\n")
+        commit_base
+        put("embedded.adoc", "= Embedded\n\nchanged\n")
+        expect(change_set.changed?("embedded-doc.adoc")).to be true
+      end
+
+      it "counts a change in a file matched by a glob include" do
+        put("glob-doc.adoc", "= Doc\n\ninclude::parts/*.adoc[]\n")
+        put("parts/a.adoc", "a\n")
+        commit_base
+        put("parts/a.adoc", "a changed\n")
+        expect(change_set.changed?("glob-doc.adoc")).to be true
+      end
+
+      it "counts a change in a referenced local asset" do
+        put("asset-doc.adoc", "= Doc\n\nimage::fig.png[Figure]\n")
+        put("fig.png", "one")
+        commit_base
+        put("fig.png", "two")
+        expect(change_set.changed?("asset-doc.adoc")).to be true
+      end
+
+      it "resolves an include built from a document attribute" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+        put("attr-doc.adoc",
+            "= Doc\n:partsdir: parts\n\ninclude::{partsdir}/a.adoc[]\n")
+        put("parts/a.adoc", "a\n")
+        commit_base
+        expect(change_set.sources(File.join(root, "attr-doc.adoc")))
+          .to include(File.join(root, "parts/a.adoc"))
+        put("parts/a.adoc", "a changed\n")
+        expect(change_set.changed?("attr-doc.adoc")).to be true
+      end
+
+      it "reports unresolved attribute references" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+        put("unresolved-doc.adoc",
+            "= Doc\n:update-records: {regs}/x.yaml\n")
+        commit_base
+        expect(change_set.changed?("unresolved-doc.adoc")).to be false
+        expect(change_set.unresolved?("unresolved-doc.adoc")).to be true
+        expect(change_set.unresolved("unresolved-doc.adoc").first[:target])
+          .to eq("{regs}/x.yaml")
+      end
+
+      it "counts a Gemfile.lock change for every member" do
+        put("lock-doc.adoc", "= Doc\n\nText.\n")
+        put("Gemfile.lock", "GEM\n")
+        commit_base
+        put("Gemfile.lock", "GEM\n  specs:\n")
+        expect(change_set.changed?("lock-doc.adoc")).to be true
+      end
+
+      it "digests compile options" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
+        put("opt-doc.adoc", "= Doc\n\nText.\n")
+        commit_base
+        one = described_class.new("base", root,
+                                  compile_options: { novalid: false })
+        two = described_class.new("base", root,
+                                  compile_options: { novalid: true })
+        expect(one.digest("opt-doc.adoc")).not_to eq(two.digest("opt-doc.adoc"))
+      end
+    end
+
     it "raises on an unknown ref" do
       expect { described_class.new("nope", @dir) }
         .to raise_error(ArgumentError, /unknown git ref nope/)
