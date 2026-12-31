@@ -63,7 +63,7 @@ module BasicDocxFixture
   def parts
     @parts ||= Zip::File.open(docx_path) do |zip|
       zip.entries.reject(&:directory?).to_h do |e|
-        [e.name, e.get_input_stream.read]
+        [e.name, e.get_input_stream(&:read)]
       end
     end
   end

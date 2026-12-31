@@ -181,7 +181,7 @@ module IsoDoc
       def stripsemx(elem)
         elem.nil? and return elem
         fragment_verbatim_text?(elem) and return text_node_xml(elem)
-        xml = Moxml::DocumentFragment.parse(elem)
+        xml = parse_fragment_recovering(elem)
         while (target = xml.at(SEMX_STRIP_XPATH))
           target.replace(target.children)
         end

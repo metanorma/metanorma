@@ -106,8 +106,28 @@ module Metanorma
         end
       end
 
+      # Nokogiri parsed XML and fragments in recover mode: malformed input
+      # (a bare "&", an unbound namespace prefix, stray control characters)
+      # produced a best-effort tree instead of raising. Document text and
+      # markup built during conversion still carry such fragments, so the
+      # parses that replaced Nokogiri opt into the same recovery on a
+      # context owned by the current Ractor.
+      def recovering_moxml_context
+        Metanorma::Context.current.fetch(:metanorma_recovering_moxml_context) do
+          Moxml.new { |config| config.strict_parsing = false }
+        end
+      end
+
+      def parse_xml_recovering(xml)
+        recovering_moxml_context.parse(xml)
+      end
+
+      def parse_fragment_recovering(xml)
+        Moxml::DocumentFragment.parse(xml, recovering_moxml_context)
+      end
+
       def to_xhtml_fragment(xml)
-        Moxml::DocumentFragment.parse(xml)
+        parse_fragment_recovering(xml)
       end
 
       # Character data an XML fragment parse returns as one text node
