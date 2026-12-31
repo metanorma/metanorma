@@ -24,55 +24,67 @@ module Metanorma
       NUMBER_STEM_COPIES = %w[asciimath latexmath].freeze
       MATHML_NS = "http://www.w3.org/1998/Math/MathML"
       STEMS_OUTSIDE_FORMULAS =
-        "//*[local-name()='stem' or local-name()='fmt-stem']" \
+        ".//*[local-name()='stem' or local-name()='fmt-stem']" \
         "[not(ancestor::*[local-name()='formula'])]"
 
       REFERENCE_TWINS =
-        "//*[local-name()='semx']" \
+        ".//*[local-name()='semx']" \
         "[@element='xref' or @element='eref' or @element='origin']"
 
       CELL_DESCRIPTIONS =
-        "//*[local-name()='td' or local-name()='th']" \
+        ".//*[local-name()='td' or local-name()='th']" \
         "/*[local-name()='semx' and @element='description']"
       DESCRIPTION_BLOCKS = %w[ol ul dl sourcecode].freeze
 
       TOC_LEVELS =
-        "/*/*[local-name()='metanorma-extension']" \
+        "./*[local-name()='metanorma-extension']" \
         "/*[local-name()='presentation-metadata']" \
         "/*[local-name()='doc-toc-heading-levels']"
 
-      # The document's doc-toc-heading-levels, or nil; set by #prepare,
+      # The document's doc-toc-heading-levels, or nil; set by #prepare_root,
       # which drops the metadata that holds it.
       attr_reader :toc_levels
 
       # The XML of +source+ (an XML string, a file path or an object
       # whose to_s is XML), prepared for the model parse.
       def prepare(source)
-        flatten_number_stems(read(source))
+        document = parse(source)
+        return source_xml(source) unless document&.root
+
+        prepare_root(document.root)
+        document.to_xml
       end
 
-      private
+      # The Moxml document of +source+ (an XML string, a file path or an
+      # object whose to_s is XML); nil when the input is malformed.
+      def parse(source)
+        parse_document(source_xml(source))
+      end
 
-      def read(source)
+      # The XML text of +source+: the file's content when +source+ names a
+      # file, else its string form.
+      def source_xml(source)
         return source.to_s unless source.is_a?(String)
         return File.read(source, encoding: "utf-8") if File.exist?(source)
 
         source
       end
 
-      # Numeric table cells need a Stem run, not a tree of MathML models.
-      # Keep block formulas intact: their renderer emits OMML, not text.
-      def flatten_number_stems(xml)
-        document = parse_document(xml)
-        return xml unless document
-
-        read_toc_levels(document)
-        prune_and_wrap(document)
-        document.xpath(STEMS_OUTSIDE_FORMULAS).each do |stem|
-          flatten_number_stem(document, stem)
+      # Apply the transforms to +root+ (a document root element) in place
+      # and return it. The root may be a document root or a subtree root
+      # (a collection member), so one prepared DOM serves a whole
+      # conversion without serialising and parsing between the stages.
+      def prepare_root(root)
+        @toc_levels = nil
+        read_toc_levels(root)
+        prune_and_wrap(root)
+        root.xpath(STEMS_OUTSIDE_FORMULAS).each do |stem|
+          flatten_number_stem(root, stem)
         end
-        document.to_xml
+        root
       end
+
+      private
 
       # Malformed input is left unchanged for the model parse to reject.
       def parse_document(xml)
@@ -81,24 +93,24 @@ module Metanorma
         nil
       end
 
-      def read_toc_levels(document)
-        levels = document.at_xpath(TOC_LEVELS)&.text.to_i
+      def read_toc_levels(root)
+        levels = root.at_xpath(TOC_LEVELS)&.text.to_i
         @toc_levels = levels if levels.positive?
       end
 
-      def prune_and_wrap(document)
-        PreParsePruner.prune(document)
-        prune_stem_twins(document)
-        prune_reference_twins(document)
-        unwrap_cell_descriptions(document)
-        wrap_rich_monospace(document)
+      def prune_and_wrap(root)
+        PreParsePruner.prune(root)
+        prune_stem_twins(root)
+        prune_reference_twins(root)
+        unwrap_cell_descriptions(root)
+        wrap_rich_monospace(root)
       end
 
       # A description semx normally renders inline. Lists and code need
       # the cell's block handlers, with the inline runs between them kept
       # together in paragraphs.
-      def unwrap_cell_descriptions(document)
-        document.xpath(CELL_DESCRIPTIONS).each do |description|
+      def unwrap_cell_descriptions(root)
+        root.xpath(CELL_DESCRIPTIONS).each do |description|
           names = description.element_children.map(&:name)
           next unless DESCRIPTION_BLOCKS.intersect?(names)
 
@@ -128,7 +140,7 @@ module Metanorma
         nodes.each { |node| paragraph.add_child(node) }
       end
 
-      def flatten_number_stem(document, stem)
+      def flatten_number_stem(root, stem)
         container = number_stem_container(stem)
         number = container && number_stem_text(container)
         return unless number
@@ -136,13 +148,13 @@ module Metanorma
         if container.name == "fmt-stem"
           container.content = number
         else
-          container.children = asciimath_node(document, stem, number)
+          container.children = asciimath_node(root, stem, number)
         end
       end
 
       # The stem renderer reads a semx's asciimath, not its text.
-      def asciimath_node(document, stem, number)
-        text = document.create_element("asciimath")
+      def asciimath_node(root, stem, number)
+        text = root.document.create_element("asciimath")
         text.namespace = stem.namespace
         text.text = number
         text
@@ -152,10 +164,10 @@ module Metanorma
       # footnotes and stems inside <tt> would be dropped. A SemxElement
       # models them, so moving the content into one keeps it, and
       # MonospaceRenderer styles it as InlineCode.
-      def wrap_rich_monospace(document)
-        document.xpath("//*[local-name()='tt']" \
-                       "[*[not(local-name()='semx')]]").each do |tt|
-          semx = document.create_element("semx")
+      def wrap_rich_monospace(root)
+        root.xpath(".//*[local-name()='tt'][*[not(local-name()='semx')]]")
+          .each do |tt|
+          semx = root.document.create_element("semx")
           semx.namespace = tt.namespace
           semx["element"] = "tt"
           semx.children = tt.children
@@ -167,8 +179,8 @@ module Metanorma
       # semantic element and in the semx that points back to it. Both
       # would be drawn, so the semantic element is emptied; it stays in
       # place as the twin's source.
-      def prune_reference_twins(document)
-        document.xpath(REFERENCE_TWINS).each do |semx|
+      def prune_reference_twins(root)
+        root.xpath(REFERENCE_TWINS).each do |semx|
           next if semx.text.strip.empty?
 
           semantic_reference(semx)&.children&.remove
@@ -201,8 +213,8 @@ module Metanorma
       # the only copy rendered, so there the stem is kept and takes the
       # fmt-stem's content, the formatted value, and the fmt-stem is
       # dropped.
-      def prune_stem_twins(document)
-        document.xpath("//*[local-name()='fmt-stem']").each do |fmt|
+      def prune_stem_twins(root)
+        root.xpath(".//*[local-name()='fmt-stem']").each do |fmt|
           prune_stem_twin(fmt)
         end
       end

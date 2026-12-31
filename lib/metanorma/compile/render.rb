@@ -96,7 +96,7 @@ module Metanorma
     def gather_and_install_fonts(source_file, options, extensions)
       return if (extensions - NO_FONTIST_FORMATS).empty?
 
-      install_options = @processor.extract_options(source_file).merge(options)
+      install_options = processor_extract_options(source_file).merge(options)
       font_install(install_options)
     end
 

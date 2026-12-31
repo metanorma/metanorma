@@ -22,6 +22,7 @@ module Metanorma
   # at conversion time from style_mapping.yml (StyleSheet).
   module Docx
     autoload :Adapter, "metanorma/docx/adapter"
+    autoload :Bibdata, "metanorma/docx/bibdata"
     autoload :BoilerplateRenderer, "metanorma/docx/boilerplate_renderer"
     autoload :BoxWrapper, "metanorma/docx/box_wrapper"
     autoload :ColophonRenderer, "metanorma/docx/colophon_renderer"

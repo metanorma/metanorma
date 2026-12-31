@@ -10,11 +10,10 @@ module Metanorma
     #
     # It reads the XML, not the model, for the reason CoverRenderer does.
     class PageFields
-      def initialize(xml)
-        document = Moxml.parse(xml.to_s)
-        document.remove_namespaces!
-        @bib = document.at_xpath("/*/bibdata") ||
-          document.create_element("bibdata")
+      # @param source [Moxml::Element, Moxml::Document, String, nil] the
+      #   document or its <bibdata> (Bibdata).
+      def initialize(source)
+        @bib = Bibdata.extract(source) || empty_bibdata
       end
 
       def to_h
@@ -24,6 +23,10 @@ module Metanorma
       end
 
       private
+
+      def empty_bibdata
+        Moxml.new.create_document.create_element("bibdata")
+      end
 
       # The primary identifier, else the first one with a number.
       def identifier

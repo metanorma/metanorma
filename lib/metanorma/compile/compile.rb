@@ -82,6 +82,8 @@ module Metanorma
     def compile(filename, options = {})
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       @diagnostics_basename = nil
+      @processor_options = nil
+      @processor_options_source = nil
       process_options!(filename, options)
       @timer = PhaseTimer.new(PhaseTimer.mode(options),
                               File.basename(filename))
@@ -378,7 +380,12 @@ module Metanorma
       # no-valid request into the header so member compiles honour it.
       no_valid?(options) and attrs << ":novalid:"
       process_input_adoc_overrides(attrs, options)
-      "#{attrs.join("\n")}\n\n#{rest}"
+      processed_adoc_header(attrs, rest)
+    end
+
+    def processed_adoc_header(attrs, rest)
+      @adoc_header = "#{attrs.join("\n")}\n"
+      "#{@adoc_header}\n#{rest}"
     end
 
     def process_input_adoc_overrides(attrs, options)
@@ -409,21 +416,18 @@ module Metanorma
     def process_input_adoc(filename, options)
       Util.log("[metanorma] Processing: AsciiDoc input.", :info)
       file = read_file(filename)
+      @adoc_header = nil
       file = process_input_adoc_hdr(file, options)
       file = process_input_adoc_includes(file, filename, options[:base_dir])
-      update_options_after_preprocessing(file, options)
+      update_options_after_preprocessing(file, options, @adoc_header)
       [file, @processor.input_to_isodoc(file, filename, options)]
     end
 
     # need to update options, for any content added;
     # e.g. new attributes from Metanorma taste
-    def update_options_after_preprocessing(file, options)
+    def update_options_after_preprocessing(file, options, header = nil)
       new_options = { extension_keys: options[:extension_keys] }
-      Tempfile.open(["tmp", ".adoc"], encoding: "UTF-8") do |f|
-        f.write(file)
-        f.close
-        new_options = extract_options(f, new_options)
-      end
+      extract_options_from_content(file, new_options, header: header)
       new_options.compact!
       new_options.delete(:filename)
       options.merge!(new_options)
