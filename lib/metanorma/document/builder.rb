@@ -657,9 +657,13 @@ module Metanorma
         paragraph = inline_title_paragraph(value)
         children = paragraph ? Array(paragraph.children) : []
         if children.empty?
-          append(element, "#text", title_text(value))
+          with_smartquotes_disabled do
+            append(element, "#text", title_text(value))
+          end
         else
-          inline_content(element, paragraph, path, children: children)
+          with_smartquotes_disabled do
+            inline_content(element, paragraph, path, children: children)
+          end
         end
         element
       end
@@ -1823,15 +1827,29 @@ module Metanorma
         if cell.style.to_s == "asciidoc"
           if !children.empty? && children.all? { |child| inline_child?(child) } &&
               children.any? { |child| !child.is_a?(CORE::TextContent) }
-            return children.flat_map do |child|
+            result = children.flat_map do |child|
               if child.is_a?(CORE::TextContent) &&
                   !child.text.to_s.empty?
-                inline = parse_table_cell_inline(child.text.to_s)
-                inline.empty? ? [child] : inline
+                text = child.text.to_s
+                if cell_markup_text?(text)
+                  inline = parse_table_cell_inline(text)
+                  inline.empty? ? [child] : inline
+                else
+                  converted =
+                    Source::AsciiDoc.replacements(text)
+                  if converted == text
+                    [child]
+                  else
+                    node = CORE::TextContent.new(text: converted)
+                    node.source_line = child.source_line if child.source_line
+                    [node]
+                  end
+                end
               else
                 [child]
               end
             end
+            return normalize_cell_footnotes(result)
           end
           text = table_cell_text(cell, children)
           return children if text.nil? || text.empty?
@@ -1896,6 +1914,32 @@ module Metanorma
         Array(parsed.children).reject do |child|
           child.is_a?(CORE::CommentBlock) ||
             child.is_a?(CORE::CommentLine)
+        end
+      end
+
+      def normalize_cell_footnotes(children)
+        children.map do |child|
+          if child.is_a?(CORE::FootnoteElement)
+            existing = Array(child.children)
+            raw_text = existing.empty? || existing.all? do |node|
+              node.is_a?(CORE::TextContent)
+            end
+            if raw_text
+              content = child.content.to_s
+              if content.end_with?("]") &&
+                  content.count("[") < content.count("]")
+                content = content[0...-1]
+              end
+              unless content.empty?
+                parsed = parse_table_cell_inline(content)
+                unless parsed.empty?
+                  child.content = content
+                  child.children = parsed
+                end
+              end
+            end
+          end
+          child
         end
       end
 

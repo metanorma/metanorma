@@ -31,8 +31,41 @@ module Metanorma
               core
             end
 
+            def self.wrap_links(core)
+              new.wrap_links(core)
+              core
+            end
+
             def apply(core)
               walk(core, false)
+            end
+
+            def wrap_links(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| wrap_links(child, seen) }
+              elsif node.is_a?(Lutaml::Model::Serializable)
+                node.class.attributes.each_key do |name|
+                  next if %i[element_order metadata_entries element_attributes
+                             edges].include?(name)
+
+                  value = node.public_send(name)
+                  if value.is_a?(Array)
+                    if value.any? { |c| c.is_a?(::Ceradoc::CoreModel::LinkElement) } &&
+                        value.any? { |c| c.is_a?(::Ceradoc::CoreModel::TextContent) }
+                      updated = repair_emphasis_around_links(value)
+                      node.public_send(:"#{name}=", updated) unless updated == value
+                      wrap_links(updated, seen)
+                    else
+                      wrap_links(value, seen)
+                    end
+                  elsif value.is_a?(Lutaml::Model::Serializable)
+                    wrap_links(value, seen)
+                  end
+                end
+              end
             end
 
             private
@@ -97,6 +130,27 @@ module Metanorma
               end
               repair_open_span_emphasis(updated)
               repair_emphasis_around_links(updated)
+              repair_invalid_emphasis_boundaries(updated)
+            end
+
+            def repair_invalid_emphasis_boundaries(children)
+              children.each_with_index.map do |child, index|
+                if child.is_a?(::Ceradoc::CoreModel::ItalicElement) &&
+                    index.positive? && index + 1 < children.length
+                  previous = children[index - 1]
+                  following = children[index + 1]
+                  if previous.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                      following.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                      previous.text.to_s.end_with?("<") &&
+                      following.text.to_s.start_with?(">")
+                    text_node("_#{child.content}_", child)
+                  else
+                    child
+                  end
+                else
+                  child
+                end
+              end
             end
 
             def repair_emphasis_around_links(children)
@@ -104,23 +158,27 @@ module Metanorma
               index = 0
               while index < children.length
                 first = children[index]
-                link = children[index + 1]
-                last = children[index + 2]
                 if first.is_a?(::Ceradoc::CoreModel::TextContent) &&
-                    link.is_a?(::Ceradoc::CoreModel::LinkElement) &&
-                    last.is_a?(::Ceradoc::CoreModel::TextContent) &&
-                    first.text.to_s.match?(/(?<!_)_\z/) &&
-                    last.text.to_s.start_with?("_")
-                  before = first.text.to_s.sub(/_\z/, "")
-                  result << text_node(before, first) unless before.empty?
-                  italic = ::Ceradoc::CoreModel::ItalicElement.new(
-                    children: [link],
-                  )
-                  result << italic
-                  rest = last.text.to_s.sub(/\A_/, "")
-                  result << text_node(rest, last) unless rest.empty?
-                  index += 3
-                  next
+                    first.text.to_s.match?(/(?<!_)_\z/)
+                  link_index = next_nonempty_child(children, index + 1)
+                  link = link_index && children[link_index]
+                  if link.is_a?(::Ceradoc::CoreModel::LinkElement)
+                    last_index = next_nonempty_child(children, link_index + 1)
+                    last = last_index && children[last_index]
+                    if last.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                        last.text.to_s.start_with?("_")
+                      before = first.text.to_s.sub(/_\z/, "")
+                      result << text_node(before, first) unless before.empty?
+                      italic = ::Ceradoc::CoreModel::ItalicElement.new(
+                        children: [link],
+                      )
+                      result << italic
+                      rest = last.text.to_s.sub(/\A_/, "")
+                      result << text_node(rest, last) unless rest.empty?
+                      index = last_index + 1
+                      next
+                    end
+                  end
                 end
                 result << first
                 index += 1
@@ -128,27 +186,51 @@ module Metanorma
               result
             end
 
+            def next_nonempty_child(children, start)
+              (start...children.length).find do |i|
+                child = children[i]
+                !(child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  child.text.to_s.empty?)
+              end
+            end
+
             def repair_open_span_emphasis(children)
               children.each_with_index do |child, index|
-                next unless child.is_a?(::Ceradoc::CoreModel::SpanElement)
-                next unless Array(child.children).empty?
+                next unless child.is_a?(::Ceradoc::CoreModel::SpanElement) ||
+                  child.is_a?(::Ceradoc::CoreModel::UnderlineElement)
 
                 content = child.content.to_s
-                next unless content.start_with?("_") &&
-                  !content.end_with?("_")
-
-                following = children[(index + 1)..].find do |node|
-                  node.is_a?(::Ceradoc::CoreModel::TextContent)
+                following_index = ((index + 1)...children.length).find do |i|
+                  children[i].is_a?(::Ceradoc::CoreModel::TextContent)
                 end
-                next unless following && following.text.to_s.include?("_")
+                next unless following_index
+                following = children[following_index]
+                following_text = children[following_index..]
+                  .take_while do |node|
+                    node.is_a?(::Ceradoc::CoreModel::TextContent)
+                  end.map { |node| node.text.to_s }.join
+                malformed_open = child.is_a?(::Ceradoc::CoreModel::SpanElement) &&
+                  content.start_with?("_") && !content.end_with?("_")
+                malformed_tail = Array(child.children).any? do |node|
+                  node.is_a?(::Ceradoc::CoreModel::ItalicElement)
+                end && following_text.match?(/\A\s*\w+_/)
+                next unless (malformed_open || malformed_tail) &&
+                  following_text.include?("_")
 
-                italic = ::Ceradoc::CoreModel::ItalicElement.new(
-                  content: content[1..].to_s,
-                )
-                child.children = [italic]
-                child.content =
-                  ::Ceradoc::CoreModel::InlineContent.text_of([italic])
-                following.text = following.text.to_s.sub("_", "")
+                if Array(child.children).empty?
+                  italic = ::Ceradoc::CoreModel::ItalicElement.new(
+                    content: content.sub(/\A_/, ""),
+                  )
+                  child.children = [italic]
+                  child.content =
+                    ::Ceradoc::CoreModel::InlineContent.text_of([italic])
+                end
+                prefix = following_text.split("_", 2).first.to_s
+                replacement = [child]
+                unless prefix.empty?
+                  replacement << text_node(prefix, following)
+                end
+                return children[0...index] + replacement
               end
               children
             end

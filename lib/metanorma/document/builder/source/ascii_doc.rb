@@ -54,7 +54,9 @@ module Metanorma
               )
               content = inline_titled_includes(content, File.dirname(full))
               @texts << content
-              AsciiDoc.normalize_source_text(content)
+              AsciiDoc.protect_footnote_role_spans(
+                AsciiDoc.normalize_source_text(content),
+              )
             end
 
             def ensure_newline(content)
@@ -220,6 +222,54 @@ module Metanorma
               out.join
             end
 
+            FOOTNOTE_ROLE_OPEN = "\uE000"
+            FOOTNOTE_ROLE_CLOSE = "\uE001"
+            FOOTNOTE_QUOTE = "\uE002"
+            private_constant :FOOTNOTE_ROLE_OPEN, :FOOTNOTE_ROLE_CLOSE,
+                             :FOOTNOTE_QUOTE
+            ROLE_OPEN_AT = /\G\[[A-Za-z0-9_. -]+\]#/.freeze
+            private_constant :ROLE_OPEN_AT
+
+            def protect_footnote_role_spans(text)
+              result = text.to_s.dup
+              offset = 0
+              while (start = result.index("footnote:[", offset))
+                index = start + "footnote:[".length
+                depth = 1
+                while index < result.length && depth.positive?
+                  match = ROLE_OPEN_AT.match(result, index)
+                  if match
+                    role = match[0]
+                    result[index] = FOOTNOTE_ROLE_OPEN
+                    result[index + role.length - 2] = FOOTNOTE_ROLE_CLOSE
+                    index += role.length
+                    next
+                  end
+                  char = result[index]
+                  depth += 1 if char == "["
+                  depth -= 1 if char == "]"
+                  index += 1
+                end
+                offset = index
+              end
+              protect_quote_backticks(result)
+            end
+
+            def protect_quote_backticks(text)
+              result = text.to_s.dup
+              index = 0
+              while index + 1 < result.length
+                if result[index] == '"' && result[index + 1] == "`"
+                  closing = result.index('"', index + 2)
+                  if closing && result[closing - 1] != "`"
+                    result[index + 1] = FOOTNOTE_QUOTE
+                  end
+                end
+                index += 1
+              end
+              result
+            end
+
             def parse(source, format: nil, base_dir: nil,
                       resolve_includes: false, docfile: nil)
               text = source.to_s
@@ -232,7 +282,9 @@ module Metanorma
               end
               parse_text = normalize_source_text(text)
               parsed = parse_model(parse_text)
-              core = ::Ceradoc::AsciiDoc.parse_to_core(parse_text)
+              core = ::Ceradoc::AsciiDoc.parse_to_core(
+                protect_footnote_role_spans(parse_text),
+              )
               texts = [text]
               if resolve_includes && base_dir
                 parsed = resolve_parsed(parsed, base_dir) if parsed
@@ -296,7 +348,95 @@ module Metanorma
 
             private
 
+            def restore_novalid_markers(core, texts)
+              texts = Array(texts)
+              texts.each_with_index do |text, text_index|
+                lines = text.to_s.lines.map(&:chomp)
+                lines.each_with_index do |line, index|
+                  next unless line.strip == ":novalid:"
+
+                  previous = nil
+                  ((index - 1).downto(0)).each do |position|
+                    candidate = lines[position].strip
+                    next if candidate.empty?
+
+                    previous = candidate
+                    break
+                  end
+                  next unless previous
+
+                  candidates = []
+                  if previous.start_with?("include::")
+                    include_count = lines[0..index].count do |entry|
+                      entry.strip.start_with?("include::")
+                    end
+                    included = texts[text_index + include_count]
+                    if included
+                      last = included.to_s.lines.map(&:strip)
+                        .reverse.find { |entry| !entry.empty? }
+                      candidates << last if last
+                    end
+                    texts[(text_index + 1)..].to_a.each do |entry|
+                      last = entry.to_s.lines.map(&:strip)
+                        .reverse.find { |value| !value.empty? }
+                      candidates << last if last
+                    end
+                  else
+                    candidates << previous
+                  end
+
+                  candidates.each do |candidate|
+                    next if candidate.start_with?("=", "[", ".", "//", ":",
+                                                 "|", "-", "*", "+", "_", "<")
+
+                    paragraph = collect_nodes(
+                      core, ::Ceradoc::CoreModel::ParagraphBlock,
+                    ).find do |node|
+                      content = node.content.to_s
+                      content.include?(candidate) &&
+                        !content.include?(":novalid:")
+                    end
+                    next unless paragraph
+
+                    marker_paragraph(paragraph)
+                    break
+                  end
+                end
+              end
+            end
+
+            def restore_protected_markers(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| restore_protected_markers(child, seen) }
+              elsif node.is_a?(Lutaml::Model::Serializable)
+                node.class.attributes.each_key do |name|
+                  next if %i[element_order metadata_entries element_attributes
+                             edges].include?(name)
+
+                  value = node.public_send(name)
+                  if value.is_a?(String) &&
+                      value.match?(/[\uE000\uE001\uE002]/)
+                    node.public_send(
+                      :"#{name}=",
+                      value.tr(
+                        FOOTNOTE_ROLE_OPEN + FOOTNOTE_ROLE_CLOSE +
+                          FOOTNOTE_QUOTE,
+                        "[]`",
+                      ),
+                    )
+                  elsif value.is_a?(Array) ||
+                      value.is_a?(Lutaml::Model::Serializable)
+                    restore_protected_markers(value, seen)
+                  end
+                end
+              end
+            end
+
             def normalize(parsed, core, texts = [])
+              restore_protected_markers(core)
               if parsed
                 stem_notation(parsed, core)
                 reviewer_annotations(parsed, core)
@@ -357,6 +497,8 @@ module Metanorma
               quote_adjacent_monospace(core)
               Links.apply(parsed, core)
               BareLinks.apply(core)
+              Italics.wrap_links(core)
+              restore_novalid_markers(core, texts)
             end
 
             # Consecutive same-type list blocks with no intervening content
@@ -1384,13 +1526,33 @@ module Metanorma
             end
 
             def copy_sourcecode_attributes(parsed, core)
-              copy_paired_block_attributes(
-                parsed, core,
+              source = []
+              collect_source_blocks(
+                parsed,
                 [::Ceradoc::AsciiDoc::Model::Block::SourceCode,
-                 ::Ceradoc::AsciiDoc::Model::Block::Listing,],
+                 ::Ceradoc::AsciiDoc::Model::Block::Listing,
+                 ::Ceradoc::AsciiDoc::Model::Block::Open,],
+                source,
+              )
+              source.select! do |original|
+                next true unless original.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::Block::Open,
+                )
+
+                token = Array(parsed_attribute_list(original)&.positional)
+                  .first&.value.to_s.strip
+                token.split("%").first == "source"
+              end
+              target = []
+              collect_core_blocks(
+                core,
                 [::Ceradoc::CoreModel::SourceBlock,
                  ::Ceradoc::CoreModel::ListingBlock,],
+                target,
               )
+              Pairing.pair(source, target).each do |original, node|
+                copy_attribute_list(parsed_attribute_list(original), node)
+              end
             end
 
             # An AsciiDoc block anchor `[[id,reftext]]`: the CoreModel keeps
@@ -2849,30 +3011,33 @@ module Metanorma
             end
 
             def recover_sourcecode_angles(core, texts)
-              originals = {}
-              Array(texts).each do |text|
-                text.to_s.each_line do |line|
-                  raw = line.chomp
-                  next unless raw.include?("<<") || raw.include?(">>")
-
-                  key = raw.gsub("<<", "").gsub(">>", "")
-                  originals[key] ||= raw
-                end
+              lines = Array(texts).flat_map do |text|
+                text.to_s.lines.map(&:chomp)
               end
-              return if originals.empty?
-
+              normalize = lambda do |line|
+                line.to_s.gsub("<<", "").gsub(">>", "")
+                  .gsub(/\s+/, " ").strip
+              end
+              cursor = 0
               collect_nodes(core, ::Ceradoc::CoreModel::SourceBlock)
                 .each do |block|
-                text = block.content.to_s
-                next if text.empty?
+                first_unit = block.content.to_s.lines.map do |line|
+                  normalize.call(line)
+                end.find { |unit| !unit.empty? }
+                next unless first_unit
 
-                updated = text.lines.map do |line|
-                  newline = line.end_with?("\n") ? "\n" : ""
-                  raw = line.chomp
-                  replacement = originals[raw]
-                  replacement ? "#{replacement}#{newline}" : line
-                end.join
-                block.content = updated unless updated == text
+                start = cursor
+                start += 1 while start < lines.length &&
+                  normalize.call(lines[start]) != first_unit
+                next if start >= lines.length
+
+                closing = ((start + 1)...lines.length).find do |index|
+                  lines[index].match?(/\A(?:-{2,}|\.{4,})\z/)
+                end
+                next unless closing
+
+                block.content = lines[start...closing].join("\n")
+                cursor = closing + 1
               end
             end
 

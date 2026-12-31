@@ -106,7 +106,18 @@ module Metanorma
 
             def fill_reuse(node)
               return unless node.is_a?(::Ceradoc::CoreModel::FootnoteElement)
-              return unless Array(node.children).empty? &&
+              children = Array(node.children)
+              raw_text = children.empty? || children.all? do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent)
+              end
+              if raw_text && !node.content.to_s.empty?
+                parsed = parse_footnote_children(node.content.to_s, node)
+                unless parsed.empty?
+                  node.children = parsed
+                  return
+                end
+              end
+              return unless children.empty? &&
                 node.content.to_s.empty?
 
               definition = @definitions[node.target.to_s]
@@ -263,6 +274,7 @@ module Metanorma
 
             def parse_footnote_children(content, source)
               return [] if content.to_s.empty? || @parsing_footnote
+              return [] if content.to_s.match?(/footnote:[^\s\[]*\[/)
 
               @parsing_footnote = true
               core = ::Metanorma::Document::Builder::Source.parse(

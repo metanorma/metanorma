@@ -172,6 +172,11 @@ module Metanorma
               text.scan(CODE) do
                 match = Regexp.last_match
                 next if match.begin(0) < position
+                start = match.begin(0)
+                if start.positive? &&
+                    ['"', "'", "\u201c", "\u2018"].include?(text[start - 1])
+                  next
+                end
 
                 before = text[position...match.begin(0)]
                 result << text_node(before, node) unless before.empty?

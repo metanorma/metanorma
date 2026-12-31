@@ -13,6 +13,7 @@ module Metanorma
             private_constant :ROLE_SPAN
 
             SKIP_NODES = [
+              ::Ceradoc::CoreModel::TableCell,
               ::Ceradoc::CoreModel::MonospaceElement,
               ::Ceradoc::CoreModel::StemElement,
               ::Ceradoc::CoreModel::RawInlineElement,
