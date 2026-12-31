@@ -37,10 +37,11 @@ module Metanorma
     end
 
     def presentation_xml_converter
-      klass = if self.class.name.end_with?("::PresentationXMLConvert")
+      klass = if defined?(::Metanorma::Presentation::XMLConvert) &&
+          is_a?(::Metanorma::Presentation::XMLConvert)
                 self.class
               else
-                Metanorma::Presentation::XMLConvert
+                ::Metanorma::Presentation::XMLConvert
               end
       klass.new(language: @lang, script: @script)
     end

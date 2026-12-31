@@ -9,10 +9,9 @@ module Metanorma
     # builds the flavor's Metanorma document model from it, runs the
     # flavor's semantic-XML validation (as the legacy converter does) and
     # returns the serialized model for the output pipeline.
-    class Document < Base
-      # +type+ is the flavor's Asciidoctor backend name, as for
-      # {Metanorma::Input::Asciidoc#process}; the model root comes from
-      # +options[:type]+.
+    class Document
+      # +type+ is the flavor's backend identifier; the model root comes
+      # from +options[:type]+.
       def process(file, filename, type, options = {})
         core = Metanorma::Document::Builder::Source.parse(
           file,
