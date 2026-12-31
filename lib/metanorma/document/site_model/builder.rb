@@ -43,6 +43,7 @@ module Metanorma
           @content_theme = options[:content_theme]
           @content_fallback = options[:content_fallback] == true
           @skip_aggregate_content = options[:skip_aggregate_content] == true
+          @slice_payloads = normalize_slice_payloads(options[:slice_payloads])
           @link_routes = normalize_link_routes(options[:link_routes])
           @validate_start_route = options[:validate_start_route] != false
         end
@@ -439,7 +440,59 @@ module Metanorma
             description: entry_description(node),
             canonical_identity: node&.canonical_id,
             payload: node&.payload,
+            payload_key: view_entry_payload_key(collection_entry),
           )
+        end
+
+        # The payload member an entry resolves from: its node's own payload
+        # reference, or the nearest ancestor node's (a clause/section
+        # fragment resolves from its part/document payload).
+        def view_entry_payload_key(collection_entry)
+          keys = [payload_ref_key(collection_entry.node&.payload&.ref)]
+          Array(collection_entry.ancestors).reverse_each do |ancestor|
+            node = @scope.node_by_id(ancestor.id) ||
+              @scope.resolve(ancestor.id)
+            keys << payload_ref_key(node&.payload&.ref)
+          end
+          keys.compact.find { |key| !key.empty? }
+        end
+
+        def payload_ref_key(value)
+          text = value.to_s
+          text = text.split("#", 2).first if text.include?("#")
+          text.empty? ? nil : text
+        end
+
+        # A slice restricts which payload members are resolved for content;
+        # routes, entries, navigation, search and sitemap stay full. nil
+        # means a full (non-sliced) build; an empty collection is a slice
+        # that owns no payload keys.
+        def normalize_slice_payloads(value)
+          return nil if value.nil?
+
+          keys = if value.is_a?(Hash)
+                   value.keys
+                 elsif value.respond_to?(:to_a)
+                   value.to_a
+                 else
+                   [value]
+                 end
+          keys.each_with_object({}) do |key, set|
+            text = payload_ref_key(key)
+            set[text] = true if text
+          end
+        end
+
+        def slice_payloads_mode?
+          !@slice_payloads.nil?
+        end
+
+        def slice_entry?(entry)
+          return true unless slice_payloads_mode?
+
+          key = entry.payload_key
+          key = payload_ref_key(entry.payload&.ref) if key.to_s.empty?
+          !key.nil? && @slice_payloads.key?(key)
         end
 
         def entry_description(node)
@@ -538,13 +591,14 @@ module Metanorma
           has_payload = @view_entries.any? do |entry|
             entry.payload && entry.payload.ref.to_s != ""
           end
-          if @payloads.empty? && @payload_documents.empty? && !has_payload
+          if @payloads.empty? && @payload_documents.empty? && !has_payload &&
+              !slice_payloads_mode?
             return
           end
 
           catalog = PayloadCatalog.new(
-            payloads: @payloads,
-            documents: @payload_documents,
+            payloads: catalog_payloads,
+            documents: catalog_documents,
           )
           resolutions = resolve_payloads(catalog)
           index = ContentIndex.new(@view_entries, resolutions,
@@ -556,6 +610,22 @@ module Metanorma
           omit_unresolved_fragment_entries(resolutions)
         end
 
+        def catalog_payloads
+          return @payloads unless slice_payloads_mode?
+
+          @payloads.select do |key, _|
+            @slice_payloads.key?(payload_ref_key(key))
+          end
+        end
+
+        def catalog_documents
+          return @payload_documents unless slice_payloads_mode?
+
+          @payload_documents.select do |key, _|
+            @slice_payloads.key?(payload_ref_key(key))
+          end
+        end
+
         # A clause/section view entry with no payload of its own is rendered
         # from a fragment of its ancestor payload's model tree. A node with
         # no counterpart there (for example a heading swallowed by the
@@ -565,6 +635,7 @@ module Metanorma
           aggregates = @skip_aggregate_content ? aggregate_entry_ids : {}
           omitted = @view_entries.select do |entry|
             next false if entry.content || resolutions.key?(entry.id)
+            next false if slice_payloads_mode? && !slice_entry?(entry)
 
             fragment_entry?(entry) && !aggregates[entry.id.to_s]
           end
@@ -636,6 +707,7 @@ module Metanorma
           aggregates = aggregate_entry_ids
           @view_entries.each do |entry|
             next if @skip_aggregate_content && aggregates[entry.id.to_s]
+            next if slice_payloads_mode? && !slice_entry?(entry)
 
             collection_entry = @collection_entry_by_node_id[entry.id]
             node = collection_entry&.node
@@ -1614,6 +1686,7 @@ module Metanorma
         end
 
         def navigation_hidden?(entry)
+          return false if slice_payloads_mode? && !slice_entry?(entry)
           return false unless %w[section annex].include?(entry.node_type.to_s)
           return false unless entry.content&.html.to_s.strip.empty?
 

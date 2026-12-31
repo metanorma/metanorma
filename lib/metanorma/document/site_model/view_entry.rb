@@ -61,6 +61,10 @@ module Metanorma
         # A fragment entry whose node has no counterpart in any payload
         # model tree: marked rather than rendered as an empty page.
         attribute :omitted, :boolean
+        # The payload member this entry resolves from: its own payload ref,
+        # or the nearest ancestor's. Internal routing key for sliced writes
+        # (not part of the serialized site model contract).
+        attribute :payload_key, :string
 
         key_value do
           map "id", to: :id

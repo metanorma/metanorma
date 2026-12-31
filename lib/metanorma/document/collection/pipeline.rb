@@ -1475,7 +1475,7 @@ module Metanorma
                          source_roots payload_roots payloads]
                     else
                       %i[runtime_schema_version runtime_contract_version
-                         asset_files]
+                         asset_files slice]
                     end
           @serializer_options.select do |key, _|
             allowed.include?(key.to_sym)

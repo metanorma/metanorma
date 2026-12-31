@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "digest"
+
 module Metanorma
   module Document
     class SiteModel < Lutaml::Model::Serializable
@@ -1085,11 +1087,12 @@ module Metanorma
         def initialize(model,
                        runtime_schema_version: SiteBundle::SCHEMA_VERSION,
                        runtime_contract_version: SiteBundle::CONTRACT_VERSION,
-                       asset_files: nil)
+                       asset_files: nil, slice: nil)
           @model = model
           @runtime_schema_version = runtime_schema_version
           @runtime_contract_version = runtime_contract_version
           @supplied_asset_inputs = asset_files || {}
+          @slice = slice
         end
 
         # Validate the model and return the diagnostics an emit/write would
@@ -1116,20 +1119,26 @@ module Metanorma
         # site's files array. Returns an EmitResult carrying the diagnostics
         # and lightweight emitted-file metadata (paths/media types/checksums,
         # no content) so existing callers can inspect diagnostics and paths.
-        def write(destination)
+        def write(destination, slice: nil)
           diagnostics = validation_diagnostics
           if diagnostics.any?(&:error?)
             return EmitResult.new(files: [], diagnostics: diagnostics)
           end
 
+          slice = normalize_slice(slice || @slice)
           root = File.expand_path(destination.to_s)
           metadata = []
-          each_file do |file|
+          write_one = lambda do |file|
             FileWriter.write_file(file, root)
             metadata << EmittedFile.new(
               path: file.path, media_type: file.media_type,
               checksum: file.checksum,
             )
+          end
+          if slice
+            each_slice_file(slice) { |file| write_one.call(file) }
+          else
+            each_file { |file| write_one.call(file) }
           end
           EmitResult.new(files: metadata, diagnostics: diagnostics)
         end
@@ -1278,6 +1287,223 @@ module Metanorma
           emit.call(not_found_file)
           emit.call(index_redirect_file) if index_redirect_file?
           nil
+        end
+
+        # Slice-aware streaming write: only the route pages owned by this
+        # shard's payload members and their per-payload assets, plus every
+        # shared/global file. Routes with no payload-backed entry (home,
+        # hub, navigation-only) are spread by a stable hash of the route
+        # path so the shards' union covers them exactly once. Global files
+        # come from the full model metadata, so their bytes are identical
+        # in every shard.
+        def each_slice_file(slice)
+          return enum_for(:each_slice_file, slice) unless block_given?
+
+          seen = {}
+          emit = lambda do |file|
+            path = file.path.to_s
+            next if seen[path]
+
+            seen[path] = true
+            yield file
+          end
+          (@model.routes || []).each do |route|
+            next unless slice_route?(route, slice)
+
+            emit.call(RenderHelpers.file(route.file_path, render_route(route),
+                                         "text/html"))
+          end
+          slice_asset_files(slice).each { |file| emit.call(file) }
+          emit.call(RenderHelpers.file(SITEMAP_PATH,
+                                       RenderHelpers.sitemap_xml(@model),
+                                       "application/xml"))
+          emit.call(RenderHelpers.file(ROBOTS_PATH,
+                                       RenderHelpers.robots_txt(@model),
+                                       "text/plain"))
+          emit.call(RenderHelpers.file(MANIFEST_PATH, manifest_json,
+                                       "application/json"))
+          redirect_files.each { |file| emit.call(file) }
+          emit.call(not_found_file)
+          emit.call(index_redirect_file) if index_redirect_file?
+          nil
+        end
+
+        def normalize_slice(value)
+          return nil if value.nil?
+
+          hash = value.is_a?(Hash) ? value : value.to_h
+          index = hash.key?(:index) ? hash[:index] : hash["index"]
+          total = hash.key?(:total) ? hash[:total] : hash["total"]
+          keys = slice_payload_keys_option(hash)
+          index = Integer(index)
+          total = Integer(total)
+          raise ArgumentError, "slice total must be positive" unless total.positive?
+          unless index >= 0 && index < total
+            raise ArgumentError, "slice index out of range"
+          end
+
+          key_set = {}
+          slice_key_list(keys).each do |key|
+            base = payload_base(key)
+            key_set[base] = true if base
+          end
+          { index: index, total: total, payload_keys: key_set }
+        rescue NoMethodError, TypeError, ArgumentError => e
+          raise ArgumentError, "invalid slice: #{e.message}"
+        end
+
+        def slice_payload_keys_option(hash)
+          %i[payload_keys payloads slice_payloads].each do |key|
+            return hash[key] if hash.key?(key)
+          end
+          %w[payload_keys payloads slice_payloads].each do |key|
+            return hash[key] if hash.key?(key)
+          end
+          nil
+        end
+
+        def slice_key_list(keys)
+          if keys.nil?
+            []
+          elsif keys.is_a?(Hash)
+            keys.keys
+          elsif keys.respond_to?(:to_a)
+            keys.to_a
+          else
+            [keys]
+          end
+        end
+
+        def slice_route?(route, slice)
+          keys = route_payload_keys(route)
+          if keys.empty?
+            stable_hash(route.path) % slice[:total] == slice[:index]
+          else
+            keys.any? { |key| slice[:payload_keys].key?(key) }
+          end
+        end
+
+        def route_payload_keys(route)
+          @model.entries_for_route(route).filter_map do |entry|
+            entry_payload_key(entry)
+          end.uniq
+        end
+
+        def entry_payload_key(entry)
+          return nil if entry.nil?
+
+          key = payload_base(entry.payload_key)
+          return key if key
+
+          key = payload_base(entry.payload&.ref)
+          return key if key
+
+          Array(entry.ancestors).reverse_each do |ancestor_id|
+            ancestor = @model.entry(ancestor_id)
+            next if ancestor.nil?
+
+            key = payload_base(ancestor.payload_key)
+            return key if key
+
+            key = payload_base(ancestor.payload&.ref)
+            return key if key
+          end
+          nil
+        end
+
+        def payload_base(value)
+          text = value.to_s
+          text = text.split("#", 2).first if text.include?("#")
+          text.empty? ? nil : text
+        end
+
+        def stable_hash(text)
+          Digest::SHA256.hexdigest(text.to_s)[0, 16].to_i(16)
+        end
+
+        def slice_asset_files(slice)
+          files = [RenderHelpers.file(SHARED_STYLESHEET,
+                                      stylesheet_content, "text/css")]
+          supplied_asset_files.each do |file|
+            files << file if slice_asset_file?(file, slice)
+          end
+          files.concat(profile_asset_files)
+          files.concat(content_script_files)
+          if search_enabled?
+            files << RenderHelpers.file(SEARCH_INDEX_PATH,
+                                        search_index_json,
+                                        "application/json")
+          end
+          files
+        end
+
+        def slice_asset_file?(file, slice)
+          path = file.path.to_s
+          return true unless content_asset_path?(path)
+
+          slice_owned_asset_paths(slice).include?(path)
+        end
+
+        def content_asset_path?(path)
+          path.start_with?("assets/content/")
+        end
+
+        def slice_owned_asset_paths(slice)
+          @slice_asset_cache ||= {}
+          cache_key = slice[:payload_keys].keys.sort
+          @slice_asset_cache[cache_key] ||=
+            compute_slice_owned_asset_paths(slice)
+        end
+
+        def compute_slice_owned_asset_paths(slice)
+          slugs = slice[:payload_keys].keys.filter_map do |key|
+            slug = Collection::Graph.slug(key)
+            slug unless slug.empty?
+          end
+          paths = []
+          (@model.assets || []).each do |asset|
+            path = asset.path.to_s
+            paths << path if content_asset_path?(path)
+          end
+          supplied_asset_files.each do |file|
+            path = file.path.to_s
+            paths << path if content_asset_path?(path)
+          end
+          (@model.embedded_files || {}).each_key do |path|
+            text = path.to_s
+            paths << text if content_asset_path?(text)
+          end
+          paths.uniq!
+          referenced = slice_referenced_asset_paths(slice)
+          paths.select do |path|
+            referenced[path] || slice_asset_slug_match?(path, slugs)
+          end
+        end
+
+        def slice_referenced_asset_paths(slice)
+          found = {}
+          (@model.view_entries || []).each do |entry|
+            next unless slice_entry?(entry, slice)
+
+            html = entry.content&.html.to_s
+            next if html.empty?
+
+            html.scan(%r{assets/content/[^"'\s<>()]+}) do |match|
+              found[match] = true
+            end
+          end
+          found
+        end
+
+        def slice_asset_slug_match?(path, slugs)
+          rest = path.delete_prefix("assets/content/")
+          slug = rest.split("/", 2).first.to_s
+          slugs.include?(slug)
+        end
+
+        def slice_entry?(entry, slice)
+          key = entry_payload_key(entry)
+          !key.nil? && slice[:payload_keys].key?(key)
         end
 
         # static redirect stubs: a meta-refresh HTML file at the static path
