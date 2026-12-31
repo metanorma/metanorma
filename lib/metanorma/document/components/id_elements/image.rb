@@ -21,7 +21,7 @@ module Metanorma
             map_attribute "filename", to: :filename
             map_attribute "title", to: :title
             map_attribute "longdesc", to: :longdesc
-            map_attribute "alt", to: :alt, render_empty: true
+            map_attribute "alt", to: :alt
             map_attribute "align", to: :align
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id

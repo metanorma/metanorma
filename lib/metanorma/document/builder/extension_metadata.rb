@@ -15,6 +15,14 @@ module Metanorma
           extension.presentation_metadata = presentation_metadata
           unitsml = unitsml_extension
           extension.unitsml = unitsml if unitsml
+          attachments = Array(@extension_attachments)
+          unless attachments.empty?
+            extension.attachment = attachments.map do |entry|
+              ::Metanorma::Standoc::Document::Metadata::MetanormaExtension::Attachment.new(
+                name: entry[:name], content: entry[:content],
+              )
+            end
+          end
           extension
         end
 

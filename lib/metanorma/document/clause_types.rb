@@ -67,14 +67,22 @@ module Metanorma
       end
 
       # Classify an authored section title; nil when no declared type
-      # recognises it.
-      def type_for(title, language: nil)
+      # recognises it. +languages+ restricts the label packs the title may
+      # be recognised from (nil reads every shipped pack).
+      def type_for(title, language: nil, languages: nil)
         key = normalize(title)
         return nil if key.empty?
 
         candidates = @index.fetch(key, nil)
         return nil if candidates.nil? || candidates.empty?
 
+        if languages
+          wanted = Array(languages).map { |lang| lang.to_s.downcase[0, 2] }
+          candidates = candidates.select do |candidate|
+            wanted.include?(candidate.language.to_s.downcase[0, 2])
+          end
+          return nil if candidates.empty?
+        end
         pick(candidates, language)
       end
 

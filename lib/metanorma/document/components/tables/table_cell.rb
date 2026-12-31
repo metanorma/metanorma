@@ -45,6 +45,7 @@ module Metanorma
             mapping.map_attribute "rowspan", to: :rowspan
             mapping.map_attribute "align", to: :align
             mapping.map_attribute "valign", to: :valign
+            mapping.map_attribute "style", to: :style
             mapping.map_attribute "semx-id", to: :semx_id
             mapping.map_content to: :text
             Metanorma::Document::Components::Inline::Vocabulary::VocabularyXmlMapping
@@ -63,6 +64,7 @@ module Metanorma
           attribute :rowspan, :integer
           attribute :align, :string
           attribute :valign, :string
+          attribute :style, :string
           include Metanorma::Document::Components::Inline::Vocabulary
 
           attribute :ruby, Metanorma::Document::Components::TextElements::RubyElement,

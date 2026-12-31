@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "ascii_doc/native_list_fix"
+
 module Metanorma
   module Document
     class Builder
@@ -18,27 +20,39 @@ module Metanorma
           # Captures the raw text of each included file while Ceradoc
           # resolves includes, so source rules Ceradoc's AsciiDoc parser
           # drops — the block attribute list on an image block — can be
-          # recovered from the source.
+          # recovered from the source. It also renders includes the legacy
+          # safe-mode Asciidoctor build cannot resolve (missing targets and
+          # targets escaping the document base directory) as its
+          # "Unresolved directive" paragraph.
           class IncludeTextRecorder
             attr_reader :texts
 
-            def initialize(base_dir)
+            def initialize(base_dir, docfile: nil)
+              @root = File.expand_path(base_dir)
+              @docfile = docfile && File.expand_path(docfile)
               @resolver = ::Ceradoc::IncludeResolver::Filesystem.new(
-                base_dir: File.expand_path(base_dir), allow_unsafe: true,
+                base_dir: @root, allow_unsafe: true,
               )
               @texts = []
             end
 
             TITLED_INCLUDE = /^[.][^\n]+\n(?:[ \t]*\n)*include::([^\[]+)\[[^\]]*\]/
+            INCLUDE_LINE = /^([ \t]*)(include::([^\[]+)\[[^\]]*\])[ \t]*$/
 
             def call(target:, base_dir:, options:, context:)
+              full = File.expand_path(target, base_dir)
+              unless inside_root?(full) && File.file?(full)
+                raise ::Ceradoc::IncludeNotFoundError, target
+              end
+
               content = ensure_newline(
                 @resolver.call(target: target, base_dir: base_dir,
                                options: options, context: context)
               )
-              content = inline_titled_includes(
-                content, File.dirname(File.expand_path(target, base_dir))
+              content = AsciiDoc.rewrite_unresolved_includes(
+                content, full, @root
               )
+              content = inline_titled_includes(content, File.dirname(full))
               @texts << content
               content
             end
@@ -46,6 +60,12 @@ module Metanorma
             def ensure_newline(content)
               text = content.to_s
               text.empty? || text.end_with?("\n") ? text : "#{text}\n"
+            end
+
+            def inside_root?(path)
+              full = File.expand_path(path)
+              prefix = @root.end_with?(File::SEPARATOR) ? @root : "#{@root}#{File::SEPARATOR}"
+              full == @root || full.start_with?(prefix)
             end
 
             # The Ceradoc AsciiDoc parser folds a block title immediately
@@ -91,23 +111,83 @@ module Metanorma
           autoload :Footnotes, "#{__dir__}/ascii_doc/footnotes"
           # Bare autolink trailing punctuation.
           autoload :Autolinks, "#{__dir__}/ascii_doc/autolinks"
+          # Pairs AsciiDoc parse-model nodes with CoreModel nodes.
+          autoload :Pairing, "#{__dir__}/ascii_doc/pairing"
+          # The table row/cell style macros.
+          autoload :TableStyles, "#{__dir__}/ascii_doc/table_styles"
+          # Bare and explicit link macros.
+          autoload :Links, "#{__dir__}/ascii_doc/links"
 
+          # The legacy Asciidoctor build compiles in safe mode rooted at
+          # the document base directory: an include that is missed or
+          # resolves outside that root is emitted as an "Unresolved
+          # directive" paragraph instead of being read.
           class << self
+            INCLUDE_LITERAL_FENCES = ["----", "....", "++++", "////"].freeze
+            private_constant :INCLUDE_LITERAL_FENCES
+
+            def rewrite_unresolved_includes(content, source_path, root)
+              source_dir = File.dirname(File.expand_path(source_path))
+              relative = relative_source_path(source_path, root)
+              fence = nil
+              content.each_line.map do |line|
+                stripped = line.strip
+                if fence
+                  fence = nil if stripped == fence
+                  next line
+                end
+                if INCLUDE_LITERAL_FENCES.include?(stripped)
+                  fence = stripped
+                  next line
+                end
+
+                match = IncludeTextRecorder::INCLUDE_LINE.match(line.chomp)
+                next line unless match
+
+                target = match[3].strip
+                full = File.expand_path(target, source_dir)
+                next line if File.file?(full) && inside_root?(full, root)
+
+                "#{match[1]}Unresolved directive in #{relative}\u2009—\u2009" \
+                  "#{match[2].strip}\n"
+              end.join
+            end
+
+            def relative_source_path(path, root)
+              full = File.expand_path(path)
+              base = File.expand_path(root)
+              prefix = base.end_with?(File::SEPARATOR) ? base : "#{base}#{File::SEPARATOR}"
+              full.start_with?(prefix) ? full.delete_prefix(prefix) : full
+            end
+
+            def inside_root?(path, root)
+              full = File.expand_path(path)
+              base = File.expand_path(root)
+              prefix = base.end_with?(File::SEPARATOR) ? base : "#{base}#{File::SEPARATOR}"
+              full == base || full.start_with?(prefix)
+            end
+
             def parse(source, format: nil, base_dir: nil,
-                      resolve_includes: false)
+                      resolve_includes: false, docfile: nil)
               text = source.to_s
               text = "#{text}\n" unless text.empty? || text.end_with?("\n")
+              if resolve_includes && base_dir
+                root = File.expand_path(base_dir)
+                source_path = docfile ? File.expand_path(docfile) :
+                  File.join(root, "document.adoc")
+                text = rewrite_unresolved_includes(text, source_path, root)
+              end
               parsed = parse_model(text)
               core = ::Ceradoc::AsciiDoc.parse_to_core(text)
               texts = [text]
               if resolve_includes && base_dir
                 parsed = resolve_parsed(parsed, base_dir) if parsed
-                recorder = IncludeTextRecorder.new(base_dir)
+                recorder = IncludeTextRecorder.new(base_dir, docfile: docfile)
                 core = resolve(core, base_dir, resolver: recorder)
                 texts.concat(recorder.texts)
               end
               recover_header_attributes(core, texts.first)
-              normalize(parsed, core)
+              normalize(parsed, core, texts)
               AnchorRuns.apply(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
               check_frontmatter(parsed, core) if parsed
@@ -156,7 +236,7 @@ module Metanorma
 
             private
 
-            def normalize(parsed, core)
+            def normalize(parsed, core, texts = [])
               if parsed
                 stem_notation(parsed, core)
                 reviewer_annotations(parsed, core)
@@ -172,8 +252,10 @@ module Metanorma
               end
               table_cell_comments(core)
               nested_lists(core)
+              merge_sibling_lists(core)
               flatten_list_continuations(core)
               recover_image_blocks(core)
+              recover_page_break_roles(core)
               DefinitionLists.apply(parsed, core) if parsed
               QuoteIndexes.apply(core)
               # After the block attributes are restored: a `[quote]` styled
@@ -193,7 +275,38 @@ module Metanorma
               Bibliographies.apply(core)
               Spans.apply(core)
               bare_link_labels(core)
-              typography(core)
+              TableStyles.apply(core)
+              typography(core, texts)
+              Links.apply(parsed, core)
+            end
+
+            # Consecutive same-type list blocks with no intervening content
+            # are one list in AsciiDoc; the CoreModel splits them when a
+            # nested list precedes the next sibling item.
+            def merge_sibling_lists(core)
+              each_child_list(core) do |parent, attribute, children|
+                merged = []
+                changed = false
+                children.each do |child|
+                  previous = merged.last
+                  if mergeable_lists?(previous, child)
+                    previous.items = Array(previous.items) + Array(child.items)
+                    changed = true
+                  else
+                    merged << child
+                  end
+                end
+                parent.public_send("#{attribute}=", merged) if changed
+              end
+            end
+
+            def mergeable_lists?(previous, child)
+              previous.is_a?(::Ceradoc::CoreModel::ListBlock) &&
+                child.is_a?(::Ceradoc::CoreModel::ListBlock) &&
+                previous.marker_type == child.marker_type &&
+                list_depth(previous) == list_depth(child) &&
+                Array(previous.element_attributes).empty? &&
+                Array(child.element_attributes).empty?
             end
 
             # A list continuation (`+`) followed by a sibling list item at
@@ -267,6 +380,48 @@ module Metanorma
                 !node.id.to_s.empty?
               image.source_line = node.source_line if node.source_line
               image
+            end
+
+            PAGE_BREAK_ROLE = /\A%([A-Za-z0-9_%.-]+)\]\z/.freeze
+            private_constant :PAGE_BREAK_ROLE
+
+            # The CoreModel turns a `[%landscape]` / `[%portrait]` block
+            # attribute list before `<<<` into a literal paragraph; the
+            # legacy front end reads it as the page break's orientation.
+            def recover_page_break_roles(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each do |child|
+                  if page_break_node?(child)
+                    previous = updated.last
+                    if previous.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                      orientation = page_break_orientation(previous.content)
+                      if orientation
+                        child.set_attr("orientation", orientation)
+                        updated.pop
+                        changed = true
+                      end
+                    end
+                  end
+                  updated << child
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def page_break_node?(node)
+              node.is_a?(::Ceradoc::CoreModel::Block) &&
+                node.resolve_semantic_type == :page_break
+            end
+
+            def page_break_orientation(content)
+              match = PAGE_BREAK_ROLE.match(content.to_s.strip) or return nil
+              tokens = match[1].split("%")
+              return "portrait" if tokens.include?("portrait")
+              return "landscape" if tokens.include?("landscape")
+
+              nil
             end
 
             # Ceradoc's AsciiDoc parser drops the block attribute list on
@@ -578,9 +733,8 @@ module Metanorma
               )
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::ListItem)
-              return unless originals.size == converted.size
 
-              originals.zip(converted).each do |original, item|
+              Pairing.pair(originals, converted).each do |original, item|
                 lines = parsed_item_lines(original)
                 breaks = parsed_item_breaks(original)
                 next if breaks.empty?
@@ -777,11 +931,21 @@ module Metanorma
               )
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::ExampleBlock)
-              return if originals.size != converted.size
 
-              originals.zip(converted).each do |original, node|
+              Pairing.pair(originals, converted).each do |original, node|
                 role = attribute_role(original.attributes)
                 node.set_attr("role", role) if role
+                copy_block_options(original.attributes, node)
+              end
+            end
+
+            # Block options in the positional token (`[example%collapsible]`):
+            # restored as boolean block attributes on the paired CoreModel
+            # block.
+            def copy_block_options(attrs, node)
+              token = Array(attrs&.positional).first&.value.to_s.strip
+              token.split("%").drop(1).each do |option|
+                node.set_attr(option, "true") unless option.empty?
               end
             end
 
@@ -822,6 +986,17 @@ module Metanorma
               copy_table_attributes(parsed, core)
               copy_image_attributes(parsed, core)
               copy_note_attributes(parsed, core)
+              copy_sourcecode_attributes(parsed, core)
+            end
+
+            def copy_sourcecode_attributes(parsed, core)
+              copy_paired_block_attributes(
+                parsed, core,
+                [::Ceradoc::AsciiDoc::Model::Block::SourceCode,
+                 ::Ceradoc::AsciiDoc::Model::Block::Listing,],
+                [::Ceradoc::CoreModel::SourceBlock,
+                 ::Ceradoc::CoreModel::ListingBlock,],
+              )
             end
 
             # An AsciiDoc block anchor `[[id,reftext]]`: the CoreModel keeps
@@ -946,9 +1121,8 @@ module Metanorma
                                      source)
               target = []
               collect_core_blocks(core, [::Ceradoc::CoreModel::Image], target)
-              return unless source.size == target.size
 
-              source.zip(target).each do |original, node|
+              Pairing.pair(source, target).each do |original, node|
                 copy_attribute_list(parsed_attribute_list(original), node)
                 # The block anchor the CoreModel drops survives on the
                 # parse model's image block.
@@ -1072,9 +1246,8 @@ module Metanorma
             def copy_paragraph_attributes(parsed, core)
               source = parsed_section_paragraphs(parsed)
               target = core_section_paragraphs(core)
-              return unless source.size == target.size
 
-              source.zip(target).each do |original, node|
+              Pairing.pair(source, target).each do |original, node|
                 copy_attribute_list(parsed_attribute_list(original), node)
               end
             end
@@ -1158,9 +1331,7 @@ module Metanorma
             end
 
             def copy_paired_attributes(source, target)
-              return unless source.size == target.size
-
-              source.zip(target).each do |original, node|
+              Pairing.pair(source, target).each do |original, node|
                 copy_attribute_list(parsed_attribute_list(original), node)
               end
             end
@@ -1268,9 +1439,8 @@ module Metanorma
               converted = collect_nodes(
                 core, ::Ceradoc::CoreModel::ReviewerBlock,
               )
-              return if originals.empty? || converted.empty?
 
-              originals.zip(converted).each do |original, node|
+              Pairing.pair(originals, converted).each do |original, node|
                 next unless node
 
                 Array(original.attributes&.named).each do |attr|
@@ -1878,9 +2048,8 @@ module Metanorma
                 [::Ceradoc::CoreModel::PassBlock,
                  ::Ceradoc::CoreModel::StemBlock,],
               )
-              return if originals.size != converted.size
 
-              originals.zip(converted).each do |original, node|
+              Pairing.pair(originals, converted).each do |original, node|
                 restore_pass_attributes(original, node, default)
               end
             end
@@ -1960,11 +2129,24 @@ module Metanorma
               )
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::CrossReferenceElement)
-              return if originals.size != converted.size
+              return if originals.empty? || converted.empty?
 
-              originals.zip(converted).each do |original, node|
-                node.content = nil if Array(original.args).empty?
+              if originals.size == converted.size
+                originals.zip(converted).each do |original, node|
+                  clear_bare_cross_reference(original, node)
+                end
+              else
+                queues = Hash.new { |hash, key| hash[key] = [] }
+                originals.each { |original| queues[original.href.to_s] << original }
+                converted.each do |node|
+                  original = queues[node.target.to_s].shift
+                  clear_bare_cross_reference(original, node) if original
+                end
               end
+            end
+
+            def clear_bare_cross_reference(original, node)
+              node.content = nil if Array(original.args).empty?
             end
 
             # A cross reference whose display text carries a passthrough
@@ -2135,16 +2317,144 @@ module Metanorma
             # The typographic substitutions on the text runs of the source
             # (formatted spans, titles, verbatim and stem content are
             # substituted differently in AsciiDoc and are left alone).
-            CJK_SPACE_BETWEEN = /(#{::Metanorma::Utils::CJK}) (?=(?:#{::Metanorma::Utils::CJK}))/.freeze
-            private_constant :CJK_SPACE_BETWEEN
+            #
+            # The CoreModel turns a source line break into a space. In the
+            # legacy front end a line break between CJK characters joins
+            # without a space, while an authored same-line space remains:
+            # the raw source lines say which of the CoreModel's CJK-CJK
+            # spaces were authored.
+            CJK_GAP = /(#{::Metanorma::Utils::CJK})[ \t]+(?=(#{::Metanorma::Utils::CJK}))/.freeze
+            CJK_CHAR = /\A(?:#{::Metanorma::Utils::CJK})\z/.freeze
+            private_constant :CJK_GAP, :CJK_CHAR
 
-            def typography(core)
+            def typography(core, texts)
+              protected_spaces = authored_cjk_spaces(texts)
               collect_nodes(core,
                             ::Ceradoc::CoreModel::TextContent).each do |node|
-                text = Replacements.apply(node.text)
-                text = text.gsub(CJK_SPACE_BETWEEN) { Regexp.last_match(1) }
-                node.text = text
+                text = collapse_cjk_spaces(node.text.to_s, protected_spaces)
+                node.text = Replacements.apply(text)
               end
+              collapse_cjk_boundaries(core)
+            end
+
+            def authored_cjk_spaces(texts)
+              contexts = {}
+              Array(texts).each do |text|
+                text.to_s.each_line do |raw_line|
+                  line = raw_line.chomp
+                  line.scan(CJK_GAP) do
+                    match = Regexp.last_match
+                    gap_start = match.begin(0) + match[1].length
+                    gap_end = match.end(0)
+                    left = line[0...gap_start]
+                    right = line[gap_end..].to_s
+                    (1..4).each do |size|
+                      next if left.length < size || right.length < size
+
+                      contexts[[size, left[-size..], right[0, size]]] =
+                        true
+                    end
+                  end
+                end
+              end
+              contexts
+            end
+
+            def collapse_cjk_spaces(text, protected_spaces)
+              return text if text.empty?
+
+              chars = text.chars
+              out = []
+              chars.each_with_index do |char, index|
+                if char == "\n" && index.positive? &&
+                    index < chars.length - 1 &&
+                    cjk_char?(chars[index - 1]) &&
+                    cjk_char?(chars[index + 1])
+                  next
+                end
+                if char == " " && index.positive? &&
+                    index < chars.length - 1 &&
+                    cjk_char?(chars[index - 1]) &&
+                    cjk_char?(chars[index + 1])
+                  next unless authored_cjk_gap?(
+                    protected_spaces, text, index,
+                  )
+
+                  out << char
+                else
+                  out << char
+                end
+              end
+              out.join
+            end
+
+            def authored_cjk_gap?(contexts, text, index)
+              left = text[0...index]
+              right = text[(index + 1)..].to_s
+              size = [4, left.length, right.length].min
+              return false if size.zero?
+
+              contexts[[size, left[-size..], right[0, size]]] ||
+                false
+            end
+
+            def collapse_cjk_boundaries(core)
+              each_child_list(core) do |_parent, _attribute, children|
+                children.each_with_index do |child, index|
+                  next unless child.is_a?(::Ceradoc::CoreModel::TextContent)
+
+                  text = child.text.to_s
+                  next if text.empty?
+
+                  if text.end_with?(" ") &&
+                      cjk_char?(text.rstrip[-1]) &&
+                      cjk_char?(sibling_first_char(children, index))
+                    text = text.rstrip
+                  end
+                  if text.start_with?(" ") &&
+                      cjk_char?(text.lstrip[0]) &&
+                      cjk_char?(sibling_last_char(children, index))
+                    text = text.lstrip
+                  end
+                  child.text = text
+                end
+              end
+            end
+
+            def sibling_first_char(children, index)
+              node = children[index + 1]
+              inline_endpoint_char(node, :first)
+            end
+
+            def sibling_last_char(children, index)
+              node = children[index - 1]
+              inline_endpoint_char(node, :last)
+            end
+
+            def inline_endpoint_char(node, endpoint)
+              case node
+              when ::Ceradoc::CoreModel::TextContent
+                text = node.text.to_s
+                endpoint == :first ? text[0] : text[-1]
+              when ::Ceradoc::CoreModel::InlineElement,
+                   ::Ceradoc::CoreModel::LinkElement
+                children = Array(node.children)
+                if children.empty?
+                  text = node.content.to_s
+                  endpoint == :first ? text[0] : text[-1]
+                else
+                  ordered = endpoint == :first ? children : children.reverse
+                  ordered.each do |child|
+                    char = inline_endpoint_char(child, endpoint)
+                    return char if char && !char.empty?
+                  end
+                  nil
+                end
+              end
+            end
+
+            def cjk_char?(char)
+              char && !char.empty? && CJK_CHAR.match?(char)
             end
 
             # The source's declared front matter must have reached the

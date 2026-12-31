@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "ceradoc"
+require "csv"
 require "metanorma/document"
 require "metanorma/standoc/document"
 require "plurimath"
@@ -50,6 +51,7 @@ module Metanorma
       autoload :Locality, "#{__dir__}/builder/locality"
       autoload :MathCleanup, "#{__dir__}/builder/math_cleanup"
       autoload :Source, "#{__dir__}/builder/source"
+      autoload :SvgImages, "#{__dir__}/builder/svg_images"
       autoload :TableColumns, "#{__dir__}/builder/table_columns"
       include Blocks
       include ExtensionMetadata
@@ -122,6 +124,7 @@ module Metanorma
         @ids = {}
         @sequence = Hash.new(0)
         @generated = {}
+        @definition_sections = []
         @generated_section_ids = generated_section_ids(document)
         unless document.is_a?(CORE::DocumentElement)
           raise ArgumentError,
@@ -149,6 +152,7 @@ module Metanorma
         sections = sections_class.new
         root.sections = root_sections_collection? ? [sections] : sections
         @root = root
+        @extension_attachments = []
         body = Array(document.children).reject { |node| comment?(node) }
         build_body(root, body)
         if @root_class.attributes.key?(:metanorma_extension)
@@ -158,7 +162,65 @@ module Metanorma
            (boilerplate = boilerplate_for(root))
           root.boilerplate = boilerplate
         end
+        apply_build_cleanups
+        SvgImages.cleanup!(root)
         root
+      end
+
+      def register_definition_section(section)
+        (@definition_sections ||= []) << section
+      end
+
+      # Legacy section_names cleanup: when a document declares at most one
+      # definitions section of each declared variant, each takes the
+      # document language's label for its kind (`symbols`, `abbrev` or
+      # `symbolsabbrev`), keeping inline footnotes, bookmarks and index
+      # terms in the title.
+      def apply_build_cleanups
+        sections = Array(@definition_sections)
+        return if sections.empty?
+
+        counts = Hash.new(0)
+        sections.each { |section| counts[section.type.to_s] += 1 }
+        return if counts["symbols"] > 1 || counts["abbreviated_terms"] > 1 ||
+          counts[""] > 1
+
+        sections.each do |section|
+          key = case section.type.to_s
+                when "symbols" then "symbols"
+                when "abbreviated_terms" then "abbrev"
+                when "" then "symbolsabbrev"
+                end
+          next unless key
+
+          label = document_label(key)
+          replace_section_title(section, label) if label && !label.empty?
+        end
+      end
+
+      TITLE_PRESERVED_ELEMENTS = {
+        C::Inline::FnElement => "fn",
+        C::IdElements::Bookmark => "bookmark",
+        C::EmptyElements::IndexElement => "index",
+      }.freeze
+
+      def replace_section_title(section, label)
+        old_title = section.title
+        title = C::Inline::TitleWithAnnotationElement.new(
+          id: old_title&.id,
+          anchor: old_title&.anchor,
+          semx_id: old_title&.semx_id,
+        )
+        OrderedChildren.attach_text(title, label)
+        if old_title
+          old_title.each_mixed_content do |child|
+            next if child.is_a?(String)
+
+            name = TITLE_PRESERVED_ELEMENTS[child.class] or next
+            append(title, name, child)
+          end
+        end
+        section.title = title
       end
 
       def build_body(root, body)
@@ -219,16 +281,7 @@ module Metanorma
       def reserve_ids(node, path)
         return unless node.is_a?(CORE::Base)
 
-        unless Array(node.element_attributes).empty? ||
-            node.is_a?(CORE::SpanElement) ||
-            node.is_a?(CORE::Block) ||
-            node.is_a?(CORE::BibliographyEntry) ||
-            node.is_a?(CORE::DefinitionList) ||
-            node.is_a?(CORE::Image) ||
-            node.is_a?(CORE::ListBlock) ||
-            node.is_a?(CORE::Table) ||
-            node.is_a?(CORE::TableCell) ||
-            node.is_a?(CORE::TableRow)
+        unless element_attributes_supported?(node)
           unsupported(node, path,
                       "element attributes")
         end
@@ -266,6 +319,28 @@ module Metanorma
             reserve_ids(value, "#{path}/#{name}/#{i}") if value.is_a?(CORE::Base)
           end
         end
+      end
+
+      # The source adapter marks an AsciiDoc bare URL link with its
+      # autolink state; the inline builder consumes that attribute, so the
+      # LinkElement's element attributes are supported when they are only
+      # this marker.
+      def element_attributes_supported?(node)
+        return true if Array(node.element_attributes).empty?
+        return true if node.is_a?(CORE::SpanElement) ||
+          node.is_a?(CORE::Block) ||
+          node.is_a?(CORE::BibliographyEntry) ||
+          node.is_a?(CORE::DefinitionList) ||
+          node.is_a?(CORE::Image) ||
+          node.is_a?(CORE::ListBlock) ||
+          node.is_a?(CORE::Table) ||
+          node.is_a?(CORE::TableCell) ||
+          node.is_a?(CORE::TableRow)
+
+        node.is_a?(CORE::LinkElement) &&
+          Array(node.element_attributes).all? do |attribute|
+            attribute.name.to_s == "link-autolink"
+          end
       end
 
       def id(node, path)
@@ -351,6 +426,37 @@ module Metanorma
         return TermReference.new(candidates.first.anchor, name.to_s) if candidates.size == 1
 
         nil
+      end
+
+      # The term macro `{{term, render, options="..."}}` as the legacy
+      # macro reads it: CSV-separated term and render text, plus the option
+      # tokens after `options=`.
+      def term_concept_parts(content)
+        text = content.to_s
+        options = []
+        if (match = /\A(.*?)(,opt(?:ion)?s=.+)\z/m.match(text))
+          text = match[1].to_s
+          raw = match[2].sub(/\A,opt(?:ion)?s=/, "")
+          raw = raw.sub(/\A(["'])(.*)\1\z/m, "\\2")
+          options = Array(CSV.parse_line(raw))
+        end
+        attrs = begin
+          Array(CSV.parse_line(text)).map do |item|
+            item.to_s.gsub(/\s+/, " ")
+          end
+        rescue CSV::MalformedCSVError
+          text.split(",", 2)
+        end
+        refterm = attrs[0].to_s
+        renderterm = attrs[1] || refterm
+        [refterm, renderterm, options]
+      end
+
+      def apply_concept_options(concept, options)
+        %w[ital bold ref linkmention linkref].each do |name|
+          concept.public_send("#{name}=", false) if options.include?("no#{name}")
+          concept.public_send("#{name}=", true) if options.include?(name)
+        end
       end
 
       def term_error_message(refterm, renderterm)
@@ -759,17 +865,23 @@ module Metanorma
             unsupported(node, path,
                         "linked or captioned inline image")
           end
+          source = node.src
+          inline = SvgImages.inline_content(
+            source, @node&.attr("docdir") || Dir.pwd,
+          )
           append(parent, "image",
-                 C::IdElements::Image.new(source: node.src, alt: node.alt, width: node.width, height: node.height))
+                 C::IdElements::Image.new(source: source,
+                                          alt: unquoted_alt(node.alt),
+                                          width: node.width, height: node.height,
+                                          inline_svg: inline))
         when CORE::TextContent
           append(parent, "#text", smart_text(node.text))
         when CORE::TermElement
-          refterm, renderterm = node.content.to_s.split(",", 2)
-          renderterm = refterm if renderterm.to_s.strip.empty?
-          refterm = refterm.to_s.strip
-          renderterm = renderterm.to_s.strip
+          refterm, renderterm, options = term_concept_parts(node.content)
           concept = C::Inline::ConceptElement.new
-          if (reference = term_reference(refterm))
+          apply_concept_options(concept, options)
+          lookup_term = refterm.to_s.strip
+          if (reference = term_reference(lookup_term))
             element = C::Inline::ConceptReftermElement.new
             Array(node.children).each_with_index do |child, i|
               inline(element, child, "#{path}/refterm/#{i}")
@@ -779,7 +891,7 @@ module Metanorma
             concept.renderterm = [renderterm]
             concept.xref = [C::Inline::XrefElement.new(target: reference.anchor)]
           else
-            concept.errormsg = term_error_message(refterm, renderterm)
+            concept.errormsg = term_error_message(lookup_term, renderterm)
           end
           append(parent, "concept", concept)
         when CORE::InlineElement
@@ -832,7 +944,12 @@ module Metanorma
                           "inline ID cannot be represented")
             end
             element.target = node.target if format == "link"
-            unless format == "link" && node.content.to_s == node.target.to_s
+            if format == "link"
+              autolink = node.attr("link-autolink")
+              skip = autolink == "true" ||
+                (autolink.nil? && node.content.to_s == node.target.to_s)
+              inline_content(element, node, path) unless skip
+            else
               inline_content(element, node, path)
             end
             append(parent, tag, element)
@@ -956,7 +1073,7 @@ module Metanorma
         source_text = reference_arg_text(node) if source_text.empty?
         content = apply_xref_flags(element, source_text).strip
         children = Array(node.children)
-        if !element.target.empty? && content != element.target &&
+        if !element.target.empty? &&
            !(content.empty? && children.empty?)
           display = C::Inline::DisplayTextElement.new
           with_smartquote_prev("dummy") do
@@ -999,6 +1116,67 @@ module Metanorma
       # anchor; nil for an ordinary cross reference.
       def reference_citation(_target)
         nil
+      end
+
+      # The docidentifier types the legacy docid_prefix never prefixes with
+      # their type name.
+      DOCID_PREFIX_OMIT = %w[
+        ISO IEC IEV ITU W3C BIPM NIST BSI CEN EASC csd metanorma
+        repository metanorma-ordinal author-date title biblio-tag-display
+      ].freeze
+
+      # The citeas text of a bibliographic docidentifier: typed identifiers
+      # whose content does not already lead with their type get the type
+      # prefixed ("OGC 12-019"), and spaces are non-breaking.
+      def formatted_citeas_identifier(identifier)
+        return nil unless identifier
+
+        text = identifier.content.to_s
+        type = identifier.type.to_s
+        if !type.empty? && !DOCID_PREFIX_OMIT.include?(type) &&
+            !docid_has_prefix?(text, type)
+          text = "#{type} #{text}"
+        end
+        text.gsub(" ", "\u00a0")
+      end
+
+      def docid_has_prefix?(text, prefix)
+        return false unless text.start_with?(prefix)
+
+        rest = text[prefix.length]
+        rest.nil? || !rest.match?(/[[:alnum:]_]/)
+      end
+
+      # The legacy empty_docid_to_title cleanup: a normative reference
+      # bibitem whose only identifiers are metanorma/DOI ones takes its
+      # title as the primary docidentifier.
+      def apply_normative_docid_title(item)
+        docids = Array(item.docidentifier)
+        return if docids.any? do |docid|
+          !%w[metanorma DOI metanorma-ordinal].include?(docid.type.to_s)
+        end
+
+        title = Array(item.title).last
+        id = title&.content
+        id = id.map(&:to_s).join if id.is_a?(Array)
+        if id.to_s.strip.empty? && item.formattedref
+          id = item.formattedref.content.to_s.gsub(/<[^>]*>/, "")
+        end
+        return if id.to_s.strip.empty?
+
+        title_docid = ::Relaton::Bib::Docidentifier.new(
+          type: "title", content: id.to_s, primary: true,
+        )
+        item.docidentifier = [title_docid] + docids
+      end
+
+      def cleanup_references_section(section)
+        return section unless section.is_a?(
+          ::Metanorma::Standoc::Document::Sections::StandardReferencesSection,
+        ) && section.normative
+
+        Array(section.references).each { |item| apply_normative_docid_title(item) }
+        section
       end
 
       # The footnote a flavor inserts after the first citation of an
@@ -1273,6 +1451,8 @@ module Metanorma
           id: "_#{Metanorma::Utils.random_uuid}", width: node.width,
         )
         result.unnumbered = true if unnumbered_option?(node)
+        klass = node.attr("class").to_s
+        result.class_attr = klass unless klass.empty?
         result.anchor = node.id if node.id && !node.id.to_s.empty?
         name = title_text(node.title) if node.title
         unless name.nil? || name.empty?
@@ -1294,8 +1474,10 @@ module Metanorma
         foot = nil
         with_footnote_scope(Object.new) do
           Array(node.rows).each_with_index do |row, i|
+            row_style = row.attr("tr-style").to_s
             tr = C::Tables::TextTableRow.new(
               id: "_#{Metanorma::Utils.random_uuid}",
+              style: (row_style.empty? ? nil : row_style),
             )
             row_cells = Array(row.cells)
             row_header = row.header
@@ -1309,10 +1491,12 @@ module Metanorma
               end
               header = cell.header || row_header || cell.style == "h"
               klass = header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
+              cell_style = cell.attr("td-style").to_s
               td = klass.new(id: "_#{Metanorma::Utils.random_uuid}", colspan: cell.colspan,
                              rowspan: cell.rowspan,
                              align: cell.alignment || "left",
-                             valign: cell.vertical_alignment || "top")
+                             valign: cell.vertical_alignment || "top",
+                             style: (cell_style.empty? ? nil : cell_style))
               table_cell_content(td, cell, "#{path}/#{i}/#{j}")
               append(tr, header ? "th" : "td", td)
             end

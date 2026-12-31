@@ -396,7 +396,7 @@ module Metanorma
       Util.log("[metanorma] Processing: document model input.", :info)
       file = read_file(filename)
       update_options_after_preprocessing(file, options)
-      options[:model_attributes] = model_input_attributes(options)
+      options[:model_attributes] = model_input_attributes(file, options)
       semantic = Metanorma::Input::Document.new.process(
         file, filename, @processor.asciidoctor_backend, options
       )
@@ -407,14 +407,23 @@ module Metanorma
     # to the model front end: the model reads document attributes from the
     # parsed source (Ceradoc), so these are merged into the document model's
     # attribute node rather than written into the source text.
-    def model_input_attributes(options)
-      lines = []
+    def model_input_attributes(file, options)
+      header, = Metanorma::Input::Asciidoc.new.header(file)
+      original = header.to_s.split("\n")
+      lines = original.dup
       options[:asciimath] and lines << ":mn-keep-asciimath:"
       no_valid?(options) and lines << ":novalid:"
       process_input_adoc_overrides(lines, options)
-      lines.each_with_object({}) do |line, attrs|
-        match = /\A:([^:]+):\s*(.*)\z/.match(line.strip) or next
-        attrs[match[1]] = match[2]
+      baseline = header_line_attributes(original)
+      header_line_attributes(lines).each_with_object({}) do |(name, value), attrs|
+        attrs[name] = value if baseline[name] != value
+      end
+    end
+
+    def header_line_attributes(lines)
+      Array(lines).each_with_object({}) do |line, attrs|
+        match = /\A:([^:]+):(?:[ \t]*(.*))?\z/.match(line.strip) or next
+        attrs[match[1]] = match[2].to_s
       end
     end
 

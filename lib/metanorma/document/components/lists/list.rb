@@ -10,6 +10,9 @@ module Metanorma
                     collection: true
           attribute :note,
                     Metanorma::Document::Components::Blocks::NoteBlock, collection: true
+          attribute :sources,
+                    Metanorma::Document::Components::ReferenceElements::SourceElement,
+                    collection: true
           attribute :id, :string
           attribute :anchor, :string
           # The list title, and its rendered form in presentation XML.
@@ -26,6 +29,7 @@ module Metanorma
             map_element "name", to: :name
             map_element "fmt-name", to: :fmt_name
             map_element "li", to: :listitem
+            map_element "source", to: :sources
             map_element "note", to: :note
           end
         end

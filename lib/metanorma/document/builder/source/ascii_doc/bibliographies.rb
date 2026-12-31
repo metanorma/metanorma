@@ -82,30 +82,86 @@ module Metanorma
               absorb_paragraphs(converted)
             end
 
-            # A section whose content is only bibliography entry paragraphs
-            # (and the annotation paragraphs that follow them) is the
-            # bibliography section the CoreModel failed to classify.
+            # A section whose content is bibliography entry paragraphs (and
+            # the annotation paragraphs that follow them) is the
+            # bibliography section the CoreModel failed to classify. When
+            # the whole section is entries it becomes a Bibliography node;
+            # in a bibliography section with prose blocks around the entries
+            # (a boilerplate paragraph, for instance) the entry paragraphs
+            # are replaced by their BibliographyEntry nodes in place.
             def section_bibliography(section)
-              entries = []
-              Array(section.children).each do |child|
-                next if comment?(child)
-                return unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+              children = Array(section.children)
+              return unless children.any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                  entry_paragraph(child)
+              end
 
-                text = child.content.to_s
-                if (entry = entry_paragraph(text))
-                  entries << entry
-                elsif annotations_only?(text) && !entries.empty?
-                  append_annotations(entries.last, text)
+              if all_bibliography_entries?(children)
+                entries = []
+                children.each do |child|
+                  next if comment?(child)
+
+                  if (entry = entry_paragraph(child))
+                    entries << entry
+                  else
+                    append_annotations(entries.last, child)
+                  end
+                end
+                return ::Ceradoc::CoreModel::Bibliography.new(
+                  id: section.id, title: section.title, level: section.level,
+                  entries: entries,
+                )
+              end
+              return unless bibliography_style?(section)
+
+              section.children = mixed_bibliography_children(children)
+              section
+            end
+
+            def all_bibliography_entries?(children)
+              entries = 0
+              children.each do |child|
+                next if comment?(child)
+                return false unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+                if entry_paragraph(child)
+                  entries += 1
+                elsif annotation_paragraph?(child) && entries.positive?
+                  next
                 else
-                  return
+                  return false
                 end
               end
-              return if entries.empty?
+              entries.positive?
+            end
 
-              ::Ceradoc::CoreModel::Bibliography.new(
-                id: section.id, title: section.title, level: section.level,
-                entries: entries,
+            def bibliography_style?(section)
+              metadata_entries = section.attributes.entries
+              entry = metadata_entries.find do |item|
+                item.is_a?(::Ceradoc::CoreModel::MetadataEntry) &&
+                  item.key.to_s == "style"
+              end
+              %w[bibliography normative-references].include?(
+                entry&.value.to_s,
               )
+            end
+
+            def mixed_bibliography_children(children)
+              result = []
+              current = nil
+              children.each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                    (entry = entry_paragraph(child))
+                  result << entry
+                  current = entry
+                elsif current && annotation_paragraph?(child)
+                  append_annotations(current, child)
+                else
+                  current = nil
+                  result << child
+                end
+              end
+              result
             end
 
             # The paragraph siblings of a Bibliography node: an entry
@@ -126,16 +182,25 @@ module Metanorma
             end
 
             def absorb_bibliography_paragraphs(bibliography, children, index)
-              while index < children.length &&
-                  children[index].is_a?(::Ceradoc::CoreModel::ParagraphBlock)
-                text = children[index].content.to_s
-                if (entry = entry_paragraph(text))
-                  add_entry(bibliography, entry)
+              while index < children.length
+                node = children[index]
+                if comment?(node)
                   index += 1
-                elsif annotations_only?(text) &&
-                    !Array(bibliography.entries).empty?
-                  append_annotations(Array(bibliography.entries).last, text)
+                elsif node.is_a?(::Ceradoc::CoreModel::AnnotationBlock)
+                  # A `+ NOTE:` continuation in the bibliography list is
+                  # dropped by the legacy bibliography cleanup.
                   index += 1
+                elsif node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                  if (entry = entry_paragraph(node))
+                    add_entry(bibliography, entry)
+                    index += 1
+                  elsif annotation_paragraph?(node) &&
+                      !Array(bibliography.entries).empty?
+                    append_annotations(Array(bibliography.entries).last, node)
+                    index += 1
+                  else
+                    break
+                  end
                 else
                   break
                 end
@@ -147,17 +212,111 @@ module Metanorma
               bibliography.entries = Array(bibliography.entries) + [entry]
             end
 
-            def entry_paragraph(text)
-              match = ENTRY_PARAGRAPH.match(text.to_s) or return
-              annotations, rest = split_annotations(match[3].to_s)
+            def entry_paragraph(node)
+              text = paragraph_text(node)
+              match = ENTRY_PARAGRAPH.match(text)
+              unless match
+                return inline_anchor_entry(node, text)
+              end
+
               entry = ::Ceradoc::CoreModel::BibliographyEntry.new(
                 anchor_name: match[1].to_s.strip,
                 document_id: nilify(match[2]),
               )
+              children = entry_children(node)
+              if children.empty?
+                annotations, rest = split_annotations(match[3].to_s)
+                ref_text = ref_text(rest)
+                entry.ref_text = ref_text unless ref_text.empty?
+                attach_annotations(entry, annotations) unless annotations.empty?
+              else
+                entry.children = children
+                ref_text = ref_text(match[3].to_s)
+                entry.ref_text = ref_text unless ref_text.empty?
+              end
+              entry
+            end
+
+            # An entry whose `[[[anchor,display]]]` marker Ceradoc parsed as
+            # an inline anchor node: the leading text ends with the list
+            # marker `* [`, the anchor node carries `anchor,display`, and
+            # the following text starts with `],`.
+            def inline_anchor_entry(node, text)
+              return unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              children = Array(node.children)
+              return unless children.size >= 3
+
+              first, anchor, following = children[0], children[1], children[2]
+              return unless first.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                anchor.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                anchor.format_type.to_s == "anchor" &&
+                following.is_a?(::Ceradoc::CoreModel::TextContent)
+              return unless %w[* + -].any? do |marker|
+                first.text.to_s.strip == "#{marker} ["
+              end
+              return unless following.text.to_s.start_with?("],")
+
+              anchor_name, display = anchor.target.to_s.split(",", 2)
+              return if anchor_name.to_s.strip.empty?
+
+              entry = ::Ceradoc::CoreModel::BibliographyEntry.new(
+                anchor_name: anchor_name.strip,
+                document_id: nilify(display),
+              )
+              rest = text.to_s.split("],", 2).last.to_s
               ref_text = ref_text(rest)
               entry.ref_text = ref_text unless ref_text.empty?
-              attach_annotations(entry, annotations) unless annotations.empty?
+              remainder = [::Ceradoc::CoreModel::TextContent.new(
+                text: rest.sub(/\A[\s,;]+/, ""),
+              )] + children[3..]
+              remainder = remainder.reject do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  child.text.to_s.empty?
+              end
+              entry.children = remainder unless remainder.empty?
               entry
+            end
+
+            def paragraph_text(node)
+              if node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                node.content.to_s
+              else
+                node.to_s
+              end
+            end
+
+            # The paragraph's inline children with the entry marker removed
+            # from the leading text run: the span annotations the AsciiDoc
+            # parser already built as SpanElement nodes stay typed instead
+            # of being flattened into the entry text.
+            def entry_children(node)
+              return [] unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              children = Array(node.children)
+              return [] if children.empty?
+
+              strip_entry_marker(children)
+            end
+
+            def strip_entry_marker(children)
+              result = children.dup
+              first = result.first
+              return result unless first.is_a?(::Ceradoc::CoreModel::TextContent)
+
+              text = first.text.to_s
+              match = /\A\s*[*+-]\s*\[\[\[[^,\]\n]+(?:,[^\]\n]*)?\]\]\]\s*/m.match(text)
+              return result unless match
+
+              rest = text[match.end(0)..].to_s.sub(/\A[\s,;]+/, "")
+              if rest.empty?
+                result.shift
+              else
+                replacement = ::Ceradoc::CoreModel::TextContent.new(text: rest)
+                replacement.source_line = first.source_line
+                result[0] = replacement
+              end
+              result
             end
 
             def nilify(value)
@@ -184,13 +343,62 @@ module Metanorma
               !annotations.empty? && ref_text(rest).empty?
             end
 
+            # A paragraph carrying only span annotations (the AsciiDoc
+            # parser builds them as SpanElement nodes or leaves the macro
+            # text for the Spans pass).
+            def annotation_paragraph?(node)
+              return false unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              children = Array(node.children)
+              spans = children.select do |child|
+                child.is_a?(::Ceradoc::CoreModel::SpanElement) &&
+                  span_annotation_class(child)
+              end
+              if spans.any?
+                others = children.reject do |child|
+                  child.is_a?(::Ceradoc::CoreModel::SpanElement) ||
+                    (child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                     child.text.to_s.strip.empty?)
+                end
+                return others.empty?
+              end
+              annotations_only?(node.content.to_s)
+            end
+
+            def span_annotation_class(node)
+              Array(node.element_attributes).find do |attribute|
+                %w[class positional].include?(attribute.name.to_s)
+              end&.value.to_s
+            end
+
             def ref_text(rest)
               rest.to_s.sub(/\A[\s,;]+/, "").strip
             end
 
-            def append_annotations(entry, text)
-              annotations, = split_annotations(text)
-              attach_annotations(entry, annotations)
+            def append_annotations(entry, node)
+              children = if node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                           Array(node.children)
+                         else
+                           text = node.to_s
+                           annotations, rest = split_annotations(text)
+                           if annotations.any? && ref_text(rest).empty?
+                             [::Ceradoc::CoreModel::TextContent.new(
+                               text: text,
+                             )]
+                           else
+                             []
+                           end
+                         end
+              return if children.empty?
+
+              existing = Array(entry.children)
+              separator = ::Ceradoc::CoreModel::TextContent.new(text: "\n")
+              entry.children = existing + [separator] + children
+              if existing.empty?
+                text = paragraph_text(node)
+                annotations, = split_annotations(text)
+                attach_annotations(entry, annotations) unless annotations.empty?
+              end
             end
 
             def attach_annotations(entry, annotations)

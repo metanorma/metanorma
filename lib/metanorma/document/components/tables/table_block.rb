@@ -31,6 +31,9 @@ module Metanorma
           attribute :sourcecode,
                     Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock,
                     collection: true
+          attribute :sources,
+                    Metanorma::Document::Components::ReferenceElements::SourceElement,
+                    collection: true
 
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
           attribute :fmt_xref_label,
@@ -64,7 +67,6 @@ module Metanorma
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "deviation", to: :deviation
-            map_element "name", to: :name
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence
             map_attribute "alt", to: :alt
@@ -77,6 +79,7 @@ module Metanorma
             map_attribute "autonum", to: :autonum
             map_attribute "displayorder", to: :displayorder
             map_element "colgroup", to: :colgroup
+            map_element "name", to: :name
             map_element "thead", to: :thead
             map_element "tbody", to: :tbody
             map_element "tfoot", to: :tfoot
@@ -85,6 +88,7 @@ module Metanorma
             map_element "dl", to: :dl
             map_element "example", to: :example
             map_element "sourcecode", to: :sourcecode
+            map_element "source", to: :sources
             map_element "fmt-name", to: :fmt_name
             map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-footnote-container", to: :fmt_footnote_container

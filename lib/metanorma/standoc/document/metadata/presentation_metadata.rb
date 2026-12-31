@@ -72,7 +72,7 @@ module Metanorma
         attribute :backpage_image, CoverpageImage
         attribute :cover_subtitle, :string
         attribute :adopted_comment, :string, collection: true
-        attribute :custom_charset_font, :string
+        attribute :custom_charset_font, :string, collection: true
         attribute :cie_preface_roman_case, :string
         attribute :render_document_annotations, :string
         attribute :pdf_debug, :string
@@ -91,6 +91,8 @@ module Metanorma
                       to: :render_document_annotations
           map_element "document-scheme", to: :document_scheme
           map_element "index-case-sensitive", to: :index_case_sensitive
+          map_element "custom-charset-font", to: :custom_charset_font
+          map_element "pdf-debug", to: :pdf_debug
           map_element "output-extensions", to: :output_extensions
           map_element "coverpage-image", to: :coverpage_image
           map_element "innercoverpage-image", to: :innercoverpage_image
@@ -171,10 +173,8 @@ module Metanorma
           map_element "wmo-cover-class", to: :wmo_cover_class
           map_element "cover-subtitle", to: :cover_subtitle
           map_element "adopted-comment", to: :adopted_comment
-          map_element "custom-charset-font", to: :custom_charset_font
           map_element "cie-preface-roman-case",
                       to: :cie_preface_roman_case
-          map_element "pdf-debug", to: :pdf_debug
           map_element "name", to: :name
           map_element "value", to: :value
         end

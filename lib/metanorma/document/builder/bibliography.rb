@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "pathname"
 require "moxml"
+require "pubid"
 require "relaton/db/registry"
 
 module Metanorma
@@ -13,9 +16,10 @@ module Metanorma
       # as Pubid models, publishers taken from the Pubid identifier) when the
       # database has no record for it.
       class Bibliography
-        def initialize(converter, node)
+        def initialize(converter, node, attachments: nil)
           @converter = converter
           @node = node
+          @attachments = attachments
         end
 
         # A bibliography entry's citation as the reference parser reads it:
@@ -121,14 +125,163 @@ module Metanorma
         def resolve(entry)
           ref = reference(entry)
           item = fetch(ref) || from_citation(ref, self.class.entry_markup(entry))
+          item.extend(::Metanorma::Document::ReferenceAnchor)
+          annotations = Annotations.from_entry(entry)
+          if annotations
+            amend = ref.dig(:analyse_code, :amend)
+            if item_title?(item) && !amend
+              old_docids = stripped_docids(item)
+              old_type = item.type.to_s
+              item = ::Relaton::Bib::ItemData.new
+              item.extend(::Metanorma::Document::ReferenceAnchor)
+              annotations.apply(item, seeded_docids: old_docids)
+              if item.type.to_s.empty? && !old_type.empty?
+                item.type = old_type
+              end
+            else
+              item.docidentifier = stripped_docids(item)
+              annotations.apply(item)
+            end
+          end
+          code = ref[:analyse_code] || {}
+          item.suppress_identifier = true if code[:dropid]
+          item.hidden = true if code[:hidden]
+          apply_biblio_tag_display(item, entry)
+          apply_entry_i18n(item)
           anchor = entry.anchor_name.to_s
           unless anchor.empty?
-            item.extend(::Metanorma::Document::ReferenceAnchor)
             item.anchor = anchor
             item.id = "_#{Metanorma::Utils.random_uuid}"
           end
+          apply_attachment(item, ref)
           add_abstract_paragraph_ids(item)
           item
+        end
+
+        def item_title?(item)
+          Array(item.title).any? do |title|
+            !title.content.to_s.empty?
+          end
+        end
+
+        def stripped_docids(item)
+          Array(item.docidentifier).map do |docid|
+            ::Relaton::Bib::Docidentifier.new(
+              type: docid.type,
+              content: docid.content.to_s,
+              scope: docid.scope,
+            )
+          end
+        end
+
+        # The legacy attachment cleanup: an attachment-type reference is
+        # hidden, its attachment URI resolved to the copied output file (or
+        # the local path when data-URI embedding is off), and both the
+        # attachment and citation URI carry the resolved location.
+        def apply_attachment(item, ref)
+          code = ref[:analyse_code] || {}
+          return unless code[:type].to_s == "attachment"
+
+          item.hidden = true
+          if Array(item.docidentifier).any? { |docid| docid.type == "title" }
+            item.docidentifier = Array(item.docidentifier).reject do |docid|
+              docid.type == "title"
+            end
+          end
+          uri = attachment_uri(code[:key].to_s)
+          uris = [
+            ::Relaton::Bib::Uri.new(type: "attachment", content: uri),
+            ::Relaton::Bib::Uri.new(type: "citation", content: uri),
+          ]
+          item.source = Array(item.source) + uris
+        end
+
+        def attachment_uri(path)
+          local = File.join(::Metanorma::Utils.localdir(@node), path)
+          return "" unless File.exist?(local)
+
+          if @node&.attr("data-uri-attachment") != "false"
+            save_attachment(local)
+          else
+            attachment_location(local)
+          end
+        end
+
+        def save_attachment(path)
+          output_dir = @node&.attr("output_dir").to_s
+          output_dir = "." if output_dir.empty?
+          docname = @node&.attr("docname").to_s
+          docname = File.basename(@node.attr("docfile").to_s, ".*") if
+            docname.empty?
+          attachments_dir = File.join(output_dir, "_#{docname}_attachments")
+          FileUtils.mkdir_p(attachments_dir)
+          filename = File.basename(path)
+          if File.exist?(File.join(attachments_dir, filename))
+            filename = "#{filename}_#{Metanorma::Utils.random_uuid}"
+          end
+          output_file = File.join(attachments_dir, filename)
+          FileUtils.cp(path, output_file)
+          location = attachment_location(output_file)
+          datauri = ::Vectory::Utils.datauri(output_file, output_dir)
+          content = datauri.to_s.scan(/.{1,60}/).map { |chunk| "#{chunk}\n" }.join
+          @attachments << { name: location, content: content }
+          location
+        end
+
+        def attachment_location(path)
+          output_dir = @node&.attr("output_dir").to_s
+          output_dir = "." if output_dir.empty?
+          Pathname.new(File.expand_path(path))
+            .relative_path_from(Pathname.new(File.expand_path(output_dir))).to_s
+        end
+
+        # `:biblio-tag-display: true` labels a resolved record with the
+        # author-supplied display text of its citation entry.
+        def apply_biblio_tag_display(item, entry)
+          return unless @node&.attr("biblio-tag-display") == "true"
+
+          display = entry.document_id.to_s.strip
+          return if display.empty?
+          return if display.match?(/\A[\w-]+=/) ||
+            display.match?(/\A(?:local-file\(|(?:repo|path|attachment):)/)
+
+          display = bibliography_tag_display(display)
+          return if display.empty? || display == entry.anchor_name.to_s
+
+          docid = ::Relaton::Bib::Docidentifier.new(
+            type: "biblio-tag-display", scope: "biblio-tag",
+            content: display,
+          )
+          item.docidentifier = Array(item.docidentifier) + [docid]
+        end
+
+        def bibliography_tag_display(display)
+          if display.start_with?("(")
+            balance, remainder = extract_balanced_parentheses(display)
+            return "[#{balance}]" if balance
+            display = remainder
+          end
+          %w(dropid hidden nofetch local-file amend nostatus).reduce(display) do |value, key|
+            value.sub(/\A#{key}\((.+)\)\z/, "\\1")
+          end
+        end
+
+        # The legacy bibitem_i18n cleanup supplies the document's language
+        # and script to a reference item that carries neither.
+        def apply_entry_i18n(item)
+          language = Array(item.language)
+          if language.empty?
+            language = Array(@converter.lang || @node&.attr("language"))
+            item.language = language unless language.empty?
+          end
+          script = Array(item.script)
+          return unless script.empty?
+
+          script = Array(@converter.script)
+          if script.empty? && !language.empty?
+            script = [::Metanorma::Utils.default_script(language.first)]
+          end
+          item.script = script unless script.empty?
         end
 
         # The legacy cleanup gives every paragraph outside bibdata a
@@ -188,6 +341,8 @@ module Metanorma
               empty ? %(<link target="#{target}"/>) :
                 %(<link target="#{target}">#{inner}</link>)
             elsif format == "span"
+              return "" if entry_annotation_class(node) == "type"
+
               tag = entry_span_tag(node)
               tag ? "<#{tag}>#{inner}</#{tag}>" : inner
             elsif (tag = INLINE_MARKUP[format])
@@ -221,12 +376,36 @@ module Metanorma
         }.freeze
 
         def self.entry_span_tag(node)
+          role = entry_annotation_class(node)
+          SPAN_TAGS[role]
+        end
+
+        def self.entry_annotation_class(node)
           attr = Array(node.element_attributes).find do |item|
-            item.name.to_s == "positional"
+            %w[class positional].include?(item.name.to_s)
           end
           role = attr&.value.to_s.strip
-          role = role.delete_prefix(".") if role.start_with?(".")
-          SPAN_TAGS[role]
+          role.start_with?(".") ? role.delete_prefix(".") : role
+        end
+
+        def self.plain_text_of(node)
+          case node
+          when ::Ceradoc::CoreModel::TextContent
+            node.text.to_s
+          when ::Ceradoc::CoreModel::LinkElement
+            nested = Array(node.children)
+            nested = Array(node.nested_elements) if nested.empty?
+            value = nested.empty? ? node.content.to_s :
+              nested.map { |child| plain_text_of(child) }.join
+            value.empty? ? node.target.to_s : value
+          when ::Ceradoc::CoreModel::InlineElement
+            nested = Array(node.children)
+            nested = Array(node.nested_elements) if nested.empty?
+            nested.empty? ? node.content.to_s :
+              nested.map { |child| plain_text_of(child) }.join
+          else
+            node.to_s
+          end
         end
 
         def self.entry_markup_inner(node)
@@ -542,3 +721,5 @@ module Metanorma
     end
   end
 end
+
+require_relative "bibliography/annotations"

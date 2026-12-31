@@ -64,6 +64,11 @@ module Metanorma
           attribute :term_sources,
                     Metanorma::Standoc::Document::Terms::TermSource,
                     collection: true
+          # A source citation attached to a section body (a source-role
+          # paragraph that could not be attached to a preceding block).
+          attribute :sources,
+                    Metanorma::Document::Components::ReferenceElements::SourceElement,
+                    collection: true
           attribute :literal_blocks,
                     Metanorma::Document::Components::AncillaryBlocks::LiteralBlock,
                     collection: true
@@ -167,6 +172,7 @@ module Metanorma
         "quote" => :quote_blocks,
         "dl" => :definition_lists,
         "termsource" => :term_sources,
+        "source" => :sources,
         "pre" => :literal_blocks,
         "fmt-footnote-container" => :fmt_footnote_containers,
         "passthrough" => :passthrough,

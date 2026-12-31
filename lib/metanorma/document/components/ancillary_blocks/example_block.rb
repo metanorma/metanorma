@@ -17,6 +17,9 @@ module Metanorma
           # The block should be excluded from any automatic numbering of blocks of this class in the document.
           attribute :unnumbered, :boolean
 
+          # The example block is collapsible.
+          attribute :collapsible, :string
+
           # Define a subsequence for numbering of this example block.
           #
           # [example]
@@ -115,6 +118,7 @@ module Metanorma
             map_attribute "autonum", to: :autonum, render_empty: true
             map_element "name", to: :name
             map_attribute "unnumbered", to: :unnumbered
+            map_attribute "collapsible", to: :collapsible
             map_attribute "subsequence", to: :subsequence
             map_element "formula", to: :formula
             map_element "list", to: :list

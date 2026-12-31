@@ -35,6 +35,9 @@ module Metanorma
           attribute :sourcecode,
                     "Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock",
                     collection: true
+          attribute :sources,
+                    "Metanorma::Document::Components::ReferenceElements::SourceElement",
+                    collection: true
           attribute :dl,
                     "Metanorma::Document::Components::Lists::DefinitionList"
           attribute :example,
@@ -95,6 +98,7 @@ module Metanorma
             map_element "formula", to: :formula
             map_element "figure", to: :figure
             map_element "sourcecode", to: :sourcecode
+            map_element "source", to: :sources
             map_element "dl", to: :dl
             map_element "example", to: :example
             map_element "note", to: :note

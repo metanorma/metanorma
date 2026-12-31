@@ -52,8 +52,10 @@ module Metanorma
             when :paragraph
               append(parent, "p", paragraph(node, path))
             when :page_break
-              append(parent, "pagebreak",
-                     C::EmptyElements::PageBreakElement.new)
+              page_break = C::EmptyElements::PageBreakElement.new
+              orientation = node.attr("orientation").to_s
+              page_break.orientation = orientation unless orientation.empty?
+              append(parent, "pagebreak", page_break)
             else
               unsupported(node, path,
                           "block type #{node.resolve_semantic_type}")
@@ -63,20 +65,194 @@ module Metanorma
           end
         end
 
+        # The legacy `[.source]` paragraph: a source citation whose target
+        # is the cross reference it opens, and whose trailing comma text is
+        # the modification. Legacy converter's paragraph dispatches a
+        # source-role paragraph to termsource/1.
+        def source_paragraph?(node)
+          return false unless node.is_a?(CORE::ParagraphBlock)
+
+          role = node.attr("role").to_s.split(/[\s,]+/)
+          style = node.attr("style").to_s.strip
+          role.include?("source") ||
+            style.split("%").include?("source")
+        end
+
+        def source_paragraph_block(parent, node, path)
+          source = source_element(node, "#{path}/source")
+          return if source.nil?
+
+          place_source(parent, source, path)
+        end
+
+        def source_element(node, path)
+          children = Array(node.children)
+          index = children.index do |child|
+            !(child.is_a?(CORE::TextContent) &&
+              child.text.to_s.strip.empty?)
+          end
+          reference = index && children[index]
+          return nil unless reference.is_a?(CORE::CrossReferenceElement)
+
+          rest = children[(index + 1)..] || []
+          modification_children = trim_source_children(rest)
+          source = C::ReferenceElements::SourceElement.new(
+            status: source_status(node, modification_children),
+            type: source_type(node),
+            origin: source_origin_model(reference),
+          )
+          unless modification_children.empty?
+            source.modification = source_modification(
+              modification_children, "#{path}/modification"
+            )
+          end
+          source
+        end
+
+        def source_status(node, modification_children)
+          status = node.attr("status").to_s
+          return status.downcase unless status.empty?
+
+          modification_children.empty? ? "identical" : "modified"
+        end
+
+        def source_type(node)
+          type = node.attr("type").to_s
+          type.empty? ? "authoritative" : type.downcase
+        end
+
+        def trim_source_children(children)
+          rest = Array(children).dup
+          first = rest.first
+          if first.is_a?(CORE::TextContent)
+            text = first.text.to_s.sub(/\A\s*,\s*/, "")
+            if text.empty?
+              rest.shift
+            else
+              rest[0] = CORE::TextContent.new(text: text)
+            end
+          end
+          rest.reject do |child|
+            child.is_a?(CORE::TextContent) &&
+              child.text.to_s.strip.empty?
+          end
+        end
+
+        def source_modification(children, path)
+          paragraph = paragraph(
+            CORE::ParagraphBlock.new(children: children), path
+          )
+          C::ReferenceElements::SourceModification.new(p: [paragraph])
+        end
+
+        # The origin of a source citation: the citation target, the
+        # text-derived locality stack, and any display text left after the
+        # locality is read (legacy origin_cleanup / extract_localities).
+        def source_origin_model(reference)
+          target = reference.target.to_s
+          origin = C::ReferenceElements::SourceOrigin.new(
+            bibitemid: target,
+            type: "inline",
+            citeas: reference_citation(target).to_s,
+          )
+          text = source_reference_text(reference)
+          unless text.empty?
+            locality = Locality.parse(text)
+            origin.locality_stack = locality.stacks unless locality.stacks.empty?
+            unless locality.text.empty?
+              display = C::Inline::DisplayTextElement.new
+              OrderedChildren.attach_text(display, smart_text(locality.text))
+              origin.display_text = display
+            end
+          end
+          origin
+        end
+
+        # The reference arguments and display text of a cross reference as
+        # the legacy locality parser sees them: named arguments become
+        # `name=value` tokens ahead of the display text.
+        def source_reference_text(reference)
+          parts = Array(reference.reference_args).map do |arg|
+            arg.name.to_s.empty? ? arg.value.to_s : "#{arg.name}=#{arg.value}"
+          end
+          unless parts.empty?
+            parts = [parts.join(",")]
+          end
+          content = reference.content.to_s
+          parts << content unless content.empty?
+          parts.join(",")
+        end
+
+        # Source citations attach to their preceding block the way the
+        # legacy cleanups attach them: tables absorb following sources
+        # (table_cleanup), and flavors override for their own contexts.
+        def place_source(parent, source, path)
+          host = source_host(previous_block_child(parent))
+          if host
+            source.type = nil
+            append(host, "source", source)
+          else
+            append(parent, "source", source)
+          end
+        end
+
+        def source_host(previous)
+          previous if previous.is_a?(C::Tables::TableBlock)
+        end
+
+        def previous_block_child(parent)
+          entries = ordered_elements(parent)
+          entries.reverse_each do |name, value|
+            next if value.nil?
+            next if name == "title" || name == "variant-title" ||
+              name.start_with?("fmt-")
+
+            return value
+          end
+          nil
+        end
+
         # A paragraph carrying a block style: `[example]` and `[quote]` turn
         # an open paragraph into the styled container the legacy parser
         # renders, as Asciidoctor does.
         def styled_paragraph_block(parent, node, path)
+          if source_paragraph?(node)
+            return source_paragraph_block(parent, node, path)
+          end
           return key_block(parent, node, path) if key_block?(node)
 
-          case node.attr("style").to_s.strip
-          when "example"
+          style = node.attr("style").to_s.strip
+          if note_style?(style)
+            note_block(parent, note_paragraph_block(node, style), path)
+          elsif style == "example"
             container_block(parent, styled_paragraph(node, CORE::ExampleBlock.new), path)
-          when "quote"
+          elsif style == "quote"
             container_block(parent, styled_paragraph(node, CORE::QuoteBlock.new), path)
           else
             append(parent, "p", paragraph(node, path))
           end
+        end
+
+        NOTE_STYLES = %w[NOTE TIP WARNING CAUTION IMPORTANT].freeze
+
+        def note_style?(style)
+          NOTE_STYLES.include?(style.upcase)
+        end
+
+        # A `[NOTE]`-styled paragraph the CoreModel kept as a paragraph:
+        # the legacy front end renders it as a note block.
+        def note_paragraph_block(node, style)
+          paragraph = node.dup
+          paragraph.set_attr("style", "")
+          annotation = CORE::AnnotationBlock.new(
+            annotation_type: style.upcase,
+            source_line: node.source_line,
+            content: node.content,
+            children: [paragraph],
+          )
+          keep = node.attr("keep-separate")
+          annotation.set_attr("keep-separate", keep.to_s) unless keep.to_s.empty?
+          annotation
         end
 
         def styled_paragraph(node, wrapper)
@@ -320,6 +496,10 @@ module Metanorma
             )]
           end
           apply_quote_metadata(result, node) if node.is_a?(CORE::QuoteBlock)
+          if result.is_a?(C::AncillaryBlocks::ExampleBlock)
+            collapsible = node.attr("collapsible").to_s
+            result.collapsible = collapsible unless collapsible.empty?
+          end
           children = Array(node.children)
           if children.empty? || children.all? do |c|
             c.is_a?(CORE::TextContent) || c.is_a?(CORE::InlineElement)
@@ -494,6 +674,13 @@ module Metanorma
           "upperroman" => "roman_upper", "upperalpha" => "alphabet_upper",
         }.freeze
 
+        # The ordered-list type a default (unstyled) list carries: the
+        # legacy converter's Asciidoctor style for an ordered list. ISO's
+        # cleanup removes the type unless the author declared one.
+        def ordered_list_default_type
+          "arabic"
+        end
+
         # A list's block attributes (converter/lists.rb ol_attrs): the
         # positional list style is the `type` (an unstyled ordered list
         # carries none), the `.role`/`#id.role` positional shorthand or a
@@ -509,6 +696,8 @@ module Metanorma
             end + roles
           elsif !style.empty?
             list.type = ORDERED_LIST_STYLES.fetch(style, style)
+          elsif (default_type = ordered_list_default_type)
+            list.type = default_type
           end
           list.class_attr = roles.join(" ") unless roles.empty?
           start = node.attr("start") || node.start
@@ -537,12 +726,18 @@ module Metanorma
           end
           source = image_source(node)
           media_type = image_type(source)
+          inline = SvgImages.inline_content(
+            source, @node&.attr("docdir") || Dir.pwd,
+          )
+          alt = image_alt(node).to_s
           image = C::IdElements::Image.new(id: block_id("#{path}/image"),
                                            source: image_uri(source, media_type),
                                            type: media_type,
-                                           filename: source, alt: node.alt,
+                                           filename: source,
+                                           alt: alt.empty? ? nil : alt,
                                            width: node.width || "auto",
-                                           height: node.height || "auto")
+                                           height: node.height || "auto",
+                                           inline_svg: inline)
           figure = block_identity(
             C::AncillaryBlocks::FigureBlock.new(image: image), node, path,
           )
@@ -558,6 +753,28 @@ module Metanorma
             )
           end
           append(parent, "figure", figure)
+        end
+
+        # The alt text may arrive as the image field (positional, possibly
+        # quoted) or as the macro's named attribute.
+        def image_alt(node)
+          value = node.alt
+          value = node.attr("alt") if value.nil? || value.to_s.empty?
+          unquoted_alt(value)
+        end
+
+        # The quoted form AsciiDoc allows in a block attribute value
+        # (`[alt="..."]`) is not part of the alt text.
+        def unquoted_alt(value)
+          text = value.to_s
+          return text if text.length < 2
+
+          if (text.start_with?('"') && text.end_with?('"')) ||
+              (text.start_with?("'") && text.end_with?("'"))
+            text[1...-1]
+          else
+            text
+          end
         end
 
         def register_figure_footnotes(footnotes)
@@ -666,13 +883,26 @@ module Metanorma
               id: "_#{Metanorma::Utils.random_uuid}", text: name,
             )
           end
+          code.linenums = "true" if sourcecode_linenums?(node)
+          keep = node.attr("keep-lines-together").to_s
+          code.keep_lines_together = keep unless keep.empty?
           callouts = Array(node.callouts)
           if callouts.empty?
-            code.content = text
+            body = C::AncillaryBlocks::SourcecodeBody.new
+            append(body, "#text", text.to_s) unless text.to_s.empty?
+            code.body = body
           else
             sourcecode_callouts(code, node, text, callouts, path)
           end
           append(parent, "sourcecode", code)
+        end
+
+        def sourcecode_linenums?(node)
+          return true if @node&.attr("source-linenums-option") == "true"
+
+          Array(node.element_attributes).any? do |attribute|
+            attribute.value.to_s.split(/[,\s]+/).include?("linenums")
+          end
         end
 
         # A listing carrying callouts: the callout markers in the listing

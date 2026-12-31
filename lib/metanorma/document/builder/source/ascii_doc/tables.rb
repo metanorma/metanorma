@@ -20,9 +20,11 @@ module Metanorma
             def apply(parsed, core)
               source = collect_nodes(parsed, ::Ceradoc::AsciiDoc::Model::Table)
               target = collect_nodes(core, ::Ceradoc::CoreModel::Table)
-              return if source.size != target.size
+              return if source.empty? || target.empty?
 
-              source.zip(target).each { |original, table| restore(original, table) }
+              Pairing.pair(source, target).each do |original, table|
+                restore(original, table)
+              end
             end
 
             private
@@ -51,7 +53,7 @@ module Metanorma
               return unless source_rows.size == target_rows.size
 
               headers = header_row_count(original)
-              if headers.zero? &&
+              if headers.zero? && !noheader?(original) &&
                   (header_row?(original) || implicit_header_row?(source_rows))
                 headers = 1
               end
@@ -141,6 +143,10 @@ module Metanorma
                 Array(column.content).map(&:to_s).join.count("\n")
               end.max.to_i
               [start, start + span]
+            end
+
+            def noheader?(table)
+              table_options(table).include?("noheader")
             end
 
             def header_row?(table)

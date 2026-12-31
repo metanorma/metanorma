@@ -60,6 +60,7 @@ module Metanorma
         mapping.map_attribute "autonum",            to: :autonum
         mapping.map_attribute "fmt-xref-label",     to: :fmt_xref_label
         mapping.map_element   "bibdata",            to: :bibdata
+        mapping.map_element   "termdocsource",      to: :term_sources
         mapping.map_element   "metanorma-extension", to: :metanorma_extension
         mapping.map_element   "boilerplate",        to: :boilerplate
         mapping.map_element   "preface",            to: :preface
@@ -71,7 +72,6 @@ module Metanorma
         mapping.map_element   "fmt-footnote-container",
                               to: :fmt_footnote_container
         mapping.map_element   "colophon",           to: :colophon
-        mapping.map_element   "termdocsource",      to: :term_sources
         mapping.map_element   "indexsect",          to: :indexsect
       end
     end

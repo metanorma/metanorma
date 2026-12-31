@@ -27,6 +27,7 @@ module Metanorma
       autoload :KeywordType, "#{__dir__}/relaton/keyword_type"
       autoload :LocalizedName, "#{__dir__}/relaton/localized_name"
       autoload :LogoElement, "#{__dir__}/relaton/logo_element"
+      autoload :LogoImage, "#{__dir__}/relaton/logo_image"
       autoload :LocalityStack, "#{__dir__}/relaton/locality_stack"
       autoload :MediumType, "#{__dir__}/relaton/medium_type"
       autoload :OrgIdentifier, "#{__dir__}/relaton/org_identifier"

@@ -9,6 +9,7 @@ module Metanorma
           attribute :id, :string
           attribute :anchor, :string
           attribute :semx_id, :string
+          attribute :style, :string
           attribute :td, TextTableCell, collection: true
           attribute :th, HeaderTableCell, collection: true
 
@@ -19,6 +20,7 @@ module Metanorma
             map_attribute "id", to: :id
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
+            map_attribute "style", to: :style
             map_element "td", to: :td
             map_element "th", to: :th
           end

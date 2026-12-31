@@ -8,8 +8,22 @@ module Metanorma
       # semantic-metadata, presentation-metadata, UnitsML,
       # source-highlighter-css.
       class MetanormaExtension < Lutaml::Model::Serializable
+        # A data-URI attachment container entry (`<attachment name=...>`)
+        # added for an attachment-type bibliography reference.
+        class Attachment < Lutaml::Model::Serializable
+          attribute :name, :string
+          attribute :content, :string
+
+          xml do
+            element "attachment"
+            map_attribute "name", to: :name
+            map_content to: :content
+          end
+        end
+
         attribute :semantic_metadata, SemanticMetadata
         attribute :presentation_metadata, PresentationMetadata
+        attribute :attachment, Attachment, collection: true
         attribute :table,
                   Metanorma::Document::Components::Tables::TableBlock,
                   collection: true
@@ -24,6 +38,7 @@ module Metanorma
           element "metanorma-extension"
           map_element "semantic-metadata", to: :semantic_metadata
           map_element "presentation-metadata", to: :presentation_metadata
+          map_element "attachment", to: :attachment
           map_element "table", to: :table
           map_element "UnitsML", to: :unitsml
           map_element "source-highlighter-css", to: :source_highlighter_css

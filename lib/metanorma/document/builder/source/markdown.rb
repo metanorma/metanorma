@@ -14,7 +14,7 @@ module Metanorma
 
           class << self
             def parse(source, format: nil, base_dir: nil,
-                      resolve_includes: false)
+                      resolve_includes: false, docfile: nil)
               core = Transform.transform(::Ceradoc::Markdown.parse(source))
               core = resolve(core, base_dir) if resolve_includes && base_dir
               document_title(core)

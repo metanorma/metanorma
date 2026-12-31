@@ -30,9 +30,8 @@ module Metanorma
                                      ::Ceradoc::AsciiDoc::Model::List::DefinitionItem)
               target = collect_nodes(core,
                                      ::Ceradoc::CoreModel::DefinitionItem)
-              return if source.size != target.size
 
-              source.zip(target).each do |original, item|
+              Pairing.pair(source, target).each do |original, item|
                 restore(original, item)
               end
             end

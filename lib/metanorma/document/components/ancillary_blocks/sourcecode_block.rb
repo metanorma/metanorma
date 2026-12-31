@@ -13,6 +13,8 @@ module Metanorma
           attribute :filename, :string
           attribute :src, :string
           attribute :lang, :string
+          attribute :linenums, :string
+          attribute :keep_lines_together, :string
           attribute :markers, :string
           attribute :alt, :string
           attribute :content, :string
@@ -48,6 +50,8 @@ module Metanorma
             map_attribute "src", to: :src
             map_attribute "filename", to: :filename
             map_attribute "lang", to: :lang
+            map_attribute "linenums", to: :linenums
+            map_attribute "keep-lines-together", to: :keep_lines_together
             map_attribute "markers", to: :markers
             map_attribute "alt", to: :alt
             map_content to: :content

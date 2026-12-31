@@ -47,7 +47,7 @@ module Metanorma
               source = preprocess_source(adapter, source)
               core = adapter.parse(
                 source, format: format, base_dir: base_dir,
-                        resolve_includes: resolve_includes
+                        resolve_includes: resolve_includes, docfile: docfile
               )
               postprocess_source(adapter, core)
             end
