@@ -46,6 +46,19 @@ module Metanorma
         "metanorma-#{stdtype}"
       end
 
+      # The converter backend a flavor's documents convert through: the
+      # backend its registered processor declares, else the flavor name
+      # itself. A direct flavor may share another flavor's converter
+      # (OIML converts through the ISO converter).
+      #
+      # @param stdtype [Symbol, String] flavor or taste name.
+      # @return [Symbol] the converter backend name.
+      def converter_backend(stdtype)
+        canonical = taste2flavor(stdtype)
+        processor = Metanorma::Registry.instance.find_processor(canonical)
+        processor&.converter_backend || canonical
+      end
+
       # Load the flavor gem for +stdtype+ if its processor is not yet
       # registered, and return the canonical flavor symbol.
       #
