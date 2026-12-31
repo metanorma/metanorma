@@ -195,7 +195,10 @@ module Metanorma
       end
 
       def cleanup(result)
-        ret1 = moxml_context.parse(result)
+        # Pass-through markup can carry fragments Nokogiri recovered from
+        # (e.g. a namespace prefix declared on a descendant); keep that
+        # recovery contract on the generated document.
+        ret1 = moxml_context.parse(result, strict: false)
         @nocleanup and return ret1
         cleanup_processor = cleanup_class.new(self)
         ret1 = cleanup_processor.cleanup(ret1)

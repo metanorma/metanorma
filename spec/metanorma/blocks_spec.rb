@@ -403,9 +403,9 @@ RSpec.describe Metanorma::Standoc do
     </mrow>
   </math><latexmath>M =
   \\begin{bmatrix}
-  -\\sin λ_0  \\cos λ_0  0 \\\\
-  -\\sin φ_0 \\cos λ_0  -\\sin φ_0 \\sin λ_0  \\cos φ_0 \\\\
-  \\cos φ_0 \\cos λ_0  \\cos φ_0 \\sin λ_0  \\sin φ_0
+  -\\sin λ_0 &amp; \\cos λ_0 &amp; 0 \\\\
+  -\\sin φ_0 \\cos λ_0 &amp; -\\sin φ_0 \\sin λ_0 &amp; \\cos φ_0 \\\\
+  \\cos φ_0 \\cos λ_0 &amp; \\cos φ_0 \\sin λ_0 &amp; \\sin φ_0
   \\end{bmatrix}</latexmath></stem></formula>
   </sections>
   </metanorma>
