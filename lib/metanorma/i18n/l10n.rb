@@ -1,8 +1,8 @@
 require "moxml"
-require_relative "../metanorma/utils"
+require_relative "../utils"
 require_relative "l10n_cjk"
 
-module IsoDoc
+module Metanorma
   class I18n
     def self.l10n(text, lang = @lang, script = @script, options = {})
       l10n(text, lang, script, options)

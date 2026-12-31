@@ -1,8 +1,8 @@
 require "yaml"
-require_relative "../metanorma/utils"
+require_relative "../utils"
 require "rhoella"
 
-module IsoDoc
+module Metanorma
   class I18n
     Hash.include Metanorma::Utils::Hash
 
@@ -71,7 +71,7 @@ module IsoDoc
 
     def self.pack_tags_data
       Dir.glob(File.join(File.dirname(__FILE__),
-                         "../isodoc-yaml/i18n-*.yaml"))
+                         "../i18n-yaml/i18n-*.yaml"))
         .map { |f| File.basename(f, ".yaml").delete_prefix("i18n-") }
         .freeze
     end

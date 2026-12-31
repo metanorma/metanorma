@@ -1,32 +1,35 @@
 require "date"
 require "rhoella"
 
-module IsoDoc
-  # Extended strftime-style date formatter on top of Ruby's +Date#strftime+.
-  #
-  # Adds three POSIX-flavoured surfaces:
-  #
-  #   %E[YyC]              - era year (calendar-aware)
-  #   %O[mdYy]             - alternative numbering for date components
-  #   %_                   - legacy alias for a literal space (kept for
-  #                          backwards compatibility with IsoDoc::I18n#date)
-  #
-  # Optional square-bracket-delimited ARGS may follow the conversion letter
-  # for %E* and %O* tokens (e.g. +%EY[numeric]+, +%Om[roman]+).
-  # Square brackets rather than braces, so format strings remain safe to
-  # inline inside Liquid +{{...}}+ templates.
-  #
-  # The localised name directives (%B, %b, %h, %A, %a, %P, %p) are also
-  # routed through the formatter so they pick up CLDR locale data without
-  # the previous ZWNJ-marker hack in IsoDoc::I18n.
-  #
-  # ARGS is a comma-separated list of either a positional numbering-system
-  # name (numeric, spellout, hanidec, roman, roman-lower) or +key=value+
-  # pairs. The only key currently honoured is +cal=+ (japanese|gregorian);
-  # other CLDR calendar identifiers (roc, buddhist, persian, islamic,
-  # indian, hebrew) are reserved as documented extension points and raise
-  # NotImplementedError today.
-  class ExtendedDateFormatter
+module Metanorma
+  class I18n
+    # Extended strftime-style date formatter on top of Ruby's
+    # +Date#strftime+.
+    #
+    # Adds three POSIX-flavoured surfaces:
+    #
+    #   %E[YyC]              - era year (calendar-aware)
+    #   %O[mdYy]             - alternative numbering for date components
+    #   %_                   - legacy alias for a literal space (kept for
+    #                          backwards compatibility with
+    #                          Metanorma::I18n#date)
+    #
+    # Optional square-bracket-delimited ARGS may follow the conversion letter
+    # for %E* and %O* tokens (e.g. +%EY[numeric]+, +%Om[roman]+).
+    # Square brackets rather than braces, so format strings remain safe to
+    # inline inside Liquid +{{...}}+ templates.
+    #
+    # The localised name directives (%B, %b, %h, %A, %a, %P, %p) are also
+    # routed through the formatter so they pick up CLDR locale data without
+    # the previous ZWNJ-marker hack in Metanorma::I18n.
+    #
+    # ARGS is a comma-separated list of either a positional numbering-system
+    # name (numeric, spellout, hanidec, roman, roman-lower) or +key=value+
+    # pairs. The only key currently honoured is +cal=+ (japanese|gregorian);
+    # other CLDR calendar identifiers (roc, buddhist, persian, islamic,
+    # indian, hebrew) are reserved as documented extension points and raise
+    # NotImplementedError today.
+    class ExtendedDateFormatter
     TOKEN_RX = /
       %_                                  |
       %\^?[BbhPpAa]                       |
@@ -260,5 +263,6 @@ module IsoDoc
     def rhoella_calendar
       Rhoella.calendar_symbols(rhoella_lang) || Rhoella.calendar_symbols("en")
     end
+  end
   end
 end

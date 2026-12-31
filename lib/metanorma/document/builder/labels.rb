@@ -6,11 +6,11 @@ module Metanorma
   module Document
     class Builder
       # Localized document labels from the i18n label packs
-      # (i18n-<lang>.yaml). The core packs live in lib/isodoc-yaml; a flavor
-      # registers its own pack directory (same naming) at load time, and
-      # those packs layer over the core packs key by key.
+      # (i18n-<lang>.yaml). The core packs live in lib/metanorma/i18n-yaml;
+      # a flavor registers its own pack directory (same naming) at load
+      # time, and those packs layer over the core packs key by key.
       class Labels
-        CORE_PACK_DIR = File.expand_path("../../../isodoc-yaml", __dir__)
+        CORE_PACK_DIR = File.expand_path("../../i18n-yaml", __dir__)
 
         class << self
           def default

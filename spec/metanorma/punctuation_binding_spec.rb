@@ -59,7 +59,7 @@ RSpec.describe Metanorma::Standoc::Converter do
   end
 
   it "resolves a pack-declared binding when the document carries none" do
-    i18n = IsoDoc::I18n.new("ja", "Jpan", i18nhash: {
+    i18n = Metanorma::I18n.new("ja", "Jpan", i18nhash: {
       "punct" => { "binding" => { "profile" => "jpn-Jpan", "variant" => "jis" } },
     })
     punct = i18n.get["punct"]
@@ -70,7 +70,7 @@ RSpec.describe Metanorma::Standoc::Converter do
   end
 
   it "lets the document binding win over the pack declaration" do
-    i18n = IsoDoc::I18n.new(
+    i18n = Metanorma::I18n.new(
       "ja", "Jpan",
       punctuation: { profile: "jpn-Jpan", variant: "koumbun" },
       i18nhash: { "punct" => { "binding" => { "profile" => "jpn-Jpan",
@@ -82,7 +82,7 @@ RSpec.describe Metanorma::Standoc::Converter do
   end
 
   it "lets a layer's own punct bytes win over that layer's binding" do
-    i18n = IsoDoc::I18n.new("ja", "Jpan", i18nhash: {
+    i18n = Metanorma::I18n.new("ja", "Jpan", i18nhash: {
       "punct" => {
         "binding" => { "profile" => "jpn-Jpan", "variant" => "jis" },
         "open-quote" => "Q",
@@ -105,18 +105,18 @@ RSpec.describe Metanorma::Standoc::Converter do
   end
 
   it "resolves Fluent punct term references dynamically through Rhoella::Bundle" do
-    default_ja = IsoDoc::I18n.new("ja", "Jpan")
+    default_ja = Metanorma::I18n.new("ja", "Jpan")
     # metanorma#1693: the ja enumeration separator follows the jis role
     # (the 中点), and the term resolves from the bound punct table.
     expect(default_ja.get["multiple_and"]).to eq "%1<enum-comma>・</enum-comma>%2"
 
-    overridden = IsoDoc::I18n.new("ja", "Jpan",
+    overridden = Metanorma::I18n.new("ja", "Jpan",
                                   i18nhash: { "punct" => { "enum-comma" => "、" } })
     expect(overridden.get["multiple_and"]).to eq "%1<enum-comma>、</enum-comma>%2"
     expect(overridden.boolean_conj(%w[a b c], "and"))
       .to eq "a<enum-comma>、</enum-comma>b<enum-comma>、</enum-comma>c"
 
-    zh = IsoDoc::I18n.new("zh", "Hans")
+    zh = Metanorma::I18n.new("zh", "Hans")
     expect(zh.get["multiple_and"]).to eq "%1<enum-comma>、</enum-comma><conn>和</conn>%2"
   end
 
@@ -129,7 +129,7 @@ RSpec.describe Metanorma::Standoc::Converter do
     }
     declared.each do |pack, (profile, variant)|
       y = YAML.safe_load(
-        File.read(File.expand_path("../../lib/isodoc-yaml/i18n-#{pack}.yaml",
+        File.read(File.expand_path("../../lib/metanorma/i18n-yaml/i18n-#{pack}.yaml",
                                    __dir__)),
       )
       expect(y.dig("punct", "binding")).to eq({ "profile" => profile,
@@ -139,7 +139,7 @@ RSpec.describe Metanorma::Standoc::Converter do
     # two packs stay hand-carried and must declare no binding.
     %w[ar ko].each do |pack|
       y = YAML.safe_load(
-        File.read(File.expand_path("../../lib/isodoc-yaml/i18n-#{pack}.yaml",
+        File.read(File.expand_path("../../lib/metanorma/i18n-yaml/i18n-#{pack}.yaml",
                                    __dir__)),
       )
       expect(y.dig("punct", "binding")).to be_nil

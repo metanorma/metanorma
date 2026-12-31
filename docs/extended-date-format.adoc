@@ -1,9 +1,9 @@
-= Extended date formatting in isodoc-i18n
+= Extended date formatting in Metanorma::I18n
 
 == Scope
 
 This document covers **only the extensions** introduced by
-`isodoc-i18n` on top of Ruby's standard `Date#strftime`. Specifically:
+`Metanorma::I18n` on top of Ruby's standard `Date#strftime`. Specifically:
 
 - Era-year tokens (`%EY`, `%Ey`, `%EC`)
 - Alternative-numbering tokens (`%Om`, `%Od`, `%OY`, `%Oy`)
@@ -17,7 +17,7 @@ Read that page first; this document is the *delta*.
 
 The localised name directives (`%B`, `%b`, `%h`, `%A`, `%a`, `%P`,
 `%p`, including their `%^B` etc. uppercase variants) are also part of
-Ruby's standard strftime, but `isodoc-i18n` reroutes them through CLDR
+Ruby's standard strftime, but `Metanorma::I18n` reroutes them through CLDR
 locale data so the names come out in the configured `lang`/`script`
 rather than in Ruby's hard-coded English. The rerouting is byte-identical
 in surface — the *tokens* are unchanged from Ruby — so it is
@@ -78,9 +78,9 @@ wiring status.
 
 [source,ruby]
 ----
-require "isodoc-i18n"
+require "metanorma/i18n"
 
-f = IsoDoc::ExtendedDateFormatter.new(lang: "ja", script: "Jpan")
+f = Metanorma::I18n::ExtendedDateFormatter.new(lang: "ja", script: "Jpan")
 
 f.format("2024-09-30", "%EY年%-m月%-d日")
 # => "令和6年9月30日"
@@ -88,7 +88,7 @@ f.format("2024-09-30", "%EY年%-m月%-d日")
 f.format("2024-09-30", "%EY{spellout}年%Om{spellout}月%Od{spellout}日")
 # => "令和六年九月三十日"
 
-g = IsoDoc::ExtendedDateFormatter.new(lang: "en", script: "Latn")
+g = Metanorma::I18n::ExtendedDateFormatter.new(lang: "en", script: "Latn")
 
 g.format("2024-09-30", "%-d.%Om{roman}.%Y")
 # => "30.IX.2024"
@@ -176,7 +176,7 @@ that quote dates with Roman months as a typographic convention.
 These are standard Ruby strftime tokens — see the canonical Ruby
 reference at
 https://docs.ruby-lang.org/en/master/strftime_formatting_rdoc.html.
-`isodoc-i18n` does not change their syntax; it changes their
+`Metanorma::I18n` does not change their syntax; it changes their
 *output* by reading the localised month/day/period names from CLDR
 via `rhoella` for the configured `lang`/`script`. The CLDR data
 keys consulted are
@@ -186,14 +186,14 @@ keys consulted are
 sealed `rhoella-cldr` package.
 
 `%^B`, `%^A`, etc. uppercase the localised result. Behaviour is
-byte-identical to the previous `IsoDoc::I18n#date` implementation,
+byte-identical to the previous `Metanorma::I18n#date` implementation,
 so existing format strings such as `%-d %B %Y` continue to produce
 the same output.
 
 === Legacy — `%_`
 
 `%_` is treated as a literal space, preserving the legacy
-`IsoDoc::I18n#date` convention. Note that this overrides Ruby's
+`Metanorma::I18n#date` convention. Note that this overrides Ruby's
 POSIX `%_` flag (which means "space-pad the next directive"); kept
 for backwards compatibility with existing metanorma format strings.
 
@@ -225,12 +225,12 @@ not a research project, and will be added on demand.
 
 == Comparison of alternatives
 
-When `isodoc-i18n` doesn't fit, these are the gems and standards that
+When `Metanorma::I18n` doesn't fit, these are the gems and standards that
 cover adjacent surface area:
 
 [cols="2,3,3"]
 |===
-| Resource | Scope | Limitation relative to isodoc-i18n
+| Resource | Scope | Limitation relative to Metanorma::I18n
 
 | https://github.com/rhoella/rhoella[`rhoella`]
 | CLDR locale data through the sealed `rhoella-cldr` package; spell-out and ordinal RBNF rendering
@@ -258,7 +258,7 @@ cover adjacent surface area:
 
 | https://rubygems.org/gems/roman-numerals[`roman-numerals`]
 | Roman numeral conversion
-| No date-formatting surface; isodoc-i18n wraps it for `%Om{roman}`
+| No date-formatting surface; Metanorma::I18n wraps it for `%Om{roman}`
 
 | https://shopify.github.io/liquid/filters/date[Liquid `date` filter]
 | Vanilla Ruby strftime in Liquid templates

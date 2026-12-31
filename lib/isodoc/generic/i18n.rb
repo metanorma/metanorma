@@ -1,8 +1,9 @@
+require_relative "../../metanorma/i18n"
 require_relative "utils"
 
 module IsoDoc
   module Generic
-    class I18n < IsoDoc::I18n
+    class I18n < Metanorma::I18n
       class << self
         attr_accessor :_file
       end

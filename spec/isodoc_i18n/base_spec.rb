@@ -1,12 +1,20 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::I18n do
+RSpec.describe Metanorma::I18n do
   it "has a version number" do
-    expect(IsoDoc::I18n::VERSION).not_to be nil
+    expect(Metanorma::I18n::VERSION).not_to be nil
+  end
+
+  it "loads the packs from metanorma/i18n-yaml" do
+    expect(Metanorma::I18n.pack_tags).to include("en", "ja", "zh-Hans")
+    expect(Metanorma::I18n.pack_path("en"))
+      .to end_with("lib/metanorma/i18n-yaml/i18n-en.yaml")
+    expect(Metanorma::Requirements::I18n.new("en", "Latn").get["requirements"])
+      .not_to be_empty
   end
 
   it "loads language files" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.text).to eq "text"
     expect(c.at).to eq "at"
     expect(c.language).to eq "en"
@@ -16,7 +24,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "manipulates i18n class" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.get["text"]).to eq "text"
     expect(c.get["fred"]).to be_nil
     c.set("fred", "frederic")
@@ -27,7 +35,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "loads default for missing language files" do
-    c = IsoDoc::I18n.new("tlh", "Klin")
+    c = Metanorma::I18n.new("tlh", "Klin")
     expect(c.text).to eq "text"
     expect(c.at).to eq "at"
     expect(c.language).to eq "tlh"
@@ -35,7 +43,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "loads language file overrides" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     expect(c.text).to eq "text2"
     expect(c.labels["text"]).to eq("text2")
     expect(c.at).to eq "at"
@@ -46,11 +54,11 @@ RSpec.describe IsoDoc::I18n do
     expect(c.labels["get"]).to eq("ABC")
     expect(c.edition).to eq "édition"
 
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.text).to eq "text"
     expect(c.edition).to eq "Auflage"
 
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: ["spec/isodoc_i18n/assets/new.yaml",
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: ["spec/isodoc_i18n/assets/new.yaml",
                                                   "spec/isodoc_i18n/assets/zh-Hans.yaml"])
     expect(c.text).to eq "text2"
     expect(c.edition).to eq "Auflage"
@@ -72,18 +80,18 @@ RSpec.describe IsoDoc::I18n do
     ]
 
     bad_inputs.each do |bad|
-      expect { IsoDoc::I18n.new("en", "Latn", i18nyaml: bad) }
+      expect { Metanorma::I18n.new("en", "Latn", i18nyaml: bad) }
         .not_to raise_error
       mixed = ["spec/isodoc_i18n/assets/new.yaml", bad]
       c = nil
-      expect { c = IsoDoc::I18n.new("en", "Latn", i18nyaml: mixed) }
+      expect { c = Metanorma::I18n.new("en", "Latn", i18nyaml: mixed) }
         .not_to raise_error
       expect(c.text).to eq "text2"
     end
   end
 
   it "loads language hash overrides" do
-    c = IsoDoc::I18n.new("en", "Latn",
+    c = Metanorma::I18n.new("en", "Latn",
                          i18nhash: YAML.load_file("spec/isodoc_i18n/assets/new.yaml"))
     expect(c.text).to eq "text2"
     expect(c.at).to eq "at"
@@ -92,7 +100,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does English localisation" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code (hello, world.)"
     expect(c.l10n("<a>Code (he<b>l</b>lo, world.)</a>"))
@@ -102,7 +110,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Traditional Chinese localisation" do
-    c = IsoDoc::I18n.new("zh", "Hant", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("zh", "Hant", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("&lt;&lt;a&gt;&gt;"))
       .to be_xml_equivalent_to "&lt;&lt;a&gt;&gt;"
     expect(c.l10n("Code (hello, world.)"))
@@ -124,7 +132,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Simplified Chinese localisation" do
-    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code （hello， world。）"
     expect(c.l10n("计算机代码 (你好, 世界.)"))
@@ -134,7 +142,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Japanese localisation" do
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code （hello， world。）"
     expect(c.l10n("计算机代码 (你好, 世界.)"))
@@ -144,7 +152,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Chinese localisation with esc tags" do
-    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
 
     # Text inside <esc> should not be processed,
     # and <esc> tags should be stripped
@@ -197,7 +205,7 @@ RSpec.describe IsoDoc::I18n do
     # converted to the fullwidth `：` by `l10n_zh_punct`, because `<tt>`
     # content was walked as ordinary text. `<tt>` is by definition a
     # literal/code inline span; its children must be skipped by l10n.
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
 
     # Colon inside <tt> is preserved (the bug case), even though the
     # surrounding Japanese context would otherwise license conversion.
@@ -218,13 +226,13 @@ RSpec.describe IsoDoc::I18n do
       .to be_xml_equivalent_to "<tt>gml:id</tt>"
 
     # French: same protection, since l10n_fr shares l10n_prep.
-    c_fr = IsoDoc::I18n.new("fr", "Latn")
+    c_fr = Metanorma::I18n.new("fr", "Latn")
     expect(c_fr.l10n("voir <tt>gml:id</tt> ici"))
       .to be_xml_equivalent_to "voir <tt>gml:id</tt> ici"
   end
 
   it "does CJK script mixing localisation" do
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("计算机代码： Japan"))
       .to be_xml_equivalent_to "计算机代码： Japan"
     expect(c.l10n("Japan：计算机代码"))
@@ -279,7 +287,7 @@ RSpec.describe IsoDoc::I18n do
     expect(c.l10n("1,"))
       .to be_xml_equivalent_to "1，"
 
-    c = IsoDoc::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     punct = c.get["punct"]
     punct["cjk-latin-separator"] = "$"
     c.set("punct", punct)
@@ -306,30 +314,30 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does Hebrew RTL localisation" do
-    c = IsoDoc::I18n.new("en", "Hebr")
+    c = Metanorma::I18n.new("en", "Hebr")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code (hello, world.)"
     expect(c.l10n("Code (hello, world.)", "en", "Latn"))
       .to be_xml_equivalent_to "&#x200e;Code (hello, world.)&#x200e;"
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.l10n("Code (hello, world.)", "en", "Hebr"))
       .to be_xml_equivalent_to "&#x200f;Code (hello, world.)&#x200f;"
   end
 
   it "does Arabic RTL localisation" do
-    c = IsoDoc::I18n.new("en", "Arab")
+    c = Metanorma::I18n.new("en", "Arab")
     expect(c.l10n("Code (hello, world.)"))
       .to be_xml_equivalent_to "Code (hello, world.)"
     expect(c.l10n("Code (hello, world.)", "en", "Latn"))
       .to be_xml_equivalent_to "&#x200e;Code (hello, world.)&#x200e;"
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.l10n("Code (hello, world.)", "en", "Arab"))
       .to be_xml_equivalent_to "&#x61c;Code (hello, world.)&#x61c;"
   end
 
   it "does French localisation" do
     e = HTMLEntities.new
-    c = IsoDoc::I18n.new("fr", "Latn")
+    c = Metanorma::I18n.new("fr", "Latn")
     expect(c.l10n("&lt;&lt;a&gt;&gt;"))
       .to be_xml_equivalent_to "&lt;&lt;a&gt;&gt;"
     expect(e.encode(c.l10n("Code; «code» and: code!"), :hexadecimal))
@@ -341,13 +349,13 @@ RSpec.describe IsoDoc::I18n do
     expect(e.encode(c.l10n("Code; « code&#x202f;» and: code !"), :hexadecimal))
       .to be_xml_equivalent_to "Code&#x202f;; &#xab; code&#x202f;&#xbb; " \
                            "and&#xa0;: code !"
-    c = IsoDoc::I18n.new("fr", "Latn", locale: "FR")
+    c = Metanorma::I18n.new("fr", "Latn", locale: "FR")
     expect(e.encode(c.l10n("Code; «code» and: code!"), :hexadecimal))
       .to be_xml_equivalent_to "Code&#x202f;; &#xab;&#x202f;code&#x202f;&#xbb; " \
                            "and&#xa0;: code&#x202f;!"
     expect(c.l10n("<a>Code</a>;<a> </a><a>«</a><a>c</a>ode» and: code!"))
       .to be_xml_equivalent_to "<a>Code</a>\u202f;<a> </a><a>«\u202f</a><a>c</a>ode\u202f» and\u00a0: code\u202f!"
-    c = IsoDoc::I18n.new("fr", "Latn", locale: "CH")
+    c = Metanorma::I18n.new("fr", "Latn", locale: "CH")
     expect(e.encode(c.l10n("Code; «code» and: code!"), :hexadecimal))
       .to be_xml_equivalent_to "Code&#x202f;; &#xab;&#x202f;code&#x202f;&#xbb; " \
                            "and&#x202f;: code&#x202f;!"
@@ -359,7 +367,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "does French localisation with esc tags" do
     e = HTMLEntities.new
-    c = IsoDoc::I18n.new("fr", "Latn")
+    c = Metanorma::I18n.new("fr", "Latn")
     # Text inside <esc> should not be processed, and <esc> tags should be stripped
     expect(c.l10n("hello <esc>a<em>b</em>c</esc> d"))
       .to be_xml_equivalent_to "hello a<em>b</em>c d"
@@ -371,7 +379,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "does French localisation with options hash" do
     e = HTMLEntities.new
-    c = IsoDoc::I18n.new("fr", "Latn")
+    c = Metanorma::I18n.new("fr", "Latn")
     # Test that passing locale in options hash works the same as setting it in constructor
     expect(e.encode(
              c.l10n("Code; «code» and: code!", "fr", "Latn",
@@ -380,14 +388,14 @@ RSpec.describe IsoDoc::I18n do
       .to be_xml_equivalent_to "Code&#x202f;; &#xab;&#x202f;code&#x202f;&#xbb; " \
                            "and&#x202f;: code&#x202f;!"
     # Compare with constructor-set locale
-    c_ch = IsoDoc::I18n.new("fr", "Latn", locale: "CH")
+    c_ch = Metanorma::I18n.new("fr", "Latn", locale: "CH")
     expect(e.encode(c_ch.l10n("Code; «code» and: code!"), :hexadecimal))
       .to be_xml_equivalent_to "Code&#x202f;; &#xab;&#x202f;code&#x202f;&#xbb; " \
                            "and&#x202f;: code&#x202f;!"
   end
 
   it "does boolean conjunctions in English" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.boolean_conj([], "and")).to eq ""
     expect(c.boolean_conj(%w(a), "and")).to eq "a"
     expect(c.boolean_conj(%w(a b), "and")).to eq "a <conn>and</conn> b"
@@ -398,7 +406,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does boolean conjunctions in Traditional Chinese" do
-    c = IsoDoc::I18n.new("zh", "Hant",
+    c = Metanorma::I18n.new("zh", "Hant",
                          i18nhash: YAML.load_file("spec/isodoc_i18n/assets/zh-Hans.yaml"))
     expect(c.boolean_conj([], "and")).to eq ""
     expect(c.boolean_conj(%w(a), "and")).to eq "a"
@@ -488,32 +496,32 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "does German ordinals" do
-    c = IsoDoc::I18n.new("de", "Latn", i18nyaml: "spec/isodoc_i18n/assets/de.yaml")
+    c = Metanorma::I18n.new("de", "Latn", i18nyaml: "spec/isodoc_i18n/assets/de.yaml")
     term = c.inflection[c.edition]["grammar"]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "fünfte"
   end
 
   it "does Chinese ordinals" do
-    c = IsoDoc::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("zh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     term = c.inflection[c.edition]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "第五"
-    c = IsoDoc::I18n.new("zh", "Hant", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("zh", "Hant", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     term = c.inflection[c.edition]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "第五"
   end
 
   it "does Klingon ordinals" do
-    c = IsoDoc::I18n.new("tlh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    c = Metanorma::I18n.new("tlh", "Hans", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     term = c.inflection[c.edition]
     expect(c.inflect_ordinal(5, term, "SpelloutRules"))
       .to eq "fifth"
   end
 
   it "does inflections" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     expect(c.inflect("John", number: "sg")).to eq "John"
     expect(c.inflect("Fred", number: "sg")).to eq "Fred"
     expect(c.inflect("Fred", number: "pl")).to eq "Freds"
@@ -532,7 +540,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "interleaves space in CJK" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.cjk_extend("解題")).to eq "解　題"
     expect(c.cjk_extend("解——題")).to eq "解　——　題"
     expect(c.cjk_extend("解　題")).to eq "解　題"
@@ -543,7 +551,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses prev and foll context parameters" do
-    c = IsoDoc::I18n.new("zh", "Hans",
+    c = Metanorma::I18n.new("zh", "Hans",
                          i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
 
     # Test that context parameters are properly extracted and used
@@ -560,17 +568,17 @@ RSpec.describe IsoDoc::I18n do
       .to eq "，"
 
     # Test without context using English - should not convert
-    c_en = IsoDoc::I18n.new("en", "Latn")
+    c_en = Metanorma::I18n.new("en", "Latn")
     expect(c_en.l10n(",")).to eq ","
 
     # Test French with context parameters (should still work)
-    c_fr = IsoDoc::I18n.new("fr", "Latn")
+    c_fr = Metanorma::I18n.new("fr", "Latn")
     result = c_fr.l10n(":", "fr", "Latn", { prev: "Code", foll: "end" })
     expect(result).to include(":") # Should still apply French spacing rules
   end
 
   it "parses dates" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.date("2011-02-03", "%F")).to eq "2011-02-03"
     expect(c.date("2011-02-03", "%-m%_%Y")).to eq "2 2011"
     expect(c.date("2011-02-03T09:04:05", "%F%_%T")).to eq "2011-02-03 09:04:05"
@@ -590,7 +598,7 @@ RSpec.describe IsoDoc::I18n do
     # rhoella-cldr does not bake gd, so the calendar falls back to
     # English data — the fallback the formatter resolves at the
     # CldrError boundary to keep the long-standing behaviour.
-    c = IsoDoc::I18n.new("gd", "Latn")
+    c = Metanorma::I18n.new("gd", "Latn")
     expect(c.date("2011-02-03", "%F")).to eq "2011-02-03"
     expect(c.date("2011-02-03", "%-m%_%Y")).to eq "2 2011"
     expect(c.date("2011-02-03T09:04:05", "%F%_%T")).to eq "2011-02-03 09:04:05"
@@ -612,7 +620,7 @@ RSpec.describe IsoDoc::I18n do
 
   it "parses dates in a locale rhoella-cldr bakes natively (ga)" do
     # rhoella-cldr 0.2 bakes ga: Irish month, day and period data.
-    c = IsoDoc::I18n.new("ga", "Latn")
+    c = Metanorma::I18n.new("ga", "Latn")
     expect(c.date("2011-02-03", "%B")).to eq "Feabhra"
     expect(c.date("2011-02-03", "%b")).to eq "Feabh"
     expect(c.date("2011-02-03T09:04:05",
@@ -630,7 +638,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "populates variables through Liquid" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     expect(c.populate("text_liquid", { "var2" => "44", "var3" => "55" }))
       .to eq "C 44 D 55 E"
     expect(c.populate("text_liquid", { "var1" => "33" }))
@@ -642,7 +650,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses Liquid inflect filter" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     # man_liquid: "{{ 'Man' | inflect: 'case:acc' }}"
     # women_liquid: "{{ 'Woman' | inflect: 'number:pl, case:gen' }}"
     # woman_liquid: "{{ labels['woman'] | inflect: 'case:gen' }}"
@@ -658,7 +666,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses Liquid ordinal filters" do
-    c = IsoDoc::I18n.new("fr", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c = Metanorma::I18n.new("fr", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     # ordinal_num_blank_blank: "{{ var1 | ordinal_num: '', '' }}"
     # ordinal_word_blank_blank: "{{ var1 | ordinal_word: '', '' }}"
     # ordinal_num_man_blank: "{{ var1 | ordinal_num: 'man', '' }}"
@@ -692,7 +700,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "uses Liquid date_i18n filter" do
-    c = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
     d = { "var1" => "2024-09-30" }
     expect(c.populate("date_i18n_plain", d))
       .to eq "2024-09-30"
@@ -713,8 +721,8 @@ RSpec.describe IsoDoc::I18n do
   it "switches between multiple i18n instances correctly" do
     # Create two instances with different languages
     # Both use the new.yaml which has inflection definitions
-    c_fr = IsoDoc::I18n.new("fr", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
-    c_en = IsoDoc::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c_fr = Metanorma::I18n.new("fr", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
+    c_en = Metanorma::I18n.new("en", "Latn", i18nyaml: "spec/isodoc_i18n/assets/new.yaml")
 
     # Test alternating between instances using inflect filter
     # Each instance should use its own inflection rules
@@ -751,7 +759,7 @@ RSpec.describe IsoDoc::I18n do
   end
 
   it "maps language and script via yaml_lang for flavor I18n subclasses" do
-    c = IsoDoc::I18n.new("en", "Latn")
+    c = Metanorma::I18n.new("en", "Latn")
     expect(c.yaml_lang("en", "Latn")).to eq "en"
     expect(c.yaml_lang("fr", "Latn")).to eq "fr"
     expect(c.yaml_lang("ja", "Jpan")).to eq "ja"
@@ -760,7 +768,7 @@ RSpec.describe IsoDoc::I18n do
     expect(c.yaml_lang("zh", nil)).to eq "zh-Hans"
     expect(c.yaml_lang("tlh", "Klin")).to be_nil
 
-    flavor_i18n = Class.new(IsoDoc::I18n) do
+    flavor_i18n = Class.new(Metanorma::I18n) do
       def load_yaml1(lang, script)
         @resolved_yaml_lang = yaml_lang(lang, script)
         super
@@ -777,7 +785,7 @@ end
 RSpec.describe "CJK decimal guard" do
   it "does not convert periods between digits to full-width" do
     yaml = File.expand_path("assets/zh-Hans.yaml", __dir__)
-    i18n = IsoDoc::I18n.new("zh", "Hans", i18nyaml: yaml)
+    i18n = Metanorma::I18n.new("zh", "Hans", i18nyaml: yaml)
     out = i18n.l10n("IFC2x3 CV2.0", "zh", "Hans")
     expect(out).to eq("IFC2x3 CV2.0")
     out = i18n.l10n("标准说明 1.0 版", "zh", "Hans")
@@ -787,7 +795,7 @@ RSpec.describe "CJK decimal guard" do
 
   it "still converts sentence periods and number dashes in CJK context" do
     yaml = File.expand_path("assets/zh-Hans.yaml", __dir__)
-    i18n = IsoDoc::I18n.new("zh", "Hans", i18nyaml: yaml)
+    i18n = Metanorma::I18n.new("zh", "Hans", i18nyaml: yaml)
     out = i18n.l10n("文档结束. 下一个", "zh", "Hans")
     expect(out).to include("。")
     out = i18n.l10n("算3–9", "zh", "Hans")

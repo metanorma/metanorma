@@ -2307,8 +2307,8 @@ RSpec.describe IsoDoc do
   end
 
   it "names the term source in Chinese" do
-    expect(IsoDoc::I18n.new("zh", "Hans").source).to eq("来源")
-    expect(IsoDoc::I18n.new("zh", "Hant").source).to eq("來源")
+    expect(Metanorma::I18n.new("zh", "Hans").source).to eq("来源")
+    expect(Metanorma::I18n.new("zh", "Hant").source).to eq("來源")
   end
 
   it "keeps a short CJK bibdata title as authored, spacing its presentation slots" do
@@ -2333,20 +2333,20 @@ RSpec.describe IsoDoc do
   private
 
   def mock_i18n
-    allow_any_instance_of(IsoDoc::I18n)
+    allow_any_instance_of(Metanorma::I18n)
       .to receive(:load_yaml)
       .with("eo", "Latn", nil, anything)
-      .and_return(IsoDoc::I18n.new("eo", "Latn")
+      .and_return(Metanorma::I18n.new("eo", "Latn")
       .normalise_hash(YAML.load_file("spec/isodoc/assets/i18n.yaml")))
-    allow_any_instance_of(IsoDoc::I18n)
+    allow_any_instance_of(Metanorma::I18n)
       .to receive(:load_yaml)
       .with("eo", "Latn", "spec/isodoc/assets/i18n.yaml", anything)
-      .and_return(IsoDoc::I18n.new("eo", "Latn")
+      .and_return(Metanorma::I18n.new("eo", "Latn")
       .normalise_hash(YAML.load_file("spec/isodoc/assets/i18n.yaml")))
-    allow_any_instance_of(IsoDoc::I18n)
+    allow_any_instance_of(Metanorma::I18n)
       .to receive(:load_yaml)
       .with("eo", "Latn", anything, kind_of(Hash))
-      .and_return(IsoDoc::I18n.new("eo", "Latn")
+      .and_return(Metanorma::I18n.new("eo", "Latn")
       .normalise_hash(YAML.load_file("spec/isodoc/assets/i18n.yaml")))
   end
 end

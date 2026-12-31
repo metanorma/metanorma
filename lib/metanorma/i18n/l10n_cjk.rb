@@ -1,4 +1,4 @@
-module IsoDoc
+module Metanorma
   class I18n
     # Use comprehensive CJK definition from metanorma-utils
     # This includes Han, Katakana, Hiragana, Hangul, Bopomofo

@@ -25,7 +25,7 @@ module Metanorma
                          keyword_init: true)
 
       DATA_PATH = File.expand_path("../../../data/clause_types.yml", __dir__)
-      PACKS_GLOB = File.expand_path("../../isodoc-yaml/i18n-*.yaml", __dir__)
+      PACKS_GLOB = File.expand_path("../i18n-yaml/i18n-*.yaml", __dir__)
 
       class << self
         def default

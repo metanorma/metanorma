@@ -1,6 +1,6 @@
-require "isodoc-i18n"
+require "metanorma/i18n"
 
-RSpec.describe IsoDoc::ExtendedDateFormatter do
+RSpec.describe Metanorma::I18n::ExtendedDateFormatter do
   describe "byte-identical fallback for legacy strftime tokens" do
     it "passes plain Ruby strftime directives through unchanged" do
       f = described_class.new(lang: "en", script: "Latn")

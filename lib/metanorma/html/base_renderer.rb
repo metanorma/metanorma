@@ -2,7 +2,7 @@
 
 require "liquid"
 require "json"
-require_relative "../../isodoc-i18n"
+require_relative "../i18n"
 require_relative "template_resolver"
 
 module Metanorma
@@ -234,13 +234,13 @@ module Metanorma
       private
 
       # The document's label table: the flavor's i18n overlay over the
-      # shared vocabulary (isodoc-i18n, the rhoella-backed engine). It
+      # shared vocabulary (Metanorma::I18n, the rhoella-backed engine). It
       # feeds both the harness chrome (document.html.liquid, the cover
       # bands) and the LADL labeller's {key} tokens. Absent an i18nyaml,
       # the shared English/German vocabulary applies.
       def build_i18n(i18nyaml, script)
-        IsoDoc::I18n.new(language, script || "Latn",
-                         i18nyaml: i18nyaml)
+        Metanorma::I18n.new(language, script || "Latn",
+                            i18nyaml: i18nyaml)
       rescue LoadError, StandardError => e
         record_render_warning("i18n unavailable: #{e.class}: #{e.message}")
         nil

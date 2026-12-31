@@ -2,7 +2,7 @@ require_relative "../../isodoc"
 require_relative "base_convert"
 require_relative "metadata"
 require_relative "xref"
-require_relative "i18n"
+require_relative "../../metanorma/i18n"
 require_relative "utils"
 
 module IsoDoc

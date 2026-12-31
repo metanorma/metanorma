@@ -1,15 +1,15 @@
-module IsoDoc
+module Metanorma
   class I18n
     module Liquid
       # The I18n instance the filters read. Thread-local (a Ractor-local
       # slot in a non-main Ractor) rather than a class variable: class
       # variables cannot be read from worker Ractors.
       def self.set(i18n)
-        Thread.current[:isodoc_i18n_liquid] = i18n
+        Thread.current[:metanorma_i18n_liquid] = i18n
       end
 
       def self.current
-        Thread.current[:isodoc_i18n_liquid]
+        Thread.current[:metanorma_i18n_liquid]
       end
 
       def parse_hash(str, symbol: true)
@@ -21,14 +21,14 @@ module IsoDoc
 
       # word | inflect: nom,sg,neut
       def inflect(word, options)
-        IsoDoc::I18n::Liquid.current.inflect(word, parse_hash(options))
+        Metanorma::I18n::Liquid.current.inflect(word, parse_hash(options))
       end
 
       # num | ordinal_num: label, inflection
       # e.g. "3" | ordinal: "edition", "case:acc"
       # combines inflection information from label and inflection
       def ordinal_num(num, label = "", infl = "")
-        i18n = IsoDoc::I18n::Liquid.current
+        i18n = Metanorma::I18n::Liquid.current
         l = i18n.labels[label]
         h = i18n.labels["inflection"]&.dig(l, "grammar") || {}
         grammar = h.merge(parse_hash(infl, symbol: false))
@@ -36,7 +36,7 @@ module IsoDoc
       end
 
       def ordinal_word(num, label = "", infl = "")
-        i18n = IsoDoc::I18n::Liquid.current
+        i18n = Metanorma::I18n::Liquid.current
         l = i18n.labels[label]
         h = i18n.labels["inflection"]&.dig(l, "grammar") || {}
         grammar = h.merge(parse_hash(infl, symbol: false))
@@ -49,8 +49,8 @@ module IsoDoc
       def date_i18n(value, fmt, lang = nil, calendar = nil)
         return value if value.nil? || value.to_s.empty?
 
-        i18n = IsoDoc::I18n::Liquid.current
-        IsoDoc::ExtendedDateFormatter.format(
+        i18n = Metanorma::I18n::Liquid.current
+        Metanorma::I18n::ExtendedDateFormatter.format(
           value, fmt,
           lang: lang || i18n.lang,
           script: lang ? nil : i18n.script,

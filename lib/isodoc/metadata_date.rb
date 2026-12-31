@@ -23,7 +23,7 @@ module IsoDoc
     end
 
     def monthyr(isodate)
-      out = IsoDoc::ExtendedDateFormatter.format_iso_date(
+      out = Metanorma::I18n::ExtendedDateFormatter.format_iso_date(
         isodate,
         lang: @lang,
         year_month: "%B %Y",
@@ -33,7 +33,7 @@ module IsoDoc
     end
 
     def MMMddyyyy(isodate)
-      IsoDoc::ExtendedDateFormatter.format_iso_date(
+      Metanorma::I18n::ExtendedDateFormatter.format_iso_date(
         isodate,
         lang: @lang,
         year: "%Y",

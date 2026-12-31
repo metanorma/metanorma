@@ -213,13 +213,13 @@ module Metanorma
         def seal_liquid!
           return unless defined?(::Liquid::Environment)
 
-          # The isodoc i18n filters are registered on the environment at
+          # The Metanorma i18n filters are registered on the environment at
           # I18n construction time (in a worker too): load the module now
           # so it is already included, making that registration a no-op.
-          require "isodoc/i18n"
+          require "metanorma/i18n"
           klass = Class.new(::Liquid::StrainerTemplate)
           filters = [::Liquid::StandardFilters]
-          filters << ::IsoDoc::I18n::Liquid if defined?(::IsoDoc::I18n::Liquid)
+          filters << ::Metanorma::I18n::Liquid if defined?(::Metanorma::I18n::Liquid)
           filters.each { |filter| klass.include(filter) }
           method_names = filters.each_with_object(::Set.new) do |filter, acc|
             acc.merge(filter.public_instance_methods.map(&:to_s))

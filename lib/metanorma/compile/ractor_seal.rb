@@ -146,6 +146,11 @@ module Metanorma
             defined?(::Metanorma::Generic)
           ::Metanorma::Html.publish_ractor_state! if
             defined?(::Metanorma::Html)
+          require "metanorma/i18n" unless defined?(::Metanorma::I18n)
+          ::Metanorma::I18n.publish_ractor_state!
+          if defined?(::Metanorma::Requirements::I18n)
+            ::Metanorma::Requirements::I18n.publish_ractor_state!
+          end
           ::IsoDoc.publish_ractor_state! if defined?(::IsoDoc)
           seal_flavor_namespaces!
         end

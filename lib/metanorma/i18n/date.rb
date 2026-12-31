@@ -1,7 +1,7 @@
 require "date"
 require_relative "extended_date"
 
-module IsoDoc
+module Metanorma
   class I18n
     def date(value, format)
       ExtendedDateFormatter.new(

@@ -1,7 +1,7 @@
 require_relative "../default/default"
 require_relative "../modspec/modspec"
-require_relative "../../isodoc/i18n"
-require_relative "../../metanorma/utils"
+require_relative "../i18n"
+require_relative "../utils"
 
 module Metanorma
   class Requirements
@@ -35,8 +35,8 @@ module Metanorma
     end
 
     def i18n_klass(lang, script, locale = nil, i18nhash = nil)
-      ::IsoDoc::MnRequirementsI18n.new(lang, script, locale: locale,
-                                                     i18nhash: i18nhash)
+      ::Metanorma::Requirements::I18n.new(lang, script, locale: locale,
+                                          i18nhash: i18nhash)
     end
 
     # all roles that can be assigned to an example to make it a reqt,

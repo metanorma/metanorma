@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::I18n do
+RSpec.describe Metanorma::I18n do
   # metanorma#1693: the pack keys delegate to the rhoella#158 roles — the
   # ja enumeration separator is the 中点 the tradition prescribes, and the
   # range marks follow the range forms.

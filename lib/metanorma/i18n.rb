@@ -1,14 +1,15 @@
 require "htmlentities"
 require "rhoella"
-require_relative "i18n-yaml"
-require_relative "date"
-require_relative "l10n"
-require_relative "liquid/liquid"
+require_relative "context"
+require_relative "i18n/yaml"
+require_relative "i18n/date"
+require_relative "i18n/l10n"
+require_relative "i18n/liquid"
 require "liquid"
 require_relative "i18n/version"
 require "base64"
 
-module IsoDoc
+module Metanorma
   class I18n
     attr_accessor :labels
     attr_reader :lang, :script, :locale
@@ -31,7 +32,7 @@ module IsoDoc
     JOIN_PROBES = [%w(x y), %w(x y z), %w(x y z w)].freeze
 
     def liquid_init
-      ::Liquid::Environment.default.register_filter(::IsoDoc::I18n::Liquid)
+      ::Liquid::Environment.default.register_filter(::Metanorma::I18n::Liquid)
     end
 
     # The gregorian calendar symbol tables (months, days, dayPeriods in
@@ -89,7 +90,7 @@ module IsoDoc
     end
 
     def self.pack_path(tag)
-      File.join(File.dirname(__FILE__), "../isodoc-yaml/i18n-#{tag}.yaml")
+      File.join(File.dirname(__FILE__), "i18n-yaml/i18n-#{tag}.yaml")
     end
 
     # Define a label accessor. The defining Proc is made shareable — its
@@ -120,7 +121,7 @@ module IsoDoc
 
     # populate with variables, Liquid, inflections, ordinals/spellout
     def populate(keys, vars = {})
-      ::IsoDoc::I18n::Liquid.set(self)
+      ::Metanorma::I18n::Liquid.set(self)
       ::Liquid::Template.parse(@labels.dig(*Array(keys)))
         .render(vars.merge("labels" => @labels))
     end
@@ -377,13 +378,20 @@ module IsoDoc
   end
 end
 
-require_relative "presentation_function/utils"
-require_relative "../metanorma/requirements/i18n"
+require_relative "utils"
+require_relative "requirements/i18n"
 
-module IsoDoc
+module Metanorma
   class I18n
     Hash.include Metanorma::Utils::Hash
+
+    # Publish the engine's constants (language tables, punctuation patterns,
+    # the date formatter and the Liquid filter module) for worker Ractors.
+    def self.publish_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self,
+                                                            tolerant: true)
+    end
   end
 end
 
-IsoDoc::I18n.define_pack_label_accessors! if Ractor.current == Ractor.main
+Metanorma::I18n.define_pack_label_accessors! if Ractor.current == Ractor.main

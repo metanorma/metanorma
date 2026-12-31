@@ -360,11 +360,11 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     expect(out).to include("FLAVOR_NAMESPACE_OK")
   end
 
-  it "renders an IsoDoc I18n Liquid template in a worker as in main" do
+  it "renders a Metanorma I18n Liquid template in a worker as in main" do
     out, status = run_script(<<~'RUBY')
-      require "isodoc/i18n"
+      require "metanorma/i18n"
 
-      labels = IsoDoc::I18n.new("en", "Latn")
+      labels = Metanorma::I18n.new("en", "Latn")
       Metanorma::Compile::RactorSeal.seal!
       expected = labels.populate(["edition_ordinal"], { "var1" => "3" })
       expected_part = labels.populate(%w(title_prefixes part), { "var1" => "7" })
@@ -372,7 +372,7 @@ RSpec.describe Metanorma::Compile::RactorSeal do
       probe = proc do
         out = {}
         begin
-          i18n = IsoDoc::I18n.new("en", "Latn")
+          i18n = Metanorma::I18n.new("en", "Latn")
           out[:edition] = i18n.populate(["edition_ordinal"], { "var1" => "3" })
           out[:part] = i18n.populate(%w(title_prefixes part), { "var1" => "7" })
           out[:i18n_filters] = Liquid::Template

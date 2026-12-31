@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::I18n do
+RSpec.describe Metanorma::I18n do
   describe "label accessors" do
     it "predefines the shipped packs' accessors as real methods" do
       described_class.define_pack_label_accessors!

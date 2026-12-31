@@ -513,7 +513,7 @@ module Metanorma
       # by the requirement's type attribute.
       def reqt_labels
         @reqt_labels ||= begin
-          i18n = IsoDoc::MnRequirementsI18n.new(document_language, nil)
+          i18n = Metanorma::Requirements::I18n.new(document_language, nil)
           req = Hash(i18n.get["requirements"])
           # vocabulary nests under default: and modspec: — merge them
           Hash(req["default"]).merge(Hash(req["modspec"]))

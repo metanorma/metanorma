@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::I18n do
+RSpec.describe Metanorma::I18n do
   # The CJK and French lanes re-parse and re-scan their input, and one
   # document repeats the same label thousands of times (every paragraph
   # label is a bare counter value): the result is memoised per source string.
