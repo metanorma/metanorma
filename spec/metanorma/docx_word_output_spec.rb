@@ -241,32 +241,4 @@ RSpec.describe "Word output of standoc and generic" do
       expect(docx_body_text(file("test.docx"))).to include("Scope text.")
     end
   end
-
-  describe "Asciidoctor conversion" do
-    %i[standoc generic].each do |backend|
-      it "writes a .docx beside the source for #{backend}" do
-        source = <<~ADOC
-          = Document title
-          Author
-          :docfile: test.adoc
-          :novalid:
-          :no-pdf:
-          :no-isobib:
-
-          == Scope
-
-          Scope text.
-        ADOC
-
-        # the outputs are written to the working folder
-        Dir.chdir(@dir) do
-          Asciidoctor.convert(source, backend:, header_footer: true,
-                                      agree_to_terms: true)
-        end
-
-        expect(docx_body_text(file("test.docx"))).to include("Scope text.")
-        expect(File.exist?(file("test.doc"))).to be false
-      end
-    end
-  end
 end

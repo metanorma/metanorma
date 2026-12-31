@@ -186,8 +186,8 @@ RSpec.describe Metanorma::Diagnostic do
       )
     end
 
-    it "takes the span line from an Asciidoctor location" do
-      expect(located("Asciidoctor Line 000042").source_span)
+    it "takes the span line from a node location" do
+      expect(located("Node Line 000042").source_span)
         .to eq(Metanorma::Diagnostic::SourceSpan.new(line: 42))
     end
 

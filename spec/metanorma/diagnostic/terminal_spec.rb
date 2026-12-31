@@ -208,17 +208,17 @@ RSpec.describe Metanorma::Diagnostic::Terminal do
       described_class.new([d]).to_s.lines[1].strip
     end
 
-    it "shows the line of a string Asciidoctor location" do
-      expect(line_for_loc("Asciidoctor Line 000042"))
+    it "shows the line of a string node location" do
+      expect(line_for_loc("Node Line 000042"))
         .to eq("[error] E line 42 Bad thing")
     end
 
-    it "shows the line of an Asciidoctor node" do
+    it "shows the line of a node with a source line" do
       node = Struct.new(:lineno, :parent).new("17", nil)
       expect(line_for_loc(node)).to eq("[error] E line 17 Bad thing")
     end
 
-    it "shows the id of an Asciidoctor node" do
+    it "shows the id of a node with an id" do
       node = Struct.new(:id, :parent).new("sec-intro", nil)
       expect(line_for_loc(node)).to eq("[error] E ID sec-intro Bad thing")
     end

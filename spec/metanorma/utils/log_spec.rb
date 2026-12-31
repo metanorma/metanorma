@@ -73,7 +73,7 @@ RSpec.describe Metanorma::Utils do
     end
   end
 
-  # not testing Asciidoctor log extraction here
+  # node-source log extraction is not exercised here
   it "generates log" do
     class WithId
       attr_accessor :id, :parent
@@ -92,10 +92,10 @@ RSpec.describe Metanorma::Utils do
     end
 
     class WithLine
-      attr_accessor :line
+      attr_accessor :line_number
 
       def to_s
-        "Line: #{@line}"
+        "Line: #{@line_number}"
       end
     end
 
@@ -110,7 +110,7 @@ RSpec.describe Metanorma::Utils do
     li1.lineno = "12"
     li2 = WithLineno.new
     li3 = WithLine.new
-    li3.line = "13"
+    li3.line_number = "13"
     li4 = WithLine.new
 
     messages = {
@@ -166,19 +166,19 @@ RSpec.describe Metanorma::Utils do
         error: "Message 2", context: nil, line: "000000", anchor: nil, id: nil },
       { error_id: "FLAVOR_5", location: "ID xyz", severity: 2,
         error: "Message 3", context: "<b id=\"xyz\">\nc\n</b>", line: "000003", anchor: nil, id: "xyz" },
-      { error_id: "FLAVOR_10", location: "", severity: 0, error: "Message 4",
-        context: "<a>\n\n<c id=\"abc\" anchor=\"L&#xF6;we\"/>\n</a>", line: "000002", anchor: nil, id: nil },
-      { error_id: "FLAVOR_1", location: "", severity: 1, error: "Message 5",
+      { error_id: "FLAVOR_10", location: "ID ", severity: 0, error: "Message 4",
+        context: "<a>\n\n<c id=\"abc\" anchor=\"Löwe\"></c>\n</a>", line: "000002", anchor: nil, id: nil },
+      { error_id: "FLAVOR_1", location: "ID ", severity: 1, error: "Message 5",
         context: "Context", line: "000002", anchor: nil, id: nil },
       { error_id: "BMX_4", location: "ID Löwe", severity: 1, error: "Message 6",
-        context: "<c id=\"abc\" anchor=\"L&#xF6;we\"/>", line: "000006", anchor: "Löwe", id: "abc" },
+        context: "<c id=\"abc\" anchor=\"Löwe\"></c>", line: "000006", anchor: "Löwe", id: "abc" },
       { error_id: "BMX_3", location: "", severity: 2, error: "Message 6.1",
         context: "ID: ", line: "000000", anchor: nil, id: nil },
       { error_id: "FLAVOR_2", location: "ID B", severity: 2,
         error: "Message 6.2", context: "ID: B", line: "000000", anchor: nil, id: nil },
       { error_id: "FLAVOR_50", location: "", severity: 2,
         error: "Message 6.3", context: "ID: ", line: "000000", anchor: nil, id: nil },
-      { error_id: "FLAVOR_49", location: "Asciidoctor Line 000012",
+      { error_id: "FLAVOR_49", location: "Line 000012",
         severity: 2, error: "XML Line 1212:40, Message 7.1", context: "Line: 12", line: "1212", anchor: nil, id: nil },
       { error_id: "FLAVOR_48", location: "??", severity: 2,
         error: "Message 7.2", context: "Line: ", line: "000000", anchor: nil, id: nil },
@@ -215,9 +215,9 @@ RSpec.describe Metanorma::Utils do
       ["BMX_44", 1, "Message 2", nil, nil, nil, nil],
       ["FLAVOR_5", 2, "Message 3", "<b id=\"xyz\">\nc\n</b>", nil, "xyz", 3],
       ["FLAVOR_10", 0, "Message 4",
-       "<a>\n\n<c id=\"abc\" anchor=\"L&#xF6;we\"/>\n</a>", nil, nil, 2],
+       "<a>\n\n<c id=\"abc\" anchor=\"Löwe\"></c>\n</a>", nil, nil, 2],
       ["FLAVOR_1", 1, "Message 5", "Context", nil, nil, 2],
-      ["BMX_4", 1, "Message 6", "<c id=\"abc\" anchor=\"L&#xF6;we\"/>",
+      ["BMX_4", 1, "Message 6", "<c id=\"abc\" anchor=\"Löwe\"></c>",
        "Löwe", "abc", 6],
       ["BMX_3", 2, "Message 6.1", "ID: ", nil, nil, nil],
       ["FLAVOR_2", 2, "Message 6.2", "ID: B", "B", nil, nil],

@@ -5,10 +5,7 @@ require "spec_helper"
 RSpec.describe Metanorma::Standoc::Cleanup do
   def build_cleanup
     conv = Metanorma::Standoc::Converter.new(:standoc, {})
-    conv.init(
-      Asciidoctor.load("= Title\n:docfile: test.adoc\n:novalid:\n\nHi\n",
-                       backend: :standoc, header_footer: true),
-    )
+    conv.init(document_attributes_node)
     described_class.new(conv)
   end
 

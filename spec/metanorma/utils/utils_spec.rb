@@ -31,13 +31,6 @@ RSpec.describe Metanorma::Utils do
     expect(Metanorma::Utils.external_path(FileUtils.pwd.strip)).to eq pwd.strip
   end
 
-  it "applies Asciidoctor substitutions" do
-    expect(Metanorma::Utils.asciidoc_sub("A -- B", "html"))
-      .to eq "A&#8201;&#8212;&#8201;B"
-    expect(Metanorma::Utils.asciidoc_sub("*A* stem:[x]", "html"))
-      .to eq "<strong>A</strong> \\$x\\$"
-  end
-
   it "finds file path of docfile" do
     d = UtilsSpecHelpers::Dummy.new
     expect(Metanorma::Utils.localdir(d)).to eq "./"

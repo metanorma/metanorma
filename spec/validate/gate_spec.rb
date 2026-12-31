@@ -106,56 +106,6 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
     end
   end
 
-  describe Metanorma::Standoc::Validate do
-    let(:report_path) { "test.diagnostics.json" }
-    let(:diagnostics) do
-      JSON.parse(File.read(report_path, encoding: "utf-8"))["diagnostics"]
-    end
-
-    around do |example|
-      clean_run_outputs
-      example.run
-      clean_run_outputs
-    end
-
-    def convert(header_extra = "")
-      exit_status do
-        Asciidoctor.convert(
-          "#{GateSpecHelpers::HDR}#{header_extra}" \
-          "#{GateSpecHelpers::BROKEN_XREF}",
-          *OPTIONS,
-        )
-      end
-    end
-
-    context "with a broken xref (policy error)" do
-      let!(:status) { convert }
-
-      it "stops the build with a non-zero exit" do
-        expect(status).to be_a(Integer).and be_positive
-      end
-
-      it "lists the xref in diagnostics.json" do
-        expect(diagnostics).to include(xref_diagnostic("error"))
-      end
-    end
-
-    context "with the xref rule reclassified to warning by suppression" do
-      let!(:status) { convert(GateSpecHelpers::XREF_WARNING) }
-
-      it "completes" do
-        expect(status).to be_nil
-      end
-
-      it "reports the xref as a warning" do
-        expect(diagnostics).to include(xref_diagnostic("warning"))
-      end
-    end
-
-    it "does not gate novalid documents" do
-      expect(convert(":novalid:\n")).to be_nil
-    end
-  end
 
   describe "#compile" do
     let(:dir) { Dir.mktmpdir("build-gate") }

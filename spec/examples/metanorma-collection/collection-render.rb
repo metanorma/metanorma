@@ -37,8 +37,10 @@ end
 
 # The isodoc class for the metanorma flavour we are using
 def isodoc
-  x = Asciidoctor.load nil, { backend: @doctype.to_sym }
-  isodoc = x.converter.html_converter(Dummy.new)
+  klass = Metanorma::Core::Flavors.converter_for(@doctype.to_sym) or
+    raise "No Metanorma converter registered for #{@doctype}"
+  x = klass.for_model(@doctype.to_sym, nil)
+  isodoc = x.html_converter(Dummy.new)
   # read in internationalisation
   isodoc.i18n_init(@lang, @script)
   # create the @meta class of isodoc, with "navigation" set to the index bar

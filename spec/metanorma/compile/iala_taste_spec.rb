@@ -127,10 +127,16 @@ RSpec.describe Metanorma::Compile do # rubocop:disable RSpec/SpecFilePathFormat
       end
       let(:captured) { [] }
       let(:converter) { Class.new { def pdf_converter(*); end }.new }
-      let(:backend) { Struct.new(:converter).new(converter) }
+      let(:converter_class) do
+        conv = converter
+        Class.new do
+          define_singleton_method(:for_model) { |*_args| conv }
+        end
+      end
 
       before do
-        allow(Asciidoctor).to receive(:load).and_return(backend)
+        allow(Metanorma::Core::Flavors).to receive(:converter_for)
+          .with(:iho).and_return(converter_class)
         allow(Metanorma::Collection::Renderer::PdfOptionsNode)
           .to receive(:new) { |flavor, opts| captured.replace([flavor, opts]) }
         renderer.send(:pdfconv, {})

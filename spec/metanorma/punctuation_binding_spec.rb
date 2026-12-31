@@ -2,36 +2,24 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Standoc::Converter do
   def converted_i18n(attributes)
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-      :language: ja
-      :script: Jpan
-      #{attributes}
-    INPUT
-    doc = Asciidoctor.load(input, *OPTIONS)
-    doc.convert
-    doc.converter.i18n.punct
+    converted_converter("ja", "Jpan", attributes).i18n.punct
   end
 
-
   def converted_i18n_lang(lang, script, attributes)
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-      :language: #{lang}
-      :script: #{script}
-      #{attributes}
-    INPUT
-    doc = Asciidoctor.load(input, *OPTIONS)
-    doc.convert
-    doc.converter.i18n.punct
+    converted_converter(lang, script, attributes).i18n.punct
+  end
+
+  def converted_converter(lang, script, attributes)
+    attrs = { "language" => lang }
+    attrs["script"] = script if script
+    node = document_attributes_node(attrs)
+    attributes.to_s.each_line do |line|
+      m = /\A:([^:]+):[ \t]*(.*)\z/.match(line.strip) or next
+      node.set_attr(m[1], m[2])
+    end
+    conv = Metanorma::Standoc::Converter.new(:standoc, {})
+    conv.init(node)
+    conv
   end
 
   it "reads the punctuation binding from document attributes" do
@@ -163,18 +151,9 @@ RSpec.describe Metanorma::Standoc::Converter do
   end
 
   it "derives the region binding from a regionful :language: zh-TW without :script:" do
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-      :language: zh-TW
-    INPUT
-    doc = Asciidoctor.load(input, *OPTIONS)
-    doc.convert
-    expect(doc.converter.i18n.punct["open-quote"]).to eq [0x300C].pack("U")
-    expect(doc.converter.i18n.get["source"]).to eq "來源"
+    conv = converted_converter("zh-TW", nil, "")
+    expect(conv.i18n.punct["open-quote"]).to eq [0x300C].pack("U")
+    expect(conv.i18n.get["source"]).to eq "來源"
   end
 
   it "composes a bare :punctuation-variant: with the pack's declared profile" do

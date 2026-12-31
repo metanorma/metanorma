@@ -185,14 +185,6 @@ RSpec.describe "flavor engine dispatch" do
         .to be_a(Metanorma::Core::DocumentHtmlConverter)
     end
 
-    it "keeps presentation XML on the existing Asciidoctor path" do
-      legacy = double("legacy converter")
-      converter = double("converter", presentation_xml_converter: legacy)
-      klass = double("converter class", new: converter)
-      allow(Asciidoctor::Converter).to receive(:for).with("demo").and_return(klass)
-      expect(factory.resolve_converter(:demo, presxml: true)).to equal(legacy)
-    end
-
     it "returns a document converter when no engine is configured or passed" do
       registry.register(entry(:demo))
       expect(factory.resolve_converter(:demo, presxml: false))

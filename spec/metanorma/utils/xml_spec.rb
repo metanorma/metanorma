@@ -27,24 +27,16 @@ RSpec.describe Metanorma::Utils do
     expect(Metanorma::Utils.anchor_or_uuid(UtilsSpecHelpers::Dummy.new("A"))).to eq "A"
   end
 
-  it "generates XML snippets from Asciidoctor" do
-    input = <<~INPUT
-      <A> &#150;
-    INPUT
-
-    doc = (Asciidoctor::Document.new input.lines,
-                                     { standalone: false }).parse
+  it "substitutes legacy numeric entity escapes in XML snippets" do
+    content = "<A> &#150;"
     out = Metanorma::Utils.noko do |xml|
-      xml << doc.blocks.first.content
+      xml << content
     end
-    output = <<~OUTPUT
-      &lt;A&gt; 
-    OUTPUT
-    expect(out).to be_xml_equivalent_to output.strip
+    expect(out).to eq("<A> \u0096</A>")
     out = Metanorma::Utils.noko_html do |xml|
-      xml << doc.blocks.first.content
+      xml << content
     end
-    expect(out.join).to be_xml_equivalent_to output.strip
+    expect(out.join).to eq("<A> \u0096</A>")
   end
 
   it "keeps noko_html fragments independent across calls" do
@@ -61,31 +53,22 @@ RSpec.describe Metanorma::Utils do
     expect(outputs.uniq.size).to eq(1)
   end
 
-  it "wraps an Asciidoctor node in paragraph" do
-    input = <<~INPUT
-      NOTE: XYZ
-    INPUT
-    input2 = <<~INPUT
-      ====
-      A
-
-      B
-      ====
-    INPUT
-
-    doc = (Asciidoctor::Document.new input.lines,
-                                     { standalone: false }).parse
-    doc2 = (Asciidoctor::Document.new input2.lines,
-                                      { standalone: false }).parse
+  it "wraps block content in a paragraph unless it is already blocks" do
+    inline = Struct.new(:blocks?, :content).new(false, "XYZ")
+    blocks = Struct.new(:blocks?, :content).new(
+      true,
+      '<div class="paragraph"><p>A</p></div>' \
+      '<div class="paragraph"><p>B</p></div>',
+    )
 
     out = Metanorma::Utils.noko do |xml|
-      Metanorma::Utils.wrap_in_para(doc.blocks.first, xml)
+      Metanorma::Utils.wrap_in_para(inline, xml)
     end
     expect(out).to be_xml_equivalent_to <<~OUTPUT
       <p>XYZ</p>
     OUTPUT
     out = Metanorma::Utils.noko do |xml|
-      Metanorma::Utils.wrap_in_para(doc2.blocks.first, xml)
+      Metanorma::Utils.wrap_in_para(blocks, xml)
     end
     expect(out).to be_xml_equivalent_to <<~OUTPUT
       <div class="paragraph"><p>A</p></div><div class="paragraph"><p>B</p></div>

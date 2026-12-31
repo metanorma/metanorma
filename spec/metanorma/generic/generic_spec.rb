@@ -142,67 +142,6 @@ RSpec.describe Metanorma::Generic do
           .to(eq(default_organization_name_long))
       end
 
-      it "processes docidentifier override" do
-        input = <<~INPUT
-          = Document title
-          Author
-          :docfile: test.adoc
-          :nodoc:
-          :novalid:
-          :no-isobib:
-          :docidentifier: OVERRIDE
-          :docnumber: 1000
-          :doctype: standard
-        INPUT
-        output = <<~OUTPUT
-          <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic" flavor="generic">
-            <bibdata type="standard">
-              <title language="en" type="main">Document title</title>
-              <docidentifier primary="true" type="Acme">OVERRIDE</docidentifier>
-              <docnumber>1000</docnumber>
-              <contributor>
-                <role type="author"/>
-                <organization>
-                  <name>Acme Corp.</name>
-                  <abbreviation>Acme</abbreviation>
-                </organization>
-              </contributor>
-              <contributor>
-                <role type="publisher"/>
-                <organization>
-                  <name>Acme Corp.</name>
-                  <abbreviation>Acme</abbreviation>
-                </organization>
-              </contributor>
-              <language>en</language>
-              <script>Latn</script>
-              <status>
-                <stage>published</stage>
-              </status>
-              <copyright>
-                <from>#{Date.today.year}</from>
-                <owner>
-                  <organization>
-                    <name>Acme Corp.</name>
-                    <abbreviation>Acme</abbreviation>
-                  </organization>
-                </owner>
-              </copyright>
-              <ext>
-                <doctype>standard</doctype>
-                <flavor>generic</flavor>
-              </ext>
-            </bibdata>
-            <sections/>
-          </metanorma>
-        OUTPUT
-        xml = moxml_tree(Asciidoctor.convert(input, backend: :generic,
-                                                       header_footer: true))
-        xml.at("//xmlns:metanorma-extension").remove
-        xml.at("//xmlns:metanorma/@version").remove
-        expect(strip_guid(xml.to_xml))
-          .to be_xml_equivalent_to strip_guid(output)
-      end
     end
 
     context "attribute setters" do

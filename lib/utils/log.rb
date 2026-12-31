@@ -361,7 +361,7 @@ module Metanorma
               elsif node.is_a? String then node
               elsif node.respond_to?(:lineno) && !node.lineno.nil? &&
                   !node.lineno.empty?
-                "Asciidoctor Line #{'%06d' % node.lineno}"
+                "Line #{'%06d' % node.lineno}"
               elsif node.respond_to?(:line_number) && !node.line_number.nil?
                 "XML Line #{'%06d' % node.line_number}"
               elsif node.respond_to?(:parent)

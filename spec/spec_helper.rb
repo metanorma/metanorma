@@ -34,6 +34,7 @@ require_relative "../lib/metanorma/standoc"
 require "metanorma"
 # this gem's own generic flavour, which registers :generic
 require "metanorma/generic"
+require "metanorma/document/builder"
 require "canon"
 require_relative "support/uuid_mock"
 
@@ -348,6 +349,25 @@ def metanorma_process(input)
     .process(input, "test.adoc", :standoc, type: :standoc)
 end
 
+# A document-attribute node for initialising a semantic converter without
+# parsing a document body. Mirrors the attributes half of a compile.
+def document_attributes_node(attributes = {})
+  attrs = { "docfile" => "test.adoc", "novalid" => "true" }
+  attributes.each { |name, value| attrs[name.to_s] = value.to_s }
+  Metanorma::Document::Builder::Attributes.new(attrs)
+end
+
+# Extract the ":name: value" header lines of an AsciiDoc source into the
+# same node shape.
+def header_attributes_node(adoc)
+  attrs = {}
+  adoc.to_s.each_line do |line|
+    m = /\A:([^:]+):[ \t]*(.*)\z/.match(line.strip) or next
+    attrs[m[1]] = m[2]
+  end
+  document_attributes_node(attrs)
+end
+
 def xml_string_content(xml)
   strip_guid(xml)
 end
@@ -388,53 +408,8 @@ module ValidationTestHelpers
       ":no-isobib:\n:validation-warning: #{codes.join(', ')}\n",
     )
   end
-
-  # Convert document and return errors without excessive file I/O
-  def convert_and_capture_errors(input, options = OPTIONS)
-    error_file = "test.diagnostics.json"
-    FileUtils.rm_rf(error_file)
-
-    # Perform conversion
-    Asciidoctor.convert(input, *options)
-
-    diagnostics_text(error_file)
-  end
-
-  # Convert document expecting SystemExit/abort and capture state
-  # Returns hash with :errors and :xml_exists keys
-  def convert_and_expect_abort(input, options = OPTIONS)
-    error_file = "test.diagnostics.json"
-    xml_file = "test.xml"
-    FileUtils.rm_rf([error_file, xml_file])
-
-    begin
-      expect do
-        Asciidoctor.convert(input, *options)
-      end.to raise_error(SystemExit)
-    rescue SystemExit, RuntimeError
-      # Expected - continue to check files
-    end
-
-    {
-      errors: diagnostics_text(error_file),
-      xml_exists: File.exist?(xml_file),
-    }
-  end
-
-  # Memoized conversion helper - converts once and caches result
-  def make_shared_convert(input)
-    @_shared_conversion_cache ||= {}
-    cache_key = input.hash
-
-    @_shared_conversion_cache[cache_key] ||= convert_and_capture_errors(input)
-  end
 end
 
 RSpec.configure do |config|
   config.include ValidationTestHelpers, type: :validation
-
-  # Clean up conversion cache between test files
-  config.before(:suite) do
-    @_shared_conversion_cache = {}
-  end
 end

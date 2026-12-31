@@ -23,18 +23,6 @@ RSpec.describe Metanorma::Standoc::Processor do
     expect(processor.version.to_s).to include("/Metanorma ")
   end
 
-  it "generates IsoDoc XML from a blank document" do
-    input = <<~INPUT
-      #{ASCIIDOC_BLANK_HDR}
-    INPUT
-    output = <<~"OUTPUT"
-          #{BLANK_HDR}
-      <sections/>
-      </metanorma>
-    OUTPUT
-    expect(strip_guid(processor.input_to_isodoc(input, "test")))
-      .to be_xml_equivalent_to strip_guid(output)
-  end
 
   # HTML generation routes through the document engine since the step16
   # converter strip; the old converter's structural fixtures (main-section
@@ -75,20 +63,6 @@ RSpec.describe Metanorma::Standoc::Processor do
     expect(File.exist?("test.xml")).to be true
   end
 
-  it "reads scripts into blank HTML document" do
-    FileUtils.rm_f "test.html"
-    Asciidoctor.convert(<<~INPUT, *OPTIONS)
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-      :scripts: spec/assets/scripts.html
-    INPUT
-    html = File.read("test.html", encoding: "utf-8")
-    expect(html).to match(%r{<script>}i)
-  end
-
   # The fonts/assets-in-HTML contract moved to the document engine with
   # the step16 converter strip; the :htmlstylesheet/:htmlcoverpage/…
   # attributes are not honored by the remaining renderer (verified: the
@@ -97,8 +71,8 @@ RSpec.describe Metanorma::Standoc::Processor do
 
   # A document with every attribute that the html/doc/pdf attribute-extraction
   # routines read, so we can assert each routine returns a fully and correctly
-  # populated options hash. The converter is initialised from the same node
-  # (`conv.init`) so the @toc* / @localdir state matches a real Asciidoctor run.
+  # populated options hash. The converter is initialised from the same
+  # document-attribute node the model front end builds.
   ATTRIBUTES_INPUT = <<~INPUT.freeze
     = Document title
     Author
@@ -174,8 +148,8 @@ RSpec.describe Metanorma::Standoc::Processor do
   INPUT
 
   def extract_attributes_setup
-    node = Asciidoctor.load(ATTRIBUTES_INPUT, *OPTIONS)
-    conv = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    node = header_attributes_node(ATTRIBUTES_INPUT)
+    conv = Metanorma::Standoc::Converter.new(:standoc, {})
     conv.init(node)
     [conv, node]
   end

@@ -116,7 +116,7 @@ module Metanorma
     end
     private_class_method :known_stage
 
-    LOCATION_LINE = /\A(?:Asciidoctor|XML) Line (\d+)/
+    LOCATION_LINE = /\A(?:[A-Za-z]+ )?Line (\d+)/
     LOCATION_ID = /\AID (\S.*)\z/
     private_constant :LOCATION_LINE, :LOCATION_ID
 

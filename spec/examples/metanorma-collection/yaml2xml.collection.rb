@@ -3,6 +3,9 @@ require "yaml"
 require "tempfile"
 require "relaton"
 require "metanorma-cli"
+require "metanorma"
+require "metanorma/document/builder"
+require "metanorma/input/document"
 require_relative "../../support/moxml_trees"
 
 def main
@@ -71,26 +74,29 @@ end
 def dummy_header
   <<~END
     = X
-    A
 
   END
+end
+
+def convert_sections(content)
+  xml = Metanorma::Input::Document.new.process(
+    dummy_header + content, nil, doctype.to_sym,
+    type: doctype.to_sym, novalid: true,
+  )
+  moxml_tree(xml).at("//xmlns:sections").children.to_xml
 end
 
 def prefatory
   return unless @collection["prefatory-content"]
 
-  c = Asciidoctor.convert(dummy_header + @collection["prefatory-content"],
-                          backend: doctype.to_sym, header_footer: true)
-  out = moxml_tree(c).at("//xmlns:sections").children.to_xml
+  out = convert_sections(@collection["prefatory-content"])
   "<prefatory-content>\n#{out}</prefatory-content>"
 end
 
 def final
   return unless @collection["final-content"]
 
-  c = Asciidoctor.convert(dummy_header + @collection["final-content"],
-                          backend: doctype.to_sym, header_footer: true)
-  out = moxml_tree(c).at("//xmlns:sections").children.to_xml
+  out = convert_sections(@collection["final-content"])
   "<final-content>\n#{out}</final-content>"
 end
 

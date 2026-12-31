@@ -1,4 +1,5 @@
 require_relative "../../spec_helper"
+require "tmpdir"
 
 # Minimal isodoc-shaped double for boilerplate_snippet_convert.
 # - populate_template: returns the input verbatim, or applies the
@@ -27,7 +28,7 @@ class I18nDouble
   end
 end
 
-# A faux <sections> document we return from a stubbed Asciidoctor.convert,
+# A faux <sections> document returned by the stubbed model conversion,
 # so adoc2xml's `Moxml.parse(c).at("//xmlns:sections")` resolves cleanly.
 SECTIONS_XML = <<~XML.freeze
   <doc xmlns="http://example.com/x">
@@ -51,16 +52,17 @@ RSpec.describe Metanorma::Core::Boilerplate do
   let(:isodoc) { IsodocDouble.new }
 
   before do
-    allow(::Asciidoctor).to receive(:convert).and_return(SECTIONS_XML)
+    allow(described_class).to receive(:isolated_model_convert)
+      .and_return(SECTIONS_XML)
   end
 
   describe ".boilerplate_snippet_convert" do
-    it "Liquid-substitutes via isodoc.populate_template before Asciidoctor sees the text" do
+    it "Liquid-substitutes via isodoc.populate_template before conversion" do
       iso = IsodocDouble.new(
         substitutions: { "{{x}}" => "S", "{{n}}" => "97" },
       )
       seen = nil
-      allow(::Asciidoctor).to receive(:convert) do |content, _opts|
+      allow(described_class).to receive(:isolated_model_convert) do |content, _opts|
         seen = content
         SECTIONS_XML
       end
@@ -71,9 +73,9 @@ RSpec.describe Metanorma::Core::Boilerplate do
       expect(seen).to include("IHO S-97")
     end
 
-    it "passes the backend kwarg through to Asciidoctor.convert" do
+    it "passes the backend kwarg through to isolated_model_convert" do
       seen = nil
-      allow(::Asciidoctor).to receive(:convert) do |_content, opts|
+      allow(described_class).to receive(:isolated_model_convert) do |_content, opts|
         seen = opts
         SECTIONS_XML
       end
@@ -102,6 +104,8 @@ RSpec.describe Metanorma::Core::Boilerplate do
 
     it "is invoked exactly once by boilerplate_snippet_convert (override path)" do
       includer = BoilerplateIncluderWithOverride.new
+      allow_any_instance_of(BoilerplateIncluderWithOverride)
+        .to receive(:isolated_model_convert).and_return(SECTIONS_XML)
       includer.boilerplate_snippet_convert(
         "X", isodoc, lang: "en", script: "Latn", backend: :html5,
       )
@@ -122,9 +126,9 @@ RSpec.describe Metanorma::Core::Boilerplate do
 
     it "substitutes only docidentifiers with boilerplate='true' " \
        "and removes the attribute from all matched elements" do
-      # Echo the post-Liquid input back through Asciidoctor stub so we can
-      # assert on substituted text rather than the SECTIONS_XML sentinel.
-      allow(::Asciidoctor).to receive(:convert) do |content, _opts|
+      # Echo the post-Liquid input back through the conversion stub so we
+      # can assert on substituted text rather than the SECTIONS_XML sentinel.
+      allow(described_class).to receive(:isolated_model_convert) do |content, _opts|
         body = content.split("\n\n").last.to_s.strip
         %(<doc xmlns="http://x"><sections><p>#{body}</p></sections></doc>)
       end
@@ -168,7 +172,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
           <docidentifier boilerplate="true">{{x}}-97</docidentifier>
         </bibdata>
       XML
-      allow(::Asciidoctor).to receive(:convert) do |content, _opts|
+      allow(described_class).to receive(:isolated_model_convert) do |content, _opts|
         body = content.split("\n\n").last.to_s.strip
         %(<doc xmlns="http://x"><sections><p>#{body}</p></sections></doc>)
       end
@@ -185,7 +189,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
       doc2 = moxml_tree(
         "<bibdata><docidentifier>NO-ATTR</docidentifier></bibdata>",
       )
-      expect(::Asciidoctor).not_to receive(:convert)
+      expect(described_class).not_to receive(:isolated_model_convert)
       described_class.docidentifier_boilerplate_isodoc(
         doc2, IsodocDouble.new,
         lang: "en", script: "Latn", backend: :html5,
@@ -201,7 +205,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
 
     it "wraps plain text in dummy headless document and extracts //sections" do
       seen = nil
-      allow(::Asciidoctor).to receive(:convert) do |content, _opts|
+      allow(described_class).to receive(:isolated_model_convert) do |content, _opts|
         seen = content
         SECTIONS_XML
       end
@@ -215,7 +219,7 @@ RSpec.describe Metanorma::Core::Boilerplate do
 
     it "adds :flush-caches: only when flush_caches: true" do
       seen = []
-      allow(::Asciidoctor).to receive(:convert) do |content, _opts|
+      allow(described_class).to receive(:isolated_model_convert) do |content, _opts|
         seen << content
         SECTIONS_XML
       end
@@ -226,41 +230,29 @@ RSpec.describe Metanorma::Core::Boilerplate do
     end
   end
 
-  describe ".isolated_asciidoctor_convert" do
-    it "passes :localdir from the options hash through as :base_dir when " \
-       "caller did not supply :base_dir" do
-      seen = nil
-      allow(::Asciidoctor).to receive(:convert) do |_content, opts|
-        seen = opts
-        ""
-      end
-      described_class.isolated_asciidoctor_convert(
-        "= X", backend: :html5, localdir: "/tmp/xyz",
-      )
-      expect(seen[:base_dir]).to eq("/tmp/xyz")
-      expect(seen).not_to have_key(:localdir)
+  describe ".isolated_model_convert" do
+    before do
+      allow(described_class).to receive(:isolated_model_convert)
+        .and_call_original
     end
 
-    it "forces novalid attribute on the inner convert" do
-      seen = nil
-      allow(::Asciidoctor).to receive(:convert) do |_content, opts|
-        seen = opts
-        ""
+    it "converts a snippet through the model front end" do
+      Dir.mktmpdir do |dir|
+        xml = described_class.isolated_model_convert(
+          "Hello", backend: :standoc, localdir: dir,
+        )
+        expect(xml).to include("Hello")
       end
-      described_class.isolated_asciidoctor_convert("= X", { backend: :html5 })
-      expect(seen[:attributes]).to include("novalid" => "")
     end
 
-    it "uses SAFE_SHARED_ATTRIBUTES when caller did not supply :attributes" do
-      seen = nil
-      allow(::Asciidoctor).to receive(:convert) do |_content, opts|
-        seen = opts
-        ""
+    it "returns an inline fragment for doctype: :inline" do
+      Dir.mktmpdir do |dir|
+        xml = described_class.isolated_model_convert(
+          "*Hello*", backend: :standoc, localdir: dir, doctype: :inline,
+        )
+        expect(xml).to include("Hello")
+        expect(xml).not_to include("<sections")
       end
-      described_class.isolated_asciidoctor_convert("= X", { backend: :html5 })
-      expect(seen[:attributes].keys).to contain_exactly(
-        "source-highlighter", "nofooter", "no-header-footer", "novalid",
-      )
     end
   end
 end
