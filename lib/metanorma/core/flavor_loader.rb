@@ -28,6 +28,14 @@ module Metanorma
       def taste2flavor(stdtype)
         stdtype = stdtype.to_sym
         entry = Flavors.find(stdtype)
+        return entry.name if entry && !entry.taste?
+
+        # A direct flavor gem of the same name takes precedence over a
+        # legacy taste alias (e.g. metanorma-iala registers the direct
+        # :iala flavor while metanorma-taste still aliases :iala to
+        # :iho). The direct gem registers its own flavor-table entry and
+        # processor when loaded.
+        return stdtype if gem_installed?(stdtype2flavor_gem(stdtype))
         return Flavors.table.canonical_name(stdtype) if entry&.taste?
 
         # Transitional: taste entries land in the table with

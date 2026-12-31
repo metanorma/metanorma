@@ -32,6 +32,22 @@ RSpec.describe Metanorma::Core::FlavorLoader do
         .and_return({ icc: :iso })
       expect(described_class.taste2flavor("icc")).to eq :iso
     end
+
+    it "prefers an installed direct flavor gem over a legacy taste alias" do
+      allow(taste_register).to receive(:aliases)
+        .and_return({ iala: :iho })
+      allow(described_class).to receive(:gem_installed?)
+        .with("metanorma-iala").and_return(true)
+      expect(described_class.taste2flavor(:iala)).to eq :iala
+    end
+
+    it "keeps resolving a taste alias when no direct flavor gem is installed" do
+      allow(taste_register).to receive(:aliases)
+        .and_return({ iala: :iho })
+      allow(described_class).to receive(:gem_installed?)
+        .with("metanorma-iala").and_return(false)
+      expect(described_class.taste2flavor(:iala)).to eq :iho
+    end
   end
 
   describe ".load_flavor" do
