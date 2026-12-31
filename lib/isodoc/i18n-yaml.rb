@@ -1,3 +1,4 @@
+require "digest"
 require "yaml"
 require_relative "../metanorma/utils"
 require "rhoella"
@@ -6,7 +7,23 @@ module IsoDoc
   class I18n
     Hash.include Metanorma::Utils::Hash
 
+    PACK_CACHE_KEY = :isodoc_i18n_packs
+
+    # The processed pack is immutable once built: its key covers the
+    # language, script, locale, punctuation binding and the content of
+    # every override layer. Each caller gets its own deep copy because
+    # instances merge and set labels on their own table.
     def load_yaml(lang, script, i18nyaml = nil, i18nhash = nil)
+      context = Metanorma::Context.current
+      cache = context.fetch(PACK_CACHE_KEY) { {} }
+      key = i18n_pack_cache_key(lang, script, i18nyaml, i18nhash)
+      pack = cache[key] || context.synchronize(PACK_CACHE_KEY) do
+        cache[key] ||= load_yaml_uncached(lang, script, i18nyaml, i18nhash)
+      end
+      deep_dup_labels(pack)
+    end
+
+    def load_yaml_uncached(lang, script, i18nyaml = nil, i18nhash = nil)
       ret = load_yaml1(lang, script)
       declared = pack_binding(ret)
       ret["punct"]&.delete("binding")
@@ -311,6 +328,78 @@ module IsoDoc
     def merge(new_labels)
       @labels = @labels.deep_merge(new_labels)
       @label_keys = nil
+    end
+
+    private
+
+    def i18n_pack_cache_key(lang, script, i18nyaml, i18nhash)
+      [self.class.name, i18n_cache_key_value(lang),
+       i18n_cache_key_value(script), i18n_cache_key_value(@locale),
+       i18n_pack_content_digests(i18nyaml, i18nhash),
+       i18n_pack_extra_cache_key]
+    end
+
+    def i18n_cache_key_value(value)
+      value.nil? ? nil : value.to_s.dup.freeze
+    end
+
+    def i18n_pack_content_digests(i18nyaml, i18nhash)
+      [cache_digest(@punctuation), i18n_yaml_content_digest(i18nyaml),
+       cache_digest(i18nhash)]
+    end
+
+    # Subclasses whose pack also depends on configuration override this.
+    def i18n_pack_extra_cache_key
+      nil
+    end
+
+    def i18n_yaml_content_digest(i18nyaml)
+      return cache_digest(i18nyaml) if i18nyaml.is_a?(::Hash)
+
+      entries = Array(i18nyaml).compact
+        .map { |entry| yaml_entry_content(entry) }
+      cache_digest(entries)
+    end
+
+    def yaml_entry_content(entry)
+      return entry unless entry.is_a?(String) && path_like?(entry) &&
+        safe_file?(entry)
+
+      read_yaml_content(entry) || entry
+    end
+
+    def read_yaml_content(path)
+      File.read(path)
+    rescue StandardError
+      nil
+    end
+
+    def cache_digest(value)
+      return nil if value.nil?
+
+      data = begin
+        Marshal.dump(value)
+      rescue StandardError
+        value.inspect
+      end
+      Digest::SHA256.hexdigest(data)
+    end
+
+    def deep_dup_labels(value)
+      return value.dup if value.is_a?(String)
+      return value unless value.is_a?(::Hash) || value.is_a?(::Array)
+
+      copy_labels(value)
+    end
+
+    def copy_labels(value)
+      if value.is_a?(::Hash)
+        value.to_h do |key, item|
+          [deep_dup_labels(key), deep_dup_labels(item)]
+        end
+      else
+        value.map { |item| deep_dup_labels(item) }
+      end
     end
   end
 end
