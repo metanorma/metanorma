@@ -316,10 +316,26 @@ module Metanorma
         src = @files.get(ident, :parentid) || ident
         ref = @files.get(src, :ref) or return false
         @change_set.changed?(ref) and return false
+        unresolved_member_dependencies?(ident, ref) and return false
         @files.get(ident, :sectionsplit) or
           File.exist?(File.join(@outdir, member_link(ident))) or return false
         ::Metanorma::Util.log("[metanorma] Info: #{ident} unchanged since " \
                               "#{@change_set.ref}, keeping its output",
+                              :warning)
+        true
+      end
+
+      # A member whose input closure has references that cannot be resolved
+      # statically (an attribute no source defines) cannot be proven
+      # unchanged: rebuild it and report the unresolved dependency.
+      def unresolved_member_dependencies?(ident, ref)
+        @change_set.unresolved(ref).empty? and return false
+
+        targets = @change_set.unresolved(ref).map do |entry|
+          "#{entry[:directive]}::#{entry[:target]}"
+        end.uniq.join(", ")
+        ::Metanorma::Util.log("[metanorma] Warning: #{ident} has unresolved " \
+                              "input dependencies (#{targets}); rebuilding",
                               :warning)
         true
       end
