@@ -73,7 +73,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -617,7 +617,7 @@ RSpec.describe IsoDoc do
          </sections>
       </iso-standard>
     PRESXML
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -881,7 +881,7 @@ RSpec.describe IsoDoc do
           </term>
        </terms>
     PRESXML
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:terms").to_xml))
@@ -1277,7 +1277,7 @@ RSpec.describe IsoDoc do
          </term>
       </terms>
     PRESXML
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:terms").to_xml))
@@ -1523,7 +1523,7 @@ RSpec.describe IsoDoc do
          </term>
       </terms>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:terms").to_xml))
@@ -1704,7 +1704,7 @@ RSpec.describe IsoDoc do
          </term>
       </terms>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert(
         "test",
@@ -1839,7 +1839,7 @@ RSpec.describe IsoDoc do
           </term>
        </terms>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:terms").to_xml))

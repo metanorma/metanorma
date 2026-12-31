@@ -103,7 +103,7 @@ module Metanorma
       def svgmap_resolve_prep(docxml, docid, presxml)
         ids = @files.get(docid, :ids)
         docxml = svg_unnest(svg_datauri(docxml, docid))
-        isodoc = IsoDoc::PresentationXMLConvert.new({})
+        isodoc = Metanorma::Presentation::XMLConvert.new({})
         isodoc.bibitem_lookup(docxml)
         tag = presxml ? "fmt-eref" : "eref"
         [ids, docxml, isodoc, tag]

@@ -51,7 +51,7 @@ RSpec.describe Metanorma::Standoc::Boilerplate do # rubocop:disable RSpec/SpecFi
   end
 
   def presentation(xml)
-    parse(IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
+    parse(Metanorma::Presentation::XMLConvert.new({ semanticxmlinsert: "false" })
       .convert("test", xml, true))
   end
 

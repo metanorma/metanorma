@@ -498,7 +498,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     PRESXML
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "en").sub("SCRIPT", "Latn"), true)
     expect(strip_guid(pres_output)
@@ -564,7 +564,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))))
@@ -1002,7 +1002,7 @@ RSpec.describe IsoDoc do
            </iso-standard>
     PRESXML
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "fr").sub("SCRIPT", "Latn"), true)
     expect(strip_guid(pres_output)
@@ -1424,7 +1424,7 @@ RSpec.describe IsoDoc do
         </iso-standard>
     PRESXML
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "zh").sub("SCRIPT", "Hans"), true)
     expect(strip_guid(pres_output)
@@ -1854,7 +1854,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options
       .merge({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }))
       .convert("test", input.sub("LANGUAGE", "eo").sub("SCRIPT", "Latn"), true)
@@ -1899,7 +1899,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options
         .merge({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }))
       .convert("test", input, true)
@@ -1940,7 +1940,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options
         .merge({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }))
       .convert("test", input.sub("</bibdata>", "</bibdata>#{ext}"), true)
@@ -2003,7 +2003,7 @@ RSpec.describe IsoDoc do
         </admonition>
       </foreword>
     INPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -2060,7 +2060,7 @@ RSpec.describe IsoDoc do
          </semx>
       </p>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -2088,7 +2088,7 @@ RSpec.describe IsoDoc do
          </bibdata>
       </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "en").sub("SCRIPT", "Latn"), true)
     expect(strip_guid(pres_output)
@@ -2104,7 +2104,7 @@ RSpec.describe IsoDoc do
          </bibdata>
       </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("LANGUAGE", "zh").sub("SCRIPT", "Hans"), true)
     expect(strip_guid(pres_output)
@@ -2113,7 +2113,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes LTR within RTL" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <bibdata type="standard">
@@ -2126,7 +2126,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes Hebrew RTL within LTR" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <bibdata type="standard">
@@ -2138,7 +2138,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes Arabic RTL within LTR" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
         <bibdata type="standard">
@@ -2268,7 +2268,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options).convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
       .to be_xml_equivalent_to presxml
@@ -2282,7 +2282,7 @@ RSpec.describe IsoDoc do
       </bibdata>
       </iso-standard>
     INPUT
-    xml = moxml_tree(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options).convert("test", input, true))
     expect(xml.at("//xmlns:localized-string[@language = 'ja']")).not_to be nil
     expect(xml.at("//xmlns:localized-string[@language = 'en']")).to be nil
@@ -2297,7 +2297,7 @@ RSpec.describe IsoDoc do
       </bibdata>
       </iso-standard>
     INPUT
-    xml = moxml_tree(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options).convert("test", input, true))
     expect(xml.at("//xmlns:localized-string[@language = 'ja']")).not_to be nil
     expect(xml.at("//xmlns:localized-string[@language = 'en']")).not_to be nil
@@ -2323,7 +2323,7 @@ RSpec.describe IsoDoc do
           <title>范围</title><p id="E">Text</p></clause></sections>
       </iso-standard>
     INPUT
-    presxml = moxml_tree(IsoDoc::PresentationXMLConvert.new({})
+    presxml = moxml_tree(Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true))
     presxml.remove_namespaces!
     expect(presxml.at("//bibdata/title").text).to eq("棉短绒")

@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   def xrefs(xml)
     Moxml.parse(described_class.new({}).convert("test", xml, true))
       .xpath("//*[local-name() = 'fmt-xref']").map(&:text)

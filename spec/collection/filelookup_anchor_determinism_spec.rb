@@ -21,7 +21,7 @@ RSpec.describe Metanorma::Collection::FileLookup do # rubocop:disable RSpec/Spec
   end
 
   let(:parent) do
-    conv = IsoDoc::PresentationXMLConvert.new(language: "en", script: "Latn")
+    conv = Metanorma::Presentation::XMLConvert.new(language: "en", script: "Latn")
     conv.i18n_init("en", "Latn", nil)
     FileLookupParent.new(xml: xml, isodoc: conv, isodoc_presxml: conv,
                          compile: nil, documents: {},

@@ -67,7 +67,7 @@ RSpec.describe IsoDoc do
           </sections>
        </iso-standard>
     OUTPUT
-    expect(IsoDoc::PresentationXMLConvert
+    expect(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
@@ -155,7 +155,7 @@ RSpec.describe IsoDoc do
          </preface>
       </standard-document>
     OUTPUT
-    expect(IsoDoc::PresentationXMLConvert
+    expect(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -218,7 +218,7 @@ RSpec.describe IsoDoc do
          </preface>
       </standard-document>
     OUTPUT
-    expect(IsoDoc::PresentationXMLConvert
+    expect(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("<standard-document ",
                                  "<standard-document document_suffix='doc001' "), true)
@@ -229,7 +229,7 @@ RSpec.describe IsoDoc do
   it "validates on duplicate identifiers" do
     FileUtils.rm_f "test.presentation.xml"
     log = Metanorma::Utils::Log.new
-    IsoDoc::PresentationXMLConvert.new({ filename: "test", log: log }
+    Metanorma::Presentation::XMLConvert.new({ filename: "test", log: log }
       .merge(presxml_options))
       .convert("test", <<~INPUT, false)
                 <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -247,7 +247,7 @@ RSpec.describe IsoDoc do
     expect(File.exist?("test.presentation.xml")).to be true
     expect(log.abort_messages).to be_empty
     log = Metanorma::Utils::Log.new
-    IsoDoc::PresentationXMLConvert.new({ filename: "test", log: log }
+    Metanorma::Presentation::XMLConvert.new({ filename: "test", log: log }
       .merge(presxml_options))
       .convert("test", <<~INPUT, false)
                 <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -271,7 +271,7 @@ RSpec.describe IsoDoc do
     FileUtils.rm_f "test.presentation.xml"
     FileUtils.rm_f "test.html.err"
     log = Metanorma::Utils::Log.new
-    IsoDoc::PresentationXMLConvert.new({ filename: "test", log: log }
+    Metanorma::Presentation::XMLConvert.new({ filename: "test", log: log }
       .merge(presxml_options))
       .convert("test", <<~INPUT, false)
                 <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -296,7 +296,7 @@ RSpec.describe IsoDoc do
     log = Metanorma::Utils::Log.new
     FileUtils.rm_f "test.presentation.xml"
     FileUtils.rm_f "test.html.err"
-    IsoDoc::PresentationXMLConvert.new({ filename: "test", log: log }
+    Metanorma::Presentation::XMLConvert.new({ filename: "test", log: log }
       .merge(presxml_options))
       .convert("test", <<~INPUT, false)
                     <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -382,7 +382,7 @@ RSpec.describe IsoDoc do
       </indexsect>
           </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to output

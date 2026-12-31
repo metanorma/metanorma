@@ -11,7 +11,7 @@ RSpec.describe IsoDoc do
         </clause></sections>
       </iso-standard>
     XML
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = moxml_tree(output)
     clause = xml.at("//xmlns:clause[@id='clause']")
@@ -42,7 +42,7 @@ RSpec.describe IsoDoc do
         </clause></sections>
       </iso-standard>
     XML
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     note = moxml_tree(output).at("//xmlns:figure/xmlns:note[@type='units']")
     expect(note).not_to be_nil
@@ -111,7 +111,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -198,7 +198,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to output
@@ -366,7 +366,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     INPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -429,7 +429,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -463,7 +463,7 @@ RSpec.describe IsoDoc do
         </preface>
       </iso-standard>
     INPUT
-    output = IsoDoc::PresentationXMLConvert
+    output = Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", rfc: "rfc" }))
       .convert("test", input, true)
     xml = moxml_tree(output)
@@ -471,7 +471,7 @@ RSpec.describe IsoDoc do
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
 
-    output = IsoDoc::PresentationXMLConvert
+    output = Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", rfc: "rfc" }))
       .convert("test", input.sub("html,rfc", "all"), true)
     xml = moxml_tree(output)
@@ -947,7 +947,7 @@ RSpec.describe IsoDoc do
          </sections>
       </standard-document>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")

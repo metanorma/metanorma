@@ -3,8 +3,8 @@ require "spec_helper"
 # Phase 1A of the teardown (metanorma/mxg #65): the frozen legacy
 # IsoDoc::Function mixins, the legacy HTML/CSS assets and the SCSS build
 # leg are deleted. Live helpers moved to
-# IsoDoc::PresentationFunction::Utils (presentation/Xref) and
-# IsoDoc::HtmlSnippet (HTML fragment rendering inherited by Convert).
+# Metanorma::Presentation::PresentationFunction::Utils (presentation/Xref) and
+# Metanorma::Presentation::HtmlSnippet (HTML fragment rendering inherited by Convert).
 RSpec.describe "removed legacy IsoDoc code and assets" do
   let(:root) { File.expand_path("../..", __dir__) }
 
@@ -27,7 +27,7 @@ RSpec.describe "removed legacy IsoDoc code and assets" do
       expect(File.exist?(File.join(root, path))).to be(false), path
     end
     expect(defined?(SasscImporter)).to be_nil
-    conv = IsoDoc::Convert.new({})
+    conv = Metanorma::Presentation::Convert.new({})
     %i[html_doc_path convert1 convert1_namespaces populate_css
        generate_css precompiled_style_or_original localpath
        scss_fontheader convert_scss compile_scss scss_load_paths
@@ -37,7 +37,7 @@ RSpec.describe "removed legacy IsoDoc code and assets" do
   end
 
   it "keeps the live presentation helpers on Convert and Xref" do
-    conv = IsoDoc::PresentationXMLConvert.new({})
+    conv = Metanorma::Presentation::XMLConvert.new({})
     %i[csv_attribute_extract get_clause_id get_note_container_id
        fragment_verbatim_text? text_node_xml populate_template
        labelled_ancestor cleanup_entities sentence_join extract_delims
@@ -48,12 +48,12 @@ RSpec.describe "removed legacy IsoDoc code and assets" do
     end
     %i[csv_attribute_extract fragment_verbatim_text? text_node_xml
        labelled_ancestor].each do |m|
-      expect(IsoDoc::Xref.allocate.respond_to?(m)).to be(true), m.to_s
+      expect(Metanorma::Presentation::Xref.allocate.respond_to?(m)).to be(true), m.to_s
     end
   end
 
   it "keeps HTML fragment rendering on Convert" do
-    expect(IsoDoc::Convert.ancestors).to include(IsoDoc::HtmlSnippet)
-    expect(IsoDoc::Convert.new({}).respond_to?(:parse)).to be(true)
+    expect(Metanorma::Presentation::Convert.ancestors).to include(Metanorma::Presentation::HtmlSnippet)
+    expect(Metanorma::Presentation::Convert.new({}).respond_to?(:parse)).to be(true)
   end
 end

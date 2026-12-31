@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   def converted(input, options = {})
     described_class.new(options.merge(presxml_options))
       .convert("test", input, true)

@@ -18,7 +18,7 @@ RSpec.describe Metanorma::Standoc do
   it "uses specified attributes in PDF" do
     FileUtils.rm_f "test.pdf"
 
-    # Create a mock for IsoDoc::Standoc::PdfConvert
+    # Create a mock for Metanorma::Standoc::PdfConvert
     pdf_converter = double("PdfConvert")
 
     # Mock the convert method to avoid actual PDF generation
@@ -31,7 +31,7 @@ RSpec.describe Metanorma::Standoc do
     )
 
     # Mock the PdfConvert class constructor to return our mock and capture the attributes
-    expect(IsoDoc::Standoc::PdfConvert).to receive(:new) do |attrs|
+    expect(Metanorma::Standoc::PdfConvert).to receive(:new) do |attrs|
       # Verify that the attributes were correctly extracted and passed
       expect(attrs[:pdfencrypt]).to eq "true"
       expect(attrs[:pdfencryptionlength]).to eq "128"

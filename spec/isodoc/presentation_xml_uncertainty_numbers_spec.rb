@@ -2,10 +2,12 @@ require "spec_helper"
 
 # The flavour's separator symbols (metanorma-iso's override), on a real
 # subclass: named so the converter's class-name derivation resolves.
-module IsoDoc
-  class UncertaintyFlavouredConvert < PresentationXMLConvert
-    def number_formatter_symbols
-      { decimal: ",", group: "&#x160;", fraction_group: "&#x160;" }
+module Metanorma
+  module Presentation
+    class UncertaintyFlavouredConvert < XMLConvert
+      def number_formatter_symbols
+        { decimal: ",", group: "&#x160;", fraction_group: "&#x160;" }
+      end
     end
   end
 end
@@ -16,7 +18,7 @@ end
 # validated on parse — so no digit budget reaches them: not the mn's own
 # options, not the document authority's, not a named authority format's.
 # Separators still localise.
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   def converted(options, input, klass = described_class)
     strip_guid(klass.new(options.merge(presxml_options))
       .convert("test", input, true))
@@ -91,7 +93,7 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
   end
 
   it "localises the separators and nothing else under a flavour's symbols" do
-    stems = stem_xml(converted({}, input, IsoDoc::UncertaintyFlavouredConvert))
+    stems = stem_xml(converted({}, input, Metanorma::Presentation::UncertaintyFlavouredConvert))
 
     expect_payloads_intact(stems)
     expect(stems[0]).to include("<mn>1,230</mn>")

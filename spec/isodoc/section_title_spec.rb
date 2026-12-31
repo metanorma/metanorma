@@ -616,7 +616,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     PRESXML
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -711,7 +711,7 @@ RSpec.describe IsoDoc do
          </annex>
       </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -779,7 +779,7 @@ RSpec.describe IsoDoc do
            </annex>
         </iso-standard>
 OUTPUT
-pres_output = IsoDoc::PresentationXMLConvert
+pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Canon.format_xml(pres_output)))
@@ -1017,7 +1017,7 @@ pres_output = IsoDoc::PresentationXMLConvert
           </bibliography>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new({ suppressheadingnumbers: true }
       .merge(presxml_options))
       .convert("test", input, true)))
@@ -1238,7 +1238,7 @@ pres_output = IsoDoc::PresentationXMLConvert
           </bibliography>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to output
@@ -1276,7 +1276,7 @@ pres_output = IsoDoc::PresentationXMLConvert
           </preface>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new({ suppressheadingnumbers: true }
       .merge(presxml_options))
       .convert("test", input, true)))
@@ -1371,7 +1371,7 @@ pres_output = IsoDoc::PresentationXMLConvert
       </iso-standard>
     PRESXML
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -1392,7 +1392,7 @@ pres_output = IsoDoc::PresentationXMLConvert
        </sections>
       </iso-standard>
     INPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new({ suppressheadingnumbers: true }
       .merge(presxml_options))
       .convert("test", input, true)))
@@ -1511,7 +1511,7 @@ pres_output = IsoDoc::PresentationXMLConvert
          </sections>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to output

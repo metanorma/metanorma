@@ -55,10 +55,10 @@ module Metanorma
         when :doc, :docx
           docx_converter(options).convert(inname, isodoc_node, nil, outname)
         when :presentation
-          IsoDoc::Generic::PresentationXMLConvert.new(options)
+          Metanorma::Generic::PresentationXMLConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
         when :pdf
-          IsoDoc::Generic::PdfConvert.new(options)
+          Metanorma::Generic::PdfConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
         else super
         end

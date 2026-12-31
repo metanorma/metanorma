@@ -9,7 +9,7 @@ logoloc = File.expand_path(
   ),
 )
 
-RSpec.describe IsoDoc::Generic do
+RSpec.describe Metanorma::Generic do
   before do
     Metanorma::Generic.configure do |config|
       config.logo_path = Metanorma::Generic::Configuration.new.logo_path
@@ -151,7 +151,7 @@ RSpec.describe IsoDoc::Generic do
 
         # The Generic converter behaviour (BaseConvert#info) without an
         # output-format stack.
-        mcsdc = IsoDoc::Generic::XrefHost.new({})
+        mcsdc = Metanorma::Generic::XrefHost.new({})
         input = <<~"INPUT"
               <generic-standard xmlns="#{Metanorma::Generic::DOCUMENT_NAMESPACE}">
               <bibdata type="standard">
@@ -465,7 +465,7 @@ RSpec.describe IsoDoc::Generic do
          </generic-standard>
     OUTPUT
 
-    expect(strip_guid(IsoDoc::Generic::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Generic::PresentationXMLConvert
       .new(presxml_options)
       .convert("test", input, true))).to be_xml_equivalent_to output
   end

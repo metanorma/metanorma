@@ -268,7 +268,7 @@ end
 require_relative "generic/converter"
 require_relative "generic/validate"
 require_relative "generic/cleanup"
-require_relative "../isodoc/generic"
+require_relative "generic/presentation"
 require_relative "core"
 
 if defined?(Metanorma::Registry)

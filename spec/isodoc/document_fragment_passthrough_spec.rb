@@ -29,7 +29,7 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   end
 
   let(:convert) do
-    klass = IsoDoc::PresentationXMLConvert.new(language: "en",
+    klass = Metanorma::Presentation::XMLConvert.new(language: "en",
                                                script: "Latn")
     klass.i18n_init("en", "Latn", nil)
     klass

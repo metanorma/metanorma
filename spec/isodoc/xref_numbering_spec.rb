@@ -111,7 +111,7 @@ RSpec.describe IsoDoc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -570,7 +570,7 @@ RSpec.describe IsoDoc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -883,7 +883,7 @@ RSpec.describe IsoDoc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -892,7 +892,7 @@ RSpec.describe IsoDoc do
 
 
   it "realises roman counter for xrefs" do
-    a = IsoDoc::XrefGen::Counter.new(0, numerals: :roman)
+    a = Metanorma::Presentation::XrefGen::Counter.new(0, numerals: :roman)
     a.increment({})
     expect(a.print).to eq "I"
     a.increment({})
@@ -906,7 +906,7 @@ RSpec.describe IsoDoc do
   end
 
   it "skips I in counter for xrefs" do
-    a = IsoDoc::XrefGen::Counter.new("@", skip_i: true)
+    a = Metanorma::Presentation::XrefGen::Counter.new("@", skip_i: true)
     a.increment({})
     a.increment({})
     a.increment({})
@@ -918,7 +918,7 @@ RSpec.describe IsoDoc do
     expect(a.print).to eq "H"
     a.increment({})
     expect(a.print).to eq "J"
-    a = IsoDoc::XrefGen::Counter.new("@")
+    a = Metanorma::Presentation::XrefGen::Counter.new("@")
     a.increment({})
     a.increment({})
     a.increment({})
@@ -933,22 +933,22 @@ RSpec.describe IsoDoc do
   end
 
   it "increments counter past Z for xrefs" do
-    a = IsoDoc::XrefGen::Counter.new("Z")
+    a = Metanorma::Presentation::XrefGen::Counter.new("Z")
     a.increment({})
     expect(a.print).to eq "AA"
     a.increment({})
     expect(a.print).to eq "AB"
-    a = IsoDoc::XrefGen::Counter.new("BZ")
+    a = Metanorma::Presentation::XrefGen::Counter.new("BZ")
     a.increment({})
     expect(a.print).to eq "CA"
     a.increment({})
     expect(a.print).to eq "CB"
-    a = IsoDoc::XrefGen::Counter.new("z")
+    a = Metanorma::Presentation::XrefGen::Counter.new("z")
     a.increment({})
     expect(a.print).to eq "aa"
     a.increment({})
     expect(a.print).to eq "ab"
-    a = IsoDoc::XrefGen::Counter.new("Az")
+    a = Metanorma::Presentation::XrefGen::Counter.new("Az")
     a.increment({})
     expect(a.print).to eq "Ba"
     a.increment({})
@@ -1000,7 +1000,7 @@ RSpec.describe IsoDoc do
            <note id="C" unnumbered="true"/>
         </foreword>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))

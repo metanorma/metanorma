@@ -30,7 +30,7 @@ RSpec.describe "second preferred designation merging" do
   end
 
   def presxml(second_expression)
-    IsoDoc::PresentationXMLConvert.new({})
+    Metanorma::Presentation::XMLConvert.new({})
       .convert("test", term_xml(second_expression), true)
   end
 

@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   # Number authorities (isodoc#969, plurimath#657): the opt-in publication
   # conventions of ISO 80000-1, ITU, SI Brochure and the ISO 2533 formats,
   # selected per document (number-authority) or per mn (authority=, with

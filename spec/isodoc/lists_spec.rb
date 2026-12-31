@@ -89,7 +89,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new({})
+    pres_output = Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
@@ -207,7 +207,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert.new({})
+    pres_output = Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
@@ -225,7 +225,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new({})
+    pres_output = Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true)
     xml = moxml_tree(pres_output)
     xml.remove_namespaces!
@@ -321,7 +321,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new({})
+    pres_output = Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
@@ -395,7 +395,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new({})
+    pres_output = Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .sub(%r{<metanorma-extension>.*</metanorma-extension>}m, "")))
@@ -679,7 +679,7 @@ RSpec.describe IsoDoc do
          </ol>
       </clause>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -968,14 +968,14 @@ RSpec.describe IsoDoc do
          </ol>
       </clause>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
           .new(presxml_options)
           .convert("test", input, true))
           .at("//xmlns:clause[@id = 'A']").to_xml)))
       .to be_xml_equivalent_to Canon.format_xml(presxml)
 
     # undercount, overcount colgroup
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
             .new(presxml_options)
       .convert("test", input.sub("25,30,25", "25,30,25,25"), true))
             .at("//xmlns:colgroup").to_xml)))
@@ -987,7 +987,7 @@ RSpec.describe IsoDoc do
         </colgroup>
       XML
 
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
           .new(presxml_options)
     .convert("test", input.sub("25,30,25", "80"), true))
           .at("//xmlns:colgroup").to_xml)))
@@ -1017,7 +1017,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new({})
+    pres_output = Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true)
     xml = moxml_tree(pres_output)
     xml.remove_namespaces!
@@ -1054,7 +1054,7 @@ RSpec.describe IsoDoc do
         </preface>
       </iso-standard>
     INPUT
-    doc = IsoDoc::PresentationXMLConvert
+    doc = Metanorma::Presentation::XMLConvert
       .new({}).convert("test", input, true)
     labels = moxml_tree(doc)
       .xpath("//*[local-name()='li']/*[local-name()='fmt-name']/*[local-name()='semx']")
@@ -1082,7 +1082,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new({}).convert("test", input, true)
+      Metanorma::Presentation::XMLConvert.new({}).convert("test", input, true)
     end
 
     it "wraps arabic labels in boxed spans and restarts nested numbering" do
@@ -1129,7 +1129,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new({}).convert("test", input, true)
+      Metanorma::Presentation::XMLConvert.new({}).convert("test", input, true)
     end
 
     it "applies the ol-label-list sequence by nesting depth, cycling" do

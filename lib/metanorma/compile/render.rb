@@ -305,7 +305,7 @@ module Metanorma
                              opts = {})
       # A converter per split, on this compile's work root: its scratch
       # is torn down with the root, and no root outlives its document
-      isodoc = IsoDoc::PresentationXMLConvert.new(workdir: @work_root)
+      isodoc = Metanorma::Presentation::XMLConvert.new(workdir: @work_root)
       input_filename += ".xml" unless input_filename.match?(/\.xml$/)
       File.exist?(input_filename) or export_output(input_filename, file)
       presxml = File.read(input_filename, encoding: "utf-8")

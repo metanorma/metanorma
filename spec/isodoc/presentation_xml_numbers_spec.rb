@@ -44,7 +44,7 @@ RSpec.describe IsoDoc do
        </preface>
        </iso-standard>
     OUTPUT
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
     expect(strip_guid(output
@@ -277,7 +277,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options
       .merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
     expect(strip_guid(output
@@ -484,7 +484,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -695,7 +695,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1051,13 +1051,13 @@ RSpec.describe IsoDoc do
     end
 
     before do
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to(receive(:number_formatter_symbols)
         .and_return(additional_symbols))
     end
 
     it "Supports number_formatter_symbols fraction options" do
-      expect(strip_guid(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(Metanorma::Presentation::XMLConvert
         .new(presxml_options)
         .convert("test", input, true))
         .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1066,7 +1066,7 @@ RSpec.describe IsoDoc do
   end
 
   it "correctly parses options with commas inside values" do
-    converter = IsoDoc::PresentationXMLConvert.new({})
+    converter = Metanorma::Presentation::XMLConvert.new({})
     options = "'group_digits=3','fraction_group_digits=3','decimal=,','group= ','fraction_group= ','notation=general'"
     result = converter.csv_attribute_extract(options)
 
@@ -1083,7 +1083,7 @@ RSpec.describe IsoDoc do
   private
 
   def mock_symbols
-    allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+    allow_any_instance_of(Metanorma::Presentation::XMLConvert)
       .to receive(:number_formatter_symbols).and_return(group: "'")
   end
 end

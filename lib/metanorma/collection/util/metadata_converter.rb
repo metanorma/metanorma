@@ -186,7 +186,7 @@ module Metanorma
       # +formats="html"+ passthrough in prefatory content is still kept.
       #
       # Loaded on first use: IsoDoc is in memory once the flavor is.
-      class MetadataConverter < ::IsoDoc::PresentationXMLConvert
+      class MetadataConverter < ::Metanorma::Presentation::XMLConvert
         include SnippetHtml
 
         def initialize(options)

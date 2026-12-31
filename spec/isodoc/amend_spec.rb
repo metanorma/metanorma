@@ -276,7 +276,7 @@ RSpec.describe IsoDoc do
          </sections>
       </standard-document>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
@@ -667,7 +667,7 @@ RSpec.describe IsoDoc do
       </standard-document>
     INPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
@@ -895,7 +895,7 @@ RSpec.describe IsoDoc do
 
     input.sub!('<clause id="_813c4603-f691-7798-852f-962a3686c35b"',
                '<clause type="annex" id="_813c4603-f691-7798-852f-962a3686c35b"')
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     pres_output = moxml_tree(pres_output).at("//xmlns:semx[@element='amend']")
@@ -930,7 +930,7 @@ RSpec.describe IsoDoc do
         </sections>
       </standard-document>
     INPUT
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     quotes = moxml_tree(output).xpath(
       "//xmlns:quote[@type='newcontent'][not(*) and normalize-space(.)='']",

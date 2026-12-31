@@ -64,7 +64,7 @@ RSpec.describe Metanorma::Collection::Config::BibdataParser do
     end
   end
 
-  describe IsoDoc::BibdataParser do
+  describe Metanorma::Presentation::BibdataParser do
     it_behaves_like "a bibdata XML reader"
   end
 end

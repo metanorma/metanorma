@@ -782,7 +782,7 @@ RSpec.describe Metanorma::Standoc do
     end
 
     it "preserves the noindent role into presentation XML" do
-      pres = IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
+      pres = Metanorma::Presentation::XMLConvert.new({ semanticxmlinsert: "false" })
         .convert("test", Asciidoctor.convert(input, *OPTIONS), true)
       doc = moxml_tree(pres).remove_namespaces!
       expect(doc.xpath("//p[@type='noindent']").map(&:text))
@@ -848,7 +848,7 @@ RSpec.describe Metanorma::Standoc do
     end
 
     it "survives into presentation XML as an unnumbered floating title" do
-      pres = IsoDoc::PresentationXMLConvert.new({ semanticxmlinsert: "false" })
+      pres = Metanorma::Presentation::XMLConvert.new({ semanticxmlinsert: "false" })
         .convert("test", Asciidoctor.convert(input, *OPTIONS), true)
       doc = moxml_tree(pres).remove_namespaces!
       p = doc.at("//p[@type='floating-title']")

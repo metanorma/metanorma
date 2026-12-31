@@ -2,8 +2,8 @@
 
 require_relative "../spec_helper"
 
-RSpec.describe IsoDoc::CssBorderParser::BorderParser do
-  let(:parser) { IsoDoc::CssBorderParser::BorderParser.new }
+RSpec.describe Metanorma::Presentation::CssBorderParser::BorderParser do
+  let(:parser) { Metanorma::Presentation::CssBorderParser::BorderParser.new }
 
   describe "#parse" do
     context "with non-border properties" do

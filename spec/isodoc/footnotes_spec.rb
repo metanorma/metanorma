@@ -220,7 +220,7 @@ RSpec.describe IsoDoc do
           </fmt-footnote-container>
         </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output)
@@ -390,7 +390,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -496,7 +496,7 @@ RSpec.describe IsoDoc do
           </annotation-container>
        </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -594,7 +594,7 @@ RSpec.describe IsoDoc do
          </annotation-container>
       </iso-standard>
     INPUT
-    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "false"), true))
     pres_output.xpath("//xmlns:localized-strings | " \
@@ -602,7 +602,7 @@ RSpec.describe IsoDoc do
       .each(&:remove)
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml_annotated
-    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "true"), true))
     pres_output.xpath("//xmlns:localized-strings | " \
@@ -610,7 +610,7 @@ RSpec.describe IsoDoc do
       .each(&:remove)
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml_unannotated
-    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "true")
       .sub("</bibdata>", "</bibdata>#{directive}")
@@ -620,7 +620,7 @@ RSpec.describe IsoDoc do
       .each(&:remove)
     expect(strip_guid(pres_output.to_xml))
       .to be_xml_equivalent_to presxml_annotated
-    pres_output = moxml_tree(IsoDoc::PresentationXMLConvert
+    pres_output = moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("PUBLISHED", "false")
       .sub("</bibdata>", "</bibdata>#{directive}")
@@ -667,7 +667,7 @@ RSpec.describe IsoDoc do
          </fmt-footnote-container>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output)
@@ -687,7 +687,7 @@ RSpec.describe IsoDoc do
       </annotation-container>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     doc = Moxml.parse(pres_output)

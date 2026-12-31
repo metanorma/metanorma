@@ -152,6 +152,8 @@ module Metanorma
             ::Metanorma::Requirements::I18n.publish_ractor_state!
           end
           ::IsoDoc.publish_ractor_state! if defined?(::IsoDoc)
+          ::Metanorma::Presentation.publish_ractor_state! if
+            defined?(::Metanorma::Presentation)
           seal_flavor_namespaces!
         end
 

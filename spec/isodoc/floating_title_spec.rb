@@ -180,7 +180,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     PRESXML
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -260,7 +260,7 @@ RSpec.describe IsoDoc do
             </preface>
       </standard-document>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
        .sub(%r{<localized-strings>.*</localized-strings>}m, "")))

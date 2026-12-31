@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   def convert(middle_title)
     described_class.new({}).convert("test", <<~XML, true)
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">

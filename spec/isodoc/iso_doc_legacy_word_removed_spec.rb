@@ -16,6 +16,6 @@ RSpec.describe IsoDoc do
 
   it "no longer defines the legacy Word converter classes" do
     expect([defined?(IsoDoc::WordConvert), defined?(IsoDoc::WordFunction),
-            defined?(IsoDoc::Generic::WordConvert)]).to all(be_nil)
+            defined?(Metanorma::Generic::WordConvert)]).to all(be_nil)
   end
 end

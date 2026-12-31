@@ -520,7 +520,7 @@ RSpec.describe IsoDoc do
                      </aside>
                    </div>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output)
@@ -945,7 +945,7 @@ RSpec.describe IsoDoc do
           <bibliography/>
         </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
@@ -1008,7 +1008,7 @@ RSpec.describe IsoDoc do
         </bibliography>
       </iso-standard>
     PRESXML
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1477,7 +1477,7 @@ RSpec.describe IsoDoc do
           </fmt-footnote-container>
         </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1647,7 +1647,7 @@ RSpec.describe IsoDoc do
           </fmt-footnote-container>
         </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1920,7 +1920,7 @@ RSpec.describe IsoDoc do
          </fmt-footnote-container>
       </iso-standard>
     PRESXML
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = moxml_tree(pres_output)
     xml.at("//xmlns:localized-strings").remove
@@ -2044,7 +2044,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -2069,7 +2069,7 @@ RSpec.describe IsoDoc do
       </references></bibliography>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     tag = moxml_tree(pres).at("//*[local-name()='biblio-tag']")
     expect(tag.text.gsub("\u00a0", " ").strip).to eq "[Adobe PDF 1.2]"
@@ -2099,7 +2099,7 @@ RSpec.describe IsoDoc do
       </references></bibliography>
       </iso-standard>
     INPUT
-    pres = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres = moxml_tree(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true))
     expect(pres.xpath(
       "//*[local-name()='bibitem']/*[local-name()='docidentifier']" \

@@ -3,7 +3,7 @@
 require "spec_helper"
 require "pubid"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   subject(:converter) { described_class.new({}) }
 
   describe "#pubid_parse" do

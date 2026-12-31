@@ -360,7 +360,7 @@ RSpec.describe IsoDoc do
           </ul>
        </p>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -772,7 +772,7 @@ RSpec.describe IsoDoc do
           </ul>
        </p>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -816,7 +816,7 @@ RSpec.describe IsoDoc do
              </li>
           </ul>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -952,7 +952,7 @@ RSpec.describe IsoDoc do
           </term>
        </terms>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:terms").to_xml))
@@ -966,7 +966,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     xml = moxml_tree(pres_output)

@@ -29,7 +29,7 @@ RSpec.describe IsoDoc do
   INPUT
 
   def presentation_xml(input)
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     doc = moxml_tree(output)
     doc.remove_namespaces!

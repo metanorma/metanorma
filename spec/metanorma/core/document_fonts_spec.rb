@@ -71,6 +71,6 @@ RSpec.describe Metanorma::Core::Isodoc do
                 fonts: { body: "body-font" }
     )
 
-    expect(converter).to be_a(IsoDoc::PresentationXMLConvert)
+    expect(converter).to be_a(Metanorma::Presentation::XMLConvert)
   end
 end

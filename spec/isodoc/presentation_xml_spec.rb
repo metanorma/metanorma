@@ -3,7 +3,7 @@ require "spec_helper"
 RSpec.describe IsoDoc do
   it "generates file based on string input" do
     FileUtils.rm_f "test.presentation.xml"
-    IsoDoc::PresentationXMLConvert.new({ filename: "test" }
+    Metanorma::Presentation::XMLConvert.new({ filename: "test" }
       .merge(presxml_options))
       .convert("test", <<~INPUT, false)
                 <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -77,7 +77,7 @@ RSpec.describe IsoDoc do
         </bibdata>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -235,7 +235,7 @@ RSpec.describe IsoDoc do
          </annex>
       </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output)
@@ -366,7 +366,7 @@ RSpec.describe IsoDoc do
          </li>
       </ul>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:ul[@id = 'B1']").to_xml))
@@ -456,7 +456,7 @@ RSpec.describe IsoDoc do
          </li>
       </ul>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input.sub("</bibdata>", "</bibdata>#{m}"), true))
       .at("//xmlns:ul[@id = 'B1']").to_xml))
@@ -596,7 +596,7 @@ RSpec.describe IsoDoc do
          </li>
       </ol>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:ol[@id = 'B1']").to_xml))
@@ -665,7 +665,7 @@ RSpec.describe IsoDoc do
          </li>
       </ol>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:ol[@id = 'B1']").to_xml))
@@ -903,7 +903,7 @@ RSpec.describe IsoDoc do
        </foreword>
     OUTPUT
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true),
       )
       .at("//xmlns:foreword")
@@ -1147,7 +1147,7 @@ RSpec.describe IsoDoc do
        </p>
     OUTPUT
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true),
       )
       .at("//xmlns:p[@id = 'A']")
@@ -1248,7 +1248,7 @@ RSpec.describe IsoDoc do
       </bibliography>
       </standard-document>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1335,7 +1335,7 @@ RSpec.describe IsoDoc do
          </preface>
       </standard-document>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1379,7 +1379,7 @@ RSpec.describe IsoDoc do
            </tbody>
          </table>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:table").to_xml))
@@ -1455,7 +1455,7 @@ RSpec.describe IsoDoc do
          </tbody>
       </table>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(breakupurlsintables: "true"))
       .convert("test", input, true))
       .at("//xmlns:table").to_xml))
@@ -1492,7 +1492,7 @@ RSpec.describe IsoDoc do
           </preface>
        </standard-document>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1529,7 +1529,7 @@ RSpec.describe IsoDoc do
           </preface>
        </standard-document>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1567,7 +1567,7 @@ RSpec.describe IsoDoc do
              </p>
         </foreword></preface></standard-document>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
@@ -1590,7 +1590,7 @@ RSpec.describe IsoDoc do
          <identifier>http://www.example.com A-B</identifier>
       </p>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -1601,7 +1601,7 @@ RSpec.describe IsoDoc do
   private
 
   def mock_empty_fmt_identifier
-    allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+    allow_any_instance_of(Metanorma::Presentation::XMLConvert)
       .to receive(:identifier) do |_instance, docxml|
       docxml.xpath("//xmlns:identifier").each do |n|
         n.next = "<fmt-identifier> </fmt-identifier>"

@@ -75,8 +75,8 @@ module Metanorma
 
       # The values the legacy converter gave its Liquid templates
       def metadata(xml, input_filename, workdir)
-        require "isodoc/generic/init"
-        host = IsoDoc::Generic::XrefHost
+        require "metanorma/generic/init"
+        host = Metanorma::Generic::XrefHost
           .new(language: "en", script: "Latn", workdir: workdir)
         docxml, = host.convert_init(xml, input_filename, false)
         host.info(docxml, nil)
@@ -84,7 +84,7 @@ module Metanorma
       end
 
       def render(path, metadata)
-        IsoDoc::Common.liquid(File.read(path, encoding: "utf-8"))
+        Metanorma::Presentation::Common.liquid(File.read(path, encoding: "utf-8"))
           .render(metadata)
       end
 

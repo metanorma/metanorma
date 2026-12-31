@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   def build_converter(lang: "en")
     conv = described_class.new({})
     conv.convert_init(

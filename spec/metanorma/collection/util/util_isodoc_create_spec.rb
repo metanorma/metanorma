@@ -7,7 +7,7 @@ require "metanorma"
 RSpec.describe Metanorma::Collection::Util do
   it "creates the collection converter without the legacy HTML engine" do
     # The collection renderer calls #info, #docid_prefix and
-    # #populate_template, which live on IsoDoc::Convert; the metadata
+    # #populate_template, which live on Metanorma::Presentation::Convert; the metadata
     # converter serves them, so the frozen IsoDoc::HtmlConvert is not used.
     conv = described_class.isodoc_create(:standoc, "en", "Latn", nil)
 

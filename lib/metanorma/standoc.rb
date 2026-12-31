@@ -1,6 +1,6 @@
 require "vectory"
-require_relative "../isodoc/standoc/presentation_xml_convert"
-require_relative "../isodoc/standoc/pdf_convert"
+require_relative "standoc/presentation_xml_convert"
+require_relative "standoc/pdf_convert"
 require_relative "converter/converter"
 require_relative "standoc/version"
 require_relative "core"

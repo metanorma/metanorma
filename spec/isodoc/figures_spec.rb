@@ -19,7 +19,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
     let(:doc) { moxml_tree(presentation).remove_namespaces! }
@@ -418,7 +418,7 @@ RSpec.describe IsoDoc do
         </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub("&lt;", "&#x3c;")))
@@ -579,7 +579,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub("&lt;", "&#x3c;")))
@@ -788,7 +788,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub("&lt;", "&#x3c;")))
@@ -971,7 +971,7 @@ RSpec.describe IsoDoc do
          </fmt-footnote-container>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true).gsub("&lt;", "&#x3c;")))
       .to be_xml_equivalent_to presxml
@@ -1037,14 +1037,14 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
       .gsub("&lt;", "&#x3c;")))
       .to be_xml_equivalent_to presxml
 
     input.sub!("doc,tag", "doc1,tag")
-    IsoDoc::PresentationXMLConvert.new(presxml_options)
+    Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
   end
 
@@ -1095,7 +1095,7 @@ RSpec.describe IsoDoc do
            </preface>
          </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
       .gsub("&lt;", "&#x3c;")
       .gsub(%r{data:image/emf;base64,[^"']+}, "data:image/emf;base64")))
@@ -1213,7 +1213,7 @@ RSpec.describe IsoDoc do
          </preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Canon.format_xml(pres_output
       .gsub("&lt;", "&#x3c;"))))
@@ -1266,7 +1266,7 @@ RSpec.describe IsoDoc do
          </iso-standard>
     OUTPUT
 
-    output = IsoDoc::PresentationXMLConvert
+    output = Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
     expect(strip_guid(output
@@ -1323,7 +1323,7 @@ RSpec.describe IsoDoc do
          </iso-standard>
     OUTPUT
 
-    output = IsoDoc::PresentationXMLConvert
+    output = Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
     expect(strip_guid(output
@@ -1389,7 +1389,7 @@ RSpec.describe IsoDoc do
           </preface>
         </iso-standard>
     OUTPUT
-    output = IsoDoc::PresentationXMLConvert
+    output = Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true)
     expect(strip_guid(output
@@ -1500,7 +1500,7 @@ RSpec.describe IsoDoc do
     OUTPUT
     FileUtils.rm_rf("spec/assets/action_schemaexpg1.emf")
     FileUtils.rm_rf("spec/assets/action_schemaexpg2.emf")
-    expect(strip_guid(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{"\.\\}, '"./')
@@ -1584,7 +1584,7 @@ RSpec.describe IsoDoc do
          </bibliography>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", output, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")
       .gsub(%r{"\.\\}, '"./')

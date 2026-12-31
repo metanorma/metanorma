@@ -27,7 +27,7 @@ RSpec.describe IsoDoc do
           </metanorma-extension>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to output
@@ -62,7 +62,7 @@ RSpec.describe IsoDoc do
          </metanorma-extension>
        </iso-standard>
     OUTPUT
-    xml = moxml_tree(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ tocfigures: true,
              toctables: true,
              tocrecommendations: true,
@@ -101,7 +101,7 @@ RSpec.describe IsoDoc do
         </metanorma-extension>
       </iso-standard>
     OUTPUT
-    xml = moxml_tree(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ fonts: "font1; font2;", fontlicenseagreement: "no-install-fonts" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -295,7 +295,7 @@ RSpec.describe IsoDoc do
             </introduction></preface>
             </iso-standard>
     INPUT
-    IsoDoc::PresentationXMLConvert.new({ filename: "test" }
+    Metanorma::Presentation::XMLConvert.new({ filename: "test" }
       .merge(presxml_options))
       .convert("test", input, false)
     expect(File.exist?("_test_attachments/spec_helper.rb")).to be true
@@ -343,7 +343,7 @@ RSpec.describe IsoDoc do
           </metanorma-extension>
        </iso-standard>
     OUTPUT
-    expect(IsoDoc::PresentationXMLConvert
+    expect(Metanorma::Presentation::XMLConvert
        .new(presxml_options.merge({ output_formats: { doc: "DOC", pdf: "PDF",
                                                       html: "HTML" } }))
        .convert("test", input, true)
@@ -354,7 +354,7 @@ RSpec.describe IsoDoc do
   private
 
   def mock_preprocess_xslt_read
-    allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+    allow_any_instance_of(Metanorma::Presentation::XMLConvert)
       .to receive(:preprocess_xslt_read)
       .and_return "spec/assets/preprocess-xslt.xml"
   end

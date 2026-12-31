@@ -87,7 +87,7 @@ module Metanorma
       end
 
       def presentation_xml_converter(node)
-        IsoDoc::Generic::PresentationXMLConvert
+        Metanorma::Generic::PresentationXMLConvert
           .new(html_extract_attributes(node)
           .merge(output_formats: ::Metanorma::Generic::Processor.new
             .output_formats))

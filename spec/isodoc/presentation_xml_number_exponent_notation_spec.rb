@@ -19,7 +19,7 @@ RSpec.describe IsoDoc do
         <preface><p>#{stems}</p></preface>
       </iso-standard>
     INPUT
-    output = IsoDoc::PresentationXMLConvert.new(presxml_options).convert("test", input, true)
+    output = Metanorma::Presentation::XMLConvert.new(presxml_options).convert("test", input, true)
     output.scan(%r{<semx element="stem"[^>]*>(.*?)</semx>}).flatten
   end
 

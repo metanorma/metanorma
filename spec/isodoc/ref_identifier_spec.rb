@@ -53,7 +53,7 @@ RSpec.describe IsoDoc do
       </foreword>
     PRESXML
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
@@ -86,7 +86,7 @@ RSpec.describe IsoDoc do
       <uri type="citation" language="en" script="Latn">https://www.bipm.org/en/committees/ci/cipm/43-1950</uri></bibitem>
     XML
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
@@ -131,7 +131,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
     output = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
     rendered = identifiers.to_h do |id, (type, _, _)|
@@ -186,7 +186,7 @@ RSpec.describe IsoDoc do
       </foreword>
     PRESXML
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
@@ -249,7 +249,7 @@ RSpec.describe IsoDoc do
       </foreword>
     PRESXML
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to presxml
@@ -354,7 +354,7 @@ RSpec.describe IsoDoc do
          </iso-standard>
     PRESXML
     xml = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
     xml.at("//xmlns:localized-strings").remove
@@ -465,7 +465,7 @@ presxml = <<~OUTPUT
         </iso-standard>
 OUTPUT
  xml = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
     xml.at("//xmlns:localized-strings").remove
@@ -475,7 +475,7 @@ OUTPUT
     input.sub!('<docidentifier type="title" primary="true">Cereals or cereal products</docidentifier>',
                '<docidentifier type="author-date" primary="true">Cereals or cereal products</docidentifier>')
      xml = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
     xml.at("//xmlns:localized-strings").remove
@@ -632,7 +632,7 @@ OUTPUT
         </iso-standard>
     PRESXML
     xml = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
     )
     xml.at("//xmlns:localized-strings")&.remove
@@ -703,7 +703,7 @@ OUTPUT
       </bibliography>
     PRESXML
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:bibliography").to_xml))
       .to be_xml_equivalent_to presxml
@@ -780,7 +780,7 @@ OUTPUT
       </bibliography>
     PRESXML
     expect(strip_guid(moxml_tree(
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true),
       ).at("//xmlns:bibliography").to_xml))
       .to be_xml_equivalent_to presxml
@@ -850,7 +850,7 @@ OUTPUT
           </bibitem>
         </references>
     PRESXML
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -995,7 +995,7 @@ OUTPUT
           </bibitem>
         </references>
     PRESXML
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -1028,7 +1028,7 @@ OUTPUT
         </p>
       </foreword>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(moxml_tree(pres_output)
@@ -1088,7 +1088,7 @@ OUTPUT
        </bibliography>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, ""))
       .to be_xml_equivalent_to presxml
@@ -1131,7 +1131,7 @@ OUTPUT
        </bibliography>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input.sub(">en<", ">eo<"), true)
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
       .to be_xml_equivalent_to presxml

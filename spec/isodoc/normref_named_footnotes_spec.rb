@@ -14,7 +14,7 @@ RSpec.describe "Named footnotes on normative reference entries" do
     INPUT
     semantic = Asciidoctor.convert(input, *OPTIONS)
     pres = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({}).convert("test", semantic, true),
+      Metanorma::Presentation::XMLConvert.new({}).convert("test", semantic, true),
     )
     refs = pres.xpath("//*[local-name()='bibitem']")
     fns = refs.map { |b| b.at(".//*[local-name()='fn']") }

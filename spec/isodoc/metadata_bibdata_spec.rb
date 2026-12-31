@@ -2,9 +2,9 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc::Metadata do
+RSpec.describe Metanorma::Presentation::Metadata do
   def info(input)
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(input, "test", false)
     c.info(moxml_tree(input), nil)
   end
@@ -137,7 +137,7 @@ RSpec.describe IsoDoc::Metadata do
       </metanorma>
     XML
     input2 = input1.sub("1111", "2222")
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(input1, "test", false)
     expect(c.info(moxml_tree(input1), nil)[:bibdata][:docnumber])
       .to eq "1111"
@@ -246,7 +246,7 @@ RSpec.describe IsoDoc::Metadata do
   end
 
   it "renders bibdata keyword and version paths through Liquid" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(keyword_version_input, "test", false)
     c.info(moxml_tree(keyword_version_input), nil)
     template = <<~LIQUID.strip

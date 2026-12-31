@@ -1,12 +1,12 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   # An asset's container is the nearest clause-like ancestor carrying an id.
   # The ancestor walk replaced an axis query that rescanned every descendant
   # of the asset, which dominated the xref pass on table-heavy documents.
   def clause_id_at(xml, id)
     doc = Moxml.parse(xml)
-    converter = IsoDoc::PresentationXMLConvert.new(language: "en",
+    converter = Metanorma::Presentation::XMLConvert.new(language: "en",
                                                    script: "Latn")
     converter.get_clause_id(doc.at("//*[@id = '#{id}']"))
   end

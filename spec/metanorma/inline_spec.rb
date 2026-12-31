@@ -55,7 +55,7 @@ RSpec.describe Metanorma::Standoc do
 
     it "carries the marker into presentation XML" do
       semantic = modified_document("modified:editorial[Changed text]")
-      pres = IsoDoc::PresentationXMLConvert.new({})
+      pres = Metanorma::Presentation::XMLConvert.new({})
         .convert("test", semantic, true)
       span = moxml_tree(pres).at_xpath(
         "//xmlns:span[@class='modified modified-editorial']",

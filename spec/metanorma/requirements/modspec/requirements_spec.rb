@@ -403,7 +403,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -685,7 +685,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
       OUTPUT
 
       out = moxml_tree(
-        IsoDoc::PresentationXMLConvert.new({})
+        Metanorma::Presentation::XMLConvert.new({})
         .convert("test", input, true),
       ).at("//xmlns:foreword")
       expect(strip_guid(out.to_xml))
@@ -966,7 +966,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -1190,7 +1190,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -1538,7 +1538,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -1885,7 +1885,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
         </foreword>
     OUTPUT
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -2140,7 +2140,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -2302,7 +2302,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -2567,7 +2567,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -2800,7 +2800,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
     OUTPUT
 
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input, true),
     ).at("//xmlns:foreword")
     expect(strip_guid(out.to_xml))
@@ -2979,7 +2979,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
     OUTPUT
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input
       .sub("<language>en</language>", "<language>fr</language>"), true),
     ).at("//xmlns:foreword")
@@ -3159,7 +3159,7 @@ RSpec.describe Metanorma::Requirements::Modspec do
        </foreword>
     OUTPUT
     out = moxml_tree(
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
       .convert("test", input
       .sub("<recommendation ", "<recommendation class='Provision' "), true),
     ).at("//xmlns:foreword")

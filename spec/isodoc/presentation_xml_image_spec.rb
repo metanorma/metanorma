@@ -65,7 +65,7 @@ RSpec.describe IsoDoc do
          </image>
       </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html", doc: "doc" }))
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -119,7 +119,7 @@ RSpec.describe IsoDoc do
              </image>
            </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options.merge(output_formats: { html: "html" }))
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -359,7 +359,7 @@ RSpec.describe IsoDoc do
          <image mimetype="image/svg+xml" alt="3" src="_.svg"/>
       </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -397,7 +397,7 @@ RSpec.describe IsoDoc do
          <image mimetype="image/svg+xml" alt="3" src="_.svg"/>
       </figure>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:figure[@id = 'B']").to_xml
@@ -544,7 +544,7 @@ RSpec.describe IsoDoc do
          </figure>
       </clause>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'A']").to_xml))
@@ -612,7 +612,7 @@ RSpec.describe IsoDoc do
            </preface>
         </standard-document>
     OUTPUT
-    expect(strip_guid(Canon.format_xml(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Canon.format_xml(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -638,7 +638,7 @@ RSpec.describe IsoDoc do
         </sections>
       </iso-standard>
     INPUT
-    xml = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    xml = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     images = moxml_tree(xml).xpath("//xmlns:image")
     expect(images.map { |i| i["fonts"] }).to eq ["embedded", "document"]

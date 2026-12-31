@@ -120,7 +120,7 @@ module Metanorma
       def pdf_converter(node)
         return nil if flex_attr_name(node, "no-pdf")
 
-        IsoDoc::Standoc::PdfConvert.new(pdf_extract_attributes(node))
+        Metanorma::Standoc::PdfConvert.new(pdf_extract_attributes(node))
       end
 
       def doc_extract_attributes(node)
@@ -205,7 +205,7 @@ module Metanorma
       end
 
       def presentation_xml_converter(node)
-        IsoDoc::PresentationXMLConvert
+        Metanorma::Presentation::XMLConvert
           .new(html_extract_attributes(node)
           .merge(output_formats: ::Metanorma::Standoc::Processor.new
           .output_formats))

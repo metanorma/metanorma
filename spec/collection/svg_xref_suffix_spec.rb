@@ -13,7 +13,7 @@ RSpec.describe Metanorma::Collection::XrefProcess do
           <a href="#red_gadget"/><a href="#red_lamp"/>
         </svg></figure></doc>
     XML
-    described_class.instance_variable_set(:@isodoc, IsoDoc::Convert.new({}))
+    described_class.instance_variable_set(:@isodoc, Metanorma::Presentation::Convert.new({}))
     described_class.svg_preprocess(xml, doc_suffix, false)
     xml.xpath("//xmlns:target").to_h do |t|
       [t["href"], t.at("./xmlns:xref")["target"]]

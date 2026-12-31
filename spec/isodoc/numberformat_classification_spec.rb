@@ -4,7 +4,7 @@ require "spec_helper"
 # metanorma's known lists against plurimath's DEFAULT_OPTIONS and warn on any
 # plurimath option metanorma has not classified (e.g. a passthrough option
 # added upstream).
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   subject(:conv) { described_class.new(language: "en", script: "Latn") }
 
   describe "#numberformat_unclassified_warn" do

@@ -1,5 +1,6 @@
+require_relative "../metanorma/presentation"
 module IsoDoc
-  class XslfoPdfConvert < ::IsoDoc::Convert
+  class XslfoPdfConvert < ::Metanorma::Presentation::Convert
     MN_OPTIONS_KEY = :mn2pdf
     MN2PDF_FONT_MANIFEST = :font_manifest
     MN2PDF_OPTIONS = { pdfencryptionlength: "--encryption-length",

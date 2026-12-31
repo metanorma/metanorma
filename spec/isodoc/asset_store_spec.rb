@@ -1,7 +1,7 @@
 require "spec_helper"
 require "tmpdir"
 
-RSpec.describe IsoDoc::AssetStore do
+RSpec.describe Metanorma::Presentation::AssetStore do
   subject(:store) { described_class.new(root) }
 
   let(:root) do

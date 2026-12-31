@@ -7,7 +7,7 @@ RSpec.describe Metanorma::Requirements do
   end
 
   it "initialises class" do
-    conv = IsoDoc::PresentationXMLConvert
+    conv = Metanorma::Presentation::XMLConvert
       .new({
              output_formats: Metanorma::Standoc::Processor.new
              .output_formats,

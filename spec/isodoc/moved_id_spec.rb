@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc::PresentationXMLConvert do
+RSpec.describe Metanorma::Presentation::XMLConvert do
   it "keeps ids unique when a code listing holds a footnote" do
     doc = Moxml.parse(<<~XML)
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">

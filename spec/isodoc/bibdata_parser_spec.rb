@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc::BibdataParser do
+RSpec.describe Metanorma::Presentation::BibdataParser do
   let(:iso_bibdata_xml) do
     <<~XML
       <bibdata type="standard">
@@ -60,7 +60,7 @@ RSpec.describe IsoDoc::BibdataParser do
   # template lost the bibdata object. This is that degradation's
   # regression test.
   it "parses through BibdataConfig without silent degradation" do
-    config = IsoDoc::BibdataConfig.from_xml(
+    config = Metanorma::Presentation::BibdataConfig.from_xml(
       "<metanorma>#{iso_bibdata_xml}</metanorma>",
     )
     expect(config.bibdata).not_to be_nil

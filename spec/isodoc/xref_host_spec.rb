@@ -4,7 +4,7 @@ require "spec_helper"
 # bibliography renderer. The host is a plain Convert; the legacy Word (MHTML)
 # converter it used to be is deleted.
 # spec/isodoc/ mirrors lib/isodoc/, not the IsoDoc -> iso_doc path the cop wants
-RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
+RSpec.describe Metanorma::Presentation::Xref do # rubocop:disable RSpec/SpecFilePathFormat
   let(:input) do
     <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -51,13 +51,13 @@ RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
     expected_labels.keys.to_h { |id| [id, xrefs.anchor(id, :xref, false)] }
   end
 
-  [IsoDoc::PresentationXMLConvert,
-   IsoDoc::Generic::PresentationXMLConvert].each do |converter_class|
+  [Metanorma::Presentation::XMLConvert,
+   Metanorma::Generic::PresentationXMLConvert].each do |converter_class|
     context "with #{converter_class}" do
       let(:host) { converter_xrefs(converter_class).klass }
 
       it "uses a plain Convert as the host" do
-        expect(host).to be_a(IsoDoc::Convert)
+        expect(host).to be_a(Metanorma::Presentation::Convert)
       end
 
       it "keeps the xref labels" do
@@ -85,7 +85,7 @@ RSpec.describe IsoDoc::Xref do # rubocop:disable RSpec/SpecFilePathFormat
     end
 
     let(:metadata) do
-      conv = IsoDoc::Generic::PresentationXMLConvert
+      conv = Metanorma::Generic::PresentationXMLConvert
         .new(language: "en", script: "Latn")
       conv.convert("test", generic_input, true)
       conv.meta.get

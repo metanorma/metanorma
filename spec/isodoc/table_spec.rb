@@ -18,7 +18,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
     let(:doc) { moxml_tree(presentation).remove_namespaces! }
@@ -468,7 +468,7 @@ RSpec.describe IsoDoc do
         </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -824,7 +824,7 @@ RSpec.describe IsoDoc do
          </fmt-footnote-container>
       </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -870,7 +870,7 @@ RSpec.describe IsoDoc do
           </foreword>
        </iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -898,7 +898,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
     let(:doc) { moxml_tree(presentation).remove_namespaces! }
@@ -936,7 +936,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
     let(:doc) { moxml_tree(presentation).remove_namespaces! }
@@ -958,7 +958,7 @@ RSpec.describe IsoDoc do
     it "localizes the continuation caption" do
       zh = input.sub(%r{<language>en</language><script>Latn</script>},
                      "<language>zh</language><script>Hans</script>")
-      pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      pres = Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", zh, true)
       doc = moxml_tree(pres).remove_namespaces!
       expect(doc.at("//table[@id='t1']/fmt-continued").text)
@@ -1001,7 +1001,7 @@ RSpec.describe IsoDoc do
           </table>
         </clause></sections></iso-standard>
       XML
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
     let(:doc) { moxml_tree(presentation).remove_namespaces! }

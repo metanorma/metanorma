@@ -26,7 +26,7 @@ RSpec.describe IsoDoc do
   end
 
   let(:output) do
-    IsoDoc::PresentationXMLConvert.new(presxml_options)
+    Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
   end
 
@@ -44,7 +44,7 @@ RSpec.describe IsoDoc do
   it "keeps the status footnote when the flag is absent",
      :aggregate_failures do
     unflagged = input.sub(' suppress_status_note="true"', "")
-    out = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    out = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", unflagged, true)
     expect(out).to include("Withdrawn.")
     expect(out).to match(%r{<fn [^>]*>.*Withdrawn\.})

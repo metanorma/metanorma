@@ -20,7 +20,7 @@ RSpec.describe "the document decimal sign in the number renderer" do
 
   def rendered(options = {})
     doc = Moxml.new(:leptris).parse(
-      IsoDoc::PresentationXMLConvert.new(options).convert("test", input, true),
+      Metanorma::Presentation::XMLConvert.new(options).convert("test", input, true),
     )
     ns = { "m" => "http://riboseinc.com/isoxml" }
     doc.at("//m:semx[@element = 'stem']", ns).text

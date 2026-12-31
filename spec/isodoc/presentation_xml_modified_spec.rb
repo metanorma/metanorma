@@ -1,7 +1,7 @@
 require "spec_helper"
 
 # Keep the presentation_xml_* filename convention used by this repository.
-RSpec.describe IsoDoc::PresentationXMLConvert do # rubocop:disable RSpec/SpecFilePathFormat
+RSpec.describe Metanorma::Presentation::XMLConvert do # rubocop:disable RSpec/SpecFilePathFormat
   let(:converter) { described_class.new(presxml_options) }
   let(:input) do
     <<~XML

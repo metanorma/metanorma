@@ -398,7 +398,7 @@ module Metanorma
       end
 
       def eref2link(docxml, _presxml)
-        isodoc = IsoDoc::PresentationXMLConvert.new({})
+        isodoc = Metanorma::Presentation::XMLConvert.new({})
         isodoc.bibitem_lookup(docxml)
         isodoc.eref2link(docxml)
       end

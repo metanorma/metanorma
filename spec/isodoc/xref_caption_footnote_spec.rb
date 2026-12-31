@@ -53,7 +53,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
 
-    presxml = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    presxml = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     pres_doc = moxml_tree(presxml)
 

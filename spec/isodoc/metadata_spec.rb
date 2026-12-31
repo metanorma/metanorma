@@ -2,7 +2,7 @@ require "spec_helper"
 
 RSpec.describe IsoDoc do
   it "processes IsoXML metadata #1" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
     INPUT
@@ -235,7 +235,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes IsoXML metadata #2" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
     INPUT
@@ -359,7 +359,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes logos" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
     INPUT
@@ -451,7 +451,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes IsoXML metadata language variants" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
     INPUT
@@ -506,7 +506,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes IsoXML metadata in French" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
           <iso-standard xmlns="http://riboseinc.com/isoxml">
           <bibdata type="standard">
@@ -632,7 +632,7 @@ RSpec.describe IsoDoc do
   end
 
   it "processes metadata with embedded objects" do
-    c = IsoDoc::Convert.new({})
+    c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)
       <iso-standard xmlns="http://riboseinc.com/isoxml">
     INPUT

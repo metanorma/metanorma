@@ -45,7 +45,7 @@ RSpec.describe "Presentation XML id determinism" do
 
   def compile
     FileUtils.rm_f("tmp_det.presentation.xml")
-    IsoDoc::PresentationXMLConvert.new(language: "en", script: "Latn")
+    Metanorma::Presentation::XMLConvert.new(language: "en", script: "Latn")
       .convert("tmp_det", input, false)
     File.read("tmp_det.presentation.xml")
   end

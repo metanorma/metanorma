@@ -66,7 +66,7 @@ def doctype
 end
 
 def ns(xpath)
-  IsoDoc::Convert.new({}).ns(xpath)
+  Metanorma::Presentation::Convert.new({}).ns(xpath)
 end
 
 # hash for each document in collection of document identifier to:

@@ -12,7 +12,7 @@ RSpec.describe IsoDoc do
       </iso-standard>
     INPUT
     expect do
-      IsoDoc::PresentationXMLConvert
+      Metanorma::Presentation::XMLConvert
         .new(presxml_options)
         .convert("test", i, true)
     end
@@ -53,7 +53,7 @@ RSpec.describe IsoDoc do
           </preface>
        </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to presxml
@@ -130,7 +130,7 @@ RSpec.describe IsoDoc do
          </p>
       </clause>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -192,7 +192,7 @@ RSpec.describe IsoDoc do
          </p>
       </clause>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -389,7 +389,7 @@ RSpec.describe IsoDoc do
          </p>
       </clause>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:clause[@id = 'C']").to_xml))
@@ -408,7 +408,7 @@ RSpec.describe IsoDoc do
       </clause></sections>
       </iso-standard>
     INPUT
-    p = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
+    p = moxml_tree(Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true))
       .tap(&:remove_namespaces!).at("//p[@id='P']")
     # captioned assets (table/figure/example) now expand under full style;
@@ -584,7 +584,7 @@ RSpec.describe IsoDoc do
           </p>
        </clause>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -705,7 +705,7 @@ RSpec.describe IsoDoc do
        </clause>
     OUTPUT
     # We pretend this is Chinese—so no capitalisation is applied
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new({ i18nyaml: "spec/isodoc/assets/i18n.yaml", script: "Hans" }
       .merge(presxml_options))
       .convert("test", input, true))
@@ -750,7 +750,7 @@ RSpec.describe IsoDoc do
          </preface>
       </itu-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))

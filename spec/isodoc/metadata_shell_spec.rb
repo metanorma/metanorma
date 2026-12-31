@@ -2,7 +2,7 @@ require "spec_helper"
 
 # A flavor that reads a body-derived metadata value in its info override
 module MetadataShell
-  class PresentationXMLConvert < IsoDoc::PresentationXMLConvert
+  class PresentationXMLConvert < Metanorma::Presentation::XMLConvert
     def info(isoxml, out)
       @meta.set(:errata, !isoxml.at(ns("//errata")).nil?)
       super
@@ -37,7 +37,7 @@ RSpec.describe "the metadata shell" do
   end
 
   it "keeps the body out of the header-only lookups" do
-    convert = IsoDoc::PresentationXMLConvert.new({})
+    convert = Metanorma::Presentation::XMLConvert.new({})
     docxml, = convert.convert_init(input, "test", true)
 
     expect(convert.info(docxml, nil)[:errata]).to be_nil

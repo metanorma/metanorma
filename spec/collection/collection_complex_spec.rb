@@ -58,7 +58,7 @@ RSpec.describe Metanorma::Collection do
         _introduction_ISO_17301-1:2016_Amd.1:2017
       ].each do |id|
         warn id
-        expect(conact_file_doc_xml.xpath(IsoDoc::Convert.new({})
+        expect(conact_file_doc_xml.xpath(Metanorma::Presentation::Convert.new({})
           .ns("//*[@id='#{id.gsub(':', '_')}']")).length).to_not be_zero
       end
       expect(concat_text_doc_xml.xpath("//xmlns:xref/@target")[-1].text)

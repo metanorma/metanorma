@@ -17,7 +17,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    pres = Metanorma::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     fmt = moxml_tree(pres).tap(&:remove_namespaces!).at_xpath("//fmt-sourcecode")
     expect(fmt.inner_xml).not_to match(/\A[\r\n]/)
@@ -79,7 +79,7 @@ RSpec.describe IsoDoc do
        </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
@@ -98,7 +98,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+    pres = Metanorma::Presentation::XMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("source-highlighter-css")
     expect(pres).not_to include("rouge-")
@@ -122,7 +122,7 @@ RSpec.describe IsoDoc do
       </clause></metanorma-extension>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+    pres = Metanorma::Presentation::XMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("source-highlighter-css")
   end
@@ -137,7 +137,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+    pres = Metanorma::Presentation::XMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     xml = moxml_tree(pres).tap(&:remove_namespaces!)
     fmt = xml.at("//sourcecode[@id='samplecode']/fmt-sourcecode")
@@ -163,7 +163,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+    pres = Metanorma::Presentation::XMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     xml = moxml_tree(pres).tap(&:remove_namespaces!)
     fmt = xml.at("//fmt-sourcecode")
@@ -184,7 +184,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+    pres = Metanorma::Presentation::XMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("sourcecode-line-table")
     expect(pres).to include("<callout target=\"A\">1</callout>")
@@ -201,7 +201,7 @@ RSpec.describe IsoDoc do
       </foreword></preface>
       </iso-standard>
     INPUT
-    pres = IsoDoc::PresentationXMLConvert.new({ sourcehighlighter: true }
+    pres = Metanorma::Presentation::XMLConvert.new({ sourcehighlighter: true }
       .merge(presxml_options)).convert("test", input, true)
     expect(pres).not_to include("sl-")
     expect(pres).not_to include("sourcecode-line-table")
@@ -277,7 +277,7 @@ RSpec.describe IsoDoc do
       </itu-standard>
     OUTPUT
 
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new({ sourcehighlighter: true }
       .merge(presxml_options))
       .convert("test", input, true)
@@ -288,7 +288,7 @@ RSpec.describe IsoDoc do
   end
 
   it "emits theme CSS covering the semantic classes used by the backends" do
-    css = IsoDoc::SourceHighlighter.css(scope: "pre.sourcecode")
+    css = Metanorma::Presentation::SourceHighlighter.css(scope: "pre.sourcecode")
     expect(css).to start_with("pre.sourcecode{color:#444444}")
     expect(css).to include("pre.sourcecode .sl-keyword{color:#0000FF}")
     expect(css).to include("pre.sourcecode .sl-string-quoted-double{color:#009C00}")

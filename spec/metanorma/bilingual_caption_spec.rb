@@ -71,7 +71,7 @@ RSpec.describe Metanorma::Standoc do # rubocop:disable RSpec/SpecFilePathFormat
       Leptris::XML::RelaxNG.parse_file(File.expand_path(path, __dir__))
     end
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new({})
+      Metanorma::Presentation::XMLConvert.new({})
         .convert("test", semantic, true)
     end
     let(:doc) { moxml_tree(presentation).remove_namespaces! }

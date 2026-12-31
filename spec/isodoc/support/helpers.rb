@@ -16,9 +16,9 @@ module IsoDoc
     end
 
     def new_xrefs
-      klass = IsoDoc::PresentationXMLConvert.new(language: "en", script: "Latn")
+      klass = Metanorma::Presentation::XMLConvert.new(language: "en", script: "Latn")
       klass.i18n_init("en", "Latn", nil)
-      IsoDoc::Xref
+      Metanorma::Presentation::Xref
         .new("en", "Latn", klass, klass.i18n,
              { bibrender: klass.bibrenderer })
     end
@@ -61,7 +61,7 @@ module IsoDoc
     # Pin the Presentation XML id mint seam to an incrementing counter,
     # so golden fixtures record stable `_1`, `_2`, ... ids. In production
     # the mints are content-derived: PresentationXMLConvert#minted_id
-    # hashes its seed through IsoDoc::PresentationXMLConvert#contenthash_str
+    # hashes its seed through Metanorma::Presentation::XMLConvert#contenthash_str
     # (string seeds) or Metanorma::Utils.contenthash (element seeds). The
     # mock replaces both hash sources with one shared counter, so each
     # mint still receives exactly one mock id per call, in conversion
@@ -74,7 +74,7 @@ module IsoDoc
         "_#{counter}"
       end
 
-      allow(IsoDoc::PresentationXMLConvert).to receive(:new).and_wrap_original do |m, *args|
+      allow(Metanorma::Presentation::XMLConvert).to receive(:new).and_wrap_original do |m, *args|
         instance = m.call(*args)
         allow(instance).to receive(:contenthash_str, &mint)
         allow(Metanorma::Utils).to receive(:contenthash, &mint)
@@ -83,7 +83,7 @@ module IsoDoc
 
       # Mock content hashing in the cleanup pass, preserving these GUIDs
       # instead
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to receive(:add_new_contenthash_id) do |_instance, doc, *args|
         ret = doc.xpath("//*[@id]").each_with_object({}) do |x, m|
           # should always be true

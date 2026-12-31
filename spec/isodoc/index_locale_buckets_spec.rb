@@ -18,7 +18,7 @@ RSpec.describe "Index letter buckets under the locale collation" do
         </sections>
       </iso-standard>
     XML
-    IsoDoc::PresentationXMLConvert.new(language: language, script: "Latn")
+    Metanorma::Presentation::XMLConvert.new(language: language, script: "Latn")
       .convert("index_buckets", xml, true)
   end
 

@@ -64,7 +64,7 @@ RSpec.describe IsoDoc do
             </preface>
          </iso-standard>
       OUTPUT
-      expect(strip_guid(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(Metanorma::Presentation::XMLConvert
         .new({ localizenumber: "##0;###" }
         .merge(presxml_options))
           .convert("test", input, true))
@@ -133,7 +133,7 @@ RSpec.describe IsoDoc do
            </preface>
         </iso-standard>
       OUTPUT
-      expect(strip_guid(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(Metanorma::Presentation::XMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
       .convert("test", input, true))
@@ -308,7 +308,7 @@ RSpec.describe IsoDoc do
     end
 
     it "with data-metanorma-numberformat attributes and default precision" do
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
@@ -741,7 +741,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
       .convert("test", input, true))
@@ -750,7 +750,7 @@ RSpec.describe IsoDoc do
     end
 
     it "with data-metanorma-numberformat attributes and no default precision" do
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
@@ -1182,7 +1182,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
             .convert("test", input, true))
@@ -1191,7 +1191,7 @@ RSpec.describe IsoDoc do
     end
 
     it "with large-notation attribute and implicit minimum and maximum" do
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
@@ -1624,7 +1624,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
         .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
         .convert("test", input, true))
@@ -1633,7 +1633,7 @@ RSpec.describe IsoDoc do
     end
 
     it "with large-notation attribute and explicit minimum and maximum" do
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
@@ -2068,7 +2068,7 @@ RSpec.describe IsoDoc do
        </p>
       OUTPUT
 
-      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
     .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
       .convert("test", input, true))
@@ -2077,7 +2077,7 @@ RSpec.describe IsoDoc do
     end
 
     it "with numbers within formulas" do
-      allow_any_instance_of(IsoDoc::PresentationXMLConvert)
+      allow_any_instance_of(Metanorma::Presentation::XMLConvert)
         .to(receive(:number_formatter_symbols)
         .and_return({
                       fraction_group_digits: 2,
@@ -2208,7 +2208,7 @@ RSpec.describe IsoDoc do
             </formula>
          </p>
       OUTPUT
-      expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+      expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
         .new({ localizenumber: "#=#0;##$#" }
         .merge(presxml_options))
         .convert("test", input, true))

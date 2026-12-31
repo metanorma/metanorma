@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::SourceHighlighter do
+RSpec.describe Metanorma::Presentation::SourceHighlighter do
   it "falls back to plain text for unknown languages" do
     tokens = described_class.tokenize("hello <world>", "no-such-language")
     html = described_class.render_html(tokens)

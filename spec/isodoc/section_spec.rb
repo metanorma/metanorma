@@ -26,7 +26,7 @@ RSpec.describe IsoDoc do
     end
 
     let(:presentation) do
-      IsoDoc::PresentationXMLConvert.new(presxml_options)
+      Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", input, true)
     end
 
@@ -48,7 +48,7 @@ RSpec.describe IsoDoc do
     end
 
     def guarded_xml
-      moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
+      moxml_tree(Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", guarded_input, true))
     end
 
@@ -68,7 +68,7 @@ RSpec.describe IsoDoc do
 
     def inline_marker(element, position = "<clause id=\"level2\">")
       source = input.sub(position, "#{element}#{position}")
-      xml = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      xml = Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", source, true)
       moxml_tree(xml).at("//*[@id = 'qa']")["inline-header"]
     end
@@ -132,7 +132,7 @@ RSpec.describe IsoDoc do
     it "retains the untitled marker in presentation XML" do
       source = input.sub('<clause id="level1">',
                          '<clause id="level1" untitled="true">')
-      xml = moxml_tree(IsoDoc::PresentationXMLConvert.new(presxml_options)
+      xml = moxml_tree(Metanorma::Presentation::XMLConvert.new(presxml_options)
         .convert("test", source, true))
       expect(xml.at("//xmlns:clause[@id = 'level1']")["untitled"])
         .to eq("true")
@@ -168,7 +168,7 @@ RSpec.describe IsoDoc do
          </clause>
       </sections>
     OUTPUT
-    xml = moxml_tree(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(Metanorma::Presentation::XMLConvert
          .new(presxml_options)
          .convert("test", input, true))
     xml = xml.at("//xmlns:sections")
@@ -197,7 +197,7 @@ RSpec.describe IsoDoc do
          </clause>
       </sections>
     OUTPUT
-    xml = moxml_tree(IsoDoc::PresentationXMLConvert
+    xml = moxml_tree(Metanorma::Presentation::XMLConvert
          .new(presxml_options)
          .convert("test", input, true))
     xml = xml.at("//xmlns:sections")
@@ -648,7 +648,7 @@ RSpec.describe IsoDoc do
          </annex>
       </iso-standard>
     OUTPUT
-    expect(strip_guid(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)))
       .to be_xml_equivalent_to presxml
@@ -671,7 +671,7 @@ RSpec.describe IsoDoc do
          <bookmark primary="A" secondary="B" tertiary="C" id="_"/>
       </p>
     OUTPUT
-    expect(strip_guid(moxml_tree(IsoDoc::PresentationXMLConvert
+    expect(strip_guid(moxml_tree(Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:p[@id = 'A']").to_xml))
@@ -741,7 +741,7 @@ RSpec.describe IsoDoc do
         </sections>
       <indexsect id="_" displayorder="3"><fmt-title id="_">Index</fmt-title><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Dasein</em>, see <em>Eman</em>cipation, &#xEA;tre</li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE9;long&#xE9;,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name><em>Eman</em>cipation,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx>, <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans la France,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx><ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xE0; Paris,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en Bretagne,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>dans les &#xC9;tats-Unis,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>&#xEA;tre<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>Husserl, see zebra, see also <em>Eman</em>cipation, zebra<ul><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>en allemand,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref></semx></li></ul></li></ul></li><li id="_"><fmt-name id="_"><semx element="autonum" source="_">&#x2014;</semx></fmt-name>zebra,  <xref target="_" pagenumber="true" id="_"/><semx element="xref" source="_"><fmt-xref target="_" pagenumber="true"><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx><span class="fmt-autonum-delim">.</span><semx element="autonum" source="B">1</semx></fmt-xref></semx></li></ul></indexsect></iso-standard>
     OUTPUT
-    pres_output = IsoDoc::PresentationXMLConvert
+    pres_output = Metanorma::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
@@ -773,7 +773,7 @@ RSpec.describe IsoDoc do
     end
 
     def case_index_entries(input)
-      pres_output = IsoDoc::PresentationXMLConvert
+      pres_output = Metanorma::Presentation::XMLConvert
         .new(presxml_options)
         .convert("test", input, true)
       moxml_tree(pres_output)
