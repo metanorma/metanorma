@@ -111,7 +111,7 @@ module Metanorma
       def makexml1(node)
         result = [<<~XML,
           <?xml version='1.0' encoding='UTF-8'?>
-          <#{xml_root_tag} type='semantic' version='#{version}' schema-version='#{schema_version}' flavor='#{processor.new.asciidoctor_backend}'>
+          <#{xml_root_tag} type='semantic' version='#{version}' schema-version='#{schema_version}' flavor='#{processor.new.converter_backend}'>
         XML
                   noko { |ixml| front node, ixml },
                   semantic_body(node),

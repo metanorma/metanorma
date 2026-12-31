@@ -12,7 +12,7 @@ module Metanorma
         n = configuration&.metanorma_name&.to_sym
         @short = n || :generic
         @input_format = :asciidoc
-        @asciidoctor_backend = n || :generic
+        @converter_backend = n || :generic
       end
 
       def output_formats

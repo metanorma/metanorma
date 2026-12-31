@@ -227,12 +227,12 @@ module Metanorma
     #   # => { iso: "iso-standard", iec: "iec-standard", ... }
     def root_tags
       @processors.inject({}) do |acc, (k, v)|
-        if v.asciidoctor_backend
+        if v.converter_backend
           conv_class = Metanorma::Core::Flavors
-            .converter_for(v.asciidoctor_backend) or
+            .converter_for(v.converter_backend) or
             raise "No Metanorma converter registered for " \
-                  "#{v.asciidoctor_backend}"
-          acc[k] = conv_class.for_model(v.asciidoctor_backend, nil).xml_root_tag
+                  "#{v.converter_backend}"
+          acc[k] = conv_class.for_model(v.converter_backend, nil).xml_root_tag
         end
         acc
       end

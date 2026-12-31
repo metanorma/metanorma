@@ -33,7 +33,7 @@ RSpec.describe Metanorma::Standoc do
       def processor
         # Mock processor
         proc_class = Class.new do
-          def asciidoctor_backend
+          def converter_backend
             :standoc
           end
         end

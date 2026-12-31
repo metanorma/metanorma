@@ -940,7 +940,7 @@ RSpec.describe Metanorma::Compile do
       def initialize
         @short = :metanorma601
         @input_format = :asciidoc
-        @asciidoctor_backend = :standoc
+        @converter_backend = :standoc
       end
       # rubocop:enable Lint/MissingSuper
 
@@ -1409,7 +1409,7 @@ RSpec.describe Metanorma::Compile do
         def initialize
           @short = :mnoverride
           @input_format = :asciidoc
-          @asciidoctor_backend = :standoc
+          @converter_backend = :standoc
         end
         # rubocop:enable Lint/MissingSuper
 

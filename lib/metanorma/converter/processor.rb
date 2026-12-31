@@ -5,7 +5,7 @@ module Metanorma
   module Standoc
     class Processor < Metanorma::Processor
       class << self
-        attr_reader :asciidoctor_backend
+        attr_reader :converter_backend
       end
 
       # The legacy .doc showed no header, footer or page number.
@@ -14,7 +14,7 @@ module Metanorma
       def initialize # rubocop:disable Lint/MissingSuper
         @short = :standoc
         @input_format = :asciidoc
-        @asciidoctor_backend = :standoc
+        @converter_backend = :standoc
       end
 
       def output_formats

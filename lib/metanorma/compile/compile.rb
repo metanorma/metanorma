@@ -369,7 +369,7 @@ module Metanorma
       header_source = process_input_adoc_hdr(file, options)
       update_options_after_preprocessing(header_source, options)
       semantic = Metanorma::Input::Document.new.process(
-        source, filename, @processor.asciidoctor_backend, options
+        source, filename, @processor.converter_backend, options
       )
       [header_source, semantic]
     end

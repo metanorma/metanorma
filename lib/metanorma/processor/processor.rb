@@ -9,7 +9,7 @@ module Metanorma
   # the document's declared flavor / class.
   #
   # Subclasses MUST set +@short+, +@input_format+, and (if Asciidoctor
-  # is the input parser) +@asciidoctor_backend+ in their +initialize+,
+  # is the input parser) +@converter_backend+ in their +initialize+,
   # and MAY override {#output_formats}, {#use_presentation_xml},
   # {#options_preprocess}, and {#output} to customise their output
   # pipeline.
@@ -24,7 +24,7 @@ module Metanorma
     # @return [Symbol, nil] Asciidoctor backend symbol used when the
     #   processor's input is Asciidoc (e.g. +:iso+, +:standoc+);
     #   +nil+ for non-Asciidoc inputs.
-    attr_reader :asciidoctor_backend
+    attr_reader :converter_backend
 
     # Publish this class's own constants as shareable data for worker
     # Ractors; called from the main Ractor's seal step.

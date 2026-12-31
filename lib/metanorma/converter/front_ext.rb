@@ -33,7 +33,7 @@ module Metanorma
       end
 
       def metadata_flavor(_node, ext)
-        add_noko_elem(ext, "flavor", processor.new.asciidoctor_backend.to_s)
+        add_noko_elem(ext, "flavor", processor.new.converter_backend.to_s)
       end
 
       def metadata_coverpage_images(node, xml)
