@@ -1320,7 +1320,7 @@ module Metanorma
           emit.call(RenderHelpers.file(ROBOTS_PATH,
                                        RenderHelpers.robots_txt(@model),
                                        "text/plain"))
-          emit.call(RenderHelpers.file(MANIFEST_PATH, manifest_json,
+          emit.call(RenderHelpers.file(MANIFEST_PATH, manifest_json(slice),
                                        "application/json"))
           redirect_files.each { |file| emit.call(file) }
           emit.call(not_found_file)
@@ -1708,13 +1708,19 @@ module Metanorma
           end
         end
 
-        def manifest_json
-          AssetManifest.new(assets: manifest_assets).to_json
+        def manifest_json(slice = nil)
+          AssetManifest.new(assets: manifest_assets(slice)).to_json
         end
 
-        def manifest_assets
+        # In slice mode the manifest is shard-independent: it lists only
+        # shared/global assets, not the per-payload assets under
+        # assets/content/... that their owning shard emits as disjoint
+        # files. Non-slice manifests keep the full asset list.
+        def manifest_assets(slice = nil)
           seen = {}
           assets = (@model.assets || []).each_with_object([]) do |asset, list|
+            path = asset.path.to_s
+            next if slice && content_asset_path?(path)
             next if seen[asset.path]
 
             seen[asset.path] = true
@@ -1729,7 +1735,14 @@ module Metanorma
           )
           assets << shared_css_ref unless seen[SHARED_STYLESHEET]
           seen[SHARED_STYLESHEET] = true
-          assets.concat(manifest_file_assets(supplied_asset_files, seen))
+          manifest_supplied = if slice
+                                supplied_asset_files.reject do |file|
+                                  content_asset_path?(file.path.to_s)
+                                end
+                              else
+                                supplied_asset_files
+                              end
+          assets.concat(manifest_file_assets(manifest_supplied, seen))
           assets.concat(manifest_file_assets(content_script_files, seen,
                                              kind: "script"))
           if search_enabled? && !seen[SEARCH_INDEX_PATH]

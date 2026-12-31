@@ -332,9 +332,148 @@ RSpec.describe "Metanorma::Document::SiteModel sliced static writes" do
     expect(shard_a).not_to have_key(asset_b)
     expect(shard_b).to include(asset_b)
     expect(shard_b).not_to have_key(asset_a)
-    expect(shard_a.merge(shard_b)).to eq(full)
+    union = shard_a.merge(shard_b)
+    expect(union.keys.sort).to eq(full.keys.sort)
+    full.each do |path, bytes|
+      next if path == "asset-manifest.json"
+
+      expect(union[path]).to eq(bytes), path
+    end
     expect(shard_a["asset-manifest.json"]).to eq(shard_b["asset-manifest.json"])
-    expect(shard_a["asset-manifest.json"]).to eq(full["asset-manifest.json"])
+    manifest = JSON.parse(shard_a["asset-manifest.json"])
+    manifest_paths = Array(manifest["assets"]).map { |item| item["path"] }
+    expect(manifest_paths).not_to include(asset_a, asset_b)
+    expect(manifest_paths).to include("assets/site.css", "assets/search-index.json")
+    full_manifest = JSON.parse(full["asset-manifest.json"])
+    full_paths = Array(full_manifest["assets"]).map { |item| item["path"] }
+    expect(full_paths).to include(asset_a, asset_b)
+  end
+
+  it "writes shard-identical globals and disjoint assets through pipeline slices" do
+    root_a = File.join(dir, "pipeline-root-a")
+    root_b = File.join(dir, "pipeline-root-b")
+    [root_a, root_b].each_with_index do |root, index|
+      FileUtils.mkdir_p(File.join(root, "images"))
+      File.binwrite(
+        File.join(root, "images", "pic.png"),
+        "\x89PNG\r\n\x1a\n".b + "pipeline-image-#{index}".b,
+      )
+    end
+    roots = { "part-a/a-100" => root_a, "part-b/b-100" => root_b }
+    config = File.join(dir, "rendering-assets.yml")
+    File.write(config, <<~YAML)
+      schema_version: "1"
+      collection: demo
+      views:
+        - name: pages
+          query:
+            predicates:
+              - field: kind
+                operator: in
+                values: [publication, part, clause]
+      layouts:
+        - name: routes
+          strategy: one-entry-per-route
+          path_template: "{ancestor_path}/{slug}.html"
+      profiles:
+        - name: site-web
+          kind: site
+          version: "1"
+      outputs:
+        - name: site
+          kind: site-static
+          view: pages
+          layout: routes
+          profile: site-web
+          destination: _site
+    YAML
+
+    shards = roots.keys.each_with_index.map do |key, index|
+      part = key.start_with?("part-a") ? "a" : "b"
+      clause = part == "a" ? "A-1" : "B-1"
+      pipeline = collection::Pipeline.load(
+        config_path: config, graph: graph, root: dir,
+        builder_options: {
+          payloads: {
+            key => root_model(part: part, clause: clause, with_image: true),
+          },
+          payload_roots: { key => roots[key] },
+          slice_payloads: [key],
+          content_renderer_class: SliceSiteSpecModels::Renderer,
+        },
+        serializer_options: {
+          slice: slice_for([key], index: index, total: 2),
+        },
+      )
+      out = File.join(dir, "pipeline-shard-#{index}")
+      result = pipeline.build(output: "site", destination_root: out)
+      expect(result).to be_valid
+      [result.model("site"), tree_bytes(File.join(out, "_site"))]
+    end
+    model_a, shard_a = shards[0]
+    model_b, shard_b = shards[1]
+
+    expect(route_signature(model_b)).to eq(route_signature(model_a))
+    expect(model_a.diagnostics.map(&:code)).not_to include("unresolved_payload")
+    expect(model_b.diagnostics.map(&:code)).not_to include("unresolved_payload")
+
+    route_files = model_a.routes.map(&:file_path)
+    pages_a = shard_a.keys & route_files
+    pages_b = shard_b.keys & route_files
+    expect(pages_a & pages_b).to be_empty
+    expect((pages_a | pages_b).sort).to eq(route_files.sort)
+
+    asset_a = "assets/content/part-a-a-100/images/pic.png"
+    asset_b = "assets/content/part-b-b-100/images/pic.png"
+    assets_a = shard_a.keys.grep(%r{\Aassets/content/})
+    assets_b = shard_b.keys.grep(%r{\Aassets/content/})
+    expect(assets_a).to eq([asset_a])
+    expect(assets_b).to eq([asset_b])
+    union = shard_a.merge(shard_b)
+    expect(union).to include(asset_a, asset_b)
+
+    globals_a = shard_a.keys - route_files - assets_a
+    globals_b = shard_b.keys - route_files - assets_b
+    expect(globals_a.sort).to eq(globals_b.sort)
+    expect(globals_a).to include(
+      "asset-manifest.json", "sitemap.xml", "robots.txt", "404.html",
+      "index.html", "assets/site.css", "assets/search-index.json",
+    )
+    globals_a.each do |path|
+      expect(shard_a[path]).to eq(shard_b[path]), path
+    end
+    manifest = JSON.parse(shard_a["asset-manifest.json"])
+    manifest_paths = Array(manifest["assets"]).map { |item| item["path"] }
+    expect(manifest_paths).not_to include(asset_a, asset_b)
+    expect(manifest_paths).to include("assets/site.css", "assets/search-index.json")
+
+    full_pipeline = collection::Pipeline.load(
+      config_path: config, graph: graph, root: dir,
+      builder_options: {
+        payloads: {
+          "part-a/a-100" => root_model(part: "a", clause: "A-1",
+                                       with_image: true),
+          "part-b/b-100" => root_model(part: "b", clause: "B-1",
+                                       with_image: true),
+        },
+        payload_roots: roots,
+        content_renderer_class: SliceSiteSpecModels::Renderer,
+      },
+    )
+    full_out = File.join(dir, "pipeline-full")
+    full_result = full_pipeline.build(output: "site",
+                                      destination_root: full_out)
+    expect(full_result).to be_valid
+    full = tree_bytes(File.join(full_out, "_site"))
+    expect(union.keys.sort).to eq(full.keys.sort)
+    full.each do |path, bytes|
+      next if path == "asset-manifest.json"
+
+      expect(union[path]).to eq(bytes), path
+    end
+    full_manifest = JSON.parse(full["asset-manifest.json"])
+    full_paths = Array(full_manifest["assets"]).map { |item| item["path"] }
+    expect(full_paths).to include(asset_a, asset_b)
   end
 
   it "passes slice_payloads and slice through the collection pipeline" do
