@@ -3147,8 +3147,13 @@ module Metanorma
                 updated = []
                 changed = false
                 children.each_with_index do |child, index|
+                  previous = index.positive? ? children[index - 1] : nil
+                  preceded_quote = previous.is_a?(
+                    ::Ceradoc::CoreModel::TextContent,
+                  ) && previous.text.to_s.match?(/["”'‘’]\z/)
                   following = children[index + 1]
-                  if child.is_a?(::Ceradoc::CoreModel::MonospaceElement) &&
+                  if !preceded_quote &&
+                      child.is_a?(::Ceradoc::CoreModel::MonospaceElement) &&
                       Array(child.children).empty? &&
                       following.is_a?(::Ceradoc::CoreModel::TextContent) &&
                       following.text.to_s.match?(/\A["”']/)
