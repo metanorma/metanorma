@@ -348,6 +348,54 @@ module Metanorma
 
             private
 
+            def truncate_malformed_role_spans(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                index = 0
+                while index < children.length
+                  child = children[index]
+                  updated << child
+                  if malformed_italic_span?(child)
+                    following = children[(index + 1)..]
+                      .take_while do |node|
+                        node.is_a?(::Ceradoc::CoreModel::TextContent)
+                      end
+                    following_text = following.map do |node|
+                      node.text.to_s
+                    end.join
+                    if following_text.match?(/\A\s*\w+_/)
+                      prefix = following_text.split("_", 2).first.to_s
+                      unless prefix.empty?
+                        node = ::Ceradoc::CoreModel::TextContent.new(
+                          text: prefix,
+                        )
+                        source = following.first
+                        node.source_line = source.source_line if
+                          source && source.source_line
+                        updated << node
+                      end
+                      changed = true
+                      break
+                    end
+                  end
+                  index += 1
+                end
+                parent.public_send(:"#{attribute}=", updated) if changed
+              end
+            end
+
+            def malformed_italic_span?(node)
+              return false unless node.is_a?(
+                ::Ceradoc::CoreModel::UnderlineElement,
+              ) || node.is_a?(::Ceradoc::CoreModel::SpanElement)
+
+              Array(node.children).any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::ItalicElement)
+              end || (node.content.to_s.start_with?("_") &&
+                !node.content.to_s.end_with?("_"))
+            end
+
             def restore_novalid_markers(core, texts)
               texts = Array(texts)
               texts.each_with_index do |text, text_index|
@@ -374,11 +422,6 @@ module Metanorma
                     if included
                       last = included.to_s.lines.map(&:strip)
                         .reverse.find { |entry| !entry.empty? }
-                      candidates << last if last
-                    end
-                    texts[(text_index + 1)..].to_a.each do |entry|
-                      last = entry.to_s.lines.map(&:strip)
-                        .reverse.find { |value| !value.empty? }
                       candidates << last if last
                     end
                   else
@@ -498,6 +541,7 @@ module Metanorma
               Links.apply(parsed, core)
               BareLinks.apply(core)
               Italics.wrap_links(core)
+              truncate_malformed_role_spans(core)
               restore_novalid_markers(core, texts)
             end
 

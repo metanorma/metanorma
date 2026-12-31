@@ -209,7 +209,9 @@ module Metanorma
                   .take_while do |node|
                     node.is_a?(::Ceradoc::CoreModel::TextContent)
                   end.map { |node| node.text.to_s }.join
-                malformed_open = child.is_a?(::Ceradoc::CoreModel::SpanElement) &&
+                malformed_open =
+                  (child.is_a?(::Ceradoc::CoreModel::SpanElement) ||
+                   child.is_a?(::Ceradoc::CoreModel::UnderlineElement)) &&
                   content.start_with?("_") && !content.end_with?("_")
                 malformed_tail = Array(child.children).any? do |node|
                   node.is_a?(::Ceradoc::CoreModel::ItalicElement)
