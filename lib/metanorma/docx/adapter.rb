@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../core/presentation_model_cache"
+
 module Metanorma
   module Docx
     # Converts a flavor document model (presentation XML) to a DOCX
@@ -122,12 +124,16 @@ module Metanorma
       #   from (default: that of the presentation XML file)
       # @param page_options [Hash] header, footer, logo: the keywords of
       #   PageFurniture
+      # @param model_cache [Metanorma::Core::PresentationModelCache, nil] the
+      #   presentation model cache to read and store parsed models in (default:
+      #   the cache bound to the current thread, {PresentationModelCache.with})
       def initialize(root_class: Metanorma::Standoc::Document::Root,
                      style_mapping_config: nil, base_dir: nil,
-                     **page_options)
+                     model_cache: nil, **page_options)
         @base_dir = base_dir
         @page_options = page_options
         @root_class = root_class
+        @model_cache = model_cache
         @style_mapping = StyleMapping.new(config_path: style_mapping_config)
         @context = Context.new
         @resolver = StyleResolver.new(@style_mapping, @context)
@@ -264,7 +270,12 @@ module Metanorma
       end
 
       def parse_xml(xml)
-        parse_model_with_ordering(@root_class, xml)
+        cache = @model_cache || Metanorma::Core::PresentationModelCache.current
+        return parse_model_with_ordering(@root_class, xml) unless cache
+
+        cache.fetch_model(xml, @root_class) do
+          parse_model_with_ordering(@root_class, xml)
+        end
       end
 
       def create_document

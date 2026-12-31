@@ -39,4 +39,37 @@ RSpec.describe Metanorma::Document::Collection::SourceCompiler do
         .to eq [%w(compile_error bad)]
     end
   end
+
+  context "with a shared presentation model cache" do
+    let(:cache) { Metanorma::Core::PresentationModelCache.new }
+    let(:out) { File.join(dir, "out") }
+    let(:body) { "Cached body." }
+
+    def compile_cached(force: false)
+      described_class.new(
+        graph: nil, compile_dir: out, force: force,
+        nodes: [document_node("cached", body)], model_cache: cache
+      ).compile
+    end
+
+    it "parses presentation XML once across compiles and reparses on change" do
+      first = compile_cached
+      expect(first.errors).to be_empty
+      expect(cache.stats).to eq(entries: 1, hits: 0, misses: 1)
+      model = first.payloads.values.first
+
+      second = compile_cached
+      expect(second.errors).to be_empty
+      expect(second.payloads.values.first).to equal(model)
+      expect(cache.stats).to eq(entries: 1, hits: 1, misses: 1)
+
+      body.replace("Changed body.")
+      third = compile_cached(force: true)
+      expect(third.errors).to be_empty
+      changed = third.payloads.values.first
+      expect(changed).not_to equal(model)
+      expect(changed.to_xml).to include("Changed body.")
+      expect(cache.stats).to eq(entries: 2, hits: 1, misses: 2)
+    end
+  end
 end

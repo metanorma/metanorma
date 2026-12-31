@@ -131,13 +131,15 @@ module Metanorma
       GC.start if Ractor.current == Ractor.main
       retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
-      stage_guard(:presentation, options) do
-        generate_outputs(
-          source_file, semantic_xml, bibdata, extensions, output_paths,
-          options
-        )
-        true
-      end or return nil
+      with_presentation_model_cache(options) do
+        stage_guard(:presentation, options) do
+          generate_outputs(
+            source_file, semantic_xml, bibdata, extensions, output_paths,
+            options
+          )
+          true
+        end or return nil
+      end
       retention_probe("outputs-written") if @retention_probe
     rescue Exception # rubocop:disable Lint/RescueException
       # an error (e.g. a validation abort) propagates out of this call:
@@ -182,6 +184,24 @@ module Metanorma
       FileUtils.chmod 0o777, @work_root if derived
       options[:workdir] = @work_root
       @work_root
+    end
+
+    # Bind the presentation model cache for this compile's output phase.
+    # A cache passed in +options[:presentation_model_cache]+ or bound by an
+    # enclosing collection compile is reused and left intact; otherwise a
+    # fresh per-compile cache is bound and cleared when the output phase
+    # ends. The binding is thread-scoped: the parallel output legs bind the
+    # same cache on their pool threads (process_output_from_presentation_xml).
+    def with_presentation_model_cache(options)
+      cache = options[:presentation_model_cache] ||
+        Metanorma::Core::PresentationModelCache.current
+      owned = cache.nil?
+      cache ||= Metanorma::Core::PresentationModelCache.new
+      @presentation_model_cache = cache
+      Metanorma::Core::PresentationModelCache.with(cache) { yield cache }
+    ensure
+      @presentation_model_cache = nil
+      cache.clear if owned && cache
     end
 
     def teardown_work_root(options)

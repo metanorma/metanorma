@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../../core/presentation_model_cache"
 
 module Metanorma
   module Document
@@ -49,7 +50,8 @@ module Metanorma
                     :compile_options
 
         def initialize(graph:, compile_dir:, flavor: nil, force: false,
-                       cache: true, compile_options: {}, nodes: nil)
+                       cache: true, compile_options: {}, nodes: nil,
+                       model_cache: nil)
           @graph = graph
           @compile_dir = File.expand_path(compile_dir.to_s)
           @flavor = flavor.to_s.strip.empty? ? nil : flavor.to_s.strip
@@ -57,27 +59,19 @@ module Metanorma
           @cache = cache
           @compile_options = (compile_options || {}).transform_keys(&:to_sym)
           @selected_nodes = nodes
+          @model_cache = model_cache
         end
 
         def compile
+          owned_cache = @model_cache.nil?
+          @model_cache ||= Metanorma::Core::PresentationModelCache.new
           diagnostics = []
           payloads = {}
           payload_roots = {}
           compiled = []
 
-          document_nodes.each do |node|
-            outcome = compile_node(node)
-            diagnostics.concat(Array(outcome[:diagnostics]))
-            next if outcome[:model].nil?
-
-            ref = outcome[:ref]
-            payloads[ref] = outcome[:model]
-            payload_roots[ref] = outcome[:root]
-            compiled << {
-              "node" => node.id.to_s,
-              "ref" => ref,
-              "presentation_xml" => outcome[:presentation_xml],
-            }
+          Metanorma::Core::PresentationModelCache.with(@model_cache) do
+            compile_nodes(diagnostics, payloads, payload_roots, compiled)
           end
 
           Result.new(
@@ -86,6 +80,34 @@ module Metanorma
             compiled: compiled,
             diagnostics: dedupe(diagnostics),
           )
+        ensure
+          if owned_cache
+            @model_cache&.clear
+            @model_cache = nil
+          end
+        end
+
+        def compile_nodes(diagnostics, payloads, payload_roots, compiled)
+          document_nodes.each do |node|
+            outcome = compile_node(node)
+            diagnostics.concat(Array(outcome[:diagnostics]))
+            next if outcome[:model].nil?
+
+            collect_compiled_node(outcome, node, payloads, payload_roots,
+                                  compiled)
+          end
+        end
+
+        def collect_compiled_node(outcome, node, payloads, payload_roots,
+                                  compiled)
+          ref = outcome[:ref]
+          payloads[ref] = outcome[:model]
+          payload_roots[ref] = outcome[:root]
+          compiled << {
+            "node" => node.id.to_s,
+            "ref" => ref,
+            "presentation_xml" => outcome[:presentation_xml],
+          }
         end
 
         private
@@ -265,17 +287,28 @@ module Metanorma
         end
 
         def parse_model(xml_path)
-          step = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
-          class_name = xml_flavor(xml_path)
-          klass = step.flavor_class(class_name)
-          klass.from_xml(File.read(xml_path))
-        rescue StandardError
-          step ||= Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
-          step.flavor_class("standoc").from_xml(File.read(xml_path))
+          parse_model_xml(File.read(xml_path, encoding: "UTF-8"))
         end
 
-        def xml_flavor(xml_path)
-          head = File.open(xml_path, "rb") { |io| io.read(4096).to_s }
+        def parse_model_xml(xml)
+          step = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+          klass = step.flavor_class(xml_flavor(xml))
+          parse_with_cache(xml, klass)
+        rescue StandardError
+          step ||= Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+          parse_with_cache(xml, step.flavor_class("standoc"))
+        end
+
+        def parse_with_cache(xml, klass)
+          cache = @model_cache ||
+            Metanorma::Core::PresentationModelCache.current
+          return klass.from_xml(xml) unless cache
+
+          cache.fetch_model(xml, klass) { klass.from_xml(xml) }
+        end
+
+        def xml_flavor(xml)
+          head = xml.to_s[0, 4096]
           match = head.match(XML_FLAVOR)
           match && !match[1].to_s.empty? ? match[1].to_s : "standoc"
         end
