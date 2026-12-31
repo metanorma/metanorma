@@ -30,8 +30,7 @@ Gates struck for 1.19 are listed under <<struck>>.
 | Replaced for 1.19 by the Tier-3 samples gate
   (metanorma/release-engineering#4); the #691/#1596 parity runs (legacy
   1.18.7 isodoc HTML against metanorma-document `to-html`) live outside
-  this repository and are not a 1.19 gate. `spec/iala_parity_spec.rb`
-  compares IALA with its IHO base, so it is not evidence for this gate.
+  this repository and are not a 1.19 gate.
 
 | DOCX round-trip (metanorma#138)
 | ISO DOCX round-trips cleanly.
