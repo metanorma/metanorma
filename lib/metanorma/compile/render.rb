@@ -67,7 +67,7 @@ module Metanorma
     # @param xml [Nokogiri::XML::Document] the XML document
     # @return [Nokogiri::XML::Element] the bibliographic data element
     def extract_relaton_metadata(xml)
-      xml.at("//bibdata") || xml.at("//xmlns:bibdata")
+      Metanorma::SemanticBibdata.at(xml)
     end
 
     # Re-root a bibdata Node into a document of its own. The returned
@@ -76,11 +76,7 @@ module Metanorma
     # DOM it was parsed from — for large documents that DOM is the
     # bulk of the compile's retained memory through the output phase.
     def reroot_bibdata(bibdata)
-      return bibdata unless bibdata.is_a?(Moxml::Node)
-
-      doc = Moxml.parse(bibdata.to_xml)
-      doc.at("//bibdata") || doc.at("//xmlns:bibdata") ||
-        doc.root || bibdata
+      Metanorma::SemanticBibdata.reroot(bibdata)
     end
 
     def wrap_html(options, file_extension, outfilename)
