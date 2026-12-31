@@ -1,5 +1,4 @@
 require_relative "./input/header"
-require_relative "./input/asciidoc"
 
 module Metanorma
   module Input

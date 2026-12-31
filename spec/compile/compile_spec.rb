@@ -1507,7 +1507,7 @@ RSpec.describe Metanorma::Compile do
     allow_any_instance_of(Metanorma::Compile)
       .to receive(:process_input_adoc_hdr) do |_instance, file, options|
       # Simulate the original method behavior but add sectionsplit attribute
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
+      hdr, rest = Metanorma::Input::Header.header(file)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
       # Add the sectionsplit attribute

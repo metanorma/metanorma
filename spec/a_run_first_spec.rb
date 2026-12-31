@@ -21,8 +21,8 @@ RSpec.describe Metanorma::Compile do
 
     INPUT
     expect do
-      Metanorma::Input::Asciidoc.new
-        .process(input, "test.adoc", :iso)
+      Metanorma::Input::Document.new
+        .process(input, "test.adoc", :iso, type: :iso)
     end.to raise_error(SystemExit)
   rescue SystemExit
   end

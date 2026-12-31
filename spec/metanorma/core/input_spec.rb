@@ -1,7 +1,7 @@
 require_relative "../../spec_helper"
 
-RSpec.describe Metanorma::Input::Asciidoc do
-  it "extracts Asciidoctor document attributes" do
+RSpec.describe Metanorma::Input::Header do
+  it "extracts document attributes" do
     input = <<~INPUT
       = Document title
       Author
@@ -89,7 +89,7 @@ RSpec.describe Metanorma::Input::Asciidoc do
                tocrecommendations: true, toctables: true, ulstyle: "p",
                usexinclude: true, wordcoverpage: "n", wordintropage: "o",
                wordstylesheet: "k", wordstylesheet_override: "y" }
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
         .extract_options(input)).to eq output
 
     input = <<~INPUT
@@ -155,11 +155,11 @@ RSpec.describe Metanorma::Input::Asciidoc do
       :pdf-stylesheet-override: bd
       :relaton-render-config: be
     INPUT
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
         .extract_options(input)).to eq output
   end
 
-  it "extracts Asciidoctor document attributes with default values" do
+  it "extracts document attributes with default values" do
     input = <<~INPUT
       = Document title
       Author
@@ -170,11 +170,11 @@ RSpec.describe Metanorma::Input::Asciidoc do
         hierarchicalassets: false, sourcehighlighter: true,
         suppressasciimathdup: true, tocexamples: false, tocfigures: false,
         tocrecommendations: false, toctables: false, usexinclude: true }
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_options(input)).to eq output
   end
 
-  it "extracts Asciidoctor document attributes with default values and empty settings" do
+  it "extracts document attributes with default values and empty settings" do
     input = <<~INPUT
       = Document title
       Author
@@ -194,11 +194,11 @@ RSpec.describe Metanorma::Input::Asciidoc do
         hierarchicalassets: true, sourcehighlighter: true,
         suppressasciimathdup: true, tocexamples: true, tocfigures: true,
         tocrecommendations: false, toctables: true, usexinclude: true }
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_options(input)).to eq output
   end
 
-  it "extracts Asciidoctor document attributes with default values and contrary settings" do
+  it "extracts document attributes with default values and contrary settings" do
     input = <<~INPUT
       = Document title
       Author
@@ -218,11 +218,11 @@ RSpec.describe Metanorma::Input::Asciidoc do
         hierarchicalassets: false, sourcehighlighter: false,
         suppressasciimathdup: true, tocexamples: false, tocfigures: false,
         tocrecommendations: false, toctables: false, usexinclude: false }
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_options(input)).to eq output
   end
 
-  it "extracts Asciidoctor document attributes for Metanorma" do
+  it "extracts document attributes for Metanorma" do
     input = <<~INPUT
       = Document title
       Author
@@ -235,18 +235,18 @@ RSpec.describe Metanorma::Input::Asciidoc do
     output =
       { asciimath: true, extensions: "b", novalid: true, relaton: "c",
         type: "a" }
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_metanorma_options(input)).to eq output
 
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_metanorma_options(input.gsub(":mn-", ":")))
       .to eq output
 
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_metanorma_options(input
       .sub(/document-class/, "flavor"))).to eq output
 
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_metanorma_options(input.gsub(":mn-", ":")
       .sub(/document-class/, "flavor"))).to eq output
 
@@ -254,17 +254,17 @@ RSpec.describe Metanorma::Input::Asciidoc do
       = Document title
       Author
     INPUT
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_metanorma_options(input)).to eq({})
   end
 
-  it "extracts Asciidoctor document attributes for Metanorma with no options" do
+  it "extracts document attributes for Metanorma with no options" do
     input = <<~INPUT
       = Document title
       Author
     INPUT
     output = {}
-    expect(Metanorma::Input::Asciidoc.new
+    expect(Metanorma::Input::Header
       .extract_metanorma_options(input)).to eq output
   end
 
@@ -279,9 +279,9 @@ RSpec.describe Metanorma::Input::Asciidoc do
         == Scope
         Text.
       INPUT
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      hdr, rest = Metanorma::Input::Header.header(input)
       expect(hdr).to include(":mn-document-class: iho")
-      expect(Metanorma::Input::Asciidoc.new.extract_metanorma_options(input)[:type])
+      expect(Metanorma::Input::Header.extract_metanorma_options(input)[:type])
         .to eq("iho")
       expect(rest).to start_with("== Scope")
     end
@@ -296,9 +296,9 @@ RSpec.describe Metanorma::Input::Asciidoc do
 
         == Scope
       INPUT
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      hdr, rest = Metanorma::Input::Header.header(input)
       expect(hdr).to include(":mn-output-extensions: xml,html,pdf")
-      opts = Metanorma::Input::Asciidoc.new.extract_metanorma_options(input)
+      opts = Metanorma::Input::Header.extract_metanorma_options(input)
       expect(opts[:type]).to eq("iho")
       expect(opts[:extensions]).to eq("xml,html,pdf")
       expect(rest).to start_with("== Scope")
@@ -313,14 +313,14 @@ RSpec.describe Metanorma::Input::Asciidoc do
 
         == Scope
       INPUT
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      hdr, rest = Metanorma::Input::Header.header(input)
       expect(hdr).to include("line two")
       expect(rest).to start_with("== Scope")
     end
 
     it "handles an attribute entry ending the file without a newline" do
       input = "= Document title\n:mn-a: 1\n\n:mn-b: 2"
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      hdr, rest = Metanorma::Input::Header.header(input)
       expect(hdr).to include(":mn-b: 2")
       expect(rest).to eq("")
     end
@@ -330,7 +330,7 @@ RSpec.describe Metanorma::Input::Asciidoc do
 
 content
 "
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
+      hdr, rest = Metanorma::Input::Header.header(input)
       expect(hdr).to eq(":mn-document-class: iho
 ")
       expect(rest).to eq("content

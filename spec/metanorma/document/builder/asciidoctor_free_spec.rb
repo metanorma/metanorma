@@ -16,7 +16,7 @@ RSpec.describe "model front-end build path without Asciidoctor" do
       require "metanorma/standoc"
       require "metanorma/generic"
 
-      header, = Metanorma::Input::Asciidoc.new.header(
+      header, = Metanorma::Input::Header.header(
         "= Example\n:docnumber: 1\n\nBody.\n",
       )
       raise "header split failed" unless header.include?(":docnumber: 1")
