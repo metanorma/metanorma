@@ -110,8 +110,6 @@ module Metanorma
       # definition) restate content already present in the document, so
       # numbering must not descend into it.
       SEMX_NAME = "Metanorma::Document::Components::Inline::SemxElement"
-      DEFINITION_SEMX_NAME =
-        "Metanorma::Standoc::Document::Terms::FmtDefinitionSemx"
 
       STANDOC_CLAUSE_SECTION =
         "Metanorma::Standoc::Document::Sections::ClauseSection"
@@ -182,16 +180,11 @@ module Metanorma
       #   labelled_ancestor (plateau)
       # @param units_notes [Boolean] whether the flavor numbers a note of
       #   type units
-      # @param count_definition_copies [Boolean] whether blocks copied
-      #   into a formatted term definition take numbers, as the HTML
-      #   renderer has it
 
       def initialize(profile_path, root:, labels: {},
                      numbered_preface_introduction: false,
                      sourcecode_figures: true, figures_in_blocks: true,
-                     units_notes: true, count_definition_copies: true)
-        @copy_names = [SEMX_NAME]
-        @copy_names << DEFINITION_SEMX_NAME unless count_definition_copies
+                     units_notes: true)
         @figures_in_blocks = figures_in_blocks
         @units_notes = units_notes
         @numbered_preface_introduction = numbered_preface_introduction
@@ -208,7 +201,6 @@ module Metanorma
         @preface_element = {}.compare_by_identity
         @unnamed = 0
         @unnamed_ids = {}.compare_by_identity
-        @projected = {}.compare_by_identity
         @restated_notes = {}.compare_by_identity
         content = project(root, depth: 0, annex: false)
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
@@ -265,28 +257,17 @@ module Metanorma
         label_for(element)&.value
       end
 
-      # label_for, also finding an element with neither id nor anchor.
-      def node_label(element)
-        label_for(element) || labels_by_id[@unnamed_ids[element]]
-      end
-
-      # Whether the element itself takes part in numbering. A rendered copy
-      # of one (inside a semx wrapper, say) does not, though it may share
-      # its anchor.
-      def projected?(element)
-        @projected.key?(element)
-      end
-
       # The label of a term note that has its own sequence, or nil.
       def term_note_label(element)
         return nil unless @term_note_class && element.is_a?(@term_note_class)
 
-        node_label(element)&.value
+        label = label_for(element) || labels_by_id[@unnamed_ids[element]]
+        label&.value
       end
 
       # The global cross-reference label for a model element, or nil.
       def global_for(element)
-        label = node_label(element) or return nil
+        label = label_for(element) or return nil
         RUNTIME_ENGINE ? label.global_value : label.reference
       end
 
@@ -462,7 +443,6 @@ module Metanorma
       # Projects one model element and its numbered descendants onto the
       # LADL content tree.
       def project(element, depth:, annex:)
-        @projected[element] = true
         # Before the children, which read it.
         remember_appendices(element) if kind_of_any?(element, ANNEX_NAMES)
         remember_restated_notes(element) if @term_note_class && term?(element)
@@ -508,11 +488,11 @@ module Metanorma
       # A term note inside a definition is printed from the formatted copy
       # of the definition, so only the copy takes a number.
       def remember_restated_notes(term)
-        return if @copy_names.include?(DEFINITION_SEMX_NAME)
         return unless term.class.attributes.key?(:fmt_definition)
 
         copy = term.fmt_definition or return
-        return if Array(copy.semx).all? { |semx| Array(semx.termnote).empty? }
+        copies = [copy, *Array(copy.semx)]
+        return if copies.all? { |holder| Array(holder.termnote).empty? }
 
         Array(term.definition).each do |definition|
           Array(definition.termnote).each { |note| @restated_notes[note] = true }
@@ -960,10 +940,8 @@ module Metanorma
       end
 
       def semx_element?(element)
-        @copy_names.any? do |name|
-          klass = self.class.model_class(name)
-          klass && element.is_a?(klass)
-        end
+        klass = self.class.model_class(SEMX_NAME)
+        klass && element.is_a?(klass)
       end
 
       # A node's model children in document order. Paragraphs, list

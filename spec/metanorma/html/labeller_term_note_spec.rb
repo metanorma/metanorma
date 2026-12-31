@@ -143,6 +143,36 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
     end
   end
 
+  context "with no formatted name but an autonum" do
+    let(:note_id) { ' id="termnote" autonum="1"' }
+    let(:caption_xml) { "" }
+
+    it "prints the profile's label" do
+      profile = profile_with_term_note_sequence
+      expect(render(profile.path)).to include("Note 1:")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  # The page does not print a note standing there, so the note after it
+  # shows what was counted.
+  context "directly in a formatted definition beside its original" do
+    let(:body) do
+      original = note.sub('id="termnote"', 'id="original"')
+      copy = note.sub('id="termnote"', 'id="copy"')
+      "<definition id=\"d\">#{original}</definition>" \
+        "<fmt-definition id=\"fd\">#{copy}</fmt-definition>#{note}"
+    end
+
+    it "counts the two as one" do
+      profile = profile_with_term_note_sequence
+      expect(render(profile.path)).to include("Note 2 –")
+    ensure
+      profile&.unlink
+    end
+  end
+
   context "inside a definition and its formatted copy" do
     let(:body) do
       "<definition id=\"d\">#{note.sub('id="termnote"', 'id="original"')}" \
@@ -153,6 +183,34 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
     it "takes one number, not two" do
       profile = profile_with_term_note_sequence
       expect(render(profile.path)).to include("Note 1 –")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  context "with the author's name marked apart from the caption" do
+    let(:caption_xml) do
+      "<name>Scope</name><fmt-name>" \
+        "<span class=\"fmt-caption-label\">Note to entry</span>" \
+        "<span class=\"fmt-caption-delim\"> – </span>" \
+        "<semx element=\"name\" source=\"n\">Scope</semx></fmt-name>"
+    end
+
+    it "numbers the caption and keeps the name" do
+      profile = profile_with_term_note_sequence
+      expect(render(profile.path)).to include("Note 1 – Scope")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  context "with a caption numbered in Roman numerals" do
+    let(:note_id) { ' id="termnote" autonum="i"' }
+    let(:caption) { "Note i to entry" }
+
+    it "keeps the number it has" do
+      profile = profile_with_term_note_sequence
+      expect(render(profile.path)).to include("Note i to entry –")
     ensure
       profile&.unlink
     end

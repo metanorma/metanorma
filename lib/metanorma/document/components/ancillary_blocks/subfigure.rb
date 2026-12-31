@@ -19,8 +19,6 @@ module Metanorma
           attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
           attribute :semx_id, :string
           attribute :autonum, :string
-          attribute :hidden, :boolean
-          attribute :fmt_ladl_label_data, Metanorma::Document::Components::Inline::FmtLadlLabelData
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
           attribute :fmt_xref_label,
                     Metanorma::Document::Components::Inline::FmtXrefLabelElement, collection: true
@@ -32,8 +30,6 @@ module Metanorma
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum
-            map_attribute "hidden", to: :hidden
-            map_element "fmt-ladl-label-data", to: :fmt_ladl_label_data
             map_element "name", to: :name
             map_element "image", to: :image
             map_element "svg", to: :inline_svg, raw: :element

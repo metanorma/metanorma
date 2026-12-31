@@ -1881,13 +1881,28 @@ module Metanorma
       end
 
       # The caption isodoc marks in the formatted name, unless it carries
-      # a number already or the author named the note.
+      # a number already. A name the author gave has its own element
+      # beside the caption; where it has none, the caption may be that
+      # name, so the note is left alone.
       def unnumbered_term_note_caption(note)
-        return unless Array(safe_attr(note, :name)).empty?
+        fmt_names = Array(safe_attr(note, :fmt_name))
+        return if authored_name_unmarked?(note, fmt_names)
 
-        spans = Array(safe_attr(note, :fmt_name)).flat_map { |n| Array(n.span) }
+        spans = fmt_names.flat_map { |n| Array(n.span) }
         caption = spans.find { |span| span.class_attr == "fmt-caption-label" }
-        caption unless caption && extract_plain_text(caption).match?(/\d/)
+        caption unless caption && numbered_caption?(note, caption)
+      end
+
+      def authored_name_unmarked?(note, fmt_names)
+        return false if Array(safe_attr(note, :name)).empty?
+
+        fmt_names.flat_map { |n| Array(n.semx) }
+          .none? { |semx| semx.element_attr == "name" }
+      end
+
+      def numbered_caption?(note, caption)
+        text = extract_plain_text(caption)
+        text.match?(/\d/) || text.split.include?(safe_attr(note, :autonum))
       end
 
       def kaleidl_autonum(node)
@@ -1911,12 +1926,15 @@ module Metanorma
           return "#{text}:" unless text.to_s.strip.empty?
         end
 
+        number = numbering&.term_note_label(note)
+        return "#{number}:" if number
+
         autonum = safe_attr(note, :autonum)
         if autonum && !autonum.to_s.empty?
           return "Note #{element_autonum(note)} to entry:"
         end
 
-        "#{numbering&.term_note_label(note) || 'Note to entry'}:"
+        "Note to entry:"
       end
 
       # Semantic notes (e.g. inside amendment newcontent) carry their
