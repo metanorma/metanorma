@@ -516,7 +516,19 @@ module Metanorma
       # substitutions still apply, and the legacy dumb-quote cleanup turns
       # a mid-word closing apostrophe back into a straight one.
       def smartquotes?
+        return @smartquotes_override unless @smartquotes_override.nil?
+
         @node.nil? || @node.attr("smartquotes") != "false"
+      end
+
+      # Content outside the legacy smartquotes_cleanup (boilerplate) keeps
+      # its straight typography while the document's smartquotes are on.
+      def with_smartquotes_disabled
+        saved = @smartquotes_override
+        @smartquotes_override = false
+        yield
+      ensure
+        @smartquotes_override = saved
       end
 
       def dumbquote_typography(text)
@@ -1133,6 +1145,8 @@ module Metanorma
 
         text = identifier.content.to_s
         type = identifier.type.to_s
+        return text if type == "metanorma"
+
         if !type.empty? && !DOCID_PREFIX_OMIT.include?(type) &&
             !docid_has_prefix?(text, type)
           text = "#{type} #{text}"
@@ -1145,6 +1159,33 @@ module Metanorma
 
         rest = text[prefix.length]
         rest.nil? || !rest.match?(/[[:alnum:]_]/)
+      end
+
+      # The docidentifier the legacy select_docid reads for a citation:
+      # an authored metanorma label wins, then the primary identifier, then
+      # the first non-DOI identifier.
+      def citeas_identifier(item)
+        docids = Array(item.docidentifier)
+        return nil if docids.empty?
+
+        language = (@node&.attr("language") || @converter&.lang).to_s
+        docids.find { |docid| docid.type.to_s == "metanorma" } ||
+          docids.find do |docid|
+            docid.primary && !docid.language.to_s.empty? &&
+              docid.language.to_s == language
+          end ||
+          docids.find do |docid|
+            docid.primary && docid.language.to_s.empty?
+          end ||
+          docids.find(&:primary) ||
+          docids.find do |docid|
+            docid.type.to_s != "DOI" && !docid.language.to_s.empty? &&
+              docid.language.to_s == language
+          end ||
+          docids.find do |docid|
+            docid.type.to_s != "DOI" && docid.language.to_s.empty?
+          end ||
+          docids.find { |docid| docid.type.to_s != "DOI" }
       end
 
       # The legacy empty_docid_to_title cleanup: a normative reference

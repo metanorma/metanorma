@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "uri"
+
 module Metanorma
   module Document
     class Builder
@@ -24,6 +26,7 @@ module Metanorma
             def apply(parsed, core)
               mark_autolinks(parsed, core) if parsed
               unwrap_unbound_autolinks(core)
+              split_bare_emails(core)
             end
 
             private
@@ -104,6 +107,135 @@ module Metanorma
               else
                 ""
               end
+            end
+
+            EMAIL_CHARS = (
+              "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ" \
+              "0123456789.!#$%&'*+/=?^_`{|}~@-"
+            ).freeze
+            VERBATIM_BLOCKS = [
+              ::Ceradoc::CoreModel::SourceBlock,
+              ::Ceradoc::CoreModel::ListingBlock,
+              ::Ceradoc::CoreModel::LiteralBlock,
+              ::Ceradoc::CoreModel::PassBlock,
+              ::Ceradoc::CoreModel::StemBlock,
+              ::Ceradoc::CoreModel::CommentBlock,
+            ].freeze
+            VERBATIM_INLINE = %w[monospace stem].freeze
+            private_constant :EMAIL_CHARS, :VERBATIM_BLOCKS, :VERBATIM_INLINE
+
+            # The legacy inline anchor conversion turns a bare e-mail
+            # address into a link whose visible contents are empty (the
+            # Asciidoctor e-mail node's text is the address, which the
+            # converter suppresses when it repeats the mailto target).
+            def split_bare_emails(core)
+              split_emails_in(core)
+            end
+
+            def split_emails_in(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| split_emails_in(child, seen) }
+                return
+              end
+              return unless node.is_a?(::Lutaml::Model::Serializable)
+              return if verbatim_email_parent?(node)
+
+              node.class.attributes.each_key do |name|
+                next if SKIP_ATTRIBUTES.include?(name)
+
+                value = node.public_send(name)
+                if value.is_a?(Array)
+                  updated, changed = split_email_children(value)
+                  node.public_send("#{name}=", updated) if changed
+                  split_emails_in(updated, seen)
+                elsif value.is_a?(::Lutaml::Model::Serializable)
+                  split_emails_in(value, seen)
+                end
+              end
+            end
+
+            def verbatim_email_parent?(node)
+              return true if VERBATIM_BLOCKS.any? { |klass| node.is_a?(klass) }
+              return true if node.is_a?(::Ceradoc::CoreModel::LinkElement)
+              node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                VERBATIM_INLINE.include?(node.resolve_format_type)
+            end
+
+            def split_email_children(children)
+              updated = []
+              changed = false
+              children.each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  pieces = email_pieces(child.text.to_s)
+                  if pieces
+                    updated.concat(pieces)
+                    changed = true
+                    next
+                  end
+                end
+                updated << child
+              end
+              [updated, changed]
+            end
+
+            def email_pieces(text)
+              pieces = []
+              buffer = +""
+              found = false
+              index = 0
+              while index < text.length
+                char = text[index]
+                unless EMAIL_CHARS.include?(char)
+                  buffer << char
+                  index += 1
+                  next
+                end
+                start = index
+                index += 1 while index < text.length &&
+                  EMAIL_CHARS.include?(text[index])
+                run = text[start...index]
+                email = valid_email_prefix(run)
+                unless email
+                  buffer << run
+                  next
+                end
+                found = true
+                unless buffer.empty?
+                  pieces << ::Ceradoc::CoreModel::TextContent.new(
+                    text: buffer,
+                  )
+                end
+                buffer = +""
+                pieces << ::Ceradoc::CoreModel::LinkElement.new(
+                  target: "mailto:#{email}",
+                )
+                buffer << run[email.length..].to_s
+              end
+              return nil unless found
+
+              unless buffer.empty?
+                pieces << ::Ceradoc::CoreModel::TextContent.new(text: buffer)
+              end
+              pieces
+            end
+
+            def valid_email_prefix(run)
+              return nil unless run.include?("@")
+
+              candidate = run.dup
+              while !candidate.empty?
+                if URI::MailTo::EMAIL_REGEXP.match?(candidate) &&
+                    candidate.split("@", 2).last.include?(".")
+                  return candidate
+                end
+                return nil unless %w[- .].include?(candidate[-1])
+
+                candidate = candidate[0...-1]
+              end
+              nil
             end
 
             def each_children(node, seen = {}.compare_by_identity, &blk)

@@ -211,6 +211,38 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xref.display_text.text.join).to eq("spaced display")
   end
 
+  it "renders a bare e-mail address as an empty mailto link" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      E-mail: copyright@pdfa.org
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    link = paragraph.link.first
+    expect(link.target).to eq("mailto:copyright@pdfa.org")
+    expect(Array(link.content)).to be_empty
+    expect(paragraph.text).to eq(["E-mail: "])
+  end
+
+  it "leaves a bare cross reference without display text" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See <<target>>.
+
+      [[target]]
+      === Target
+    ADOC
+
+    xref = first_clause(root).paragraphs.first.xref.first
+    expect(xref.display_text).to be_nil
+  end
+
   it "joins CJK source lines without inserting a space" do
     root = build_source(<<~ADOC)
       = Example

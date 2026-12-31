@@ -143,11 +143,13 @@ module Metanorma
               annotations.apply(item)
             end
           end
+          apply_usrlbl_docid(item, ref)
           code = ref[:analyse_code] || {}
           item.suppress_identifier = true if code[:dropid]
           item.hidden = true if code[:hidden]
           apply_biblio_tag_display(item, entry)
           apply_entry_i18n(item)
+          cleanup_empty_name_elements(item)
           anchor = entry.anchor_name.to_s
           unless anchor.empty?
             item.anchor = anchor
@@ -162,6 +164,66 @@ module Metanorma
           Array(item.title).any? do |title|
             !title.content.to_s.empty?
           end
+        end
+
+        # The legacy emend_biblio_usrlbl cleanup: a citation's parenthesised
+        # label (`(PDF/X series)ISO 15930`) becomes a metanorma docidentifier
+        # immediately after the record's first docidentifier.
+        def apply_usrlbl_docid(item, ref)
+          usrlbl = ref[:usrlbl].to_s
+          return if usrlbl.strip.empty?
+
+          content = meta_code(usrlbl)
+          docids = Array(item.docidentifier)
+          return if docids.any? do |docid|
+            docid.type.to_s == "metanorma" &&
+              docid.content.to_s == content
+          end
+
+          docid = docidentifier(content, "metanorma")
+          item.docidentifier =
+            if docids.empty?
+              [docid]
+            else
+              [docids.first, docid, *docids.drop(1)]
+            end
+        end
+
+        # The legacy empty_element_cleanup drops empty text elements from a
+        # record's person names; relaton-bib's initialized-empty forename
+        # collection otherwise serializes `<forename .../>`.
+        def cleanup_empty_name_elements(item)
+          Array(item.contributor).each do |contributor|
+            person = contributor.person
+            next unless person
+
+            cleanup_full_name(person.name)
+          end
+          Array(item.relation).each do |relation|
+            cleanup_empty_name_elements(relation.bibitem) if relation.bibitem
+          end
+        end
+
+        def cleanup_full_name(name)
+          return unless name.is_a?(::Relaton::Bib::FullName)
+
+          name.forename = Array(name.forename).reject do |value|
+            localized_text_empty?(value)
+          end
+          name.prefix = Array(name.prefix).reject do |value|
+            localized_text_empty?(value)
+          end
+          name.addition = Array(name.addition).reject do |value|
+            localized_text_empty?(value)
+          end
+          %i[surname completename formatted_initials abbreviation].each do |field|
+            value = name.public_send(field)
+            name.public_send("#{field}=", nil) if localized_text_empty?(value)
+          end
+        end
+
+        def localized_text_empty?(value)
+          value.nil? || value.content.to_s.strip.empty?
         end
 
         def stripped_docids(item)
@@ -632,7 +694,7 @@ module Metanorma
           return if code.strip.empty?
 
           if /\A\[\d+\]\z/.match?(code) || /\A\(.+\)/.match?(code)
-            docidentifier(code, "metanorma")
+            docidentifier(meta_code(code), "metanorma")
           elsif /\A\d+\z/.match?(code.strip)
             docidentifier(code, nil)
           else

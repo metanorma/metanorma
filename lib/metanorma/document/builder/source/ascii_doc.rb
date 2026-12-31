@@ -117,6 +117,8 @@ module Metanorma
           autoload :TableStyles, "#{__dir__}/ascii_doc/table_styles"
           # Bare and explicit link macros.
           autoload :Links, "#{__dir__}/ascii_doc/links"
+          # Resilient include resolution for the paired AsciiDoc parse model.
+          autoload :ParsedIncludes, "#{__dir__}/ascii_doc/parsed_includes"
 
           # The legacy Asciidoctor build compiles in safe mode rooted at
           # the document base directory: an include that is missed or
@@ -969,8 +971,7 @@ module Metanorma
             # Resolve the AsciiDoc parse model's includes too, so the
             # block-level rules pair its nodes with the resolved CoreModel.
             def resolve_parsed(parsed, base_dir)
-              ::Ceradoc::AsciiDoc::Model::Resolver.new(includes: true)
-                .resolve_document(parsed, File.expand_path(base_dir))
+              ParsedIncludes.resolve(parsed, base_dir)
             rescue StandardError
               parsed
             end
@@ -2146,7 +2147,9 @@ module Metanorma
             end
 
             def clear_bare_cross_reference(original, node)
-              node.content = nil if Array(original.args).empty?
+              args = Array(original.args)
+              bare = args.empty? || args.all? { |arg| arg.to_s.strip.empty? }
+              node.content = nil if bare
             end
 
             # A cross reference whose display text carries a passthrough
