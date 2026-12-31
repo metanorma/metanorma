@@ -159,6 +159,10 @@ module Metanorma
           unless anchor.empty?
             item.anchor = anchor
             item.id = "_#{Metanorma::Utils.random_uuid}"
+            if Array(item.docidentifier).empty? &&
+                entry.document_id.to_s.strip.empty?
+              item.docidentifier = [docidentifier(anchor, nil)]
+            end
           end
           apply_attachment(item, ref)
           add_abstract_paragraph_ids(item)
