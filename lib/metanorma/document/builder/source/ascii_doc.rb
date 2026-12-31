@@ -256,6 +256,7 @@ module Metanorma
               nested_lists(core)
               merge_sibling_lists(core)
               flatten_list_continuations(core)
+              mixed_marker_lists(core)
               recover_image_blocks(core)
               recover_page_break_roles(core)
               DefinitionLists.apply(parsed, core) if parsed
@@ -325,7 +326,8 @@ module Metanorma
               Array(list.items).each do |item|
                 nested = Array(item.children).select do |child|
                   child.is_a?(::Ceradoc::CoreModel::ListBlock) &&
-                    list_depth(child) <= list_depth(list)
+                    list_depth(child) <= list_depth(list) &&
+                    same_list_marker?(list, child)
                 end
                 unless nested.empty?
                   item.children = Array(item.children) - nested
@@ -340,6 +342,11 @@ module Metanorma
               list.items = items
             end
 
+            def same_list_marker?(parent, child)
+              Array(parent.items).first&.marker.to_s ==
+                Array(child.items).first&.marker.to_s
+            end
+
             def trim_list_item_text(item)
               children = Array(item.children)
               inline = children.take_while do |child|
@@ -351,6 +358,65 @@ module Metanorma
               return unless last.is_a?(::Ceradoc::CoreModel::TextContent)
 
               last.text = last.text.to_s.rstrip
+            end
+
+            # AsciiDoc nests a list item carrying a different marker inside
+            # the preceding item; the CoreModel keeps the mixed-marker items
+            # as siblings in one list.
+            def mixed_marker_lists(core)
+              collect_nodes(core, ::Ceradoc::CoreModel::ListBlock)
+                .each { |list| nest_mixed_marker_items(list) }
+            end
+
+            def nest_mixed_marker_items(list)
+              items = Array(list.items)
+              return if items.size < 2
+
+              primary = items.first.marker.to_s
+              return if items.all? { |item| item.marker.to_s == primary }
+
+              result = []
+              nested = nil
+              nested_marker = nil
+              items.each do |item|
+                marker = item.marker.to_s
+                if marker == primary
+                  result << item
+                  nested = nil
+                  nested_marker = nil
+                  next
+                end
+                if nested.nil? || nested_marker != marker
+                  parent = result.last
+                  if parent.nil?
+                    result << item
+                    next
+                  end
+                  nested = ::Ceradoc::CoreModel::ListBlock.new(
+                    marker_type: marker_type_for_list(marker),
+                    marker_level: (list.marker_level || 1) + 1,
+                  )
+                  if parent.nested_list.nil?
+                    parent.nested_list = nested
+                  elsif parent.nested_list.marker_type.to_s ==
+                      nested.marker_type.to_s
+                    nested = parent.nested_list
+                  else
+                    parent.nested_list.items =
+                      Array(parent.nested_list.items) + [item]
+                    next
+                  end
+                  nested_marker = marker
+                end
+                nested.items = Array(nested.items) + [item]
+              end
+              list.items = result
+            end
+
+            def marker_type_for_list(marker)
+              marker.match?(/\A\.+\z/) ||
+                marker.match?(/\A[0-9]+[.)]\z/) ||
+                marker.match?(/\A[a-zA-Z][.)]\z/) ? "ordered" : "unordered"
             end
 
             # An image block macro inside a list item continuation reaches

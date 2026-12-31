@@ -9,7 +9,7 @@ module Metanorma
     # fields the presentation XML adds to a bibitem.
     class ReferenceItemData < ::Relaton::Bib::ItemData
       attr_accessor :anchor, :biblio_tag, :semx_id, :suppress_identifier,
-                    :hidden
+                    :hidden, :biblio_tag_display
     end
 
     # The document bibliography entry as the semantic XML carries it: the
@@ -28,6 +28,7 @@ module Metanorma
       attribute :hidden, :boolean
       attribute :biblio_tag,
                 Metanorma::Document::Components::Inline::BiblioTagElement
+      attribute :biblio_tag_display, ::Relaton::Bib::Docidentifier
       # Upstream documents carry several <formattedref> elements per
       # bibitem; keep the leading one, as Relaton's own bibitem does.
       attribute :formattedref,
@@ -46,6 +47,23 @@ module Metanorma
         map_attribute "suppress_identifier", to: :suppress_identifier
         map_attribute "hidden", to: :hidden
         map_element "biblio-tag", to: :biblio_tag
+        map_element "docidentifier", to: :biblio_tag_display
+        # The legacy emend_biblio_display_tag appends its docidentifier at
+        # the end of the bibitem; keep that rule last in the mapping order
+        # even though element mappings with the same name share one key.
+        hash = elements_hash
+        key = hash.keys.find do |candidate|
+          Array(hash[candidate]).any? do |rule|
+            rule.respond_to?(:to) && rule.to == :biblio_tag_display
+          end
+        end
+        if key
+          rules = Array(hash[key])
+          trailing = rules.find { |r| r.to == :biblio_tag_display }
+          remaining = rules.reject { |r| r.equal?(trailing) }
+          hash[key] = remaining.size == 1 ? remaining.first : remaining
+          hash[:"__trailing_docidentifier__"] = trailing
+        end
       end
     end
 
@@ -53,7 +71,7 @@ module Metanorma
     # model carries it as a ReferenceItem.
     module ReferenceAnchor
       attr_accessor :anchor, :biblio_tag, :semx_id, :suppress_identifier,
-                    :hidden
+                    :hidden, :biblio_tag_display
     end
   end
 end

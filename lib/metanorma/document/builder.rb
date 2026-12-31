@@ -566,6 +566,47 @@ module Metanorma
         with_smartquotes_state { smart_text(substitute_attributes(text)) }
       end
 
+      # A block name/caption (table, figure, example) parses its block title
+      # as AsciiDoc inline content, so emphasis and other inline markup in
+      # the title render as inline elements.
+      def title_name_element(text, path = "name")
+        element = C::Inline::NameWithIdElement.new(
+          id: "_#{Metanorma::Utils.random_uuid}",
+        )
+        value = text.to_s
+        return element if value.empty?
+
+        paragraph = inline_title_paragraph(value)
+        children = paragraph ? Array(paragraph.children) : []
+        if children.empty?
+          append(element, "#text", title_text(value))
+        else
+          inline_content(element, paragraph, path, children: children)
+        end
+        element
+      end
+
+      def inline_title_paragraph(text)
+        @inline_title_cache ||= {}
+        @inline_title_cache[text] ||= begin
+          core = ::Ceradoc::AsciiDoc.parse_to_core("#{text}\n")
+          find_first_paragraph(core)
+        rescue StandardError
+          nil
+        end
+      end
+
+      def find_first_paragraph(node)
+        return nil if node.nil?
+        return node if node.is_a?(CORE::ParagraphBlock)
+
+        Array(node.children).each do |child|
+          found = find_first_paragraph(child)
+          return found if found
+        end
+        nil
+      end
+
       def unsupported(node, path, detail = nil)
         raise UnsupportedNode,
               "#{node.class} at #{path}#{": #{detail}" if detail}"
@@ -1513,11 +1554,9 @@ module Metanorma
         klass = node.attr("class").to_s
         result.class_attr = klass unless klass.empty?
         result.anchor = node.id if node.id && !node.id.to_s.empty?
-        name = title_text(node.title) if node.title
+        name = node.title.to_s if node.title
         unless name.nil? || name.empty?
-          result.name = C::Inline::NameWithIdElement.new(
-            id: "_#{Metanorma::Utils.random_uuid}", text: name,
-          )
+          result.name = title_name_element(node.title, "#{path}/name")
         end
         unsupported(node, path, "table grid") if node.grid
         columns = TableColumns.parse(node.cols)

@@ -261,6 +261,38 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(paragraph.text).to eq(["E-mail: "])
   end
 
+  it "renders inline markup in a table name" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      .Explicit *Metadata* usage
+      |===
+      |A |B
+      |===
+    ADOC
+
+    name = first_clause(root).tables.first.name
+    expect(name.to_xml).to include("<strong>Metadata</strong>")
+  end
+
+  it "keeps a differently-marked nested list nested" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * Metadata for associated files should be located in the
+      specification dictionary or - for embedded file streams
+      - in the respective embedded file stream dictionary.
+    ADOC
+
+    list = first_clause(root).unordered_lists.first
+    expect(list.listitem.size).to eq(1)
+    expect(list.listitem.first.unordered_lists).not_to be_empty
+  end
+
   it "applies block options from the attribute line before an image" do
     root = build_source(<<~ADOC)
       = Example

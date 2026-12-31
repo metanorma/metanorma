@@ -310,11 +310,10 @@ module Metanorma
           display = bibliography_tag_display(display)
           return if display.empty? || display == entry.anchor_name.to_s
 
-          docid = ::Relaton::Bib::Docidentifier.new(
+          item.biblio_tag_display = ::Relaton::Bib::Docidentifier.new(
             type: "biblio-tag-display", scope: "biblio-tag",
             content: display,
           )
-          item.docidentifier = Array(item.docidentifier) + [docid]
         end
 
         def bibliography_tag_display(display)
