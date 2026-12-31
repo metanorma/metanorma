@@ -1779,8 +1779,13 @@ module Metanorma
       # attribute.
       def unnumbered_option?(node)
         node.attr("unnumbered").to_s == "true" ||
-          node.attr("style").to_s.split("%").include?("unnumbered") ||
-          node.attr("options").to_s.split(/[,\s]+/).include?("unnumbered")
+          Array(node.element_attributes).any? do |attribute|
+            value = attribute.value.to_s
+            tokens = value.split(/[,\s]+/)
+            tokens.any? { |token| token.split("%").include?("unnumbered") } ||
+              (attribute.name.to_s == "options" &&
+                tokens.include?("unnumbered"))
+          end
       end
 
       # A table cell's content: inline runs form a paragraph; blocks (an
