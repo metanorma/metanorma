@@ -11,6 +11,8 @@ module Metanorma
           attribute :anchor, :string
           attribute :semx_id, :string
           attribute :autonum, :string
+          attribute :number, :string
+          attribute :unnumbered, :boolean
           attribute :p, Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
           attribute :ol, Metanorma::Document::Components::Lists::OrderedList,
@@ -32,6 +34,8 @@ module Metanorma
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "autonum", to: :autonum, render_empty: true
+            map_attribute "number", to: :number
+            map_attribute "unnumbered", to: :unnumbered
             map_element "name", to: :name
             map_element "p", to: :p
             map_element "ol", to: :ol

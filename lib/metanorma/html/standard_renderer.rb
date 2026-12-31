@@ -1901,6 +1901,8 @@ module Metanorma
       end
 
       def numbered_caption?(note, caption)
+        return true if Array(caption.semx).any? { |s| s.element_attr == "autonum" }
+
         text = extract_plain_text(caption)
         text.match?(/\d/) || text.split.include?(safe_attr(note, :autonum))
       end

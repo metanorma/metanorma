@@ -485,17 +485,18 @@ module Metanorma
         Array(annex.appendix).each { |appendix| @appendices[appendix] = true }
       end
 
-      # A term note inside a definition is printed from the formatted copy
-      # of the definition, so only the copy takes a number.
+      # A term that has a formatted definition prints that one alone, and
+      # only what its semx holds: term notes in the original definition or
+      # directly in the formatted one take no number.
       def remember_restated_notes(term)
-        return unless term.class.attributes.key?(:fmt_definition)
+        return unless term.class.attributes.key?(:fmt_definition) &&
+          term.fmt_definition
 
-        copy = term.fmt_definition or return
-        copies = [copy, *Array(copy.semx)]
-        return if copies.all? { |holder| Array(holder.termnote).empty? }
+        [*Array(term.definition), term.fmt_definition].each do |holder|
+          # ISO's definitions hold no term notes.
+          next unless holder.class.attributes.key?(:termnote)
 
-        Array(term.definition).each do |definition|
-          Array(definition.termnote).each { |note| @restated_notes[note] = true }
+          Array(holder.termnote).each { |note| @restated_notes[note] = true }
         end
       end
 

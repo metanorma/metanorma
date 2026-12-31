@@ -41,7 +41,7 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
   end
 
   # The ISO profile with a term note sequence of its own added.
-  def profile_with_term_note_sequence
+  def profile_with_term_note_sequence(sequence = "DecimalNumericSequence")
     source = File.read(iso_profile).sub('"id:note_labeller",', '\0 "id:termnote_labeller",')
       .sub("templates = [", '\0 TermNoteLabelTemplate,')
     file = Tempfile.new(["termnote", ".lml"])
@@ -54,7 +54,7 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
 
       instance TermNoteLabeller < Labeller {
         id = "termnote_labeller"
-        sequence = DecimalNumericSequence
+        sequence = #{sequence}
         context = SubclauseContext
         type = "termnote"
         template = TermNoteLabelTemplate
@@ -155,8 +155,7 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
     end
   end
 
-  # The page does not print a note standing there, so the note after it
-  # shows what was counted.
+  # The page does not print a note standing there, so it takes no number.
   context "directly in a formatted definition beside its original" do
     let(:body) do
       original = note.sub('id="termnote"', 'id="original"')
@@ -165,9 +164,9 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
         "<fmt-definition id=\"fd\">#{copy}</fmt-definition>#{note}"
     end
 
-    it "counts the two as one" do
+    it "counts neither" do
       profile = profile_with_term_note_sequence
-      expect(render(profile.path)).to include("Note 2 –")
+      expect(render(profile.path)).to include("Note 1 –")
     ensure
       profile&.unlink
     end
@@ -177,12 +176,13 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
     let(:body) do
       "<definition id=\"d\">#{note.sub('id="termnote"', 'id="original"')}" \
         "</definition><fmt-definition id=\"fd\">" \
-        "<semx element=\"definition\" source=\"d\">#{note}</semx></fmt-definition>"
+        "<semx element=\"definition\" source=\"d\">#{note}</semx></fmt-definition>" \
+        "#{note.sub('id="termnote"', 'id="next"')}"
     end
 
     it "takes one number, not two" do
       profile = profile_with_term_note_sequence
-      expect(render(profile.path)).to include("Note 1 –")
+      expect(render(profile.path).scan(/Note \d –/)).to eq ["Note 1 –", "Note 2 –"]
     ensure
       profile&.unlink
     end
@@ -211,6 +211,63 @@ RSpec.describe Metanorma::Html::Labeller, "a term note that stands alone" do
     it "keeps the number it has" do
       profile = profile_with_term_note_sequence
       expect(render(profile.path)).to include("Note i to entry –")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  context "with a number the author set" do
+    let(:note_id) { ' id="termnote" number="7" autonum="7"' }
+    let(:caption) do
+      'Note <semx element="autonum" source="termnote">7</semx> to entry'
+    end
+
+    it "keeps that number" do
+      profile = profile_with_term_note_sequence
+      expect(render(profile.path)).to include("Note 7 to entry –")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  context "after a note marked unnumbered" do
+    let(:body) do
+      "<termnote id=\"plain\" unnumbered=\"true\"><p>Aside.</p></termnote>" \
+        "#{note}"
+    end
+
+    it "is the first to take a number" do
+      profile = profile_with_term_note_sequence
+      page = render(profile.path)
+      expect(page).to include("Note to entry:", "Note 1 –")
+      expect(page).not_to include("Note 2")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  context "after a definition whose formatted copy leaves the note out" do
+    let(:body) do
+      original = note.sub('id="termnote"', 'id="original"')
+      "<definition id=\"d\">#{original}</definition>" \
+        "<fmt-definition id=\"fd\"><p>A thing.</p></fmt-definition>#{note}"
+    end
+
+    it "does not count the note that is not printed" do
+      profile = profile_with_term_note_sequence
+      expect(render(profile.path)).to include("Note 1 –")
+    ensure
+      profile&.unlink
+    end
+  end
+
+  context "with a Roman number joined to the caption" do
+    let(:note_id) { ' id="termnote" autonum="i"' }
+    let(:caption) { '注釈<semx element="autonum" source="termnote">i</semx>' }
+
+    it "keeps the number it has" do
+      profile = profile_with_term_note_sequence("RomanLowerNumericSequence")
+      expect(render(profile.path)).to include("注釈i –")
     ensure
       profile&.unlink
     end
