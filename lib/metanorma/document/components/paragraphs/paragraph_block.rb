@@ -65,9 +65,6 @@ module Metanorma
                     collection: true
           attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
-          attribute :sources,
-                    Metanorma::Document::Components::ReferenceElements::SourceElement,
-                    collection: true
           # MN nests trailing examples inside the last <p>; string-typed
           # to avoid the eager ParagraphBlock⇄ExampleBlock load cycle.
           attribute :example,
@@ -173,7 +170,6 @@ module Metanorma
             map_element "concept", to: :concept
             map_element "fn", to: :fn
             map_element "note", to: :note
-            map_element "source", to: :sources
             map_element "dl", to: :dl
             map_element "key", to: :key
             map_element "example", to: :example

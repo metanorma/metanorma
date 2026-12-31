@@ -84,6 +84,40 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(quote.source.locality_stack.first.locality.first.type).to eq("clause")
     expect(quote.source.locality_stack.first.locality.first.reference_from)
       .to eq("1")
+    expect(quote.to_xml).to include(%(<source type="inline" bibitemid="ISO7301">))
+  end
+
+  it "keeps explicit link text that differs from the target" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See https://www.iso.org/members.html[www.iso.org/members.html].
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.to_xml).to include(
+      ">www.iso.org/members.html</link>",
+    )
+  end
+
+  it "omits the colgroup for widthless column specifications" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="<,^,^,^,^",headerrows=2]
+      |===
+      |A |B |C |D |E
+      |1 |2 |3 |4 |5
+      |===
+    ADOC
+
+    table = first_clause(root).tables.first
+    expect(table.colgroup).to be_nil
+    expect(table.to_xml).not_to include("<colgroup")
   end
 
   it "applies table header rows, footer rows and column alignments" do

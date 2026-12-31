@@ -957,9 +957,7 @@ module Metanorma
             end
             element.target = node.target if format == "link"
             if format == "link"
-              autolink = node.attr("link-autolink")
-              skip = autolink == "true" ||
-                (autolink.nil? && node.content.to_s == node.target.to_s)
+              skip = link_without_visible_text?(node)
               inline_content(element, node, path) unless skip
             else
               inline_content(element, node, path)
@@ -1121,6 +1119,26 @@ module Metanorma
           end
         end
         result
+      end
+
+      # The legacy anchor conversion empties a link's contents when the
+      # visible text repeats its target (a bare URL/email autolink, or an
+      # explicit link whose text is the target, minus `mailto:` for e-mail).
+      def link_without_visible_text?(node)
+        return false unless Array(node.children).empty?
+
+        visible = node.content.to_s
+        target = node.target.to_s
+        visible.empty? || visible == target ||
+          visible == target.sub(/\Amailto:/, "")
+      end
+
+      # A table's `[cols="..."]` values carry an explicit width only when
+      # every column spec names a digit; widthless specs (`<,^`, `~,a`) get
+      # no colgroup in the legacy presentation output.
+      def explicit_column_widths?(specs)
+        values = Array(specs).map(&:to_s)
+        values.size > 1 && values.all? { |spec| spec.match?(/\d/) }
       end
 
       # The citation a cross reference's target resolves to (the bibliography
@@ -1503,7 +1521,7 @@ module Metanorma
         end
         unsupported(node, path, "table grid") if node.grid
         columns = TableColumns.parse(node.cols)
-        if columns.size > 1
+        if columns.size > 1 && explicit_column_widths?(node.cols)
           result.colgroup = C::Tables::ColGroupElement.new(col: columns.map do |column|
             C::Tables::ColElement.new(
               width: TableColumns.width_string(column.percentage),

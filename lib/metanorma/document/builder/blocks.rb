@@ -441,11 +441,12 @@ module Metanorma
         # and the cited work the quote block carries.
         def apply_quote_metadata(quote, node)
           author, citation = quote_attributes(node)
-          unless author.to_s.empty?
-            quote.author = C::MultiParagraph::QuoteAuthorElement.new(text: author)
-          end
           source = quote_source(citation)
-          quote.source = source if source
+          append(quote, "source", source) if source
+          unless author.to_s.empty?
+            append(quote, "author",
+                   C::MultiParagraph::QuoteAuthorElement.new(text: author))
+          end
         end
 
         def quote_attributes(node)
