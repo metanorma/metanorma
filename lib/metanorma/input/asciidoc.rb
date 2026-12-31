@@ -1,3 +1,5 @@
+require_relative "../semantic_bibdata"
+
 module Metanorma
   module Input
     # Asciidoc input processor. Wraps Asciidoctor to convert raw
@@ -47,6 +49,10 @@ module Metanorma
                      syntax_highlighter_factory:
                        Metanorma::Core::NullSyntaxHighlighterFactory,
                      attributes: attrs }
+        # The compile's sink for the bibdata node the converter re-roots
+        # from the semantic DOM it serialises (metanorma#2150). The
+        # converter reads it back off the Asciidoctor document options.
+        forward_bibdata_sink(options, out_opts)
         # A string conversion without base_dir anchors Asciidoctor at the
         # process working directory: asset macro targets and the
         # safe-mode include jail all resolve against it, making the
@@ -55,6 +61,13 @@ module Metanorma
         options[:base_dir] and
           out_opts[:base_dir] = File.expand_path(options[:base_dir])
         ::Asciidoctor.convert(file, out_opts)
+      end
+
+      # Forward the compile's bibdata sink (metanorma#2150) into the
+      # Asciidoctor options, where the converter reads it.
+      def forward_bibdata_sink(options, out_opts)
+        sink = options[Metanorma::SemanticBibdata::SINK_OPTION]
+        out_opts[Metanorma::SemanticBibdata::SINK_OPTION] = sink if sink
       end
 
       # Split a raw Asciidoc file into its header and body. The header

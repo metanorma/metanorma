@@ -24,6 +24,7 @@ require_relative "validator"
 # namespace file is loaded here, so FontistHelper and FontWeights are
 # registered on every path that compiles.
 require_relative "../util"
+require_relative "../semantic_bibdata"
 require_relative "compile_options"
 require_relative "../../metanorma/core"
 require_relative "../diagnostic/precono_presenter"
@@ -84,6 +85,7 @@ module Metanorma
       @diagnostics_basename = nil
       @processor_options = nil
       @processor_options_source = nil
+      @semantic_bibdata = nil
       process_options!(filename, options)
       @timer = PhaseTimer.new(PhaseTimer.mode(options),
                               File.basename(filename))
@@ -110,8 +112,9 @@ module Metanorma
       # here, not in generate_semantic_xml. The bibdata may be nil, so
       # the guard answers it wrapped.
       parsed = stage_guard(:parse, options) do
-        [semantic_bibdata(semantic_xml)]
+        [semantic_bibdata(semantic_xml, @semantic_bibdata)]
       end or return nil
+      @semantic_bibdata = nil
       bibdata = parsed.first
       retention_probe("bibdata-rerooted") if @retention_probe
       output_paths = prepare_output_paths(filename, bibdata, options)
@@ -305,8 +308,15 @@ module Metanorma
     # phase, and its live slots are what every GC marking pass walks
     # (#748). Re-rooting it into its own tiny document, with the full
     # DOM local to this method, leaves that DOM collectable on return.
-    def semantic_bibdata(semantic_xml)
-      reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
+    #
+    # The converter parses the semantic XML on its way to the string
+    # this compile receives; it hands the re-rooted bibdata back while
+    # its DOM is alive, so the semantic XML is not parsed again here.
+    # Sources that produce no capture (XML input, a processor without
+    # the converter hook) fall back to parsing the semantic XML.
+    def semantic_bibdata(semantic_xml, captured = nil)
+      captured ||
+        reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
     end
 
     # Step 2: Prepare output paths for generated files
@@ -420,7 +430,19 @@ module Metanorma
       file = process_input_adoc_hdr(file, options)
       file = process_input_adoc_includes(file, filename, options[:base_dir])
       update_options_after_preprocessing(file, options, @adoc_header)
-      [file, @processor.input_to_isodoc(file, filename, options)]
+      [file, input_to_isodoc_with_bibdata(file, filename, options)]
+    end
+
+    # The converter parses the semantic XML it serialises; while its DOM
+    # is alive it re-roots the bibdata node into the per-compile sink,
+    # so semantic_bibdata does not parse the semantic XML a second time.
+    def input_to_isodoc_with_bibdata(file, filename, options)
+      sink = {}
+      options[Metanorma::SemanticBibdata::SINK_OPTION] = sink
+      @processor.input_to_isodoc(file, filename, options)
+    ensure
+      options.delete(Metanorma::SemanticBibdata::SINK_OPTION)
+      @semantic_bibdata = sink[Metanorma::SemanticBibdata::SINK_KEY]
     end
 
     # need to update options, for any content added;
