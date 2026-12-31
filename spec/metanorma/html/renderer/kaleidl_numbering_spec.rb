@@ -115,6 +115,32 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
 
   # isodoc's own numbers for these documents, read from its presentation XML.
   {
+    "a formula in a requirement in the document sequence" => [
+      '<formula id="f1"/><requirement id="r"><description>' \
+      '<formula anchor="fr" original-id="fr"/></description>' \
+      '<fmt-provision><div><semx element="description">' \
+      '<formula id="fr"/></semx></div></fmt-provision></requirement>' \
+      '<formula id="f2"/>',
+      { "f1" => "1", "fr" => "2", "f2" => "3" },
+    ],
+    "a table inside a warning before another table" => [
+      '<admonition type="warning"><table id="admt"/></admonition>' \
+      '<table id="lastt"/>',
+      { "admt" => "1", "lastt" => "2" },
+    ],
+    "a nested requirement's note before the outer note" => [
+      '<requirement id="ra"><requirement id="rb"><description>' \
+      '<note id="rbn"/></description></requirement>' \
+      '<description><note id="ran"/></description></requirement>',
+      { "rbn" => "1", "ran" => "2" },
+    ],
+    "notes in each provision from its own starting point" => [
+      '<requirement id="a"><description><note id="first"/></description>' \
+      '<requirement id="b"><description><note id="inner"/></description>' \
+      '</requirement><description><note id="last"/></description>' \
+      "</requirement>",
+      { "first" => "1", "inner" => "1", "last" => "3" },
+    ],
     "source code inside an unnumbered example" => [
       '<example unnumbered="true"><sourcecode id="code"/></example>' \
       '<figure id="g"/>',

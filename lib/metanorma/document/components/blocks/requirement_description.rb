@@ -16,6 +16,9 @@ module Metanorma
                     collection: true
           attribute :table, Metanorma::Document::Components::Tables::TableBlock,
                     collection: true
+          attribute :formula,
+                    Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
+                    collection: true
           attribute :example,
                     Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
                     collection: true
@@ -33,6 +36,7 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "sourcecode", to: :sourcecode
             map_element "table", to: :table
+            map_element "formula", to: :formula
             map_element "example", to: :example
             map_element "note", to: :note
             map_element "figure", to: :figure

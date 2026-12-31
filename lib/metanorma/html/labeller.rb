@@ -95,8 +95,8 @@ module Metanorma
       # Blocks whose figures isodoc leaves unnumbered in the flavors that
       # call labelled_ancestor (isodoc LABELLED_ANCESTOR_ELEMENTS, less
       # figure itself).
-      LABELLED_BLOCKS = %w[table note example requirement recommendation
-                           permission].freeze
+      PROVISIONS = %w[requirement recommendation permission].freeze
+      LABELLED_BLOCKS = (%w[table note example] + PROVISIONS).freeze
       SECTION_ELEMENTS = %w[terms].freeze
       TERM_ELEMENTS = %w[term].freeze
 
@@ -466,7 +466,30 @@ module Metanorma
       def project_children(element, kind, type, depth, annex)
         children_of(element, kind).flat_map do |child|
           node = project(child, **child_params_for(kind, type, depth, annex))
-          node["type"] == "subfigure" ? [node, *lift_subfigures(node)] : [node]
+          if node["type"] == "subfigure"
+            [node, *lift_subfigures(node)]
+          elsif provision_context?(type) && provision_context?(node["type"])
+            [node, *count_nested_notes(node)]
+          else
+            [node]
+          end
+        end
+      end
+
+      def provision_context?(type)
+        PROVISIONS.include?(type) && @preface_contexts.key?(type)
+      end
+
+      # isodoc's nested_notes counts all descendant notes, then gives each
+      # nested provision its own sequence. Advance the outer counter in place
+      # without replacing the inner labels. Deeper notes are already included.
+      def count_nested_notes(provision)
+        provision["children"].filter_map do |child|
+          next unless child["type"] == "note"
+
+          id = unnamed_id
+          @counted_only << id
+          child.merge("id" => id, "children" => [])
         end
       end
 
@@ -738,7 +761,11 @@ module Metanorma
       # Every tree node needs an id; elements without one get a private
       # id no document id can take.
       def node_id(element)
-        element_id(element) || "kaleidl-unnamed-#{@unnamed += 1}"
+        element_id(element) || unnamed_id
+      end
+
+      def unnamed_id
+        "kaleidl-unnamed-#{@unnamed += 1}"
       end
 
       def attribute_value(element, name)
