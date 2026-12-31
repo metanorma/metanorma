@@ -146,7 +146,8 @@ module IsoDoc
         x["original-id"] = x["id"]
         x.delete("id")
       end
-      sem_title.xpath(ns(".//index")).each(&:remove)
+      @doc_has_index != false &&
+        sem_title.xpath(ns(".//index")).each(&:remove)
     end
 
     def semx(node, label, element = "autonum")
@@ -209,7 +210,7 @@ module IsoDoc
       str.blank? and return true
       # verbatim text parses to itself: emptiness is just whitespace
       fragment_verbatim_text?(str) and return str.strip.empty?
-      Moxml::DocumentFragment.parse(str).to_str.strip.empty?
+      parse_fragment_recovering(str).to_str.strip.empty?
     end
 
     # Remove ".blank?" tests if want empty delim placeholders for manipulation

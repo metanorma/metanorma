@@ -22,20 +22,19 @@ module Metanorma
         end
 
         def schema_validate(doc, schema)
-          Tempfile.open(["tmp", ".xml"], encoding: "UTF-8") do |f|
-            schema_validate1(f, doc, schema)
-          rescue Leptris::XML::Error => e
-            @conv.clean_abort("Schema validation failed with error: #{e}", doc)
-          ensure
-            f.close!
-          end
+          schema_validate1(to_xml(doc), schema)
+        rescue Leptris::XML::Error => e
+          @conv.clean_abort("Schema validation failed with error: #{e}", doc)
         end
 
         # [{ kind:, line:, column:, message: }]: kind is leptris's
         # failure class ("missing-required-attr", ...), nil when unknown.
         def schema_validate_errors(schema, file_path)
+          schema_validate_xml_errors(schema, File.read(file_path))
+        end
+
+        def schema_validate_xml_errors(schema, xml)
           rng = compiled_schema_rng(schema)
-          xml = File.read(file_path)
           doc = Leptris::XML.parse(xml, readonly: true)
           errors = rng.validate_report(doc)
           positions = SchemaPositions.new(xml, doc)
@@ -78,6 +77,10 @@ module Metanorma
         # href resolves against its own source file's directory, and
         # the staged tree mirrors that geometry - and compile from
         # there.
+        #
+        # The compiled schema is cached per Ractor Context by the schema
+        # path and its include closure's mtimes and sizes, so repeated
+        # validations compile once.
         def compiled_schema_rng(schema_path)
           expanded = File.expand_path(schema_path)
           unless File.file?(expanded)
@@ -87,9 +90,93 @@ module Metanorma
             return Leptris::XML::RelaxNG.parse_file(schema_path)
           end
 
+          signature = schema_signature(expanded)
+          cache = context_cache(SCHEMA_RNG_CACHE_KEY)
+          cache.fetch(signature) do
+            Metanorma::Context.current.synchronize(SCHEMA_RNG_CACHE_KEY) do
+              cache.fetch(signature) do
+                cache[signature] = compile_staged_schema(expanded)
+              end
+            end
+          end
+        end
+
+        def compile_staged_schema(expanded)
           Dir.mktmpdir(["metanorma_rng"]) do |dir|
             staged = stage_schema_closure(expanded, dir)
             Leptris::XML::RelaxNG.parse_file(staged)
+          end
+        end
+
+        SCHEMA_RNG_CACHE_KEY = :metanorma_validation_rng_cache
+        SCHEMA_SIGNATURE_CACHE_KEY = :metanorma_validation_schema_signatures
+        SCHEMA_DEFINES_CACHE_KEY = :metanorma_validation_schema_defines
+        FRAGMENT_SCHEMA_CACHE_KEY = :metanorma_validation_fragment_schemas
+
+        def context_cache(key)
+          Metanorma::Context.current.fetch(key) { {} }
+        end
+
+        # The schema path and the stat of every file in its include
+        # closure; the list itself is cached and revalidated by stat, so
+        # unchanged schemas cost no file reads.
+        def schema_signature(schema_path)
+          expanded = File.expand_path(schema_path)
+          cache = context_cache(SCHEMA_SIGNATURE_CACHE_KEY)
+          cached = cache[expanded]
+          return cached if cached && schema_signature_current?(cached)
+
+          Metanorma::Context.current.synchronize(SCHEMA_SIGNATURE_CACHE_KEY) do
+            cached = cache[expanded]
+            unless cached && schema_signature_current?(cached)
+              cache[expanded] = build_schema_signature(expanded)
+            end
+          end
+          cache[expanded]
+        end
+
+        def build_schema_signature(schema_path)
+          signature = []
+          collect_schema_signature(schema_path, {}, signature)
+          signature.sort_by(&:first)
+        end
+
+        def collect_schema_signature(schema_path, visited, signature)
+          pending = [schema_path]
+          until pending.empty?
+            path = pending.pop
+            next if visited[path]
+
+            visited[path] = true
+            entry = schema_signature_entry(path)
+            signature << entry
+            pending.concat(local_include_paths(path)) if entry[1]
+          end
+        end
+
+        def schema_signature_entry(path)
+          stat = schema_stat(path)
+          [path, stat&.mtime&.to_r, stat&.size]
+        end
+
+        def local_include_paths(path)
+          hrefs(path).filter_map do |href|
+            next if href.start_with?("http:", "https:", "file:", "/")
+
+            File.expand_path(href, File.dirname(path))
+          end
+        end
+
+        def schema_stat(path)
+          File.stat(path)
+        rescue SystemCallError
+          nil
+        end
+
+        def schema_signature_current?(signature)
+          signature.all? do |path, mtime, size|
+            stat = schema_stat(path)
+            stat&.mtime&.to_r == mtime && stat&.size == size
           end
         end
 
@@ -133,10 +220,8 @@ module Metanorma
           File.read(path).scan(/href="([^"]+)"/).flatten
         end
 
-        def schema_validate1(file, doc, schema)
-          file.write(to_xml(doc))
-          file.close
-          errors = schema_validate_errors(schema, file.path)
+        def schema_validate1(xml, schema)
+          errors = schema_validate_xml_errors(schema, xml)
           warn "Syntax Valid!" if errors.none?
           errors.each { |e| @log.emit(rng_diagnostic(e)) }
         end
@@ -182,22 +267,42 @@ module Metanorma
         # leptris does not backtrack between same-named elements in a
         # choice, so try each define alone until one accepts.
         def validate_fragment_against(fragment, name, defines)
-          Dir.mktmpdir("metanorma_fragment") do |dir|
-            source = File.expand_path(schema_location)
-            staged = stage_schema_closure(source, dir)
-            first_failure = nil
-            defines.each do |define|
-              result = validate_fragment_as(fragment, name, define, staged)
-              return result if result.first
+          schemas = fragment_schemas(defines)
+          first_failure = nil
+          defines.each_index do |i|
+            result = validate_fragment_as(fragment, name, schemas[i])
+            return result if result.first
 
-              first_failure ||= result
-            end
-            first_failure
+            first_failure ||= result
+          end
+          first_failure
+        end
+
+        def fragment_schemas(defines)
+          signature = schema_signature(schema_location)
+          cache = context_cache(FRAGMENT_SCHEMA_CACHE_KEY)
+          keys = defines.map { |define| [signature, define] }
+          missing = keys.reject { |key| cache.key?(key) }
+          compile_missing_fragment_schemas(missing, cache) unless missing.empty?
+          keys.map { |key| cache[key] }
+        end
+
+        def compile_missing_fragment_schemas(keys, cache)
+          Metanorma::Context.current.synchronize(FRAGMENT_SCHEMA_CACHE_KEY) do
+            missing = keys.reject { |key| cache.key?(key) }
+            compile_fragment_schemas(missing, cache) unless missing.empty?
           end
         end
 
-        def validate_fragment_as(fragment, name, define, staged)
-          schema = fragment_schema(define, staged)
+        def compile_fragment_schemas(keys, cache)
+          Dir.mktmpdir("metanorma_fragment") do |dir|
+            source = File.expand_path(schema_location)
+            staged = stage_schema_closure(source, dir)
+            keys.each { |key| cache[key] = fragment_schema(key.last, staged) }
+          end
+        end
+
+        def validate_fragment_as(fragment, name, schema)
           schema or return [false, "Did not expect element #{name}"]
           errors = schema.validate(fragment)
           [errors.none? { |x| x.to_s.match?(FRAGMENT_REJECTION) }, errors]
@@ -211,11 +316,28 @@ module Metanorma
         # Define names are not element names: <p> is "paragraph" and its
         # variants, <link> is "hyperlink".
         def element_defines(element)
-          schema_grammars.flat_map do |g|
-            g.xpath("//r:define/r:element", RNG_NS)
-              .select { |e| e["name"] == element }
-              .map { |e| e.parent["name"] }
-          end.uniq
+          schema_defines[element] || []
+        end
+
+        def schema_defines
+          signature = schema_signature(schema_location)
+          cache = context_cache(SCHEMA_DEFINES_CACHE_KEY)
+          return cache[signature] if cache.key?(signature)
+
+          Metanorma::Context.current.synchronize(SCHEMA_DEFINES_CACHE_KEY) do
+            cache[signature] = build_schema_defines unless cache.key?(signature)
+          end
+          cache[signature]
+        end
+
+        def build_schema_defines
+          definitions = {}
+          schema_grammars.each do |grammar|
+            grammar.xpath("//r:define/r:element", RNG_NS).each do |e|
+              (definitions[e["name"]] ||= []) << e.parent["name"]
+            end
+          end
+          definitions.transform_values(&:uniq)
         end
 
         def schema_grammars
@@ -290,6 +412,16 @@ module Metanorma
           end
           doc.xpath("//m:svg", "m" => SVG_NS).each { |n| n.replace("<svg/>") }
           doc
+        end
+
+        # Only duplicate the DOM when there is something to strip.
+        def formattedstr_strip_for_validation(doc)
+          needs_formattedstr_strip?(doc) ? formattedstr_strip(doc.dup) : doc
+        end
+
+        def needs_formattedstr_strip?(doc)
+          doc.at_xpath(WILDCARD_ATTRS, "m" => SVG_NS) ||
+            doc.at_xpath("//m:svg", "m" => SVG_NS)
         end
 
         include ::Metanorma::Standoc::Utils

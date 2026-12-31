@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../../core/presentation_model_cache"
+
 module Metanorma
   module Document
     module Collection
@@ -266,7 +268,7 @@ module Metanorma
           # rubocop:disable Metrics/ParameterLists
           def compile_sources(graph, base_root, builder_options: {},
                               compile_dir: nil, flavor: nil, force: false,
-                              cache: true, options: {})
+                              cache: true, options: {}, model_cache: nil)
             compiler = SourceCompiler.new(
               graph: graph,
               compile_dir: compile_dir || default_compile_dir(base_root),
@@ -274,6 +276,7 @@ module Metanorma
               force: force,
               cache: cache,
               compile_options: options,
+              model_cache: model_cache,
             )
             result = compiler.compile
             merged = (builder_options || {}).dup
@@ -586,6 +589,11 @@ module Metanorma
           @models_cache = {}
           @link_routes_cache = {}
           @route_index_cache = {}
+          # One presentation model cache per collection pipeline: the
+          # sources compiled for (or reused by) this build yield each
+          # presentation XML's model once (#2135).
+          @presentation_model_cache =
+            Metanorma::Core::PresentationModelCache.new
         end
 
         def validate
@@ -973,6 +981,7 @@ module Metanorma
             cache: @compile_config[:cache] != false,
             compile_options: @compile_config[:options] || {},
             nodes: nodes,
+            model_cache: @presentation_model_cache,
           )
           result = compiler.compile
           [

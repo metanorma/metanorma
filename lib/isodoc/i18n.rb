@@ -306,6 +306,11 @@ module IsoDoc
     end
 
     def cleanup_entities(text, is_xml: true)
+      # Every HTML entity reference starts with "&": text without one
+      # decodes to itself, so skip the decoder (called per localised text
+      # node).
+      return text unless text.is_a?(String) && text.include?("&")
+
       if is_xml
         text.split(/([<>])/).each_slice(4).map do |a|
           a[0] = @c.decode(a[0])

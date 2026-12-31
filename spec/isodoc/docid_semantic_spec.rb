@@ -7,13 +7,17 @@ RSpec.describe IsoDoc::PresentationXMLConvert do
   subject(:converter) { described_class.new({}) }
 
   describe "#pubid_parse" do
+    def pubid_memo
+      Metanorma::Context.current.fetch(:isodoc_pubid_parse_memo) { {} }
+    end
+
     it "returns the same annotation for repeated parses of one identifier" do
       first = converter.pubid_parse("ISO 7301:2011")
       second = converter.pubid_parse("ISO 7301:2011")
 
       expect(first).not_to be_nil
       expect(second).to eq(first)
-      expect(described_class::PUBID_PARSE_MEMO).to include("ISO 7301:2011")
+      expect(pubid_memo).to include("ISO 7301:2011")
     end
 
     it "memoizes the nil verdict of identifiers no flavor parses" do
