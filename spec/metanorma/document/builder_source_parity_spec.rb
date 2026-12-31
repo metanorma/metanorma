@@ -227,6 +227,21 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(paragraph.text).to eq(["E-mail: "])
   end
 
+  it "applies block options from the attribute line before an image" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      .Figure title
+      [figure%unnumbered]
+      image::figure.png[]
+    ADOC
+
+    figure = first_clause(root).figures.first
+    expect(figure.unnumbered).to eq(true)
+  end
+
   it "leaves a bare cross reference without display text" do
     root = build_source(<<~ADOC)
       = Example

@@ -458,9 +458,13 @@ module Metanorma
                 token = token.strip
                 next if token.empty?
 
-                if token.start_with?("%")
-                  token.delete_prefix("%").split(".").each do |option|
-                    options[option] = "true" unless option.empty?
+                if token.include?("%")
+                  style, *flags = token.split("%")
+                  options["style"] = style unless style.empty?
+                  flags.each do |flag|
+                    flag.split(".").each do |option|
+                      options[option] = "true" unless option.empty?
+                    end
                   end
                 elsif token.include?("=")
                   key, value = token.split("=", 2)
