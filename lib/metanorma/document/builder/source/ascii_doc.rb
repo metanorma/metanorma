@@ -397,6 +397,13 @@ module Metanorma
             end
 
             def restore_novalid_markers(core, texts)
+              paragraphs = collect_nodes(
+                core, ::Ceradoc::CoreModel::ParagraphBlock,
+              )
+              return if paragraphs.any? do |node|
+                node.content.to_s.include?(":novalid:")
+              end
+
               texts = Array(texts)
               texts.each_with_index do |text, text_index|
                 lines = text.to_s.lines.map(&:chomp)
@@ -432,9 +439,7 @@ module Metanorma
                     next if candidate.start_with?("=", "[", ".", "//", ":",
                                                  "|", "-", "*", "+", "_", "<")
 
-                    paragraph = collect_nodes(
-                      core, ::Ceradoc::CoreModel::ParagraphBlock,
-                    ).find do |node|
+                    paragraph = paragraphs.find do |node|
                       content = node.content.to_s
                       content.include?(candidate) &&
                         !content.include?(":novalid:")
