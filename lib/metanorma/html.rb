@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "activation"
+
 module Metanorma
   module Html
     # The requires live inside the namespace so the module exists before

@@ -1,3 +1,4 @@
+require_relative "activation"
 require "asciidoctor" unless defined?(Asciidoctor::Converter)
 require "asciidoctor/extensions"
 require "vectory"

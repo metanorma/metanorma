@@ -12,3 +12,6 @@ require_relative "../utils/stable_uuid"
 require_relative "../utils/htmlentities_patch"
 require_relative "../utils/gc_budget"
 require_relative "../utils/asciidoctor_table_buffer"
+require_relative "../utils/legacy_guard"
+
+Metanorma::Utils::LegacyGuard.install!
