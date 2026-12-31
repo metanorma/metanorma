@@ -83,57 +83,93 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       expect(%w[d s].map { |id| labeller.number_for_id(id) }).to eq([nil, "a"])
     end
 
+    def table_with_subsequence
+      table = '<table id="tbl" subsequence="x"'
+      source = File.read(xml).sub('<table id="tbl"', table)
+      Metanorma::Standoc::Document::Root.from_xml(source)
+    end
+
     it "prints isodoc's number where the profile gives none" do
-      source = File.read(xml).sub('<table id="tbl"', '<table id="tbl" subsequence="x"')
-      root = Metanorma::Standoc::Document::Root.from_xml(source)
-      html = Metanorma::Html::Generator.generate(root, labeller_profile: iso_profile)
+      html = Metanorma::Html::Generator.generate(
+        table_with_subsequence, labeller_profile: iso_profile
+      )
       expect(html).to include("Table</span> 5</span>", "Figure</span> 1</span>")
     end
   end
 
+  def generic_numbers(root, ids)
+    labeller = Metanorma::Html::Labeller.new(
+      Metanorma::Html::LabelProfile.path_for("generic"), root: root
+    )
+    ids.to_h { |id| [id, labeller.number_for_id(id)] }
+  end
+
+  def section_root(clauses)
+    source = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic">
+        <sections>#{clauses}</sections>
+      </metanorma>
+    XML
+    Metanorma::Standoc::Document::Root.from_xml(source)
+  end
+
   # isodoc's own numbers for these documents, read from its presentation XML.
   {
+    "source code inside an unnumbered example" => [
+      '<example unnumbered="true"><sourcecode id="code"/></example>' \
+      '<figure id="g"/>',
+      { "code" => nil, "g" => "1" },
+    ],
+    "an unnumbered note between two numbered notes" => [
+      '<note id="n1"/><note id="u" unnumbered="true"/><note id="n2"/>',
+      { "n1" => "1", "u" => nil, "n2" => "2" },
+    ],
+    "a numbered listing inside a figure" => [
+      '<figure id="g"><sourcecode id="code" number="7"/>' \
+      '<figure id="s"/></figure>',
+      { "g" => "1", "code" => "1", "s" => "2" },
+    ],
     "a formula inside a figure of a class of its own" => [
-      '<figure id="d" class="diagram"><dl id="l"><dt>a</dt><dd><formula id="f1"/></dd></dl></figure><formula id="f2"/>',
+      '<figure id="d" class="diagram"><dl id="l"><dt>a</dt><dd>' \
+      '<formula id="f1"/></dd></dl></figure><formula id="f2"/>',
       { "d" => nil, "f1" => "1", "f2" => "2" },
     ],
     "notes on both sides of an unnumbered table" => [
-      '<note id="n1"/><table id="t" unnumbered="true"><note id="t1"/><note id="t2"/></table><note id="n2"/>',
+      '<note id="n1"/><table id="t" unnumbered="true">' \
+      '<note id="t1"/><note id="t2"/></table><note id="n2"/>',
       { "n1" => "1", "t" => nil, "t1" => "1", "t2" => "2", "n2" => "2" },
     ],
     "a subfigure of an unnumbered figure" => [
-      '<figure id="u" unnumbered="true"><figure id="s"/></figure><figure id="g"/>',
+      '<figure id="u" unnumbered="true"><figure id="s"/></figure>' \
+      '<figure id="g"/>',
       { "u" => nil, "s" => nil, "g" => "1" },
     ],
     "subfigures at different depths, one of them unnumbered" => [
-      '<figure id="g"><figure id="s1"><figure id="s2"/></figure><figure id="s3" unnumbered="true"/><figure id="s4"/></figure>',
+      '<figure id="g"><figure id="s1"><figure id="s2"/></figure>' \
+      '<figure id="s3" unnumbered="true"/><figure id="s4"/></figure>',
       { "g" => "1", "s1" => "1", "s2" => "2", "s3" => nil, "s4" => "4" },
     ],
   }.each do |content, (blocks, numbers)|
     it "counts #{content} as isodoc does" do
-      source = <<~XML
-        <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic"><sections>
-          <clause id="c">#{blocks}</clause>
-        </sections></metanorma>
-      XML
-      labeller = Metanorma::Html::Labeller.new(
-        Metanorma::Html::LabelProfile.path_for("generic"),
-        root: Metanorma::Standoc::Document::Root.from_xml(source),
-      )
-      expect(numbers.keys.to_h { |id| [id, labeller.number_for_id(id)] }).to eq(numbers)
+      root = section_root(%(<clause id="c">#{blocks}</clause>))
+      expect(generic_numbers(root, numbers.keys)).to eq(numbers)
+    end
+  end
+
+  %w[number="5" subsequence="x"].each do |override|
+    it "keeps the presentation sequence for subfigures with #{override}" do
+      children = %(<figure id="s" #{override}/><figure id="t"/>)
+      source = File.read(xml).sub('<pre id="pre1">') { |tag| children + tag }
+      root = Metanorma::Standoc::Document::Root.from_xml(source)
+      expect(generic_numbers(root, %w[s t])).to eq("s" => nil, "t" => nil)
     end
   end
 
   it "does not count a clause inside an unnumbered one" do
-    source = <<~XML
-      <metanorma xmlns="https://www.metanorma.org/ns/standoc" flavor="generic"><sections>
-        <clause id="a"><clause id="u" unnumbered="true"><clause id="u1"/></clause><clause id="a1"/></clause>
-      </sections></metanorma>
-    XML
-    labeller = Metanorma::Html::Labeller.new(
-      iso_profile, root: Metanorma::Standoc::Document::Root.from_xml(source)
-    )
-    expect(%w[a u u1 a1].map { |id| labeller.number_for_id(id) })
+    nested = '<clause id="u" unnumbered="true"><clause id="u1"/></clause>'
+    root = section_root(%(<clause id="a">#{nested}<clause id="a1"/></clause>))
+    labels = Metanorma::Html::Labeller.new(iso_profile, root: root)
+    expect(%w[a u u1 a1].map { |id| labels.number_for_id(id) })
       .to eq(["1", nil, nil, "1"])
   end
 
@@ -230,27 +266,68 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     expect(html).to include("Table</span> 1</span>")
   end
 
-  # The generic flavor ships in this gem, and so does its profile.
-  it "numbers a generic document from the profile in this gem" do
-    profile = File.expand_path("../../../../lib/metanorma/generic/label_style.lml", __dir__)
-    expect(Metanorma::Html::LabelProfile.path_for("generic")).to eq(profile)
-    declared = File.read(xml).sub('flavor="standoc"', 'flavor="generic"')
-    generic = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
-      .flavor_class("generic").from_xml(declared)
-    html = Metanorma::Html::Generator.generate(generic)
-    expect(html).to include("Table</span> 1</span>", "Figure</span> 1</span>")
-    expect(html).not_to match(%r{(Table|Figure)</span> [45]</span>})
+  it "finds the generic profile in this gem" do
+    path = "../../../../lib/metanorma/generic/label_style.lml"
+    expect(Metanorma::Html::LabelProfile.path_for("generic"))
+      .to eq(File.expand_path(path, __dir__))
+  end
+
+  context "with a generic document" do
+    def generic_document
+      source = File.read(xml).sub('flavor="standoc"', 'flavor="generic"')
+        .sub("</table>", "</table>#{requirement}")
+      Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
+        .flavor_class("generic").from_xml(source)
+    end
+
+    def requirement
+      <<~XML
+        <requirement id="req" autonum="3">
+          <fmt-name><span class="fmt-caption-label">
+            <span class="fmt-element-name">Requirement</span> <semx
+              element="autonum" source="req">3</semx>
+          </span></fmt-name>
+        </requirement>
+      XML
+    end
+    let(:html) { Metanorma::Html::Generator.generate(generic_document) }
+
+    it "numbers tables and figures from the generic profile" do
+      expect(html).to include("Table</span> 1</span>", "Figure</span> 1</span>")
+    end
+
+    it "replaces the presentation numbers in captions and references" do
+      expect(html).not_to match(%r{(Table|Figure)</span> [45]</span>})
+    end
+
+    it "keeps isodoc's number for a requirement the profile leaves out" do
+      expect(html).to include("Requirement</span> 3")
+    end
   end
 
   # The csa taste's own profile letters subfigures, which isodoc does not.
-  it "keeps isodoc's numbers for a CSA document, whose base flavor is generic" do
-    allow(Metanorma::Core::Flavors).to receive(:table)
-      .and_return(taste_registry(:generic, :csa, "CSA"))
-    renderer = Metanorma::Html::StandardRenderer.new
-    html = renderer.generate_body(taste_document("generic", "CSA"))
-    expect(renderer.send(:numbering_flavor).to_s).to eq("csa")
-    expect(renderer.numbering).to be_nil
-    expect(html).to include("Table</span> 5</span>", "Figure</span> 4</span>")
+  context "with a CSA document declaring generic" do
+    let(:renderer) { Metanorma::Html::StandardRenderer.new }
+
+    before do
+      allow(Metanorma::Core::Flavors).to receive(:table)
+        .and_return(taste_registry(:generic, :csa, "CSA"))
+    end
+
+    it "resolves the CSA numbering policy" do
+      renderer.generate_body(taste_document("generic", "CSA"))
+      expect(renderer.send(:numbering_flavor).to_s).to eq("csa")
+    end
+
+    it "leaves profile numbering off" do
+      renderer.generate_body(taste_document("generic", "CSA"))
+      expect(renderer.numbering).to be_nil
+    end
+
+    it "keeps isodoc's numbers for a CSA document" do
+      html = renderer.generate_body(taste_document("generic", "CSA"))
+      expect(html).to include("Table</span> 5</span>", "Figure</span> 4</span>")
+    end
   end
 
   %w[iec itu un cc ribose cie jcgm bipm iho ietf ieee].each do |flavor|

@@ -511,7 +511,8 @@ module Metanorma
       end
 
       def listed_taste_of?(entry, base)
-        entry.base_flavor.to_s == base && LabelProfile.own_numbering?(entry.name)
+        entry.base_flavor.to_s == base &&
+          LabelProfile.own_numbering?(entry.name)
       end
 
       # Pubid module for the current document's flavor, or nil if the

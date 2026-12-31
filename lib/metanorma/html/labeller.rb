@@ -430,7 +430,7 @@ module Metanorma
         kind, type = classify(element, depth, annex)
         children = within_preface(kind) do
           within_unnumbered(type) do
-            within_example(type) do
+            within_example(element) do
               within_figure(element, type) do
                 within_labelled_block(element, type) do
                   project_children(element, kind, type, depth, annex)
@@ -444,7 +444,9 @@ module Metanorma
         # Clause 0 takes no place in the clause sequence (kaleidl 0.1.12).
         node["number"] = "0" if @zero_id && node["id"] == @zero_id
         # An author's hand-set number ("3bis", "0") is used verbatim.
-        number = attribute_value(element, :number)
+        # isodoc advances the subfigure index by one for every nested
+        # figure or listing, regardless of a listing's own number.
+        number = attribute_value(element, :number) unless type == "subfigure"
         # An annex's letter can be set by the document (Directives: "SH").
         # The same holds for the appendices of an annex.
         number ||= attribute_value(element, :autonum) if !annex && kind_of_any?(element, ANNEX_NAMES)
@@ -476,7 +478,7 @@ module Metanorma
           deeper = lift_subfigures(child)
           child["type"] == "subfigure" ? [child, *deeper] : deeper
         end
-        node["children"] = node["children"].reject { |child| child["type"] == "subfigure" }
+        node["children"].reject! { |child| child["type"] == "subfigure" }
         nested
       end
 
@@ -484,7 +486,9 @@ module Metanorma
       # it in a way the profile cannot count on from.
       def remember_sequence(element, node)
         type = node["type"]
-        @counted_only << node["id"] if type == "subfigure" && marked_unnumbered?(element)
+        if type == "subfigure" && marked_unnumbered?(element)
+          @counted_only << node["id"]
+        end
         (@ids_by_type[type] ||= []) << node["id"]
         @hand_numbered |= [type] if hand_numbered?(element, type)
       end
@@ -495,11 +499,24 @@ module Metanorma
       # take isodoc's letter anyway.
       def hand_numbered?(element, type)
         return false if type == "annex" || UNLABELED_TYPES.include?(type)
+        return hand_numbered_subfigure?(element) if type == "subfigure"
         return true if attribute_value(element, :branch_number)
+
+        split_or_prefixed_number?(element)
+      end
+
+      def split_or_prefixed_number?(element)
         return true if attribute_value(element, :subsequence)
 
         number = attribute_value(element, :number)
         !number.nil? && !number.match?(/\A(0|[1-9]\d*)\z/)
+      end
+
+      def hand_numbered_subfigure?(element)
+        return false if sourcecode_figure?(element)
+
+        attribute_value(element, :number) ||
+          attribute_value(element, :subsequence)
       end
 
       # The elements that keep the numbers isodoc gave them: all of a type
@@ -640,7 +657,9 @@ module Metanorma
       # not number keep isodoc's numbers.
       def within_figure(element, type)
         outer = @in_figure
-        @in_figure ||= type == "figure" ? :numbered : :unnumbered if figure?(element)
+        if figure?(element)
+          @in_figure ||= type == "figure" ? :numbered : :unnumbered
+        end
         yield
       ensure
         @in_figure = outer
@@ -680,9 +699,9 @@ module Metanorma
         !@figures_in_blocks && @in_labelled_block && %w[figure subfigure].include?(type)
       end
 
-      def within_example(type)
+      def within_example(element)
         outer = @in_example
-        @in_example = true if type == "example"
+        @in_example = true if block_type(element) == "example"
         yield
       ensure
         @in_example = outer
@@ -743,10 +762,13 @@ module Metanorma
         end
         return [:section, "document_control"] if revision_block?(element)
         return [:section, "unnumbered"] if @in_preface && section?(element)
+
         block = block_type(element)
         return [:block, projected_block_type(element, block)] if block
         return [:section, "unnumbered"] if unnumbered?(element, depth)
-        return [:section, "unnumbered"] if @in_unnumbered && (section?(element) || term?(element))
+        if @in_unnumbered && (section?(element) || term?(element))
+          return [:section, "unnumbered"]
+        end
         return [:section, "subclause"] if term?(element)
         if section?(element)
           return [:section, clause_type(depth)]
@@ -761,7 +783,9 @@ module Metanorma
       # same (xref_gen_seq.rb subfigure_increment).
       def projected_block_type(element, type)
         return "other" if unnumbered_block?(element, type)
-        return marked_unnumbered?(element) ? "other" : type unless @in_figure && figure?(element)
+        unless @in_figure && figure?(element)
+          return marked_unnumbered?(element) ? "other" : type
+        end
 
         @in_figure == :numbered ? "subfigure" : "other"
       end
@@ -840,7 +864,9 @@ module Metanorma
 
       # Whether the document marks the element as unnumbered, or hides it.
       def marked_unnumbered?(element)
-        %i[unnumbered hidden].any? { |name| attribute_value(element, name) == "true" }
+        %i[unnumbered hidden].any? do |name|
+          attribute_value(element, name) == "true"
+        end
       end
 
       def child_params_for(_kind, type, depth, annex)
