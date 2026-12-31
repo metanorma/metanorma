@@ -274,7 +274,7 @@ module Metanorma
       end
 
       def sourcecode_markup_convert(span)
-        @conv.isolated_asciidoctor_convert(
+        @conv.isolated_model_convert(
           "{blank} #{span}", doctype: :inline,
                              backend: @conv.backend&.to_sym || :standoc
         ).strip

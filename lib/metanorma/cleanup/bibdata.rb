@@ -120,7 +120,7 @@ module Metanorma
       end
 
       def hdr2bibitem(hdr)
-        xml = @conv.isolated_asciidoctor_convert(hdr[:text],
+        xml = @conv.isolated_model_convert(hdr[:text],
                                                  backend: hdr2bibitem_type(hdr),
                                                  header_footer: true)
         b = Moxml.parse(xml).at("//xmlns:bibdata")

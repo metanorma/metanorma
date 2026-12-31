@@ -625,8 +625,10 @@ module Metanorma
       end
 
       def htmlconv
-        x = Asciidoctor.load nil, backend: Util::taste2flavor(@flavor)
-        x.converter.html_converter(@converter_opt)
+        flavor = Util::taste2flavor(@flavor)
+        conv_class = Metanorma::Core::Flavors.converter_for(flavor) or
+          raise "No Metanorma converter registered for #{flavor}"
+        conv_class.for_model(flavor.to_s, nil).html_converter(@converter_opt)
       end
 
       def to_bilingual(input)

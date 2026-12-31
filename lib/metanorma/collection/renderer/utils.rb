@@ -242,12 +242,12 @@ module Metanorma
       end
 
       def pdfconv(added_options)
-        flavor, taste_opts, x = pdfconv_prep
+        flavor, taste_opts, converter = pdfconv_prep
         fonts = [taste_opts[:fonts], added_options[:fonts]].compact.flatten
           .join(";")
         opts = @compile_options.merge(added_options.merge(taste_opts))
         opts[:fonts] = fonts
-        x.converter.pdf_converter(
+        converter.pdf_converter(
           PdfOptionsNode.new(flavor, opts, taste: @flavor),
         )
       end
@@ -255,8 +255,9 @@ module Metanorma
       def pdfconv_prep
         flavor = Util::taste2flavor(@flavor).to_sym
         taste_opts = Util::taste2isodoc_attrs(@flavor, :pdf)
-        x = Asciidoctor.load nil, backend: flavor
-        [flavor, taste_opts, x]
+        conv_class = Metanorma::Core::Flavors.converter_for(flavor) or
+          raise "No Metanorma converter registered for #{flavor}"
+        [flavor, taste_opts, conv_class.for_model(flavor.to_s, nil)]
       end
 
       def fail_update_bibitem(docid, identifier)

@@ -270,8 +270,12 @@ module Metanorma
     end
 
     def prefatory_parse_semantic(cnt)
-      c = Asciidoctor.convert(cnt, backend: Util::taste2flavor(flavor).to_sym,
-                                   header_footer: true)
+      require_relative "../document"
+      flavor_id = Util::taste2flavor(flavor).to_sym
+      c = Metanorma::Input::Document.new.process(
+        cnt, nil, flavor_id, type: flavor_id, novalid: true,
+        log: Metanorma::Utils::Log.new,
+      )
       x = Moxml.parse(c, strict: false)
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }
       b = x.at("//xmlns:bibdata")

@@ -6,9 +6,8 @@ module Metanorma
   module Core
     # Inline-snippet boilerplate handling shared across metanorma-standoc
     # and metanorma (collection layer). Provides Liquid + inline-Asciidoc
-    # substitution into docidentifier-like snippets, plus the
-    # option-isolating Asciidoctor convert wrapper used to keep nested
-    # conversions from leaking attribute / extension-registry state.
+    # substitution into docidentifier-like snippets, with the snippet
+    # converted through the model front end.
     #
     # Standoc's Cleanup::Boilerplate includes this module and overrides
     # {#boilerplate_snippet_cleanup} to apply standoc-specific namespace
@@ -18,23 +17,14 @@ module Metanorma
     # without including the module — both forms are supported via
     # +extend self+ at the bottom of this module.
     module Boilerplate
-      # Asciidoctor attributes that are safe to inherit from an outer
-      # conversion context into an isolated nested convert. Anything not
-      # in this set is dropped.
-      SAFE_SHARED_ATTRIBUTES = {
-        "source-highlighter" => "html-pipeline",
-        "nofooter" => "",
-        "no-header-footer" => "",
-      }.freeze
-
       # Convert a snippet of Asciidoc-with-Liquid text into the
       # localised, cleaned-up XML string suitable for substitution into
       # a surrounding document. Three stages run in order:
       #
       # 1. Liquid substitution via +isodoc.populate_template+.
       # 2. Asciidoc-to-XML conversion via {#adoc2xml} (wraps in a
-      #    headless dummy document, runs an isolated Asciidoctor
-      #    convert, extracts the +//sections+ subtree).
+      #    headless dummy document, runs the model front end over it,
+      #    extracts the +//sections+ subtree).
       # 3. {#boilerplate_snippet_cleanup} extension hook (default
       #    identity; standoc overrides for namespace-cleanup +
       #    footnote separation).
@@ -53,14 +43,14 @@ module Metanorma
       #   state in the collection use case.
       # @param script [String] ISO-15924 script tag (e.g. "Latn"),
       #   passed to +l10n+ for the same reason as +lang+.
-      # @param backend [Symbol] Asciidoctor backend symbol
-      #   (e.g. +:standoc+, +:iso+). Determines which converter
-      #   Asciidoctor dispatches to for the inner conversion.
+      # @param backend [Symbol] flavor backend symbol (e.g. +:standoc+,
+      #   +:iso+), selecting the model root and converter for the inner
+      #   conversion.
       # @param flush_caches [Boolean] If true, the dummy document
-      #   wrapper includes +:flush-caches:+, telling Asciidoctor to
-      #   discard cached parse results before running this snippet.
-      #   Standoc threads its converter-level +@flush_caches+ through
-      #   here. Defaults to false.
+      #   wrapper includes +:flush-caches:+, telling the model front
+      #   end to discard cached parse results before running this
+      #   snippet. Standoc threads its converter-level +@flush_caches+
+      #   through here. Defaults to false.
       # @param localdir [String, nil] Filesystem path used as the inner
       #   conversion's +:base_dir+ if the caller does not supply one
       #   explicitly. Standoc passes its +@localdir+; the collection
@@ -170,106 +160,92 @@ module Metanorma
       end
 
       # Wrap +text+ in the standard headless dummy document used across
-      # the metanorma stack and run an isolated Asciidoctor convert
-      # against the given backend. Returns the +//sections+ subtree as
-      # a Moxml node so callers can splice its children into a
-      # surrounding document.
+      # the metanorma stack and run the model front end over it against
+      # the given backend. Returns the +//sections+ subtree as a Moxml
+      # node so callers can splice its children into a surrounding
+      # document.
       #
       # If +text+ is already valid XML (root element parses), it is
       # returned verbatim — this lets callers stash pre-converted XML
       # alongside Asciidoc snippets without a special case.
       #
       # @param text [String] Asciidoc snippet, or already-converted XML.
-      # @param flavour [Symbol] Asciidoctor backend.
+      # @param flavour [Symbol] flavor backend.
       # @param flush_caches [Boolean] Add +:flush-caches:+ to the
       #   dummy header. See {#boilerplate_snippet_convert}.
       # @param localdir [String, nil] Forwarded to
-      #   {#isolated_asciidoctor_convert} via the options hash.
-      # @return [Nokogiri::XML::Node, String] +//sections+ subtree
+      #   {#isolated_model_convert} via the options hash.
+      # @return [Moxml::Node, String] +//sections+ subtree
       #   for converted Asciidoc; original +text+ if input was XML.
       def adoc2xml(text, flavour, flush_caches: false, localdir: nil)
         xml_root(text) and return text
         f = flush_caches ? ":flush-caches:\n" : ""
         doc = <<~ADOC
           = X
-          A
           :semantic-metadata-headless: true
           :no-isobib:
           #{f}:novalid:
-          :!sectids:
 
           #{text}
         ADOC
-        c = isolated_asciidoctor_convert(
-          doc, backend: flavour, header_footer: true, localdir: localdir,
+        c = isolated_model_convert(
+          doc, backend: flavour, localdir: localdir,
         )
         Moxml.parse(c).at("//xmlns:sections")
       end
 
-      # Run +Asciidoctor.convert+ with curated options so that
-      # attributes, +base_dir+, and safe-mode setting do NOT leak in
-      # from any outer conversion context. Forces +novalid+ for the
-      # inner conversion. The conversion stack is tracked in
-      # +@isolated_conversion_stack+ for diagnostics; the +ensure+
-      # pop guarantees the marker is balanced even on exception.
-      #
-      # +localdir+ may be passed inside +options+ as +:localdir+; if
-      # so it becomes +:base_dir+ for the inner convert (unless the
-      # caller supplied an explicit +:base_dir+). The +:localdir+ key
-      # is stripped before delegating to +Asciidoctor.convert+ so it
-      # does not appear as an unknown option. Callers that include
-      # this module from a class with +@localdir+ get +:base_dir+
-      # wired up from there as a fallback.
+      # Convert a snippet to XML through the model front end in an
+      # isolated conversion (validation skipped, conversion stack
+      # tracked in +@isolated_conversion_stack+ for diagnostics; the
+      # +ensure+ pop keeps the marker balanced on exception).
       #
       # @param content [String] Asciidoc input.
-      # @param options [Hash] Asciidoctor convert options. Recognised
-      #   special key: +:localdir+ (used for +:base_dir+ defaulting
-      #   and stripped before forwarding).
-      # @return [String] Asciidoctor convert output.
-      def isolated_asciidoctor_convert(content, options = {})
+      # @param options [Hash] conversion options. Recognised:
+      #   +:backend+ (flavor backend), +:localdir+ (inner +:base_dir+
+      #   default, falling back to the includer's +@localdir+),
+      #   +:doctype+ (+:inline+ returns the paragraph's inline XML for
+      #   a one-line snippet).
+      # @return [String] semantic XML (or inline XML fragment).
+      def isolated_model_convert(content, options = {})
         @isolated_conversion_stack ||= []
         @isolated_conversion_stack << true
         begin
-          preserved = extract_preserved_options(options)
-          options = options.dup
-          options.delete(:localdir)
-          isolated = preserved.merge(options).merge(
-            attributes: (preserved[:attributes] || {}).merge(
-              "novalid" => "",
-            ),
-            syntax_highlighter_factory:
-              Metanorma::Core::NullSyntaxHighlighterFactory,
-          )
-          ::Asciidoctor.convert(content, isolated)
+          backend = (options[:backend] ||
+                     (defined?(@backend) ? @backend : nil) || :standoc).to_sym
+          localdir = options[:localdir] ||
+            (defined?(@localdir) ? @localdir : nil)
+          if options[:doctype].to_s == "inline"
+            inline_model_convert(content, backend, localdir)
+          else
+            model_convert(content, backend, localdir)
+          end
         ensure
           @isolated_conversion_stack.pop
         end
       end
 
-      # Compute the option set carried over from outer conversion
-      # state: a curated subset (+:safe+, +:base_dir+) plus the
-      # SAFE_SHARED_ATTRIBUTES hash if the caller did not supply
-      # +:attributes+. Caller's own option hash takes precedence
-      # for everything except +"novalid"+, which the caller of
-      # {#isolated_asciidoctor_convert} forces.
-      #
-      # @param user_opt [Hash] Caller-supplied options. Recognised:
-      #   +:safe+, +:attributes+, +:base_dir+, +:localdir+.
-      # @return [Hash] Preserved options to merge in front of
-      #   +user_opt+ for the inner +Asciidoctor.convert+.
-      def extract_preserved_options(user_opt)
-        options = {}
-        options[:safe] = user_opt[:safe] if user_opt.key?(:safe)
-        localdir = user_opt[:localdir] ||
-          (defined?(@localdir) ? @localdir : nil)
-        if localdir && !user_opt.key?(:base_dir)
-          options[:base_dir] = localdir
-        end
-        if user_opt[:attributes].nil?
-          options[:attributes] = SAFE_SHARED_ATTRIBUTES.dup
-        end
-        options
+      # Forward the snippet to the model front end and return its
+      # semantic XML.
+      def model_convert(content, backend, localdir)
+        require_relative "../input/document"
+        require_relative "../document/builder"
+        Metanorma::Input::Document.new.process(
+          content.to_s, nil, backend,
+          type: backend, novalid: true,
+          base_dir: localdir || Dir.pwd,
+          log: Metanorma::Utils::Log.new,
+        )
       end
+
+      # Inline conversion: convert the snippet as a paragraph and return
+      # its children as an inline XML fragment.
+      def inline_model_convert(content, backend, localdir)
+        text = content.to_s.sub(/\A\{blank\}\s*/, "")
+        xml = model_convert("= X\n\n#{text}\n", backend, localdir)
+        p = Moxml.parse(xml, strict: false).at("//xmlns:p")
+        p ? p.children.map(&:to_xml).join : text
+      end
+      private :model_convert, :inline_model_convert
 
       # First +<p>+ in the serialised snippet +id+, or nil when +id+ is
       # not parseable XML. The snippet is serialised children of
