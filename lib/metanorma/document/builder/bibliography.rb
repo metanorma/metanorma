@@ -428,6 +428,9 @@ module Metanorma
                       else
                         %(<link target="#{target}">#{inner}</link>)
                       end
+                    elsif format == "footnote"
+                      id = "_#{Metanorma::Utils.random_uuid}"
+                      %(<fn id="#{id}" reference="1"><p>#{inner}</p></fn>)
                     elsif format == "span"
                       if entry_annotation_class(node) == "type"
                         ""
@@ -516,6 +519,7 @@ module Metanorma
           decoded = ::Metanorma::Utils.unescape_html(
             text.to_s.gsub("&amp;amp;", "&amp;"),
           )
+          decoded = replace_builtin_attributes(decoded)
           if state.to_s.match?(/\S\z/) && decoded.start_with?('"')
             decoded = "”#{decoded[1..]}"
           end
@@ -523,6 +527,12 @@ module Metanorma
             ::Metanorma::Utils::SmartFormat.apply(decoded)
           else
             decoded
+          end
+        end
+
+        def self.replace_builtin_attributes(text)
+          ::Metanorma::Document::Builder::BUILTIN_ATTRIBUTES.reduce(text) do |out, (name, value)|
+            out.gsub("{#{name}}", value)
           end
         end
 
@@ -817,23 +827,43 @@ module Metanorma
         end
 
         # The publisher organizations the citation code names, from its code
-        # prefix: the legacy iso_publisher cleanup writes the prefix(es) as
-        # the organization name without an abbreviation.
+        # prefix: the legacy iso_publisher cleanup writes each prefix through
+        # the flavor's organization map, so an abbreviation (ISO, IEC) comes
+        # out with its full name and abbreviation, and an unknown prefix keeps
+        # the prefix as its name without an abbreviation.
         def citation_publishers(code)
           prefix = code.to_s.sub(/(?<! ) .*$/, "")
           prefix.split("/").filter_map do |abbreviation|
             stamp = abbreviation.strip
             next if stamp.empty?
 
+            name, abbr = publisher_organization(stamp)
+            organization = ::Relaton::Bib::Organization.new(
+              name: [::Relaton::Bib::TypedLocalizedString.new(content: name)],
+            )
+            unless abbr.to_s.empty?
+              organization.abbreviation =
+                ::Relaton::Bib::LocalizedString.new(content: abbr)
+            end
             ::Relaton::Bib::Contributor.new(
               role: [::Relaton::Bib::Contributor::Role.new(type: "publisher")],
-              organization: ::Relaton::Bib::Organization.new(
-                name: [::Relaton::Bib::TypedLocalizedString.new(content: stamp)],
-              ),
+              organization: organization,
             )
           end
         rescue StandardError
           []
+        end
+
+        def publisher_organization(stamp)
+          map = organization_abbreviations
+          name = map.invert[stamp] || stamp
+          [name, map[name]]
+        end
+
+        def organization_abbreviations
+          @converter.org_abbrev || {}
+        rescue StandardError
+          {}
         end
       end
     end

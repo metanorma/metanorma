@@ -34,4 +34,30 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     )
     expect(described_class.entry_markup(entry)).to be_nil
   end
+
+  it "wraps a title footnote in fn markup" do
+    entry = core::BibliographyEntry.new(
+      anchor_name: "ISO_7001",
+      children: [
+        core::TextContent.new(text: "ISO 7001"),
+        core::FootnoteElement.new(children: [
+          core::TextContent.new(text: "Available at "),
+          core::LinkElement.new(target: "https://www.iso.org/obp"),
+        ]),
+      ],
+    )
+    markup = described_class.entry_markup(entry)
+    expect(markup).to include("<fn id=\"_" )
+    expect(markup).to include(
+      %(<p>Available at <link target="https://www.iso.org/obp"/></p></fn>),
+    )
+  end
+
+  it "substitutes AsciiDoc built-in attributes in entry text" do
+    entry = core::BibliographyEntry.new(
+      anchor_name: "ISO_7001",
+      children: [core::TextContent.new(text: "ISO 7001{blank}Available at")],
+    )
+    expect(described_class.entry_markup(entry)).to eq("ISO 7001Available at")
+  end
 end

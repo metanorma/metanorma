@@ -1901,58 +1901,23 @@ module Metanorma
               )
             end
 
+            # The block attribute lists of paragraphs at any depth: a
+            # `[example]` or `[NOTE]` paragraph nested in an open block, a
+            # list item, a table cell or an example keeps its style on the
+            # AsciiDoc parse model while the CoreModel drops it.
             def copy_paragraph_attributes(parsed, core)
-              source = parsed_section_paragraphs(parsed)
-              target = core_section_paragraphs(core)
+              source = []
+              collect_source_blocks(parsed,
+                                     [::Ceradoc::AsciiDoc::Model::Paragraph],
+                                     source)
+              target = []
+              collect_core_blocks(core,
+                                  [::Ceradoc::CoreModel::ParagraphBlock],
+                                  target)
 
               Pairing.pair(source, target).each do |original, node|
                 copy_attribute_list(parsed_attribute_list(original), node)
               end
-            end
-
-            def parsed_section_paragraphs(node, out = [],
-                                          seen = {}.compare_by_identity)
-              return out if node.nil? || seen[node]
-
-              seen[node] = true
-              case node
-              when ::Ceradoc::AsciiDoc::Model::Document
-                Array(node.sections).each do |section|
-                  parsed_section_paragraphs(section, out, seen)
-                end
-              when ::Ceradoc::AsciiDoc::Model::Section
-                Array(node.contents).each do |child|
-                  if child.is_a?(::Ceradoc::AsciiDoc::Model::Paragraph)
-                    out << child
-                  elsif child.is_a?(::Ceradoc::AsciiDoc::Model::Section)
-                    parsed_section_paragraphs(child, out, seen)
-                  end
-                end
-                Array(node.sections).each do |section|
-                  parsed_section_paragraphs(section, out, seen)
-                end
-              end
-              out
-            end
-
-            def core_section_paragraphs(node, out = [])
-              case node
-              when ::Ceradoc::CoreModel::DocumentElement
-                Array(node.children).each do |child|
-                  if child.is_a?(::Ceradoc::CoreModel::SectionElement)
-                    core_section_paragraphs(child, out)
-                  end
-                end
-              when ::Ceradoc::CoreModel::SectionElement
-                Array(node.children).each do |child|
-                  if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
-                    out << child
-                  elsif child.is_a?(::Ceradoc::CoreModel::SectionElement)
-                    core_section_paragraphs(child, out)
-                  end
-                end
-              end
-              out
             end
 
             def copy_list_attributes(parsed, core)

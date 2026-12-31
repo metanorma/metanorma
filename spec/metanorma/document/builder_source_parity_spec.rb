@@ -322,6 +322,38 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(figure.image.source).to eq("_plantuml_images/a.svg")
   end
 
+  it "restores example and note paragraph styles in nested containers" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      --
+      [example]
+      Open block example.
+
+      * item
+      +
+      [example]
+      List example.
+
+      [cols="1"]
+      |===
+      a|
+      [NOTE]
+      Table note.
+      |===
+      --
+    ADOC
+
+    xml = root.to_xml
+    expect(xml.scan("<example").size).to eq(2)
+    expect(xml.scan("<note").size).to eq(1)
+    expect(xml).to include("Open block example.")
+    expect(xml).to include("List example.")
+    expect(xml).to include("Table note.")
+  end
+
   it "leaves a bare cross reference without display text" do
     root = build_source(<<~ADOC)
       = Example
