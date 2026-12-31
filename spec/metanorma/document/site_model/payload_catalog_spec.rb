@@ -215,7 +215,7 @@ RSpec.describe "Fragment payload entries" do
     )
   end
 
-  def build_model(kinds, missing_clause: false, payloads: true)
+  def build_model(kinds, missing_clause: false, payloads: true, site: nil)
     view = collection::View.new(
       name: "pages",
       query: collection::NodeQuery.new(
@@ -234,6 +234,7 @@ RSpec.describe "Fragment payload entries" do
       content_renderer_class: FragmentPayloadSpecModels::Renderer,
     }
     options[:payloads] = { "part-a/a-100" => model_root } if payloads
+    options[:site] = site if site
     site_model.build(**options)
   end
 
@@ -288,6 +289,34 @@ RSpec.describe "Fragment payload entries" do
     expect(model.sitemap.entries.map(&:path)).not_to include(missing.route)
     expect(model.consistency_diagnostics.map(&:code))
       .not_to include("orphan_view_entry")
+  end
+
+  it "drops redirects whose target is an omitted clause route" do
+    baseline = build_model(%w[section clause], missing_clause: true)
+    missing = baseline.entry("part-a-section-100-clause-z-999-en")
+    matched = baseline.entry("part-a-section-100-clause-a-101-en")
+    site = collection::SiteSettings.new(redirects: [
+      collection::Redirect.new(
+        from: "/old.html", to: missing.route, status: 301, reason: "alias",
+      ),
+      collection::Redirect.new(
+        from: "/older.html", to: "/old.html", status: 301, reason: "alias",
+      ),
+      collection::Redirect.new(
+        from: "/good.html", to: matched.route, status: 301,
+        reason: "configured",
+      ),
+    ])
+
+    model = build_model(%w[section clause], missing_clause: true, site: site)
+
+    expect(model).to be_valid
+    expect(model.diagnostics.map(&:code))
+      .not_to include("unresolved_redirect_target")
+    expect(model.redirects.map(&:from)).to eq(["/good.html"])
+    expect(model.redirects.map(&:to)).to eq([matched.route])
+    expect(model.route_by_path(missing.route)).to be_nil
+    expect(model.route_by_path(matched.route).aliases).to include("/good.html")
   end
 end
 

@@ -153,6 +153,7 @@ module Metanorma
           @content_assets = []
           @content_asset_keys = {}
           @embedded_files = {}
+          @omitted_route_paths = {}
         end
 
         # -- diagnostics -------------------------------------------------
@@ -670,6 +671,15 @@ module Metanorma
               },
               severity: "warning",
             )
+          end
+          @routes.each do |route|
+            next unless route.entry_ids.any? { |id| ids[id.to_s] }
+
+            @omitted_route_paths[route.path.to_s] = true
+          end
+          omitted.each do |entry|
+            path = entry.route.to_s
+            @omitted_route_paths[path] = true unless path.empty?
           end
           @routes.reject! do |route|
             route.entry_ids.any? { |id| ids[id.to_s] }
@@ -1526,9 +1536,38 @@ module Metanorma
           result = configured.each_with_index.filter_map do |redirect, index|
             build_redirect(redirect, index, base_path, policy, redirect_map)
           end
+          result, redirect_map = drop_redirects_to_omitted(result, redirect_map)
           validate_redirect_targets(result, redirect_map)
           detect_redirect_loops(redirect_map)
           result
+        end
+
+        # A redirect whose target route was omitted (the node had no
+        # counterpart in the payload model tree) cannot be emitted; drop it
+        # and any redirects chaining to it rather than failing validation.
+        def drop_redirects_to_omitted(result, redirect_map)
+          return [result, redirect_map] if @omitted_route_paths.empty?
+
+          dropped = {}
+          loop do
+            changed = false
+            result.each do |redirect|
+              next if dropped[redirect.from]
+              next unless @omitted_route_paths.key?(redirect.to.to_s) ||
+                          dropped[redirect.to]
+
+              dropped[redirect.from] = true
+              changed = true
+            end
+            break unless changed
+          end
+          return [result, redirect_map] if dropped.empty?
+
+          kept = result.reject { |redirect| dropped[redirect.from] }
+          remaining_map = redirect_map.reject do |from, to|
+            dropped[from] || dropped[to]
+          end
+          [kept, remaining_map]
         end
 
         def build_redirect(redirect, index, base_path, policy, redirect_map)
