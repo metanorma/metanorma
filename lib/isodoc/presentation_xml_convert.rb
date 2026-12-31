@@ -41,7 +41,16 @@ module IsoDoc
       conversions(docxml)
       cleanup(docxml.root)
       validate(docxml.root)
-      docxml.to_xml.gsub("&lt;", "&#x3c;").gsub("&gt;", "&#x3e;")
+      escape_xml_markup(docxml.to_xml)
+    end
+
+    # Literal "<" and ">" are emitted as hex character references. Skip
+    # the full-size string copies when the document holds no escaped
+    # markup.
+    def escape_xml_markup(xml)
+      xml = xml.gsub("&lt;", "&#x3c;") if xml.include?("&lt;")
+      xml = xml.gsub("&gt;", "&#x3e;") if xml.include?("&gt;")
+      xml
     end
 
     def counter_init
@@ -51,6 +60,9 @@ module IsoDoc
     def presxml_convert_init(docxml, filename, dir)
       @outputdir = dir
       @outputfile = Pathname.new(filename).basename.to_s
+      # Caption index-term stripping runs once per captioned block; when the
+      # document has no index terms at all, skip those per-caption queries.
+      @doc_has_index = !docxml.at(ns("//index")).nil?
       docid_prefixes(docxml) # feeds @xrefs.parse citation processing
       provide_ids docxml # feeds @xrefs.parse
       bibitem_lookup(docxml) # feeds citeas

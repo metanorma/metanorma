@@ -387,4 +387,105 @@ RSpec.describe IsoDoc do
       .convert("test", input, true)))
       .to be_xml_equivalent_to output
   end
+
+  it "sanitises every indexed anchor attribute and leaves foreign namespaces alone" do
+    pairs = Metanorma::Utils.anchor_attributes
+    by_name = pairs.group_by(&:first)
+    body = by_name.map do |name, ps|
+      attrs = ps.map { |_elem, attr| %(#{attr}="a b") }.join(" ")
+      "<#{name} #{attrs}/>"
+    end.join
+    doc = Moxml.parse(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections>#{body}
+          <xref xmlns="urn:foreign" to="a b"/>
+          <f:xref xmlns:f="urn:prefixed" to="a b"/>
+        </sections>
+      </iso-standard>
+    XML
+    IsoDoc::PresentationXMLConvert.new(presxml_options).anchor_sanitise(doc)
+    doc.xpath("//xmlns:*").each do |node|
+      by_name[node.name]&.each do |_elem, attr|
+        expect(node[attr]).to eq "a_b"
+      end
+    end
+    foreign = doc.root.each_node.select do |node|
+      node.is_a?(Moxml::Element) && node["to"] == "a b"
+    end
+    expect(foreign.size).to eq 2
+  end
+
+  it "validates every indexed anchor attribute in pair order" do
+    doc = Moxml.parse(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections>
+          <annotation from="ann-from" to="ann-to"/>
+          <xref to="xref-to" target="xref-target"/>
+          <eref bibitemid="eref-bib"/>
+          <fmt-title source="fmt-title-src"/>
+          <fmt-annotation-end start="ann-end-start" target="ann-end-target"/>
+          <xref to=""/>
+          <xref xmlns="urn:foreign" to="foreign-to"/>
+          <f:xref xmlns:f="urn:prefixed" to="prefixed-to"/>
+        </sections>
+      </iso-standard>
+    XML
+    log = Metanorma::Utils::Log.new
+    conv = IsoDoc::PresentationXMLConvert
+      .new({ filename: "test", log: log }.merge(presxml_options))
+    conv.repeat_id_validate(doc)
+    conv.orig_id_cleanup(doc)
+    conv.idref_validate(doc)
+    errors = log.messages.select { |m| m[:error_id] == "ISODOC_1" }
+      .map { |m| m[:error] }
+    expect(errors).to eq [
+      "Anchor ann-from pointed to by annotation is not defined in the document",
+      "Anchor ann-to pointed to by annotation is not defined in the document",
+      "Anchor xref-to pointed to by xref is not defined in the document",
+      "Anchor eref-bib pointed to by eref is not defined in the document",
+      "Anchor xref-target pointed to by xref is not defined in the document",
+      "Anchor fmt-title-src pointed to by fmt-title is not defined in the document",
+      "Anchor ann-end-start pointed to by fmt-annotation-end is not defined in the document",
+      "Anchor ann-end-target pointed to by fmt-annotation-end is not defined in the document",
+    ]
+  end
+
+  it "rewrites every indexed anchor attribute to its contenthash id" do
+    pairs = Metanorma::Utils.anchor_attributes(presxml: true)
+    body = pairs.group_by(&:first).map do |name, ps|
+      attrs = ps.map { |_elem, attr| %(#{attr}="old") }.join(" ")
+      "<#{name} #{attrs}/>"
+    end.join
+    doc = Moxml.parse(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections>#{body}</sections>
+      </iso-standard>
+    XML
+    IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .xref_new_contenthash_id(doc, { "old" => "new" })
+    pairs.each do |elem, attr|
+      doc.xpath("//xmlns:#{elem}").each do |node|
+        expect(node[attr]).to eq "new"
+      end
+    end
+  end
+
+  it "leaves foreign anchor attributes and unknown values alone" do
+    doc = Moxml.parse(<<~XML)
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <sections>
+          <xref to="keep"/>
+          <xref xmlns="urn:foreign" to="old"/>
+          <f:xref xmlns:f="urn:prefixed" to="old"/>
+        </sections>
+      </iso-standard>
+    XML
+    IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .xref_new_contenthash_id(doc, { "old" => "new" })
+    expect(doc.at("//xmlns:xref")["to"]).to eq "keep"
+    untouched = doc.root.each_node.select do |node|
+      node.is_a?(Moxml::Element) && node["to"] == "old"
+    end
+    expect(untouched.size).to eq 2
+  end
 end

@@ -68,50 +68,55 @@ module Metanorma
       # recording their linear order and the next non-descendant anchor
       # @return [Array<Hash>] Array of hashes with keys: :anchor, :id, :ord, :next_anchor
       def build_anchor_id_map(doc)
-        nodes = doc.xpath("//*[@id or @anchor]")
-        nodes.each_with_index.map do |node, i|
-          {
-            anchor: node["anchor"],
-            id: node["id"],
-            ord: i,
-            next_anchor: find_next_non_descendant_anchor(nodes, i),
-          }
+        root = doc.root or return []
+        entries = []
+        subtree_ends = []
+        active = []
+        visit_anchor_entries([[root, false]], entries, subtree_ends, active)
+        entries.each_with_index do |entry, ord|
+          next_ord = subtree_ends[ord] + 1
+          entry[:next_anchor] = next_anchor(entries, next_ord)
         end
+        entries
       end
 
-      # Find the anchor attribute of the next node that is not a descendant
-      # of the node at the given index
-      #
-      # @param nodes [Nokogiri::XML::NodeSet] All nodes with anchor or id
-      # @param current_index [Integer] Index of the current node
-      # @return [String, nil] The anchor attribute of the next non-descendant node
-      def find_next_non_descendant_anchor(nodes, current_index)
-        current_node = nodes[current_index]
-
-        # Look through subsequent nodes
-        ((current_index + 1)...nodes.length).each do |i|
-          next_node = nodes[i]
-
-          # Check if next_node is a descendant of current_node. A path
-          # prefix comparison would construct every node's libxml path
-          # string (a measured hot spot on large documents); the parent
-          # walk answers the same question without building strings.
-          unless node_is_descendant?(next_node, current_node)
-            return next_node["anchor"]
+      # One enter/exit pass over the document: closing an anchor-bearing
+      # element records the last entry ordinal in its subtree.
+      def visit_anchor_entries(stack, entries, subtree_ends, active)
+        until stack.empty?
+          node, exiting = stack.pop
+          if exiting
+            close_anchor_entry(node, entries, subtree_ends, active)
+          else
+            open_anchor_entry(node, entries, active)
+            push_children(stack, node)
           end
         end
-
-        nil # No non-descendant node found
       end
 
-      def node_is_descendant?(node, ancestor)
-        parent = node.parent
-        while parent && parent.element?
-          return true if parent == ancestor
+      def open_anchor_entry(node, entries, active)
+        node_has_anchor_attributes?(node) or return
+        active << entries.length
+        entries << { anchor: node["anchor"], id: node["id"],
+                     ord: entries.length, next_anchor: nil }
+      end
 
-          parent = parent.parent
-        end
-        false
+      def close_anchor_entry(node, entries, subtree_ends, active)
+        node_has_anchor_attributes?(node) or return
+        subtree_ends[active.pop] = entries.length - 1
+      end
+
+      def push_children(stack, node)
+        stack << [node, true]
+        node.element_children.reverse_each { |child| stack << [child, false] }
+      end
+
+      def node_has_anchor_attributes?(node)
+        node["anchor"] || node["id"]
+      end
+
+      def next_anchor(entries, next_ord)
+        next_ord < entries.length ? entries[next_ord][:anchor] : nil
       end
 
       def build_anchor_to_ord

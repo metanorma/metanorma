@@ -24,6 +24,7 @@ require_relative "validator"
 # namespace file is loaded here, so FontistHelper and FontWeights are
 # registered on every path that compiles.
 require_relative "../util"
+require_relative "../semantic_bibdata"
 require_relative "compile_options"
 require_relative "../../metanorma/core"
 require_relative "../diagnostic/precono_presenter"
@@ -82,6 +83,9 @@ module Metanorma
     def compile(filename, options = {})
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       @diagnostics_basename = nil
+      @processor_options = nil
+      @processor_options_source = nil
+      @semantic_bibdata = nil
       process_options!(filename, options)
       @timer = PhaseTimer.new(PhaseTimer.mode(options),
                               File.basename(filename))
@@ -108,8 +112,9 @@ module Metanorma
       # here, not in generate_semantic_xml. The bibdata may be nil, so
       # the guard answers it wrapped.
       parsed = stage_guard(:parse, options) do
-        [semantic_bibdata(semantic_xml)]
+        [semantic_bibdata(semantic_xml, @semantic_bibdata)]
       end or return nil
+      @semantic_bibdata = nil
       bibdata = parsed.first
       retention_probe("bibdata-rerooted") if @retention_probe
       output_paths = prepare_output_paths(filename, bibdata, options)
@@ -131,13 +136,15 @@ module Metanorma
       GC.start if Ractor.current == Ractor.main
       retention_probe("pre-outputs") if @retention_probe
       init_work_root(semantic_xml, options)
-      stage_guard(:presentation, options) do
-        generate_outputs(
-          source_file, semantic_xml, bibdata, extensions, output_paths,
-          options
-        )
-        true
-      end or return nil
+      with_presentation_model_cache(options) do
+        stage_guard(:presentation, options) do
+          generate_outputs(
+            source_file, semantic_xml, bibdata, extensions, output_paths,
+            options
+          )
+          true
+        end or return nil
+      end
       retention_probe("outputs-written") if @retention_probe
     rescue Exception # rubocop:disable Lint/RescueException
       # an error (e.g. a validation abort) propagates out of this call:
@@ -182,6 +189,24 @@ module Metanorma
       FileUtils.chmod 0o777, @work_root if derived
       options[:workdir] = @work_root
       @work_root
+    end
+
+    # Bind the presentation model cache for this compile's output phase.
+    # A cache passed in +options[:presentation_model_cache]+ or bound by an
+    # enclosing collection compile is reused and left intact; otherwise a
+    # fresh per-compile cache is bound and cleared when the output phase
+    # ends. The binding is thread-scoped: the parallel output legs bind the
+    # same cache on their pool threads (process_output_from_presentation_xml).
+    def with_presentation_model_cache(options)
+      cache = options[:presentation_model_cache] ||
+        Metanorma::Core::PresentationModelCache.current
+      owned = cache.nil?
+      cache ||= Metanorma::Core::PresentationModelCache.new
+      @presentation_model_cache = cache
+      Metanorma::Core::PresentationModelCache.with(cache) { yield cache }
+    ensure
+      @presentation_model_cache = nil
+      cache.clear if owned && cache
     end
 
     def teardown_work_root(options)
@@ -283,8 +308,15 @@ module Metanorma
     # phase, and its live slots are what every GC marking pass walks
     # (#748). Re-rooting it into its own tiny document, with the full
     # DOM local to this method, leaves that DOM collectable on return.
-    def semantic_bibdata(semantic_xml)
-      reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
+    #
+    # The converter parses the semantic XML on its way to the string
+    # this compile receives; it hands the re-rooted bibdata back while
+    # its DOM is alive, so the semantic XML is not parsed again here.
+    # Sources that produce no capture (XML input, a processor without
+    # the converter hook) fall back to parsing the semantic XML.
+    def semantic_bibdata(semantic_xml, captured = nil)
+      captured ||
+        reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
     end
 
     # Step 2: Prepare output paths for generated files
@@ -353,8 +385,17 @@ module Metanorma
       hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
+      # Carry the no-valid request into an existing header. A document
+      # without one gets the attribute from Input::Asciidoc alone: a line
+      # added here would close the header before an included title.
+      no_valid?(options) && !attrs.empty? and attrs << ":novalid:"
       process_input_adoc_overrides(attrs, options)
-      "#{attrs.join("\n")}\n\n#{rest}"
+      processed_adoc_header(attrs, rest)
+    end
+
+    def processed_adoc_header(attrs, rest)
+      @adoc_header = "#{attrs.join("\n")}\n"
+      "#{@adoc_header}\n#{rest}"
     end
 
     def process_input_adoc_overrides(attrs, options)
@@ -385,23 +426,32 @@ module Metanorma
     def process_input_adoc(filename, options)
       Util.log("[metanorma] Processing: AsciiDoc input.", :info)
       file = read_file(filename)
+      @adoc_header = nil
       file = process_input_adoc_hdr(file, options)
       file = process_input_adoc_includes(file, filename, options[:base_dir])
-      update_options_after_preprocessing(file, options)
+      update_options_after_preprocessing(file, options, @adoc_header)
       # Input::Asciidoc sets the document attribute before includes expand.
       options[:novalid] = true if no_valid?(options)
-      [file, @processor.input_to_isodoc(file, filename, options)]
+      [file, input_to_isodoc_with_bibdata(file, filename, options)]
+    end
+
+    # The converter parses the semantic XML it serialises; while its DOM
+    # is alive it re-roots the bibdata node into the per-compile sink,
+    # so semantic_bibdata does not parse the semantic XML a second time.
+    def input_to_isodoc_with_bibdata(file, filename, options)
+      sink = {}
+      options[Metanorma::SemanticBibdata::SINK_OPTION] = sink
+      @processor.input_to_isodoc(file, filename, options)
+    ensure
+      options.delete(Metanorma::SemanticBibdata::SINK_OPTION)
+      @semantic_bibdata = sink[Metanorma::SemanticBibdata::SINK_KEY]
     end
 
     # need to update options, for any content added;
     # e.g. new attributes from Metanorma taste
-    def update_options_after_preprocessing(file, options)
+    def update_options_after_preprocessing(file, options, header = nil)
       new_options = { extension_keys: options[:extension_keys] }
-      Tempfile.open(["tmp", ".adoc"], encoding: "UTF-8") do |f|
-        f.write(file)
-        f.close
-        new_options = extract_options(f, new_options)
-      end
+      extract_options_from_content(file, new_options, header: header)
       new_options.compact!
       new_options.delete(:filename)
       options.merge!(new_options)

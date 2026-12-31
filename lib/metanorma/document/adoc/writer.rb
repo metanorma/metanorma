@@ -30,6 +30,11 @@ module Metanorma
 
         def to_adoc
           require "ceradoc"
+          # The AsciiDoc frontend may be provided by the standalone
+          # ceradoc-adoc gem, which registers the :asciidoc format on load,
+          # rather than only being autoloaded by Ceradoc itself. Load it
+          # explicitly so serialization never sees an unregistered format.
+          require "ceradoc/asciidoc" unless defined?(Ceradoc::AsciiDoc)
           Ceradoc.serialize(document, to: :asciidoc)
         end
 

@@ -1,3 +1,5 @@
+require_relative "../semantic_bibdata"
+
 module Metanorma
   module Input
     # Asciidoc input processor. Wraps Asciidoctor to convert raw
@@ -47,6 +49,10 @@ module Metanorma
                      syntax_highlighter_factory:
                        Metanorma::Core::NullSyntaxHighlighterFactory,
                      attributes: attrs }
+        # The compile's sink for the bibdata node the converter re-roots
+        # from the semantic DOM it serialises (metanorma#2150). The
+        # converter reads it back off the Asciidoctor document options.
+        forward_bibdata_sink(options, out_opts)
         # A string conversion without base_dir anchors Asciidoctor at the
         # process working directory: asset macro targets and the
         # safe-mode include jail all resolve against it, making the
@@ -57,6 +63,13 @@ module Metanorma
         ::Asciidoctor.convert(file, out_opts)
       end
 
+      # Forward the compile's bibdata sink (metanorma#2150) into the
+      # Asciidoctor options, where the converter reads it.
+      def forward_bibdata_sink(options, out_opts)
+        sink = options[Metanorma::SemanticBibdata::SINK_OPTION]
+        out_opts[Metanorma::SemanticBibdata::SINK_OPTION] = sink if sink
+      end
+
       # Split a raw Asciidoc file into its header and body. The header
       # spans the doctitle line and the attribute entries that follow
       # it; Asciidoctor permits blank lines and comments between the
@@ -64,17 +77,22 @@ module Metanorma
       # every attribute after it (metanorma-cli#528: "Please specify a
       # standard type" on the second document of a site generate).
       #
+      # Only the header region is scanned: lines are read from the start
+      # until the boundary with the body, and the body is returned as
+      # the remaining slice of +file+.
+      #
       # @param file [String] raw Asciidoc source.
       # @return [Array<(String, String), (nil, nil)>] +[header, body]+;
       #   +[nil, nil]+ if +file+ does not split.
       def header(file)
         file or return [nil, nil]
-        lines = file.delete_prefix("\uFEFF").split("\n")
+        file = file.delete_prefix("\uFEFF")
         trailing = file.end_with?("\n") ? "\n" : ""
+        lines = HeaderLines.new(file)
         idx = header_end(lines)
         hdr = lines.take(idx)
         hdr.pop while hdr.last&.strip == ""
-        ["#{hdr.join("\n")}\n", "#{lines.drop(idx).join("\n")}#{trailing}"]
+        ["#{hdr.join("\n")}\n", rest_body(file, lines.offset(idx), trailing)]
       end
 
       # Comments, attributes and preprocessor directives may precede the
@@ -85,7 +103,7 @@ module Metanorma
         return body_start unless document_title?(lines, idx)
 
         # A blank line inside a block comment does not end the title block.
-        while idx < lines.length && !lines[idx].strip.empty?
+        while lines[idx] && !lines[idx].strip.empty?
           idx = next_header_line(lines, idx)
         end
         scan_header_entries(lines, idx).last
@@ -139,7 +157,7 @@ module Metanorma
         idx += 1
         return idx unless line.match?(%r{\A/{4,}\z})
 
-        idx += 1 while idx < lines.length && lines[idx].rstrip != line
+        idx += 1 while lines[idx] && lines[idx].rstrip != line
         idx + 1
       end
       private :next_header_line
@@ -162,12 +180,13 @@ module Metanorma
       # are aliases. Returns a +.compact+'d hash so absent keys are
       # omitted entirely.
       #
-      # @param file [String] raw Asciidoc source (header is
-      #   re-extracted internally).
+      # @param file [String] raw Asciidoc source.
+      # @param header [String, nil] the already-extracted header of
+      #   +file+, when the caller has it.
       # @return [Hash] subset of the keys +:type+, +:extensions+,
       #   +:relaton+, +:asciimath+, +:novalid+.
-      def extract_metanorma_options(file)
-        hdr, = header(file)
+      def extract_metanorma_options(file, header = nil)
+        hdr = header || self.header(file).first
         /\n:(?:mn-)?(?:document-class|flavor):\s+(?<type>\S[^\n]*)\n/ =~ hdr
         /\n:(?:mn-)?output-extensions:\s+(?<extensions>\S[^\n]*)\n/ =~ hdr
         /\n:(?:mn-)?relaton-output-file:\s+(?<relaton>\S[^\n]*)\n/ =~ hdr
@@ -250,8 +269,8 @@ module Metanorma
       #
       # @param file [String] raw Asciidoc source.
       # @return [Hash{Symbol => String, Boolean}]
-      def extract_options(file)
-        hdr, = header(file)
+      def extract_options(file, header = nil)
+        hdr = header || self.header(file).first
         ret = ADOC_OPTIONS.each_with_object({}) do |w, acc|
           m = /\n:#{w}:\s+([^\n]+)\n/.match(hdr) or next
           acc[attr_name_normalise(w)] = m[1]&.strip
@@ -266,6 +285,50 @@ module Metanorma
         end
         ret.merge(ret2).merge(ret3).compact
       end
+
+      private
+
+      def rest_body(file, offset, trailing)
+        file[offset..].to_s.sub(/\n+\z/, "") + trailing
+      end
+
+      # The lines of a source string, split off only as far as they are
+      # asked for, so that finding the header does not split the body.
+      class HeaderLines
+        def initialize(source)
+          @source = source
+          @lines = []
+          @offsets = [0]
+        end
+
+        # @return [String, nil] line +index+, or nil past the last line.
+        def [](index)
+          read_line while @lines.length <= index &&
+              @offsets.last < @source.length
+          @lines[index]
+        end
+
+        def take(count)
+          count.positive? and self[count - 1]
+          @lines.take(count)
+        end
+
+        # Where line +index+ starts; the end of the source past the last.
+        def offset(index)
+          index.positive? and self[index - 1]
+          @offsets.fetch(index, @source.length)
+        end
+
+        private
+
+        def read_line
+          start = @offsets.last
+          stop = @source.index("\n", start) || @source.length
+          @lines << @source[start...stop]
+          @offsets << [stop + 1, @source.length].min
+        end
+      end
+      private_constant :HeaderLines
     end
   end
 end
