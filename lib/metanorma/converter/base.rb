@@ -6,6 +6,7 @@ require_relative "../../isodoc"
 require "relaton"
 require "fileutils"
 require_relative "../../metanorma/utils"
+require_relative "../semantic_bibdata"
 require_relative "render"
 require_relative "localbib"
 require_relative "init"
@@ -47,10 +48,27 @@ module Metanorma
 
       def document1(node)
         init(node)
-        ret = to_xml(makexml(node))
+        doc = makexml(node)
+        ret = to_xml(doc)
+        capture_semantic_bibdata(node, doc)
         release_lutaml_caches
         outputs(node, ret) unless node.attr("nodoc") || !node.attr("docfile")
         ret
+      end
+
+      # Hand the compile the bibdata node, re-rooted out of the semantic
+      # DOM alive here, so the compile does not parse the semantic XML
+      # again to find it (metanorma#2150). Optional: without a sink in
+      # the Asciidoctor options this does nothing, and the compile falls
+      # back to parsing the semantic XML.
+      def capture_semantic_bibdata(node, doc)
+        sink = node.options[Metanorma::SemanticBibdata::SINK_OPTION] or return
+        sink[Metanorma::SemanticBibdata::SINK_KEY] =
+          Metanorma::SemanticBibdata.from_document(doc)
+      rescue StandardError
+        # A subtree that cannot stand as its own document leaves the
+        # sink empty: the compile's parse fallback owns the result.
+        nil
       end
 
       # In-place bang passes: the three sequential whole-document
@@ -177,7 +195,10 @@ module Metanorma
       end
 
       def cleanup(result)
-        ret1 = moxml_context.parse(result)
+        # Pass-through markup can carry fragments Nokogiri recovered from
+        # (e.g. a namespace prefix declared on a descendant); keep that
+        # recovery contract on the generated document.
+        ret1 = moxml_context.parse(result, strict: false)
         @nocleanup and return ret1
         cleanup_processor = cleanup_class.new(self)
         ret1 = cleanup_processor.cleanup(ret1)

@@ -115,7 +115,10 @@ module Metanorma
         # ref, or a ChangeSet), a member whose sources did not change since
         # that ref keeps the output it already has in the output folder and
         # is not compiled again. The default renders every member.
-        @change_set = ChangeSet.for(options[:changed_since], collection.dirname)
+        @change_set = ChangeSet.for(
+          options[:changed_since], collection.dirname,
+          compile_options: options[:compile] || {},
+        )
         # Isolated/incremental build: preserve unresolved cross-document
         # references as stubs instead of resolving or stripping them, so each
         # member compiles independently and a later reinflation pass relinks.

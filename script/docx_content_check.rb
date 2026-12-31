@@ -495,7 +495,7 @@ module DocxContentCheck
         zip.each do |entry|
           next unless entry.name.match?(%r{\Aword/[^/]+\.xml\z})
 
-          parts[entry.name] = entry.get_input_stream.read
+          parts[entry.name] = entry.get_input_stream(&:read)
         end
       end
       parts

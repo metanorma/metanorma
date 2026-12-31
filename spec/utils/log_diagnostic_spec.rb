@@ -109,6 +109,34 @@ RSpec.describe Metanorma::Utils::Log do
       expect(log.diagnostics.map(&:node_anchor)).to eq [nil]
     end
 
+    def spy_anchor_ranges
+      allow(Metanorma::Utils::AnchorRanges).to receive(:new)
+        .and_call_original
+    end
+
+    def location_filtered_log
+      log.suppress_log[:locations] = [{ from: "B", to: "B" }]
+      log.add_error_ranges(xml)
+      log.add(:ERR_ONE, node)
+      log
+    end
+
+    it "does not build anchor ranges without location suppression" do
+      spy_anchor_ranges
+      log.add_error_ranges(xml)
+      log.add(:ERR_ONE, node)
+      log.diagnostics
+      expect(Metanorma::Utils::AnchorRanges).not_to have_received(:new)
+    end
+
+    it "builds anchor ranges once on the first filtered diagnostic" do
+      spy_anchor_ranges
+      location_filtered_log
+      log.diagnostics
+      log.diagnostics
+      expect(Metanorma::Utils::AnchorRanges).to have_received(:new).once
+    end
+
     it "keeps location filtering in step with filter_locations" do
       log.suppress_log[:locations] = [{ from: "B", to: "B" }]
       log.add_error_ranges(xml)

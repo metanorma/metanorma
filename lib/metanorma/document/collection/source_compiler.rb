@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
+require "concurrent-ruby"
 require "fileutils"
+require "json"
+require_relative "../../core/presentation_model_cache"
+require_relative "../../collection/input_closure"
 
 module Metanorma
   module Document
@@ -12,12 +16,19 @@ module Metanorma
       # The compilation flavor comes from the source's `:mn-document-class:`
       # header attribute unless configured explicitly. Compiled artifacts and
       # referenced source assets are staged under a cache directory, one
-      # folder per document; an existing compiled presentation XML is reused
-      # when it is newer than its source unless `force` is set.
+      # folder per document. A cached presentation XML is reused only when
+      # the document's complete {InputClosure} digest -- sources, resolved
+      # includes/embeds/globs, update registers, local assets, compile
+      # options and toolchain versions (metanorma#2059, #2140) -- matches
+      # the digest recorded when it was compiled; `force` recompiles
+      # unconditionally.
       class SourceCompiler
         HEADER_ATTRIBUTE = /\A:([A-Za-z0-9_-]+):\s*(.*)\z/
         XML_FLAVOR = /<metanorma\b[^>]*\bflavor="([^"]+)"/
         REFERENCE = /(?:src|filename|target)="([^"]+)"/
+        DEFAULT_WORKERS = 4
+        CLOSURE_SUFFIX = ".input-closure"
+        ASSETS_SUFFIX = ".assets.json"
 
         # Compilation result: payload models keyed by payload ref, their
         # source asset roots, the compiled documents and typed diagnostics.
@@ -46,10 +57,11 @@ module Metanorma
         end
 
         attr_reader :graph, :compile_dir, :flavor, :force, :cache,
-                    :compile_options
+                    :compile_options, :workers
 
         def initialize(graph:, compile_dir:, flavor: nil, force: false,
-                       cache: true, compile_options: {}, nodes: nil)
+                       cache: true, compile_options: {}, nodes: nil,
+                       model_cache: nil, workers: nil, toolchain: nil)
           @graph = graph
           @compile_dir = File.expand_path(compile_dir.to_s)
           @flavor = flavor.to_s.strip.empty? ? nil : flavor.to_s.strip
@@ -57,27 +69,21 @@ module Metanorma
           @cache = cache
           @compile_options = (compile_options || {}).transform_keys(&:to_sym)
           @selected_nodes = nodes
+          @model_cache = model_cache
+          @workers = normalize_workers(workers)
+          @toolchain = toolchain
         end
 
         def compile
+          owned_cache = @model_cache.nil?
+          @model_cache ||= Metanorma::Core::PresentationModelCache.new
           diagnostics = []
           payloads = {}
           payload_roots = {}
           compiled = []
 
-          document_nodes.each do |node|
-            outcome = compile_node(node)
-            diagnostics.concat(Array(outcome[:diagnostics]))
-            next if outcome[:model].nil?
-
-            ref = outcome[:ref]
-            payloads[ref] = outcome[:model]
-            payload_roots[ref] = outcome[:root]
-            compiled << {
-              "node" => node.id.to_s,
-              "ref" => ref,
-              "presentation_xml" => outcome[:presentation_xml],
-            }
+          Metanorma::Core::PresentationModelCache.with(@model_cache) do
+            compile_nodes(diagnostics, payloads, payload_roots, compiled)
           end
 
           Result.new(
@@ -86,9 +92,101 @@ module Metanorma
             compiled: compiled,
             diagnostics: dedupe(diagnostics),
           )
+        ensure
+          if owned_cache
+            @model_cache&.clear
+            @model_cache = nil
+          end
+        end
+
+        def compile_nodes(diagnostics, payloads, payload_roots, compiled)
+          nodes = document_nodes
+          outcomes = compile_outcomes(nodes)
+          outcomes.each_with_index do |outcome, index|
+            diagnostics.concat(Array(outcome[:diagnostics]))
+            next if outcome[:model].nil?
+
+            collect_compiled_node(outcome, nodes[index], payloads,
+                                  payload_roots, compiled)
+          end
+        end
+
+        def collect_compiled_node(outcome, node, payloads, payload_roots,
+                                  compiled)
+          ref = outcome[:ref]
+          payloads[ref] = outcome[:model]
+          payload_roots[ref] = outcome[:root]
+          compiled << {
+            "node" => node.id.to_s,
+            "ref" => ref,
+            "presentation_xml" => outcome[:presentation_xml],
+          }
         end
 
         private
+
+        def normalize_workers(workers)
+          count = workers.nil? ? default_workers : workers.to_i
+          count.positive? ? count : 1
+        end
+
+        def default_workers
+          [Concurrent.processor_count, DEFAULT_WORKERS].min
+        end
+
+        # Compile every document, in parallel over a bounded thread pool
+        # (the same worker model the collection renderer uses). Results are
+        # kept in document order so diagnostics and payloads stay
+        # deterministic. Flavors load on the calling thread first: the
+        # processor registry is not safe to mutate concurrently.
+        def compile_outcomes(nodes)
+          return [] if nodes.empty?
+          return nodes.map { |node| compile_node_safely(node) } if
+            @workers <= 1 || nodes.size == 1
+
+          preload_flavors(nodes)
+          results = Array.new(nodes.size)
+          pool = Concurrent::FixedThreadPool.new(@workers)
+          nodes.each_with_index do |node, index|
+            pool.post { results[index] = compile_node_safely(node) }
+          end
+          pool.shutdown
+          pool.wait_for_termination
+          results.each_with_index.map do |outcome, index|
+            outcome || failure(
+              "compile_error",
+              "Document '#{nodes[index].id}' produced no compile result",
+              nodes[index].id.to_s,
+            )
+          end
+        end
+
+        def preload_flavors(nodes)
+          require_relative "../../../metanorma"
+          nodes.filter_map do |node|
+            source_path, = source_for(node)
+            source_path && File.file?(source_path) and
+              document_flavor_for(source_path)
+          end.uniq.each { |document_flavor| preload_flavor(document_flavor) }
+        rescue LoadError
+          nil
+        end
+
+        def preload_flavor(document_flavor)
+          Metanorma::Compile.new.load_flavor(document_flavor)
+        rescue SystemExit, StandardError, LoadError
+          nil
+        end
+
+        def compile_node_safely(node)
+          compile_node(node)
+        rescue StandardError, SystemExit => e
+          failure(
+            "compile_error",
+            "Cannot compile document '#{node.id}': #{e.class}: #{e.message}",
+            node.id.to_s,
+          )
+        end
 
         def document_nodes
           source = @selected_nodes.nil? ? graph&.nodes : @selected_nodes
@@ -139,21 +237,22 @@ module Metanorma
           doc_key = Graph.slug(node.id.to_s)
           doc_key = "document" if doc_key.empty?
           out_dir = File.join(compile_dir, doc_key)
-          presentation_xml = compile_document(
-            node, source_path, source_root, relative, out_dir
+          document_flavor = document_flavor_for(source_path)
+          closure = input_closure(source_path, source_root, document_flavor)
+          diagnostics = closure_diagnostics(node, closure)
+          presentation = compile_document(
+            node, source_path, source_root, out_dir, document_flavor, closure
           )
-          if presentation_xml.is_a?(Hash) &&
-              presentation_xml[:diagnostics]
-            return presentation_xml
-          end
+          return presentation if presentation.is_a?(Hash)
 
-          model = parse_model(presentation_xml)
+          xml_path, xml = presentation
+          model = parse_model(xml_path, xml)
           {
             ref: payload_ref,
             root: out_dir,
             model: model,
-            presentation_xml: presentation_xml,
-            diagnostics: [],
+            presentation_xml: xml_path,
+            diagnostics: diagnostics,
           }
         rescue StandardError => e
           failure(
@@ -163,23 +262,65 @@ module Metanorma
           )
         end
 
-        def compile_document(node, source_path, source_root, relative, out_dir)
-          FileUtils.mkdir_p(out_dir)
-          document_flavor = flavor ||
+        def document_flavor_for(source_path)
+          value = flavor ||
             header_attributes(source_path)["mn-document-class"].to_s.strip
-          document_flavor = "standoc" if document_flavor.empty?
+          value.empty? ? "standoc" : value
+        end
+
+        def input_closure(source_path, source_root, document_flavor)
+          options = {
+            flavor: document_flavor,
+            extension_keys: [:presentation],
+            agree_to_terms: true,
+            install_fonts: false,
+            continue_without_fonts: true,
+            options: compile_options,
+          }
+          Metanorma::Collection::InputClosure.new(
+            source_path,
+            root: base_dir_for(source_root),
+            compile_options: options,
+            toolchain: @toolchain,
+          )
+        end
+
+        def base_dir_for(source_root)
+          source_root.to_s.empty? ? Dir.pwd : source_root
+        end
+
+        def closure_diagnostics(node, closure)
+          closure.unresolved.map do |entry|
+            Diagnostic.new(
+              code: "unresolved_input_dependency",
+              severity: "warning",
+              message: "Document '#{node.id}' has an unresolved input " \
+                       "dependency: #{entry[:directive]} " \
+                       "'#{entry[:target]}' (from #{entry[:source]})",
+              subject: node.id.to_s,
+              details: {
+                "directive" => entry[:directive].to_s,
+                "target" => entry[:target].to_s,
+                "source" => entry[:source].to_s,
+              },
+            )
+          end
+        end
+
+        def compile_document(node, source_path, source_root, out_dir,
+                             document_flavor, closure)
+          FileUtils.mkdir_p(out_dir)
           xml_path = File.join(
             out_dir,
             "#{File.basename(source_path, '.*')}.presentation.xml",
           )
 
-          if cache && !force && reusable?(xml_path, source_path)
-            stage_assets(source_path, xml_path, out_dir)
-            return xml_path
+          if cache && !force && reusable?(xml_path, closure)
+            return cached_document(source_path, xml_path, out_dir)
           end
 
-          error = compile_source(node, source_root, relative,
-                                 document_flavor, out_dir, xml_path)
+          error = compile_source(node, source_path, source_root,
+                                 document_flavor, out_dir)
           return error if error.is_a?(Hash)
 
           staged = presentation_xml_for(out_dir, xml_path)
@@ -187,31 +328,45 @@ module Metanorma
             return staged
           end
 
-          stage_assets(source_path, staged, out_dir)
-          staged
+          xml = File.read(staged, encoding: "UTF-8")
+          refs = references(xml)
+          record_asset_references(staged, refs)
+          stage_asset_references(refs, source_path, out_dir)
+          record_closure_digest(staged, closure)
+          [staged, xml]
         end
 
-        def compile_source(node, source_root, relative, document_flavor,
-                           out_dir, _xml_path)
-          require_relative "../../../metanorma" # soft-require: LoadError-guarded optional integration
+        def cached_document(source_path, xml_path, out_dir)
+          xml = File.read(xml_path, encoding: "UTF-8")
+          refs = cached_asset_references(xml_path) || references(xml)
+          stage_asset_references(refs, source_path, out_dir)
+          [xml_path, xml]
+        end
+
+        # Compiles the document from its absolute source path with an
+        # explicit base_dir, so concurrent compiles never depend on the
+        # process working directory.
+        def compile_source(node, source_path, source_root, document_flavor,
+                           out_dir)
+          # soft-require: LoadError-guarded optional integration
+          require_relative "../../../metanorma"
           begin
-            require "metanorma/taste" # soft-require: LoadError-guarded optional integration
+            # soft-require: LoadError-guarded optional integration
+            require "metanorma/taste"
           rescue LoadError
             nil
           end
           compiler = Metanorma::Compile.new
-          Dir.chdir(source_root.to_s.empty? ? Dir.pwd : source_root) do
-            compiler.compile(
-              relative,
-              type: document_flavor,
-              extension_keys: [:presentation],
-              agree_to_terms: true,
-              install_fonts: false,
-              continue_without_fonts: true,
-              output_dir: out_dir,
-              **compile_options,
-            )
-          end
+          options = {
+            type: document_flavor,
+            extension_keys: [:presentation],
+            agree_to_terms: true,
+            install_fonts: false,
+            continue_without_fonts: true,
+            output_dir: out_dir,
+            base_dir: base_dir_for(source_root),
+          }
+          compiler.compile(source_path, **options, **compile_options)
           compile_errors(node, Array(compiler.errors))
         rescue SystemExit => e
           # the build gate (metanorma#1822) or a validation abort stops
@@ -258,24 +413,57 @@ module Metanorma
           )
         end
 
-        # A cached compiled presentation XML is reused until `force` is set;
-        # freshness against source edits is the caller's cache policy.
-        def reusable?(xml_path, _source_path)
-          File.file?(xml_path)
+        # A cached compiled presentation XML is reused only when it was
+        # produced from the same complete input closure (metanorma#2059,
+        # #2140): same source/include/asset closure, compile options and
+        # toolchain versions. A closure with unresolved dependencies is
+        # never reused; `force` bypasses the cache.
+        def reusable?(xml_path, closure)
+          return false unless closure.complete? && File.file?(xml_path)
+
+          digest_path = closure_digest_path(xml_path)
+          File.file?(digest_path) &&
+            File.read(digest_path, encoding: "UTF-8").strip == closure.digest
+        rescue SystemCallError
+          false
         end
 
-        def parse_model(xml_path)
+        def closure_digest_path(xml_path)
+          "#{xml_path}#{CLOSURE_SUFFIX}"
+        end
+
+        def record_closure_digest(xml_path, closure)
+          path = closure_digest_path(xml_path)
+          if closure.complete?
+            File.write(path, "#{closure.digest}\n", encoding: "UTF-8")
+          else
+            FileUtils.rm_f(path)
+          end
+        end
+
+        def parse_model(xml_path, xml = nil)
+          parse_model_xml(xml || File.read(xml_path, encoding: "UTF-8"))
+        end
+
+        def parse_model_xml(xml)
           step = Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
-          class_name = xml_flavor(xml_path)
-          klass = step.flavor_class(class_name)
-          klass.from_xml(File.read(xml_path))
+          klass = step.flavor_class(xml_flavor(xml))
+          parse_with_cache(xml, klass)
         rescue StandardError
           step ||= Metanorma::Mirror::Output::Pipeline::Steps::ParseXml.new
-          step.flavor_class("standoc").from_xml(File.read(xml_path))
+          parse_with_cache(xml, step.flavor_class("standoc"))
         end
 
-        def xml_flavor(xml_path)
-          head = File.open(xml_path, "rb") { |io| io.read(4096).to_s }
+        def parse_with_cache(xml, klass)
+          cache = @model_cache ||
+            Metanorma::Core::PresentationModelCache.current
+          return klass.from_xml(xml) unless cache
+
+          cache.fetch_model(xml, klass) { klass.from_xml(xml) }
+        end
+
+        def xml_flavor(xml)
+          head = xml.to_s[0, 4096]
           match = head.match(XML_FLAVOR)
           match && !match[1].to_s.empty? ? match[1].to_s : "standoc"
         end
@@ -283,14 +471,30 @@ module Metanorma
         # Copies the local files the presentation XML references (images,
         # attachments, generated diagrams) beside the presentation XML so the
         # site builder reads them from one document root.
-        def stage_assets(source_path, xml_path, out_dir)
-          return unless File.file?(xml_path)
+        def asset_references_path(xml_path)
+          "#{xml_path}#{ASSETS_SUFFIX}"
+        end
 
+        def record_asset_references(xml_path, refs)
+          File.write(asset_references_path(xml_path), JSON.generate(refs),
+                     encoding: "UTF-8")
+        rescue SystemCallError
+          nil
+        end
+
+        def cached_asset_references(xml_path)
+          path = asset_references_path(xml_path)
+          File.file?(path) or return nil
+          refs = JSON.parse(File.read(path, encoding: "UTF-8"))
+          refs.is_a?(Array) ? refs.map(&:to_s) : nil
+        rescue SystemCallError, JSON::ParserError
+          nil
+        end
+
+        def stage_asset_references(refs, source_path, out_dir)
           doc_dir = File.dirname(source_path)
           roots = [out_dir, doc_dir].map { |root| File.expand_path(root) }
-          references(File.read(xml_path)).each do |reference|
-            copy_reference(reference, roots, out_dir)
-          end
+          refs.each { |reference| copy_reference(reference, roots, out_dir) }
         end
 
         def references(xml)
@@ -312,7 +516,10 @@ module Metanorma
           return unless destination.start_with?(root_prefix)
 
           FileUtils.mkdir_p(File.dirname(destination))
-          FileUtils.cp(source, destination) unless File.exist?(destination)
+          return if File.exist?(destination) &&
+            FileUtils.compare_file(source, destination)
+
+          FileUtils.cp(source, destination)
         end
 
         def skip_reference?(reference)

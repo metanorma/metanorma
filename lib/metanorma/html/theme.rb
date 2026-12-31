@@ -226,15 +226,41 @@ module Metanorma
         end
       end
 
+      # A theme loaded from the theme registries is shared by every render
+      # of the Context: parsing the YAML and its parent theme is the same
+      # answer for every page. The cached prototype is never handed out —
+      # each caller gets its own dup, because rendering applies document
+      # fonts to the theme it renders with.
       def self.load(flavor, chain: [])
         name = flavor.to_s
+        validate_theme_name!(name, chain)
+        return load_uncached(name, chain) unless chain.empty?
+
+        cached_theme(name)
+      end
+
+      def self.validate_theme_name!(name, chain)
         unless /\A[a-z0-9][a-z0-9_-]*\z/.match?(name)
           raise ArgumentError, "Invalid theme name: #{name.inspect}"
         end
-        if chain.include?(name)
-          raise ArgumentError, "Theme inheritance cycle: #{(chain + [name]).join(' -> ')}"
-        end
+        return unless chain.include?(name)
 
+        raise ArgumentError,
+              "Theme inheritance cycle: #{(chain + [name]).join(' -> ')}"
+      end
+
+      def self.cached_theme(name)
+        context = Metanorma::Context.current
+        cache = context.fetch(:metanorma_html_theme_cache) { {} }
+        key = [name, extra_themes_dirs.dup, single_theme_dirs.dup]
+        prototype = cache[key] ||
+          context.synchronize(:metanorma_html_theme_cache) do
+            cache[key] ||= load_uncached(name, [])
+          end
+        prototype.dup
+      end
+
+      def self.load_uncached(name, chain)
         single_theme_dirs.each do |dir|
           next unless File.basename(dir) == name
 

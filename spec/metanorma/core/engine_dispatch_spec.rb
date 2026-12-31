@@ -148,7 +148,7 @@ RSpec.describe "flavor engine dispatch" do
       expect { Metanorma::Core::Isodoc.resolve_converter(:demo, labeler: :ladl) }
         .to raise_error(ArgumentError, /unknown keyword/)
       expect { Metanorma::Core::DocumentHtmlConverter.new(:demo, labeler: :ladl) }
-        .to raise_error(ArgumentError, /wrong number of arguments/)
+        .to raise_error(ArgumentError, /unknown keyword: :labeler/)
     end
   end
 
