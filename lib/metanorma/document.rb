@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "activation"
 require "lutaml/model"
 
 # See: https://metanorma.org
