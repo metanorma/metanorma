@@ -6,6 +6,7 @@ require_relative "relaton/date_parser_compat"
 module Metanorma
   module Document
     module Relaton
+      autoload :Abstract, "#{__dir__}/relaton/abstract"
       autoload :Address, "#{__dir__}/relaton/address"
       autoload :FormattedAddress, "#{__dir__}/relaton/formatted_address"
       autoload :Affiliation, "#{__dir__}/relaton/affiliation"
