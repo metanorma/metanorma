@@ -271,7 +271,8 @@ module Metanorma
             end
 
             def parse(source, format: nil, base_dir: nil,
-                      resolve_includes: false, docfile: nil)
+                      resolve_includes: false, docfile: nil,
+                      literal_note_recovery: true)
               text = source.to_s
               text = "#{text}\n" unless text.empty? || text.end_with?("\n")
               if resolve_includes && base_dir
@@ -290,14 +291,60 @@ module Metanorma
                 parsed = resolve_parsed(parsed, base_dir) if parsed
                 recorder = IncludeTextRecorder.new(base_dir, docfile: docfile)
                 core = resolve(core, base_dir, resolver: recorder)
+                reflow_section_levels(core)
                 texts.concat(recorder.texts)
               end
               recover_header_attributes(core, texts.first)
-              normalize(parsed, core, texts)
+              normalize(parsed, core, texts,
+                        literal_note_recovery: literal_note_recovery)
               AnchorRuns.apply(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
               check_frontmatter(parsed, core) if parsed
               core
+            end
+
+            # Ceradoc's include resolver expands an include into the section
+            # that contains the include directive, even when the included
+            # file starts a section at the same or a higher level: in
+            # AsciiDoc such a heading closes the containing section and the
+            # included section is its sibling. Move same-level included
+            # sections up to where their heading places them.
+            def reflow_section_levels(core)
+              return unless core.is_a?(::Ceradoc::CoreModel::DocumentElement)
+
+              children, = reflow_section_children(Array(core.children), 0)
+              core.children = children
+              core
+            end
+
+            def reflow_section_children(children, parent_level)
+              kept = []
+              promoted = []
+              children.each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::SectionElement)
+                  child_level = child.level.to_i
+                  inner, lifted = reflow_section_children(
+                    Array(child.children), child_level,
+                  )
+                  child.children = inner if child.children.is_a?(Array)
+                  if child_level <= parent_level
+                    promoted << child
+                    promoted.concat(lifted)
+                  else
+                    kept << child
+                    lifted.each do |section|
+                      if section.level.to_i <= parent_level
+                        promoted << section
+                      else
+                        kept << section
+                      end
+                    end
+                  end
+                else
+                  kept << child
+                end
+              end
+              [kept, promoted]
             end
 
             # The AsciiDoc parse model can fail to materialize a list with
@@ -483,7 +530,7 @@ module Metanorma
               end
             end
 
-            def normalize(parsed, core, texts = [])
+            def normalize(parsed, core, texts = [], literal_note_recovery: true)
               restore_protected_markers(core)
               if parsed
                 stem_notation(parsed, core)
@@ -513,7 +560,7 @@ module Metanorma
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core)
-              literal_notes(core)
+              literal_notes(core) if literal_note_recovery
               if parsed
                 authored_ids(parsed, core)
                 bare_cross_references(parsed, core)
@@ -542,6 +589,7 @@ module Metanorma
               recover_sourcecode_angles(core, texts)
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
+              clear_pseudocode_attributes(core)
               quote_adjacent_monospace(core)
               Links.apply(parsed, core)
               BareLinks.apply(core)
@@ -823,7 +871,7 @@ module Metanorma
                 if node.is_a?(::Ceradoc::CoreModel::Table)
                   return { node: node, index: cursor }
                 end
-                return nil unless comment?(node)
+                return nil unless comment_node?(node)
 
                 cursor += 1
               end
@@ -1806,6 +1854,10 @@ module Metanorma
             # next to a block delimiter); restore the annotation block the
             # AsciiDoc source declares.
             def literal_notes(node)
+              # Inline content (a footnote body, a link's text) is never a
+              # block container: a `NOTE:` line there is literal text.
+              return if node.is_a?(::Ceradoc::CoreModel::InlineElement)
+
               if node.is_a?(::Ceradoc::CoreModel::ListBlock)
                 Array(node.items).each { |item| literal_notes(item) }
                 return
@@ -2625,8 +2677,10 @@ module Metanorma
             # kept restores the notation. The inline stem:[] macro has the
             # same default.
             def stem_notation(parsed, core)
-              default = NOTATIONS.fetch(document_attribute(core, "stem"),
-                                        "asciimath")
+              # The legacy Asciidoctor converter treats the plain `[stem]`
+              # style as AsciiMath regardless of the document's `:stem:`
+              # attribute; only an explicit `[latexmath]` style is LaTeX.
+              default = "asciimath"
               pass_blocks(parsed, core, default)
               collect_nodes(core,
                             ::Ceradoc::CoreModel::StemElement).each do |node|
@@ -3207,6 +3261,18 @@ module Metanorma
                 node.text = Replacements.apply(text)
               end
               collapse_cjk_boundaries(core)
+            end
+
+            # The pseudocode marker on a text run only tells typography to
+            # leave the run alone; the document builder does not carry it.
+            def clear_pseudocode_attributes(core)
+              collect_nodes(core, ::Ceradoc::CoreModel::TextContent).each do |node|
+                next unless node.attr("pseudocode").to_s == "true"
+
+                node.element_attributes = Array(node.element_attributes).reject do |attr|
+                  attr.name.to_s == "pseudocode"
+                end
+              end
             end
 
             def authored_cjk_spaces(texts)

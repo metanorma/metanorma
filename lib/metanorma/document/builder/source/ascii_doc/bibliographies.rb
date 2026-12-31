@@ -99,7 +99,8 @@ module Metanorma
               if all_bibliography_entries?(children)
                 entries = []
                 children.each do |child|
-                  next if comment?(child)
+                  next if comment?(child) ||
+                    ignorable_bibliography_paragraph?(child)
 
                   if (entry = entry_paragraph(child))
                     entries << entry
@@ -121,7 +122,8 @@ module Metanorma
             def all_bibliography_entries?(children)
               entries = 0
               children.each do |child|
-                next if comment?(child)
+                next if comment?(child) ||
+                  ignorable_bibliography_paragraph?(child)
                 return false unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
                 if entry_paragraph(child)
@@ -150,6 +152,10 @@ module Metanorma
               result = []
               current = nil
               children.each do |child|
+                if ignorable_bibliography_paragraph?(child)
+                  current = nil
+                  next
+                end
                 if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
                     (entry = entry_paragraph(child))
                   result << entry
@@ -162,6 +168,16 @@ module Metanorma
                 end
               end
               result
+            end
+
+            # A blank paragraph or a bare `[bibliography]` attribute line the
+            # parser left in the section is not part of the reference list.
+            def ignorable_bibliography_paragraph?(node)
+              return false unless
+                node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              text = node.content.to_s.strip
+              text.empty? || /\A\[bibliography(?:,[^\]]*)?\]\z/.match?(text)
             end
 
             # The paragraph siblings of a Bibliography node: an entry
@@ -185,6 +201,8 @@ module Metanorma
               while index < children.length
                 node = children[index]
                 if comment?(node)
+                  index += 1
+                elsif ignorable_bibliography_paragraph?(node)
                   index += 1
                 elsif node.is_a?(::Ceradoc::CoreModel::AnnotationBlock)
                   node.set_attr(

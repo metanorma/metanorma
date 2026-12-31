@@ -23,7 +23,8 @@ module Metanorma
             end
 
             def parse(source, format: nil, base_dir: nil,
-                      resolve_includes: false, docfile: nil)
+                      resolve_includes: false, docfile: nil,
+                      literal_note_recovery: true)
               name = ::Ceradoc.normalize_format(format || ceradoc_format)
               document = ::Ceradoc.parse(source, format: name)
               if resolve_includes && base_dir

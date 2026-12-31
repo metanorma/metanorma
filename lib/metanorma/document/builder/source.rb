@@ -41,13 +41,15 @@ module Metanorma
           # +format+ is a Ceradoc input format name (:asciidoc, :markdown,
           # :latex, ...); includes resolve against +base_dir+ when asked.
           def parse(source, format: :asciidoc, base_dir: nil,
-                    resolve_includes: false, docfile: nil)
+                    resolve_includes: false, docfile: nil,
+                    literal_note_recovery: true)
             adapter = adapter_for(format)
             with_document_context(base_dir: base_dir, docfile: docfile) do
               source = preprocess_source(adapter, source)
               core = adapter.parse(
                 source, format: format, base_dir: base_dir,
-                        resolve_includes: resolve_includes, docfile: docfile
+                        resolve_includes: resolve_includes, docfile: docfile,
+                        literal_note_recovery: literal_note_recovery
               )
               postprocess_source(adapter, core)
             end

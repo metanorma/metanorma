@@ -268,13 +268,26 @@ module Metanorma
               node
             end
 
+            # An AsciiDoc admonition keyword at the start of a footnote body
+            # is literal text in the footnote, not an admonition block.
+            NOTE_PREFIX = /\A(?:NOTE|TIP|WARNING|CAUTION|IMPORTANT):[ \t]+/.freeze
+            private_constant :NOTE_PREFIX
+
             def parse_footnote_children(content, source)
               return [] if content.to_s.empty? || @parsing_footnote
               return [] if content.to_s.match?(/footnote:[^\s\[]*\[/)
 
+              text = content.to_s
+              prefix = nil
+              if (match = NOTE_PREFIX.match(text))
+                prefix = match[0]
+                text = text[match.end(0)..].to_s
+              end
+
               @parsing_footnote = true
               core = ::Metanorma::Document::Builder::Source.parse(
-                content.to_s, format: :asciidoc,
+                text, format: :asciidoc,
+                literal_note_recovery: false,
               )
               result = []
               Array(core.children).each do |block|
@@ -289,6 +302,15 @@ module Metanorma
                 else
                   result << block
                 end
+              end
+              unless prefix.nil?
+                prefix_node = ::Ceradoc::CoreModel::TextContent.new(
+                  text: prefix,
+                )
+                if prefix_node.respond_to?(:source_line=) && source
+                  prefix_node.source_line = source.source_line
+                end
+                result.unshift(prefix_node)
               end
               result
             ensure
