@@ -9,24 +9,13 @@ module Metanorma
     #
     # A Ractor may not read class variables, globals, or non-shareable
     # constants / module instance variables of classes shared with the
-    # main Ractor. Asciidoctor keeps several of its registries in that
-    # state:
+    # main Ractor. Third-party libraries keep state there:
     #
-    # * Asciidoctor::Converter::DefaultFactory — @@registry, @@catch_all,
-    #   @@mutex (converter.rb:291-338), read on every document through
-    #   Converter.for (Document#create_converter -> Converter.create);
-    # * Asciidoctor::InlineMacroProcessor — @@rx_cache (extensions.rb:628);
-    # * Asciidoctor::Extensions — the @groups module ivar holding the
-    #   registration Procs (extensions.rb:1480), read for every document
-    #   by Registry#activate (document.rb:498), and the @auto_id counter
-    #   (extensions.rb:1475) behind every unnamed extension group;
-    # * Asciidoctor::Extensions::Processor — the @config class ivar
-    #   (extensions.rb:44), read by Processor#initialize for every
-    #   extension instance a registry builds;
-    # * Asciidoctor::LoggerManager — @logger and the memoize_logger
-    #   singleton-class rewrite (logging.rb:94-118);
-    # * unfrozen data constants throughout the Asciidoctor namespace
-    #   (DEFAULT_ATTRIBUTES, BACKEND_ALIASES, Parser::AuthorKeys, ...);
+    # * Liquid — the environment/strainer templates and the condition /
+    #   drop registries;
+    # * Lutaml models and the Relaton render / db scrapers;
+    # * Faraday middleware tables, HTMLEntities tables, JapaneseCalendar
+    #   constants, and WeakRef's class-variable map;
     # * the Metanorma::Registry / TasteRegister singletons, whose state
     #   mutates during a compile.
     #
@@ -44,44 +33,20 @@ module Metanorma
 
       SealError = Class.new(RuntimeError)
 
-      # Backend name used to read DefaultFactory's catch-all converter
-      # through the public +for+ API instead of reaching into its class
-      # variables from main.
-      CATCH_ALL_PROBE = "\x00metanorma-ractor-seal-probe"
-
-      # Registration of Asciidoctor extensions and converters is a
-      # load-time operation; it writes class variables / module ivars
-      # that a worker may not touch.
-      WORKER_REGISTRATION_ERROR =
-        "Asciidoctor converter/extension registration is a load-time " \
-        "operation and cannot run outside the main Ractor"
-
       class << self
-        attr_reader :sealed_converters, :sealed_converter_catch_all,
-                    :sealed_extension_groups, :sealed_safe_mode_names,
-                    :liquid_strainer_class, :liquid_templates_root,
+        attr_reader :liquid_strainer_class, :liquid_templates_root,
                     :sealed_liquid_condition_operators,
                     :sealed_liquid_condition_literals
 
-        # Snapshot Asciidoctor's global registries and install the
-        # worker overrides. Call once in the main Ractor, after all
-        # flavours and extensions are loaded.
+        # Snapshot the process-global registries and install the worker
+        # overrides. Call once in the main Ractor, after all flavours are
+        # loaded.
         def seal!
           return true if @sealed
 
           ThirdPartySeals
           StdlibSeals
-          # Asciidoctor registries are sealed only when a flavor still
-          # loads Asciidoctor; the core and model front end do not.
-          if defined?(::Asciidoctor)
-            seal_converters!
-            seal_asciidoctor_constants!
-          end
           seal_other_constants!
-          if defined?(::Asciidoctor)
-            seal_extension_groups!
-            seal_safe_mode!
-          end
           seal_liquid!
           seal_liquid_condition!
           seal_liquid_drops!
@@ -100,18 +65,12 @@ module Metanorma
           if defined?(::Rhoella) && ::Rhoella.respond_to?(:publish_ractor_state!)
             ::Rhoella.publish_ractor_state!
           end
-          seal_plugin_autoloads!
-          seal_processor_configs! if defined?(::Asciidoctor)
           install_prepends!
           @sealed = true
         end
 
         def sealed?
           @sealed == true
-        end
-
-        def converter_for(backend)
-          sealed_converters.fetch(backend) { sealed_converter_catch_all }
         end
 
 
@@ -169,9 +128,9 @@ module Metanorma
                            "#{e.message}"
         end
 
-        # Constants outside the Asciidoctor namespace read from a
-        # worker: third-party tables, and the constants owned by the
-        # metanorma modules. Each owner publishes its own namespace.
+        # Constants outside the metanorma modules read from a worker:
+        # third-party tables, and the constants owned by the metanorma
+        # modules. Each owner publishes its own namespace.
         def seal_other_constants!
           seal_third_party_constants!
           seal_stdlib_constants!
@@ -235,16 +194,6 @@ module Metanorma
         public
 
         def install_prepends!
-          if defined?(::Asciidoctor)
-            ::Asciidoctor::Converter.singleton_class
-              .prepend(ConverterFactorySeal)
-            ::Asciidoctor::Extensions.singleton_class.prepend(ExtensionsSeal)
-            ::Asciidoctor::Extensions::InlineMacroProcessor
-              .prepend(InlineMacroProcessorSeal)
-            ::Asciidoctor::LoggerManager.singleton_class
-              .prepend(LoggerManagerSeal)
-            ::Asciidoctor::SafeMode.singleton_class.prepend(SafeModeSeal)
-          end
           ::String.prepend(StringUnicodeNormalizeSeal)
           if defined?(::Liquid::Environment)
             ::Liquid::Environment.prepend(LiquidEnvironmentSeal)
@@ -275,10 +224,6 @@ module Metanorma
                                                       mapping: mapping)
               end
             end
-          end
-          if defined?(::Asciidoctor)
-            ::Asciidoctor::Extensions::Processor
-              .singleton_class.prepend(ProcessorConfigSeal)
           end
           install_weakref_seal!
           install_relaton_scraper_seal!
