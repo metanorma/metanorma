@@ -61,6 +61,35 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     expect(described_class.entry_markup(entry)).to eq("ISO 7001Available at")
   end
 
+  it "strips characters XML 1.0 forbids from a fetched Relaton record" do
+    xml = <<~XML
+      <bibdata type="standard">
+        <title language="en" script="Latn" type="main">Reference</title>
+        <relation type="instanceOf">
+          <bibitem type="standard">
+            <title language="en" script="Latn" type="main">Nested</title>
+            <abstract language="en" script="Latn">within ITU\x1eT\u00a0H.248.</abstract>
+          </bibitem>
+        </relation>
+      </bibdata>
+    XML
+    item = ::Relaton::Bib::Item.from_xml(xml)
+    clean = described_class.sanitize_record(item)
+
+    abstract = clean.relation.first.bibitem.abstract.first.content
+    expect(abstract).to eq("within ITUT\u00a0H.248.")
+    expect(clean.to_xml).not_to match(described_class::XML_FORBIDDEN_CONTROLS)
+  end
+
+  it "returns a record without forbidden characters unchanged" do
+    xml = '<bibdata type="standard"><title language="en" ' \
+          'script="Latn" type="main">Reference</title></bibdata>'
+    item = ::Relaton::Bib::Item.from_xml(xml)
+
+    expect(described_class.sanitize_record(item)).to be(item)
+    expect(described_class.sanitize_record(nil)).to be_nil
+  end
+
   it "drops a footnote that opens the entry title" do
     entry = core::BibliographyEntry.new(
       anchor_name: "IEC_604172",

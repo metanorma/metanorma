@@ -122,9 +122,37 @@ module Metanorma
           end
         end
 
+        # XML 1.0 forbids the C0 control characters other than tab, line
+        # feed and carriage return. A Relaton record can carry them in its
+        # text (the ITU cache embeds a record separator in an abstract);
+        # the legacy XML builder stripped them on serialization. Strip them
+        # when the record enters the model so the semantic XML stays well
+        # formed.
+        XML_FORBIDDEN_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.freeze
+
+        # A fetched Relaton record with the characters XML 1.0 forbids
+        # removed from its text. A record that carries none is returned
+        # unchanged.
+        def self.sanitize_record(item)
+          return item if item.nil?
+
+          xml = item.to_xml
+          return item unless XML_FORBIDDEN_CONTROLS.match?(xml)
+
+          namespace = item.class.namespace
+          klass = if namespace.const_defined?(:Item)
+                    namespace::Item
+                  else
+                    ::Relaton::Bib::Item
+                  end
+          klass.from_xml(xml.gsub(XML_FORBIDDEN_CONTROLS, ""))
+        rescue StandardError
+          item
+        end
+
         def resolve(entry)
           ref = reference(entry)
-          fetched = fetch(ref)
+          fetched = self.class.sanitize_record(fetch(ref))
           markup = self.class.entry_markup(entry)
           if markup.nil? && !entry.ref_text.to_s.strip.empty?
             markup = self.class.text_markup(entry.ref_text.to_s)
