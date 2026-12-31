@@ -1426,11 +1426,12 @@ module Metanorma
             )
           end
           redirect_map[from] = to
+          reason = redirect.reason.to_s.strip
           SiteBundle::Redirect.new(
             from: from,
             to: to,
             status: redirect.status || 301,
-            reason: "configured",
+            reason: reason.empty? ? "configured" : reason,
           )
         end
 

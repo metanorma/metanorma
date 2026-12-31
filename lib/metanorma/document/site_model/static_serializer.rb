@@ -1231,9 +1231,75 @@ module Metanorma
                                       "text/plain")
           files << RenderHelpers.file(MANIFEST_PATH, manifest_json,
                                       "application/json")
+          files.concat(redirect_files)
           files << not_found_file
           files << index_redirect_file if index_redirect_file?
           files
+        end
+
+        # static redirect stubs: a meta-refresh HTML file at the static path
+        # of every SiteModel redirect source that is not already a route
+        # page; the canonical href is the redirect target route path
+        def redirect_files
+          route_files = (@model.routes || []).map do |route|
+            route.file_path.to_s
+          end
+          seen = {}
+          Array(@model.redirects).filter_map do |redirect|
+            file_path = redirect_file_path(redirect.from.to_s)
+            next if file_path.empty? || file_path == INDEX_PATH
+            next unless FileWriter.safe?(file_path)
+            next if route_files.include?(file_path) || seen[file_path]
+
+            target = redirect.to.to_s
+            next if target.empty?
+
+            seen[file_path] = true
+            route = (@model.routes || []).find do |item|
+              item.path.to_s == target
+            end
+            title = route&.title.to_s
+            title = "Redirect" if title.empty?
+            RenderHelpers.file(file_path, redirect_html(target, title),
+                               "text/html")
+          end
+        end
+
+        def redirect_file_path(from)
+          meta = @model.metadata
+          base_path = meta&.base_path.to_s.sub(%r{/+\z}, "")
+          path = from.to_s
+          if !base_path.empty? && path.start_with?("#{base_path}/")
+            path = path.delete_prefix(base_path)
+          elsif path == base_path
+            return ""
+          end
+          path = path.sub(%r{\A/+}, "")
+          return "" if path.empty?
+
+          path = "#{path}index.html" if path.end_with?("/")
+          path
+        end
+
+        def redirect_html(target, title)
+          meta = @model.metadata
+          html = [
+            "<!DOCTYPE html>",
+            "<html lang=\"#{esc(meta&.language || 'en')}\" " \
+            "dir=\"#{esc(meta&.direction || 'ltr')}\">",
+            "<head>",
+            "  <meta charset=\"utf-8\">",
+            "  <meta http-equiv=\"refresh\" " \
+            "content=\"0; url=#{esc(target)}\">",
+            "  <link rel=\"canonical\" href=\"#{esc(target)}\">",
+            "  <title>#{esc(title)}</title>",
+            "</head>",
+            "<body>",
+            "  <p><a href=\"#{esc(target)}\">#{esc(title)}</a></p>",
+            "</body>",
+            "</html>",
+          ].join("\n")
+          "#{html}\n"
         end
 
         def index_redirect_file?

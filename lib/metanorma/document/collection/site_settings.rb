@@ -35,17 +35,20 @@ module Metanorma
         attribute :from, :string
         attribute :to, :string
         attribute :status, :integer, default: 301
+        attribute :reason, :string
 
         yaml do
           map "from", to: :from
           map "to", to: :to
           map "status", to: :status
+          map "reason", to: :reason, render_nil: false
         end
 
         json do
           map "from", to: :from
           map "to", to: :to
           map "status", to: :status
+          map "reason", to: :reason, render_nil: false
         end
       end
 
