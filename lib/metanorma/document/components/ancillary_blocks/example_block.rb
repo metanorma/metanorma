@@ -49,6 +49,11 @@ module Metanorma
           attribute :quote, Metanorma::Document::Components::MultiParagraph::QuoteBlock,
                     collection: true
 
+          # Nested example blocks contributing to example content.
+          attribute :example,
+                    Metanorma::Document::Components::AncillaryBlocks::ExampleBlock,
+                    collection: true
+
           attribute :notes, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
 
@@ -126,6 +131,7 @@ module Metanorma
             map_element "ol", to: :ol
             map_element "ul", to: :ul
             map_element "quote", to: :quote
+            map_element "example", to: :example
             map_element "sourcecode", to: :sourcecode
             map_element "table", to: :table
             map_element "figure", to: :figure
