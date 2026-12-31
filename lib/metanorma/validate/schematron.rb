@@ -115,6 +115,15 @@ module Metanorma
           end
         end
 
+        # Both rule contexts and their fields belong to the document
+        # vocabulary. Stop at embedded XML even when local names match.
+        def self.each_document_child(source)
+          namespace = source.namespace&.href
+          source.elements.each do |child|
+            yield child if child.namespace&.href == namespace
+          end
+        end
+
         # Presence checks only need a typed child, never its descendants or
         # payload (notably embedded image data). Leave scalar content and
         # custom mappings to Lutaml's normal deserializer.
@@ -154,7 +163,7 @@ module Metanorma
 
           def read_children(source, model)
             remaining = @children.dup
-            source.elements.each do |child|
+            Schematron.each_document_child(source) do |child|
               field = remaining.delete(child.name) or next
 
               attr = @type.attributes.fetch(field)
@@ -169,6 +178,7 @@ module Metanorma
         # nodes. At an unmapped wrapper, resume at the next known type.
         class ModelReader
           def initialize(rules, root_class)
+            @namespace = root_class.mappings_for(:xml).namespace_uri
             @projections = projection_fields(rules).to_h do |type, fields|
               [type, Projection.new(type, fields)]
             end
@@ -181,6 +191,10 @@ module Metanorma
 
           def each_node(root, &)
             return enum_for(:each_node, root) unless block_given?
+
+            # Content validation normally precedes namespace declaration.
+            namespace = root.namespace&.href
+            return if namespace && namespace != @namespace
 
             visit(root, @types[root.name], nil, &)
           end
@@ -203,7 +217,7 @@ module Metanorma
               parent = model
             end
 
-            source.elements.each do |element|
+            Schematron.each_document_child(source) do |element|
               child = mapped_type(type, element.name) || @types[element.name]
               visit(element, child, parent, &block)
             end
