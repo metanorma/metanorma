@@ -155,6 +155,29 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       "</requirement>",
       { "first" => "1", "inner" => "1", "last" => "3" },
     ],
+    "examples across nested requirements in one sequence" => [
+      '<requirement id="a"><example id="first"/>' \
+      '<requirement id="b"><example id="inner"/></requirement>' \
+      '<example id="last"/></requirement>' \
+      '<requirement id="c"><example id="next"/></requirement>',
+      { "first" => "1", "inner" => "2", "last" => "3", "next" => "1" },
+    ],
+    "a note in a nested requirement's list before an outer note" => [
+      '<requirement id="a"><requirement id="b"><description>' \
+      '<ul><li><note id="inner"/></li></ul></description></requirement>' \
+      '<description><note id="last"/></description></requirement>',
+      { "inner" => "1", "last" => "2" },
+    ],
+    "notes and examples through three levels of provisions only once" => [
+      '<requirement id="a"><example id="first"/><recommendation id="b">' \
+      '<permission id="c"><description><ol><li><note id="deep"/>' \
+      '<example id="nested"/></li></ol></description></permission>' \
+      '<description><note id="middle"/></description></recommendation>' \
+      '<description><note id="last"/></description><example id="final"/>' \
+      "</requirement>",
+      { "deep" => "1", "middle" => "2", "last" => "3",
+        "first" => "1", "nested" => "2", "final" => "3" },
+    ],
     "source code inside an unnumbered example" => [
       '<example unnumbered="true"><sourcecode id="code"/></example>' \
       '<figure id="g"/>',

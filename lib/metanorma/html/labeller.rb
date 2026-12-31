@@ -475,7 +475,7 @@ module Metanorma
           if node["type"] == "subfigure"
             [node, *lift_subfigures(node)]
           elsif provision_context?(type) && provision_context?(node["type"])
-            [node, *count_nested_notes(node)]
+            nested_provision(node)
           else
             [node]
           end
@@ -486,16 +486,27 @@ module Metanorma
         PROVISIONS.include?(type) && @preface_contexts.key?(type)
       end
 
-      # isodoc's nested_notes counts all descendant notes, then gives each
-      # nested provision its own sequence. Advance the outer counter in place
-      # without replacing the inner labels. Deeper notes are already included.
-      def count_nested_notes(provision)
-        provision["children"].filter_map do |child|
-          next unless child["type"] == "note"
-
+      # isodoc's nested_examples keeps the outer provision's labels, while
+      # nested_notes numbers the notes again inside each nested provision.
+      def nested_provision(node)
+        context = @preface_contexts["nested_provision"]
+        node["context"] = context if context && node["context"]
+        counted = provision_notes(node).map do |note|
           id = unnamed_id
           @counted_only << id
-          child.merge("id" => id, "children" => [])
+          note.merge("id" => id, "children" => [])
+        end
+        [node, *counted]
+      end
+
+      # Count notes through wrappers such as lists. Deeper provisions have
+      # already contributed a counter entry for each of their notes.
+      def provision_notes(node)
+        node["children"].flat_map do |child|
+          next [] if provision_context?(child["type"])
+
+          notes = provision_notes(child)
+          child["type"] == "note" ? [child, *notes] : notes
         end
       end
 

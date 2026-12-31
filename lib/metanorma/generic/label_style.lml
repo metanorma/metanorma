@@ -28,6 +28,7 @@ instance GenericLabelStyle < LabelStyle {
     "id:requirement_note_labeller",
     "id:recommendation_note_labeller",
     "id:permission_note_labeller",
+    "id:nested_provision_note_labeller",
     "id:requirement_example_labeller",
     "id:recommendation_example_labeller",
     "id:permission_example_labeller",
@@ -114,7 +115,8 @@ instance GenericLabelStyle < LabelStyle {
     FigureContext,
     RequirementContext,
     RecommendationContext,
-    PermissionContext
+    PermissionContext,
+    NestedProvisionContext
   ]
 }
 
@@ -495,9 +497,8 @@ instance SubclauseExampleLabeller < Labeller {
   definition "Labeller for examples within subclauses (counter restarts per subclause)"
 }
 
-// Notes inside a table, figure or requirement count from 1 in that block, and
-// so do the examples inside a requirement (isodoc nested_notes and
-// nested_examples). Other examples count with those of their section.
+// Notes restart in each table, figure and provision. Examples restart only
+// at the outermost provision (isodoc nested_notes and nested_examples).
 instance TableContext < LabelContext {
   name = "table"
   parent = DocumentContext
@@ -576,6 +577,22 @@ instance PermissionNoteLabeller < Labeller {
   template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
   global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
   definition "Labeller for notes within a permission (counter restarts per permission)"
+}
+
+instance NestedProvisionContext < LabelContext {
+  name = "nested_provision"
+  parent = DocumentContext
+  definition "Nested provisions share the outer provision's example sequence"
+}
+
+instance NestedProvisionNoteLabeller < Labeller {
+  id = "nested_provision_note_labeller"
+  sequence = DecimalNumericSequence
+  context = NestedProvisionContext
+  type = "note"
+  template = [NoteSingleLabelTemplate, NoteMultipleLabelTemplate]
+  global_template = [NoteSingleGlobalLabelTemplate, NoteMultipleGlobalLabelTemplate]
+  definition "Labeller for notes within a nested provision"
 }
 
 instance RequirementExampleLabeller < Labeller {
