@@ -25,7 +25,6 @@ SimpleCov.start do
 end
 
 require "bundler/setup"
-require "asciidoctor"
 require "rspec/matchers"
 require "canon/rspec_matchers"
 require "isodoc/spec_helpers/canon_html_input_guard"
