@@ -1092,26 +1092,55 @@ module Metanorma
           @supplied_asset_inputs = asset_files || {}
         end
 
+        # Validate the model and return the diagnostics an emit/write would
+        # report, without rendering any file (pipeline validation stage).
+        def check
+          diagnostics = validation_diagnostics
+          EmitResult.new(files: [], diagnostics: diagnostics)
+        end
+
         def emit
-          diagnostics = collect_diagnostics
-          diagnostics.concat(route_path_diagnostics)
+          diagnostics = validation_diagnostics
           if diagnostics.any?(&:error?)
             return EmitResult.new(files: [], diagnostics: diagnostics)
           end
 
-          EmitResult.new(
-            files: assemble_files(build_files),
-            diagnostics: diagnostics,
-          )
+          files = []
+          each_file { |file| files << file }
+          EmitResult.new(files: files, diagnostics: diagnostics)
         end
 
+        # Streaming write: render each file, write it immediately and drop
+        # its content (route pages, assets, sitemap/robots/manifest,
+        # redirects, 404, index redirect) instead of materializing the whole
+        # site's files array. Returns an EmitResult carrying the diagnostics
+        # and lightweight emitted-file metadata (paths/media types/checksums,
+        # no content) so existing callers can inspect diagnostics and paths.
         def write(destination)
-          result = emit
-          FileWriter.write(result.files, destination) if result.valid?
-          result
+          diagnostics = validation_diagnostics
+          if diagnostics.any?(&:error?)
+            return EmitResult.new(files: [], diagnostics: diagnostics)
+          end
+
+          root = File.expand_path(destination.to_s)
+          metadata = []
+          each_file do |file|
+            FileWriter.write_file(file, root)
+            metadata << EmittedFile.new(
+              path: file.path, media_type: file.media_type,
+              checksum: file.checksum,
+            )
+          end
+          EmitResult.new(files: metadata, diagnostics: diagnostics)
         end
 
         private
+
+        def validation_diagnostics
+          diagnostics = collect_diagnostics
+          diagnostics.concat(route_path_diagnostics)
+          diagnostics
+        end
 
         # -- diagnostics -------------------------------------------------
 
@@ -1217,24 +1246,38 @@ module Metanorma
 
         # -- emitted files -----------------------------------------------
 
-        def build_files
-          files = (@model.routes || []).map do |route|
-            RenderHelpers.file(route.file_path, render_route(route),
-                               "text/html")
+        # The emitted files in emit order, rendered lazily one at a time:
+        # route pages first, then assets, sitemap/robots/manifest, redirect
+        # stubs, 404 and the index redirect. Duplicate paths are skipped (the
+        # first wins), matching the assembled EmitResult.
+        def each_file
+          return enum_for(:each_file) unless block_given?
+
+          seen = {}
+          emit = lambda do |file|
+            path = file.path.to_s
+            next if seen[path]
+
+            seen[path] = true
+            yield file
           end
-          files.concat(asset_files)
-          files << RenderHelpers.file(SITEMAP_PATH,
-                                      RenderHelpers.sitemap_xml(@model),
-                                      "application/xml")
-          files << RenderHelpers.file(ROBOTS_PATH,
-                                      RenderHelpers.robots_txt(@model),
-                                      "text/plain")
-          files << RenderHelpers.file(MANIFEST_PATH, manifest_json,
-                                      "application/json")
-          files.concat(redirect_files)
-          files << not_found_file
-          files << index_redirect_file if index_redirect_file?
-          files
+          (@model.routes || []).each do |route|
+            emit.call(RenderHelpers.file(route.file_path, render_route(route),
+                                         "text/html"))
+          end
+          asset_files.each { |file| emit.call(file) }
+          emit.call(RenderHelpers.file(SITEMAP_PATH,
+                                       RenderHelpers.sitemap_xml(@model),
+                                       "application/xml"))
+          emit.call(RenderHelpers.file(ROBOTS_PATH,
+                                       RenderHelpers.robots_txt(@model),
+                                       "text/plain"))
+          emit.call(RenderHelpers.file(MANIFEST_PATH, manifest_json,
+                                       "application/json"))
+          redirect_files.each { |file| emit.call(file) }
+          emit.call(not_found_file)
+          emit.call(index_redirect_file) if index_redirect_file?
+          nil
         end
 
         # static redirect stubs: a meta-refresh HTML file at the static path
@@ -1350,16 +1393,6 @@ module Metanorma
                        start_route
                      end
           relative.sub(%r{\A/+}, "")
-        end
-
-        def assemble_files(files)
-          seen = {}
-          files.each_with_object([]) do |file, result|
-            next if seen[file.path]
-
-            seen[file.path] = true
-            result << file
-          end
         end
 
         def asset_files

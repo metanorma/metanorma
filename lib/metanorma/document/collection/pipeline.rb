@@ -661,6 +661,7 @@ module Metanorma
 
           emits = {}
           models = {}
+          @stream_serializers = {}
           @active_builder_options = @builder_options
           @payload_root_map = nil
           if @compile_config && targets.any? &&
@@ -680,9 +681,10 @@ module Metanorma
 
           summaries = []
           failed = false
+          stream = mode == :build && write == true
           targets.each do |output_config|
             summary, model, emit = evaluate_target(
-              output_config, mode, explicit: explicit
+              output_config, mode, explicit: explicit, stream: stream
             )
             summaries << summary
             diagnostics.concat(summary.diagnostics)
@@ -698,7 +700,9 @@ module Metanorma
           valid = !failed && diagnostics.none?(&:error?)
 
           if mode == :build && valid && write
-            write_failure = write_outputs(targets, emits, destination_root)
+            write_failure = write_outputs(
+              targets, emits, destination_root, summaries: summaries
+            )
             if write_failure
               diagnostics << write_failure
               diagnostics = self.class.dedupe_diagnostics(diagnostics)
@@ -1059,7 +1063,7 @@ module Metanorma
           merged
         end
 
-        def evaluate_target(output_config, mode, explicit:)
+        def evaluate_target(output_config, mode, explicit:, stream: false)
           kind = output_config.kind.to_s
           unless SUPPORTED_KINDS.include?(kind)
             return evaluate_unsupported_kind(output_config, kind, explicit)
@@ -1092,6 +1096,18 @@ module Metanorma
           end
 
           return [plan_target(summary, model), model, nil] if mode == :plan
+
+          # site-static build writes stream file by file in write_outputs:
+          # validate now without rendering, and keep the serializer for the
+          # streaming write pass once every target is valid
+          if stream && kind == "site-static"
+            serializer = serializer_for(model, kind, resolution)
+            checked = serializer.check
+            if checked.valid?
+              @stream_serializers[output_config.name.to_s] = serializer
+            end
+            return build_target(summary, model, checked)
+          end
 
           build_target(summary, model, emit_output(model, kind, resolution))
         end
@@ -1354,6 +1370,10 @@ module Metanorma
         end
 
         def emit_output(model, kind, resolution = nil)
+          serializer_for(model, kind, resolution).emit
+        end
+
+        def serializer_for(model, kind, resolution = nil)
           kwargs = serializer_kwargs(kind)
           if kind == "pdf"
             kwargs = pdf_serializer_kwargs(kwargs, resolution)
@@ -1365,7 +1385,7 @@ module Metanorma
             kwargs[:asset_files] =
               asset_files.merge(kwargs[:asset_files] || {})
           end
-          serializer_class_for(kind).new(model, **kwargs).emit
+          serializer_class_for(kind).new(model, **kwargs)
         end
 
         def pdf_serializer_kwargs(kwargs, resolution)
@@ -1462,9 +1482,18 @@ module Metanorma
           end
         end
 
-        def write_outputs(targets, emits, destination_root)
+        def write_outputs(targets, emits, destination_root, summaries: [])
           targets.each do |output_config|
-            emit = emits[output_config.name.to_s]
+            name = output_config.name.to_s
+            serializer = (@stream_serializers || {})[name]
+            if serializer
+              write_stream_output(
+                serializer, output_config, emits, summaries,
+                destination_root,
+              )
+              next
+            end
+            emit = emits[name]
             next if emit.nil? || emit.files.empty?
 
             SiteModel::FileWriter.write(
@@ -1481,6 +1510,31 @@ module Metanorma
               "error_class" => e.class.name,
               "message" => e.message,
             },
+          )
+        end
+
+        # Streaming site-static write: render → write → drop each file;
+        # the result carries diagnostics and lightweight file metadata, and
+        # the output summary gets the emitted path list/file count.
+        def write_stream_output(serializer, output_config, emits, summaries,
+                                destination_root)
+          result = serializer.write(
+            destination_for(output_config, destination_root)
+          )
+          name = output_config.name.to_s
+          emits[name] = result
+          summary = summaries.find { |item| item.name.to_s == name }
+          if summary && result.valid?
+            summary.files = result.paths
+            summary.file_count = result.files.length
+          end
+          return if result.valid?
+
+          diagnostic(
+            "write_error",
+            "Cannot write output files: #{result.errors.map(&:message).join('; ')}",
+            "outputs",
+            { "error_class" => "emit", "message" => result.error_codes.join(", ") },
           )
         end
 

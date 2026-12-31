@@ -11,21 +11,32 @@ module Metanorma
       module FileWriter
         module_function
 
+        # Write a stream of emitted files below the destination. The stream
+        # is iterated once, lazily: an Enumerator (static serializer
+        # streaming write) is consumed one file at a time rather than
+        # materialized; arrays keep working as before.
         def write(files, destination)
           root = File.expand_path(destination.to_s)
-          Array(files).each do |file|
-            relative = file.path.to_s
-            raise ArgumentError, "unsafe emitted path #{relative.inspect}" unless safe?(relative)
+          return root if files.nil?
 
-            target = File.expand_path(relative, root)
-            unless target == root || target.start_with?("#{root}#{File::SEPARATOR}")
-              raise ArgumentError, "path escapes destination: #{relative.inspect}"
-            end
-
-            FileUtils.mkdir_p(File.dirname(target))
-            File.binwrite(target, file.content.to_s)
-          end
+          files.each { |file| write_file(file, root) }
           root
+        end
+
+        # write one emitted file below an already-expanded destination root;
+        # returns the written file path
+        def write_file(file, root)
+          relative = file.path.to_s
+          raise ArgumentError, "unsafe emitted path #{relative.inspect}" unless safe?(relative)
+
+          target = File.expand_path(relative, root)
+          unless target == root || target.start_with?("#{root}#{File::SEPARATOR}")
+            raise ArgumentError, "path escapes destination: #{relative.inspect}"
+          end
+
+          FileUtils.mkdir_p(File.dirname(target))
+          File.binwrite(target, file.content.to_s)
+          target
         end
 
         def safe?(path)
