@@ -497,8 +497,9 @@ instance SubclauseExampleLabeller < Labeller {
   definition "Labeller for examples within subclauses (counter restarts per subclause)"
 }
 
-// Notes restart in each table, figure and provision. Examples restart only
-// at the outermost provision (isodoc nested_notes and nested_examples).
+// Notes restart in each provision, including its table and figure notes.
+// Outside provisions, each table and figure has its own note sequence.
+// Examples restart at the outermost provision (isodoc nested_examples).
 instance TableContext < LabelContext {
   name = "table"
   parent = DocumentContext

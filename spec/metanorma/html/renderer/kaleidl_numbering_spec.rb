@@ -168,6 +168,25 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       '<description><note id="last"/></description></requirement>',
       { "inner" => "1", "last" => "2" },
     ],
+    "table and figure notes in the provision's note sequence" => [
+      '<requirement id="a"><description><note id="first"/>' \
+      '<table id="t"><note id="tn"/></table>' \
+      '<figure id="f"><note id="fn"/></figure>' \
+      '<note id="last"/></description></requirement>' \
+      '<figure id="outside"><note id="separate"/></figure>',
+      { "first" => "1", "tn" => "2", "fn" => "3", "last" => "4",
+        "separate" => "1", "t" => "1", "f" => "1", "outside" => "2" },
+    ],
+    "asset notes once per enclosing provision through a list" => [
+      '<recommendation id="a"><description><note id="first"/></description>' \
+      '<permission id="b"><description><ul><li>' \
+      '<table unnumbered="true"><note id="tn"/></table>' \
+      '<figure id="f"><note id="fn"/></figure></li></ul>' \
+      '<note id="inner"/></description></permission>' \
+      '<description><note id="last"/></description></recommendation>',
+      { "first" => "1", "tn" => "1", "fn" => "2", "inner" => "3",
+        "last" => "5" },
+    ],
     "notes and examples through three levels of provisions only once" => [
       '<requirement id="a"><example id="first"/><recommendation id="b">' \
       '<permission id="c"><description><ol><li><note id="deep"/>' \
@@ -384,6 +403,39 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
 
     it "keeps isodoc's number for a requirement the profile leaves out" do
       expect(html).to include("Requirement</span> 3")
+    end
+
+    context "when the requirement contains a table and a figure" do
+      def presented_note(id)
+        <<~XML
+          <note id="#{id}" autonum="9">
+            <fmt-name><span class="fmt-caption-label">NOTE <semx element="autonum" source="#{id}">9</semx></span></fmt-name>
+            <p>#{id}</p>
+          </note>
+        XML
+      end
+
+      def requirement
+        <<~XML
+          <requirement id="req">
+            <description>
+              <note anchor="first"/><table><note anchor="tn"/></table>
+              <figure><note anchor="fn"/></figure><note anchor="last"/>
+            </description>
+            <fmt-provision><div type="requirement-description"><semx element="description">
+              #{presented_note('first')}
+              <table><tbody><tr><td>Cell</td></tr></tbody>#{presented_note('tn')}</table>
+              <figure><pre>Sketch</pre>#{presented_note('fn')}</figure>
+              #{presented_note('last')}
+            </semx></div></fmt-provision>
+          </requirement>
+        XML
+      end
+
+      it "prints each note once in the provision's sequence" do
+        labels = Nokogiri::HTML(html).css(".note-label").map(&:text)
+        expect(labels).to eq(["NOTE 1", "NOTE 2", "NOTE 3", "NOTE 4"])
+      end
     end
   end
 

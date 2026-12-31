@@ -665,7 +665,12 @@ module Metanorma
       def block_context_for(element, kind)
         return nil unless kind == :block
 
-        @preface_contexts[block_type(element)]
+        type = block_type(element)
+        # isodoc numbers provisions after tables and figures, replacing
+        # their note labels with the enclosing provision's sequence.
+        return nil if @in_provision && %w[table figure].include?(type)
+
+        @preface_contexts[type]
       end
 
       def preface_context_for(element, kind)
@@ -735,12 +740,15 @@ module Metanorma
       # The block is told by its class, not its projected type: a table
       # marked unnumbered projects as "other", and the figures inside it
       # stay unnumbered all the same.
-      def within_labelled_block(element, _type)
+      def within_labelled_block(element, type)
         outer = @in_labelled_block
+        outer_provision = @in_provision
         @in_labelled_block = true if labelled_block?(element)
+        @in_provision ||= provision_context?(type)
         yield
       ensure
         @in_labelled_block = outer
+        @in_provision = outer_provision
       end
 
       def labelled_block?(element)
