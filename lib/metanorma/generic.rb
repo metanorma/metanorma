@@ -265,7 +265,6 @@ module Metanorma
   end
 end
 
-require "asciidoctor"
 require_relative "generic/converter"
 require_relative "generic/validate"
 require_relative "generic/cleanup"

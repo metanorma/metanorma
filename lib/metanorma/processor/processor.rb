@@ -120,26 +120,6 @@ module Metanorma
       attrs
     end
 
-    # Convert an input file to Metanorma semantic XML by routing it
-    # through the {Metanorma::Input::Asciidoc} processor with this
-    # processor's Asciidoctor backend. Override for non-Asciidoc
-    # inputs.
-    #
-    # @param file [String] the raw input contents.
-    # @param filename [String] the source filename (used for relative
-    #   path resolution in includes).
-    # @param options [Hash] passthrough options for the input
-    #   processor; see {Metanorma::Input::Asciidoc#process}.
-    # @return [String] Metanorma semantic XML.
-    def input_to_isodoc(file, filename, options = {})
-      Metanorma::Input::Asciidoc.new.process(file, filename,
-                                             @asciidoctor_backend, options)
-    end
-
-    # def input_to_isodoc(file, filename)
-    #   raise "This is an abstract class!"
-    # end
-
     # Whether the given output extension is downstream of the
     # presentation XML stage (and therefore needs presentation XML
     # generated first). Defaults to true for HTML/Word/PDF. Other formats
@@ -240,24 +220,24 @@ module Metanorma
     private :document_model_input_xml
 
     # Read processor-relevant options from the input file's header
-    # via {Metanorma::Input::Asciidoc#extract_options}, merging in
+    # via {Metanorma::Input::Header.extract_options}, merging in
     # this processor's +output_formats+ for downstream stages.
     #
     # @param file [String] raw input contents.
     # @return [Hash] extracted options.
     def extract_options(file)
-      Metanorma::Input::Asciidoc.new.extract_options(file)
+      Metanorma::Input::Header.extract_options(file)
         .merge(output_formats: output_formats)
     end
 
     # Read metanorma-specific options from the input file's header
-    # via {Metanorma::Input::Asciidoc#extract_metanorma_options}.
+    # via {Metanorma::Input::Header.extract_metanorma_options}.
     #
     # @param file [String] raw input contents.
     # @return [Hash] metanorma-specific options
     #   (+:type+, +:extensions+, +:relaton+, +:asciimath+, +:novalid+).
     def extract_metanorma_options(file)
-      Metanorma::Input::Asciidoc.new.extract_metanorma_options(file)
+      Metanorma::Input::Header.extract_metanorma_options(file)
     end
   end
 end

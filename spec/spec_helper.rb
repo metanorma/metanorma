@@ -345,9 +345,8 @@ def mock_open_uri(code)
 end
 
 def metanorma_process(input)
-  Metanorma::Input::Asciidoc
-    .new
-    .process(input, "test.adoc", :standoc)
+  Metanorma::Input::Document.new
+    .process(input, "test.adoc", :standoc, type: :standoc)
 end
 
 def xml_string_content(xml)

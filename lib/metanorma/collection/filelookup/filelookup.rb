@@ -167,7 +167,7 @@ module Metanorma
         return unless adoc.end_with?(".adoc") && File.exist?(adoc)
 
         dir = File.dirname(adoc)
-        options = Metanorma::Input::Asciidoc.new.extract_options(File.read(adoc))
+        options = Metanorma::Input::Header.extract_options(File.read(adoc))
         options.except(*COLLECTION_HEADER_OPTIONS).to_h do |k, v|
           [k, HEADER_FILE_OPTIONS.include?(k) ? document_file(v, dir) : v]
         end

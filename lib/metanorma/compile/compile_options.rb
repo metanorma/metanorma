@@ -61,7 +61,7 @@ module Metanorma
         # pipeline for them only drags every plugin into the compile.
         return extract_xml_options(content) if filename.end_with?(".xml")
 
-        Metanorma::Input::Asciidoc.new.extract_metanorma_options(content)
+        Metanorma::Input::Header.extract_metanorma_options(content)
           .merge(extract_xml_options(content))
       end
 

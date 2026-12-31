@@ -1,5 +1,3 @@
-require "asciidoctor/extensions"
-
 module Metanorma
   module Standoc
     module Inline

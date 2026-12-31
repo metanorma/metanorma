@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "asciidoctor"
 require "htmlentities"
 
 module Metanorma
@@ -72,11 +71,17 @@ module Metanorma
 
           ThirdPartySeals
           StdlibSeals
-          seal_converters!
-          seal_asciidoctor_constants!
+          # Asciidoctor registries are sealed only when a flavor still
+          # loads Asciidoctor; the core and model front end do not.
+          if defined?(::Asciidoctor)
+            seal_converters!
+            seal_asciidoctor_constants!
+          end
           seal_other_constants!
-          seal_extension_groups!
-          seal_safe_mode!
+          if defined?(::Asciidoctor)
+            seal_extension_groups!
+            seal_safe_mode!
+          end
           seal_liquid!
           seal_liquid_condition!
           seal_liquid_drops!
@@ -96,7 +101,7 @@ module Metanorma
             ::Rhoella.publish_ractor_state!
           end
           seal_plugin_autoloads!
-          seal_processor_configs!
+          seal_processor_configs! if defined?(::Asciidoctor)
           install_prepends!
           @sealed = true
         end
@@ -230,11 +235,16 @@ module Metanorma
         public
 
         def install_prepends!
-          ::Asciidoctor::Converter.singleton_class.prepend(ConverterFactorySeal)
-          ::Asciidoctor::Extensions.singleton_class.prepend(ExtensionsSeal)
-          ::Asciidoctor::Extensions::InlineMacroProcessor.prepend(InlineMacroProcessorSeal)
-          ::Asciidoctor::LoggerManager.singleton_class.prepend(LoggerManagerSeal)
-          ::Asciidoctor::SafeMode.singleton_class.prepend(SafeModeSeal)
+          if defined?(::Asciidoctor)
+            ::Asciidoctor::Converter.singleton_class
+              .prepend(ConverterFactorySeal)
+            ::Asciidoctor::Extensions.singleton_class.prepend(ExtensionsSeal)
+            ::Asciidoctor::Extensions::InlineMacroProcessor
+              .prepend(InlineMacroProcessorSeal)
+            ::Asciidoctor::LoggerManager.singleton_class
+              .prepend(LoggerManagerSeal)
+            ::Asciidoctor::SafeMode.singleton_class.prepend(SafeModeSeal)
+          end
           ::String.prepend(StringUnicodeNormalizeSeal)
           if defined?(::Liquid::Environment)
             ::Liquid::Environment.prepend(LiquidEnvironmentSeal)
@@ -266,8 +276,10 @@ module Metanorma
               end
             end
           end
-          ::Asciidoctor::Extensions::Processor
-            .singleton_class.prepend(ProcessorConfigSeal)
+          if defined?(::Asciidoctor)
+            ::Asciidoctor::Extensions::Processor
+              .singleton_class.prepend(ProcessorConfigSeal)
+          end
           install_weakref_seal!
           install_relaton_scraper_seal!
           install_relaton_db_seal!

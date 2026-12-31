@@ -1,5 +1,3 @@
-require "asciidoctor" unless defined?(Asciidoctor::Converter)
-require "asciidoctor/extensions"
 require "vectory"
 require_relative "../isodoc/standoc/presentation_xml_convert"
 require_relative "../isodoc/standoc/pdf_convert"

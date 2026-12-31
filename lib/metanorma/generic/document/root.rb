@@ -5,8 +5,7 @@ module Metanorma
     class Root < Lutaml::Model::Serializable
       include Metanorma::Standoc::Document::RootAttributes
 
-      attribute :bibdata,
-                Metanorma::Standoc::Document::Metadata::StandardBibData
+      attribute :bibdata, ::Relaton::Bib::Bibdata
       attribute :preface,
                 Metanorma::Standoc::Document::Sections::Preface
       attribute :sections,

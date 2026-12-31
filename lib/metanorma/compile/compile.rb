@@ -258,7 +258,7 @@ module Metanorma
     # @return [Array, nil] tuple of [source_file, semantic_xml] or nil on failure
     def generate_semantic_xml(filename, options)
       case extname = File.extname(filename)
-      when ".adoc" then process_input_adoc(filename, options)
+      when ".adoc" then process_input_document(filename, options)
       when ".xml" then process_input_xml(filename, options)
       else
         Util.log("[metanorma] Error: file extension #{extname} " \
@@ -361,53 +361,22 @@ module Metanorma
       end
     end
 
-    def process_input_adoc_includes(file, filename, base_dir = nil)
-      dir = File.dirname(filename)
-      # With an explicit asset anchor (base_dir), Asciidoctor resolves
-      # include targets against that anchor rather than the working
-      # directory, so the docfile-directory prefix must be absolute for
-      # includes to stay docfile-anchored from any working directory.
-      base_dir and dir = File.expand_path(dir)
-      dir != "." and
-        file = file.gsub(/^include::/, "include::#{dir}/")
-          .gsub(/^embed::/, "embed::#{dir}/")
-      file
-    end
-
-    def process_input_adoc(filename, options)
-      if model_frontend?(options)
-        return process_input_document(filename, options)
-      end
-
-      Util.log("[metanorma] Processing: AsciiDoc input.", :info)
-      file = read_file(filename)
-      file = process_input_adoc_hdr(file, options)
-      file = process_input_adoc_includes(file, filename, options[:base_dir])
-      update_options_after_preprocessing(file, options)
-      [file, @processor.input_to_isodoc(file, filename, options)]
-    end
-
-    def model_frontend?(options)
-      options[:frontend].to_s == "model" ||
-        options[:input_format].to_s == "model"
-    end
-
     def process_input_document(filename, options)
       Util.log("[metanorma] Processing: document model input.", :info)
       file = read_file(filename)
       options[:model_attributes] = model_input_attributes(file, options)
       source = model_input_source(file, options)
-      legacy_source = process_input_adoc_hdr(file, options)
-      update_options_after_preprocessing(legacy_source, options)
+      header_source = process_input_adoc_hdr(file, options)
+      update_options_after_preprocessing(header_source, options)
       semantic = Metanorma::Input::Document.new.process(
         source, filename, @processor.asciidoctor_backend, options
       )
-      [legacy_source, semantic]
+      [header_source, semantic]
     end
 
-    # The legacy front end injects `:novalid:` at the end of its header
-    # slice (`process_input_adoc_hdr`). Because Input::Header#header
-    # can consume body lines up to the last blank line, that line can
+    # The header slice adds `:novalid:` at the end
+    # (`process_input_adoc_hdr`). Because Input::Header#header can
+    # consume body lines up to the last blank line, that line can
     # become paragraph or reference text; feed the model the same source
     # (without the header attribute overrides, which the model merges into
     # its document attributes) so the model output carries the identical

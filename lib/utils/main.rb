@@ -81,19 +81,6 @@ module Metanorma
                        col_sep: delim)&.compact&.map(&:strip)
       end
 
-      def asciidoc_sub(text, flavour = :standoc)
-        return nil if text.nil?
-        return "" if text.empty?
-
-        require "asciidoctor"
-        d = Asciidoctor::Document.new(
-          text.lines.entries,
-          { header_footer: false, backend: flavour },
-        )
-        b = d.parse.blocks.first
-        b.apply_subs(b.source)
-      end
-
       def localdir(node)
         docfile = node.attr("docfile")
         docfile.nil? ? "./" : "#{Pathname.new(docfile).parent}/"

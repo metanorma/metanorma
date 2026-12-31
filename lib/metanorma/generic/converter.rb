@@ -1,4 +1,3 @@
-require "asciidoctor"
 require_relative "../../metanorma/standoc"
 require "fileutils"
 require_relative "front"

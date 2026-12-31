@@ -11,12 +11,6 @@ require_relative "localbib"
 require_relative "init"
 require_relative "../../mn-requirements"
 
-module Asciidoctor
-  module Compliance
-    ADMONITION_STYLES.add("EDITOR") unless ADMONITION_STYLES.include?("EDITOR")
-  end
-end
-
 module Metanorma
   module Standoc
     module Base

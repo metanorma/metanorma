@@ -29,7 +29,7 @@ module Metanorma
       end
 
       def add_title_xml(xml, content, language, type)
-        add_noko_elem(xml, "title", Metanorma::Utils::asciidoc_sub(content),
+        add_noko_elem(xml, "title", content,
                       language: language, type: type)
       end
 
