@@ -32,17 +32,15 @@ module Metanorma
         @resolver = resolver
       end
 
-      # Append the cover lines of +xml+ to +doc+; returns the lines drawn.
-      def render(xml, doc)
-        lines(xml).each { |line| doc << paragraph(line) }
+      # Append the cover lines of +source+ (the prepared document, its
+      # <bibdata>, or XML) to +doc+; returns the lines drawn.
+      def render(source, doc)
+        lines(Bibdata.extract(source)).each { |line| doc << paragraph(line) }
       end
 
       private
 
-      def lines(xml)
-        document = Moxml.parse(xml.to_s)
-        document.remove_namespaces!
-        bib = document.at_xpath("/*/bibdata")
+      def lines(bib)
         return [] unless bib
 
         @language = document_language(bib)

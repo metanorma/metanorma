@@ -100,9 +100,11 @@ module Metanorma
           @assets = AssetPaths.new
           @order = ReadingOrder.new(@graph)
           @placed = {}.compare_by_identity
+          @placed_by_document = {}
           @page_ids = {}
           @numbering_cache = {}.compare_by_identity
           @nav_cache = {}.compare_by_identity
+          @sections_by_model = nil
         end
 
         def build(out_dir)
@@ -124,6 +126,16 @@ module Metanorma
           [*@graph.roots, *@graph.nodes].each { |node| write_page(node) }
         end
 
+        # The model tree nodes of this build, by identity: hashing a model
+        # hashes its whole subtree. Every page walks the same nodes, so
+        # the map is built once and shared by all their renderers.
+        def sections_by_model
+          @sections_by_model ||=
+            @graph.nodes.each_with_object({}.compare_by_identity) do |node, map|
+              map[node.model] = node
+            end
+        end
+
         private
 
         def write_page(node)
@@ -135,14 +147,19 @@ module Metanorma
         def render(node)
           document = @documents.fetch(node.document_key)
           renderer = new_renderer(document)
-          renderer.site_page = Html::SitePage::Page.new(
-            node: node, graph: @graph, resolver: @resolver, order: @order,
-            nav_cache: @nav_cache, site: @site
-          )
+          renderer.site_page = site_page_for(node)
           renderer.link_resolver = @resolver.page_links(node)
           options = @flavor_options.dup
           options[:theme] = @theme if @theme
           renderer.generate_full_document(document, **options)
+        end
+
+        def site_page_for(node)
+          Html::SitePage::Page.new(
+            node: node, graph: @graph, resolver: @resolver, order: @order,
+            nav_cache: @nav_cache, site: @site,
+            sections_by_model: sections_by_model
+          )
         end
 
         # The printed numbers belong to the document, not to the page, so
@@ -255,7 +272,7 @@ module Metanorma
         # contents list entry link to something; a section model that has no
         # id attribute is wrapped in the anchor by the page renderer instead.
         def with_page_state(node)
-          images = @placed.keys.select { |image| @placed[image][:key] == node.document_key }
+          images = @placed_by_document[node.document_key] || []
           originals = images.map(&:source)
           images.each do |image|
             file = @placed[image][:file]
@@ -278,8 +295,20 @@ module Metanorma
         def place_images
           @graph.roots.each do |root|
             images_in(root.model).each do |image|
-              @placed[image] = { key: root.document_key, file: place_image(root.document_key, image) }
+              @placed[image] = placed_image(root, image)
             end
+          end
+          @placed_by_document = group_placed_images
+        end
+
+        def placed_image(root, image)
+          { key: root.document_key,
+            file: place_image(root.document_key, image) }
+        end
+
+        def group_placed_images
+          @placed.each_with_object({}) do |(image, placed), groups|
+            (groups[placed[:key]] ||= []) << image
           end
         end
 
@@ -305,9 +334,27 @@ module Metanorma
         end
 
         # A link to a page's fragment whose page, as written, has no such id.
+        # Returns the missing links by their report entry, so the report and
+        # the per-document counts read one pass over the resolver's links.
+        def broken_fragment_entries
+          @broken_fragment_entries ||= begin
+            seen = {}
+            @resolver.links.each do |link|
+              next unless fragment_missing?(link)
+
+              key = link.node.document_key
+              seen["#{key}: #{link.target}"] ||= key
+            end
+            seen
+          end
+        end
+
         def broken_fragments
-          @resolver.links.select { |link| fragment_missing?(link) }
-            .map { |link| "#{link.node.document_key}: #{link.target}" }.uniq
+          broken_fragment_entries.keys
+        end
+
+        def broken_fragments_by_document
+          @broken_fragments_by_document ||= broken_fragment_entries.values.tally
         end
 
         def fragment_missing?(link)
@@ -318,13 +365,35 @@ module Metanorma
 
         # Counts per document of the collection, by key.
         def per_document(pages)
-          missing = @resolver.links.select { |l| l.status == :missing && @resolver.link_class(l) != "citation" }
-          broken = broken_fragments
+          links_by_document = @resolver.links.group_by do |link|
+            link.node.document_key
+          end
+          missing_by_document = missing_links_by_document
+          broken_by_document = broken_fragments_by_document
           pages.group_by(&:document_key).to_h do |key, nodes|
-            links = @resolver.links.select { |link| link.node.document_key == key }
-            [key, { pages: nodes.size, links: links.group_by(&:status).transform_values(&:count),
-                    missing: missing.count { |link| link.node.document_key == key },
-                    broken_fragments: broken.count { |entry| entry.start_with?("#{key}: ") } }]
+            links = links_by_document.fetch(key, [])
+            [key, document_report(nodes, links, missing_by_document[key],
+                                  broken_by_document.fetch(key, 0))]
+          end
+        end
+
+        def document_report(nodes, links, missing, broken_fragments)
+          { pages: nodes.size,
+            links: links.group_by(&:status).transform_values(&:count),
+            missing: missing,
+            broken_fragments: broken_fragments }
+        end
+
+        def missing_links_by_document
+          @missing_links_by_document ||=
+            missing_links.each_with_object(Hash.new(0)) do |link, counts|
+              counts[link.node.document_key] += 1
+            end
+        end
+
+        def missing_links
+          @missing_links ||= @resolver.links.select do |link|
+            link.status == :missing && @resolver.link_class(link) != "citation"
           end
         end
 

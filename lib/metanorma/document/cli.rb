@@ -36,8 +36,13 @@ module Metanorma
         :manifest,
         :site,
         :theme,
+        :cache_dir,
         keyword_init: true,
       )
+
+      # Bounded default for to-site member workers (>1 so members read side by
+      # side), capped like the collection renderer's member pool.
+      DEFAULT_JOBS = 4
 
       ValidateOptions = Struct.new(
         :xml_path,
@@ -396,6 +401,14 @@ module Metanorma
       # walk then misses the taste's renderer. Follow the base_flavor
       # chain to the owning model ("wmo" -> "iho"); unknown names pass
       # through untouched.
+      def self.add_cache_dir_option(opts, options)
+        opts.on("--cache-dir DIR",
+                "Persistent build cache directory " \
+                "(default: .metanorma-site-cache)") do |dir|
+          options.cache_dir = dir
+        end
+      end
+
       def self.to_site(argv)
         options = parse_to_site_options(argv)
         require_relative "site/collection_loader"
@@ -408,14 +421,16 @@ module Metanorma
       end
 
       def self.parse_to_site_options(argv)
-        options = ToSiteOptions.new
+        options = ToSiteOptions.new(jobs: DEFAULT_JOBS)
         OptionParser.new do |opts|
           opts.banner = "Usage: metanorma to-site <input.xml | build folder> -o OUTDIR [options]"
           opts.on("--check", "Gate only: resolve links and files one member at a time, " \
                              "writing no pages (only site-report.json, when -o is given)") do
             options.check = true
           end
-          opts.on("--jobs N", Integer, "Members read side by side (default: 1)") do |jobs|
+          opts.on("--jobs N", Integer,
+                  "Members read side by side " \
+                  "(default: #{DEFAULT_JOBS})") do |jobs|
             options.jobs = jobs
           end
           opts.on("-o", "--output DIR", "Output directory (required without --check)") { |dir| options.output = dir }
@@ -431,6 +446,7 @@ module Metanorma
           opts.on("--theme THEME", "HTML theme for the pages (default: the site config's theme)") do |theme|
             options.theme = theme
           end
+          add_cache_dir_option(opts, options)
         end.parse!(argv)
         options.input = argv.shift
         raise Error, "Input path required" unless options.input

@@ -13,7 +13,14 @@ module Metanorma
         "*[local-name()='presentation-metadata']/" \
         "*[local-name()='output-extensions']".freeze
 
+      # XML options come from a document root or the output-extensions
+      # element; AsciiDoc source carries neither, so it is not handed to
+      # the XML parser at all.
+      XML_OPTION_CONTENT = /\A(?:\uFEFF|\s)*<|<output-extensions/
+
       def extract_xml_options(file)
+        return {} unless file.to_s.match?(XML_OPTION_CONTENT)
+
         xml = Moxml.parse(file, strict: false)
         xml.root or return {}
         # Keys are set only when present: options_in_file merges this hash
@@ -33,14 +40,33 @@ module Metanorma
       end
 
       def extract_options(filename, options)
-        o = options_in_file(filename)
+        extracted = options_in_file(filename)
+        apply_options(extracted, options, filename: filename)
+      end
+
+      # Options extracted directly from processed source +content+ (no
+      # Tempfile round-trip). +header+ is the already-parsed AsciiDoc
+      # header, when the caller has it; the directory of the input file
+      # was applied when its options were first extracted, so relative
+      # paths are not resolved again here.
+      def extract_options_from_content(content, options, header: nil)
+        o = options_in_content(content, header: header)
         extract_flavor_options(options, o)
-        extract_dir_options(options, o, filename)
         extract_extension_options(options, o)
+        options[:format] ||= :asciidoc
+        options[:fontlicenseagreement] ||= "no-install-fonts"
+        options[:novalid] = o[:novalid] if o[:novalid]
+        options
+      end
+
+      def apply_options(extracted, options, filename:)
+        extract_flavor_options(options, extracted)
+        extract_dir_options(options, extracted, filename)
+        extract_extension_options(options, extracted)
         options[:format] ||= :asciidoc
         options[:filename] = filename
         options[:fontlicenseagreement] ||= "no-install-fonts"
-        options[:novalid] = o[:novalid] if o[:novalid]
+        options[:novalid] = extracted[:novalid] if extracted[:novalid]
         options
       end
 
@@ -61,7 +87,16 @@ module Metanorma
         # pipeline for them only drags every plugin into the compile.
         return extract_xml_options(content) if filename.end_with?(".xml")
 
-        Metanorma::Input::Asciidoc.new.extract_metanorma_options(content)
+        options_in_content(content)
+      end
+
+      # Options declared in +content+: the metanorma attributes of its
+      # AsciiDoc header plus any XML-declared options. +header+ is the
+      # already-parsed header of +content+, when the caller has it.
+      def options_in_content(content, header: nil)
+        adoc = Metanorma::Input::Asciidoc.new
+        hdr = header || adoc.header(content).first
+        adoc.extract_metanorma_options(content, hdr)
           .merge(extract_xml_options(content))
       end
 
@@ -199,12 +234,23 @@ module Metanorma
         Util.log(message, :error)
       end
 
+      # The processor's header attributes from +file+, extracted once
+      # per compile: every output format shares the same source, so the
+      # AsciiDoc header is not parsed per extension.
+      def processor_extract_options(file)
+        if @processor_options.nil? || !@processor_options_source.equal?(file)
+          @processor_options_source = file
+          @processor_options = @processor.extract_options(file)
+        end
+        @processor_options
+      end
+
       def get_isodoc_options(file, options, ext)
         # An XML input carries no AsciiDoc header: the header options read
         # from the document's source stand in for the ones the processor
         # would have extracted from it.
         ret = options[:header_options].to_h
-          .merge(@processor.extract_options(file))
+          .merge(processor_extract_options(file))
         get_isodoc_fileparams(options, ret)
         copy_isodoc_options_attrs(options, ret)
         font_manifest_mn2pdf(options, ret, ext)
