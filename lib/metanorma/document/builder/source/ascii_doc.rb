@@ -231,7 +231,8 @@ module Metanorma
                 end
                 if line.match?(/\A=+[ \t]+\S/) && !previous.empty? &&
                     !previous.start_with?("[", ":", "//", "|") &&
-                    !previous.match?(/\A[-=.*+_]{4,}\z/)
+                    !previous.match?(/\A[-=.*+_]{4,}\z/) &&
+                    !previous.match?(/\A=+[ \t]+\S/)
                   out << " #{line}"
                 else
                   out << line
