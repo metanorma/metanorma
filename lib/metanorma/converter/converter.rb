@@ -80,11 +80,6 @@ module Metanorma
         konv._file = caller_locations(1..1).first.absolute_path
       end
 
-      # path to isodoc assets in child gems
-      def html_doc_path(file)
-        File.join(@libdir, "../../isodoc/html", file)
-      end
-
       def content(node)
         node.content
       end

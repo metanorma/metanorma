@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Blocks
       def recommendation_name(name, out)
         return if name.nil?

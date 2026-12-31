@@ -75,6 +75,32 @@ module IsoDoc
       options
     end
 
+    def default_fonts(_options)
+      {
+        bodyfont: "Arial",
+        headerfont: "Arial",
+        monospacefont: "Courier New",
+      }
+    end
+
+    # none for this parent gem, but will be populated in child gems
+    # which have access to stylesheets &c
+    def default_file_locations(_options)
+      {}
+    end
+
+    def fonts_options
+      {
+        "bodyfont" => options[:bodyfont] || "Arial",
+        "headerfont" => options[:headerfont] || "Arial",
+        "monospacefont" => options[:monospacefont] || "Courier New",
+        "normalfontsize" => options[:normalfontsize],
+        "monospacefontsize" => options[:monospacefontsize],
+        "smallerfontsize" => options[:smallerfontsize],
+        "footnotefontsize" => options[:footnotefontsize],
+      }
+    end
+
     def init_rendering(options)
       @ulstyle = options[:ulstyle]
       @olstyle = options[:olstyle]
@@ -183,8 +209,7 @@ module IsoDoc
       @wordcoverpage = options[:wordcoverpage]
       @htmlintropage = options[:htmlintropage]
       @wordintropage = options[:wordintropage]
-      @scripts = options[:scripts] ||
-        File.join(File.dirname(__FILE__), "base_style", "scripts.html")
+      @scripts = options[:scripts]
       @scripts_pdf = options[:scripts_pdf]
       @scripts_override = options[:scripts_override]
     end

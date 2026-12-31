@@ -1,7 +1,7 @@
 require_relative "inline_simple"
 
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Inline
       def link_parse(node, out)
         url = link_parse_url(node)

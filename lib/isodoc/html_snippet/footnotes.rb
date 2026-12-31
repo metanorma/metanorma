@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Footnotes
       # The footnote body id scheme (prefix + id), used both for the footnote
       # body id and for the anchor href that targets it: the two MUST be the

@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Form
       def form_parse(node, out)
         out.div(**attr_code(class: node["class"],

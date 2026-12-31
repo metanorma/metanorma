@@ -7,14 +7,14 @@ require_relative "xref/xref_list_gen"
 require_relative "xref/xref_sect_gen"
 require_relative "xref/xref_util"
 require_relative "class_utils"
-require_relative "function/utils"
+require_relative "presentation_function/utils"
 
 module IsoDoc
   class Xref
     include XrefGen::Anchor
     include XrefGen::Blocks
     include XrefGen::Sections
-    include Function::Utils
+    include PresentationFunction::Utils
 
     attr_reader :klass
     attr_accessor :reqt_models

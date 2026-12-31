@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module References
       def bibitem_entry(list, bib, _ordinal, biblio)
         list.p(**attr_code(iso_bibitem_entry_attrs(bib, biblio))) do |ref|
@@ -38,13 +38,6 @@ module IsoDoc
         end
       end
 
-      def norm_ref_xpath
-        "//bibliography/references[@normative = 'true'] | " \
-          "//bibliography/clause[.//references[@normative = 'true']] | " \
-          "//sections/references[@normative = 'true'] | " \
-          "//sections/clause[not(@type)][.//references[@normative = 'true']]"
-      end
-
       def norm_ref(node, out)
         node["hidden"] != "true" or return
         out.div do |div|
@@ -54,12 +47,6 @@ module IsoDoc
           else biblio_list(node, div, false)
           end
         end
-      end
-
-      def bibliography_xpath
-        "//bibliography/clause[.//references]" \
-          "[not(.//references[@normative = 'true'])] | " \
-          "//bibliography/references[@normative = 'false']"
       end
 
       def bibliography(node, out)

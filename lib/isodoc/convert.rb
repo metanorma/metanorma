@@ -5,12 +5,16 @@ require "fileutils"
 require "tempfile"
 require "tmpdir"
 require_relative "i18n"
-require_relative "css"
+require_relative "presentation_function/utils"
+require_relative "html_snippet"
 require_relative "init"
 require_relative "../mn-requirements"
 
 module IsoDoc
   class Convert < ::IsoDoc::Common
+    include PresentationFunction::Utils
+    include HtmlSnippet
+
     attr_accessor :options, :i18n, :meta, :xrefs, :reqt_models,
                   :requirements_processor, :doctype, :bibrender,
                   :tempfile_cache, :wordcoverpage, :wordintropage, :localdir
@@ -72,14 +76,6 @@ module IsoDoc
       init_arrangement(@options)
     end
 
-    def html_doc_path(*file)
-      file.each do |f|
-        ret = File.join(@libdir, File.join("html", f))
-        File.exist?(ret) and return ret
-      end
-      nil
-    end
-
     def requirements_processor
       Metanorma::Requirements
     end
@@ -88,23 +84,6 @@ module IsoDoc
       ::Relaton::Render::IsoDoc::General
         .new(options.merge(language: @lang, script: @script,
                            i18nhash: @i18n.get, config: @relatonrenderconfig))
-    end
-
-    def convert1_namespaces(html)
-      html.add_namespace("epub", "http://www.idpf.org/2007/ops")
-    end
-
-    def convert1(docxml, filename, dir)
-      @xrefs.parse docxml
-      noko do |xml|
-        xml.html lang: @lang.to_s do |html|
-          convert1_namespaces(html.parent)
-          info docxml, nil
-          populate_css
-          html.head { |head| define_head head, filename, dir }
-          make_body(html, docxml)
-        end
-      end.join("\n")
     end
 
     def convert_init(file, input_filename, debug)

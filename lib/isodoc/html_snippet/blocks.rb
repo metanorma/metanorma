@@ -1,7 +1,7 @@
 require_relative "blocks_example_note"
 
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Blocks
       def figure_name_parse(_node, div, name)
         name.nil? and return

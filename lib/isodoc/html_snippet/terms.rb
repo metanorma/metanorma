@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Terms
       def definition_parse(node, out)
         children_parse(node, out)

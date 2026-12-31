@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Blocks
       def example_label(_node, div, name)
         name.nil? and return

@@ -1,7 +1,7 @@
 require_relative "section_titles"
 
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Section
       def clause_attrs(node)
         { id: node["id"] }
@@ -183,16 +183,6 @@ module IsoDoc
             parse(e, div) unless e.name == "fmt-title"
           end
         end
-      end
-
-      def clause?(name)
-        %w(clause references definitions terms foreword introduction abstract
-           executivesummary acknowledgements indexsect).include? name
-      end
-
-      def single_term_clause?(elem)
-        t = elem.xpath(ns("./clause | ./terms | ./definitions | ./references"))
-        t.size == 1 && %w(terms definitions references).include?(t[0].name)
       end
 
       def executivesummary(clause, out)

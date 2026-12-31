@@ -14,8 +14,7 @@ module IsoDoc
 
       def images(_isoxml, _out)
         default_logo_path =
-          File.expand_path(File.join(File.dirname(__FILE__), "html",
-                                     "logo.jpg"))
+          File.expand_path("../../metanorma/generic/logo.jpg", __dir__)
         set(:logo, baselocation(configuration.logo_path) || default_logo_path)
         unless configuration.logo_paths.nil?
           set(:logo_paths,

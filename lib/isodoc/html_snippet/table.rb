@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Table
       def table_title_parse(node, out)
         name = node.at(ns("./fmt-name"))

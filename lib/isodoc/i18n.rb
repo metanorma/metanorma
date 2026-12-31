@@ -377,7 +377,7 @@ module IsoDoc
   end
 end
 
-require_relative "function/utils"
+require_relative "presentation_function/utils"
 require_relative "../metanorma/requirements/i18n"
 
 module IsoDoc

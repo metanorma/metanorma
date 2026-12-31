@@ -1,5 +1,5 @@
 module IsoDoc
-  module Function
+  module HtmlSnippet
     module Lists
       # semantic list types which suppress list markers in rendering:
       # nobullet (metanorma), no-bullet / none (asciidoctor-derived)

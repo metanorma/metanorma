@@ -1,18 +1,22 @@
 require_relative "../../metanorma/utils"
-require_relative "utils_img"
+require "base64"
+require "securerandom"
+require "fileutils"
+require "pathname"
+require "tempfile"
 
 module IsoDoc
-  module Function
+  module PresentationFunction
+    # Helpers shared by the presentation XML converter, the Xref host it
+    # hands to IsoDoc::Xref, and the HTML fragment renderer. They were
+    # split out of the retired IsoDoc::Function::Utils mixin so that the
+    # presentation stage no longer depends on the legacy HTML mixins.
     module Utils
       Hash.include Metanorma::Utils::Hash
       Array.include Metanorma::Utils::Array
 
       def to_xml(node)
         self.class.to_xml(node)
-      end
-
-      def date_range(date)
-        self.class.date_range(date)
       end
 
       def ns(xpath)
@@ -100,41 +104,6 @@ module IsoDoc
         ret.empty? ? nil : ret
       end
 
-      DOCTYPE_HDR = "<!DOCTYPE html SYSTEM " \
-                    '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">'.freeze
-
-      def to_xhtml(xml)
-        xml = to_xhtml_prep(xml)
-        begin
-          Moxml.parse(xml, strict: true)
-        rescue Moxml::ParseError => e
-          File.open("#{@filename}.#{@format}.err", "w:UTF-8") do |f|
-            f.write xml
-          end
-          abort "Malformed Output XML for #{@format}: #{e} " \
-                "(see #{@filename}.#{@format}.err)"
-        end
-      end
-
-      def numeric_escapes(xml)
-        Metanorma::Utils::numeric_escapes(xml)
-      end
-
-      def to_xhtml_prep(xml)
-        xml.gsub!(/\A<\?xml[^<>]*>\n?/, "")
-        xml.include?("<!DOCTYPE ") || (xml = DOCTYPE_HDR + xml)
-        numeric_escapes(xml)
-      end
-
-      def to_xhtml_fragment(xml)
-        Metanorma::Utils::to_xhtml_fragment(xml)
-      end
-
-      def from_xhtml(xml)
-        numeric_escapes(to_xml(xml)
-          .sub(%r{ xmlns="http://www.w3.org/1999/xhtml"}, ""))
-      end
-
       CLAUSE_ANCESTOR = <<~XPATH.strip.freeze
         .//ancestor::*[local-name() = 'annex' or local-name() = 'definitions' or local-name() = 'executivesummary' or local-name() = 'acknowledgements' or local-name() = 'term' or local-name() = 'appendix' or local-name() = 'foreword' or local-name() = 'introduction' or local-name() = 'terms' or local-name() = 'clause' or local-name() = 'references']/@id
       XPATH
@@ -199,30 +168,6 @@ module IsoDoc
         [@openmathdelim, @closemathdelim]
       end
 
-      def header_strip(hdr)
-        # \s[^<>]* rather than \s[^<>]+: \s already guarantees one whitespace
-        # char after <p, so [^<>]* (zero or more) suffices for any attributes,
-        # and removes the polynomial interaction between \s and [^<>]+.
-        h1 = to_xhtml_fragment(hdr.to_s.gsub(%r{<br\s*/>}, " ")
-          .gsub(%r{</?p(\s[^<>]*)?>}, "")
-          .gsub(/<\/?h[123456][^<>]*>/, "").dup)
-        h1.traverse do |x|
-          if x.name == "span" && x["style"]&.include?("mso-tab-count")
-            x.replace(" ")
-          elsif header_strip_elem?(x) then x.remove
-          elsif x.name == "a" then x.replace(x.children)
-          end
-        end
-        from_xhtml(h1)
-      end
-
-      def header_strip_elem?(elem)
-        elem.name == "img" ||
-          (elem.name == "span" && elem["class"] == "MsoCommentReference") ||
-          (elem.name == "a" && elem["class"] == "FootnoteRef") ||
-          (elem.name == "span" && elem["style"]&.include?("mso-bookmark"))
-      end
-
       def liquid(doc)
         # unescape HTML escapes in doc
         doc = doc.split(%r<(\{%|%\})>).each_slice(4).map do |a|
@@ -265,31 +210,6 @@ module IsoDoc
             a
           end.join
         else c.encode(c.decode(text), :hexadecimal)
-        end
-      end
-
-      def external_path(path)
-        win = !!((RUBY_PLATFORM =~ /(win|w)(32|64)$/) ||
-                 (RUBY_PLATFORM =~ /mswin|mingw/))
-        win or return path
-        path.tr!(%{/}, "\\")
-        path[/\s/] ? "\"#{path}\"" : path
-      end
-
-      # Unescape &#x26; to & in href attributes only
-      # This ensures URLs work correctly while preserving &#x26; in text content
-      # This operates on the final string output after all Nokogiri processing
-      def unescape_amp_in_hrefs(html)
-        # Match href="..." and href='...' separately
-        # Note: populate_template converts &amp; to &#x26;, so we replace that
-        html.gsub(/(href\s*=\s*")([^"]*)"|(href\s*=\s*')([^']*)'/) do
-          if Regexp.last_match(1)
-            "#{Regexp.last_match(1)}#{Regexp.last_match(2).gsub('&#x26;',
-                                                                '&')}\""
-          else
-            "#{Regexp.last_match(3)}#{Regexp.last_match(4).gsub('&#x26;',
-                                                                '&')}'"
-          end
         end
       end
 
@@ -342,6 +262,189 @@ module IsoDoc
           m = /^(.+?)=(.*)?$/.match(x) or next
           acc[m[1].to_sym] = m[2].sub(/^(["'])(.+)\1$/, "\\2")
         end
+      end
+
+      def save_dataimage(uri, _relative_dir = true)
+        %r{^data:(?<imgclass>image|application)/(?<imgtype>[^;]+);(?:charset=[^;]+;)?base64,(?<imgdata>.+)$} =~ uri
+        imgtype = "emf" if emf?("#{imgclass}/#{imgtype}")
+        imgtype = imgtype.sub(/\+[a-z0-9]+$/, "") # svg+xml
+        imgtype = "png" unless /^[a-z0-9]+$/.match? imgtype
+        imgtype == "postscript" and imgtype = "eps"
+        Tempfile.open(["image", ".#{imgtype}"],
+                      mode: File::BINARY | File::SHARE_DELETE) do |f|
+          f.binmode
+          f.write(Base64.strict_decode64(imgdata))
+          @tempfile_cache << f # persist to the end
+          f.path
+        end
+      end
+
+      def emf?(type)
+        %w(application/emf application/x-emf image/x-emf image/x-mgx-emf
+           application/x-msmetafile image/x-xbitmap image/emf).include? type
+      end
+
+      def eps?(type)
+        %w(application/postscript image/x-eps).include? type
+      end
+
+      def imgfile_suffix(uri, suffix)
+        "#{File.join(File.dirname(uri), File.basename(uri, '.*'))}.#{suffix}"
+      end
+
+      def i18n_delim(type, default)
+        @i18n&.get&.dig("#{type}_delimiter") ||
+          @i18n&.get&.dig("caption_delimiter") || default
+      end
+
+      def clausedelim
+        i18n_delim("clause", ".")
+      end
+
+      def single_term_clause?(elem)
+        t = elem.xpath(ns("./clause | ./terms | ./definitions | ./references"))
+        t.size == 1 && %w(terms definitions references).include?(t[0].name)
+      end
+
+      def norm_ref_xpath
+        "//bibliography/references[@normative = 'true'] | " \
+          "//bibliography/clause[.//references[@normative = 'true']] | " \
+          "//sections/references[@normative = 'true'] | " \
+          "//sections/clause[not(@type)][.//references[@normative = 'true']]"
+      end
+
+      def bibliography_xpath
+        "//bibliography/clause[.//references]" \
+          "[not(.//references[@normative = 'true'])] | " \
+          "//bibliography/references[@normative = 'false']"
+      end
+
+      def init_file(filename, file, debug)
+        filepath = Pathname.new(filename)
+        filename = filepath.sub_ext("").sub(/\.presentation$/, "").to_s
+        init_workdirs(file, debug)
+        dir = init_dir(debug)
+        @filename = filename
+        @output_dir = File.dirname(filename)
+        @localdir = "#{@baseassetpath || filepath.parent.to_s}/"
+        @sourcedir = @localdir
+        @sourcefilename and
+          @sourcedir = "#{Pathname.new(@sourcefilename).parent}/"
+        [filename, dir]
+      end
+
+      # The work root hosts the compile's shared asset store and this
+      # converter's scratch directory. It is supplied by the compile
+      # driver (Metanorma::Compile), which derives it from the source
+      # content and owns its teardown. Standalone converters use isolated
+      # roots so overlapping conversions cannot remove each other's files.
+      def init_workdirs(_file, debug)
+        @workdir ||= File.join(
+          Dir.tmpdir, "isodoc-work",
+          "doc-#{SecureRandom.hex(16)}"
+        )
+        unless debug
+          @asset_store = AssetStore.new(File.join(@workdir, "assets"))
+        end
+      end
+
+      # Per-converter scratch under the work root, keyed by the converter
+      # class so parallel output legs never share scratch state.
+      def init_dir(debug)
+        dir = File.join(leg_workdir, "files")
+        unless debug
+          FileUtils.mkdir_p(dir)
+          FileUtils.chmod 0o777, dir
+          FileUtils.rm_rf "#{dir}/*"
+        end
+        dir
+      end
+
+      # This converter's leg directory under the work root: hosts its
+      # scratch and its transient intermediate artifacts. Removed with the
+      # work root, whose teardown belongs to the compile driver (or to
+      # this converter, when it derived the root itself).
+      def leg_workdir
+        File.join(@workdir, converter_work_name)
+      end
+
+      def converter_work_name
+        self.class.name.split("::").last
+          .gsub(/(.)([A-Z])/) { "#{Regexp.last_match(1)}_#{Regexp.last_match(2)}" }
+          .downcase
+      end
+
+      # The asset store of the compile. Images are ingested here exactly
+      # once, under their content address; emitted output resolves them
+      # through rel_asset_path.
+      def asset_store
+        @asset_store
+      end
+
+      # The sections the metadata shell omits: every @meta.* lookup runs
+      # against the header, so a value that lives in the body is read in
+      # the flavor's info override, which receives the full document.
+      INFO_EXCLUDED_SECTIONS = %w[
+        preface sections annex bibliography colophon indexsect
+        fmt-footnote-container
+      ].freeze
+
+      # The metadata pass: @meta.* see the header-only shell, so the
+      # descendant //bibdata and //metanorma-extension lookups do not walk
+      # the body. A flavor's override reads body-derived values from the
+      # full isoxml before calling super.
+      def info(isoxml, out)
+        meta_xml = metadata_only_xml(isoxml)
+        @meta.localdir = @localdir
+        @meta.presentation meta_xml, out
+        @meta.bibdata meta_xml, out
+        @meta.title meta_xml, out
+        @meta.subtitle meta_xml, out
+        @meta.docstatus meta_xml, out
+        @meta.docid meta_xml, out
+        @meta.otherid meta_xml, out
+        @meta.docnumeric meta_xml, out
+        @meta.doctype meta_xml, out
+        @meta.author meta_xml, out
+        @meta.bibdate meta_xml, out
+        @meta.relations meta_xml, out
+        @meta.version meta_xml, out
+        @meta.url meta_xml, out
+        @meta.keywords meta_xml, out
+        @meta.note meta_xml, out
+        @meta.images meta_xml, out
+        @meta.get
+      end
+
+      private
+
+      # Build a lightweight header-only Moxml document for @meta lookups so
+      # descendant //bibdata/... and //metanorma-extension/... XPaths do not
+      # walk the entire document body 100+ times per compile.
+      def metadata_only_xml(isoxml)
+        return isoxml unless isoxml.is_a?(Moxml::Document) && isoxml.root
+
+        root = isoxml.root
+        has_body = root.children.any? do |el|
+          el.element? && INFO_EXCLUDED_SECTIONS.include?(el.name)
+        end
+        return isoxml unless has_body
+
+        shell = isoxml.context.create_document
+        new_root = shell.create_element(root.name)
+        root.namespace_definitions.each do |ns_def|
+          new_root.add_namespace_definition(ns_def.prefix, ns_def.href)
+        end
+        root.attribute_nodes.each { |attr| new_root[attr.name] = attr.value }
+        shell.root = new_root
+        root.children.each do |el|
+          next unless el.element?
+          next if INFO_EXCLUDED_SECTIONS.include?(el.name)
+
+          new_root.add_child(el.dup)
+        end
+        shell.root.default_namespace = root.namespace.href if root.namespace
+        shell
       end
     end
   end
