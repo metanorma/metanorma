@@ -1,11 +1,12 @@
 require_relative "base_convert"
-require_relative "../../isodoc"
+require_relative "init"
+require_relative "../output/xslfo_convert"
 
 module Metanorma
   module Generic
-    class PdfConvert < ::IsoDoc::XslfoPdfConvert
+    class PdfConvert < ::Metanorma::Output::XslfoConvert
       def initialize(options)
-        @libdir = File.expand_path("../../isodoc/generic", __dir__)
+        @libdir = File.expand_path("../output", __dir__)
         super
       end
 

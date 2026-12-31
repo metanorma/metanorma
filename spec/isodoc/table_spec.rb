@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   context "with bilingual table captions" do
     let(:input) do
       <<~XML
@@ -878,7 +878,7 @@ RSpec.describe IsoDoc do
   end
 end
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   context "with an unnumbered named table" do
     let(:input) do
       <<~XML

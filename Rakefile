@@ -1,8 +1,8 @@
 require "bundler/gem_tasks"
 require "rspec/core/rake_task"
-require "isodoc/gem_tasks"
+require "metanorma/gem_tasks"
 
-IsoDoc::GemTasks.install
+Metanorma::GemTasks.install
 RSpec::Core::RakeTask.new(:spec)
 
 task default: :spec

@@ -1,5 +1,5 @@
 require "spec_helper"
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   context "overrides localisation of numbers in MathML" do
     it "with no grouping of digits" do
       input = <<~INPUT

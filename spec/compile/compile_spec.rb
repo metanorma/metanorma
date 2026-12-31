@@ -992,7 +992,7 @@ RSpec.describe Metanorma::Compile do
       LegacySpecSandbox.flavour_in_bundle?("metanorma-iso")
 
     require "metanorma-iso"
-    allow_any_instance_of(IsoDoc::Iso::PresentationXMLConvert)
+    allow_any_instance_of(Metanorma::Iso::Presentation::XMLConvert)
       .to receive(:convert)
       .and_raise("Anything")
     c = Metanorma::Compile.new

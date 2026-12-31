@@ -4,7 +4,7 @@ require_relative "front_contributor"
 require_relative "front_ext"
 require_relative "front_title"
 require "isoics"
-require_relative "../../isodoc"
+require_relative "../output"
 
 module Metanorma
   module Standoc

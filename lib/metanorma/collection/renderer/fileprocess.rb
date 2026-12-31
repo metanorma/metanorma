@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../../isodoc"
+require_relative "../../output"
 require_relative "../../../metanorma/utils"
 require "concurrent-ruby"
 require "moxml"

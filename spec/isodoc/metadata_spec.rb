@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "processes IsoXML metadata #1" do
     c = Metanorma::Presentation::Convert.new({})
     c.convert_init(<<~INPUT, "test", false)

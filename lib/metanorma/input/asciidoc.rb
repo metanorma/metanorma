@@ -8,7 +8,7 @@ module Metanorma
     # reader. Input conversion itself is the model front end
     # ({Metanorma::Input::Document}); header parsing is the pure {Header}
     # module, included here for callers that read it through this class.
-    class Asciidoc < Base
+    class Asciidoc
       include Header
     end
   end

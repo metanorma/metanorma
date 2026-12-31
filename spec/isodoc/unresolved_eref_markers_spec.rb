@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   # An unresolved cross-doc eref survives HTML conversion as an empty
   # <eref> plus a <semx element="eref" source="<eref id>"> companion
   # carrying the display text.

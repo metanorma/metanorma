@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "processes amend blocks" do
     input = <<~INPUT
       <standard-document xmlns='https://www.metanorma.org/ns/standoc'>

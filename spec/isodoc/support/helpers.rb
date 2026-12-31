@@ -9,7 +9,7 @@
 # Loaded through spec/support/isodoc.rb, which spec_helper picks up via its
 # spec/support/** glob. The module is prepended, not included, so it wins over
 # the globally included UuidMock regardless of the support-file load order.
-module IsoDoc
+module Metanorma
   module SpecHelpers
     def presxml_options
       { semanticxmlinsert: "false" }
@@ -124,5 +124,5 @@ module IsoDoc
 end
 
 RSpec.configure do |config|
-  config.prepend IsoDoc::SpecHelpers, file_path: %r{spec/isodoc}
+  config.prepend Metanorma::SpecHelpers, file_path: %r{spec/isodoc}
 end

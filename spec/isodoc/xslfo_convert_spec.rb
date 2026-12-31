@@ -1,8 +1,8 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "test default pdf_options" do
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         datauriimage: false,
       },
@@ -12,11 +12,11 @@ RSpec.describe IsoDoc do
   end
 
   it "test default pdf_options for nil font_manifest_file" do
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         datauriimage: false,
-        IsoDoc::XslfoPdfConvert::MN_OPTIONS_KEY => {
-          IsoDoc::XslfoPdfConvert::MN2PDF_FONT_MANIFEST => nil,
+        Metanorma::Output::XslfoConvert::MN_OPTIONS_KEY => {
+          Metanorma::Output::XslfoConvert::MN2PDF_FONT_MANIFEST => nil,
         },
       },
     )
@@ -28,10 +28,10 @@ RSpec.describe IsoDoc do
     mn2pdf_opts = {
       font_manifest: "/tmp/manifest.yml",
     }
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         datauriimage: false,
-        IsoDoc::XslfoPdfConvert::MN_OPTIONS_KEY => mn2pdf_opts,
+        Metanorma::Output::XslfoConvert::MN_OPTIONS_KEY => mn2pdf_opts,
       },
     )
 
@@ -39,7 +39,7 @@ RSpec.describe IsoDoc do
   end
 
   it "test --param align-cross-elements pdf_options" do
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         datauriimage: false,
         aligncrosselements: "clause table note",
@@ -51,7 +51,7 @@ RSpec.describe IsoDoc do
   end
 
   it "test --baseassetpath pdf_options" do
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         datauriimage: false,
         baseassetpath: "ABC",
@@ -61,7 +61,7 @@ RSpec.describe IsoDoc do
     expect(convert.pdf_options(nil, nil))
       .to eq({ "--param baseassetpath=" => "ABC" })
 
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         datauriimage: false,
       },
@@ -75,7 +75,7 @@ RSpec.describe IsoDoc do
   end
 
   it "test pdf encryption options" do
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         pdfencryptionlength: "a",
         pdfownerpassword: "b",
@@ -114,7 +114,7 @@ RSpec.describe IsoDoc do
   end
 
   it "test pdf portfolio options" do
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         pdfportfolio: true,
       },
@@ -129,20 +129,20 @@ RSpec.describe IsoDoc do
   it "passes on XSLT stylesheet" do
     stylesheet_mock("spec/assets/xsl.pdf")
     convert_mock(Pathname.new(File.join(File.dirname(__FILE__), "..", "..",
-                                        "lib", "isodoc", "spec", "assets",
-                                        "xsl.pdf")).cleanpath.to_s)
-    IsoDoc::XslfoPdfConvert.new({})
+                                        "lib", "metanorma", "output", "spec",
+                                        "assets", "xsl.pdf")).cleanpath.to_s)
+    Metanorma::Output::XslfoConvert.new({})
       .convert("spec/isodoc/assets/iso.xml", nil, nil, nil)
 
     stylesheet_mock("/spec/assets/xsl.pdf")
     convert_mock("/spec/assets/xsl.pdf")
-    IsoDoc::XslfoPdfConvert.new({})
+    Metanorma::Output::XslfoConvert.new({})
       .convert("spec/isodoc/assets/iso.xml", nil, nil, nil)
   end
 
   it "passes on stylesheet parameters" do
-    stylesheet_mock("xsl.pdf") # lib/isodoc/...
-    convert = IsoDoc::XslfoPdfConvert.new(
+    stylesheet_mock("xsl.pdf") # lib/metanorma/output/...
+    convert = Metanorma::Output::XslfoConvert.new(
       {
         pdfstylesheet: "../../examples/xsl.pdf",
         pdfstylesheet_override: "../../../lib/isodoc/xsl.pdf",
@@ -170,7 +170,7 @@ end
 private
 
 def stylesheet_mock(dir)
-  allow_any_instance_of(::IsoDoc::XslfoPdfConvert)
+  allow_any_instance_of(::Metanorma::Output::XslfoConvert)
     .to receive(:pdf_stylesheet)
     .and_return(dir)
 end

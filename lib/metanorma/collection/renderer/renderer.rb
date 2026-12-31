@@ -1,4 +1,4 @@
-require_relative "../../../isodoc"
+require_relative "../../output"
 require "htmlentities"
 require "mime/types"
 require "moxml"

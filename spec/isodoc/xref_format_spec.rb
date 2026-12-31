@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "warns of missing crossreference" do
     i = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">

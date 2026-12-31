@@ -1,4 +1,3 @@
-require_relative "./input/base"
 require_relative "./input/header"
 require_relative "./input/asciidoc"
 

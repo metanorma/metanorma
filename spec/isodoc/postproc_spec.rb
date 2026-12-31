@@ -3,7 +3,7 @@
 require "spec_helper"
 require "fileutils"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "preserves ampersands in URLs" do
     input = <<~INPUT
         <iso-standard xmlns="http://riboseinc.com/isoxml">

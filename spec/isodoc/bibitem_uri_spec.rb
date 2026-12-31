@@ -6,7 +6,7 @@ require "spec_helper"
 # (and any other typed <uri>): the rendered reference cites it as the
 # URL component, in the same "Available at:" form the unresolved
 # (plain-text) entries carry, hyperlinked like they are. isodoc#882.
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   let(:input) { <<~INPUT }
     <iso-standard xmlns="http://riboseinc.com/isoxml">
     <bibdata>

@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "generates file based on string input" do
     FileUtils.rm_f "test.presentation.xml"
     Metanorma::Presentation::XMLConvert.new({ filename: "test" }

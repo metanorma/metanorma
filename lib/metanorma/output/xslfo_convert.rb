@@ -1,7 +1,10 @@
-require_relative "../metanorma/presentation"
-module IsoDoc
-  class XslfoPdfConvert < ::Metanorma::Presentation::Convert
-    MN_OPTIONS_KEY = :mn2pdf
+require_relative "../presentation"
+require_relative "../i18n"
+
+module Metanorma
+  module Output
+    class XslfoConvert < ::Metanorma::Presentation::Convert
+      MN_OPTIONS_KEY = :mn2pdf
     MN2PDF_FONT_MANIFEST = :font_manifest
     MN2PDF_OPTIONS = { pdfencryptionlength: "--encryption-length",
                        pdfownerpassword: "--owner-password",
@@ -119,6 +122,7 @@ module IsoDoc
       @tempfile_cache << temp_file # Add to cache to prevent garbage collection
 
       [temp_file, docxml, temp_file.path]
+    end
     end
   end
 end

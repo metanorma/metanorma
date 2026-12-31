@@ -27,7 +27,7 @@ end
 require "bundler/setup"
 require "rspec/matchers"
 require "canon/rspec_matchers"
-require "isodoc/spec_helpers/canon_html_input_guard"
+require "metanorma/spec_helpers/canon_html_input_guard"
 require_relative "../lib/metanorma/standoc"
 # the compile and collection layer's entry file (spec/collection,
 # spec/compile): its constants are referenced while the specs load

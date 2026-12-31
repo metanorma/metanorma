@@ -2,7 +2,7 @@ require "spec_helper"
 
 # B6 (metanorma/metanorma#1545): the legacy Word (.doc MHTML) converter is
 # deleted. Word output is DOCX through Uniword (Metanorma::Docx).
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   let(:lib_files) do
     Dir.glob(File.expand_path("../../lib/**/*.rb", __dir__))
   end

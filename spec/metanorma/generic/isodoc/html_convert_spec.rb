@@ -473,7 +473,7 @@ RSpec.describe Metanorma::Generic do
   private
 
   def stylesheet_mock(dir)
-    allow_any_instance_of(IsoDoc::XslfoPdfConvert)
+    allow_any_instance_of(Metanorma::Output::XslfoConvert)
       .to receive(:pdf_stylesheet)
       .and_return(dir)
   end

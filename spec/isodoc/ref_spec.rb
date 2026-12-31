@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "processes Relaton bibliographies" do
     mock_uuid_increment
     input = <<~INPUT

@@ -29,7 +29,7 @@ module Metanorma
 
       def version
         "Metanorma::Standoc #{Metanorma::Standoc::VERSION}/" \
-          "IsoDoc #{IsoDoc::VERSION}"
+          "Metanorma #{Metanorma::VERSION}"
       end
 
       def output(isodoc_node, inname, outname, format, options = {})

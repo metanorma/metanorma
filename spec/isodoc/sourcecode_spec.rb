@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "does not leak leading blank lines from a sourcecode title with inline "\
      "markup (metanorma-pdfa#67)" do
     # A <name> with inline markup makes standoc serialise the sourcecode with

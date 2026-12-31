@@ -1,5 +1,5 @@
 require "spec_helper"
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "propagates boldface into MathML" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">

@@ -1,7 +1,7 @@
 require "spec_helper"
 require "base64"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "duplicates EMF and SVG files" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">

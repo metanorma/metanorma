@@ -1,7 +1,7 @@
 require_relative "../../support/moxml_trees"
 require "metanorma-cli"
 require "metanorma"
-require "isodoc"
+require "metanorma/output"
 require "fileutils"
 
 # This is only going to render the HTML collection

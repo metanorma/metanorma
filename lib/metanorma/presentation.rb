@@ -13,6 +13,8 @@ module Metanorma
   end
 end
 
+require_relative "../relaton/render-isodoc/general"
+
 require_relative "i18n"
 require_relative "presentation/source_highlighter"
 require_relative "presentation/common"

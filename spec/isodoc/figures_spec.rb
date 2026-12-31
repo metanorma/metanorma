@@ -1,7 +1,7 @@
 require "spec_helper"
 require "fileutils"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   context "with bilingual figure captions" do
     let(:input) do
       <<~XML

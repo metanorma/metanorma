@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "processes simple terms & definitions" do
     input = <<~INPUT
               <iso-standard xmlns="http://riboseinc.com/isoxml">

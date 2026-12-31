@@ -16,10 +16,12 @@ RSpec.describe "Ractor compile gate" do
       require "metanorma/generic"
 
       # Production ships precompiled CSS and has no sassc-embedded.
-      module IsoDoc
-        class Convert
-          def sassc_available?
-            false
+      module Metanorma
+        module Presentation
+          class Convert
+            def sassc_available?
+              false
+            end
           end
         end
       end

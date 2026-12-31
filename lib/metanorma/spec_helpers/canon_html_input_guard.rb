@@ -38,18 +38,18 @@ require "moxml"
 #
 # WHEN: required for the side effect.  Requiring this file installs a
 # Module#prepend on Canon::RSpecMatchers::SerializationMatcher that
-# raises IsoDoc::SpecHelpers::CanonGuardError on the HTML PI condition
+# raises Metanorma::SpecHelpers::CanonGuardError on the HTML PI condition
 # and wraps XML-fragment inputs before comparison.
 #
-# REUSE: downstream gems that build on isodoc's spec idioms (metanorma
-# family, mn2pdf, etc.) can opt in by adding a single line to their
-# own spec_helper:
+# REUSE: downstream gems that build on the spec idioms (flavor gems,
+# mn2pdf, etc.) can opt in by adding a single line to their own
+# spec_helper:
 #
-#   require "isodoc/spec_helpers/canon_html_input_guard"
+#   require "metanorma/spec_helpers/canon_html_input_guard"
 #
 # No further setup is needed — the module installs on require.
 
-module IsoDoc
+module Metanorma
   module SpecHelpers
     class CanonGuardError < StandardError; end
 
@@ -176,7 +176,7 @@ module IsoDoc
           explicitly.
 
           This guard is enforced by
-          isodoc/spec_helpers/canon_html_input_guard because Canon
+          metanorma/spec_helpers/canon_html_input_guard because Canon
           does not surface this condition (see closed PR
           lutaml/canon#124).
         MSG
@@ -186,4 +186,4 @@ module IsoDoc
 end
 
 Canon::RSpecMatchers::SerializationMatcher
-  .prepend(IsoDoc::SpecHelpers::CanonHtmlInputGuard)
+  .prepend(Metanorma::SpecHelpers::CanonHtmlInputGuard)

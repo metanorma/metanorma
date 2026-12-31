@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "selects sets of assets to process crossreference for" do
     input = moxml_tree(<<~INPUT)
       <iso-standard xmlns="http://riboseinc.com/isoxml">

@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   # ISO 2533's table profile: six significant digits in E notation.
   ISO_2533_ISO_6 = "group_digits='3',fraction_group_digits='3',decimal=',',group=' '," \
                    "fraction_group=' ',notation='e',digit_count='6',exponent_sign='plus',e=' '".freeze

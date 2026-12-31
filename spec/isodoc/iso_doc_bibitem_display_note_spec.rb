@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   let(:input) { <<~INPUT }
     <iso-standard xmlns="http://riboseinc.com/isoxml">
       <bibdata><language>en</language></bibdata>

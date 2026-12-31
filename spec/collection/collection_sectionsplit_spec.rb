@@ -1,6 +1,6 @@
 require_relative "../spec_helper"
 require "stringio"
-require "isodoc"
+require "metanorma/output"
 
 def capture_stdout
   old = $stdout

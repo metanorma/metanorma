@@ -47,7 +47,7 @@ RSpec.describe Metanorma::Presentation::SourceHighlighter do
         <sourcecode lang="ruby" id="s"><fmt-sourcecode lang="ruby">puts x</fmt-sourcecode></sourcecode>
       </iso-standard>
     XML
-    convert = IsoDoc::XslfoPdfConvert.new({ sourcehighlighter: true, source_theme: "metanorma" })
+    convert = Metanorma::Output::XslfoConvert.new({ sourcehighlighter: true, source_theme: "metanorma" })
     convert.project_sourcecode_for_pdf(doc)
     fmt = doc.at("//*[local-name() = 'fmt-sourcecode']")
     expect(fmt.to_xml).to include(%(role="entity.name.builtin"))
@@ -63,7 +63,7 @@ RSpec.describe Metanorma::Presentation::SourceHighlighter do
         <sourcecode lang="ruby" linenums="true"><fmt-sourcecode id="f2" lang="ruby">puts 2</fmt-sourcecode></sourcecode>
       </iso-standard>
     XML
-    convert = IsoDoc::XslfoPdfConvert.new({ sourcehighlighter: true, source_theme: "metanorma" })
+    convert = Metanorma::Output::XslfoConvert.new({ sourcehighlighter: true, source_theme: "metanorma" })
     convert.project_sourcecode_for_pdf(doc)
     ids = doc.xpath("//*[local-name() = 'tr'][@id]").map { |tr| tr["id"] }
     expect(ids).to eq(%w[s1_line-1 f2_line-1])
@@ -76,7 +76,7 @@ RSpec.describe Metanorma::Presentation::SourceHighlighter do
 puts 2</fmt-sourcecode></sourcecode>
       </iso-standard>
     XML
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       { sourcehighlighter: true, source_theme: "metanorma" },
     )
     convert.project_sourcecode_for_pdf(doc)
@@ -95,7 +95,7 @@ puts 2</fmt-sourcecode></sourcecode>
         <sourcecode lang="ruby" id="s"><fmt-sourcecode lang="ruby">puts 1 <callout target="c1">1</callout></fmt-sourcecode></sourcecode>
       </iso-standard>
     XML
-    convert = IsoDoc::XslfoPdfConvert.new(
+    convert = Metanorma::Output::XslfoConvert.new(
       { sourcehighlighter: true, source_theme: "metanorma" },
     )
     convert.project_sourcecode_for_pdf(doc)

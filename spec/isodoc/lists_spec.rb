@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "processes unordered lists" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -1030,7 +1030,7 @@ RSpec.describe IsoDoc do
   end
 end
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "applies ul-label-list presentation metadata across multiple lists" do
     input = <<~INPUT
       <iso-standard xmlns="http://riboseinc.com/isoxml">

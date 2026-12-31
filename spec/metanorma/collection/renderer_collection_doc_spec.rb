@@ -6,7 +6,7 @@ require "spec_helper"
 # bilingual outputs.
 RSpec.describe Metanorma::Collection::Renderer do
   let(:renderer) { described_class.allocate }
-  let(:pdf) { instance_double(IsoDoc::XslfoPdfConvert, convert: nil) }
+  let(:pdf) { instance_double(Metanorma::Output::XslfoConvert, convert: nil) }
 
   before do
     allow(renderer).to receive_messages(

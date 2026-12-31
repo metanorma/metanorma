@@ -1,5 +1,5 @@
 require "digest"
-require_relative "../../../isodoc"
+require_relative "../../output"
 require "moxml"
 require "htmlentities"
 require_relative "../../../metanorma/utils"

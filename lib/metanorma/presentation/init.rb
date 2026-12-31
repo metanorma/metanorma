@@ -169,7 +169,7 @@ module Metanorma
     end
 
     def init_locations(options)
-      @libdir ||= File.expand_path("../../isodoc", __dir__)
+      @libdir ||= File.expand_path("../output", __dir__)
       @baseassetpath = options[:baseassetpath]
       @workdir = options[:workdir]
       @workdir_owner = @workdir.nil?

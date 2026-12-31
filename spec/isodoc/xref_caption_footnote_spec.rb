@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   # A caption footnote is numbered in the caption's own fmt-name copy by
   # document_footnotes. The xrefstyle=full anchor capture (asset_title) is
   # taken before that pass, so embedding the capture into cross-reference

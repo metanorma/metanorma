@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
+RSpec.describe Metanorma::Presentation do # rubocop:disable RSpec/SpecFilePathFormat
   # The parser paths the fast paths replace, kept as the byte reference:
   # the exact bodies docid_l10n / stripsemx ran before they skipped the
   # parse for verbatim character data.

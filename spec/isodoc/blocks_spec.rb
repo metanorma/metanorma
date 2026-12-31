@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc do
+RSpec.describe Metanorma::Presentation do
   it "preserves noindent paragraphs and unnumbered group headings" do
     input = <<~XML
       <iso-standard xmlns="http://riboseinc.com/isoxml">

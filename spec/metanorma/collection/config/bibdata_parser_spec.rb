@@ -3,7 +3,7 @@
 require_relative "../../../spec_helper"
 
 require "metanorma"
-require "isodoc"
+require "metanorma/output"
 
 RSpec.describe Metanorma::Collection::Config::BibdataParser do
   let(:namespaced_xml) do
