@@ -44,11 +44,16 @@ module Metanorma
     end
   end
 end
-require_relative "../../metanorma/core"
+# The flavor table only: the model front end requires this document
+# namespace without loading the rest of the core (which loads
+# Asciidoctor for the legacy converter path).
+require_relative "../core/flavor"
+require_relative "../core/flavor_registry"
+require_relative "../core/flavors"
 
 # The standoc flavor itself: bare standoc documents (mn-document-class:
 # standoc) parse via the concrete Root above and render via the standard
-# renderer. Lazy: skip silently on resolutions without the flavor table.
+# renderer.
 if defined?(Metanorma::Core::Flavors)
   Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
                                       name: :standoc,

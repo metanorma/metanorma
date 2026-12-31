@@ -1,10 +1,14 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "moxml"
+
 module Metanorma
   module Input
     # Model-driven input processor: parses the source into the CoreModel,
-    # builds the flavor's Metanorma document model from it, and returns the
-    # model's serialization for the output pipeline.
+    # builds the flavor's Metanorma document model from it, runs the
+    # flavor's semantic-XML validation (as the legacy converter does) and
+    # returns the serialized model for the output pipeline.
     class Document < Base
       # +type+ is the flavor's Asciidoctor backend name, as for
       # {Metanorma::Input::Asciidoc#process}; the model root comes from
@@ -22,18 +26,40 @@ module Metanorma
                     novalid: options[:novalid], log: options[:log],
                     extra_attributes: options[:model_attributes] || {},
         )
-        converter = Metanorma::Document::Builder::FlavorConverter.for(type, node)
-        root = Metanorma::Document::Builder.build(
+        builder = Metanorma::Document::Builder
+        converter = builder::FlavorConverter.for(type, node)
+        root = builder.build(
           core,
-          root_class: Metanorma::Document::Builder.root_class_for(options[:type]),
+          root_class: builder.root_class_for(options[:type]),
           converter: converter,
           node: node,
         )
         # The model's text is character data: escape it on emission rather
         # than passing named entities (a literal `&nbsp;` in the source)
         # through as markup, which would emit a non-XML entity reference.
-        root.to_xml(declaration: true, encoding: "UTF-8",
-                    escape_entities: true, indent: 0)
+        xml = root.to_xml(declaration: true, encoding: "UTF-8",
+                          escape_entities: true, indent: 0)
+        validate(converter, xml)
+        xml
+      end
+
+      private
+
+      # The flavor's semantic-XML validation, as the legacy converter's
+      # makexml runs it after cleanup: the content checks address the
+      # unqualified document (the legacy converter declares the XML
+      # namespace only after them, and the validator re-declares it for
+      # the schema check), so the model's own namespace declaration is
+      # removed from the validation copy before the checks run.
+      def validate(converter, xml)
+        return if converter.novalid || converter.in_isolated_conversion?
+
+        validator = converter.validate_class.new(converter)
+        doc = Moxml.new(:leptris).parse(xml)
+        doc.root&.delete("xmlns")
+        validator.validate(doc)
+      ensure
+        Array(validator&.files_to_delete).each { |file| FileUtils.rm_f(file) }
       end
     end
   end

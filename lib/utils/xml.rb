@@ -1,4 +1,3 @@
-require "asciidoctor"
 require "tempfile"
 require "uuidtools"
 require "htmlentities"

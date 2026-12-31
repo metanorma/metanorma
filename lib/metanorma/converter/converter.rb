@@ -1,5 +1,6 @@
 require "asciidoctor"
 require_relative "../standoc/version"
+require_relative "../standoc/converter_registry"
 require_relative "base"
 require_relative "front"
 require_relative "lists"
@@ -131,6 +132,26 @@ module Metanorma
       include ::Metanorma::Standoc::Table
       include ::Metanorma::Standoc::Utils
 
+      class << self
+        # Register the flavor converter under the backend names it
+        # serves: in Metanorma's own registry, which the model front end
+        # resolves, and in Asciidoctor's registry for the legacy parser.
+        def register_for(*backends)
+          backends.each do |backend|
+            ConverterRegistry.register(backend, self)
+          end
+          super
+        end
+
+        # The converter instance for the model front end: initialized
+        # from the document attribute shim, without the Asciidoctor
+        # converter machinery (there is no Asciidoctor document or
+        # backend trait to register on that path).
+        def for_model(backend, node)
+          new(backend, { document: node, model: true })
+        end
+      end
+
       register_for "standoc"
 
       $xreftext = {}
@@ -142,9 +163,14 @@ module Metanorma
       def initialize(backend, opts)
         doc = opts&.dig(:document)
         doc&.delete_attribute("sectids") # no autoassign sect ids from title
-        super
-        basebackend "html"
-        outfilesuffix ".xml"
+        # The model front end initializes the converter as its metadata
+        # host: no Asciidoctor converter initializer or backend traits.
+        unless opts && opts[:model]
+          super
+          basebackend "html"
+          outfilesuffix ".xml"
+        end
+        @backend = backend
         @libdir = File.dirname(self.class::_file || __FILE__)
         @c = HTMLEntities.new
         local_log(doc)

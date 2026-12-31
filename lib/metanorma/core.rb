@@ -2,6 +2,9 @@
 
 require_relative "core/version"
 require "asciidoctor"
+# The Asciidoctor table-parser fix applies only where Asciidoctor is
+# loaded: the legacy input path. The model front end never loads it.
+require_relative "../utils/asciidoctor_table_buffer"
 require_relative "config/config"
 require_relative "context"
 require_relative "util/util"

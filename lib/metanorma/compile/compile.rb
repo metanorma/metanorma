@@ -340,7 +340,7 @@ module Metanorma
     end
 
     def process_input_adoc_hdr(file, options)
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
+      hdr, rest = Metanorma::Input::Header.header(file)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
       # The converter decides whether to validate from the document
@@ -406,7 +406,7 @@ module Metanorma
     end
 
     # The legacy front end injects `:novalid:` at the end of its header
-    # slice (`process_input_adoc_hdr`). Because Input::Asciidoc#header
+    # slice (`process_input_adoc_hdr`). Because Input::Header#header
     # can consume body lines up to the last blank line, that line can
     # become paragraph or reference text; feed the model the same source
     # (without the header attribute overrides, which the model merges into
@@ -415,7 +415,7 @@ module Metanorma
     def model_input_source(file, options)
       return file unless no_valid?(options)
 
-      header, rest = Metanorma::Input::Asciidoc.new.header(file)
+      header, rest = Metanorma::Input::Header.header(file)
       return file if header.nil?
 
       lines = header.split("\n")
@@ -428,7 +428,7 @@ module Metanorma
     # parsed source (Ceradoc), so these are merged into the document model's
     # attribute node rather than written into the source text.
     def model_input_attributes(file, options)
-      header, = Metanorma::Input::Asciidoc.new.header(file)
+      header, = Metanorma::Input::Header.header(file)
       original = header.to_s.split("\n")
       lines = original.dup
       options[:asciimath] and lines << ":mn-keep-asciimath:"

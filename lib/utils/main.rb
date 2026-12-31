@@ -1,4 +1,3 @@
-require "asciidoctor"
 require "addressable/uri"
 require "tempfile"
 require "htmlentities"
@@ -86,6 +85,7 @@ module Metanorma
         return nil if text.nil?
         return "" if text.empty?
 
+        require "asciidoctor"
         d = Asciidoctor::Document.new(
           text.lines.entries,
           { header_footer: false, backend: flavour },

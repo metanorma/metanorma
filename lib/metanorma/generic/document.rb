@@ -30,8 +30,12 @@ module Metanorma
   end
 end
 
-# OCP adoption: ONE registration in the metanorma-core flavor table
-require_relative "../../metanorma/core"
+# OCP adoption: ONE registration in the metanorma-core flavor table. The
+# flavor table only: the model front end requires the document namespace
+# without loading the rest of the core (which loads Asciidoctor).
+require_relative "../core/flavor"
+require_relative "../core/flavor_registry"
+require_relative "../core/flavors"
 
 Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
   name: :generic,

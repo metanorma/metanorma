@@ -26,9 +26,14 @@ module Metanorma
           attributes["docdir"] = File.dirname(attributes["docfile"])
           attributes["docname"] = File.basename(filename, ".*")
         end
-        { backend: context[:backend], output_dir: context[:output_dir],
-          nodoc: context[:nodoc], novalid: context[:novalid] }.each do |name, value|
+        %i[backend output_dir].each do |name|
+          value = context[name]
           attributes[name.to_s] = value.to_s unless value.nil?
+        end
+        # Boolean compile switches are bare attributes in the legacy
+        # input; a false switch is absent, not the string "false".
+        %i[nodoc novalid].each do |name|
+          attributes[name.to_s] = "true" if context[name]
         end
         new(attributes, context)
       end
