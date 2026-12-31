@@ -70,8 +70,15 @@
 {% if cover.ics %}
   <p class="cover-ics"><strong>ICS:</strong> {{ cover.ics | escape }}</p>
 {% endif %}
-{% if cover.keyword.size > 0 %}
-  <p class="cover-descriptors"><strong>Descriptors:</strong> {% for kw in cover.keyword %}{% if kw.vocab %}{{ kw.vocab.value | join: "" | strip | escape }}{% elsif kw.taxon.size > 0 %}{{ kw.taxon | join: ", " | escape }}{% else %}{{ kw.content | strip | escape }}{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
+{% comment %} A flavor model may keep keywords as strings, or keep none of
+  their text: a plain string prints as it is, and an empty one is left out. {% endcomment %}
+{% assign descriptors = "" %}
+{% for kw in cover.keyword %}
+  {% capture term %}{% if kw.vocab %}{{ kw.vocab.value | join: "" | strip | escape }}{% elsif kw.taxon.size > 0 %}{{ kw.taxon | join: ", " | escape }}{% elsif kw.content %}{{ kw.content | strip | escape }}{% elsif kw.size > 0 %}{{ kw | strip | escape }}{% endif %}{% endcapture %}
+  {% if term != "" %}{% if descriptors == "" %}{% assign descriptors = term %}{% else %}{% assign descriptors = descriptors | append: ", " | append: term %}{% endif %}{% endif %}
+{% endfor %}
+{% if descriptors != "" %}
+  <p class="cover-descriptors"><strong>Descriptors:</strong> {{ descriptors }}</p>
 {% endif %}
 {% if doctype %}
   {% assign doctype_label = "" %}

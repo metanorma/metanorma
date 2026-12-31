@@ -25,6 +25,18 @@ RSpec.describe "HTML standard cover descriptors" do
       .to eq("Descriptors: ponds, water, lily & reed, frogs")
   end
 
+  it "reads string keywords and leaves empty ones out" do
+    renderer = Metanorma::Html::StandardRenderer.new
+    line = lambda do |keywords|
+      html = renderer.render_liquid("_standard_cover.html.liquid",
+                                    { "cover" => { "keyword" => keywords } })
+      Nokogiri::HTML.fragment(html).at_css(".cover-descriptors")&.text&.strip
+    end
+
+    expect(line.call(["", "frogs", ""])).to eq("Descriptors: frogs")
+    expect(line.call(["", ""])).to be_nil
+  end
+
   it "shows no line without keywords" do
     expect(descriptors("")).to be_nil
   end
