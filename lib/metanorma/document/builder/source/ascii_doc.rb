@@ -1904,7 +1904,10 @@ module Metanorma
             # The block attribute lists of paragraphs at any depth: a
             # `[example]` or `[NOTE]` paragraph nested in an open block, a
             # list item, a table cell or an example keeps its style on the
-            # AsciiDoc parse model while the CoreModel drops it.
+            # AsciiDoc parse model while the CoreModel drops it. Only
+            # paragraphs carrying attributes are matched, by their text:
+            # source lines collide across included files, and the two
+            # parsers' paragraph sequences differ around nested blocks.
             def copy_paragraph_attributes(parsed, core)
               source = []
               collect_source_blocks(parsed,
@@ -1914,10 +1917,31 @@ module Metanorma
               collect_core_blocks(core,
                                   [::Ceradoc::CoreModel::ParagraphBlock],
                                   target)
-
-              Pairing.pair(source, target).each do |original, node|
-                copy_attribute_list(parsed_attribute_list(original), node)
+              by_signature = Hash.new { |hash, key| hash[key] = [] }
+              target.each do |node|
+                by_signature[Pairing.target_signature(node)] << node
               end
+              source.each do |original|
+                list = parsed_attribute_list(original)
+                next if empty_attribute_list?(list)
+
+                candidates = by_signature[Pairing.source_signature(original)]
+                next if candidates.nil? || candidates.empty?
+
+                node = paragraph_match(candidates, original)
+                copy_attribute_list(list, node)
+              end
+            end
+
+            def empty_attribute_list?(list)
+              list.nil? ||
+                (Array(list.positional).empty? && Array(list.named).empty?)
+            end
+
+            def paragraph_match(candidates, original)
+              line = original.source_line
+              index = line && candidates.index { |node| node.source_line == line }
+              candidates.delete_at(index || 0)
             end
 
             def copy_list_attributes(parsed, core)

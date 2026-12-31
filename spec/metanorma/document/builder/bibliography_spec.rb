@@ -60,4 +60,20 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     )
     expect(described_class.entry_markup(entry)).to eq("ISO 7001Available at")
   end
+
+  it "drops a footnote that opens the entry title" do
+    entry = core::BibliographyEntry.new(
+      anchor_name: "IEC_604172",
+      children: [
+        core::TextContent.new(text: "{blank}"),
+        core::FootnoteElement.new(children: [
+          core::TextContent.new(text: "Available at "),
+        ]),
+        core::TextContent.new(text: ", IEC 604172"),
+      ],
+    )
+    markup = described_class.entry_markup(entry)
+    expect(markup).not_to include("<fn")
+    expect(markup).to eq(", IEC 604172")
+  end
 end

@@ -416,8 +416,10 @@ module Metanorma
             state << text
             escape_markup(text)
           when ::Ceradoc::CoreModel::InlineElement
-            inner = entry_markup_inner(node, state)
             format = node.resolve_format_type
+            return "" if format == "footnote" && state.strip.empty?
+
+            inner = entry_markup_inner(node, state)
             piece = if format == "link"
                       target = escape_markup(node.target.to_s)
                       link_text = node.target.to_s.sub(/\Amailto:/, "")

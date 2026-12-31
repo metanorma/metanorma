@@ -15,11 +15,27 @@ module Metanorma
               new(source, target).pair
             end
 
+            def self.source_signature(node)
+              new([], []).source_signature(node)
+            end
+
+            def self.target_signature(node)
+              new([], []).target_signature(node)
+            end
+
             def initialize(source, target)
               @source = Array(source)
               @target = Array(target)
               @source_signatures = {}.compare_by_identity
               @target_signatures = {}.compare_by_identity
+            end
+
+            def source_signature(node)
+              signature(node, :source)
+            end
+
+            def target_signature(node)
+              signature(node, :target)
             end
 
             def pair
