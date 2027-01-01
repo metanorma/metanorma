@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+
+RSpec.describe "Selagraph and AsciiDoc semantic XML parity" do
+  def normalized(xml)
+    xml.gsub(/_[0-9a-f-]{36}/, "_ID")
+  end
+
+  it "produces identical semantic XML for a paired section and inline markup" do
+    Dir.mktmpdir("selagraph-parity") do |dir|
+      adoc = File.join(dir, "doc.adoc")
+      sel = File.join(dir, "doc.sel")
+      File.write(adoc, <<~ADOC)
+        = Rice
+        :docnumber: 17301
+        :language: en
+        :mn-document-class: generic
+
+        [type=scope]
+        == Scope
+
+        This document specifies *rice* footnote:[A footnote.] and let stem:[t_90] be the time.
+      ADOC
+      File.write(sel, <<~SEL)
+        meta {
+          mn-document-class: generic
+          docnumber: 17301
+          language: en
+        }
+
+        = Rice
+
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        This document specifies *rice*{ type: footnote | A footnote. } and let { type: math.formula, surface: asciimath | t_90 } be the time.
+      SEL
+      from_adoc = Metanorma::Document::Builder.parse(
+        File.read(adoc), format: :asciidoc, base_dir: dir
+      ).to_xml
+      from_sel = Metanorma::Document::Builder.parse(
+        File.read(sel), format: :selagraph, base_dir: dir
+      ).to_xml
+      expect(normalized(from_sel)).to eq(normalized(from_adoc))
+    end
+  end
+end
