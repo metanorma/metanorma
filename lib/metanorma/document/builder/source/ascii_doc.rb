@@ -992,7 +992,7 @@ module Metanorma
               f = features || inline_markup_features([text])
               anchor_reftext_ids(core) if f[:anchors]
               QuoteIndexes.apply(core) if f[:index]
-              literal_notes(core)
+              literal_notes(core) if f[:literal_note]
               xref_display_children(core) if f[:xref]
               Footnotes.apply(core) if f[:footnotes]
               RoleSpans.apply(core) if f[:roles]
@@ -1009,9 +1009,9 @@ module Metanorma
               Italics.apply(core) if f[:italics]
               Bold.apply(core) if f[:bold]
               EmphasisSpans.apply(core) if f[:italics] || f[:bold]
-              bare_link_labels(core) if f[:links]
+              bare_link_labels(core) if f[:links] && f[:bare_link_label]
               repair_stem_continuations(core)
-              unescape_stem_content(core)
+              unescape_stem_content(core) if f[:escaped_plus]
               escaped_backtick_links(core, [text])
               typography(core, [text])
               quote_adjacent_monospace(core)
@@ -1613,6 +1613,8 @@ module Metanorma
             REVIEWER_MARKUP = /^[ \t]*\[[^\]\n]*\breviewer\b/.freeze
             PAGE_BREAK_MARKUP = /<<<|\[[^\]\n]*\bpage[-_]?break\b/i.freeze
             STEM_ESCAPED_BRACKET_MARKUP = /stem:\[[^\n]*\\\]/.freeze
+            DROP_COMMENT_MARKUP = /(?:\A|\n)[ \t]*\/\/ |:novalid:/.freeze
+            COMMENT_LINE_MARKUP = /(?:\A|\n)[ \t]*\/\/(?!\/)/.freeze
             # Plugin source hooks expand directives into AsciiDoc markup the
             # raw source does not show; when any directive is present the
             # source-text feature scan cannot speak for the parsed tree, so
@@ -1626,6 +1628,7 @@ module Metanorma
             }x.freeze
             private_constant :REVIEWER_MARKUP, :PAGE_BREAK_MARKUP,
                              :STEM_ESCAPED_BRACKET_MARKUP,
+                             :DROP_COMMENT_MARKUP, :COMMENT_LINE_MARKUP,
                              :HOOK_EXPANDED_MARKUP
 
             def hook_expanded_source?(texts)
@@ -1665,6 +1668,11 @@ module Metanorma
               appendix_bib: ["[appendix]"].freeze,
               pseudocode: ["pseudocode"].freeze,
               definition_escape: ["\\^", "\\~"].freeze,
+              bare_link_label: ["[]"].freeze,
+              literal_note: ["NOTE:"].freeze,
+              image_block: ["image::"].freeze,
+              callouts: [/(?:\A|[ \t\r\n])<[1-9]\d*>(?=[ \t\r\n]|\z)/].freeze,
+              escaped_plus: ["\\+"].freeze,
             }.freeze
             ALL_INLINE_FEATURES = INLINE_FEATURE_MARKERS.keys
               .to_h { |key| [key, true] }.freeze
@@ -1686,7 +1694,10 @@ module Metanorma
 
               INLINE_FEATURE_MARKERS.transform_values do |needles|
                 strings.any? do |string|
-                  needles.any? { |needle| string.include?(needle) }
+                  needles.any? do |needle|
+                    needle.is_a?(Regexp) ? needle.match?(string) :
+                      string.include?(needle)
+                  end
                 end
               end
             end
@@ -1697,46 +1708,68 @@ module Metanorma
               reviewer = source_feature?(texts, REVIEWER_MARKUP)
               page_break = source_feature?(texts, PAGE_BREAK_MARKUP)
               f = inline_markup_features(texts)
+              comments = source_feature?(texts, COMMENT_LINE_MARKUP)
+              model_nodes = collect_nodes(core, [
+                ::Ceradoc::CoreModel::ListBlock,
+                ::Ceradoc::CoreModel::DefinitionList,
+                ::Ceradoc::CoreModel::StemBlock,
+                ::Ceradoc::CoreModel::PassBlock,
+                ::Ceradoc::CoreModel::ExampleBlock,
+              ])
+              lists = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::ListBlock)
+              end
+              definitions = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::DefinitionList)
+              end
+              stem_blocks = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::StemBlock) ||
+                  n.is_a?(::Ceradoc::CoreModel::PassBlock)
+              end
+              examples = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::ExampleBlock)
+              end
               if parsed
                 stem_notation(parsed, core)
                 reviewer_annotations(parsed, core) if reviewer
-                block_roles(parsed, core)
+                block_roles(parsed, core) if examples
                 block_attributes(parsed, core)
               end
               anchor_reftext_ids(core) if f[:anchors]
-              formula_keys(core)
-              source_callouts(core)
+              formula_keys(core) if stem_blocks
+              source_callouts(core) if f[:callouts]
               if parsed
-                paragraph_continuations(parsed, core)
-                list_item_breaks(parsed, core)
+                paragraph_continuations(parsed, core) if lists
+                list_item_breaks(parsed, core) if lists
               end
-              year_list_continuations(core)
-              table_cell_comments(core)
-              nested_lists(core)
-              attach_list_continuations(core)
-              merge_sibling_lists(core)
-              merge_definition_list_continuations(core)
-              flatten_list_continuations(core)
-              mixed_marker_lists(core)
-              recover_image_blocks(core)
+              year_list_continuations(core) if lists
+              table_cell_comments(core) if comments
+              nested_lists(core) if lists
+              attach_list_continuations(core) if lists
+              merge_sibling_lists(core) if lists
+              merge_definition_list_continuations(core) if definitions
+              flatten_list_continuations(core) if lists
+              mixed_marker_lists(core) if lists
+              recover_image_blocks(core) if f[:image_block]
               recover_table_attribute_paragraphs(core)
-              drop_comment_paragraphs(core)
+              drop_comment_paragraphs(core) if
+                source_feature?(texts, DROP_COMMENT_MARKUP)
               recover_page_break_roles(core) if page_break
-              DefinitionLists.apply(parsed, core) if parsed
+              DefinitionLists.apply(parsed, core) if parsed && definitions
               definition_inline_escapes(core) if f[:definition_escape]
               QuoteIndexes.apply(core) if f[:index]
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core) if reviewer
-              literal_notes(core) if literal_note_recovery
+              literal_notes(core) if literal_note_recovery && f[:literal_note]
               if parsed
                 authored_ids(parsed, core)
-                bare_cross_references(parsed, core)
+                bare_cross_references(parsed, core) if f[:xref]
               end
               literal_cross_references(core) if f[:xref_literal]
               xref_display_children(core) if f[:xref]
               Tables.apply(parsed, core, source_texts: source_texts) if parsed
-              ListItems.apply(core) if f[:anchors]
+              ListItems.apply(core) if f[:anchors] && lists
               Footnotes.apply(core) if f[:footnotes]
               RoleSpans.apply(core) if f[:roles]
               IdentifierMacros.apply(core) if f[:identifier]
@@ -1752,11 +1785,11 @@ module Metanorma
               Italics.apply(core) if f[:italics]
               Bold.apply(core) if f[:bold]
               EmphasisSpans.apply(core) if f[:italics] || f[:bold]
-              bare_link_labels(core) if f[:links]
+              bare_link_labels(core) if f[:links] && f[:bare_link_label]
               TableStyles.apply(core) if f[:table_styles]
               restore_content_newlines(core, texts)
               repair_stem_continuations(core)
-              unescape_stem_content(core)
+              unescape_stem_content(core) if f[:escaped_plus]
               pseudocode_blocks(core) if f[:pseudocode]
               sourcecode_languages(core)
               escaped_backtick_links(core, texts)
