@@ -17,6 +17,7 @@ module Metanorma
 
         # Section identity and classification
         attribute :id, :string
+        attribute :type, :string
         attribute :number, :string
         attribute :obligation, :string
         attribute :unnumbered, :boolean

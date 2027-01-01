@@ -300,6 +300,7 @@ module Metanorma
       def self.apply_annex_attributes(mapping)
         mapping.map_attribute "id",            to: :id
         mapping.map_attribute "anchor",        to: :anchor
+        mapping.map_attribute "type",          to: :type
         mapping.map_attribute "number",        to: :number
         mapping.map_attribute "unnumbered",    to: :unnumbered
         mapping.map_attribute "untitled",      to: :untitled
