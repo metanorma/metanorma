@@ -25,6 +25,7 @@ module Metanorma
     autoload :BibliographySort, "metanorma/document/bibliography_sort"
     autoload :Bilingual, "metanorma/document/bilingual"
     autoload :Builder, "metanorma/document/builder"
+    autoload :StemMathCache, "metanorma/document/stem_math_cache"
     autoload :HtmlMathHydrationCache,
              "metanorma/document/html_math_hydration_cache"
     autoload :ClauseTypes, "metanorma/document/clause_types"
