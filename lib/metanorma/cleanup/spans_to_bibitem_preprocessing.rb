@@ -28,7 +28,7 @@ module Metanorma
         def extract_docid(bib)
           bib.xpath("./docidentifier").each_with_object([]) do |d, m|
             m << { key: "docid", type: d["type"], scope: d["scope"],
-                   val: d.text }
+                   val: d.children.to_xml }
             d.remove unless bib.at("./title")
           end
         end

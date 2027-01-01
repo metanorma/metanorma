@@ -897,6 +897,21 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  it "preserves an ampersand in a document identifier when processing spans" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+
+      [bibliography]
+      == Normative References
+
+      * [[[kinematics, P&AS]]], span:title[Kinematics]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    expect(xml.xpath("//s:bibitem/s:docidentifier", ns).map(&:text))
+      .to eq(["P&AS"])
+  end
+
   it "processes microformatting of formatted references" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
