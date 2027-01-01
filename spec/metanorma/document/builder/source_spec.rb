@@ -209,6 +209,16 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(link.content).to eq("https://example.org/doc")
     end
 
+    it "keeps a URL character the parser split from the autolink target" do
+      source = "= Example\n\nSee https://hydrology-tep.eo.esa.int/#!thematic] " \
+               "for more.\n"
+      document = described_class.parse(source, format: :asciidoc)
+      link = nodes_of(document, core::LinkElement).first
+
+      expect(link.target).to eq("https://hydrology-tep.eo.esa.int/#!thematic")
+      expect(link.content).to eq("https://hydrology-tep.eo.esa.int/#!thematic")
+    end
+
     it "reads table header cells and header rows from the source" do
       source = <<~ADOC
         = Example

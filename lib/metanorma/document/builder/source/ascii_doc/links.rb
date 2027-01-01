@@ -13,10 +13,13 @@ module Metanorma
           # explicit link macro carrying display text.
           class Links
             BOUNDARY = /\A(?:\p{Blank}|[<>()\[\];"'])\z/.freeze
+            URL_TAIL = /\A[^\s\[\]<>"`]+/.freeze
+            URL_PUNCTUATION = /[.,;:!?)\]]+\z/.freeze
             SKIP_ATTRIBUTES = %i[
               element_order metadata_entries element_attributes edges
             ].freeze
-            private_constant :BOUNDARY, :SKIP_ATTRIBUTES
+            private_constant :BOUNDARY, :URL_TAIL, :URL_PUNCTUATION,
+                             :SKIP_ATTRIBUTES
 
             def self.apply(parsed, core)
               new.apply(parsed, core)
@@ -66,6 +69,22 @@ module Metanorma
                       changed = true
                       index += 2
                       next
+                    elsif child.content.to_s == child.target.to_s &&
+                        (extended = extend_autolink_target(child.target, text))
+                      old_target = child.target.to_s
+                      target, added = extended
+                      child.target = target
+                      child.content = target if child.content.to_s == old_target
+                      rest = text[added.length..].to_s
+                      updated << child
+                      unless rest.empty?
+                        updated << ::Ceradoc::CoreModel::TextContent.new(
+                          text: rest, source_line: following.source_line,
+                        )
+                      end
+                      changed = true
+                      index += 2
+                      next
                     end
                   end
                   updated << child
@@ -95,6 +114,17 @@ module Metanorma
             end
 
             private
+
+            # A bare URL the AsciiDoc parser ended at a character that a
+            # URL carries (the legacy autolink keeps it inside the target):
+            # extend the target with the leading run of the following text
+            # node, leaving trailing sentence punctuation as text.
+            def extend_autolink_target(target, text)
+              head = URL_TAIL.match(text.to_s) or return nil
+              candidate = "#{target}#{head[0]}".sub(URL_PUNCTUATION, "")
+              added = candidate.delete_prefix(target.to_s)
+              added.empty? ? nil : [candidate, added]
+            end
 
             def mark_autolinks(parsed, core)
               source = collect(parsed,
