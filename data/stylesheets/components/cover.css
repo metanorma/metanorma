@@ -94,7 +94,7 @@
   font-family: var(--font-sans); font-size: 3em;
   font-weight: 300;
   color: #fff; line-height: 1.15;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   position: relative; z-index: 1;
   letter-spacing: -0.03em;
   animation: coverTitleIn 1s cubic-bezier(0.16, 1, 0.3, 1) both;
