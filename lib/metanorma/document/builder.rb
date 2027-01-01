@@ -128,7 +128,6 @@ module Metanorma
         @generated = {}
         @definition_sections = []
         @internal_erefs = {}
-        @generated_section_ids = generated_section_ids(document)
         unless document.is_a?(CORE::DocumentElement)
           raise ArgumentError,
                 "Expected CoreModel::DocumentElement"
@@ -311,29 +310,12 @@ module Metanorma
         node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
       end
 
-      # Ceradoc's parser gives every section a generated id (the title
-      # slug, nested under the parent's id; include resolution restarts
-      # the chain at the included file's top level). Only ids the source
-      # authored become anchors in the semantic XML, as in the legacy
-      # front end, where Asciidoctor section ids were switched off.
-      def generated_section_ids(document)
-        walk = lambda do |node, parent_id|
-          Array(node.children).grep(CORE::SectionElement).each_with_object([]) do |section, ids|
-            auto = ::Ceradoc::CoreModel::IdGenerator.generate_from_title(
-              section.title, parent_id: parent_id
-            )
-            ids << section.id if section.id && section.id == auto
-            ids.concat(walk.call(section, section.id))
-          end
-        end
-        walk.call(document, nil)
-      end
-
       # The authored anchor of a section, or nil when its id is the
-      # parser's generated one.
+      # parser's generated one. Ceradoc marks authored section anchors with
+      # explicit_id; non-section blocks carry only authored ids.
       def authored_anchor(node)
         return unless node.id && !node.id.to_s.empty?
-        return if @generated_section_ids.include?(node.id)
+        return if node.is_a?(CORE::SectionElement) && !node.explicit_id
 
         node.id
       end
@@ -360,7 +342,7 @@ module Metanorma
           end
           return
         end
-        unless node.id.to_s.empty? || @generated_section_ids.include?(node.id)
+        unless authored_anchor(node).nil?
           if @ids.key?(node.id)
             raise ArgumentError,
                   "Duplicate authored ID #{node.id.inspect} at #{path}"

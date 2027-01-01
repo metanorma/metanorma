@@ -138,4 +138,22 @@ RSpec.describe "Metanorma::Document::Builder block anchors" do
       expect(figure.unnumbered).to be(true)
     end
   end
+
+  it "keeps an authored section anchor and leaves a generated id unanchored" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      [[authored]]
+      == Authored clause
+
+      Authored text.
+
+      == Generated clause
+
+      Generated text.
+    ADOC
+
+    clauses = root.sections.clause
+    expect(clauses.map(&:anchor)).to eq(["authored", nil])
+  end
 end
