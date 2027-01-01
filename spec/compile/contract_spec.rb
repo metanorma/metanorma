@@ -61,6 +61,14 @@ RSpec.describe Metanorma::Compile::Contract do
     end
   end
 
+  def expect_no_compile_files(dir)
+    expect(
+      Dir.glob(File.join(dir,
+                         "*.{xml,html,htm,pdf,doc,docx,json,rxl,abort}")),
+    ).to be_empty
+    expect(Dir.glob(File.join(dir, "*.diagnostics.json"))).to be_empty
+  end
+
   it "compiles XML to an in-memory artifact with metadata and no " \
      "filesystem side effects" do
     in_private_dirs do |src_dir, cwd, tmp|
@@ -155,6 +163,8 @@ RSpec.describe Metanorma::Compile::Contract do
         .to eq ["document.adoc", "included.adoc"]
       expect(Dir.children(cwd)).to be_empty
       expect(Dir.children(tmp)).to be_empty
+      expect_no_compile_files(src_dir)
+      expect_no_compile_files(cwd)
 
       wire = JSON.parse(result.to_json)
       expect(wire["status"]).to eq "ok"
@@ -242,6 +252,8 @@ RSpec.describe Metanorma::Compile::Contract do
       expect(Dir.children(base_dir).sort).to eq before_base
       expect(Dir.children(cwd)).to be_empty
       expect(Dir.children(tmp)).to be_empty
+      expect_no_compile_files(base_dir)
+      expect_no_compile_files(cwd)
     end
   end
 
@@ -288,6 +300,8 @@ RSpec.describe Metanorma::Compile::Contract do
       expect(Dir.children(src_dir)).to eq ["pdf-document.adoc"]
       expect(Dir.children(cwd)).to be_empty
       expect(Dir.children(tmp)).to be_empty
+      expect_no_compile_files(src_dir)
+      expect_no_compile_files(cwd)
     end
   end
 
@@ -335,6 +349,8 @@ RSpec.describe Metanorma::Compile::Contract do
       expect(Dir.children(src_dir)).to eq ["bad.adoc"]
       expect(Dir.children(cwd)).to be_empty
       expect(Dir.children(tmp)).to be_empty
+      expect_no_compile_files(src_dir)
+      expect_no_compile_files(cwd)
     end
   end
 
@@ -378,6 +394,8 @@ RSpec.describe Metanorma::Compile::Contract do
       expect(Dir.children(src_dir)).to eq ["unsupported.adoc"]
       expect(Dir.children(cwd)).to be_empty
       expect(Dir.children(tmp)).to be_empty
+      expect_no_compile_files(src_dir)
+      expect_no_compile_files(cwd)
     end
   end
 
@@ -431,14 +449,15 @@ RSpec.describe Metanorma::Compile::Contract do
     expect(no_consent.diagnostics.map(&:rule_id))
       .to include("CONTRACT_FONTIST_CONSENT")
 
-    unknown = Metanorma::Compile::Contract.new(
-      source: "= T\n", flavor: "no-such-standard", outputs: ["xml"],
-    ).compile
+    unknown = Metanorma::Compile.compile(
+      source: "= T\n", type: "no-such-standard", outputs: ["xml"],
+    )
     expect(unknown.status).to eq "failed"
     expect(unknown.errors.join).to include("no-such-standard")
     expect(unknown.diagnostics.map(&:rule_id))
       .to include("METANORMA_FLAVOR_UNKNOWN")
     expect(unknown.diagnostics.first.policy).to eq "error"
+    expect(unknown.metadata.requested_flavor).to eq "no-such-standard"
 
     parsed = Metanorma::Compile::Contract.from_hash(
       "source" => "= T\n",
@@ -471,5 +490,11 @@ RSpec.describe Metanorma::Compile::Contract do
     expect(contract.options.continue_without_fonts).to be true
     expect(contract.validation.enabled).to be true
     expect(contract.profile).to be false
+
+    typed = Metanorma::Compile::Contract.new(
+      document: "document.adoc", type: :generic,
+    )
+    expect(typed.flavor).to eq "generic"
+    expect(typed.type).to eq "generic"
   end
 end

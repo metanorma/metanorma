@@ -78,6 +78,18 @@ module Metanorma
         map "profile", to: :profile
       end
 
+      # +type+ is accepted as an alias for +flavor+ when constructing a
+      # contract, since existing callers name the standard type +type+
+      # (e.g. +type: :gb+). The canonical serialized attribute is +flavor+.
+      def initialize(attributes = {}, options = {})
+        super(normalize_type_alias(attributes), options)
+      end
+
+      # Alias reader for callers using the legacy +type+ name.
+      def type
+        flavor
+      end
+
       # Compile this contract in a private temporary root and return its
       # typed {Result}. Never raises for a compile or validation failure;
       # the Result carries the diagnostics, errors, and any artifacts that
@@ -91,6 +103,29 @@ module Metanorma
       # Build a contract from keyword attributes and compile it.
       def self.compile(**attributes)
         new(**attributes).compile
+      end
+
+      private
+
+      def normalize_type_alias(attributes)
+        return attributes unless attributes.is_a?(::Hash)
+
+        key = if attributes.key?(:type)
+                :type
+              elsif attributes.key?("type")
+                "type"
+              end
+        key or return attributes
+
+        normalized = attributes.dup
+        value = normalized.delete(key)
+        existing = normalized[:flavor] || normalized["flavor"]
+        return normalized unless existing.nil? || existing.to_s.strip.empty?
+
+        normalized.delete(:flavor)
+        normalized.delete("flavor")
+        normalized[:flavor] = value
+        normalized
       end
     end
 

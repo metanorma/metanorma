@@ -99,7 +99,9 @@ A contract specifies:
 * `document` (a source path, `.adoc` or `.xml`) or `source` (inline source
   text); for inline source, `filename` names the logical input file and
   `base_dir` anchors relative includes and assets;
-* `flavor` (the standard type, e.g. `generic`, `iso`);
+* `flavor` (the standard type, e.g. `generic`, `iso`; `type` is accepted as
+  an alias for `flavor` when constructing a contract, and `contract.type`
+  reads it);
 * `frontend` (default `model`);
 * `outputs` (requested output formats, default `["xml"]`);
 * `options`: typed `Contract::Options` (`agree_to_terms`, `install_fonts`,

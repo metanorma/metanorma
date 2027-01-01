@@ -97,9 +97,11 @@ module Metanorma
       end
 
       # A log passed in by the caller (Metanorma::Compile) is reported by
-      # the caller; a converter run on its own reports its own log.
+      # the caller; a converter run on its own reports its own log. A
+      # compile running with validation_gate :return owns its diagnostics
+      # (through the result object), so never write a report file here.
       def clean_exit
-        !@novalid && @local_log and
+        !@novalid && @local_log && validation_gate != :return and
           @log.write_diagnostics("#{@output_dir}#{@filename}")
         @files_to_delete.each { |f| FileUtils.rm f }
       end
