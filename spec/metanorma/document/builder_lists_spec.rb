@@ -235,6 +235,45 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(first_list(root, :ol).listitem.size).to eq(3)
   end
 
+  it "types a lettered ordered list from its authored marker" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      a. first
+      b. second
+    ADOC
+
+    expect(first_list(root, :ol).type).to eq("alphabet")
+  end
+
+  it "types an uppercase lettered ordered list as alphabet_upper" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      A. first
+      B. second
+    ADOC
+
+    expect(first_list(root, :ol).type).to eq("alphabet_upper")
+  end
+
+  it "types a roman ordered list from its authored marker" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      i) first
+      ii) second
+    ADOC
+
+    expect(first_list(root, :ol).type).to eq("roman")
+  end
+
   it "attaches the blocks of a `+` continuation after a list whose continuation context the parser lost" do
     root = build_source(<<~ADOC)
       = Example

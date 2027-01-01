@@ -775,6 +775,10 @@ module Metanorma
 
         # The implied ordered-list style of an AsciiDoc marker (`.` arabic,
         # `..` loweralpha, `...` lowerroman, ...).
+        # The ordered-list type of an authored marker: the dotted marker
+        # depths and explicit numbering Asciidoctor recognizes (`1.`,
+        # `a.`, `A.`, `i)`, `I)`), so lettered and roman lists keep their
+        # label alphabet.
         def ordered_list_type_from_marker(node)
           marker = Array(node.items).first&.marker.to_s.strip
           case marker
@@ -783,6 +787,10 @@ module Metanorma
           when "...." then "alphabet_upper"
           when "....." then "roman_upper"
           when ".", /\A\d+[.)]\z/ then "arabic"
+          when /\A[a-z]\.\z/ then "alphabet"
+          when /\A[A-Z]\.\z/ then "alphabet_upper"
+          when /\A[ivx]+\)\z/ then "roman"
+          when /\A[IVX]+\)\z/ then "roman_upper"
           end
         end
 
