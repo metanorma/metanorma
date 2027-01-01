@@ -488,6 +488,29 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(text).not_to include("[table1]]")
     end
 
+    it "keeps the table after recovering a malformed table attribute paragraph" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        [cols="a,a,a,a",options="header",A facility has controlled and limited areas,summary="Table showing the combinations."]
+        |===
+        | A | B | C | D
+
+        | 1 | 2 | 3 | 4
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      tables = nodes_of(document, core::Table)
+
+      expect(tables.length).to eq(1)
+      table = tables.first
+      expect(Array(table.cols)).to eq(%w[a a a a])
+      expect(table.attr("summary")).to eq("Table showing the combinations.")
+      expect(Array(table.rows).length).to eq(2)
+    end
+
     it "keeps an escaped closing bracket inside an inline stem" do
       source = <<~ADOC
         = Example

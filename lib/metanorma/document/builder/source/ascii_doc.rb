@@ -2042,6 +2042,9 @@ module Metanorma
                     following = next_table_child(children, index)
                     if following
                       apply_recovered_table_attributes(following[:node], child)
+                      updated.concat(
+                        children[(index + 1)..following[:index]],
+                      )
                       index = following[:index] + 1
                       changed = true
                       next
