@@ -219,102 +219,102 @@ RSpec.describe Metanorma::Standoc do
       #{BLANK_HDR}
                <sections>
            <p id="_">
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="notation='basic'">31</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="notation='basic'">327428.7432878432992</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal='.'">327428.7432878432992</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal='.'">327428.7432878432992</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal='.'">327428.7432878432992</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal='.',notation='exponential'">327428.7432878432992</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">327428.7432878432992</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">1</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">1.1</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">1.100</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">1000000000000000000000</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">10000000000000000000</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="decimal=',',notation='exponential'">0.00000000000000000010</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="notation='basic'">12.300</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="notation='basic'">5.650</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="notation='basic'">-56.0</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
                <math xmlns="http://www.w3.org/1998/Math/MathML">
                  <mn data-metanorma-numberformat="notation='basic'">-5.650</mn>
                </math>
              </stem>
-             <stem type="MathML">
+             <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
                <mn data-metanorma-numberformat="decimal=',',group='\\u2009',notation='exponential'">327428.7432878432992</mn>
             </math>
          </stem>
-           <stem type="MathML">
+           <stem type="MathML" block="false">
                    <math xmlns="http://www.w3.org/1998/Math/MathML">
                       <mn data-metanorma-numberformat="group_digits='3',fraction_group_digits='3',decimal=',',group='\\u2009',notation='general'">327428.7432878432992</mn>
                    </math>
            </stem>
-           <stem type="MathML">
+           <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
                <mn data-metanorma-numberformat="number_sign='plus'">31</mn>
             </math>
@@ -348,62 +348,62 @@ RSpec.describe Metanorma::Standoc do
       #{BLANK_HDR}
       <sections>
         <p id="_">
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">255</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">255</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">26</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">26.5</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">10</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">10</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">5.5</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">63</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">63</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="notation='basic'">7.5</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="decimal=',',notation='exponential'">255</mn>
             </math>
           </stem>
-          <stem type="MathML">
+          <stem type="MathML" block="false">
             <math xmlns="http://www.w3.org/1998/Math/MathML">
               <mn data-metanorma-numberformat="decimal='.',notation='exponential'">10</mn>
             </math>

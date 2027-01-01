@@ -203,7 +203,7 @@ RSpec.describe Metanorma::Standoc do
       report = [{ line: 3, column: 16, message: message }]
       validator = double(schema_validate_errors: report)
       Tempfile.create(["recovery", ".xml"]) do |file|
-        File.write(file.path, xml)
+        File.binwrite(file.path, xml)
         row = { "path" => File.basename(file.path), "errors" => errors,
                 "sha256" => Digest::SHA256.hexdigest(xml), "seconds" => 0.1 }
         dir = File.dirname(file.path)
