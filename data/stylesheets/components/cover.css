@@ -94,7 +94,7 @@
   font-family: var(--font-sans); font-size: 3em;
   font-weight: 300;
   color: #fff; line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   position: relative; z-index: 1;
   letter-spacing: -0.03em;
   animation: coverTitleIn 1s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -149,6 +149,7 @@
 }
 .title-section:not(:has(.cover-grid)) .cover-title {
   max-width: 24em;
+  overflow-wrap: anywhere;
   text-shadow: 0 2px 16px rgba(0,0,0,0.25);
 }
 
