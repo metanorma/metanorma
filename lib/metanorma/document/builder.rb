@@ -918,6 +918,7 @@ module Metanorma
           .to_h { |entry| [entry.key.to_s, entry.value.to_s] }
         section.type = values["type"] if values["type"]
         section.obligation = values["obligation"] if values["obligation"]
+        section.level = values["level"] if values["level"]
         title_nodes = Array(node.title_children)
         if !title_nodes.empty?
           title = C::Inline::TitleWithAnnotationElement.new

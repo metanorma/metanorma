@@ -21,6 +21,7 @@ module Metanorma
         attribute :number, :string
         attribute :obligation, :string
         attribute :inline_header, :boolean
+        attribute :level, :string
         attribute :unnumbered, :boolean
         attribute :untitled, :boolean
         attribute :toc, :string
