@@ -78,5 +78,31 @@ RSpec.describe "Metanorma::Document::Direct model-native backend" do
                           escape_entities: true, indent: 0)
       expect(normalize_xml(direct)).to eq(normalize_xml(built))
     end
+    it "derives content with Selagraph rules before materializing the model" do
+      derived = <<~SEL
+        mode: interpretive
+
+        meta {
+          mn-document-class: generic
+          language: en
+        }
+
+        = Rice
+
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        Authored.
+
+        rule add {
+          text("Derived by rule.")
+        }
+      SEL
+      result = described_class.materialize(derived)
+      expect(result.diagnostics).to eq([])
+      expect(result.xml).to include("<p>Authored.</p>")
+      expect(result.xml).to include("<p>Derived by rule.</p>")
+    end
+
   end
 end

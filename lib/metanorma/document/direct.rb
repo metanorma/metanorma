@@ -20,7 +20,7 @@ module Metanorma
     module Direct
       class Error < StandardError; end
 
-      Result = Struct.new(:xml, :instance, keyword_init: true)
+      Result = Struct.new(:xml, :instance, :diagnostics, keyword_init: true)
 
       class << self
         def available?
@@ -43,7 +43,8 @@ module Metanorma
 
           require "ceradoc/selagraph"
           table = Ceradoc::Native.lml_import(TransferModel.lml)
-          data = Extract.new(source, base_dir: base_dir).to_h
+          extract = Extract.new(source, base_dir: base_dir)
+          data = extract.to_h
           json = JSON.generate(data)
           problems = JSON.parse(Ceradoc::Native.lml_validate(table, "Document", json))
           unless problems.empty?
@@ -53,7 +54,8 @@ module Metanorma
 
           filled = JSON.parse(Ceradoc::Native.lml_fill(table, "Document", json))
           xml = Ceradoc::Native.lml_materialize(table, "Document", json, "xml")
-          Result.new(xml: xml, instance: filled)
+          Result.new(xml: xml, instance: filled,
+                     diagnostics: extract.diagnostics)
         end
 
         def to_xml(source, base_dir: nil)
@@ -69,8 +71,14 @@ module Metanorma
         def initialize(source, base_dir: nil)
           @source = source
           @base_dir = base_dir
-          @document = Ceradoc::Selagraph.parse(source)
+          result = Ceradoc::Selagraph.evaluate(
+            source, options: { base_dir: base_dir || Dir.pwd }
+          )
+          @document = result.document
+          @diagnostics = result.diagnostics
         end
+
+        attr_reader :diagnostics
 
         def to_h
           metadata = collect_metadata
