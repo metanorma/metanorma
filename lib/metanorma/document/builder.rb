@@ -137,6 +137,7 @@ module Metanorma
         @ids = {}
         @sequence = Hash.new(0)
         @generated = {}
+        @inline_svg_images = []
         @definition_sections = []
         @internal_erefs = {}
         @citation_erefs = []
@@ -180,7 +181,11 @@ module Metanorma
           root.boilerplate = boilerplate
         end
         apply_build_cleanups
-        SvgImages.cleanup!(root)
+        if @inline_svg_images.size <= 1
+          SvgImages.cleanup!(root, @inline_svg_images)
+        else
+          SvgImages.cleanup!(root)
+        end
         renumber_footnotes(root)
         root
       end
@@ -1132,15 +1137,16 @@ module Metanorma
           inline = SvgImages.inline_content(
             source, @node&.attr("docdir") || Dir.pwd,
           )
-          append(parent, "image",
-                 C::IdElements::Image.new(source: image_uri(source, media_type),
-                                          type: media_type,
-                                          filename: source,
-                                          alt: image_alt(node),
-                                          title: image_title(node),
-                                          width: node.width || "auto",
-                                          height: node.height || "auto",
-                                          inline_svg: inline))
+          image = C::IdElements::Image.new(source: image_uri(source, media_type),
+                                           type: media_type,
+                                           filename: source,
+                                           alt: image_alt(node),
+                                           title: image_title(node),
+                                           width: node.width || "auto",
+                                           height: node.height || "auto",
+                                           inline_svg: inline)
+          @inline_svg_images << image if inline.is_a?(String) && !inline.empty?
+          append(parent, "image", image)
         when CORE::TextContent
           macro_text(parent, node.text)
         when CORE::TermElement

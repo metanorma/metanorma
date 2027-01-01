@@ -1065,6 +1065,7 @@ module Metanorma
                                            width: node.width || "auto",
                                            height: node.height || "auto",
                                            inline_svg: inline)
+          @inline_svg_images << image if inline.is_a?(String) && !inline.empty?
           figure = block_identity(
             C::AncillaryBlocks::FigureBlock.new(image: image), node, path,
           )
