@@ -30,6 +30,7 @@ module Metanorma
             "source" => :source,
             "table" => :table,
             "key" => :key,
+            "fmt-name" => :fmt_name,
             "identifier" => :identifier,
             "fmt-identifier" => :fmt_identifier,
             "requirement" => :requirement,
@@ -123,6 +124,9 @@ module Metanorma
 
           # Presentation-specific elements
           attribute :semx_id, :string
+          # Column headers of list tables carry their title in fmt-name.
+          attribute :fmt_name,
+                    Metanorma::Document::Components::Inline::FmtNameElement
           # Footnote bodies some flavors (JIS) place in a tfoot cell.
           attribute :fmt_footnote_container,
                     Metanorma::Document::Components::Inline::FmtFootnoteContainerElement,

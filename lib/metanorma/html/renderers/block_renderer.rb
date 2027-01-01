@@ -379,6 +379,10 @@ module Metanorma
         def render_unordered_list(ul, **_opts)
           return nil if coordinator.skip_coverpage_node?(ul)
 
+          fmt = safe_attr(ul, :fmt_ul)
+          table = fmt && Array(safe_attr(fmt, :table)).first
+          return render_fmt_list_table(ul, table, "ul") if table
+
           labeled = ul.listitem&.any? { |li| list_label(li) } || false
           attrs = element_attrs(id: safe_attr(ul, :id),
                                 class: labeled ? "mn-labeled-list" : nil)
@@ -389,6 +393,21 @@ module Metanorma
           end
           render_list_with_attached_notes(ul, items, "ul", attrs,
                                           notes.values.flatten)
+        end
+
+        # A list with a rendered form of its own (display="table") carries
+        # that form in fmt-ul/fmt-ol; it replaces the semantic list items.
+        # The list's id stays on the wrapper so xrefs to the list resolve.
+        def render_fmt_list_table(list, table, list_tag)
+          content = render_table(table).to_s
+          render_liquid("_element.html.liquid", {
+                          "tag" => "div",
+                          "extra_attrs" => element_attrs(
+                            id: safe_attr(list, :id),
+                            class: "#{list_tag}_wrap",
+                          ),
+                          "content" => content,
+                        })
         end
 
         def render_table_cell(cell, force_tag = nil)
@@ -429,6 +448,10 @@ module Metanorma
 
         def render_ordered_list(ol, **_opts)
           return nil if coordinator.skip_coverpage_node?(ol)
+
+          fmt = safe_attr(ol, :fmt_ol)
+          table = fmt && Array(safe_attr(fmt, :table)).first
+          return render_fmt_list_table(ol, table, "ol") if table
 
           labeled = ol.listitem&.any? { |li| list_label(li) } || false
           attrs = element_attrs(id: safe_attr(ol, :id),

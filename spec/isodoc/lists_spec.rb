@@ -466,19 +466,19 @@ RSpec.describe Metanorma::Presentation do
                </fmt-name>
                A1
                <ul>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
                      B1
                   </li>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
                      B2
                   </li>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
@@ -506,21 +506,21 @@ RSpec.describe Metanorma::Presentation do
                               <span class="fmt-label-delim">)</span>
                            </fmt-name>
                            <ol type="alphabet_upper">
-                              <li id="_">
+                              <li original-id="_">
                                  <fmt-name id="_">
                                     <semx element="autonum" source="_">A</semx>
                                     <span class="fmt-label-delim">.</span>
                                  </fmt-name>
                                  C1
                               </li>
-                              <li id="_">
+                              <li original-id="_">
                                  <fmt-name id="_">
                                     <semx element="autonum" source="_">B</semx>
                                     <span class="fmt-label-delim">.</span>
                                  </fmt-name>
                                  C2
                               </li>
-                              <li id="_">
+                              <li original-id="_">
                                  <fmt-name id="_">
                                     <semx element="autonum" source="_">C</semx>
                                     <span class="fmt-label-delim">.</span>
@@ -755,35 +755,35 @@ RSpec.describe Metanorma::Presentation do
                   <semx element="autonum" source="_">a</semx>
                   <span class="fmt-label-delim">)</span>
                </fmt-name>
-               <p id="_">increased value addition in natural resource-based industries</p>
-               <ul id="_">
+               <p original-id="_">increased value addition in natural resource-based industries</p>
+               <ul original-id="_">
                   <name id="_">Indicator</name>
                   <fmt-name id="_">
                      <semx element="name" source="_">Indicator</semx>
                   </fmt-name>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
-                     <p id="_">industry, value added (constant 2000 USD)</p>
+                     <p original-id="_">industry, value added (constant 2000 USD)</p>
                   </li>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
-                     <p id="_">industry, value added (annual % growth)</p>
+                     <p original-id="_">industry, value added (annual % growth)</p>
                   </li>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
-                     <p id="_">GDP per person employed</p>
+                     <p original-id="_">GDP per person employed</p>
                   </li>
-                  <li id="_">
+                  <li original-id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">—</semx>
                      </fmt-name>
-                     <p id="_">employment in industry</p>
+                     <p original-id="_">employment in industry</p>
                   </li>
                </ul>
             </li>
@@ -792,42 +792,42 @@ RSpec.describe Metanorma::Presentation do
                   <semx element="autonum" source="_">b</semx>
                   <span class="fmt-label-delim">)</span>
                </fmt-name>
-               <p id="_">another list</p>
+               <p original-id="_">another list</p>
                <ol id="_" display="" type="arabic">
                   <li id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">1</semx>
                         <span class="fmt-label-delim">)</span>
                      </fmt-name>
-                     <p id="_">another sublist entry 1</p>
+                     <p original-id="_">another sublist entry 1</p>
                   </li>
                   <li id="_">
                      <fmt-name id="_">
                         <semx element="autonum" source="_">2</semx>
                         <span class="fmt-label-delim">)</span>
                      </fmt-name>
-                     <p id="_">another sublist entry 2</p>
-                     <ol id="_" display="" type="roman">
-                        <li id="_">
+                     <p original-id="_">another sublist entry 2</p>
+                     <ol original-id="_" display="" type="roman">
+                        <li original-id="_">
                            <fmt-name id="_">
                               <semx element="autonum" source="_">i</semx>
                               <span class="fmt-label-delim">)</span>
                            </fmt-name>
-                           <p id="_">subsublist 1</p>
+                           <p original-id="_">subsublist 1</p>
                         </li>
-                        <li id="_">
+                        <li original-id="_">
                            <fmt-name id="_">
                               <semx element="autonum" source="_">ii</semx>
                               <span class="fmt-label-delim">)</span>
                            </fmt-name>
-                           <p id="_">subsublist 2</p>
+                           <p original-id="_">subsublist 2</p>
                         </li>
-                        <li id="_">
+                        <li original-id="_">
                            <fmt-name id="_">
                               <semx element="autonum" source="_">iii</semx>
                               <span class="fmt-label-delim">)</span>
                            </fmt-name>
-                           <p id="_">subsublist 3</p>
+                           <p original-id="_">subsublist 3</p>
                         </li>
                      </ol>
                   </li>
@@ -998,6 +998,61 @@ RSpec.describe Metanorma::Presentation do
            <col width="10.0%"/>
         </colgroup>
       XML
+  end
+
+  it "does not duplicate ids when converting lists to tables" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+      <bibdata/>
+        <sections>
+           <clause id="A" inline-header="false" obligation="normative">
+             <title>Clause</title>
+             <ol id="T1" display="table">
+               <name id="N1">Table list</name>
+               <li id="L1">
+                 <p id="P1">one</p>
+                 <ul id="U1">
+                   <li id="L2"><p id="P2">two</p></li>
+                   <li id="L3"><p id="P3">three</p></li>
+                 </ul>
+               </li>
+               <li id="L4">
+                 <p id="P4">four</p>
+                 <ol id="O1">
+                   <li id="L5"><p id="P5">five</p>
+                     <ol id="O2"><li id="L6"><p id="P6">six</p></li></ol>
+                   </li>
+                 </ol>
+               </li>
+             </ol>
+           </clause>
+         </sections>
+       </iso-standard>
+    INPUT
+    log = Metanorma::Utils::Log.new
+    pres_output = IsoDoc::PresentationXMLConvert
+      .new(presxml_options.merge(log: log))
+      .convert("test", input, true)
+    duplicate_ids = log.messages
+      .select { |m| m[:error_id] == "STANDOC_36" }
+    expect(duplicate_ids).to be_empty
+
+    xml = Nokogiri::XML(pres_output)
+    xml.remove_namespaces!
+    ids = xml.xpath("//*[@id]").map { |x| x["id"] }
+    expect(ids).to eq(ids.uniq)
+
+    copied = %w(P1 U1 L2 P2 L3 P3 P4 P5 O2 L6 P6)
+    copied.each do |id|
+      rendered = xml.at("//fmt-ol//*[@id = '#{id}']")
+      expect(rendered).not_to be_nil, id
+      source = xml.at("//*[@original-id = '#{id}']")
+      expect(source).not_to be_nil, id
+      expect(source["id"]).to be_nil, id
+      expect(source.ancestors.none? { |a| a.name == "table" }).to be(true), id
+    end
+    expect(xml.at("//fmt-ol//*[@id = 'P1']").text).to eq("one")
+    expect(xml.at("//fmt-ol//*[@id = 'P6']").text).to eq("six")
   end
 
   it "preserves bulletless list types in presentation XML" do

@@ -842,11 +842,11 @@ module Metanorma
 
           # An empty <math/> or empty asciimath is not a rendering: the
           # semantic stem stays visible when this returns nil.
-          math_items = math_items.reject { |m| Array(m.element_order).empty? }
-          if math_items.any?
+          present_math = math_items.reject { |m| Array(m.element_order).empty? }
+          if present_math.any?
             return render_liquid("_math_container.html.liquid", {
                                    "data_attrs" => data_attrs,
-                                   "content" => math_items.map(&:to_xml).join,
+                                   "content" => present_math.map(&:to_xml).join,
                                  })
           end
 
@@ -855,6 +855,21 @@ module Metanorma
             return render_liquid("_stem_span.html.liquid", {
                                    "data_attrs" => data_attrs,
                                    "text" => text,
+                                 })
+          end
+
+          # maths_just_numeral replaces the MathML of a lone numeral with
+          # its formatted value written directly into the semx (e.g. 0x17
+          # for 23, with a <sup> when the notation is scientific), so the
+          # slice has no <math> or asciimath to render. Render that text;
+          # trimming drops any layout whitespace around it.
+          return nil unless math_items.empty? && ascii_items.empty?
+
+          formatted = render_semx_content(semx).to_s.strip
+          unless formatted.empty?
+            return render_liquid("_stem_span.html.liquid", {
+                                   "data_attrs" => data_attrs,
+                                   "text" => formatted,
                                  })
           end
           nil
