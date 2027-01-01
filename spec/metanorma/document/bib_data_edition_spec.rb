@@ -30,6 +30,29 @@ require "metanorma/standoc/document"
       model.to_xml.scan(%r{<edition[^>]*>([^<]*)</edition>}).flatten
     end
 
+    context "when a flavour repeats the singular mapping, as IETF does" do
+      def flavour_bibdata(editions)
+        flavour = Class.new(model) do
+          xml do
+            element "bibdata"
+            map_element "edition", to: :edition
+          end
+        end
+        flavour.from_xml("<bibdata>#{editions}</bibdata>")
+      end
+
+      it "writes a single edition only once" do
+        expect(written(flavour_bibdata(plain))).to eq(["2"])
+      end
+
+      it "writes each copy once in input order", :aggregate_failures do
+        xml = %(#{localised}<edition language="">2</edition>)
+        read = flavour_bibdata(xml)
+        expect(read.edition.content).to eq("2")
+        expect(written(read)).to eq(["second edition", "2"])
+      end
+    end
+
     it "reads the unlocalised edition after a copy", :aggregate_failures do
       expect([copies.edition.content, copies.edition.language.to_s])
         .to eq(["2", ""])

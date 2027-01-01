@@ -8,6 +8,27 @@ module Metanorma
         # inside a document. Covers read a single edition using the same
         # preference as IsoDoc's collapse_lang_variants!.
         module UnlocalisedEdition
+          def self.prepended(model)
+            model.extend XmlMapping
+          end
+
+          # Flavours can repeat the old singular mapping in their xml block.
+          # Lutaml retains both targets for the same element, so keep only
+          # the collection rule before the mapping is finalised.
+          module XmlMapping
+            def xml(*args, &block)
+              return super unless block
+
+              super do
+                instance_eval(&block)
+                rules = Array(elements_hash["edition"])
+                next unless rules.any? { |rule| rule.to == :edition_variants }
+
+                rules.reject! { |rule| rule.to == :edition }
+              end
+            end
+          end
+
           def edition
             unlocalised_edition(Array(@edition_variants)) || super
           end
