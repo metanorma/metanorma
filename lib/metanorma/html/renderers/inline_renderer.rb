@@ -179,8 +179,23 @@ module Metanorma
 
           id = safe_attr(element, :id)
           !id.nil? && Array(node.fmt_stem).any? do |fmt|
-            Array(fmt.semx).first&.source == id && !render_fmt_stem(fmt).nil?
+            semx = Array(fmt.semx).first
+            semx && semx.source == id && stem_semx_renders?(semx)
           end
+        end
+
+        # Whether render_fmt_stem will produce output for +semx+, without
+        # serializing the MathML models: the suppression probe used to call
+        # render_fmt_stem itself, serializing every stem twice.
+        def stem_semx_renders?(semx)
+          math = Array(semx.math)
+          ascii = Array(semx.asciimath)
+          present = math.reject { |m| Array(m.element_order).empty? }
+          return true if present.any?
+          return true if ascii.any? { |a| !a.text.to_s.strip.empty? }
+          return false unless math.empty? && ascii.empty?
+
+          !render_semx_content(semx).to_s.strip.empty?
         end
 
         def render_ordered_inline(node)
