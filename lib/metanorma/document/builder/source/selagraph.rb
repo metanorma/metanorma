@@ -509,7 +509,10 @@ module Metanorma
                        else
                          ''
                        end
-              "#{prefix}#{number}"
+              part = unquote(typed_nested_value(identifier, 'partnumber')).to_s
+              number = "#{number}-#{part}" unless part.empty?
+              year = unquote(typed_nested_value(identifier, 'year')).to_s
+              year.empty? ? "#{prefix}#{number}" : "#{prefix}#{number}:#{year}"
             end
 
             def typed_concept(block, inline_cache)
