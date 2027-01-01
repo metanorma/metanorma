@@ -23,7 +23,7 @@ module Metanorma
 
           return unless model.is_a?(Lutaml::Model::Serializable)
 
-          model.class.attributes.each_key do |attr|
+          WalkableAttributes.names(model.class).each do |attr|
             value = model.public_send(attr)
             children_of(value).each(&block)
           end

@@ -59,7 +59,7 @@ module Metanorma
             end
 
             def walk_attributes(node, seen)
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 next unless value.is_a?(Array) ||
                   value.is_a?(Lutaml::Model::Serializable)

@@ -95,7 +95,7 @@ module Metanorma
 
           seen[obj] = true
           yield obj if obj.class.attributes.key?(:update_unit)
-          obj.class.attributes.each_key do |name|
+          WalkableAttributes.names(obj.class).each do |name|
             next if name == :update_unit
 
             Array(obj.public_send(name)).each do |child|

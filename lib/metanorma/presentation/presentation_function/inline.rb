@@ -10,19 +10,28 @@ module Metanorma
       end
     end
 
+    LINK_ELEMENT = /<(?:[A-Za-z0-9_.-]+:)?link[\s>\/]/.freeze
+    private_constant :LINK_ELEMENT
+
     def get_linkend(node)
       node["style"] == "id" and anchor_id_postprocess(node)
       xref_empty?(node) or return
       target = docid_l10n(node["target"]) ||
         docid_l10n(expand_citeas(node["citeas"]))
       link = anchor_linkend(node, target)
-      link += eref_localities(node.xpath(ns("./locality | ./localityStack")),
-                              link, node)
+      # The node holds no non-locality element children (xref_empty?); the
+      # localities are selected off the children rather than by XPath.
+      localities = node.children.select do |c|
+        c.name == "locality" || c.name == "localityStack"
+      end
+      link += eref_localities(localities, link, node)
       non_locality_elems(node).each(&:remove)
       node.add_child(cleanup_entities(link))
       # citation capsules embed bibitem reference markup, links included;
-      # links inserted after fmt_ref ran need the fmt treatment explicitly
-      fmt_ref_links(node)
+      # links inserted after fmt_ref ran need the fmt treatment explicitly.
+      # The node had no element children before this insertion, so the
+      # duplicate contains a link only if the inserted markup does.
+      fmt_ref_links(node) if LINK_ELEMENT.match?(link)
       unnest_linkend(node)
     end
     # so not <origin bibitemid="ISO7301" citeas="ISO 7301">

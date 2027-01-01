@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "ascii_doc/native_list_fix"
+require_relative "../../walkable_attributes"
 
 module Metanorma
   module Document
@@ -316,50 +317,95 @@ module Metanorma
             FOOTNOTE_ROLE_OPEN = "\uE000"
             FOOTNOTE_ROLE_CLOSE = "\uE001"
             FOOTNOTE_QUOTE = "\uE002"
+            BACKTICK_BYTE = "`".ord
+            BACKSLASH_BYTE = "\\".ord
+            OPEN_BRACKET_BYTE = "[".ord
+            CLOSE_BRACKET_BYTE = "]".ord
             private_constant :FOOTNOTE_ROLE_OPEN, :FOOTNOTE_ROLE_CLOSE,
-                             :FOOTNOTE_QUOTE
+                             :FOOTNOTE_QUOTE, :BACKTICK_BYTE,
+                             :BACKSLASH_BYTE, :OPEN_BRACKET_BYTE,
+                             :CLOSE_BRACKET_BYTE
             ROLE_OPEN_AT = /\G\[[A-Za-z0-9_. -]+\]#/.freeze
             private_constant :ROLE_OPEN_AT
 
+            # Both protect passes scan source bytes, never character offsets:
+            # Ruby's String#[]/#length on a multibyte string rescan from the
+            # start per index, so a character loop over a UTF-8 section is
+            # quadratic. The PDF Reference's 13 multibyte sections cost ~30
+            # CPU seconds across the two include-resolution passes (and ~20
+            # minutes when the whole resolved document is one source string,
+            # as a serialized-source compile hands it). Every token these
+            # passes match is ASCII, and UTF-8 continuation bytes are never
+            # ASCII, so byte scanning is exact.
             def protect_footnote_role_spans(text)
-              result = text.to_s.dup
+              mutated = rewrite_footnote_roles(text.to_s)
+              protect_quote_backticks(mutated)
+            end
+
+            def rewrite_footnote_roles(source)
+              bytes = source.b
+              replacements = []
               offset = 0
-              while (start = result.index("footnote:[", offset))
-                index = start + "footnote:[".length
+              while (start = bytes.index("footnote:[", offset))
+                index = start + "footnote:[".bytesize
                 depth = 1
-                while index < result.length && depth.positive?
-                  match = ROLE_OPEN_AT.match(result, index)
-                  if match
-                    role = match[0]
-                    result[index] = FOOTNOTE_ROLE_OPEN
-                    result[index + role.length - 2] = FOOTNOTE_ROLE_CLOSE
-                    index += role.length
+                while index < bytes.bytesize && depth.positive?
+                  if (role = ROLE_OPEN_AT.match(bytes, index))
+                    span = role[0]
+                    replacements << [index, FOOTNOTE_ROLE_OPEN]
+                    replacements << [index + span.bytesize - 2,
+                                    FOOTNOTE_ROLE_CLOSE]
+                    index += span.bytesize
                     next
                   end
-                  char = result[index]
-                  depth += 1 if char == "["
-                  depth -= 1 if char == "]"
+                  byte = bytes.getbyte(index)
+                  depth += 1 if byte == OPEN_BRACKET_BYTE
+                  depth -= 1 if byte == CLOSE_BRACKET_BYTE
                   index += 1
                 end
                 offset = index
               end
-              protect_quote_backticks(result)
+              return source.dup if replacements.empty?
+
+              replace_bytes(source, replacements)
             end
 
             def protect_quote_backticks(text)
-              result = text.to_s.dup
-              index = 0
-              while index + 1 < result.length
-                if result[index] == '"' && result[index + 1] == "`" &&
-                    (index.zero? || result[index - 1] != "\\")
-                  closing = result.index('"', index + 2)
-                  if closing && result[closing - 1] != "`"
-                    result[index + 1] = FOOTNOTE_QUOTE
-                  end
-                end
-                index += 1
+              source = text.to_s
+              replacements = []
+              scan = 0
+              while (quote = source.byteindex('"', scan))
+                scan = quote + 1
+                next unless source.getbyte(quote + 1) == BACKTICK_BYTE
+                next unless quote.zero? ||
+                  source.getbyte(quote - 1) != BACKSLASH_BYTE
+
+                closing = source.byteindex('"', quote + 2)
+                next unless closing
+                next if source.getbyte(closing - 1) == BACKTICK_BYTE
+
+                replacements << [quote + 1, FOOTNOTE_QUOTE]
               end
-              result
+              return source.dup if replacements.empty?
+
+              replace_bytes(source, replacements)
+            end
+
+            # Replace one ASCII byte at each sorted byte offset with its
+            # marker, in one pass over the source bytes.
+            def replace_bytes(source, replacements)
+              out = String.new(
+                capacity: source.bytesize + (replacements.length * 2),
+                encoding: source.encoding,
+              )
+              cursor = 0
+              replacements.each do |byte_offset, replacement|
+                out << source.byteslice(cursor, byte_offset - cursor)
+                out << replacement
+                cursor = byte_offset + 1
+              end
+              out << source.byteslice(cursor, source.bytesize - cursor)
+              out
             end
 
             def parse(source, format: nil, base_dir: nil,
@@ -1388,7 +1434,7 @@ module Metanorma
               return unless node.is_a?(Lutaml::Model::Serializable)
 
               seen[node] = true
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if name == :parent
 
                 value = begin node.public_send(name) rescue nil end
@@ -1411,7 +1457,7 @@ module Metanorma
 
               seen[node] = true
               lines = [node.respond_to?(:source_line) ? node.source_line.to_i : 0]
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if name == :parent
 
                 value = begin node.public_send(name) rescue nil end
@@ -2252,7 +2298,7 @@ module Metanorma
               return unless node.is_a?(Lutaml::Model::Serializable)
 
               out << node if classes.any? { |klass| node.is_a?(klass) }
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if name == :attributes || name == :attrs
 
                 value = begin
@@ -2281,7 +2327,7 @@ module Metanorma
               return unless node.is_a?(Lutaml::Model::Serializable)
 
               out << node if classes.any? { |klass| node.is_a?(klass) }
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 value = begin
                   node.public_send(name)
                 rescue StandardError
@@ -2400,7 +2446,7 @@ module Metanorma
                     terms_section?(parent)
                   found[node] = true
                 end
-                node.class.attributes.each_key do |name|
+                WalkableAttributes.names(node.class).each do |name|
                   next if %i[element_order metadata_entries
                              element_attributes edges].include?(name)
 
@@ -2596,7 +2642,7 @@ module Metanorma
               end
               return unless node.is_a?(Lutaml::Model::Serializable)
 
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if %i[element_order metadata_entries element_attributes
                            edges].include?(name)
 
@@ -2797,7 +2843,7 @@ module Metanorma
                 return BookmarkLocation.new(node, :children, 0)
               end
 
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if %i[element_order metadata_entries element_attributes
                            edges].include?(name)
 
@@ -3078,7 +3124,7 @@ module Metanorma
               end
               return unless node.is_a?(Lutaml::Model::Serializable)
 
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   next if value.empty?
@@ -3302,6 +3348,9 @@ module Metanorma
               out
             end
 
+            # Offsets are source bytes, not characters: the joined text is
+            # UTF-8, where String#length rescans from the start per call
+            # (quadratic over a section's lines) while bytesize is O(1).
             def source_paragraph_lines(texts)
               Array(texts).map do |text|
                 lines = text.to_s.lines.map { |line| line.chomp.strip }
@@ -3311,7 +3360,7 @@ module Metanorma
                   joined << line
                   next if index == lines.length - 1
 
-                  boundaries << joined.length
+                  boundaries << joined.bytesize
                   joined << " "
                 end
                 { text: joined, boundaries: boundaries }
@@ -3323,10 +3372,10 @@ module Metanorma
                 next if needle.empty?
 
                 sources.each do |source|
-                  position = source[:text].index(needle) or next
+                  position = source[:text].byteindex(needle) or next
                   relative = source[:boundaries].filter_map do |boundary|
                     next unless boundary >= position &&
-                      boundary < position + needle.length
+                      boundary < position + needle.bytesize
 
                     boundary - position
                   end
@@ -3334,7 +3383,8 @@ module Metanorma
 
                   restored = needle.dup
                   relative.each do |offset|
-                    restored[offset] = "\n" if restored[offset] == " "
+                    restored.setbyte(offset, 0x0a) if
+                      restored.getbyte(offset) == 0x20
                   end
                   return restored
                 end
@@ -3723,7 +3773,7 @@ module Metanorma
 
               klasses = klass.is_a?(Array) ? klass : [klass]
               out = klasses.any? { |k| node.is_a?(k) } ? [node] : []
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 next unless value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
 

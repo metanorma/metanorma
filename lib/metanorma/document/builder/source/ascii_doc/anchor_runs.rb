@@ -77,7 +77,7 @@ module Metanorma
                   node.resolve_format_type == "anchor"
                 out << node
               end
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if %i[element_order metadata_entries element_attributes
                            edges].include?(name)
 
@@ -103,7 +103,7 @@ module Metanorma
                 end
                 return nil
               end
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if %i[element_order metadata_entries element_attributes
                            edges].include?(name)
 

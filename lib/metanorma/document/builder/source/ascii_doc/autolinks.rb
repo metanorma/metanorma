@@ -31,7 +31,7 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| walk(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
-                node.class.attributes.each_key do |name|
+                WalkableAttributes.names(node.class).each do |name|
                   value = node.public_send(name)
                   if inline_children?(value)
                     expanded = expand_array(value)

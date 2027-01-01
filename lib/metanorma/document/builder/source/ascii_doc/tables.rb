@@ -38,7 +38,7 @@ module Metanorma
                 node.each { |child| collect_nodes(child, klass, seen, out) }
               elsif node.is_a?(Lutaml::Model::Serializable)
                 out << node if node.is_a?(klass)
-                node.class.attributes.each_key do |name|
+                WalkableAttributes.names(node.class).each do |name|
                   value = node.public_send(name)
                   collect_nodes(value, klass, seen, out) if
                     value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)

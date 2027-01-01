@@ -71,6 +71,26 @@ RSpec.describe Metanorma::Document::Builder do
     expect(stems.map(&:text)).to eq([["x^2"], ["\\frac{1}{2}"]])
   end
 
+  it "reuses the converted MathML of a repeated formula, with a model tree per occurrence" do
+    first = core::StemElement.new(stem_type: "asciimath", content: "a+b")
+    second = core::StemElement.new(stem_type: "asciimath", content: "a+b")
+    calls = 0
+    allow(Plurimath::Math).to receive(:parse).and_wrap_original do |original, *args|
+      calls += 1
+      original.call(*args)
+    end
+
+    root = described_class.build(
+      document(core::ParagraphBlock.new(children: [first, second])),
+    )
+    stems = root.sections.clause.first.paragraphs.first.stem
+
+    expect(stems.size).to eq(2)
+    expect(calls).to eq(1)
+    expect(stems[0].math.first).not_to equal(stems[1].math.first)
+    expect(stems[0].math.first.to_xml).to eq(stems[1].math.first.to_xml)
+  end
+
   it "rejects a stem its notation does not parse" do
     expect do
       described_class.build(document(core::StemBlock.new(language: "latex", content: "\\frac{1}")))

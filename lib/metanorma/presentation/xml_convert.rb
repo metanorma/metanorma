@@ -42,7 +42,10 @@ module Metanorma
       conversions(docxml)
       cleanup(docxml.root)
       validate(docxml.root)
-      docxml.to_xml.gsub("&lt;", "&#x3c;").gsub("&gt;", "&#x3e;")
+      # One pass over the serialized document: the two gsubs copied the
+      # 24 MB presentation XML once each.
+      docxml.to_xml.gsub(/&lt;|&gt;/,
+                         "&lt;" => "&#x3c;", "&gt;" => "&#x3e;")
     end
 
     def counter_init

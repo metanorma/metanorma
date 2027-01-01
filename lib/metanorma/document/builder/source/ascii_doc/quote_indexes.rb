@@ -42,7 +42,7 @@ module Metanorma
               end
               return unless node.is_a?(Lutaml::Model::Serializable)
 
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if %i[element_order metadata_entries element_attributes
                            edges].include?(name)
 

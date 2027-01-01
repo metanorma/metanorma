@@ -58,7 +58,7 @@ module Metanorma
             end
 
             def resolve_children(node, base_dir)
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)
@@ -126,7 +126,7 @@ module Metanorma
               if node.class.attributes.key?(:source_line) && node.source_line
                 node.source_line = [node.source_line - delta, 1].max
               end
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)

@@ -208,6 +208,9 @@ module Metanorma
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ" \
               "0123456789.!#$%&'*+/=?^_`{|}~@-"
             ).freeze
+            EMAIL_CHAR_BYTES = EMAIL_CHARS.bytes.each_with_object(
+              Array.new(256, false),
+            ) { |byte, table| table[byte] = true }.freeze
             VERBATIM_BLOCKS = [
               ::Ceradoc::CoreModel::SourceBlock,
               ::Ceradoc::CoreModel::ListingBlock,
@@ -217,7 +220,8 @@ module Metanorma
               ::Ceradoc::CoreModel::CommentBlock,
             ].freeze
             VERBATIM_INLINE = %w[monospace stem].freeze
-            private_constant :EMAIL_CHARS, :VERBATIM_BLOCKS, :VERBATIM_INLINE
+            private_constant :EMAIL_CHARS, :EMAIL_CHAR_BYTES, :VERBATIM_BLOCKS,
+                             :VERBATIM_INLINE
 
             # The legacy inline anchor conversion turns a bare e-mail
             # address into a link whose visible contents are empty (the
@@ -238,7 +242,7 @@ module Metanorma
               return unless node.is_a?(::Lutaml::Model::Serializable)
               return if verbatim_email_parent?(node)
 
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)
@@ -277,43 +281,46 @@ module Metanorma
               [updated, changed]
             end
 
+            # Byte scan: the e-mail character set is ASCII and UTF-8
+            # continuation bytes are never ASCII, so scanning bytes is exact
+            # and avoids the quadratic character index of a multibyte run.
             def email_pieces(text)
+              bytes = text.b
+              size = bytes.bytesize
               pieces = []
-              buffer = +""
               found = false
+              buffer_start = 0
               index = 0
-              while index < text.length
-                char = text[index]
-                unless EMAIL_CHARS.include?(char)
-                  buffer << char
+              while index < size
+                unless EMAIL_CHAR_BYTES[bytes.getbyte(index)]
                   index += 1
                   next
                 end
                 start = index
-                index += 1 while index < text.length &&
-                  EMAIL_CHARS.include?(text[index])
-                run = text[start...index]
+                index += 1 while index < size &&
+                  EMAIL_CHAR_BYTES[bytes.getbyte(index)]
+                run = text.byteslice(start, index - start)
                 email = valid_email_prefix(run)
                 unless email
-                  buffer << run
                   next
                 end
                 found = true
-                unless buffer.empty?
+                if start > buffer_start
                   pieces << ::Ceradoc::CoreModel::TextContent.new(
-                    text: buffer,
+                    text: text.byteslice(buffer_start, start - buffer_start),
                   )
                 end
-                buffer = +""
                 pieces << ::Ceradoc::CoreModel::LinkElement.new(
                   target: "mailto:#{email}",
                 )
-                buffer << run[email.length..].to_s
+                buffer_start = start + email.bytesize
               end
               return nil unless found
 
-              unless buffer.empty?
-                pieces << ::Ceradoc::CoreModel::TextContent.new(text: buffer)
+              if buffer_start < size
+                pieces << ::Ceradoc::CoreModel::TextContent.new(
+                  text: text.byteslice(buffer_start, size - buffer_start),
+                )
               end
               pieces
             end
@@ -344,7 +351,7 @@ module Metanorma
               end
               return unless node.is_a?(::Lutaml::Model::Serializable)
 
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)
@@ -368,7 +375,7 @@ module Metanorma
               return out unless node.is_a?(::Lutaml::Model::Serializable)
 
               out << node if node.is_a?(klass)
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)

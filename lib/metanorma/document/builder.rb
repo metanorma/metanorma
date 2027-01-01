@@ -372,7 +372,7 @@ module Metanorma
 
           @ids[node.anchor_name] = path
         end
-        node.class.attributes.each_key do |name|
+        WalkableAttributes.names(node.class).each do |name|
           next if name == :id
 
           Array(node.public_send(name)).each_with_index do |value, i|
@@ -1512,21 +1512,31 @@ module Metanorma
         stem_type, notation = MATH_NOTATIONS[label]
         unsupported(node, path, "math notation #{label.inspect}") unless notation
 
-        parsed = begin
-          ::Plurimath::Math.parse(text, notation)
-        rescue ::Plurimath::Math::ParseError
-          unsupported(node, path, "#{stem_type} math Plurimath cannot read")
-        end
-        if notation == "asciimath" && keep_asciimath?
-          return C::Inline::StemInlineElement.new(block: block,
-                                                  stem_type: stem_type,
-                                                  text: [text])
+        # Formulas repeat across a standard (roughly half of the PDF
+        # Reference's inline stems are repeats); the Plurimath parse and
+        # MathML conversion depend only on the notation, block flag and
+        # text, so a repeated formula reuses the converted MathML string.
+        # Each occurrence still builds its own model tree.
+        key = [notation, block, text]
+        fragment = (@stem_mathml ||= {})[key]
+        unless fragment
+          parsed = begin
+            ::Plurimath::Math.parse(text, notation)
+          rescue ::Plurimath::Math::ParseError
+            unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+          end
+          if notation == "asciimath" && keep_asciimath?
+            return C::Inline::StemInlineElement.new(block: block,
+                                                    stem_type: stem_type,
+                                                    text: [text])
+          end
+          fragment = mathml_fragment(parsed, block, notation, text)
+          @stem_mathml[key] = fragment
         end
 
         element = C::Inline::StemInlineElement.new(block: block,
                                                    stem_type: "MathML")
-        element.math = [math_model(mathml_fragment(parsed, block, notation,
-                                                   text))]
+        element.math = [math_model(fragment)]
         if notation == "asciimath"
           element.asciimath = [
             C::Inline::AsciimathElement.new(text: text.delete("&")),
@@ -1606,7 +1616,7 @@ module Metanorma
           target = node.target.to_s
           out << target unless target.empty?
         end
-        node.class.attributes.each_key do |name|
+        WalkableAttributes.names(node.class).each do |name|
           next if %i[element_order metadata_entries element_attributes
                      edges].include?(name)
 

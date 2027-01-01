@@ -4,6 +4,7 @@ require "csv"
 require "htmlentities"
 require "mml"
 require "mml/v3"
+require_relative "lutaml_complement_prefix_cache"
 
 module Metanorma
   module Document
@@ -363,21 +364,80 @@ module Metanorma
           end
         end
 
+        CHILD_PLANS_KEY = :__metanorma_math_cleanup_child_plans__
+
+        # The per-class traversal plan for a MathML model: whether its XML
+        # mapping is ordered/mixed, the element-name → attribute-name map
+        # each_mixed_content rebuilds on every call, and the attribute names
+        # of the unordered fallback. The math cleanup walks every node of
+        # every formula several times (1,600 formulas in the PDF Reference),
+        # where the generic walk re-resolved the mapping and rebuilt the
+        # element map per node. Mappings are class declarations; the plan is
+        # cached on the Ractor like the library's own registries.
+        def model_child_plan(klass)
+          plans = Ractor.current[CHILD_PLANS_KEY] ||= {}
+          plans[klass] ||= begin
+            mapping = klass.mappings_for(:xml)
+            ordered = mapping && (mapping.ordered? || mapping.mixed_content?)
+            elements = {}
+            if ordered
+              mapping.mapping_elements_hash.each_value do |rule_or_array|
+                Array(rule_or_array).each do |rule|
+                  elements[rule.name] = rule.to
+                  if rule.name.is_a?(Symbol)
+                    elements[rule.name.to_s] = rule.to
+                  end
+                end
+              end
+            end
+            { ordered: ordered, elements: elements,
+              attributes: klass.attributes.keys }.freeze
+          end
+        end
+
         def each_model_child(node)
           return enum_for(:each_model_child, node) unless block_given?
 
-          mapping = node.class.mappings_for(:xml)
-          if (mapping.ordered? || mapping.mixed_content?) &&
-             node.element_order && !node.element_order.empty?
-            node.each_mixed_content do |item|
+          plan = model_child_plan(node.class)
+          order = node.element_order
+          if plan[:ordered] && order && !order.empty?
+            each_ordered_model_child(node, order, plan[:elements]) do |item|
               yield item if item.is_a?(Lutaml::Model::Serializable)
             end
           else
-            node.class.attributes.each_key do |name|
+            plan[:attributes].each do |name|
               Array(node.public_send(name)).each do |item|
                 yield item if item.is_a?(Lutaml::Model::Serializable)
               end
             end
+          end
+        end
+
+        # The Serializable children of a model in element_order sequence:
+        # each_mixed_content's element branch without rebuilding its lookup
+        # table per node.
+        def each_ordered_model_child(node, order, elements)
+          indices = Hash.new(0)
+          order.each do |el|
+            next unless el.element?
+
+            attr_name = elements[el.name]
+            next unless attr_name
+
+            value = node.public_send(attr_name)
+            obj = if value.is_a?(Array)
+                    index = indices[attr_name]
+                    indices[attr_name] += 1
+                    value[index]
+                  elsif value.is_a?(Lutaml::Model::Serializable)
+                    indices[attr_name] += 1
+                    indices[attr_name] == 1 ? value : nil
+                  else
+                    indices[attr_name] += 1
+                    value
+                  end
+            yield obj unless obj.nil? ||
+              (obj.is_a?(String) && obj.empty?)
           end
         end
       end

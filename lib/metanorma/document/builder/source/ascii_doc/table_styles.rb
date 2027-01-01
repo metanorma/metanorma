@@ -38,7 +38,7 @@ module Metanorma
               return out unless node.is_a?(::Lutaml::Model::Serializable)
 
               out << node if node.is_a?(::Ceradoc::CoreModel::Table)
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 next unless value.is_a?(Array) ||
                   value.is_a?(::Lutaml::Model::Serializable)
@@ -96,7 +96,7 @@ module Metanorma
               return unless node.is_a?(::Lutaml::Model::Serializable)
 
               yield node if node.is_a?(::Ceradoc::CoreModel::TextContent)
-              node.class.attributes.each_key do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)

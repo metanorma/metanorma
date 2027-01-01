@@ -34,7 +34,7 @@ module Metanorma
                 if node.is_a?(::Ceradoc::CoreModel::ListItem)
                   extract_anchor(node)
                 end
-                node.class.attributes.each_key do |name|
+                WalkableAttributes.names(node.class).each do |name|
                   value = node.public_send(name)
                   walk(value, seen) if
                     value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)

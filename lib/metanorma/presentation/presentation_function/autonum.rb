@@ -117,6 +117,14 @@ module Metanorma
       old.delete("id")
     end
 
+    # An `id` attribute and an `<index>` element (any prefix) in serialized
+    # markup. Serialized text escapes `<`, so an `<index` tag cannot be
+    # missed; a text shape that matches only runs a query that finds
+    # nothing.
+    MARKUP_ID = /(?:^|\s)id="([^"]*)"/.freeze
+    MARKUP_INDEX_ELEMENT = /<(?:[A-Za-z0-9_.-]+:)?index[\s>\/]/.freeze
+    private_constant :MARKUP_ID, :MARKUP_INDEX_ELEMENT
+
     def semx_fmt_dup(elem)
       add_id(elem)
       # Built inside the element's own document. Parsing a fresh document
@@ -124,10 +132,11 @@ module Metanorma
       # then adopted into the tree and pinned through its context's
       # wrapper registry) was where the presentation stage's memory went:
       # millions of wrappers pinned by thousands of once-used contexts.
+      markup = to_xml(elem.children)
       new = elem.parse_markup_fragment(<<~XML).first
-        <semx xmlns='#{elem.namespace.href}' element='#{elem.name}' source='#{elem['original-id'] || elem['id']}'>#{to_xml(elem.children)}</semx>
+        <semx xmlns='#{elem.namespace.href}' element='#{elem.name}' source='#{elem['original-id'] || elem['id']}'>#{markup}</semx>
       XML
-      strip_duplicate_ids(nil, elem, new)
+      strip_duplicate_ids(nil, elem, new, markup: markup)
       new
     end
 
@@ -139,15 +148,30 @@ module Metanorma
 
     # remove ids duplicated between sem_title and pres_title
     # index terms are assumed transferred to pres_title from sem_title
-    def strip_duplicate_ids(_node, sem_title, pres_title)
+    #
+    # +markup+ is the serialized children of +sem_title+ when the caller
+    # has them (semx_fmt_dup): the duplicate's ids and the index elements
+    # are read off that string instead of running descendant XPath queries
+    # on every duplicate (42k semx duplicates in the PDF Reference).
+    def strip_duplicate_ids(_node, sem_title, pres_title, markup: nil)
       (sem_title && pres_title) or return
-      ids = gather_all_ids(pres_title)
-      sem_title.xpath(".//*[@id]").each do |x|
-        ids.key?(x["id"]) or next
-        x["original-id"] = x["id"]
-        x.delete("id")
+      ids = markup ? markup_ids(markup) : gather_all_ids(pres_title)
+      unless ids.empty?
+        sem_title.xpath(".//*[@id]").each do |x|
+          ids.key?(x["id"]) or next
+          x["original-id"] = x["id"]
+          x.delete("id")
+        end
       end
+      return if markup && !MARKUP_INDEX_ELEMENT.match?(markup)
+
       sem_title.xpath(ns(".//index")).each(&:remove)
+    end
+
+    def markup_ids(markup)
+      markup.scan(MARKUP_ID).each_with_object({}) do |match, ids|
+        ids[match[0]] = true
+      end
     end
 
     def semx(node, label, element = "autonum")

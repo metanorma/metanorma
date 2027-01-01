@@ -76,7 +76,7 @@ module Metanorma
                 node.each { |child| collect_nodes(child, klass, seen, out) }
               elsif node.is_a?(Lutaml::Model::Serializable)
                 out << node if node.is_a?(klass)
-                node.class.attributes.each_key do |name|
+                WalkableAttributes.names(node.class).each do |name|
                   value = node.public_send(name)
                   collect_nodes(value, klass, seen, out) if
                     value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
@@ -159,20 +159,28 @@ module Metanorma
 
             # Consume an inline macro's bracket argument, including any
             # nested bracket pairs in its text, and return the text and the
-            # remainder after the closing bracket.
+            # remainder after the closing bracket. Byte scan (the tokens are
+            # ASCII; a character loop over a UTF-8 run rescans per index).
             def take_bracketed(text)
+              bytes = text.b
               depth = 1
               index = 0
-              while index < text.length
-                char = text[index]
-                if char == "\\"
+              while index < bytes.bytesize
+                byte = bytes.getbyte(index)
+                if byte == 0x5c # "\\"
                   index += 2
                   next
                 end
-                depth += 1 if char == "["
-                if char == "]"
+                depth += 1 if byte == 0x5b # "["
+                if byte == 0x5d # "]"
                   depth -= 1
-                  return [text[0...index], text[(index + 1)..]] if depth.zero?
+                  if depth.zero?
+                    return [
+                      text.byteslice(0, index),
+                      text.byteslice(index + 1, bytes.bytesize - index - 1)
+                        .to_s,
+                    ]
+                  end
                 end
                 index += 1
               end
