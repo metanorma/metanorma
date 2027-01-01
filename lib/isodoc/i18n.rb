@@ -209,7 +209,7 @@ module IsoDoc
     end
 
     def interleave_join(list, enum, between)
-      out = +list[0]
+      out = list[0].dup
       (1...list.size).each do |i|
         out << (i == list.size - 1 ? between : enum)
         out << list[i]
@@ -271,7 +271,8 @@ module IsoDoc
 
     # The literal separators Rhoella::Cldr.list puts between items,
     # recovered with opaque sentinel items so item text never affects the
-    # scan.
+    # scan. The sentinels are plain letters and digits: rhoella strips
+    # private-use characters from the items.
     def cldr_join_separator(count, conn)
       cldr_join_separators(count, conn)&.first
     end
@@ -285,7 +286,7 @@ module IsoDoc
     end
 
     def extract_cldr_join_separators(count, conn)
-      tokens = Array.new(count) { |i| "\u{E000}#{i}\u{E001}" }
+      tokens = Array.new(count) { |i| "xitem#{i}x" }
       joined = Rhoella::Cldr.list(tokens, locale: cldr_lang, conj: conn)
       join_tokens_separators(joined, tokens)
     rescue Rhoella::Error

@@ -1,5 +1,4 @@
 require_relative "../../spec_helper"
-require "open3"
 
 # RactorSeal freezes process-global constants and prepends overrides for
 # exclusive use by non-main Ractors; the main Ractor's state cannot be
@@ -14,7 +13,7 @@ RSpec.describe Metanorma::Compile::RactorSeal do
       require "metanorma/generic"
       #{body}
     RUBY
-    Open3.capture2e(RbConfig.ruby, "-e", script)
+    run_child_ruby(script)
   end
 
   it "lets a non-main Ractor read the sealed Asciidoctor globals" do

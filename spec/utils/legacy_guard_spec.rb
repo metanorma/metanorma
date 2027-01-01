@@ -54,6 +54,11 @@ RSpec.describe Metanorma::Utils::LegacyGuard do
     Open3.capture3(RbConfig.ruby, *args, "-e", script)
   end
 
+  # Under Bundler the child process gets this gem's own lib on its load path.
+  def run_ruby_unbundled(script, load_paths:)
+    Bundler.with_unbundled_env { run_ruby(script, load_paths: load_paths) }
+  end
+
   def probe(require_legacy_first: false)
     stdout, stderr, status = run_ruby(
       probe_script(require_legacy_first: require_legacy_first),
@@ -118,7 +123,7 @@ RSpec.describe Metanorma::Utils::LegacyGuard do
   it "leaves the legacy gem usable standalone when metanorma is not loaded",
      :aggregate_failures do
     stdout, stderr, status =
-      run_ruby(standalone_script, load_paths: [legacy_lib])
+      run_ruby_unbundled(standalone_script, load_paths: [legacy_lib])
     expect(status).to be_success, stderr
     expect(stdout).to start_with(legacy_lib)
     expect(stderr).not_to include("DEPRECATION")
