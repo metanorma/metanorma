@@ -61,22 +61,10 @@ module Metanorma
 
     def idref_validate(doc)
       @log or return
-      checks = Metanorma::Utils.anchor_attributes(presxml: true)
-      by_name = {}
-      checks.each do |elem, attr|
-        (by_name[elem] ||= []) << attr
-      end
-      found = Hash.new { |hash, key| hash[key] = [] }
-      doc.each_node do |x|
-        next unless x.element?
-
-        attrs = by_name[x.name] or next
-        attrs.each do |attr|
-          found[[x.name, attr]] << x unless x[attr].nil?
+      Metanorma::Utils.anchor_attributes(presxml: true).each do |e|
+        doc.xpath("//xmlns:#{e[0]}[@#{e[1]}]").each do |x|
+          idref_validate1(x, e[1])
         end
-      end
-      checks.each do |elem, attr|
-        found[[elem, attr]].each { |x| idref_validate1(x, attr) }
       end
     end
 
@@ -145,23 +133,11 @@ module Metanorma
     end
 
     def xref_new_contenthash_id(docxml, ids)
-      return if ids.empty?
-
-      checks = Metanorma::Utils.anchor_attributes(presxml: true)
-      by_name = {}
-      checks.each do |elem, attr|
-        (by_name[elem] ||= []) << attr
-      end
-      docxml.each_node do |x|
-        next unless x.element?
-
-        attrs = by_name[x.name] or next
-        attrs.each do |attr|
-          value = x[attr]
-          next if value.nil?
-
-          replacement = ids[value] or next
-          x[attr] = replacement
+      Metanorma::Utils.anchor_attributes(presxml: true).each do |e|
+        docxml.xpath("//xmlns:#{e[0]}[@#{e[1]}]").each do |x|
+          ids.has_key?(x[e[1]]) or next
+          ids[x[e[1]]] or next
+          x[e[1]] = ids[x[e[1]]]
         end
       end
     end

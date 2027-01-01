@@ -252,13 +252,24 @@ module Metanorma
       # consecutively across the document. A content citation that was
       # resolved to the entry's identifier before renumbering carries the
       # renumbered identifier afterwards (citeas).
+      BIBLIOGRAPHY_CITATION_CLASSES = [
+        C::Inline::ErefElement,
+        C::ReferenceElements::SourceOrigin,
+        C::ReferenceElements::ReferenceToCitationElement,
+        C::ReferenceElements::Citation,
+      ].freeze
+      private_constant :BIBLIOGRAPHY_CITATION_CLASSES
+
       def renumber_bibliography(root)
         sections = []
+        citation_nodes = []
         SiteModel::ModelWalker.each_node(root) do |node|
           if node.is_a?(
             ::Metanorma::Standoc::Document::Sections::StandardReferencesSection,
           )
             sections << node
+          elsif BIBLIOGRAPHY_CITATION_CLASSES.any? { |klass| node.is_a?(klass) }
+            citation_nodes << node
           end
         end
         citeas_updates = {}
@@ -287,21 +298,13 @@ module Metanorma
         end
         return if citeas_updates.empty?
 
-        update_bibliography_citeas(root, citeas_updates)
+        update_bibliography_citeas(citation_nodes, citeas_updates)
       end
 
       # The content citations whose identifier was renumbered: any reference
       # element carrying a bibitemid and a citeas keeps the two in step.
-      def update_bibliography_citeas(root, updates)
-        element_classes = [
-          C::Inline::ErefElement,
-          C::ReferenceElements::SourceOrigin,
-          C::ReferenceElements::ReferenceToCitationElement,
-          C::ReferenceElements::Citation,
-        ]
-        SiteModel::ModelWalker.each_node(root) do |node|
-          next unless element_classes.any? { |klass| node.is_a?(klass) }
-
+      def update_bibliography_citeas(nodes, updates)
+        nodes.each do |node|
           replacements = updates[node.bibitemid.to_s]
           next unless replacements
 
@@ -1875,6 +1878,8 @@ module Metanorma
             by_name[name] ||= rule
             attr = rule.to
             next unless attr && attributes.key?(attr)
+            next if SKIPPED_SERIALIZED_ATTRIBUTES.include?(attr)
+
             by_name_attr[name] ||= [attr, attributes[attr]]
             next if seen[attr]
 
@@ -1884,8 +1889,7 @@ module Metanorma
           extra_attrs = []
           attributes.each_key do |attr|
             next if seen[attr]
-            next if %i[element_order metadata_entries element_attributes
-                       edges].include?(attr)
+            next if SKIPPED_SERIALIZED_ATTRIBUTES.include?(attr)
 
             extra_attrs << [attr, attributes[attr]]
           end
@@ -1907,7 +1911,10 @@ module Metanorma
 
       SCALAR_ATTRIBUTE_TYPES = %i[string integer float decimal boolean date
                                     datetime date_time time symbol].freeze
-      private_constant :SCALAR_ATTRIBUTE_TYPES
+      SKIPPED_SERIALIZED_ATTRIBUTES = %i[element_order metadata_entries
+                                         element_attributes edges].freeze
+      private_constant :SCALAR_ATTRIBUTE_TYPES,
+                       :SKIPPED_SERIALIZED_ATTRIBUTES
 
       def scalar_definition?(definition)
         return false if definition.union?
@@ -2010,12 +2017,7 @@ module Metanorma
             values << value
           end
         end
-        attributes = plan[:attributes]
-        rules.each do |rule|
-          attr = rule.to
-          next unless attr && attributes.key?(attr)
-
-          definition = attributes[attr]
+        plan[:rule_attrs].each do |attr, definition|
           value = node.public_send(attr)
           if definition&.collection?
             values.concat(Array(value)[consumed[attr]..].to_a)

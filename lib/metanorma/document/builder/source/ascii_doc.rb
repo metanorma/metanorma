@@ -1129,6 +1129,9 @@ module Metanorma
               seen[node] = true
               if node.is_a?(Array)
                 node.each do |child|
+                  next unless child.is_a?(Array) ||
+                    child.is_a?(Lutaml::Model::Serializable)
+
                   restore_protected_markers(child, seen, names_cache)
                 end
               elsif node.is_a?(Lutaml::Model::Serializable)
@@ -1520,7 +1523,12 @@ module Metanorma
 
               seen[core] = true
               if core.is_a?(Array)
-                core.each { |child| merge_definition_list_continuations(child, seen) }
+                core.each do |child|
+                  next unless child.is_a?(Array) ||
+                    child.is_a?(Lutaml::Model::Serializable)
+
+                  merge_definition_list_continuations(child, seen)
+                end
                 return
               end
               return unless core.is_a?(Lutaml::Model::Serializable)
@@ -3489,7 +3497,12 @@ module Metanorma
 
                 seen[current] = true
                 if current.is_a?(Array)
-                  current.reverse_each { |child| stack << child }
+                  current.reverse_each do |child|
+                    if child.is_a?(Array) ||
+                        child.is_a?(Lutaml::Model::Serializable)
+                      stack << child
+                    end
+                  end
                   next
                 end
                 next unless current.is_a?(Lutaml::Model::Serializable)
@@ -3829,6 +3842,9 @@ module Metanorma
               seen[node] = true
               if node.is_a?(Array)
                 node.each do |child|
+                  next unless child.is_a?(Array) ||
+                    child.is_a?(Lutaml::Model::Serializable)
+
                   each_child_list(child, seen, names_cache, &blk)
                 end
                 return
@@ -4377,6 +4393,8 @@ module Metanorma
               seen[node] = true
               if node.is_a?(Array)
                 node.each do |child|
+                  next unless child.is_a?(Array) ||
+                    child.is_a?(Lutaml::Model::Serializable)
                   next if child.is_a?(::Ceradoc::CoreModel::TextContent)
 
                   literal_cross_references(child, seen, names_cache)
@@ -5050,7 +5068,12 @@ module Metanorma
                 seen[current] = true
                 case current
                 when Array
-                  current.reverse_each { |child| stack << [child, in_cell] }
+                  current.reverse_each do |child|
+                    if child.is_a?(Array) ||
+                        child.is_a?(Lutaml::Model::Serializable)
+                      stack << [child, in_cell]
+                    end
+                  end
                   next
                 when ::Ceradoc::CoreModel::TextContent
                   pseudocode = current.attr("pseudocode").to_s == "true"
@@ -5262,7 +5285,12 @@ module Metanorma
 
                 seen[current] = true
                 if current.is_a?(Array)
-                  current.reverse_each { |child| stack << child }
+                  current.reverse_each do |child|
+                    if child.is_a?(Array) ||
+                        child.is_a?(Lutaml::Model::Serializable)
+                      stack << child
+                    end
+                  end
                   next
                 end
                 next unless current.is_a?(Lutaml::Model::Serializable)
