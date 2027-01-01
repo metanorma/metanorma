@@ -236,6 +236,12 @@ module Metanorma
                     previous.match?(/\A\[\[[^\]]+\]\]\z/)
                   next
                 end
+                # A standalone bracketed ellipsis `[…]` would be read as a
+                # block attribute list; escape its bracket so it stays a
+                # paragraph.
+                if stripped == "[…]"
+                  line = line.sub("[", "\\[")
+                end
                 # AsciiDoc ends a paragraph at a block attribute list line
                 # even without a blank line between them (e.g. `&nbsp;`
                 # followed by `[align=center]`); the CoreModel parser would
@@ -3634,7 +3640,7 @@ module Metanorma
                     spliced = Array(child.children)
                     if spliced.empty?
                       node = ::Ceradoc::CoreModel::TextContent.new(
-                        text: child.content.to_s,
+                        text: Replacements.apply(child.content.to_s),
                       )
                       node.source_line = child.source_line if child.source_line
                       updated << node

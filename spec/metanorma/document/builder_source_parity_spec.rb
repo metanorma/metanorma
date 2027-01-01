@@ -435,6 +435,32 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xml).not_to include("<tt>")
   end
 
+  it "keeps a standalone bracketed ellipsis as a paragraph" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      ====
+      […]
+      ====
+    ADOC
+
+    expect(root.to_xml).to include("[…]")
+  end
+
+  it "applies typographic replacements inside smart-quoted backticks" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      "`the methods provide further information on...`".
+    ADOC
+
+    expect(root.to_xml).to include("on…\u200b")
+  end
+
   it "splits an aligned paragraph from a preceding nbsp paragraph" do
     root = build_source(<<~ADOC)
       = Example
