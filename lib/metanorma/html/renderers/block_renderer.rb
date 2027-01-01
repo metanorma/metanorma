@@ -380,9 +380,15 @@ module Metanorma
         def render_unordered_list(ul, **_opts)
           return nil if coordinator.skip_coverpage_node?(ul)
 
-          labeled = ul.listitem&.any? { |li| list_label(li) } || false
+          fmt = safe_attr(ul, :fmt_ul)
+          table = fmt && Array(safe_attr(fmt, :table)).first
+          return render_fmt_list_table(ul, table, "ul") if table
+
+          nobullet = list_nobullet?(ul)
+          labeled = !nobullet &&
+            (ul.listitem&.any? { |li| list_label(li) } || false)
           attrs = element_attrs(id: safe_attr(ul, :id),
-                                class: labeled ? "mn-labeled-list" : nil)
+                                class: (labeled || nobullet) ? "mn-labeled-list" : nil)
           notes = notes_after_items(ul)
           items = Array(ul.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,
@@ -390,6 +396,38 @@ module Metanorma
           end
           render_list_with_attached_notes(ul, items, "ul", attrs,
                                           notes.values.flatten)
+        end
+
+        BULLETLESS_TYPES = %w(nobullet no-bullet none).freeze
+
+        def list_nobullet?(list)
+          type = safe_attr(list, :type_attr) || safe_attr(list, :type)
+          BULLETLESS_TYPES.include?(type.to_s)
+        end
+
+        HTML_ORDERED_LIST_TYPES = {
+          "arabic" => "1", "alphabet" => "a", "alphabet_upper" => "A",
+          "roman" => "i", "roman_upper" => "I"
+        }.freeze
+
+        def ordered_list_type(list)
+          type = safe_attr(list, :type_attr) || safe_attr(list, :type)
+          HTML_ORDERED_LIST_TYPES[type.to_s]
+        end
+
+        # A list with a rendered form of its own (display="table") carries
+        # that form in fmt-ul/fmt-ol; it replaces the semantic list items.
+        # The list's id stays on the wrapper so xrefs to the list resolve.
+        def render_fmt_list_table(list, table, list_tag)
+          content = render_table(table).to_s
+          render_liquid("_element.html.liquid", {
+                          "tag" => "div",
+                          "extra_attrs" => element_attrs(
+                            id: safe_attr(list, :id),
+                            class: "#{list_tag}_wrap",
+                          ),
+                          "content" => content,
+                        })
         end
 
         def render_table_cell(cell, force_tag = nil)
@@ -431,10 +469,17 @@ module Metanorma
         def render_ordered_list(ol, **_opts)
           return nil if coordinator.skip_coverpage_node?(ol)
 
-          labeled = ol.listitem&.any? { |li| list_label(li) } || false
+          fmt = safe_attr(ol, :fmt_ol)
+          table = fmt && Array(safe_attr(fmt, :table)).first
+          return render_fmt_list_table(ol, table, "ol") if table
+
+          nobullet = list_nobullet?(ol)
+          labeled = !nobullet &&
+            (ol.listitem&.any? { |li| list_label(li) } || false)
           attrs = element_attrs(id: safe_attr(ol, :id),
-                                class: labeled ? "mn-labeled-list" : nil,
-                                start: safe_attr(ol, :start), type: safe_attr(ol, :type_attr))
+                                class: (labeled || nobullet) ? "mn-labeled-list" : nil,
+                                start: safe_attr(ol, :start),
+                                type: ordered_list_type(ol))
           notes = notes_after_items(ol)
           items = Array(ol.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,

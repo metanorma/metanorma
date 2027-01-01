@@ -113,6 +113,10 @@ module Metanorma
           norm_ref_preface(f, isodoc)
           unwrap_boilerplate_clauses(f, ".")
         end
+        # Non-normative bibliographies (and any other bibliography
+        # container) also take [.boilerplate] blocks as ordinary
+        # paragraphs, not labelled admonition notes.
+        unwrap_boilerplate_clauses(xmldoc, "//bibliography")
         initial_boilerplate(xmldoc, isodoc)
       end
 
