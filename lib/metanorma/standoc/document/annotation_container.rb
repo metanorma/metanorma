@@ -36,10 +36,14 @@ module Metanorma
       end
 
       attribute :annotations, Annotation, collection: true
+      attribute :fmt_annotation_body,
+                Metanorma::Document::Components::Inline::FmtAnnotationBodyElement,
+                collection: true
 
       xml do
         element "annotation-container"
         map_element "annotation", to: :annotations
+        map_element "fmt-annotation-body", to: :fmt_annotation_body
       end
     end
   end
