@@ -314,6 +314,7 @@ module Metanorma
               out = []
               fence = nil
               table = nil
+              in_list = false
               lines.each do |line|
                 stripped = line.strip
                 if fence
@@ -334,6 +335,7 @@ module Metanorma
                 if stripped.empty?
                   line = line[/\r?\n\z/].to_s
                   out << line
+                  in_list = false
                   next
                 end
                 # A standalone bracketed ellipsis `[…]` would be read as a
@@ -389,20 +391,32 @@ module Metanorma
                 line = line.sub(/\A([^\s:][^:]*::[ \t]*)\+([ \t]*\r?\n?)\z/) do
                   "#{Regexp.last_match(1)}\\+#{Regexp.last_match(2)}"
                 end
+                folded = false
                 if line.match?(/\A=+[ \t]+\S/) && !previous.empty? &&
                     !previous.start_with?("[", ":", "//", "|") &&
                     !previous.match?(/\A[-=.*+_]{4,}\z/) &&
                     !previous.match?(/\A=+[ \t]+\S/)
                   out << " #{line}"
                 elsif list_continuation_line?(line) &&
-                    paragraph_line?(out.last)
+                    !in_list && paragraph_line?(out.last)
                   # A line starting with a list marker inside a wrapped
                   # paragraph is a continuation line (AsciiDoc requires a
                   # blank line before a list); indenting keeps it in the
-                  # paragraph instead of Ceradoc opening a list block.
+                  # paragraph instead of Ceradoc opening a list block. An
+                  # open list item (a list marker and its wrapped lines) is
+                  # not a paragraph: a new list marker there starts the next
+                  # item, not a continuation of the previous item's text.
                   out << " #{line}"
+                  folded = true
                 else
                   out << line
+                end
+                next if folded
+
+                if list_continuation_line?(line)
+                  in_list = true
+                elsif line.match?(/\A=+[ \t]+\S/)
+                  in_list = false
                 end
               end
               out.join

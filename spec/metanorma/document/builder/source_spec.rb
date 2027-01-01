@@ -918,6 +918,47 @@ RSpec.describe Metanorma::Document::Builder::Source do
     expect(nodes_of(document, core::ListBlock)).to be_empty
   end
 
+  it "starts a new outer list item after a wrapped nested list item" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      * Supply method:
+      ** For digital repromat, see A-502.
+      ** For analogue repromat: shipping method and packaging (to prevent damage in
+      transit). See also A-503.
+      * Acknowledgement of receipt.
+      * Financial arrangements if required, see A-600.
+    ADOC
+    lists = nodes_of(document, core::ListBlock)
+    expect(lists.size).to eq(1)
+    expect(lists.first.items.size).to eq(3)
+    expect(lists.first.items.map(&:content)).to include("Acknowledgement of receipt.")
+    expect(lists.first.items.map(&:content).join(" ")).not_to include("* Acknowledgement")
+    expect(lists.first.items.first.nested_list.items.size).to eq(2)
+  end
+
+  it "keeps a continuation image block before the next list item" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      * First item:
+      +
+      image::images/one.png[One]
+      * Second item:
+      +
+      image::images/two.png[Two]
+    ADOC
+    lists = nodes_of(document, core::ListBlock)
+    expect(lists.size).to eq(1)
+    expect(lists.first.items.size).to eq(2)
+    paragraphs = nodes_of(document, core::ParagraphBlock).map(&:content)
+    expect(paragraphs.join(" ")).not_to include("image::")
+  end
+
   it "restores a leading inline anchor at the start of its paragraph" do
     document = described_class.parse(
       "= Example\n\n== Clause\n\n[[REQ_r1]]The text. [[REQ_r2]]More text.\n",
