@@ -11,6 +11,7 @@
 # end
 
 require "nokogiri"
+require "tmpdir"
 
 # Relaton::Db asks api.relaton.org before the flavor's own `get` (on by
 # default since relaton 3.1.5x), which bypasses the mocked
@@ -194,13 +195,23 @@ LOCAL_CACHED_ISOBIB_BLANK_HDR = <<~HDR.freeze
 
 HDR
 
+# Relaton rewrites _versions.json even on a cache hit. Give each spec
+# process a writable copy so cached lookups leave the fixture intact.
+scratch = File.expand_path("../tmp/scratch", __dir__)
+FileUtils.mkdir_p(scratch)
+RELATON_SPEC_CACHE = Dir.mktmpdir("relatondb-", scratch).freeze
+FileUtils.cp_r(File.join(__dir__, "relatondb/cache"), RELATON_SPEC_CACHE)
+RSpec.configure do |config|
+  config.after(:suite) { FileUtils.remove_entry(RELATON_SPEC_CACHE) }
+end
+
 LOCAL_ONLY_CACHED_ISOBIB_BLANK_HDR = <<~HDR.freeze
   = Document title
   Author
   :docfile: test.adoc
   :nodoc:
   :novalid:
-  :local-cache-only: spec/relatondb
+  :local-cache-only: #{RELATON_SPEC_CACHE}
 
 HDR
 
