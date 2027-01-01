@@ -41,42 +41,66 @@ module Metanorma
     # Handler entries for the default registry, in registration order.
     @default_hooks = []
 
+    # The model gems seed the default registries when they load. Loading
+    # them lazily keeps the large Components model graph out of a compile
+    # that never projects a document to Mirror.
+    def self.ensure_seeds_loaded!
+      return if defined?(::Ractor) && ::Ractor.current != ::Ractor.main
+      return if @seeds_loaded
+
+      @seeds_loaded = true
+      if defined?(::Metanorma::Document) &&
+          ::Metanorma::Document.const_defined?(:MirrorSeed, false)
+        ::Metanorma::Document::MirrorSeed.register
+      end
+      if defined?(::Metanorma::Standoc) &&
+          ::Metanorma::Standoc.const_defined?(:MirrorSeed, false)
+        ::Metanorma::Standoc::MirrorSeed.register
+      end
+    end
+
     def self.register_default(&block)
       @default_hooks << block
       publish_ractor_state!
     end
 
     def self.default_hooks
+      ensure_seeds_loaded!
       Ractor.current == Ractor.main ? @default_hooks : @ractor_default_hooks
     end
 
     # Inline element classes -> mark builders (e.g. EmRawElement ->
     # emphasis mark).
     def self.mark_builders
+      ensure_seeds_loaded!
       Ractor.current == Ractor.main ? (@mark_builders ||= ClassTable.new) : @ractor_mark_builders
     end
 
     # Inline element classes -> rich-HTML renderer lambdas (stem, xref,
     # link, eref, fn, span, br).
     def self.rich_html_renderers
+      ensure_seeds_loaded!
       Ractor.current == Ractor.main ? (@rich_html_renderers ||= ClassTable.new) : @ractor_rich_html_renderers
     end
 
     # Inline element classes -> plain-text substitutions (TabElement ->
     # " ", BrElement -> "\n").
     def self.inline_text_substitutions
+      ensure_seeds_loaded!
       Ractor.current == Ractor.main ? (@inline_text_substitutions ||= ClassTable.new) : @ractor_inline_text_substitutions
     end
 
     # Inline element classes -> SIMPLE_WRAPS mark types (see
     # Handlers::Inline::Catalog).
     def self.simple_inline_elements
+      ensure_seeds_loaded!
       Ractor.current == Ractor.main ? (@simple_inline_elements ||= ClassTable.new) : @ractor_simple_inline_elements
     end
 
     # Element classes recognized as semx wrappers (cross-reference
     # carriers); payload is always true.
     def self.semx_elements
+      ensure_seeds_loaded!
       Ractor.current == Ractor.main ? (@semx_elements ||= ClassTable.new) : @ractor_semx_elements
     end
 
@@ -88,12 +112,14 @@ module Metanorma
       attr_writer :inline_content_iterator
 
       def inline_content_iterator
+        ensure_seeds_loaded!
         Ractor.current == Ractor.main ? @inline_content_iterator : @ractor_inline_content_iterator
       end
     end
 
     def self.default_registry
       if Ractor.current == Ractor.main
+        ensure_seeds_loaded!
         @default_registry ||= build_default_registry
       else
         @ractor_default_registry
@@ -101,6 +127,7 @@ module Metanorma
     end
 
     def self.build_default_registry
+      ensure_seeds_loaded!
       DefaultRegistry.build
     end
 

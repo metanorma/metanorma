@@ -41,7 +41,6 @@ module Metanorma
 end
 
 require_relative "mirror"
-Metanorma::Standoc::MirrorSeed.register
 
 if defined?(Metanorma::Registry)
   Metanorma::Registry.instance.register(Metanorma::Standoc::Processor)

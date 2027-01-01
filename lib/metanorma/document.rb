@@ -87,4 +87,3 @@ module Metanorma
 end
 
 require_relative "mirror"
-Metanorma::Document::MirrorSeed.register
