@@ -38,6 +38,44 @@ RSpec.describe Metanorma::Presentation::XMLConvert do
 
       expect(ieee).not_to eq(iso)
     end
+
+    it "returns internal anchor identifiers unchanged" do
+      ["express/application_context_schema", "action_schema.exp",
+       "action_schema.html"].each do |anchor|
+        expect(converter.pubid_parse(anchor)).to eq(anchor)
+        expect(pubid_memo[anchor]).to eq(anchor)
+      end
+    end
+
+    it "walks the flavors for lower-case slugs that are not anchor shapes" do
+      # Lower-case slugs without an underscore or dot are claimed by the
+      # registry walk; only anchor shapes short-circuit.
+      expect(converter.pubid_parse("iso/iec")).to include("<span")
+      expect(converter.pubid_parse("express/foo")).to include("<span")
+      expect(converter.pubid_parse("IANA foo_bar")).to include("<span")
+    end
+  end
+
+  describe "#pubid_anchor_identifier?" do
+    it "recognises repository paths and schema attachment names" do
+      ["express/application_context_schema", "express/foo.bar",
+       "action_schema.exp", "action_schema.html"].each do |anchor|
+        expect(converter.pubid_anchor_identifier?(anchor)).to be(true)
+      end
+    end
+
+    it "leaves other identifiers to the flavor walk" do
+      ["iso/iec", "express/foo", "IANA foo_bar", "ISO 10303-1", "HTML",
+       "action_schema_expg1;to/through!uuid_attribute_schema_expg2",
+       "action_schema.exp/", "ACTION_SCHEMA.EXP", "", nil].each do |id|
+        expect(converter.pubid_anchor_identifier?(id)).to be(false)
+      end
+    end
+
+    it "does not short-circuit identifiers beyond the pubid length limit" do
+      expect(converter.pubid_anchor_identifier?("a_" + ("b" * 1100)))
+        .to be(false)
+    end
   end
 
   describe "#pubid_parse_many" do
