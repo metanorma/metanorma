@@ -14,6 +14,7 @@ module Metanorma
           attribute :indent, :string
           attribute :bare, :boolean
           attribute :json_type, :string
+          attribute :type_attr, :string
           attribute :fmt_ul, "Metanorma::Document::Components::Lists::FmtUlElement"
 
           def json_type
@@ -30,6 +31,7 @@ module Metanorma
             element "ul"
             ordered
             map_attribute "id", to: :id
+            map_attribute "type", to: :type_attr
             map_attribute "semx-id", to: :semx_id
             map_attribute "original-id", to: :original_id
             map_attribute "nobullet", to: :nobullet
