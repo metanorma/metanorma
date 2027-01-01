@@ -10,6 +10,8 @@ module Metanorma
           attribute :unnumbered, :boolean
           attribute :anchor, :string
           attribute :subsequence, :string
+          # The number the author set by hand.
+          attribute :number, :string
           attribute :filename, :string
           attribute :src, :string
           attribute :lang, :string
@@ -45,6 +47,7 @@ module Metanorma
             map_element "fmt-name", to: :fmt_name
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence
+            map_attribute "number", to: :number
             map_attribute "src", to: :src
             map_attribute "filename", to: :filename
             map_attribute "lang", to: :lang
