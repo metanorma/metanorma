@@ -266,6 +266,8 @@ module Metanorma
       # supplies only a clause list labeller, so deeper lists share its counter.
       def scope_jis_lists(instances)
         style = instances.find { |i| i["name"] == "JisLabelStyle" } or return
+        # kaleidl hands its properties out frozen; the style's lists grow here.
+        style["properties"] = style["properties"].transform_values(&:dup)
         scope_jis_terms(instances, style)
         return if instances.any? { |i| i["name"] == "SubclauseListLabeller" }
 
