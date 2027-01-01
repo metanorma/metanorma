@@ -17,10 +17,12 @@
   --mn-primary-light: var(--site-color-primary-light, var(--site-surface-2, #eef5f8));
   --mn-accent: var(--site-color-accent, var(--mn-primary));
   --mn-accent-light: var(--site-color-accent-light, var(--mn-primary-light));
-  --mn-header-bg: var(--site-topbar-bg, #ffffff);
+  /* No fallback colour for these two: outside the site runtime the header and
+     cover then use their own gradient, which their white text needs. */
+  --mn-header-bg: var(--site-topbar-bg);
+  --mn-cover-bg: var(--site-bg);
   --mn-footer-border: var(--site-border, #e1e6ec);
   --mn-progress-color: var(--site-accent, var(--mn-primary));
-  --mn-cover-bg: var(--site-bg, #fafbfc);
   --mn-cover-separator: var(--site-border, #e1e6ec);
   --mn-gradient: linear-gradient(135deg, var(--mn-primary), var(--mn-accent));
   --color-bg: var(--site-bg, #fafbfc);
