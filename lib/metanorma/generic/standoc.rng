@@ -3084,23 +3084,35 @@ Normative References contents contain normative references, but as a clause in t
     </element>
   </define>
   <define name="EmbeddedSvg">
-    <element>
-      <choice>
-        <name>svg</name>
-        <name ns="http://www.w3.org/2000/svg">svg</name>
-      </choice>
-      <zeroOrMore>
-        <attribute>
-          <anyName/>
-          <text/>
-        </attribute>
-      </zeroOrMore>
-      <zeroOrMore>
-        <choice>
-          <text/>
-          <ref name="AnyElementWithAttributes"/>
-        </choice>
-      </zeroOrMore>
-    </element>
+    <choice>
+      <element name="svg">
+        <zeroOrMore>
+          <attribute>
+            <anyName/>
+            <text/>
+          </attribute>
+        </zeroOrMore>
+        <zeroOrMore>
+          <choice>
+            <text/>
+            <ref name="AnyElementWithAttributes"/>
+          </choice>
+        </zeroOrMore>
+      </element>
+      <element name="svg" ns="http://www.w3.org/2000/svg">
+        <zeroOrMore>
+          <attribute>
+            <anyName/>
+            <text/>
+          </attribute>
+        </zeroOrMore>
+        <zeroOrMore>
+          <choice>
+            <text/>
+            <ref name="AnyElementWithAttributes"/>
+          </choice>
+        </zeroOrMore>
+      </element>
+    </choice>
   </define>
 </grammar>
