@@ -1791,17 +1791,24 @@ module Metanorma
         key = [notation, block, text]
         fragment = (@stem_mathml ||= {})[key]
         unless fragment
-          parsed = begin
-            ::Plurimath::Math.parse(text, notation)
-          rescue ::Plurimath::Math::ParseError
-            unsupported(node, path, "#{stem_type} math Plurimath cannot read")
-          end
           if notation == "asciimath" && keep_asciimath?
+            begin
+              ::Plurimath::Math.parse(text, notation)
+            rescue ::Plurimath::Math::ParseError
+              unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+            end
             return C::Inline::StemInlineElement.new(block: block,
                                                     stem_type: stem_type,
                                                     text: [text])
           end
-          fragment = mathml_fragment(parsed, block, notation, text)
+          fragment = StemMathCache.fetch(key) do
+            parsed = begin
+              ::Plurimath::Math.parse(text, notation)
+            rescue ::Plurimath::Math::ParseError
+              unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+            end
+            mathml_fragment(parsed, block, notation, text)
+          end
           @stem_mathml[key] = fragment
         end
 

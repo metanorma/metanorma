@@ -91,6 +91,22 @@ RSpec.describe Metanorma::Document::Builder do
     expect(stems[0].math.first.to_xml).to eq(stems[1].math.first.to_xml)
   end
 
+  it "reuses a cached stem MathML fragment across builds" do
+    previous = ENV.delete(Metanorma::Document::StemMathCache::ENV_KEY)
+    Dir.mktmpdir("stem-math-cache") do |dir|
+      ENV[Metanorma::Document::StemMathCache::ENV_KEY] = dir
+      stem = core::StemElement.new(stem_type: "asciimath", content: "a+b")
+      first = described_class.build(document(core::ParagraphBlock.new(children: [stem])))
+      second = described_class.build(document(core::ParagraphBlock.new(children: [stem])))
+
+      expect(first.sections.clause.first.paragraphs.first.stem.first.math.first.to_xml)
+        .to eq(second.sections.clause.first.paragraphs.first.stem.first.math.first.to_xml)
+      expect(Dir.glob(File.join(dir, "*.mathml")).size).to eq(1)
+    end
+  ensure
+    ENV[Metanorma::Document::StemMathCache::ENV_KEY] = previous
+  end
+
   it "rejects a stem its notation does not parse" do
     expect do
       described_class.build(document(core::StemBlock.new(language: "latex", content: "\\frac{1}")))
