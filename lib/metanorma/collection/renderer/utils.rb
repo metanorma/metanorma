@@ -115,7 +115,15 @@ module Metanorma
           .root
         newbib["id"] = bib["id"]
         bib["anchor"] and newbib["anchor"] = bib["anchor"]
+        hidden_entry?(bib) or newbib.remove_attribute("hidden")
         newbib
+      end
+
+      # A replacement is hidden only where the entry it replaces was: the
+      # member's own bibliography entry for a sibling stays listed.
+      def hidden_entry?(bib)
+        bib["hidden"] == "true" ||
+          !bib.at("./ancestor::*[@hidden = 'true']").nil?
       end
 
       def hidden_bibitem_xml(docid)

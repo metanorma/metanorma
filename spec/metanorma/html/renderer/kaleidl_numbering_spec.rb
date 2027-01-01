@@ -47,6 +47,19 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
     end
   end
 
+  # The Labeller rescopes a profile whose style is JisLabelStyle before
+  # labelling; the real one ships in metanorma-jis, so this renames ISO's.
+  it "rescopes a JIS profile and prints kaleidl's numbers with it" do
+    Dir.mktmpdir do |dir|
+      profile = File.join(dir, "jis_label_style.lml")
+      File.write(profile, File.read(iso_profile)
+        .sub("instance ISOIECLabelStyle", "instance JisLabelStyle"))
+      html = Metanorma::Html::Generator.generate(document,
+                                                 labeller_profile: profile)
+      expect(html).to include("Figure</span> 1</span>")
+    end
+  end
+
   # The profile cannot count on from a number like "A.5", nor count figures
   # of a class apart, so those keep isodoc's numbers and the others do not.
   # The fixture's isodoc numbers are 7, Table 5 and Figure 4.
