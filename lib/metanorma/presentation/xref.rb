@@ -68,6 +68,7 @@ module Metanorma
 
     # extract names for all anchors, xref and label
     def parse(docxml)
+      @anchors_previous = @anchors.transform_values(&:dup) unless @anchors.empty?
       @doctype = docxml.at(ns("//bibdata/ext/doctype"))&.text
       @seen = SeenAnchor.new(docxml)
       amend_preprocess(docxml) if @parse_settings.empty?
@@ -80,13 +81,29 @@ module Metanorma
     end
 
     def localise_anchors(type = nil)
-      @anchors.each_value do |v|
+      @anchors.each do |id, v|
         type && v[:type] != type and next
         %i(label value xref xref_bare modspec).each do |t|
-          v[t] && !v[t].empty? or next
-          v[t] = @i18n.l10n(v[t])
+          val = v[t]
+          val && !val.empty? or next
+          @anchors_previous&.dig(id, t) == val and next
+          v[t] = localised_anchor_value(id, t, val)
         end
       end
+    end
+
+    # A label repeated across parse passes (and across the document) has
+    # one localised form per converter; parsing its markup again dominated
+    # the re-parses, and the per-parse anchor snapshot already skips values
+    # that were not rebuilt.
+    def localised_anchor_value(id, field, value)
+      cache = (@anchor_l10n_cache ||= {})
+      entry = cache.dig(id, field)
+      return entry[1] if entry && entry[0] == value
+
+      localized = @i18n.l10n(value)
+      (cache[id] ||= {})[field] = [value, localized]
+      localized
     end
 
     def ns(xpath)
