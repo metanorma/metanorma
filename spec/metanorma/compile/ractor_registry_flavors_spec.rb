@@ -28,9 +28,7 @@ RSpec.describe "worker Registry and flavor table" do
         ]
       end
 
-      got = Timeout.timeout(120) do
-        defined?(Ractor::Port) ? probe.value : probe.take
-      end
+      got = Timeout.timeout(120) { probe.value }
       raise got.inspect unless got[0] == backends.sort
       raise got.inspect unless got[1] == flavors.sort
       raise "no generic processor in worker" unless got[2]
