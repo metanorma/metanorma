@@ -1759,7 +1759,10 @@ module Metanorma
               image = collect_nodes(parsed, ::Ceradoc::CoreModel::Image)
                 .first
               unless image
-                match = /\Aimage::([^\[]+)\[([^\]]*)\]\z/.match(content)
+                # The attribute list may itself carry brackets (escaped in
+                # the source): the macro runs from the first `[` to the
+                # line's closing `]`.
+                match = /\Aimage::([^\[]+)\[(.*)\]\z/.match(content)
                 return unless match
 
                 image = ::Ceradoc::CoreModel::Image.new(

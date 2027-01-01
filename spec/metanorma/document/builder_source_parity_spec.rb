@@ -371,6 +371,21 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(figure.image.source).to eq("_plantuml_images/a.svg")
   end
 
+  it "recovers an image whose alt text carries escaped brackets" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      image::images/symbol.png[\\[green\\] or \\[magenta\\] N22]
+    ADOC
+
+    figure = first_clause(root).figures.first
+    expect(figure.image.source).to eq("images/symbol.png")
+    expect(figure.image.alt).to eq("[green] or [magenta] N22")
+    expect(first_clause(root).paragraphs).to be_nil
+  end
+
   it "keeps a curly apostrophe in a block caption" do
     root = build_source(<<~ADOC)
       = Example
