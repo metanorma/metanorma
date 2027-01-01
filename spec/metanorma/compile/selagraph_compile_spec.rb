@@ -32,4 +32,31 @@ RSpec.describe "Metanorma::Compile Selagraph source" do
       expect(File.read(html)).to include("This document specifies rice.")
     end
   end
+
+  it "treats the CLI default asciidoc format as a .sel source when the extension is .sel" do
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, "rice.sel")
+      File.write(source, <<~SEL)
+        meta {
+          mn-document-class: generic
+          language: en
+        }
+
+        = Rice
+
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        This document specifies rice.
+      SEL
+      compiler = Metanorma::Compile.new(on_error: :return)
+      compiler.compile(source, format: :asciidoc,
+                       extension_keys: [:html], output_dir: dir,
+                       agree_to_terms: true, continue_without_fonts: true,
+                       novalid: true)
+      expect(compiler.errors).to eq([])
+      expect(File.read(File.join(dir, "rice.html")))
+        .to include("This document specifies rice.")
+    end
+  end
 end

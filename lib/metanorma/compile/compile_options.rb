@@ -37,7 +37,14 @@ module Metanorma
         extract_flavor_options(options, o)
         extract_dir_options(options, o, filename)
         extract_extension_options(options, o)
-        options[:format] ||= source_format(filename)
+        format = source_format(filename)
+        options[:format] ||= format
+        # The metanorma CLI passes its default `-f asciidoc` even for a .sel
+        # source, so a .sel extension selects the Selagraph format over that
+        # default; an explicit non-default format is preserved.
+        if format == :selagraph && options[:format].to_s == "asciidoc"
+          options[:format] = :selagraph
+        end
         options[:filename] = filename
         options[:fontlicenseagreement] ||= "no-install-fonts"
         options[:novalid] = o[:novalid] if o[:novalid]
