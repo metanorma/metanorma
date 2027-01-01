@@ -129,15 +129,7 @@ because they are load-bearing for image-map functionality (svgmap hyperlink targ
         <ref name="OptionalId"/>
         <ref name="ImageAttributes"/>
         <optional>
-          <element name="svg">
-            <a:documentation>image can contain SVG XML, which is used to access its identifiers within the Metanorma XML</a:documentation>
-            <oneOrMore>
-              <choice>
-                <text/>
-                <ref name="AnyElement"/>
-              </choice>
-            </oneOrMore>
-          </element>
+          <ref name="EmbeddedSvg"/>
         </optional>
       </element>
     </define>
@@ -802,15 +794,7 @@ and `default` for the fallback. The presence of an altsource tagged `default` is
           </ref>
           <ref name="ImageBody"/>
         </element>
-        <element name="svg">
-          <a:documentation>Add svg mark up to image</a:documentation>
-          <oneOrMore>
-            <choice>
-              <text/>
-              <ref name="AnyElement"/>
-            </choice>
-          </oneOrMore>
-        </element>
+        <ref name="EmbeddedSvg"/>
       </choice>
     </define>
     <define name="ImageAttributes">
@@ -846,15 +830,7 @@ and `default` for the fallback. The presence of an altsource tagged `default` is
   <!-- end overrides -->
   <define name="ImageBody">
     <optional>
-      <element name="svg">
-        <a:documentation>image can contain SVG XML, which is used to access its identifiers within the Metanorma XML</a:documentation>
-        <oneOrMore>
-          <choice>
-            <text/>
-            <ref name="AnyElement"/>
-          </choice>
-        </oneOrMore>
-      </element>
+      <ref name="EmbeddedSvg"/>
     </optional>
     <zeroOrMore>
       <ref name="altsource">
@@ -3217,4 +3193,41 @@ Normative References contents contain normative references, but as a clause in t
   <start>
     <ref name="standard-document"/>
   </start>
+  <define name="AnyElementWithAttributes">
+    <element>
+      <anyName/>
+      <zeroOrMore>
+        <attribute>
+          <anyName/>
+          <text/>
+        </attribute>
+      </zeroOrMore>
+      <zeroOrMore>
+        <choice>
+          <text/>
+          <ref name="AnyElementWithAttributes"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="EmbeddedSvg">
+    <element>
+      <choice>
+        <name>svg</name>
+        <name ns="http://www.w3.org/2000/svg">svg</name>
+      </choice>
+      <zeroOrMore>
+        <attribute>
+          <anyName/>
+          <text/>
+        </attribute>
+      </zeroOrMore>
+      <zeroOrMore>
+        <choice>
+          <text/>
+          <ref name="AnyElementWithAttributes"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
 </grammar>

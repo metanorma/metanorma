@@ -79,6 +79,29 @@ RSpec.describe Metanorma::Standoc do
       expect([d.severity, d.policy]).to eq [2, "warning"]
     end
 
+    it "accepts an SVG-namespaced embedded SVG with attributes" do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="main">T</title>
+            <docidentifier primary="true" type="ISO">1</docidentifier>
+            <docnumber>1</docnumber>
+            <contributor><role type="author"/><organization>
+              <name>A</name>
+              <logo><image src="x.svg" mimetype="image/svg+xml"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect x="0" y="0" width="10" height="10" style="fill:red"/></svg></image></logo>
+            </organization></contributor>
+            <language>en</language><script>Latn</script>
+          </bibdata>
+          <sections><clause id="c" obligation="normative"><title id="t">S</title><p id="p">Text.</p></clause></sections>
+        </metanorma>
+      XML
+      validator = validator_class.new(xml)
+      validator.schema_validate(nil, schema)
+
+      expect(validator.log.diagnostics).to be_empty
+    end
+
     # The schematron channel waits for #1381: this card ships the RNG
     # channel only, so the Schema mixin defines no schematron methods
     # and loads no schematron engine.
