@@ -37,7 +37,7 @@ module Metanorma
         extract_flavor_options(options, o)
         extract_dir_options(options, o, filename)
         extract_extension_options(options, o)
-        options[:format] ||= :asciidoc
+        options[:format] ||= source_format(filename)
         options[:filename] = filename
         options[:fontlicenseagreement] ||= "no-install-fonts"
         options[:novalid] = o[:novalid] if o[:novalid]
@@ -53,6 +53,14 @@ module Metanorma
         opt[:extension_keys]&.empty? and opt[:extension_keys] = nil
       end
 
+      def source_format(filename)
+        filename = filename.path if filename.is_a?(Tempfile)
+        case File.extname(filename.to_s).downcase
+        when ".sel" then :selagraph
+        else :asciidoc
+        end
+      end
+
       def options_in_file(filename)
         # the adoc preprocessing path re-extracts options from a Tempfile
         filename = filename.path if filename.is_a?(Tempfile)
@@ -60,9 +68,46 @@ module Metanorma
         # XML inputs carry no AsciiDoc header options; booting the adoc
         # pipeline for them only drags every plugin into the compile.
         return extract_xml_options(content) if filename.end_with?(".xml")
+        return extract_selagraph_options(content) if filename.end_with?(".sel")
 
         Metanorma::Input::Header.extract_metanorma_options(content)
           .merge(extract_xml_options(content))
+      end
+
+      # Selagraph's document attributes and metadata block carry the same
+      # compile options an AsciiDoc header does; read them off the parsed
+      # CoreModel instead of running the AsciiDoc header splitter.
+      def extract_selagraph_options(content)
+        require "ceradoc"
+        core = ::Ceradoc.parse(content, format: :selagraph)
+        attrs = Array(core.attributes&.entries).to_h do |entry|
+          [entry.key.to_s, entry.value.to_s]
+        end
+        meta = lambda do |name|
+          values = [attrs[name], attrs["meta.#{name}"]]
+          values.find { |value| !value.nil? && !value.empty? }
+        end
+        type = meta.call("mn-document-class") || meta.call("document-class") ||
+          meta.call("mn-flavor") || meta.call("flavor")
+        extensions = meta.call("mn-output-extensions") ||
+          meta.call("output-extensions")
+        relaton = meta.call("mn-relaton-output-file") ||
+          meta.call("relaton-output-file")
+        keep_asciimath = meta.call("mn-keep-asciimath") ||
+          meta.call("keep-asciimath")
+        asciimath = if keep_asciimath.nil? || keep_asciimath == "false"
+                      nil
+                    else
+                      true
+                    end
+        novalid = !attrs["novalid"].nil? || nil
+        {
+          type: type&.strip,
+          extensions: extensions&.strip,
+          relaton: relaton&.strip,
+          asciimath: asciimath,
+          novalid: novalid,
+        }.compact
       end
 
       def extract_flavor_options(options, options_in_file)

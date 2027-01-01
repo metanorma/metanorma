@@ -70,8 +70,8 @@ module Metanorma
           # or attribute entry, no `::` macro), so the plugin source hooks
           # have nothing to expand and their per-document processors are not
           # started.
-          def parse_inline(source)
-            adapter_for(:asciidoc).parse_inline(source)
+          def parse_inline(source, format: :asciidoc)
+            adapter_for(format).parse_inline(source)
           end
 
           # The adapter serving +format+: the one that declared the name,
@@ -159,6 +159,7 @@ module Metanorma
         autoload :AsciiDoc, "#{__dir__}/source/ascii_doc"
         autoload :Format, "#{__dir__}/source/format"
         autoload :Markdown, "#{__dir__}/source/markdown"
+        autoload :Selagraph, "#{__dir__}/source/selagraph"
 
         # Resolve every adapter at load time and freeze the table: worker
         # Ractors read it, and may neither observe a mutable constant nor
