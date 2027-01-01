@@ -90,14 +90,18 @@ module Metanorma
         host: host,
       ).first
       xml = if wrapper
-              Moxml::DocumentFragment.new(wrapper, context)
+              wrapper
             else
               Moxml::DocumentFragment.parse(text, context)
             end
       wrap_tt_children_in_esc(xml) if text.is_a?(String) && text.include?("tt")
       t = []
       esc_indices = Set.new
-      collect_l10n_text_nodes(xml.children, t, esc_indices, false)
+      if wrapper && text.is_a?(String) && !text.include?("&")
+        collect_l10n_text_nodes_fast(wrapper, t, esc_indices)
+      else
+        collect_l10n_text_nodes(xml.children, t, esc_indices, false)
+      end
       text_cache = build_text_cache(t, options[:prev], options[:foll])
 
       [t, text_cache, xml, options[:prev], options[:foll], esc_indices]
@@ -134,6 +138,23 @@ module Metanorma
           child_esc = in_esc || node.name.split(":").last == "esc"
           collect_l10n_text_nodes(node.children, text_nodes, esc_indices,
                                   child_esc)
+        end
+      end
+    end
+
+    # Native descendant walk for fragments without entities; falls back
+    # to the recursive collector, which tracks <esc> context, when an
+    # escaped element is present.
+    def collect_l10n_text_nodes_fast(root, text_nodes, esc_indices)
+      root.each_node do |node|
+        if node.text? || node.cdata?
+          text_nodes << node unless node.text.empty?
+        elsif node.element? && node.name.split(":").last == "esc"
+          text_nodes.clear
+          esc_indices.clear
+          collect_l10n_text_nodes(root.children, text_nodes, esc_indices,
+                                  false)
+          return
         end
       end
     end
@@ -289,7 +310,11 @@ module Metanorma
     def to_xml(node)
       return unless node
 
-      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      if node.respond_to?(:inner_xml)
+        node.inner_xml
+      else
+        node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      end
     end
   end
 end
