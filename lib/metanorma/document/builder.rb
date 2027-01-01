@@ -1113,14 +1113,18 @@ module Metanorma
             unsupported(node, path,
                         "linked or captioned inline image")
           end
-          source = node.src
+          source = image_source(node)
+          media_type = image_type(source)
           inline = SvgImages.inline_content(
             source, @node&.attr("docdir") || Dir.pwd,
           )
           append(parent, "image",
-                 C::IdElements::Image.new(source: source,
+                 C::IdElements::Image.new(source: image_uri(source, media_type),
+                                          type: media_type,
+                                          filename: source,
                                           alt: unquoted_alt(node.alt),
-                                          width: node.width, height: node.height,
+                                          width: node.width || "auto",
+                                          height: node.height || "auto",
                                           inline_svg: inline))
         when CORE::TextContent
           macro_text(parent, node.text)
