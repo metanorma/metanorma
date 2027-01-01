@@ -253,7 +253,15 @@ module Metanorma
       docid_all_parts(text, citation)
       fragment_verbatim_text?(text) and
         return text_node_xml(text.gsub(/ /, "\u00a0"))
-      x = Moxml.parse("<doc>#{text}</doc>").root
+      # A publisher name in a citation may contain a bare ampersand (for
+      # example "John Wiley & Sons, Inc"): escape ampersands that do not
+      # already start a markup entity or character reference before reading
+      # the value as an XML fragment.
+      escaped = text.gsub(
+        /&(?!(?:[A-Za-z_][A-Za-z0-9_.:-]*|#[0-9]+|#x[0-9A-Fa-f]+);)/,
+        "&amp;",
+      )
+      x = Moxml.parse("<doc>#{escaped}</doc>").root
       (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
         n.replace(n.text.gsub(/ /, "&#xa0;"))
       end

@@ -89,6 +89,12 @@ RSpec.describe Metanorma::Presentation do # rubocop:disable RSpec/SpecFilePathFo
     expect(convert.docid_l10n("ISO 712")).to eq("ISO\u00a0712")
   end
 
+  it "escapes a bare ampersand in a document identifier" do
+    expect(convert.docid_l10n("John Wiley & Sons, Inc"))
+      .to eq("John\u00a0Wiley\u00a0&amp;\u00a0Sons,\u00a0Inc")
+    expect(convert.docid_l10n("A &amp; B")).to eq("A\u00a0&amp;\u00a0B")
+  end
+
   it "renders stripsemx with the parse path's bytes" do
     inputs = text_inputs + markup_inputs
     expect(inputs.map { |i| [i, xrefs.stripsemx(i).b] })
