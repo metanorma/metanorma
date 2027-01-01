@@ -522,6 +522,24 @@ RSpec.describe Metanorma::Document::Builder::Source do
         .to eq(["bold"])
     end
 
+    it "installs the inline macro serializer without shared class state" do
+      definition_lists =
+        Metanorma::Document::Builder::Source::AsciiDoc::DefinitionLists
+      registry = Ceradoc::AsciiDoc::Serializer::ElementRegistry
+      model = Ceradoc::AsciiDoc::Model::Inline::Macro
+      source = <<~ADOC
+        = Example
+
+        Term:: The unit ((kilogram)) is defined.
+      ADOC
+      described_class.parse(source, format: :asciidoc)
+
+      expect(registry.registered?(model)).to be(true)
+      expect(definition_lists.instance_variable_defined?(
+        :@macro_serializer_registered,
+      )).to be(false)
+    end
+
     it "restores a hard line break inside a definition item" do
       source = <<~ADOC
         = Example

@@ -33,11 +33,11 @@ module Metanorma
             # the generic inline macro in the installed version; the
             # definition rebuild serializes macro content (`index:see[...]`,
             # `footnote:...` text), so install the plain notation when the
-            # registry holds none.
+            # registry holds none. The registry keeps its entries per
+            # Ractor, so no shared class state is written: a compile in a
+            # worker Ractor installs the serializer in that Ractor's own
+            # registry state.
             def self.ensure_macro_serializer
-              return if @macro_serializer_registered
-
-              @macro_serializer_registered = true
               registry = ::Ceradoc::AsciiDoc::Serializer::ElementRegistry
               model = ::Ceradoc::AsciiDoc::Model::Inline::Macro
               return if registry.registered?(model)
