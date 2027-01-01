@@ -61,6 +61,27 @@ RSpec.describe "Metanorma::Document::Builder footnote blocks" do
     expect(doc.xpath("//xmlns:note")).to be_empty
   end
 
+  it "letters a footnoteblock footnote inside a table" do
+    doc = xml_root(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      | Cell with footnoteblock:[tbl_note] note. | Other cell
+      |===
+
+      [[tbl_note]]
+      NOTE: Table footnote content.
+    ADOC
+    fn = doc.xpath("//xmlns:fn").first
+
+    expect(fn).not_to be_nil
+    expect(fn["reference"]).to eq("a")
+    expect(fn.at("./xmlns:p").text).to include("Table footnote content.")
+    expect(doc.xpath("//xmlns:note")).to be_empty
+  end
+
   it "marks an unresolved footnoteblock target as an error" do
     doc = xml_root(<<~ADOC)
       = Example
