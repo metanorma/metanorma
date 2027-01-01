@@ -80,6 +80,14 @@ RSpec.describe Metanorma::Image do
                                                  "spec/assets/"))
         .to eq "spec/assets/rice_image1.png"
     end
+
+    it "reports the media type of files and data URIs" do
+      expect(described_class.mime_type(png)).to eq "image/png"
+      svg_bytes = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+      uri = "data:image/svg+xml;charset=utf-8;base64," \
+            "#{Base64.strict_encode64(svg_bytes)}"
+      expect(described_class.mime_type(uri)).to eq "image/svg+xml"
+    end
   end
 
   describe "SVG helpers" do

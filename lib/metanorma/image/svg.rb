@@ -42,11 +42,17 @@ module Metanorma
       end
 
       # The media type of a data URI (detected from its bytes), or of a
-      # path (from its extension).
+      # path (from its extension) or bytes.
       def mime_type(source)
         source = source.to_s
         if datauri?(source)
-          datauri2mime(source)&.first
+          decoded = decode_datauri(source)
+          if decoded
+            Marcel::MimeType.for(StringIO.new(decoded.fetch(:bytes)),
+                                  declared_type: decoded.fetch(:mime))
+          else
+            datauri2mime(source)&.first
+          end
         elsif !source.include?("\0") && File.file?(source)
           MIME::Types.type_for(source)&.first&.to_s
         else
