@@ -82,39 +82,77 @@ module Metanorma
       # the remaining slice of +file+.
       #
       # @param file [String] raw Asciidoc source.
+      # @param normalize_author [Boolean] attach a separated author block
+      #   to the title for Asciidoctor, which otherwise reads adjacent
+      #   attributes as part of the same paragraph.
       # @return [Array<(String, String), (nil, nil)>] +[header, body]+;
       #   +[nil, nil]+ if +file+ does not split.
-      def header(file)
+      def header(file, normalize_author: false)
         file or return [nil, nil]
         file = file.delete_prefix("\uFEFF")
         trailing = file.end_with?("\n") ? "\n" : ""
         lines = HeaderLines.new(file)
-        idx = header_end(lines)
-        hdr = lines.take(idx)
-        hdr.pop while hdr.last&.strip == ""
-        ["#{hdr.join("\n")}\n", rest_body(file, lines.offset(idx), trailing)]
+        idx, author_gap = header_end(lines)
+        hdr = header_text(lines.take(idx), normalize_author && author_gap)
+        [hdr, rest_body(file, lines.offset(idx), trailing)]
       end
 
+      def header_text(hdr, gap)
+        hdr[gap] = hdr[gap].reject { |line| line.strip.empty? } if gap
+        hdr.pop while hdr.last&.strip == ""
+        "#{hdr.join("\n")}\n"
+      end
+      private :header_text
+
       # Comments, attributes and preprocessor directives may precede the
-      # title. Only the title block can contain free-form author details.
+      # title. Scan directives after it even when there is no blank line.
       def header_end(lines)
         idx, body_start = scan_header_entries(lines, 0)
         idx += 1 while lines[idx]&.match?(/\A\[.*\]\s*\z/)
-        return body_start unless document_title?(lines, idx)
+        after_title = document_title_end(lines, idx) or return [body_start, nil]
 
-        # A blank line inside a block comment does not end the title block.
-        while lines[idx] && !lines[idx].strip.empty?
-          idx = next_header_line(lines, idx)
-        end
-        scan_header_entries(lines, idx).last
+        after_author, gap = author_block_end(lines, after_title)
+        [scan_header_entries(lines, after_author).last, gap]
       end
       private :header_end
 
-      def document_title?(lines, idx)
-        lines[idx]&.match?(/\A[=#]\s+/) ||
-          lines[idx + 1]&.match?(/\A={2,}\s*\z/)
+      def document_title_end(lines, idx)
+        return idx + 1 if lines[idx]&.match?(/\A[=#]\s+/)
+
+        idx + 2 if lines[idx + 1]&.match?(/\A={2,}\s*\z/)
       end
-      private :document_title?
+      private :document_title_end
+
+      # Author and revision lines can be separated from the title by blanks.
+      # In that case require subsequent attributes to distinguish them from
+      # the first paragraph of a document with no attributes.
+      def author_block_end(lines, start)
+        start += 1 while author_line?(lines[start])
+        first = skip_header_spacing(lines, start)
+        idx = first
+        idx += 1 while author_line?(lines[idx])
+        return [start, nil] if idx == first
+
+        attrs = skip_header_spacing(lines, idx)
+        return [start, nil] unless lines[attrs].to_s.start_with?(":")
+
+        [idx, attrs == idx ? (start...first) : nil]
+      end
+      private :author_block_end
+
+      def skip_header_spacing(lines, idx)
+        while lines[idx]&.match?(%r{\A(?:\s*\z|//)})
+          idx = next_header_line(lines, idx)
+        end
+        idx
+      end
+      private :skip_header_spacing
+
+      def author_line?(line)
+        line && !HEADER_ENTRY.match?(line) &&
+          !line.match?(/\A(?:[=#]{1,6}\s|\[.*\]\s*\z|[-=.+*_]{4,}\s*\z)/)
+      end
+      private :author_line?
 
       HEADER_ENTRY = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
 

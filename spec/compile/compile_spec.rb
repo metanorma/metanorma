@@ -88,6 +88,38 @@ RSpec.describe Metanorma::Compile do
       expect(outputs).to all(match(/Paragraph\s+continued\./))
     end
 
+    { header: {}, option: { novalid: true } }.each do |source, options|
+      it "keeps #{source} novalid before an include adjacent to the header",
+         :aggregate_failures do
+        header = adoc.split("\n\n").first
+        header = header.delete_suffix("\n:novalid:") if source == :option
+        outputs = compile_adjacent_include(header, options)
+        expect(outputs).to all(include("Included paragraph."))
+        expect(outputs.join).not_to include(":novalid:")
+      end
+    end
+
+    def compile_adjacent_include(header, options)
+      input = "#{header}\ninclude::body.adoc[]\n"
+      compile_outputs(input, docx: true, **options) do |dir|
+        body = "\n== Scope\nIncluded paragraph.\n"
+        File.write(File.join(dir, "body.adoc"), body)
+      end
+    end
+
+    it "infers the type after a blank-separated author and revision" do
+      input = adoc.sub("= T\n", "= T\n\nAuthor Name\nv1.0, 2026-01-01\n\n")
+      expect(compile_outputs(input)).to all(include("Body one."))
+    end
+
+    it "keeps attributes adjacent to a separated author out of the body",
+       :aggregate_failures do
+      input = adoc.sub("= T\n", "= T\n\nAuthor Name\n")
+      outputs = compile_outputs(input, docx: true)
+      expect(outputs).to all(include("Body one."))
+      expect(outputs.join).not_to match(/:mn-document-class:|:novalid:/)
+    end
+
     def compile_included_sections(count)
       header = adoc.split("\n\n").first
       includes = (1..count).map { |i| "include::s#{i}.adoc[]" }

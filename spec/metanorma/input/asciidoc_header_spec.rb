@@ -59,6 +59,36 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(rest).to eq("Body paragraph.\n\nAnother paragraph.\n")
     end
 
+    it "ends before a body include directly after the last attribute" do
+      header = "= Title\n:mn-document-class: standoc\n:novalid:\n"
+      body = "include::body.adoc[]\n"
+      expect(asciidoc.header(header + body)).to eq([header, body])
+    end
+
+    ["Author Name", "v1.0, 2026-01-01", "Author Name\nv1.0, 2026-01-01"]
+      .each do |details|
+        it "finds the flavor after a blank line and #{details.inspect}" do
+          input = "= Title\n\n#{details}\n\n:flavor: standoc\n\n== Scope"
+          expect(asciidoc.extract_metanorma_options(input))
+            .to eq(type: "standoc")
+        end
+      end
+
+    it "keeps an adjacent attribute after a separated author line" do
+      header = "= Title\n\nAuthor Name\n:mn-document-class: standoc\n"
+      expect(asciidoc.header("#{header}\nBody.\n")).to eq([header, "Body.\n"])
+    end
+
+    it "finds the flavor after a revision separated from the author" do
+      input = "= Title\nAuthor Name\n\nv1.0, 2026-01-01\n\n:flavor: standoc\n"
+      expect(asciidoc.extract_metanorma_options(input)).to eq(type: "standoc")
+    end
+
+    it "keeps the first paragraph in the body when no attributes follow" do
+      body = "First paragraph.\n\nSecond paragraph.\n"
+      expect(asciidoc.header("= Title\n\n#{body}")).to eq(["= Title\n", body])
+    end
+
     it "keeps blank-separated attribute entries and comments" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       input = <<~ADOC
         = Title

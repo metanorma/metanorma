@@ -383,7 +383,8 @@ module Metanorma
     end
 
     def process_input_adoc_hdr(file, options)
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
+      input = Metanorma::Input::Asciidoc.new
+      hdr, rest = input.header(file, normalize_author: true)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
       # Carry the no-valid request into an existing header. A document
