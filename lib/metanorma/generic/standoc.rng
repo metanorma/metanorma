@@ -1781,7 +1781,7 @@ numbers</a:documentation>
     <a:documentation>Elements added to metanorma-extension are open-ended, and constitute source data</a:documentation>
     <element name="metanorma-extension">
       <oneOrMore>
-        <ref name="AnyElement"/>
+        <ref name="AnyElementWithAttributes"/>
       </oneOrMore>
     </element>
   </define>
