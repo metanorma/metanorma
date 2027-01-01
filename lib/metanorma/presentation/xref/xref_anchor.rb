@@ -47,7 +47,7 @@ module Metanorma
           lbl = semx(node, lbl)
           s = " #{anchor_struct_value(lbl, elem)}"
         end
-        "<span class='fmt-element-name'>#{elem}</span>#{s}".gsub(/ $/, "")
+        "<span class='fmt-element-name'>#{elem}</span>#{s}".chomp(" ")
       end
 
       def anchor_struct_value(lbl, elem)
@@ -104,9 +104,12 @@ module Metanorma
       # once per anchor on every xref pass, so the children are scanned
       # directly rather than through two child queries.
       def asset_caption_node(node)
-        children = node.children
-        children.find { |c| c.name == "name" } ||
-          children.find { |c| c.name == "title" }
+        title = nil
+        node.elements.each do |c|
+          return c if c.name == "name"
+          title ||= c if c.name == "title"
+        end
+        title
       end
 
       include ::Metanorma::Presentation::XrefGen::Util
