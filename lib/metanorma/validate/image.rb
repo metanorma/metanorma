@@ -1,8 +1,8 @@
-require "svg_conform"
 require "png_conform"
 require "yaml"
 require_relative "../standoc/conform_profiles"
 require_relative "../image"
+require_relative "../document/reference"
 
 module Metanorma
   module Standoc
@@ -27,8 +27,9 @@ module Metanorma
         end
 
         def expand_path(loc)
-          relative_path = File.join(@localdir, loc)
-          [loc, relative_path].detect do |p|
+          candidates = [loc]
+          candidates << File.join(@localdir, loc) if @localdir
+          candidates.detect do |p|
             File.exist?(p) ? p : nil
           end
         end
@@ -44,8 +45,8 @@ module Metanorma
           kind, value = conform_profile_resolution(:svg)
           case kind
           when :disabled then nil
-          when :engine then SvgConform::Profiles.get(value)
-          when :file then SvgConform::Profile.load_from_file(value)
+          when :engine then Metanorma::Image.svg_conform_profile(value)
+          when :file then Metanorma::Image.svg_conform_profile_file(value)
           end
         end
 
@@ -148,23 +149,97 @@ module Metanorma
         # stepmod2mn) wrap pre-baked placeholder SVG/GIF assets which are
         # not author-authored content, and their eref integrity is
         # enforced separately when svgmap targets are resolved at render
-        # time. Validating them through SvgConform costs heavily on
-        # diagram-heavy corpora and yields nothing the render does not
-        # already catch.
+        # time. Validating them through the conformance pipeline costs
+        # heavily on diagram-heavy corpora and yields nothing the render
+        # does not already catch.
         def svg_validate(doc)
           profile = svg_conform_profile
           profile.nil? and return
-          validator = SvgConform::Validator.new(mode: :sax)
-          engine = SvgConform::RemediationEngine.new(profile)
+          validator = Metanorma::Image.svg_conform_validator
+          engine = Metanorma::Image.svg_conform_remediation_engine(profile)
           @svg_remediation_cache = {}
+          validated_sources = svg_source_validate(doc, profile)
           doc.xpath("//m:svg", "m" => SVG_NS).each do |svg_element|
             svgmap_emission?(svg_element) and next
+            next if svg_from_validated_source?(svg_element, validated_sources)
             result = svg_validate1(validator, profile, svg_element)
             if profile.remediation_count.positive? && !result.valid?
               svg_remediate(validator, profile, engine, svg_element,
                             result)
             end
           end
+        end
+
+        # Validate the source SVG files referenced by image elements
+        # through the Claricle/Eikogram pipeline: the well-formedness gate
+        # and deterministic repair (Claricle), then the selected
+        # conformance profile and its remediations (Eikogram). Diagnostics
+        # carry the asset path and issue position. When the image carries
+        # the embedded inline SVG, that node is replaced with the validated
+        # content and skipped in the inline loop so each SVG is validated
+        # once, at its source.
+        def svg_source_validate(doc, profile)
+          validated = {}
+          results = {}
+          doc.xpath("//image[@src] | //altsource[@src] | //altmedia[@src]").each do |img|
+            next if img.at_xpath("ancestor::svgmap")
+
+            src = img["src"].to_s
+            next if src.empty? || Metanorma::Image.url?(src) ||
+              Metanorma::Image.datauri?(src)
+
+            path = expand_path(src)
+            next unless path && svg_source_file?(path)
+
+            absolute = File.expand_path(path)
+            validated[absolute] = true
+            result = results[absolute]
+            unless result
+              result = Metanorma::Document::Reference::Validators::Svg.new.validate(
+                absolute, repair: true, profile: profile,
+                          include_content: true,
+                          doc_ids: @doc_ids, doc_anchors: @doc_anchors
+              )
+              emit_source_diagnostics(result.diagnostics)
+              results[absolute] = result
+            end
+            inline = img.xpath("./m:svg | ./svg", "m" => SVG_NS)
+            inline.each do |svg|
+              replace_inline_svg(svg, result.content) if result.content
+            end
+          end
+          validated
+        end
+
+        def svg_from_validated_source?(svg, validated)
+          image = svg.at_xpath(
+            "ancestor::image[@src] | ancestor::altsource[@src] | ancestor::altmedia[@src]"
+          )
+          image or return false
+          path = expand_path(image["src"].to_s)
+          path ? validated[File.expand_path(path)] : false
+        end
+
+        def svg_source_file?(path)
+          File.file?(path) or return false
+          return true if File.extname(path).downcase == ".svg"
+
+          Metanorma::Image.mime_type(path) == "image/svg+xml"
+        rescue StandardError
+          false
+        end
+
+        def emit_source_diagnostics(diagnostics)
+          Array(diagnostics).each { |diagnostic| @log.emit(diagnostic) }
+        end
+
+        def replace_inline_svg(svg, xml)
+          root = Moxml.new(:leptris).parse(xml).root
+          id = svg["id"]
+          root["id"] ||= id if id
+          return if root.to_xml == svg.to_xml
+
+          svg.replace(root)
         end
 
         # Is this inline SVG a machine-generated diagram emission, rather
@@ -214,18 +289,17 @@ module Metanorma
           id = svg["id"]
           svg.delete("id") # cache will be tripped up by unique @id
           key = Digest::MD5.hexdigest(svg.to_xml)
-          unless ret = @svg_remediation_cache[key]
-            ret = svg_validate_fix(validator, profile, engine, svg,
-                                   result)
-            @svg_remediation_cache[key] = ret
-          end
-          svg.replace(ret.to_xml)
-          svg["id"] = id
+          ret = (@svg_remediation_cache[key] ||= svg_validate_fix(
+            validator, profile, engine, svg, result
+          ))
+          replacement = Moxml.new(:leptris).parse(ret.to_xml).root
+          replacement["id"] ||= id if id
+          svg.replace(replacement)
         end
 
         def svg_validate_fix(validator, profile, engine, svg, result)
           # Load DOM only for remediation
-          doc = SvgConform::Document.from_content(svg.to_xml)
+          doc = Metanorma::Image.svg_conform_document(svg.to_xml)
           remeds = engine.apply_remediations(doc, result)
           svg_remed_log(remeds, svg)
           # Use root to avoid processing instructions that may break SAX parser

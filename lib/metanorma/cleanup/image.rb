@@ -1,4 +1,5 @@
 require_relative "../image"
+require_relative "../document/reference"
 require "crass"
 
 module Metanorma
@@ -157,7 +158,7 @@ module Metanorma
         File.file?(path) or return false
         types = MIME::Types.type_for(path) or return false
         types.first == "image/svg+xml" or return false
-        svg = File.read(path, encoding: "utf-8") or return false
+        svg = read_svg_source(path) or return false
         # Strip the file's XML prolog before the string embed: an SVG
         # carries its own XML declaration, and embedding the raw string
         # materializes it as a processing-instruction node inside the
@@ -168,6 +169,19 @@ module Metanorma
         # document.
         img.add_first_child svg.sub(SVG_PROLOG_RE, "")
         true
+      end
+
+      # The source SVG validated and deterministically repaired through the
+      # Claricle/Eikogram pipeline before it is embedded; an unrepairable
+      # file is not embedded (the validation stage reports it with the
+      # asset path and position).
+      def read_svg_source(path)
+        result = Metanorma::Document::Reference::Validators::Svg.new.validate(
+          path, repair: true, include_content: true
+        )
+        result.content
+      rescue StandardError
+        nil
       end
 
       def svg_classupdate(xmldoc)

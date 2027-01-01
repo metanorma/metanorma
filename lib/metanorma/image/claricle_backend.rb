@@ -25,8 +25,8 @@ module Metanorma
       # conversion; the main Ractor loads them at seal time so a worker
       # Ractor on Ruby 3.3 never has to require them.
       DELEGATE_REQUIRES = %w[
-        eikogram-ps eikogram-pdf eikogram/cgm eikopixel-png fontisan
-        stringio
+        eikogram-ps eikogram-pdf eikogram/cgm eikogram/svg/conform
+        eikopixel-png fontisan stringio
       ].freeze
       private_constant :DELEGATE_REQUIRES
 

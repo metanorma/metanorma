@@ -168,8 +168,10 @@ module Metanorma
           defined?(::Metanorma::Document) or return
           require "metanorma/document/builder"
           require "metanorma/document/components"
+          require "metanorma/document/reference"
           roots = [::Metanorma::Document::Builder,
-                   ::Metanorma::Document::Components]
+                   ::Metanorma::Document::Components,
+                   ::Metanorma::Document::Reference]
           roots << ::Metanorma::Standoc::Document if
             defined?(::Metanorma::Standoc::Document)
           roots << ::Metanorma::Generic::Document if

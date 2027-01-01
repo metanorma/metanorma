@@ -5,6 +5,7 @@ require_relative "image/svg"
 require_relative "image/claricle_backend"
 require_relative "image/conversion"
 require_relative "image/inspection"
+require_relative "image/svg_conformance"
 
 module Metanorma
   # The single image-processing service between Metanorma and the image
@@ -113,6 +114,63 @@ module Metanorma
 
     def datauri_from_svg_content(content)
       Svg.datauri_from_svg_content(content)
+    end
+
+    # --- SVG conformance and repair ---
+
+    # Claricle's SVG conformance report for +source+ (path, data URI or
+    # bytes). The default profile runs the REXML well-formedness gate
+    # (illegal XML 1.0 characters included) plus namespace/viewBox checks.
+    def svg_conformance_report(source, profile: nil)
+      SvgConformance.report(source, profile: profile)
+    end
+
+    # Claricle's deterministic repair for +source+: a
+    # Claricle::Models::RepairResult with the repaired bytes in #output
+    # and the applied fixes in #fixes.
+    def svg_repair(source, profile: nil)
+      SvgConformance.repair(source, profile: profile)
+    end
+
+    # A profile shipped by eikogram-svg by name, or loaded from a profile
+    # YAML file (the owned Metanorma profile / flavor profile).
+    def svg_conform_profile(name)
+      SvgConformance.profile(name)
+    end
+
+    def svg_conform_profile_file(path)
+      SvgConformance.profile_file(path)
+    end
+
+    # An Eikogram::Svg::Conform validator (SAX by default, as inline SVG
+    # validation uses).
+    def svg_conform_validator(mode: :sax)
+      SvgConformance.validator(mode: mode)
+    end
+
+    # Validates +svg+ (markup, path or Moxml/Leptris node) against
+    # +profile+; returns an Eikogram::Svg::Conform::ValidationResult.
+    def svg_conform_validate(svg, profile:)
+      SvgConformance.validate(svg, profile: profile)
+    end
+
+    def svg_conform_remediation_engine(profile)
+      SvgConformance.remediation_engine(profile)
+    end
+
+    def svg_conform_document(content)
+      SvgConformance.document(content)
+    end
+
+    # The 1-based [line, column] of the first XML 1.0 illegal character
+    # in +content+, or nil; and the REXML parse position [line, column]
+    # for malformed content at +path+.
+    def svg_illegal_character_position(content)
+      SvgConformance.illegal_character_position(content)
+    end
+
+    def svg_parse_position(path)
+      SvgConformance.parse_position(path)
     end
 
     # --- Inspection and dimensions ---

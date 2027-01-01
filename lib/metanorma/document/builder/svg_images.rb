@@ -3,6 +3,7 @@
 require "crass"
 require "moxml"
 require_relative "../../image"
+require_relative "../reference"
 
 module Metanorma
   module Document
@@ -20,7 +21,13 @@ module Metanorma
         module_function
 
         # The raw SVG file content (XML prolog stripped) an image source
-        # points to, or nil when the source is not an SVG file.
+        # points to, or nil when the source is not an SVG file. The source
+        # SVG is validated and deterministically repaired through the
+        # Claricle/Eikogram pipeline before it is embedded: an XML 1.0
+        # illegal character or a malformed document never reaches
+        # Moxml.parse, and an unrepairable file embeds nothing rather than
+        # crashing the build (the validation stage reports it with the
+        # asset path and position).
         def inline_content(source, localdir)
           source = source.to_s
           return nil if source.empty? || source.start_with?("data:")
@@ -33,9 +40,18 @@ module Metanorma
           types = ::MIME::Types.type_for(path)
           return nil unless types.first && types.first.to_s == "image/svg+xml"
 
-          File.read(path, encoding: "utf-8").sub(SVG_PROLOG_RE, "")
+          result = svg_reference_result(path)
+          content = result.content || (result.valid? ? File.read(path, encoding: "utf-8") : nil)
+          return nil unless content
+
+          content.sub(SVG_PROLOG_RE, "")
         rescue StandardError
           nil
+        end
+
+        def svg_reference_result(path)
+          node = ::Metanorma::Document::Reference::Node.new(target: path)
+          node.validate!(repair: true, include_content: true)
         end
 
         def cleanup!(root)
