@@ -25,6 +25,11 @@ RSpec.describe Metanorma::Utils::SmartFormat do
       .to eq "A\u2009—\u2009B ‘quoted’ © 2020 Acme® 1×2 … ™"
   end
 
+  it "keeps an apostrophe before a two-digit year but opens a decade quote" do
+    expect(described_class.apply("Security '06) and '80s and '80'"))
+      .to eq("Security ’06) and ‘80s and ‘80’")
+  end
+
   it "preserves plain text without allocating a replacement string" do
     text = "plain text with no special punctuation"
     expect(described_class.apply(text)).to equal(text)

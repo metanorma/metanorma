@@ -390,6 +390,13 @@ module Metanorma
                     !previous.match?(/\A[-=.*+_]{4,}\z/) &&
                     !previous.match?(/\A=+[ \t]+\S/)
                   out << " #{line}"
+                elsif list_continuation_line?(line) &&
+                    paragraph_line?(out.last)
+                  # A line starting with a list marker inside a wrapped
+                  # paragraph is a continuation line (AsciiDoc requires a
+                  # blank line before a list); indenting keeps it in the
+                  # paragraph instead of Ceradoc opening a list block.
+                  out << " #{line}"
                 else
                   out << line
                 end
@@ -399,6 +406,14 @@ module Metanorma
 
             BLOCK_ATTRIBUTE_LINE = /\A\[[A-Za-z][^\[\]]*\]\z/.freeze
             private_constant :BLOCK_ATTRIBUTE_LINE
+
+            LIST_CONTINUATION_LINE =
+              /\A(?:[-*+][ \t]|\.+[ \t]|\d+[.)][ \t])/.freeze
+            private_constant :LIST_CONTINUATION_LINE
+
+            def list_continuation_line?(line)
+              LIST_CONTINUATION_LINE.match?(line.to_s)
+            end
 
             def block_attribute_line?(line)
               BLOCK_ATTRIBUTE_LINE.match?(line.to_s.strip)
@@ -887,6 +902,7 @@ module Metanorma
                         literal_note_recovery: literal_note_recovery,
                         restore_markers: protect_markers)
               AnchorRuns.apply(core, texts)
+              AnchorRuns.restore_leading_inline_anchors(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
               apply_image_macro_attributes(core, texts)
               check_frontmatter(parsed, core) if parsed

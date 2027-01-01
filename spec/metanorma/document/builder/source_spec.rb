@@ -904,6 +904,34 @@ RSpec.describe Metanorma::Document::Builder::Source do
     end
   end
 
+  it "keeps a wrapped paragraph line starting with a dash in the paragraph" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      The guard verifies the card (to match the face in spite of changes
+      - beard, mustache, hair coloring) - counterfeit IDs can pass.
+    ADOC
+    paragraph = nodes_of(document, core::ParagraphBlock).last
+    expect(paragraph.content).to include("- beard")
+    expect(nodes_of(document, core::ListBlock)).to be_empty
+  end
+
+  it "restores a leading inline anchor at the start of its paragraph" do
+    document = described_class.parse(
+      "= Example\n\n== Clause\n\n[[REQ_r1]]The text. [[REQ_r2]]More text.\n",
+      format: :asciidoc,
+    )
+    paragraph = nodes_of(document, core::ParagraphBlock).last
+    anchors = Array(paragraph.children).select do |child|
+      child.is_a?(core::InlineElement) &&
+        child.resolve_format_type == "anchor"
+    end.map(&:target)
+    expect(anchors).to eq(["REQ_r1", "REQ_r2"])
+    expect(paragraph.children.first.target).to eq("REQ_r1")
+  end
+
   describe "Markdown" do
     it "parses to the CoreModel with the title as the document title" do
       document = described_class.parse("# Example\n\nText.\n", format: :markdown)

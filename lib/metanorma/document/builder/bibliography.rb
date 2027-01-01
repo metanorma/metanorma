@@ -740,13 +740,18 @@ module Metanorma
             piece = if format == "link"
                       target = escape_markup(node.target.to_s)
                       link_text = node.target.to_s.sub(/\Amailto:/, "")
+                      autolink =
+                        node.attr("link-autolink").to_s == "true"
                       empty = inner.empty? ||
-                        formatted_plain(node) == link_text
+                        (autolink && formatted_plain(node) == link_text)
                       if empty
                         %(<link target="#{target}"/>)
                       else
                         %(<link target="#{target}">#{inner}</link>)
                       end
+                    elsif format == "anchor"
+                      id = "_#{Metanorma::Utils.random_uuid}"
+                      %(<bookmark id="#{id}" anchor="#{escape_markup(node.target.to_s)}"/>)
                     elsif format == "footnote"
                       id = "_#{Metanorma::Utils.random_uuid}"
                       paragraph_id = "_#{Metanorma::Utils.random_uuid}"

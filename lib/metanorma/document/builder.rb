@@ -2319,8 +2319,45 @@ module Metanorma
         end
         return if blank_inline_run?(run)
 
+        if trailing_cell_footnotes?(run) &&
+            (target = trailing_cell_list_paragraph(cell_model))
+          run.each_with_index do |child, index|
+            inline(target, child, "#{path}/p/fn#{index}")
+          end
+          return
+        end
+
         append(cell_model, "p",
                paragraph(cell, "#{path}/p", authored: false, children: run))
+      end
+
+      def trailing_cell_footnotes?(run)
+        !run.empty? &&
+          run.all? { |child| child.is_a?(CORE::FootnoteElement) }
+      end
+
+      # A footnote on the line after a list inside a table cell belongs to
+      # the last list item's paragraph (legacy Asciidoctor), not to a
+      # sibling paragraph after the list.
+      def trailing_cell_list_paragraph(cell_model)
+        last = ordered_elements(cell_model).last
+        return nil unless last && %w[ul ol].include?(last[0])
+
+        last_list_paragraph(last[1])
+      end
+
+      def last_list_paragraph(list)
+        item = Array(list.listitem).last or return nil
+        elements = ordered_elements(item)
+        nested = elements.last
+        if nested && %w[ul ol].include?(nested[0])
+          return last_list_paragraph(nested[1])
+        end
+
+        paragraph = elements.reverse.find do |tag, _value|
+          tag == "p"
+        end&.last
+        paragraph if paragraph.is_a?(C::Paragraphs::ParagraphBlock)
       end
 
       # Whether an inline run holds only whitespace, as the separators the

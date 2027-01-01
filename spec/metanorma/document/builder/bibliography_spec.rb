@@ -43,6 +43,43 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     )
   end
 
+  it "keeps an explicit link's visible text in formattedref markup" do
+    url = "https://example.com/x"
+    link = core::LinkElement.new(target: url, content: url)
+    link.set_attr("link-autolink", "false")
+    entry = core::BibliographyEntry.new(
+      anchor_name: "explicit",
+      children: [core::TextContent.new(text: "See "), link],
+    )
+    expect(described_class.entry_markup(entry))
+      .to include(%(<link target="#{url}">#{url}</link>))
+  end
+
+  it "leaves a bare URL autolink self-closing in formattedref markup" do
+    url = "https://example.com/y"
+    link = core::LinkElement.new(target: url, content: url)
+    link.set_attr("link-autolink", "true")
+    entry = core::BibliographyEntry.new(
+      anchor_name: "autolink",
+      children: [core::TextContent.new(text: "See "), link],
+    )
+    expect(described_class.entry_markup(entry))
+      .to include(%(<link target="#{url}"/>))
+  end
+
+  it "renders an inline anchor in an entry as a bookmark" do
+    entry = core::BibliographyEntry.new(
+      anchor_name: "anchored",
+      children: [
+        core::TextContent.new(text: "Text."),
+        core::InlineElement.new(format_type: "anchor", target: "MINEXII"),
+      ],
+    )
+    expect(described_class.entry_markup(entry)).to match(
+      %r{<bookmark id="_[0-9a-f-]+" anchor="MINEXII"/>},
+    )
+  end
+
   it "leaves an entry without typed children to its flattened text" do
     entry = core::BibliographyEntry.new(
       anchor_name: "plain", ref_text: "Plain reference",

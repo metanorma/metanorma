@@ -78,6 +78,13 @@ module Metanorma
           "A double quote before a space becomes a closing double quote.",
         ],
         [
+          "apostrophe-before-year",
+          APOSTROPHE,
+          /'(\d{2})(?![\p{Word}‘’'])/,
+          "’\\1",
+          "A single quote before a two-digit year or decade becomes a closing apostrophe unless a word character or quote follows.",
+        ],
+        [
           "single-quote-close-before-space-dot",
           APOSTROPHE,
           /'([\p{Zs}.])/,

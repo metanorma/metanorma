@@ -327,6 +327,26 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(second.to_xml).to include("<br/>")
   end
 
+  it "attaches a trailing cell footnote to the last list item paragraph" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      | * Only appears in the CHUID data object
+      footnote:[The CHUID footnote.]
+      |===
+    ADOC
+
+    cell = root.sections.clause.first.tables.first.tbody.tr.first.td.first
+    expect(cell.p.to_a).to be_empty
+    item = cell.ul.first.listitem.first
+    paragraph = item.paragraphs.first
+    expect(paragraph.fn.length).to eq(1)
+    expect(paragraph.to_xml).to include("The CHUID footnote.")
+  end
+
   it "keeps a cell text fragment beginning with = as text, not a heading" do
     root = build_source(<<~ADOC)
       = Example
