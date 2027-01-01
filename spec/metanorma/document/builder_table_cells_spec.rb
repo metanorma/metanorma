@@ -166,6 +166,22 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(xml).not_to include("sidebar")
   end
 
+  it "builds an asciidoc-style table cell of a bold asterisk run" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="~,a"]
+      |===
+      | A | *****
+      |===
+    ADOC
+    xml = root.to_xml
+    expect(xml).to include("<strong>*</strong>")
+    expect(xml).not_to include("sidebar")
+  end
+
   it "does not emit an empty paragraph for whitespace between cell blocks" do
     root = build_source(<<~ADOC)
       = Example

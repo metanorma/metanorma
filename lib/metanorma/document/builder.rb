@@ -2306,17 +2306,14 @@ module Metanorma
           text = table_cell_text(cell, children)
           return children if text.nil? || text.empty?
 
+          text = table_cell_inline_source(text)
           if inline_only
             blocks = parse_table_cell_blocks(text)
             if blocks.any? { |block| !block.is_a?(CORE::ParagraphBlock) }
               return blocks
             end
 
-            inline = if table_cell_inline_source(text) == text
-                       inline_cell_children(blocks)
-                     else
-                       parse_table_cell_inline(text)
-                     end
+            inline = inline_cell_children(blocks)
             return inline.empty? ? children : inline
           end
           blocks = parse_table_cell_blocks(text)
