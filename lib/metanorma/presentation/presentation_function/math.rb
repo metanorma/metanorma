@@ -51,20 +51,25 @@ module Metanorma
     end
 
     # symbols is merged into the Plurimath formatter's locale symbols
-    def localize_maths(node, locale)
+    def localize_maths(node, locale, nodes = nil)
       each_mathml_descendant(node, "mn") do |x|
-        fmt = x["data-metanorma-numberformat"]
-        x.delete("data-metanorma-numberformat")
-        res = localized_mn(x, locale, fmt)
-        if res.is_a?(String) && !res.include?("<") && !res.include?("&")
-          x.content = res
-        else
-          x.children = res
-        end
-      rescue ArgumentError
-      rescue StandardError, RuntimeError => e
-        number_format_failure(x, e)
+        localize_math_number(x, locale)
+        nodes << x if nodes
       end
+    end
+
+    def localize_math_number(x, locale)
+      fmt = x["data-metanorma-numberformat"]
+      x.delete("data-metanorma-numberformat")
+      res = localized_mn(x, locale, fmt)
+      if res.is_a?(String) && !res.include?("<") && !res.include?("&")
+        x.content = res
+      else
+        x.children = res
+      end
+    rescue ArgumentError
+    rescue StandardError, RuntimeError => e
+      number_format_failure(x, e)
     end
 
     def each_mathml_descendant(node, name)
@@ -472,7 +477,8 @@ module Metanorma
       sem_xml_descendant?(node) and return
       add_id(node)
       ns = node.namespace&.href
-      if ns && node.children.empty? &&
+      children = node.children
+      if ns && children.empty? &&
           ns == (@semx_default_ns ||= node.document.root&.namespace&.href)
         ret = semx_fmt_dup(node)
         f = node.document.create_element("fmt-stem")
@@ -482,7 +488,7 @@ module Metanorma
         return
       end
 
-      markup = to_xml(node.children)
+      markup = to_xml(children)
       t = node["type"] and t = " type='#{t}'"
       source = node["original-id"] || node["id"]
       fragment = "<fmt-stem#{t}><semx xmlns='#{ns}' " \
@@ -492,23 +498,32 @@ module Metanorma
       node.next = f
     end
 
+    MN_SUPERSCRIPT = %r{^(.+)\^([0-9+-]+)$}.freeze
+    private_constant :MN_SUPERSCRIPT
+
     # convert any Ascii superscripts to correct(ish) MathML
     # Not bothering to match times, base of 1.0 x 10^-20, just ^-20
     def mn_to_msup(node)
       each_mathml_descendant(node, "mn") do |n|
-        m = %r{^(.+)\^([0-9+-]+)$}.match(n.text) or next
-        n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
+        mn_to_msup_node(n)
       end
+    end
+
+    def mn_to_msup_node(n)
+      m = MN_SUPERSCRIPT.match(n.text) or return
+      n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
     end
 
     def mathml_number(node, locale)
       justnumeral = numeric_mathml?(node)
       justnumeral or asciimath_dup(node)
-      localize_maths(node, locale)
       if justnumeral
+        localize_maths(node, locale)
         maths_just_numeral(node)
       else
-        mn_to_msup(node)
+        mns = []
+        localize_maths(node, locale, mns)
+        mns.each { |n| mn_to_msup_node(n) }
       end
     end
 
@@ -516,7 +531,7 @@ module Metanorma
 
     def numeric_mathml?(node)
       count = 0
-      node.traverse do |x|
+      node.each_node do |x|
         next if NUMERIC_MATHML_SKIP.include?(x.name)
         return false unless x.name == "mn" && count.zero?
 
