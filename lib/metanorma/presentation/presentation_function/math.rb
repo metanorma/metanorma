@@ -552,16 +552,30 @@ module Metanorma
     def scan_mathml(node)
       mns = []
       justnumeral = true
-      node.each_node do |x|
+      stack = []
+      push_element_children_reversed(stack, node)
+      until stack.empty?
+        x = stack.pop
         if x.name == "mn"
           justnumeral = false unless mns.empty?
           mns << x
         elsif !NUMERIC_MATHML_SKIP.include?(x.name)
           justnumeral = false
         end
+        push_element_children_reversed(stack, x)
       end
       [mns, justnumeral && mns.size == 1]
     end
+
+    def push_element_children_reversed(stack, node)
+      children = node.elements
+      i = children.size
+      while i.positive?
+        i -= 1
+        stack << children[i]
+      end
+    end
+    private :push_element_children_reversed
 
     NUMERIC_MATHML_SKIP = %w(mstyle mrow math text).freeze
 
