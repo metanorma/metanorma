@@ -322,6 +322,38 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(figure.image.source).to eq("_plantuml_images/a.svg")
   end
 
+  it "keeps a curly apostrophe in a block caption" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      .Exemples d’unités
+      |===
+      | a
+      |===
+    ADOC
+
+    expect(root.to_xml).to include("Exemples d’unités")
+  end
+
+  it "anchors a single-line note on the note element" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      Text.
+
+      [[note4]]
+      NOTE: Anchored note.
+    ADOC
+
+    xml = root.to_xml
+    expect(xml).to match(/<note[^>]*anchor="note4"/)
+    expect(xml).not_to match(/<p[^>]*anchor="note4"/)
+  end
+
   it "restores example and note paragraph styles in nested containers" do
     root = build_source(<<~ADOC)
       = Example

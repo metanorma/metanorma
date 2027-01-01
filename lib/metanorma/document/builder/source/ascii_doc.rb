@@ -102,6 +102,7 @@ module Metanorma
           autoload :Italics, "#{__dir__}/ascii_doc/italics"
           # Constrained asterisk emphasis the CoreModel leaves literal.
           autoload :Bold, "#{__dir__}/ascii_doc/bold"
+          autoload :EmphasisSpans, "#{__dir__}/ascii_doc/emphasis_spans"
           # Bare URLs the CoreModel leaves as literal text runs.
           autoload :BareLinks, "#{__dir__}/ascii_doc/bare_links"
           # The `identifier:[...]` inline macro.
@@ -193,7 +194,9 @@ module Metanorma
             # heading and truncates the rest of the document. Indent the
             # continuation line so it stays plain paragraph text.
             def normalize_source_text(text)
-              lines = join_block_footnotes(text.to_s).lines
+              lines = reattach_standalone_anchors(
+                join_block_footnotes(text.to_s),
+              ).lines
               out = []
               fence = nil
               table = nil
@@ -280,6 +283,47 @@ module Metanorma
               return false if text.end_with?(" +")
 
               true
+            end
+
+            ANCHOR_ONLY_LINE =
+              /\A\[\[[^\[\]]+\]\](?:\[\[[^\[\]]+\]\])*\z/.freeze
+            private_constant :ANCHOR_ONLY_LINE
+
+            # A standalone block anchor separated from its block by blank
+            # lines attaches to the next block in AsciiDoc (and is dropped at
+            # the end of the file); Ceradoc reads it as a literal `[id]]`
+            # paragraph. Attach the anchor to the next non-blank line.
+            def reattach_standalone_anchors(text)
+              out = []
+              pending = []
+              fence = nil
+              text.to_s.each_line do |line|
+                stripped = line.strip
+                if fence
+                  fence = nil if stripped == fence
+                  out.concat(pending)
+                  pending = []
+                  out << line
+                  next
+                end
+                if %w[---- .... ++++ ////].include?(stripped)
+                  fence = stripped
+                  out.concat(pending)
+                  pending = []
+                  out << line
+                  next
+                end
+                if ANCHOR_ONLY_LINE.match?(stripped)
+                  pending << line
+                elsif stripped.empty?
+                  out << line if pending.empty?
+                else
+                  out.concat(pending)
+                  pending = []
+                  out << line
+                end
+              end
+              out.join
             end
 
             # A footnote macro wrapping a block marker line (a list item, a
@@ -781,6 +825,7 @@ module Metanorma
               Spans.apply(core)
               Italics.apply(core)
               Bold.apply(core)
+              EmphasisSpans.apply(core)
               bare_link_labels(core)
               TableStyles.apply(core)
               restore_content_newlines(core, texts)

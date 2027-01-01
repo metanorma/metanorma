@@ -28,6 +28,21 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     )
   end
 
+  it "renders a hard line break in an entry as br markup" do
+    entry = core::BibliographyEntry.new(
+      anchor_name: "a",
+      children: [
+        core::TextContent.new(text: "Available at: "),
+        core::LinkElement.new(target: "https://first.example/x"),
+        core::HardLineBreakElement.new,
+        core::TextContent.new(text: "https://second.example/y"),
+      ],
+    )
+    expect(described_class.entry_markup(entry)).to include(
+      %(<link target="https://first.example/x"/><br/>),
+    )
+  end
+
   it "leaves an entry without typed children to its flattened text" do
     entry = core::BibliographyEntry.new(
       anchor_name: "plain", ref_text: "Plain reference",

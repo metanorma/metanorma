@@ -36,6 +36,7 @@ module Metanorma
               repair_split_links(core)
               mark_autolinks(parsed, core) if parsed
               unwrap_unbound_autolinks(core)
+              split_mailto_macros(core)
               split_bare_emails(core)
             end
 
@@ -229,6 +230,89 @@ module Metanorma
             # converter suppresses when it repeats the mailto target).
             def split_bare_emails(core)
               split_emails_in(core)
+            end
+
+            MAILTO_MACRO = /mailto:([^\s\[\]<>()]+)\[\]/.freeze
+            private_constant :MAILTO_MACRO
+
+            # A `mailto:address[]` link macro the CoreModel keeps as literal
+            # text: its link has an empty display (the converter suppresses
+            # a display that repeats the mailto target).
+            def split_mailto_macros(core)
+              split_mailto_in(core)
+            end
+
+            def split_mailto_in(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| split_mailto_in(child, seen) }
+                return
+              end
+              return unless node.is_a?(::Lutaml::Model::Serializable)
+              return if verbatim_email_parent?(node)
+
+              node.class.attributes.each_key do |name|
+                next if SKIP_ATTRIBUTES.include?(name)
+
+                value = node.public_send(name)
+                if value.is_a?(Array)
+                  updated, changed = mailto_children(value)
+                  node.public_send("#{name}=", updated) if changed
+                  split_mailto_in(updated, seen)
+                elsif value.is_a?(::Lutaml::Model::Serializable)
+                  split_mailto_in(value, seen)
+                end
+              end
+              return unless node.is_a?(::Ceradoc::CoreModel::DefinitionItem)
+
+              %i[definition_children term_children].each do |accessor|
+                children = Array(node.public_send(accessor))
+                updated, changed = mailto_children(children)
+                node.public_send(:"#{accessor}=", updated) if changed
+                split_mailto_in(updated, seen)
+              end
+            end
+
+            def mailto_children(children)
+              updated = []
+              changed = false
+              children.each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  pieces = mailto_pieces(child.text.to_s)
+                  if pieces
+                    updated.concat(pieces)
+                    changed = true
+                    next
+                  end
+                end
+                updated << child
+              end
+              [updated, changed]
+            end
+
+            def mailto_pieces(text)
+              return nil unless text.include?("mailto:")
+
+              pieces = []
+              position = 0
+              while (match = MAILTO_MACRO.match(text, position))
+                before = text[position...match.begin(0)].to_s
+                unless before.empty?
+                  pieces << ::Ceradoc::CoreModel::TextContent.new(text: before)
+                end
+                pieces << ::Ceradoc::CoreModel::LinkElement.new(
+                  target: "mailto:#{match[1]}",
+                )
+                position = match.end(0)
+              end
+              return nil if pieces.empty?
+
+              tail = text[position..].to_s
+              pieces << ::Ceradoc::CoreModel::TextContent.new(text: tail) unless
+                tail.empty?
+              pieces
             end
 
             def split_emails_in(node, seen = {}.compare_by_identity)

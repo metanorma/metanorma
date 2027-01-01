@@ -257,6 +257,10 @@ module Metanorma
             content: node.content,
             children: [paragraph],
           )
+          unless node.id.to_s.empty?
+            annotation.id = node.id
+            paragraph.id = nil
+          end
           keep = node.attr("keep-separate")
           annotation.set_attr("keep-separate", keep.to_s) unless keep.to_s.empty?
           annotation
@@ -1023,6 +1027,7 @@ module Metanorma
           unless type.empty? || type == "note"
             return admonition_block(parent, node, path, type)
           end
+          hoist_admonition_anchor(node)
           note = block_identity(C::Blocks::NoteBlock.new, node, path)
           inlines, blocks = Array(node.children).partition { |c| inline_child?(c) }
           unless inlines.empty?
@@ -1041,10 +1046,24 @@ module Metanorma
           append(destination, "note", note)
         end
 
+        # Ceradoc attaches an anchor written before a single-line `NOTE:`
+        # admonition to the paragraph inside the annotation, while the
+        # legacy front end anchors the note element itself.
+        def hoist_admonition_anchor(node)
+          return unless node.id.to_s.empty?
+
+          paragraph = Array(node.children).find do |child|
+            child.is_a?(CORE::ParagraphBlock) && !child.id.to_s.empty?
+          end or return
+          node.id = paragraph.id
+          paragraph.id = nil
+        end
+
         # A warning/caution/important/tip admonition block (the legacy
         # Asciidoctor admonition: `<admonition type="warning">`).
         def admonition_block(parent, node, path, type)
           type = "editorial" if type == "editor"
+          hoist_admonition_anchor(node)
           admonition = block_identity(
             C::MultiParagraph::AdmonitionBlock.new(type: type), node, path,
           )

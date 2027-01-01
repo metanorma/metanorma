@@ -92,8 +92,12 @@ module Metanorma
                   previous = original[-1] unless original.empty?
                   pieces
                 else
-                  text = sibling_text(child)
-                  previous = text[-1] unless text.empty?
+                  if child.is_a?(::Ceradoc::CoreModel::HardLineBreakElement)
+                    previous = nil
+                  else
+                    text = sibling_text(child)
+                    previous = text[-1] unless text.empty?
+                  end
                   [child]
                 end
               end

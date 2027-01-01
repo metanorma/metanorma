@@ -444,6 +444,8 @@ module Metanorma
             text = formatted_text_state(node.text.to_s, state)
             state << text
             escape_markup(text)
+          when ::Ceradoc::CoreModel::HardLineBreakElement
+            "<br/>"
           when ::Ceradoc::CoreModel::InlineElement
             format = node.resolve_format_type
             return "" if format == "footnote" && state.strip.empty?

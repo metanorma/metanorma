@@ -606,9 +606,15 @@ module Metanorma
         @smartquotes_override = saved
       end
 
+      # The document attribute `:smartquotes: false` also runs the legacy
+      # dumb-quote cleanup, which turns a mid-word closing apostrophe back
+      # into a straight one. A block rendered outside that cleanup (a block
+      # caption) keeps its decoded typography.
       def dumbquote_typography(text)
-        Source::AsciiDoc.replacements(text.to_s)
-          .gsub(/(?<=\p{Alnum})\u2019(?=\p{Alpha})/, "'")
+        formatted = Source::AsciiDoc.replacements(text.to_s)
+        return formatted unless @smartquotes_override.nil?
+
+        formatted.gsub(/(?<=\p{Alnum})\u2019(?=\p{Alpha})/, "'")
       end
 
       # The AsciiDoc built-in attributes ({blank}, {empty}, ...) that carry

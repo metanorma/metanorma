@@ -284,6 +284,131 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(table.rows.first.cells.size).to eq(3)
     end
 
+    it "keeps a bibliography entry's hard line break and links the URL after it" do
+      source = <<~ADOC
+        = Example
+
+        [bibliography]
+        == References
+
+        * [[[a,1]]], Available at: https://first.example/x.html +
+        https://second.example/y.html
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      entry = nodes_of(document, core::BibliographyEntry).first
+      children = Array(entry.children)
+
+      expect(children.any? { |c| c.is_a?(core::HardLineBreakElement) })
+        .to be(true)
+      links = children.filter_map do |c|
+        c.target if c.is_a?(core::LinkElement)
+      end
+      expect(links).to include("https://second.example/y.html")
+    end
+
+    it "attaches a standalone anchor across blank lines to the next block" do
+      source = <<~ADOC
+        = Example
+
+        == First
+
+        Text.
+
+        [[cdm]]
+
+        == Next
+
+        Body.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+
+      expect(nodes_of(document, core::TextContent).map(&:text).join)
+        .not_to include("[cdm]]")
+      next_section = Array(document.children).grep(core::SectionElement)
+        .find { |section| section.title.to_s == "Next" }
+      expect(next_section.id).to eq("cdm")
+    end
+
+    it "keeps numbered items of one ordered list as siblings" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        1. First item,
+
+        2. Second item
+        +
+        --
+        Attached block.
+        --
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      lists = nodes_of(document, core::ListBlock)
+
+      expect(lists.size).to eq(1)
+      expect(lists.first.items.size).to eq(2)
+    end
+
+    it "wraps a multi-line emphasis that spans sibling inline runs" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        *The second, symbol stem:["unitsml(s)"], is the unit
+        of time.*
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      paragraph = nodes_of(document, core::ParagraphBlock).last
+      bold = Array(paragraph.children)
+        .find { |child| child.is_a?(core::BoldElement) }
+
+      expect(bold).not_to be_nil
+      expect(Array(bold.children).map { |c| c.class.name.split("::").last })
+        .to include("StemElement")
+      text = Array(bold.children).filter_map do |child|
+        child.is_a?(core::TextContent) ? child.text : nil
+      end.join
+      expect(text).to include("The second, symbol")
+      expect(text).to include("of time.")
+    end
+
+    it "drops a standalone anchor line at the end of the file" do
+      source = <<~ADOC
+        = Example
+
+        == Scope
+
+        Text.
+
+        [[orphan]]
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+
+      expect(nodes_of(document, core::TextContent).map(&:text).join)
+        .not_to include("orphan")
+    end
+
+    it "links a mailto link macro kept as literal text in a definition item" do
+      source = <<~ADOC
+        = Example
+
+        == Scope
+
+        Secretariat:: Email address: mailto:jctlm@bipm.org[]
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      children = Array(item.definition_children)
+      links = children.select { |c| c.is_a?(core::LinkElement) }
+      text = children.select { |c| c.is_a?(core::TextContent) }
+        .map(&:text).join
+
+      expect(links.map(&:target)).to eq(["mailto:jctlm@bipm.org"])
+      expect(text).to eq("Email address: ")
+    end
+
     it "joins a footnote wrapping a bullet list into one inline run" do
       source = <<~ADOC
         = Example
