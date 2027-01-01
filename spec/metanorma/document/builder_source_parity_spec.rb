@@ -354,6 +354,21 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xml).to include("Table note.")
   end
 
+  it "renders smart-quoted backticks as curly quotes without monospace" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      The word "`shall`" and "`Technical Specification`" are terms.
+    ADOC
+
+    xml = root.to_xml
+    expect(xml).to include("“shall”")
+    expect(xml).to include("“Technical Specification”")
+    expect(xml).not_to include("<tt>")
+  end
+
   it "slugifies the unresolved term identifier in the concept error" do
     root = build_source(<<~ADOC)
       = Example

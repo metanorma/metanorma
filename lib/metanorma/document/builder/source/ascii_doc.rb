@@ -3151,12 +3151,29 @@ module Metanorma
               each_child_list(core) do |parent, attribute, children|
                 updated = []
                 changed = false
-                children.each_with_index do |child, index|
-                  previous = index.positive? ? children[index - 1] : nil
+                index = 0
+                while index < children.length
+                  child = children[index]
+                  previous = updated.last
+                  following = children[index + 1]
+                  if smart_quote_monospace?(previous, child, following)
+                    text = child.content.to_s
+                    previous.text = previous.text.to_s.sub(/"\z/, "")
+                    updated.pop if previous.text.to_s.empty?
+                    node = ::Ceradoc::CoreModel::TextContent.new(
+                      text: "\"#{text}\"",
+                    )
+                    node.source_line = child.source_line if child.source_line
+                    updated << node
+                    following.text = following.text.to_s.sub(/\A"/, "")
+                    updated << following unless following.text.to_s.empty?
+                    changed = true
+                    index += 2
+                    next
+                  end
                   preceded_quote = previous.is_a?(
                     ::Ceradoc::CoreModel::TextContent,
                   ) && previous.text.to_s.match?(/["”'‘’]\z/)
-                  following = children[index + 1]
                   if !preceded_quote &&
                       child.is_a?(::Ceradoc::CoreModel::MonospaceElement) &&
                       Array(child.children).empty? &&
@@ -3172,9 +3189,23 @@ module Metanorma
                   else
                     updated << child
                   end
+                  index += 1
                 end
                 parent.public_send("#{attribute}=", updated) if changed
               end
+            end
+
+            # The AsciiDoc smart quote markup `"`text`"`: Ceradoc reads the
+            # backticks as a monospace span between literal quotes, while
+            # the legacy front end treats the backticks as the quote
+            # delimiters and renders the text without monospace.
+            def smart_quote_monospace?(previous, child, following)
+              previous.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                previous.text.to_s.end_with?('"') &&
+                child.is_a?(::Ceradoc::CoreModel::MonospaceElement) &&
+                Array(child.children).empty? &&
+                following.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                following.text.to_s.start_with?('"')
             end
 
             def recover_sourcecode_angles(core, texts)
