@@ -1225,7 +1225,7 @@ module Metanorma
 
       def render_term_note(note)
         attrs = element_attrs(id: safe_attr(note, :id), class: "note-block")
-        label = extract_termnote_label(note)
+        label = numbered_termnote_label(note)
         parts = []
         note_content_parts = []
         note.p&.each do |para|
@@ -1868,6 +1868,52 @@ module Metanorma
         clauses.filter_map { |cl| render(cl, level: level + 1) }.join
       end
 
+      # A term note that stands alone is named without a number. When term
+      # notes have their own sequence, its label takes the place of the
+      # marked caption, and the rest of the formatted name stays.
+      def numbered_termnote_label(note)
+        caption = unnumbered_term_note_caption(note)
+        number = caption && numbering&.term_note_label(note)
+        @term_note_number = [caption, number] if number
+        extract_termnote_label(note)
+      ensure
+        @term_note_number = nil
+      end
+
+      # The caption isodoc marks in the formatted name, unless it carries
+      # a number already. A name the author gave has its own element
+      # beside the caption; where it has none, the caption may be that
+      # name, so the note is left alone.
+      def unnumbered_term_note_caption(note)
+        fmt_names = Array(safe_attr(note, :fmt_name))
+        return if authored_name_unmarked?(note, fmt_names)
+
+        spans = fmt_names.flat_map { |n| Array(n.span) }
+        caption = spans.find { |span| span.class_attr == "fmt-caption-label" }
+        caption unless caption && numbered_caption?(note, caption)
+      end
+
+      def authored_name_unmarked?(note, fmt_names)
+        return false if Array(safe_attr(note, :name)).empty?
+
+        fmt_names.flat_map { |n| Array(n.semx) }
+          .none? { |semx| semx.element_attr == "name" }
+      end
+
+      def numbered_caption?(note, caption)
+        return true if Array(caption.semx).any? { |s| s.element_attr == "autonum" }
+
+        text = extract_plain_text(caption)
+        text.match?(/\d/) || text.split.include?(safe_attr(note, :autonum))
+      end
+
+      def kaleidl_autonum(node)
+        caption, number = @term_note_number
+        return number if caption && node.equal?(caption)
+
+        super
+      end
+
       # The note's label including its delimiter ("Note 1 to entry:",
       # "NOTE –"). A formatted label already carries the delimiter its
       # language wants; the semantic fallbacks get the default colon.
@@ -1881,6 +1927,9 @@ module Metanorma
           text = extract_text_value(name)
           return "#{text}:" unless text.to_s.strip.empty?
         end
+
+        number = numbering&.term_note_label(note)
+        return "#{number}:" if number
 
         autonum = safe_attr(note, :autonum)
         if autonum && !autonum.to_s.empty?

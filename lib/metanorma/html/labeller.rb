@@ -194,9 +194,14 @@ module Metanorma
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
         profile = Kaleidl.load_profile(profile_path)
+        if separate_term_notes?(profile)
+          @term_note_class = self.class.model_class("Metanorma::Standoc::Document::Terms::TermNote")
+        end
         profile, @context_names, @preface_contexts = prepare_profile(profile)
         @preface_element = {}.compare_by_identity
         @unnamed = 0
+        @unnamed_ids = {}.compare_by_identity
+        @restated_notes = {}.compare_by_identity
         content = project(root, depth: 0, annex: false)
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
@@ -252,6 +257,14 @@ module Metanorma
         label_for(element)&.value
       end
 
+      # The label of a term note that has its own sequence, or nil.
+      def term_note_label(element)
+        return nil unless @term_note_class && element.is_a?(@term_note_class)
+
+        label = label_for(element) || labels_by_id[@unnamed_ids[element]]
+        label&.value
+      end
+
       # The global cross-reference label for a model element, or nil.
       def global_for(element)
         label = label_for(element) or return nil
@@ -259,6 +272,20 @@ module Metanorma
       end
 
       private
+
+      # Whether the profile has a labeller of its own for term notes.
+      def separate_term_notes?(profile)
+        if RUNTIME_ENGINE
+          return profile.labeller_names.any? do |name|
+            profile.labeller(name).type == "termnote"
+          end
+        end
+
+        profile.to_h["instances"].any? do |instance|
+          instance["type"] == "Labeller" &&
+            instance.dig("properties", "type") == "termnote"
+        end
+      end
 
       attr_reader :labels_by_id
 
@@ -418,6 +445,7 @@ module Metanorma
       def project(element, depth:, annex:)
         # Before the children, which read it.
         remember_appendices(element) if kind_of_any?(element, ANNEX_NAMES)
+        remember_restated_notes(element) if @term_note_class && term?(element)
         kind, type = classify(element, depth, annex)
         children = within_preface(kind) do
           within_example(type) do
@@ -455,6 +483,21 @@ module Metanorma
         return unless annex.class.attributes.key?(:appendix)
 
         Array(annex.appendix).each { |appendix| @appendices[appendix] = true }
+      end
+
+      # A term that has a formatted definition prints that one alone, and
+      # only what its semx holds: term notes in the original definition or
+      # directly in the formatted one take no number.
+      def remember_restated_notes(term)
+        return unless term.class.attributes.key?(:fmt_definition) &&
+          term.fmt_definition
+
+        [*Array(term.definition), term.fmt_definition].each do |holder|
+          # ISO's definitions hold no term notes.
+          next unless holder.class.attributes.key?(:termnote)
+
+          Array(holder.termnote).each { |note| @restated_notes[note] = true }
+        end
       end
 
       # isodoc writes a numbered element's own number inside the
@@ -635,7 +678,8 @@ module Metanorma
       # Every tree node needs an id; elements without one get a private
       # id no document id can take.
       def node_id(element)
-        element_id(element) || "kaleidl-unnamed-#{@unnamed += 1}"
+        element_id(element) ||
+          (@unnamed_ids[element] = "kaleidl-unnamed-#{@unnamed += 1}")
       end
 
       def attribute_value(element, name)
@@ -665,6 +709,12 @@ module Metanorma
           return [:section, clause_type(depth)]
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
+        return [:other, "other"] if @restated_notes.key?(element)
+        # A note to entry has its own sequence even when it occurs alone.
+        # Profiles sharing the ordinary note sequence retain that binding.
+        if @term_note_class && element.is_a?(@term_note_class)
+          return [:block, "termnote"]
+        end
 
         BLOCK_KINDS.each do |block_name, type|
           klass = self.class.model_class(block_name)
