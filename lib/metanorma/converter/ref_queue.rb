@@ -292,7 +292,7 @@ module Metanorma
         emend_biblio(xml, code, opts)
         xml.xpath("//date").each { |d| Metanorma::Utils::endash_date(d) }
         xml.traverse do |n|
-          n.text? and n.content = Metanorma::Utils::smartformat(n.text)
+          n.text? and n.content = Metanorma::Utils::smartformat_text(n.text)
         end
         xml.to_xml.sub(/<\?[^>]+>/, "")
       end

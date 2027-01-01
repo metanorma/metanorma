@@ -38,7 +38,9 @@ module Metanorma
           doc = Leptris::XML.parse(xml, readonly: true)
           errors = rng.validate_report(doc)
           positions = SchemaPositions.new(xml, doc)
-          bookmarks_with_text(doc, xml).each do |bookmark|
+          bookmarks = bookmarks_with_text(doc, xml)
+          bookmarks.empty? or errors.reject! { |e| bookmark_text_error?(e) }
+          bookmarks.each do |bookmark|
             errors << positions.end_tag(bookmark).merge(
               kind: "text-not-allowed", offender: "bookmark",
               message: BOOKMARK_TEXT_ERROR
@@ -53,10 +55,17 @@ module Metanorma
           [{ kind: "invalid", message: "RelaxNG validation failed" }]
         end
 
-        # A bookmark is a point anchor. Leptris 1.10 rejects its text
-        # in valid? but omits the finding from both report APIs.
+        # A bookmark is a point anchor. Early Leptris 1.10 releases reject
+        # its text in valid? but omit the finding from both report APIs.
+        # Later ones report it, but not at the end tag when the text spans
+        # lines, so this finding replaces theirs.
         BOOKMARK_TEXT_ERROR =
           "text not allowed here; expected the element end-tag".freeze
+
+        def bookmark_text_error?(error)
+          error[:kind] == "char-content-invalid" &&
+            error[:message].to_s.include?('"bookmark"')
+        end
 
         def bookmarks_with_text(doc, xml)
           return [] unless xml.include?("bookmark")

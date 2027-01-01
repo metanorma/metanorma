@@ -67,7 +67,7 @@ RSpec.describe Metanorma::Standoc::Cleanup do
 
     it "still decodes and injects metanorma passthrough markup when present" do
       cleanup = build_cleanup
-      doc = Nokogiri::XML(
+      doc = Moxml.parse(
         '<metanorma><sections><p><passthrough formats="metanorma">&lt;em&gt;ok&lt;/em&gt;</passthrough></p></sections></metanorma>',
       )
 

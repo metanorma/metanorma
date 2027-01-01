@@ -283,9 +283,10 @@ RSpec.describe Metanorma::Log do
 
     it "materialises a separate logger per Ractor" do
       main_logger = described_class.logger("metanorma.compile")
-      worker_logger = Ractor.new do
+      worker = Ractor.new do
         Metanorma::Log.logger("metanorma.compile")
-      end.value
+      end
+      worker_logger = defined?(Ractor::Port) ? worker.value : worker.take
       expect(worker_logger).to be_a(described_class::ChannelLogger)
       expect(worker_logger).not_to equal(main_logger)
     end

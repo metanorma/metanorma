@@ -242,7 +242,7 @@ RSpec.describe Metanorma::Requirements::Default do
                </classification>
                <classification>
                   <tag>family</tag>
-                  <value>System  Communications Protection</value>
+                  <value>System &amp; Communications Protection</value>
                </classification>
                <classification>
                   <tag>family</tag>
