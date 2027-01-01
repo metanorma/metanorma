@@ -109,7 +109,9 @@ module Metanorma
                 when :italic then c.italic value
                 when :image then c.inline_graphic inline_graphic(value)
                 when :paragraph
-                  paragraph = paragraph_transformer.transform(value)
+                  paragraph = paragraph_transformer.with_blocks_emitted_by_caller(value) do
+                    paragraph_transformer.transform(value)
+                  end
                   c.paragraph paragraph if paragraph
                   # MN nests trailing notes/examples inside the cell
                   # paragraph's last <p>; the cell carries them as
@@ -374,6 +376,7 @@ module Metanorma
             end
 
             return if restated_in_cell?(cell, node)
+            return if written_by_cell_notes?(cell, node)
 
             case node.class.name&.split("::")&.last
             # Deleted words are not content, and neither are index terms
@@ -431,6 +434,13 @@ module Metanorma
               text = RenderedTextExtractor.text_of(node)
               yield(:text, node, text) if text && !text.empty?
             end
+          end
+
+          # A note or example of the cell itself that #cell_notes writes
+          # as a block, so its text is not repeated in the cell.
+          def written_by_cell_notes?(cell, node)
+            own = Array(cell.note) + Array(cell.example)
+            own.any? { |block| block.equal?(node) } && note_transformer.emits?(node)
           end
 
           # A concept or date whose rendered form sits beside it in the
