@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="standoc">
+  <bibdata type="standard"><title language="en">List table fixture</title><language>en</language></bibdata>
+  <sections>
+    <clause id="A" inline-header="false" obligation="normative" semx-id="A" displayorder="3">
+      <title id="_197c5920-4bbf-7c2e-7b8d-f4f455e85560">Clause</title><fmt-title depth="1" id="_f9a6c532-c94a-21a3-5d86-11a46c3463bf"><span class="fmt-caption-label"><semx element="autonum" source="A">1</semx><span class="fmt-clause-delim">.</span></span><span class="fmt-caption-delim"><tab></tab></span><semx element="title" source="_197c5920-4bbf-7c2e-7b8d-f4f455e85560">Clause</semx></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span> <semx element="autonum" source="A">1</semx></fmt-xref-label>
+      <ol id="T1" display="table" semx-id="T1" type="alphabet" autonum="1">
+        <name id="_8bd1a79f-c9c8-8b17-1e1d-019cd1cf98ba">Ordered table list</name>
+        <li id="L1" semx-id="L1"><fmt-name id="_a2f7c598-5c4e-5189-6225-b3093736f7f3"><semx element="autonum" source="L1">a</semx><span class="fmt-label-delim">)</span></fmt-name>A1
+          <ul semx-id="UL1" original-id="UL1">
+            <li semx-id="LI3" original-id="LI3"><fmt-name id="_96d40ff0-cd90-527c-9177-62ce14dd687d"><semx element="autonum" source="LI3">—</semx></fmt-name>B1</li>
+            <li semx-id="LI4" original-id="LI4"><fmt-name id="_ba7f782e-6e13-88a6-df9f-7d345a5ac0b9"><semx element="autonum" source="LI4">—</semx></fmt-name>B2</li>
+          </ul>
+        </li>
+        <li id="L2" semx-id="L2"><fmt-name id="_d0b218fc-8487-e6a0-d425-a760a4df1c4e"><semx element="autonum" source="L2">b</semx><span class="fmt-label-delim">)</span></fmt-name>A2
+          <ol id="OL2" semx-id="OL2" type="arabic">
+            <li id="L3" semx-id="L3"><fmt-name id="_108a0c4a-3140-7195-e1b0-65d577dc422c"><semx element="autonum" source="L3">1</semx><span class="fmt-label-delim">)</span></fmt-name>B4
+              <ol semx-id="OL3" type="roman" original-id="OL3">
+                <li semx-id="P4" original-id="P4"><fmt-name id="_b0074a36-5184-13d7-68a8-9a433cf5b981"><semx element="autonum" source="P4">i</semx><span class="fmt-label-delim">)</span></fmt-name>C1</li>
+              </ol>
+            </li>
+          </ol>
+        </li>
+      <fmt-ol><table><fmt-name id="_1447265a-8797-9aba-b38a-badf18410799"><semx element="name" source="_8bd1a79f-c9c8-8b17-1e1d-019cd1cf98ba">Ordered table list</semx></fmt-name><tbody><tr><td><ol start="1" type="alphabet"><li><fmt-name id="_9b5b09ff-f964-6349-5aa8-b5eaee8eec6a"><semx element="autonum" source="L1">a</semx><span class="fmt-label-delim">)</span></fmt-name>A1
+          
+        </li></ol></td><td colspan="2"><ul id="UL1" semx-id="UL1">
+            <li id="LI3" semx-id="LI3"><fmt-name id="_ba4cf9c3-3152-a498-d17f-0af612c3a0c7"><semx element="autonum" source="LI3">—</semx></fmt-name>B1</li>
+            <li id="LI4" semx-id="LI4"><fmt-name id="_5151fbae-25f9-2812-a5f9-a9f41cd2527a"><semx element="autonum" source="LI4">—</semx></fmt-name>B2</li>
+          </ul></td></tr><tr><td><ol start="2" type="alphabet"><li><fmt-name id="_894fbdc7-3a26-b982-dab5-325342259e5f"><semx element="autonum" source="L2">b</semx><span class="fmt-label-delim">)</span></fmt-name>A2
+          
+        </li></ol></td><td><ol start="1" type="arabic"><li><fmt-name id="_07ca302e-0d50-283f-a062-04a594d57cb4"><semx element="autonum" source="L3">1</semx><span class="fmt-label-delim">)</span></fmt-name>B4
+              
+            </li></ol></td><td><ol id="OL3" semx-id="OL3" type="roman">
+                <li id="P4" semx-id="P4"><fmt-name id="_a6045175-d733-38a4-ef42-216eb5f22614"><semx element="autonum" source="P4">i</semx><span class="fmt-label-delim">)</span></fmt-name>C1</li>
+              </ol></td></tr></tbody></table></fmt-ol></ol>
+      <ul id="U1" display="table" semx-id="U1">
+        <name id="_6341fdd6-1881-f37a-dfb4-67b4a4a3a44b">Unordered table list</name>
+        <li id="UL1L1" semx-id="UL1L1"><fmt-name id="_d55c2c18-b9ae-be6b-063d-770da7a2dd52"><semx element="autonum" source="UL1L1">—</semx></fmt-name><p semx-id="UP1" original-id="UP1">First</p>
+          <ul semx-id="UL1SUB" original-id="UL1SUB"><li semx-id="UL1S1" original-id="UL1S1"><fmt-name id="_ecee69ae-77df-4764-82df-5121b469166d"><semx element="autonum" source="UL1S1">—</semx></fmt-name><p semx-id="UP2" original-id="UP2">Inner</p></li></ul>
+        </li>
+        <li id="UL1L2" semx-id="UL1L2"><fmt-name id="_e525b403-fb83-d191-71d7-5d3bf4bab23e"><semx element="autonum" source="UL1L2">—</semx></fmt-name><p semx-id="UP3" original-id="UP3">Second</p></li>
+      <fmt-ul><table><fmt-name id="_f0d3cddf-08ec-1ee1-f505-8ad42b3db076"><semx element="name" source="_6341fdd6-1881-f37a-dfb4-67b4a4a3a44b">Unordered table list</semx></fmt-name><tbody><tr><td><ul><li><fmt-name id="_75098712-f343-61ba-c659-4cc046aa15dc"><semx element="autonum" source="UL1L1">—</semx></fmt-name><p id="UP1" semx-id="UP1">First</p>
+          
+        </li></ul></td><td><ul id="UL1SUB" semx-id="UL1SUB"><li id="UL1S1" semx-id="UL1S1"><fmt-name id="_2161ed73-004e-f3df-94c2-053f38def4bc"><semx element="autonum" source="UL1S1">—</semx></fmt-name><p id="UP2" semx-id="UP2">Inner</p></li></ul></td></tr><tr><td colspan="2"><ul><li><fmt-name id="_aeab2b82-a803-41ea-da1e-0de2298ee0f0"><semx element="autonum" source="UL1L2">—</semx></fmt-name><p id="UP3" semx-id="UP3">Second</p></li></ul></td></tr></tbody></table></fmt-ul></ul>
+      <ol id="C1" display="table" semx-id="C1" type="alphabet" autonum="2">
+        <name id="_4a10ef58-0202-d393-78f9-eca64fa82ff1">Outer group</name><fmt-name id="_5b99da47-6347-d5ec-3b7a-f14553c94790"><semx element="name" source="_4a10ef58-0202-d393-78f9-eca64fa82ff1">Outer group</semx></fmt-name>
+        <li id="CL1" semx-id="CL1"><fmt-name id="_f53b0116-990d-912a-2b9f-b84964e589c3"><semx element="autonum" source="CL1">a</semx><span class="fmt-label-delim">)</span></fmt-name>outer
+          <ul semx-id="CU1" original-id="CU1">
+            <name id="_a36bac35-a97c-3749-7755-5e202f1f9a69">Inner group</name><fmt-name id="_234dab09-4357-6ebb-306d-cc3ca5c4089d"><semx element="name" source="_a36bac35-a97c-3749-7755-5e202f1f9a69">Inner group</semx></fmt-name>
+            <li semx-id="CL2" original-id="CL2"><fmt-name id="_738eb1e6-f4d1-b3c7-50f0-f6b9a8db03d6"><semx element="autonum" source="CL2">—</semx></fmt-name>cell one</li>
+            <li semx-id="CL3" original-id="CL3"><fmt-name id="_bc8f6000-b6ad-2fe0-a6b0-0724ef37ab26"><semx element="autonum" source="CL3">—</semx></fmt-name>cell two</li>
+          </ul>
+        </li>
+      <fmt-ol><table><thead><tr><th><fmt-name id="_b08a8ad1-ecb9-4729-5254-0577f67458e2"><semx element="name" source="_4a10ef58-0202-d393-78f9-eca64fa82ff1">Outer group</semx></fmt-name></th>
+<th><fmt-name id="_9d8685e1-19ba-b24f-1864-10fa2a6a232e"><semx element="name" source="_a36bac35-a97c-3749-7755-5e202f1f9a69">Inner group</semx></fmt-name></th>
+</tr></thead><tbody><tr><td><ol start="1" type="alphabet"><li><fmt-name id="_adfcc80f-d09e-0f69-b2a1-00791dd20c33"><semx element="autonum" source="CL1">a</semx><span class="fmt-label-delim">)</span></fmt-name>outer
+          
+        </li></ol></td><td><ul id="CU1" semx-id="CU1">
+            <fmt-name id="_f141a6a5-c9e0-b6e4-8308-72a9760e1b9f"><semx element="name" source="_a36bac35-a97c-3749-7755-5e202f1f9a69">Inner group</semx></fmt-name>
+            <li id="CL2" semx-id="CL2"><fmt-name id="_2d790fe4-1b98-d850-017d-2e982492d27b"><semx element="autonum" source="CL2">—</semx></fmt-name>cell one</li>
+            <li id="CL3" semx-id="CL3"><fmt-name id="_9713c631-2127-847b-c14b-597e95a93733"><semx element="autonum" source="CL3">—</semx></fmt-name>cell two</li>
+          </ul></td></tr></tbody></table></fmt-ol></ol>
+    </clause>
+  </sections>
+</metanorma>

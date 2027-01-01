@@ -21,16 +21,19 @@ module Metanorma
         end
       end
 
-      NO_BULLET_STYLES = %w(nobullet no-bullet).freeze
+      NO_BULLET_STYLES = %w(nobullet no-bullet none).freeze
 
       # asciidoctor encodes bulletless lists through the +nobullet+ role
-      # ({@.nobullet} or {@options=nobullet}) or the +no-bullet+ option
-      # ({@options=no-bullet}); both map to a list @type, which renderers
-      # suppress markers for. The ordered list styles +none+ and
-      # renderer-native format strings flow through +olist_style+.
+      # ({@.nobullet} or {@options=nobullet}), the +no-bullet+ option
+      # ({@options=no-bullet}), a +[none]+ / +[no-bullet]+ style, or a
+      # +type="none"+/+type="no-bullet"+ attribute; all map to a list
+      # @type, which renderers suppress markers for. The ordered list
+      # styles +none+ and renderer-native format strings also flow
+      # through +olist_style+.
       def list_bullet_type(node)
         NO_BULLET_STYLES.each do |s|
-          node.role?(s) || node.option?(s) and return s
+          node.role?(s) || node.option?(s) || node.style == s ||
+            node.attr("type") == s and return s
         end
         nil
       end
