@@ -79,4 +79,57 @@ RSpec.describe "Metanorma::Document::Builder source recoveries" do
     expect(entries.last.ref_text).to include("urn:b:::")
     expect(entries.last.ref_text).to include("__Addition:__")
   end
+
+  it "recovers bibliography entries whose bullet was parsed as emphasis" do
+    core = source_core(<<~ADOC)
+      = Example
+
+      [bibliography]
+      == Bibliography
+
+      * [[[ref_a,1]]], ISO 1, Title.
+
+      NOTE: An annotation.
+
+      * [[[ref_b,2]]], _International vocabulary_, second edition, 1993, footnoteblock:[fb2]* International Organization.
+
+      NOTE: A note.
+
+      * [[[ref_c,3]]], ISO 3, Title.
+    ADOC
+    bibliography = Array(core.children).find do |child|
+      child.is_a?(Ceradoc::CoreModel::Bibliography)
+    end
+    expect(bibliography).not_to be_nil
+    entries = Array(bibliography.entries)
+    expect(entries.map(&:anchor_name)).to eq(%w[ref_a ref_b ref_c])
+    expect(entries[1].ref_text).to include("International vocabulary")
+  end
+
+  it "keeps the sections after a layout page break and table" do
+    core = source_core(<<~ADOC)
+      = Example
+
+      == First
+
+      [%landscape]
+      <<<
+
+      .Table title
+      |===
+      | cell
+      |===
+
+      [%portrait]
+      <<<
+
+      == Second
+
+      Text.
+    ADOC
+    sections = Array(core.children).select do |child|
+      child.is_a?(Ceradoc::CoreModel::SectionElement)
+    end
+    expect(sections.map(&:title)).to eq(%w[First Second])
+  end
 end

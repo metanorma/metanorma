@@ -377,7 +377,30 @@ module Metanorma
               end
               return entry_paragraphs_single(node) if ENTRY_PARAGRAPH.match?(text)
 
-              inline_anchor_entries(node)
+              entries = inline_anchor_entries(node)
+              return entries if entries.any?
+
+              embedded_anchor_entry_paragraphs(node)
+            end
+
+            # A bibliography entry paragraph whose leading bullet was read
+            # as an emphasis delimiter (Ceradoc leaves the `[[[anchor]]]`
+            # marker as literal text inside an inline node, e.g. when an
+            # entry line carries an unspaced `*` later on): recover the
+            # entry from the paragraph text.
+            def embedded_anchor_entry_paragraphs(node)
+              text = node.content.to_s
+              match = /\A\s*(?:[*+-]\s*)?(\[\[\[[^,\]\n]+(?:,[^\]\n]*)?\]\]\])/m
+                .match(text) or return []
+              rest = text[match.end(0)..].to_s.sub(/\A[\s,;]+/, "").strip
+              inner = match[1].sub(/\A\[\[\[/, "").sub(/\]\]\]\z/, "")
+              anchor_name, display = inner.split(",", 2)
+              entry = ::Ceradoc::CoreModel::BibliographyEntry.new(
+                anchor_name: anchor_name.to_s.strip,
+                document_id: nilify(display),
+              )
+              entry.ref_text = ref_text(rest) unless ref_text(rest).empty?
+              [entry]
             end
 
             def entry_paragraphs_single(node)

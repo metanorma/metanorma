@@ -306,10 +306,28 @@ module Metanorma
               out.join
             end
 
+            # Ceradoc's parser reads a `[%landscape]` / `[%portrait]`
+            # block attribute line before `<<<` as an attribute list that
+            # corrupts the enclosing table and drops the rest of the
+            # document. Leaving the role text as a plain paragraph
+            # (`%landscape]`) keeps the page break recoverable:
+            # recover_page_break_roles reads it as the break's orientation.
+            def strip_page_break_role_brackets(lines)
+              lines.each_with_index.map do |line, index|
+                next line unless line.strip.match?(/\A\[%[A-Za-z0-9_%.-]+\]\z/)
+
+                following = lines[(index + 1)..].find { |l| !l.strip.empty? }
+                next line unless following&.strip&.start_with?("<<<")
+
+                line.sub(/\A([ \t]*)\[/, '\1').sub(/\](\s*\r?\n?\z)/, '\1')
+              end
+            end
+
             def normalize_source_text(text)
               lines = reattach_standalone_anchors(
                 join_block_footnotes(text.to_s),
               ).lines
+              lines = strip_page_break_role_brackets(lines)
               lines = normalize_stacked_table_headers(lines)
               out = []
               fence = nil
