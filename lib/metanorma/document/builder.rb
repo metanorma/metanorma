@@ -128,6 +128,7 @@ module Metanorma
         @generated = {}
         @definition_sections = []
         @internal_erefs = {}
+        @generated_section_ids = generated_section_ids(document)
         unless document.is_a?(CORE::DocumentElement)
           raise ArgumentError,
                 "Expected CoreModel::DocumentElement"
@@ -308,6 +309,19 @@ module Metanorma
 
       def comment?(node)
         node.is_a?(CORE::CommentBlock) || node.is_a?(CORE::CommentLine)
+      end
+
+      # Generated section ids (Ceradoc marks authored anchors with
+      # explicit_id); flavor builders that predate explicit_id read this
+      # list when reserving ids.
+      def generated_section_ids(document)
+        walk = lambda do |node|
+          Array(node.children).grep(CORE::SectionElement).each_with_object([]) do |section, ids|
+            ids << section.id if section.id && !section.explicit_id
+            ids.concat(walk.call(section))
+          end
+        end
+        walk.call(document)
       end
 
       # The authored anchor of a section, or nil when its id is the
