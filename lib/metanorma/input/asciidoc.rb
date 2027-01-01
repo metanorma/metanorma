@@ -111,8 +111,8 @@ module Metanorma
         idx += 1 while lines[idx]&.match?(/\A\[.*\]\s*\z/)
         after_title = document_title_end(lines, idx) or return [body_start, nil]
 
-        after_author, gap = author_block_end(lines, after_title)
-        [scan_header_entries(lines, after_author).last, gap]
+        after_title_block, gap = title_block_end(lines, after_title)
+        [scan_header_entries(lines, after_title_block).last, gap]
       end
       private :header_end
 
@@ -123,11 +123,25 @@ module Metanorma
       end
       private :document_title_end
 
-      # Author and revision lines can be separated from the title by blanks.
-      # In that case require subsequent attributes to distinguish them from
-      # the first paragraph of a document with no attributes.
-      def author_block_end(lines, start)
-        start += 1 while author_line?(lines[start])
+      # Attributes and comments may precede or separate the author and
+      # revision lines. Leave includes and conditionals to scan_header_entries.
+      def title_block_end(lines, idx)
+        seen_attribute = false
+        while (line = lines[idx])
+          break unless line.start_with?(":", "//") || author_line?(line)
+
+          seen_attribute = true if line.start_with?(":")
+          idx = next_header_line(lines, idx)
+        end
+        return [idx, nil] if seen_attribute
+
+        separated_author_end(lines, idx)
+      end
+      private :title_block_end
+
+      # Before the first attribute, a blank-separated author or revision
+      # block is distinguished from a paragraph by the attributes after it.
+      def separated_author_end(lines, start)
         first = skip_header_spacing(lines, start)
         idx = first
         idx += 1 while author_line?(lines[idx])
@@ -138,7 +152,7 @@ module Metanorma
 
         [idx, attrs == idx ? (start...first) : nil]
       end
-      private :author_block_end
+      private :separated_author_end
 
       def skip_header_spacing(lines, idx)
         while lines[idx]&.match?(%r{\A(?:\s*\z|//)})

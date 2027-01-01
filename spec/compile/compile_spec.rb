@@ -112,6 +112,14 @@ RSpec.describe Metanorma::Compile do
       expect(compile_outputs(input)).to all(include("Body one."))
     end
 
+    it "infers the type when an attribute precedes the author",
+       :aggregate_failures do
+      input = adoc.sub(":docnumber: 1", ":docnumber: 1\nAuthor Name")
+      outputs = compile_outputs(input, docx: true)
+      expect(outputs).to all(include("Body one."))
+      expect(outputs.join).not_to match(/:mn-document-class:|:novalid:/)
+    end
+
     it "keeps attributes adjacent to a separated author out of the body",
        :aggregate_failures do
       input = adoc.sub("= T\n", "= T\n\nAuthor Name\n")

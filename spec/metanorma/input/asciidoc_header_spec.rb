@@ -65,6 +65,25 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(asciidoc.header(header + body)).to eq([header, body])
     end
 
+    it "keeps attributes interleaved with author and revision lines" do
+      header = "= Title\n:docnumber: 1\nAuthor Name\n:lang: en\n" \
+               "v1.0, 2026-01-01\n:mn-document-class: standoc\n:novalid:\n"
+      body = "include::body.adoc[]\n"
+      expect(asciidoc.header(header + body)).to eq([header, body])
+    end
+
+    it "finds the flavor after a continued attribute and an author" do
+      input = "= Title\n:description: foo \\\nbar\n// note\nAuthor Name\n" \
+              "\n:flavor: standoc\n\n== Scope"
+      expect(asciidoc.extract_metanorma_options(input)).to eq(type: "standoc")
+    end
+
+    it "leaves paragraph-local attributes in the body" do
+      header = "= Title\n:docnumber: 1\n"
+      body = "First paragraph.\n\n:example: value\n\nSecond paragraph.\n"
+      expect(asciidoc.header("#{header}\n#{body}")).to eq([header, body])
+    end
+
     ["Author Name", "v1.0, 2026-01-01", "Author Name\nv1.0, 2026-01-01"]
       .each do |details|
         it "finds the flavor after a blank line and #{details.inspect}" do
