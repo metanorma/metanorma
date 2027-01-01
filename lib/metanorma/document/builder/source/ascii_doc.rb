@@ -4212,10 +4212,11 @@ module Metanorma
             # kept restores the notation. The inline stem:[] macro has the
             # same default.
             def stem_notation(parsed, core)
-              # The legacy Asciidoctor converter treats the plain `[stem]`
-              # style as AsciiMath regardless of the document's `:stem:`
-              # attribute; only an explicit `[latexmath]` style is LaTeX.
-              default = "asciimath"
+              # An unqualified `[stem]` block or `stem:[]` macro takes the
+              # document's `stem` attribute (AsciiMath unless set), as
+              # Asciidoctor's parser applies it to the style.
+              default = NOTATIONS.fetch(document_attribute(core, "stem"),
+                                        "asciimath")
               pass_blocks(parsed, core, default)
               collect_nodes(core,
                             ::Ceradoc::CoreModel::StemElement).each do |node|
@@ -4225,14 +4226,14 @@ module Metanorma
 
             # The AsciiDoc `++++` pass blocks: the parse model keeps every
             # one as a Block::Pass carrying the block attribute list, while
-            # the CoreModel reads the plain stem styles as a StemBlock, the
-            # `%`-option stem style (`[stem%unnumbered]`) and the tagged
-            # pass blocks (`[format=html]`) as a PassBlock, dropping the
-            # style, options and named attributes. Pair the two sequences
-            # and restore: a stem-styled PassBlock records its notation in
-            # the `stem` element attribute, a stem StemBlock its language,
-            # and both carry the block options (`unnumbered`) and named
-            # attributes (`format`, `number-format`) the builder reads.
+            # the CoreModel reads the plain stem styles as a StemBlock (the
+            # `%`-option stem style as either a StemBlock or a PassBlock) and
+            # the tagged pass blocks (`[format=html]`) as a PassBlock,
+            # dropping the style, options and named attributes. Pair the two
+            # sequences and restore: a stem-styled PassBlock records its
+            # notation in the `stem` element attribute, a stem StemBlock its
+            # language, and both carry the block options (`unnumbered`) and
+            # named attributes (`format`, `number-format`) the builder reads.
             def pass_blocks(parsed, core, default)
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::Block::Pass,
