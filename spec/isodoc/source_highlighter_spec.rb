@@ -51,7 +51,7 @@ RSpec.describe IsoDoc::SourceHighlighter do
     convert.project_sourcecode_for_pdf(doc)
     fmt = doc.at("//*[local-name() = 'fmt-sourcecode']")
     expect(fmt.to_xml).to include(%(role="entity.name.builtin"))
-    expect(fmt.to_xml).to include(%(foreground="#C34E00"))
+    expect(fmt.to_xml).to include(%(foreground="#c34e00"))
     expect(fmt.to_xml).not_to include("class=")
     expect(fmt.to_xml).not_to include("sl-")
   end
@@ -85,7 +85,7 @@ puts 2</fmt-sourcecode></sourcecode>
     callout = rows.first.at(".//*[local-name() = 'callout']")
     expect(callout["target"]).to eq("c1")
     expect(callout.parent["role"]).to eq("comment")
-    expect(callout.parent["foreground"]).to eq("#FF0000")
+    expect(callout.parent["foreground"]).to eq("#cc0000")
     expect(rows[1].at(".//*[local-name() = 'callout']")).to be_nil
   end
 
@@ -102,6 +102,6 @@ puts 2</fmt-sourcecode></sourcecode>
     callout = doc.at("//*[local-name() = 'callout']")
     expect(callout["target"]).to eq("c1")
     expect(callout.parent["role"]).to eq("comment")
-    expect(callout.parent["foreground"]).to eq("#FF0000")
+    expect(callout.parent["foreground"]).to eq("#cc0000")
   end
 end
