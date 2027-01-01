@@ -124,26 +124,46 @@ module Metanorma
           ensure_math_cleanup_ready!
           return model unless model.is_a?(Mml::V3::Math)
 
-          mathml_preserve_space(model)
-          mathml_mathvariant(model)
+          variants = []
+          unitsml = false
+          each_model_descendant(model) do |node|
+            preserve_space_mtext(node) if node.is_a?(Mml::V3::Mtext)
+            variants << node if mathvariant?(node)
+            unitsml ||= unitsml_nodes_present?(node)
+          end
+          mathml_mathvariant_apply(variants) if variants.any?
+          unless mathml_mi_italics.values.all?
+            italicise_mi(model, false)
+          end
           mathml_number_format(model, number_format)
-          mathml_unitsml(model)
+          mathml_unitsml(model) if unitsml
           model
         end
 
         # Leading and trailing whitespace in <mtext> becomes non-breaking,
         # as the legacy math cleanup preserves it.
         def mathml_preserve_space(math)
-          model_descendants(math).each do |node|
-            next unless node.is_a?(Mml::V3::Mtext)
+          each_model_descendant(math) do |node|
+            preserve_space_mtext(node) if node.is_a?(Mml::V3::Mtext)
+          end
+        end
 
-            values = Array(node.value)
-            next if values.empty?
+        def preserve_space_mtext(node)
+          values = Array(node.value)
+          return if values.empty?
 
-            values = values.map(&:to_s)
-            values[0] = values[0].gsub(/^\s/, "\u00a0")
-            values[-1] = values[-1].gsub(/\s$/, "\u00a0")
-            node.value = values
+          values = values.map(&:to_s)
+          values[0] = values[0].gsub(/^\s/, "\u00a0")
+          values[-1] = values[-1].gsub(/\s$/, "\u00a0")
+          node.value = values
+        end
+
+        def unitsml_nodes_present?(node)
+          return false unless node.is_a?(Mml::V3::Mrow)
+
+          [node.unitsml_units, node.unitsml_dimensions,
+           node.unitsml_quantities, node.unitsml_prefixes].any? do |value|
+            value && !Array(value).empty?
           end
         end
 
@@ -157,9 +177,18 @@ module Metanorma
         # carrying a mathvariant is either set upright ("normal") or left
         # to the MathML default italic.
         def mathml_mathvariant(math)
-          model_descendants(math).each do |outer|
-            next unless mathvariant?(outer)
+          variants = []
+          each_model_descendant(math) do |node|
+            variants << node if mathvariant?(node)
+          end
+          mathml_mathvariant_apply(variants)
+          unless mathml_mi_italics.values.all?
+            italicise_mi(math, false)
+          end
+        end
 
+        def mathml_mathvariant_apply(variants)
+          variants.each do |outer|
             outer_variant = outer.mathvariant
             each_model_descendant(outer) do |inner|
               next unless mathvariant?(inner)
@@ -168,7 +197,6 @@ module Metanorma
                                                        outer_variant)
             end
           end
-          italicise_mi(math, false)
         end
 
         def mathvariant?(node)
