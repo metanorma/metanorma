@@ -356,6 +356,11 @@ module Metanorma
             def normalize_inline_attributes(node)
               attributes = Array(node.element_attributes)
               return if attributes.empty?
+
+              if node.is_a?(::Ceradoc::CoreModel::SpanElement)
+                normalize_role_span(node)
+                return
+              end
               return if builder_supports_element_attributes?(node, attributes)
 
               if node.is_a?(::Ceradoc::CoreModel::StemElement) &&
@@ -366,6 +371,31 @@ module Metanorma
                 node.stem_type = surface.value.to_s if surface
               end
               node.element_attributes = []
+            end
+
+            # Selagraph spells a role span `[role]#text#` (the role is
+            # carried as a `role` element attribute); the builder reads the
+            # AsciiDoc attrlist shape with the role on a `positional`
+            # attribute as `.role`.
+            def normalize_role_span(node)
+              attributes = Array(node.element_attributes)
+              return if attributes.any? do |attribute|
+                attribute.name.to_s == 'positional'
+              end
+
+              role = attributes.find { |attribute| attribute.name.to_s == 'role' }
+              return unless role
+
+              node.element_attributes = attributes.map do |attribute|
+                if attribute.equal?(role)
+                  ::Ceradoc::CoreModel::ElementAttribute.new(
+                    name: 'positional',
+                    value: ".#{role.value}",
+                  )
+                else
+                  attribute
+                end
+              end
             end
 
             def builder_supports_element_attributes?(node, attributes)

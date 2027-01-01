@@ -251,4 +251,43 @@ RSpec.describe "Selagraph and AsciiDoc semantic XML parity" do
     end
   end
 
+  it "produces identical semantic XML for paired role spans" do
+    Dir.mktmpdir("selagraph-parity-span") do |dir|
+      adoc = File.join(dir, "doc.adoc")
+      sel = File.join(dir, "doc.sel")
+      File.write(adoc, <<~ADOC)
+        = Rice
+        :docnumber: 17301
+        :language: en
+        :mn-document-class: generic
+
+        [type=scope]
+        == Scope
+
+        A [.underline]#span# here.
+      ADOC
+      File.write(sel, <<~SEL)
+        meta {
+          mn-document-class: generic
+          docnumber: 17301
+          language: en
+        }
+
+        = Rice
+
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        A [underline]#span# here.
+      SEL
+      from_adoc = Metanorma::Document::Builder.parse(
+        File.read(adoc), format: :asciidoc, base_dir: dir
+      ).to_xml
+      from_sel = Metanorma::Document::Builder.parse(
+        File.read(sel), format: :selagraph, base_dir: dir
+      ).to_xml
+      expect(normalized(from_sel)).to eq(normalized(from_adoc))
+    end
+  end
+
 end
