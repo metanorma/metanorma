@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "etc"
 require "fileutils"
 require "json"
 
@@ -16,7 +17,10 @@ module Metanorma
     # it this module is a transparent pass-through and writes nothing.
     module StemMathCache
       ENV_KEY = "METANORMA_MATH_CACHE_DIR"
+      JOBS_ENV_KEY = "METANORMA_MATH_CACHE_JOBS"
       FORMAT_VERSION = "1"
+      PREFETCH_MIN_ENTRIES = 8
+      MAX_DEFAULT_JOBS = 8
 
       module_function
 
@@ -36,6 +40,59 @@ module Metanorma
         value = yield
         write(path, value)
         value
+      end
+
+      # Fill cache misses for a document in parallel worker processes. The
+      # Plurimath conversion runs in native parsing code that serializes
+      # across Ruby threads/Ractors, so separate processes are what lets
+      # the machine's cores share a cold build. Already cached keys are
+      # skipped without forking; a build whose keys are all cached pays
+      # only the filename checks.
+      def prefetch(keys, jobs: cache_jobs, min_entries: PREFETCH_MIN_ENTRIES)
+        dir = cache_dir
+        return unless dir
+        return unless Process.respond_to?(:fork)
+
+        missing = keys.uniq.reject do |key|
+          File.file?(File.join(dir, filename(key)))
+        end
+        return if missing.size < min_entries || jobs <= 1
+
+        pids = missing.each_slice((missing.size.to_f / jobs).ceil)
+                  .filter_map do |slice|
+          begin
+            Process.fork do
+              slice.each do |key|
+                path = File.join(dir, filename(key))
+                next if File.file?(path)
+
+                value = begin
+                  yield key
+                rescue StandardError
+                  nil
+                end
+                write(path, value) if value
+              end
+              exit! 0
+            end
+          rescue StandardError
+            nil
+          end
+        end
+        pids.each do |pid|
+          Process.wait(pid)
+        rescue StandardError
+          nil
+        end
+      end
+
+      def cache_jobs
+        configured = Integer(ENV[JOBS_ENV_KEY].to_s, exception: false)
+        return configured if configured&.positive?
+
+        [[Etc.nprocessors, 1].max, MAX_DEFAULT_JOBS].min
+      rescue StandardError
+        1
       end
 
       def filename(key)

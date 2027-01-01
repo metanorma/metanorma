@@ -57,4 +57,18 @@ RSpec.describe Metanorma::Document::StemMathCache do
 
     expect(filenames.uniq.size).to eq(3)
   end
+
+  it "prefetches missing fragments in worker processes" do
+    skip "fork unavailable" unless Process.respond_to?(:fork)
+
+    keys = (1..4).map { |i| ["asciimath", "false", "x+#{i}"] }
+    described_class.prefetch(keys, jobs: 2, min_entries: 2) do |key|
+      "fragment:#{key.last}"
+    end
+    dir = described_class.cache_dir
+
+    expect(Dir.glob(File.join(dir, "*.mathml")).size).to eq(4)
+    expect(described_class.fetch(keys.first) { raise "cache miss" })
+      .to eq("fragment:x+1")
+  end
 end
