@@ -4911,7 +4911,7 @@ module Metanorma
             # read as a spaced dash. Restore the source line breaks in
             # plain-text paragraphs so the substitutions see them.
             def restore_content_newlines(core, texts)
-              jobs = nil
+              sources = nil
               collect_nodes(core, ::Ceradoc::CoreModel::ParagraphBlock)
                 .each do |node|
                 content = node.content.to_s
@@ -4925,7 +4925,9 @@ module Metanorma
                     next if text.empty? || text.include?("\n")
                     next unless ::Metanorma::Utils::SmartFormat.triggers?(text)
 
-                    (jobs ||= []) << [:run, run, text]
+                    sources ||= source_paragraph_lines(texts)
+                    restored = restore_source_paragraph(sources, text)
+                    run.text = restored if restored
                   end
                   next
                 end
@@ -4944,25 +4946,13 @@ module Metanorma
                 end
                 next unless ::Metanorma::Utils::SmartFormat.triggers?(joined)
 
-                (jobs ||= []) << [:node, node, joined]
-              end
-              restore_content_newline_jobs(jobs, texts) if jobs
-            end
-
-            def restore_content_newline_jobs(jobs, texts)
-              sources = source_paragraph_lines(texts)
-              index = source_needle_index(sources, jobs)
-              jobs.each do |kind, target, text|
-                restored = restore_source_paragraph(sources, text, index)
+                sources ||= source_paragraph_lines(texts)
+                restored = restore_source_paragraph(sources, joined)
                 next unless restored
 
-                if kind == :run
-                  target.text = restored
-                else
-                  target.children = [::Ceradoc::CoreModel::TextContent.new(
-                    text: restored,
-                  )]
-                end
+                node.children = [::Ceradoc::CoreModel::TextContent.new(
+                  text: restored,
+                )]
               end
             end
 
@@ -4997,90 +4987,41 @@ module Metanorma
               end
             end
 
-            # First-word lookup from a source paragraph's opening token to
-            # the sources holding it: every needle's opening token occurs
-            # where the needle occurs, so only the listed sources need the
-            # full byte search. Without it every triggering paragraph
-            # scanned every source text (quadratic on a large document).
-            def source_needle_index(sources, jobs)
-              words = {}
-              jobs.each do |_kind, _target, text|
-                word = needle_first_word(text)
-                words[word] = true if word
-                collapsed = text.gsub(/\s+/, " ").strip
-                next if collapsed.empty? || collapsed == text
-
-                word = needle_first_word(collapsed)
-                words[word] = true if word
-              end
-              return nil if words.empty?
-
-              occurrences = Hash.new { |hash, key| hash[key] = [] }
-              sources.each_with_index do |source, source_index|
-                source[:text].scan(/\S+/) do |word|
-                  next unless words.key?(word)
-
-                  list = occurrences[word]
-                  list << source_index unless list.last == source_index
-                end
-              end
-              occurrences
-            end
-
-            def needle_first_word(text)
-              text[/\S+/]
-            end
-
-            def restore_source_paragraph(sources, text, index = nil)
-              restored = restore_source_needle(sources, text, index)
+            def restore_source_paragraph(sources, text)
+              restored = restore_source_needle(sources, text)
               return restored if restored
 
               collapsed = text.gsub(/\s+/, " ").strip
               return nil if collapsed.empty? || collapsed == text
 
-              restore_source_needle(sources, collapsed, index)
+              restore_source_needle(sources, collapsed)
             end
 
-            def restore_source_needle(sources, needle, index = nil)
+            def restore_source_needle(sources, needle)
               return nil if needle.empty?
 
-              word = needle_first_word(needle)
-              candidates = word && index && index[word]
-              if candidates
-                candidates.each do |source_index|
-                  restored = restore_needle_in_source(
-                    sources[source_index], needle,
-                  )
-                  return restored if restored
-                end
-                return nil if candidates.length == sources.length
-              end
+              size = needle.bytesize
               sources.each do |source|
-                restored = restore_needle_in_source(source, needle)
-                return restored if restored
+                position = source[:text].byteindex(needle) or next
+                boundaries = source[:boundaries]
+                index = boundaries.bsearch_index { |boundary| boundary >= position } ||
+                  boundaries.length
+                finish = position + size
+                relative = []
+                while index < boundaries.length && boundaries[index] < finish
+                  relative << boundaries[index] - position
+                  index += 1
+                end
+                next if relative.empty?
+
+                restored = needle.dup
+                relative.each do |offset|
+                  restored.setbyte(offset, 0x0a) if
+                    restored.getbyte(offset) == 0x20
+                end
+                return restored
               end
               nil
-            end
-
-            def restore_needle_in_source(source, needle)
-              position = source[:text].byteindex(needle) or return nil
-              boundaries = source[:boundaries]
-              index = boundaries.bsearch_index { |boundary| boundary >= position } ||
-                boundaries.length
-              finish = position + needle.bytesize
-              relative = []
-              while index < boundaries.length && boundaries[index] < finish
-                relative << boundaries[index] - position
-                index += 1
-              end
-              return nil if relative.empty?
-
-              restored = needle.dup
-              relative.each do |offset|
-                restored.setbyte(offset, 0x0a) if
-                  restored.getbyte(offset) == 0x20
-              end
-              restored
             end
 
             def quote_adjacent_monospace(core)
