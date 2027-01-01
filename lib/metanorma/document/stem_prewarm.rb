@@ -25,6 +25,10 @@ module Metanorma
         workers = [Etc.nprocessors, MAX_WORKERS, entries.size].min
         return {} if workers < 2
 
+        notations = entries.values.map(&:first).uniq
+        if ::Plurimath.respond_to?(:warm!)
+          ::Plurimath.warm!(types: notations)
+        end
         parse_parallel(entries.values, workers)
       rescue StandardError
         {}
