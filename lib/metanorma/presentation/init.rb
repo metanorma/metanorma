@@ -267,14 +267,22 @@ module Metanorma
       # A publisher name in a citation may contain a bare ampersand (for
       # example "John Wiley & Sons, Inc"): escape ampersands that do not
       # already start a markup entity or character reference before reading
-      # the value as an XML fragment.
+      # the value as an XML fragment. Likewise, a literal less-than in
+      # character data (for example a URL after "&lt;" has been decoded)
+      # must not be read as the start of an element tag.
       escaped = text.gsub(
         /&(?!(?:[A-Za-z_][A-Za-z0-9_.:-]*|#[0-9]+|#x[0-9A-Fa-f]+);)/,
         "&amp;",
+      ).gsub(
+        %r{<(?!/?[A-Za-z_][A-Za-z0-9_.:-]*(?:\s[^<>]*?)?/?>)},
+        "&lt;",
       )
       x = Moxml.parse("<doc>#{escaped}</doc>").root
       (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
-        n.replace(n.text.gsub(/ /, "&#xa0;"))
+        # Replace the text-node content directly: replacing the node with
+        # a string parses that string as markup, turning decoded `<` (from
+        # `&lt;`) into a bogus element.
+        n.content = n.text.gsub(/ /, "\u00a0")
       end
       to_xml(x.children)
     end

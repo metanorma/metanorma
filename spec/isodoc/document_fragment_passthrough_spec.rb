@@ -95,6 +95,34 @@ RSpec.describe Metanorma::Presentation do # rubocop:disable RSpec/SpecFilePathFo
     expect(convert.docid_l10n("A &amp; B")).to eq("A\u00a0&amp;\u00a0B")
   end
 
+  it "keeps a less-than URL in a document identifier as text" do
+    output = convert.docid_l10n(
+      "WC3 Extensible Markup Language (XML) <https://www.w3.org/XML/1998/namespace",
+    )
+    expect(output).to eq(
+      "WC3\u00a0Extensible\u00a0Markup\u00a0Language\u00a0(XML)\u00a0" \
+      "&lt;https://www.w3.org/XML/1998/namespace",
+    )
+    expect { Moxml.parse("<doc>#{output}</doc>") }.not_to raise_error
+  end
+
+  it "keeps an escaped less-than and following spaces in a document identifier as text" do
+    output = convert.docid_l10n("XML <  https")
+    expect(output).to eq("XML\u00a0&lt;\u00a0\u00a0https")
+    expect { Moxml.parse("<doc>#{output}</doc>") }.not_to raise_error
+
+    # The decoded node text from an `&lt;` in the document identifier must
+    # not be re-parsed as markup when its spaces become non-breaking.
+    output = convert.docid_l10n(
+      "WC3 Extensible Markup Language (XML) &lt;\u00a0\u00a0https://www.w3.org/XML/\u2026",
+    )
+    expect(output).to eq(
+      "WC3\u00a0Extensible\u00a0Markup\u00a0Language\u00a0(XML)\u00a0" \
+      "&lt;\u00a0\u00a0https://www.w3.org/XML/\u2026",
+    )
+    expect { Moxml.parse("<doc>#{output}</doc>") }.not_to raise_error
+  end
+
   it "renders stripsemx with the parse path's bytes" do
     inputs = text_inputs + markup_inputs
     expect(inputs.map { |i| [i, xrefs.stripsemx(i).b] })
