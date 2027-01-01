@@ -185,6 +185,7 @@ module Metanorma
                 normalize_section_attributes(node, regions, locale)
               else
                 normalize_inline_attributes(node)
+                normalize_cross_reference(node)
               end
               node.class.attributes.each_key do |name|
                 next if name == :attributes
@@ -336,6 +337,22 @@ module Metanorma
             # no builder meaning (the stem's `surface` is already its
             # `stem_type`, the footnote's marker is its class), so move that
             # meaning to the typed field and clear the attribute list.
+            # Selagraph's `<<target,text>>` stores the trailing text as a
+            # `locality` reference argument; the CoreModel shape the builder
+            # reads carries it as the cross reference's display content.
+            def normalize_cross_reference(node)
+              return unless node.is_a?(::Ceradoc::CoreModel::CrossReferenceElement)
+
+              args = Array(node.reference_args)
+              return if args.empty?
+
+              locality = args.find { |arg| arg.name.to_s == "locality" }
+              return unless locality
+
+              node.content = locality.value.to_s
+              node.reference_args = args.reject { |arg| arg.equal?(locality) }
+            end
+
             def normalize_inline_attributes(node)
               attributes = Array(node.element_attributes)
               return if attributes.empty?
