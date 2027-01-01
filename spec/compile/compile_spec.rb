@@ -107,6 +107,59 @@ RSpec.describe Metanorma::Compile do
       end
     end
 
+    context "when a directive ends the header" do
+      let(:header) { adoc.split("\n:novalid:").first }
+      let(:directive) { "include::attrs.adoc[]" }
+      let(:metadata) { %w[77 9 Inctitle] }
+
+      def compile_metadata(lines, **options)
+        input = "#{lines}\n\n== Scope\nBody one.\n"
+        xml = compile_outputs(input, type: "standoc", **options) do |dir|
+          attrs = ":docnumber: 77\n:edition: 9\n:title-main-en: Inctitle\n"
+          File.write(File.join(dir, "attrs.adoc"), attrs)
+        end.first
+        bib = Nokogiri::XML(xml).remove_namespaces!.at_xpath("/metanorma/bibdata")
+        %w[docnumber edition title[@type='main']].map do |path|
+          bib.at_xpath(path)&.text
+        end
+      end
+
+      it "reads metadata supplied by the last include" do
+        expect(compile_metadata("#{header}\n#{directive}")).to eq(metadata)
+      end
+
+      it "reads included metadata after a novalid attribute" do
+        input = "#{header}\n:novalid:\n#{directive}"
+        expect(compile_metadata(input)).to eq(metadata)
+      end
+
+      it "reads included metadata with the novalid option" do
+        input = "#{header}\n#{directive}"
+        expect(compile_metadata(input, novalid: true)).to eq(metadata)
+      end
+
+      it "reads an attributes include immediately after the title" do
+        expect(compile_metadata("= T\n#{directive}")).to eq(metadata)
+      end
+
+      it "reads metadata from a conditional include" do
+        input = "#{header}\nifndef::zz[]\n#{directive}\nendif::[]"
+        expect(compile_metadata(input, novalid: true)).to eq(metadata)
+      end
+
+      [false, true].each do |novalid|
+        it "applies a final inline conditional with novalid=#{novalid}" do
+          input = "#{header}\nifndef::zz[:edition: 9]"
+          expect(compile_metadata(input, novalid: novalid)).to eq(%w[1 9 T])
+        end
+      end
+
+      it "keeps a blank-separated body include out of the metadata" do
+        input = "#{header}\n\n#{directive}"
+        expect(compile_metadata(input)).to eq(["1", nil, "T"])
+      end
+    end
+
     it "infers the type after a blank-separated author and revision" do
       input = adoc.sub("= T\n", "= T\n\nAuthor Name\nv1.0, 2026-01-01\n\n")
       expect(compile_outputs(input)).to all(include("Body one."))

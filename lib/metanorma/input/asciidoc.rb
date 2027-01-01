@@ -82,24 +82,25 @@ module Metanorma
       # the remaining slice of +file+.
       #
       # @param file [String] raw Asciidoc source.
-      # @param normalize_author [Boolean] attach a separated author block
-      #   to the title for Asciidoctor, which otherwise reads adjacent
-      #   attributes as part of the same paragraph.
+      # @param for_compile [Boolean] attach separated author lines to the
+      #   title and retain the original separator in the remaining source.
       # @return [Array<(String, String), (nil, nil)>] +[header, body]+;
       #   +[nil, nil]+ if +file+ does not split.
-      def header(file, normalize_author: false)
+      def header(file, for_compile: false)
         file or return [nil, nil]
         file = file.delete_prefix("\uFEFF")
-        trailing = file.end_with?("\n") ? "\n" : ""
         lines = HeaderLines.new(file)
         idx, author_gap = header_end(lines)
-        hdr = header_text(lines.take(idx), normalize_author && author_gap)
-        [hdr, rest_body(file, lines.offset(idx), trailing)]
+        hdr = lines.take(idx)
+        hdr.pop while hdr.last&.strip == ""
+        # An adjacent directive can supply header attributes or body text.
+        # Preserve its spacing until Asciidoctor expands it.
+        offset = lines.offset(for_compile ? hdr.length : idx)
+        [header_text(hdr, for_compile && author_gap), rest_body(file, offset)]
       end
 
       def header_text(hdr, gap)
         hdr[gap] = hdr[gap].reject { |line| line.strip.empty? } if gap
-        hdr.pop while hdr.last&.strip == ""
         "#{hdr.join("\n")}\n"
       end
       private :header_text
@@ -340,7 +341,8 @@ module Metanorma
 
       private
 
-      def rest_body(file, offset, trailing)
+      def rest_body(file, offset)
+        trailing = file.end_with?("\n") ? "\n" : ""
         file[offset..].to_s.sub(/\n+\z/, "") + trailing
       end
 
