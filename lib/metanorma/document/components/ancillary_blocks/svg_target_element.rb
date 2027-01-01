@@ -13,6 +13,13 @@ module Metanorma
           attribute :link, Metanorma::Document::Components::Inline::LinkElement
           attribute :eref, Metanorma::Document::Components::Inline::ErefElement
 
+          json do
+            map "href", to: :href
+            map "xref", to: :xref
+            map "link", to: :link
+            map "eref", to: :eref
+          end
+
           xml do
             element "target"
             map_attribute "href", to: :href

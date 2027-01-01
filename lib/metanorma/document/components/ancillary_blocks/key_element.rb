@@ -12,6 +12,13 @@ module Metanorma
           attribute :p, Metanorma::Document::Components::Paragraphs::ParagraphBlock,
                     collection: true
 
+          json do
+            map "class", to: :class_attr
+            map "name", to: :name
+            map "dl", to: :dl
+            map "p", to: :p
+          end
+
           xml do
             element "key"
             ordered

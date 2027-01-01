@@ -13,6 +13,19 @@ module Metanorma
           attribute :figure, Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
                     collection: true
           attribute :target, "Metanorma::Document::Components::AncillaryBlocks::SvgTargetElement", collection: true
+          attribute :json_type, :string
+
+          def json_type
+            "svgmap"
+          end
+
+          json do
+            map "type", to: :json_type
+            map "id", to: :id
+            map "class", to: :class_attr
+            map "figure", to: :figure
+            map "target", to: :target
+          end
 
           xml do
             element "svgmap"

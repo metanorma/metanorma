@@ -63,7 +63,17 @@ module Metanorma
           json do
             map "type", to: :json_type
             map "id", to: :id
+            map "anchor", to: :anchor
             map "stem", to: :stem
+            map "unnumbered", to: :unnumbered
+            map "subsequence", to: :subsequence
+            map "inequality", to: :inequality
+            map "dl", to: :dl
+            map "name", to: :name
+            map "key", to: :key
+            map "fn", to: :fn
+            map "p", to: :p
+            map "note", to: :note
           end
 
           xml do

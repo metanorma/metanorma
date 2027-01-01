@@ -28,7 +28,11 @@ module Metanorma
               definition_list_block(parent, node, path)
             end
           when CORE::ListBlock
-            list_block(parent, node, path)
+            if key_block?(node)
+              key_block(parent, node, path)
+            else
+              list_block(parent, node, path)
+            end
           when CORE::Table
             append(parent, "table", table(node, path))
           when CORE::Image
@@ -505,6 +509,23 @@ module Metanorma
           if node.is_a?(CORE::ExampleBlock) && pseudocode_block?(node)
             return pseudocode_block(parent, node, path)
           end
+          tag, result = container_contents(node, path)
+          if result.is_a?(C::AncillaryBlocks::ExampleBlock) &&
+              svgmap_block?(node) && Array(result.figure).any?
+            append(parent, "svgmap", svgmap_from_example(result, path))
+            return
+          end
+          if result.is_a?(C::AncillaryBlocks::ExampleBlock) &&
+             (figure = subfigure_cleanup(result))
+            result = single_subfigure_cleanup(figure)
+            tag = "figure"
+          elsif result.is_a?(C::AncillaryBlocks::FigureBlock)
+            result = single_subfigure_cleanup(result)
+          end
+          append(parent, tag, result)
+        end
+
+        def container_contents(node, path)
           tag, klass = if node.is_a?(CORE::QuoteBlock)
                          ["quote", C::MultiParagraph::QuoteBlock]
                        else
@@ -536,14 +557,86 @@ module Metanorma
               block(result, c, "#{path}/#{i}")
             end
           end
-          if result.is_a?(C::AncillaryBlocks::ExampleBlock) &&
-             (figure = subfigure_cleanup(result))
-            result = single_subfigure_cleanup(figure)
-            tag = "figure"
-          elsif result.is_a?(C::AncillaryBlocks::FigureBlock)
-            result = single_subfigure_cleanup(result)
+          [tag, result]
+        end
+
+        def svgmap_block?(node)
+          return false unless node.is_a?(CORE::ExampleBlock)
+
+          node.attr("role").to_s.split(/[\s,]+/).include?("svgmap") ||
+            node.attr("style").to_s.split("%").include?("svgmap")
+        end
+
+        # The legacy svgmap cleanup: an example whose role is svgmap becomes
+        # an svgmap wrapping its figure, with the example's title and anchor
+        # moved onto the figure, and each list item's leading cross reference
+        # paired with the ordinal that follows it as a target.
+        def svgmap_from_example(example, path)
+          figure = Array(example.figure).first
+          svgmap = C::AncillaryBlocks::SvgmapElement.new(id: example.id)
+          anchor = example.anchor.to_s
+          figure.anchor = anchor if figure.anchor.to_s.empty? && !anchor.empty?
+          if Array(figure.name).empty? && !Array(example.name).empty?
+            figure.name = Array(example.name)
           end
-          append(parent, tag, result)
+          if example.unnumbered && !figure.unnumbered
+            figure.unnumbered = true
+          end
+          if figure.subsequence.to_s.empty? && !example.subsequence.to_s.empty?
+            figure.subsequence = example.subsequence
+          end
+          svgmap.figure = [figure]
+          svgmap.target = svgmap_targets(example, path)
+          svgmap
+        end
+
+        def svgmap_targets(example, path)
+          lists = Array(example.ul) + Array(example.ol)
+          lists.flat_map do |list|
+            Array(list.listitem).filter_map do |item|
+              svgmap_target(item)
+            end
+          end
+        end
+
+        def svgmap_target(item)
+          sources = Array(item.paragraphs)
+          sources = [item] if sources.empty?
+          sources.each do |source|
+            target = svgmap_target_element(source)
+            next unless target
+
+            entry = C::AncillaryBlocks::SvgTargetElement.new(
+              href: svgmap_target_ordinal(source),
+            )
+            case target
+            when C::Inline::ErefElement then entry.eref = target
+            when C::Inline::XrefElement then entry.xref = target
+            when C::Inline::LinkElement then entry.link = target
+            else next
+            end
+            return entry
+          end
+          nil
+        end
+
+        def svgmap_target_element(source)
+          [source.xref, source.eref, source.link].each do |value|
+            entry = Array(value).first
+            return entry if entry
+          end
+          nil
+        end
+
+        def svgmap_target_ordinal(source)
+          text = if source.is_a?(C::Paragraphs::ParagraphBlock)
+                   Array(source.text).join
+                 elsif source.is_a?(C::Lists::ListItem)
+                   Array(source.content_text).join
+                 else
+                   ""
+                 end
+          text.to_s.strip.sub(/\A[\s,;]+/, "")
         end
 
         def pseudocode_block?(node)
@@ -640,6 +733,8 @@ module Metanorma
           case node
           when CORE::DefinitionList
             key.dl = definition_list_model(node, path)
+          when CORE::ListBlock
+            key.dl = definition_list_from_list(node, path)
           when CORE::ParagraphBlock
             key.p = [paragraph(node, path)]
           else
@@ -652,6 +747,71 @@ module Metanorma
           end
         end
 
+        # A `where` list authored as an unordered list of definitions
+        # (`* stem:[x] is the ...`): carries the same definition list the
+        # `dt:: dd` form yields, splitting each item at its `is`/`are`.
+        def definition_list_from_list(node, path)
+          list = block_identity(C::Lists::DefinitionList.new, node, path)
+          Array(node.items).each_with_index do |item, i|
+            dt_children, dd_children = split_where_definition(item)
+            dt = C::Lists::DtElement.new
+            with_smartquotes_state do
+              inline_content(dt, item, "#{path}/#{i}/dt",
+                             children: dt_children)
+            end
+            append(list, "dt", dt)
+            dd = C::Lists::DdElement.new(id: id(item, "#{path}/#{i}/dd"))
+            append(dd, "p",
+                   paragraph(CORE::ParagraphBlock.new,
+                             "#{path}/#{i}/dd/p", authored: false,
+                             children: dd_children))
+            append(list, "dd", dd)
+          end
+          list
+        end
+
+        def split_where_definition(item)
+          children = Array(item.children)
+          last_inline = children.rindex do |child|
+            !child.is_a?(CORE::TextContent)
+          end
+          if last_inline
+            dt_children = children[0..last_inline]
+            rest = children[(last_inline + 1)..] || []
+            dd_children = where_definition_rest(rest)
+          else
+            first = children.first
+            text = first.is_a?(CORE::TextContent) ? first.text.to_s : ""
+            match = text.match(/\A(\s*\S+)(\s+.*)?\z/m)
+            if match
+              dt_children = [CORE::TextContent.new(text: match[1].strip)]
+              rest = children[1..] || []
+              dd_children = []
+              unless match[2].to_s.empty?
+                dd_children << CORE::TextContent.new(text: match[2].lstrip)
+              end
+              dd_children.concat(rest)
+            else
+              dt_children = children
+              dd_children = []
+            end
+          end
+          [dt_children, dd_children]
+        end
+
+        def where_definition_rest(children)
+          rest = Array(children).dup
+          if rest.first.is_a?(CORE::TextContent)
+            text = rest.first.text.to_s.lstrip
+            rest.shift
+            return rest if text.empty?
+
+            [CORE::TextContent.new(text: text), *rest]
+          else
+            rest
+          end
+        end
+
         # A key block with neither a keyed target nor a container that admits
         # a <key> child (a note, for instance, whose schema has no key
         # element): the key shorthand carries no target there, so the block
@@ -661,6 +821,8 @@ module Metanorma
           case node
           when CORE::DefinitionList
             definition_list_block(parent, node, path)
+          when CORE::ListBlock
+            list_block(parent, node, path)
           when CORE::ParagraphBlock
             append(parent, "p", paragraph(node, path))
           else

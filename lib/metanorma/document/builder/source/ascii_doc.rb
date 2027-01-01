@@ -3121,9 +3121,11 @@ module Metanorma
             end
 
             # The legacy formula cleanup moves a "where" paragraph and the
-            # definition list it introduces into the formula as its key.
-            FORMULA_WHERE = /\A\s*where[^a-z]*\z/i.freeze
-
+            # definitions it introduces into the formula as its key. The
+            # introducer is a localized document label, so the source hint is
+            # matched against the registered i18n packs rather than an
+            # English literal; the definitions are either a definition list
+            # (`symbol:: is ...`) or an unordered list of definitions.
             def formula_keys(core)
               each_child_list(core) do |parent, attribute, children|
                 updated, changed = absorb_formula_keys(children)
@@ -3144,9 +3146,8 @@ module Metanorma
                 end
                 where = children[index + 1]
                 list = children[index + 2]
-                if where.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
-                    where.content.to_s.match?(FORMULA_WHERE) &&
-                    list.is_a?(::Ceradoc::CoreModel::DefinitionList)
+                if formula_where_paragraph?(where) &&
+                    formula_where_list?(list)
                   list.set_attr("key", "true")
                   updated << child << list
                   index += 3
@@ -3157,6 +3158,33 @@ module Metanorma
                 end
               end
               [updated, changed]
+            end
+
+            def formula_where_paragraph?(node)
+              return false unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+              label = normalize_formula_where_label(node.content)
+              !label.empty? && formula_where_labels.include?(label)
+            end
+
+            def normalize_formula_where_label(text)
+              text.to_s.strip.sub(/[\p{P}\p{S}\s]+\z/u, "").downcase
+            end
+
+            def formula_where_labels
+              labels = Metanorma::Document::Builder::Labels.default
+              (%w[where where_one].flat_map do |key|
+                labels.all_values(key)
+              end).map { |value| normalize_formula_where_label(value) }
+                     .reject(&:empty?).uniq
+            end
+
+            def formula_where_list?(list)
+              return true if list.is_a?(::Ceradoc::CoreModel::DefinitionList)
+              return false unless list.is_a?(::Ceradoc::CoreModel::ListBlock)
+              return false unless list.marker_type.to_s == "unordered"
+
+              !Array(list.items).empty?
             end
 
             def formula_block_node?(node)

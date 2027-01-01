@@ -55,6 +55,17 @@ module Metanorma
           value.is_a?(String) ? value.strip : nil
         end
 
+        # Every distinct string the registered packs give +key+ (core packs
+        # and flavor pack layers), in registration order: a localized syntax
+        # token such as a formula's "where" introducer is recognized in any
+        # document language without choosing one up front.
+        def all_values(key)
+          @packs.values.filter_map do |pack|
+            value = pack[key.to_s]
+            value.strip if value.is_a?(String) && !value.strip.empty?
+          end.uniq
+        end
+
         private
 
         def lookup_path(language, keys)
