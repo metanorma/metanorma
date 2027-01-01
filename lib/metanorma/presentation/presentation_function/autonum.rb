@@ -311,11 +311,17 @@ module Metanorma
     # this is sensitive to ordering of Presentation XML processing:
     # blocks > terms > inline
     TERM_ANCESTORS = %w[preferred admitted deprecated related definition
-                        source].map(&:freeze).freeze
+                        source].each_with_object({}) do |name, hash|
+      hash[name] = true
+    end.freeze
     INLINE_ANCESTORS = %w[xref eref origin link name title newcontent]
-                       .map(&:freeze).freeze
+                       .each_with_object({}) do |name, hash|
+      hash[name] = true
+    end.freeze
     PROVISION_ANCESTORS = %w[requirement recommendation permission]
-                          .map(&:freeze).freeze
+                          .each_with_object({}) do |name, hash|
+      hash[name] = true
+    end.freeze
     def sem_xml_descendant?(node)
       terms = false
       inline = false
@@ -326,11 +332,11 @@ module Metanorma
       current = node.parent
       while current.is_a?(Moxml::Element)
         name = current.name
-        terms = true if TERM_ANCESTORS.include?(name)
-        inline = true if INLINE_ANCESTORS.include?(name)
+        terms = true if TERM_ANCESTORS[name]
+        inline = true if INLINE_ANCESTORS[name]
         bibitem = true if name == "bibitem"
         formatted = true if name == "formattedref" || name == "biblio-tag"
-        provision = true if PROVISION_ANCESTORS.include?(name)
+        provision = true if PROVISION_ANCESTORS[name]
         fmt_provision = true if name == "fmt-provision"
         current = current.parent
       end

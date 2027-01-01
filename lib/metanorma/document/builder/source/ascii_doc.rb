@@ -867,6 +867,7 @@ module Metanorma
               protect_markers = protected_text != parse_text
               core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
               stem_notation(nil, core)
+              apply_bare_cross_references_from_source(core, text)
               if multiline
                 normalize(nil, core, [text], source_texts: [parse_text],
                           restore_markers: protect_markers)
@@ -1132,7 +1133,19 @@ module Metanorma
                 end
               elsif node.is_a?(Lutaml::Model::Serializable)
                 names = names_cache[node.class] ||=
-                  node.class.attributes.keys - RESTORE_SKIP_ATTRIBUTES
+                  node.class.attributes.filter_map do |name, definition|
+                    next if RESTORE_SKIP_ATTRIBUTES.include?(name)
+
+                    type = begin
+                      definition.unresolved_type
+                    rescue StandardError
+                      nil
+                    end
+                    next if type.is_a?(Symbol) &&
+                      !%i[string symbol].include?(type)
+
+                    name
+                  end
                 names.each do |name|
                   value = node.public_send(name)
                   if value.is_a?(String)
@@ -4124,7 +4137,9 @@ module Metanorma
                     child.text =
                       child.text.to_s.sub(/\A\[\]/, "")
                   end
-                  bare_link_labels(child, seen)
+                  unless child.is_a?(::Ceradoc::CoreModel::TextContent)
+                    bare_link_labels(child, seen)
+                  end
                 end
               end
               if node.respond_to?(:items)
@@ -4265,6 +4280,58 @@ module Metanorma
 
             # A cross reference the source wrote without display text
             # renders from its target.
+            # A single inline cell/title parsed without the AsciiDoc
+            # parse model: recover the bare/explicit-display distinction of
+            # its `<<target>>` cross references from the source text itself.
+            def apply_bare_cross_references_from_source(core, text)
+              return unless text.include?("<<")
+
+              occurrences = Hash.new { |hash, key| hash[key] = [] }
+              scan = 0
+              while (start = text.index("<<", scan))
+                if start.positive? && text[start - 1] == "\\"
+                  scan = start + 2
+                  next
+                end
+                finish = text.index(">>", start + 2)
+                unless finish
+                  scan = start + 2
+                  next
+                end
+                inner = text[(start + 2)...finish]
+                if inner.include?("<")
+                  scan = start + 2
+                  next
+                end
+                comma = inner.index(",")
+                if comma.nil?
+                  target = inner.strip
+                  occurrences[target] << :bare unless target.empty?
+                else
+                  target = inner[0...comma].strip
+                  display = inner[(comma + 1)..].to_s
+                  unless target.empty?
+                    occurrences[target] <<
+                      (display.strip.empty? ? :bare : :explicit)
+                  end
+                end
+                scan = finish + 2
+              end
+              return if occurrences.empty?
+
+              collect_nodes(core,
+                            ::Ceradoc::CoreModel::CrossReferenceElement).each do |node|
+                kind = occurrences[node.target.to_s].shift
+                case kind
+                when :bare
+                  node.content = nil
+                when :explicit
+                  node.set_attr("explicit-display", "true") if
+                    node.content.to_s == node.target.to_s
+                end
+              end
+            end
+
             def bare_cross_references(source, core)
               originals = collect_nodes(
                 source, ::Ceradoc::AsciiDoc::Model::Inline::CrossReference,
@@ -4303,11 +4370,15 @@ module Metanorma
             # is a cross reference whose display text is that inline content.
             def literal_cross_references(node, seen = {}.compare_by_identity,
                                          names_cache = {})
-              return if node.nil? || seen[node]
+              return if node.nil? ||
+                node.is_a?(::Ceradoc::CoreModel::TextContent)
+              return if seen[node]
 
               seen[node] = true
               if node.is_a?(Array)
                 node.each do |child|
+                  next if child.is_a?(::Ceradoc::CoreModel::TextContent)
+
                   literal_cross_references(child, seen, names_cache)
                 end
                 return

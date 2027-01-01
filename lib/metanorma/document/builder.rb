@@ -765,9 +765,14 @@ module Metanorma
 
       def inline_source?(source)
         return false if source.empty?
-        return false if source.include?("<<") || source.include?("::") ||
+        return false if source.include?("::") ||
           source.include?("://") || source.include?("mailto:") ||
           source.include?("link:") || source.include?("image:")
+        if source.include?("<<")
+          return false if source.include?("<<<") ||
+            source.include?(":pass:[") ||
+            !source.match?(/<<[^<>]+>>/)
+        end
 
         lines = if source.include?("\n") || source.include?("\r")
                   source.lines
@@ -1839,7 +1844,10 @@ module Metanorma
 
         seen[node] = true
         yield node
-        serialized_children(node).each do |child|
+        plan = serialized_plan(node.class)
+        return if plan[:leaf]
+
+        serialized_children(node, plan).each do |child|
           walk_serialized(child, seen, &block)
         end
       end
@@ -1881,6 +1889,9 @@ module Metanorma
 
             extra_attrs << [attr, attributes[attr]]
           end
+          leaf = (rule_attrs + extra_attrs).all? do |_attr, definition|
+            scalar_definition?(definition)
+          end
           {
             rules: rules,
             by_name: by_name,
@@ -1889,12 +1900,27 @@ module Metanorma
             extra_attrs: extra_attrs,
             element_order: attributes.key?(:element_order),
             attributes: attributes,
+            leaf: leaf,
           }.freeze
         end
       end
 
-      def serialized_children(node)
-        plan = serialized_plan(node.class)
+      SCALAR_ATTRIBUTE_TYPES = %i[string integer float decimal boolean date
+                                    datetime date_time time symbol].freeze
+      private_constant :SCALAR_ATTRIBUTE_TYPES
+
+      def scalar_definition?(definition)
+        return false if definition.union?
+
+        type = begin
+          definition.unresolved_type
+        rescue StandardError
+          nil
+        end
+        type.is_a?(Symbol) && SCALAR_ATTRIBUTE_TYPES.include?(type)
+      end
+
+      def serialized_children(node, plan = serialized_plan(node.class))
         order = if plan[:element_order]
                   value = node.element_order
                   value.is_a?(Array) ? value : (value.nil? ? [] : [value])

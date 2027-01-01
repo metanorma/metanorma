@@ -28,7 +28,7 @@ module Metanorma
 
     def expand_citeas(text)
       text.nil? and return text
-      HTMLEntities.new.decode(text.gsub("&amp;#x", "&#"))
+      html_entities.decode(text.gsub("&amp;#x", "&#"))
     end
 
     def erefstack1(elem)

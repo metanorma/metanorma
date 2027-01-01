@@ -42,6 +42,8 @@ RSpec.describe "Metanorma::Document::Builder::Source.parse_inline" do
       "stem:[x^2] and footnote:[note]",
       "a term with [.red]#role span# text",
       "high^super^ and ~sub~",
+      "see <<target>> and <<other,display text>>",
+      "<<target,target>> and <<target, >>",
     ].each do |text|
       expect(inline(text)).to eq(full(text))
     end
