@@ -717,6 +717,25 @@ module Metanorma
               core
             end
 
+            # A single inline run (table cell text or a document title
+            # with no block structure): the CoreModel parse plus the
+            # normalization passes, without the paired AsciiDoc parse
+            # model the block attribute recovery passes need.
+            def parse_inline(source)
+              text = source.to_s
+              text = "#{text}\n" unless text.empty? || text.end_with?("\n")
+              parse_text = normalize_source_text(text)
+              core = ::Ceradoc::AsciiDoc.parse_to_core(
+                protect_footnote_role_spans(parse_text),
+              )
+              stem_notation(nil, core)
+              normalize(nil, core, [parse_text])
+              AnchorRuns.apply(core, [parse_text])
+              apply_image_block_attributes(core, image_block_attributes([parse_text]))
+              apply_image_macro_attributes(core, [parse_text])
+              core
+            end
+
             # Ceradoc's include resolver expands an include into the section
             # that contains the include directive, even when the included
             # file starts a section at the same or a higher level: in
@@ -3203,60 +3222,52 @@ module Metanorma
               named.each { |key, value| node.set_attr(key, value) }
             end
 
+            # Pre-order traversal collecting nodes of the requested
+            # classes into +out+. An explicit stack and in-place append:
+            # the recursive form allocated a result array per subtree and
+            # concatenated it, several times per normalize pass.
+            def collect_blocks(node, classes, out, seen, skip_strings)
+              stack = [node]
+              until stack.empty?
+                current = stack.pop
+                next if current.nil? || seen[current]
+
+                seen[current] = true
+                if current.is_a?(Array)
+                  current.reverse_each { |child| stack << child }
+                  next
+                end
+                next unless current.is_a?(Lutaml::Model::Serializable)
+
+                out << current if classes.any? { |klass| current.is_a?(klass) }
+                names = WalkableAttributes.names(current.class)
+                names.reverse_each do |name|
+                  next if skip_strings &&
+                    (name == :attributes || name == :attrs)
+
+                  value = begin
+                    current.public_send(name)
+                  rescue StandardError
+                    nil
+                  end
+                  if value.is_a?(Array)
+                    value.reverse_each { |child| stack << child }
+                  elsif value.is_a?(Lutaml::Model::Serializable)
+                    stack << value
+                  end
+                end
+              end
+              out
+            end
+
             def collect_source_blocks(node, classes, out,
                                       seen = {}.compare_by_identity)
-              return if node.nil? || seen[node]
-
-              seen[node] = true
-              if node.is_a?(Array)
-                node.each do |child|
-                  collect_source_blocks(child, classes, out, seen)
-                end
-                return
-              end
-              return unless node.is_a?(Lutaml::Model::Serializable)
-
-              out << node if classes.any? { |klass| node.is_a?(klass) }
-              WalkableAttributes.names(node.class).each do |name|
-                next if name == :attributes || name == :attrs
-
-                value = begin
-                  node.public_send(name)
-                rescue StandardError
-                  nil
-                end
-                if value.is_a?(Array) ||
-                   value.is_a?(Lutaml::Model::Serializable)
-                  collect_source_blocks(value, classes, out, seen)
-                end
-              end
+              collect_blocks(node, classes, out, seen, true)
             end
 
             def collect_core_blocks(node, classes, out,
                                     seen = {}.compare_by_identity)
-              return if node.nil? || seen[node]
-
-              seen[node] = true
-              if node.is_a?(Array)
-                node.each do |child|
-                  collect_core_blocks(child, classes, out, seen)
-                end
-                return
-              end
-              return unless node.is_a?(Lutaml::Model::Serializable)
-
-              out << node if classes.any? { |klass| node.is_a?(klass) }
-              WalkableAttributes.names(node.class).each do |name|
-                value = begin
-                  node.public_send(name)
-                rescue StandardError
-                  nil
-                end
-                if value.is_a?(Array) ||
-                   value.is_a?(Lutaml::Model::Serializable)
-                  collect_core_blocks(value, classes, out, seen)
-                end
-              end
+              collect_blocks(node, classes, out, seen, false)
             end
 
             # A reviewer annotation's block attribute list (reviewer, date,
@@ -4854,23 +4865,34 @@ module Metanorma
             end
 
             def collect_nodes(node, klass, seen = {}.compare_by_identity)
-              return [] if seen[node]
+              out = []
+              klasses = klass.is_a?(Array) ? klass : nil
+              stack = [node]
+              until stack.empty?
+                current = stack.pop
+                next if current.nil? || seen[current]
 
-              seen[node] = true
-              if node.is_a?(Array)
-                return node.flat_map do |child|
-                  collect_nodes(child, klass, seen)
+                seen[current] = true
+                if current.is_a?(Array)
+                  current.reverse_each { |child| stack << child }
+                  next
                 end
-              end
-              return [] unless node.is_a?(Lutaml::Model::Serializable)
+                next unless current.is_a?(Lutaml::Model::Serializable)
 
-              klasses = klass.is_a?(Array) ? klass : [klass]
-              out = klasses.any? { |k| node.is_a?(k) } ? [node] : []
-              WalkableAttributes.names(node.class).each do |name|
-                value = node.public_send(name)
-                next unless value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
-
-                out.concat(collect_nodes(value, klasses, seen))
+                if klasses
+                  out << current if klasses.any? { |k| current.is_a?(k) }
+                elsif current.is_a?(klass)
+                  out << current
+                end
+                names = WalkableAttributes.names(current.class)
+                names.reverse_each do |name|
+                  value = current.public_send(name)
+                  if value.is_a?(Array)
+                    value.reverse_each { |child| stack << child }
+                  elsif value.is_a?(Lutaml::Model::Serializable)
+                    stack << value
+                  end
+                end
               end
               out
             end

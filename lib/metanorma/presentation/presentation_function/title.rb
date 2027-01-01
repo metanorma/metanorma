@@ -37,6 +37,7 @@ module Metanorma
 
     def floattitle(docxml)
       docxml.xpath(ns(".//floating-title")).each { |f| floattitle1(f) }
+      refresh_xpath_index(docxml)
     end
 
     # TODO not currently doing anything with the @depth attribute of floating-title

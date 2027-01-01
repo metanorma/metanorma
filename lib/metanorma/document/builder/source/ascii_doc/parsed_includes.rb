@@ -29,13 +29,12 @@ module Metanorma
             end
 
             def resolve_document(document)
-              sections = Array(document.sections).flat_map do |node|
-                resolve_node(node, @base)
-              end
+              sections = Array(document.sections)
+              changed, resolved = resolve_list(sections, @base)
               attributes = {
                 document_attributes: document.document_attributes,
                 header: document.header,
-                sections: sections,
+                sections: changed ? resolved : sections.dup,
               }
               attributes[:frontmatter] = document.frontmatter if document.frontmatter
               document.class.new(**attributes)
@@ -43,37 +42,55 @@ module Metanorma
 
             private
 
-            def resolve_node(node, base_dir)
-              case node
-              when Array
-                node.flat_map { |child| resolve_node(child, base_dir) }
-              when ::Ceradoc::AsciiDoc::Model::Include
-                resolve_include(node, base_dir)
-              when ::Lutaml::Model::Serializable
-                resolve_children(node, base_dir)
-                [node]
-              else
-                [node]
+            # Resolve a list of nodes in place: returns [changed, list], the
+            # original list when nothing in it contained an include. The
+            # previous form flat_mapped every collection in the model into a
+            # fresh array and compared it element-wise with the original.
+            def resolve_list(list, base_dir)
+              changed = false
+              out = []
+              list.each do |child|
+                case child
+                when ::Ceradoc::AsciiDoc::Model::Include
+                  out.concat(resolve_include(child, base_dir))
+                  changed = true
+                when Array
+                  _child_changed, resolved = resolve_list(child, base_dir)
+                  out.concat(resolved)
+                  changed = true
+                when ::Lutaml::Model::Serializable
+                  changed = true if resolve_children(child, base_dir)
+                  out << child
+                else
+                  out << child
+                end
               end
+              [changed, changed ? out : list]
             end
 
             def resolve_children(node, base_dir)
+              changed = false
               WalkableAttributes.names(node.class).each do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
 
                 value = node.public_send(name)
                 if value.is_a?(Array)
-                  updated = value.flat_map do |child|
-                    resolve_node(child, base_dir)
-                  end
-                  node.public_send("#{name}=", updated) unless updated == value
-                elsif value.is_a?(::Lutaml::Model::Serializable)
-                  resolved = resolve_node(value, base_dir)
+                  child_changed, updated = resolve_list(value, base_dir)
+                  next unless child_changed
+
+                  node.public_send("#{name}=", updated)
+                  changed = true
+                elsif value.is_a?(::Ceradoc::AsciiDoc::Model::Include)
+                  resolved = resolve_include(value, base_dir)
                   next if resolved.empty? || resolved.first.equal?(value)
 
                   node.public_send("#{name}=", resolved.first)
+                  changed = true
+                elsif value.is_a?(::Lutaml::Model::Serializable)
+                  changed = true if resolve_children(value, base_dir)
                 end
               end
+              changed
             end
 
             def resolve_include(node, base_dir)
@@ -88,9 +105,7 @@ module Metanorma
               included = parse_included(content)
               return [] if included.nil?
 
-              Array(included.sections).flat_map do |section|
-                resolve_node(section, File.dirname(full))
-              end
+              resolve_list(Array(included.sections), File.dirname(full)).last
             rescue StandardError
               []
             ensure
@@ -114,25 +129,29 @@ module Metanorma
             end
 
             def shift_source_lines(node, delta, seen = {}.compare_by_identity)
-              return if node.nil? || seen[node]
+              stack = [node]
+              until stack.empty?
+                current = stack.pop
+                next if current.nil? || seen[current]
 
-              seen[node] = true
-              if node.is_a?(Array)
-                node.each { |child| shift_source_lines(child, delta, seen) }
-                return
-              end
-              return unless node.is_a?(Lutaml::Model::Serializable)
+                seen[current] = true
+                if current.is_a?(Array)
+                  current.each { |child| stack << child }
+                  next
+                end
+                next unless current.is_a?(Lutaml::Model::Serializable)
 
-              if node.class.attributes.key?(:source_line) && node.source_line
-                node.source_line = [node.source_line - delta, 1].max
-              end
-              WalkableAttributes.names(node.class).each do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
+                if current.class.attributes.key?(:source_line) &&
+                    current.source_line
+                  current.source_line = [current.source_line - delta, 1].max
+                end
+                WalkableAttributes.names(current.class).each do |name|
+                  next if SKIP_ATTRIBUTES.include?(name)
 
-                value = node.public_send(name)
-                shift_source_lines(value, delta, seen) if
-                  value.is_a?(Array) ||
+                  value = current.public_send(name)
+                  stack << value if value.is_a?(Array) ||
                     value.is_a?(Lutaml::Model::Serializable)
+                end
               end
             end
           end

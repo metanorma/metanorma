@@ -7,6 +7,7 @@ module Metanorma
         annex1(f)
         @xrefs.klass.single_term_clause?(f) and single_term_clause_unnest(f)
       end
+      refresh_xpath_index(docxml)
       @xrefs.parse_inclusions(clauses: true).parse(docxml)
     end
 

@@ -16,8 +16,8 @@ module Metanorma
       X = 1 << 5
       CJK_TEXT = 1 << 6
 
-      ASCII_TRIGGER_PATTERN = /['"\-()]/
-      UNICODE_TRIGGER_PATTERN = /['"\-()—–\u200a]/
+      ASCII_TRIGGER_PATTERN = /['"\-()]|\.\.\.|\d[x]\d/
+      UNICODE_TRIGGER_PATTERN = /['"\-()—–\u200a]|\.\.\.|\d[x]\d/
       APOSTROPHE_PATTERN = /'/
       QUOTE_PATTERN = /"/
       DASH_PATTERN = /--| - |[—–]/
@@ -213,9 +213,8 @@ module Metanorma
       ].freeze
 
       def self.triggers?(text)
-        pattern = text.ascii_only? ? ASCII_TRIGGER_PATTERN : UNICODE_TRIGGER_PATTERN
-        pattern.match?(text) || text.match?(DOT_PATTERN) ||
-          text.match?(MULTIPLY_PATTERN)
+        (text.ascii_only? ? ASCII_TRIGGER_PATTERN : UNICODE_TRIGGER_PATTERN)
+          .match?(text)
       end
 
       def self.apply(text)

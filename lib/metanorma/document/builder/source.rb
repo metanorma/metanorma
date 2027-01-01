@@ -62,6 +62,18 @@ module Metanorma
             end
           end
 
+          # Parse a single inline text run (an inline table cell body or a
+          # title): no include resolution, no paired AsciiDoc parse model.
+          # The caller checks the text has no block structure first.
+          def parse_inline(source)
+            adapter = adapter_for(:asciidoc)
+            with_document_context do
+              source = preprocess_source(adapter, source)
+              core = adapter.parse_inline(source)
+              postprocess_source(adapter, core)
+            end
+          end
+
           # The adapter serving +format+: the one that declared the name,
           # else the generic Ceradoc parse.
           def adapter_for(format)

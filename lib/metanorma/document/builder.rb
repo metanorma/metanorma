@@ -399,9 +399,15 @@ module Metanorma
           node.is_a?(CORE::TableCell) ||
           node.is_a?(CORE::TableRow)
 
-        node.is_a?(CORE::LinkElement) &&
-          Array(node.element_attributes).all? do |attribute|
+        if node.is_a?(CORE::LinkElement)
+          return Array(node.element_attributes).all? do |attribute|
             attribute.name.to_s == "link-autolink"
+          end
+        end
+
+        node.is_a?(CORE::CrossReferenceElement) &&
+          Array(node.element_attributes).all? do |attribute|
+            attribute.name.to_s == "explicit-display"
           end
       end
 
@@ -561,7 +567,7 @@ module Metanorma
       # The legacy text cleanup replaces source line breaks with spaces
       # after the typographic substitutions.
       def cleanup_text_lines(text)
-        text.gsub("\n", " ")
+        text.include?("\n") ? text.gsub("\n", " ") : text
       end
 
       def with_smartquotes_state(previous = "")
@@ -676,13 +682,41 @@ module Metanorma
       def inline_title_paragraph(text)
         @inline_title_cache ||= {}
         @inline_title_cache[text] ||= begin
-          core = ::Metanorma::Document::Builder::Source.parse(
-            text.to_s, format: :asciidoc,
-          )
+          core = parse_inline_source(text.to_s)
           find_first_paragraph(core)
         rescue StandardError
           nil
         end
+      end
+
+      # Parse a single-line inline run (a table cell's inline content or a
+      # title). A single-line text with no block structure and none of the
+      # macros whose rendering depends on the paired AsciiDoc parse model
+      # (cross references, autolinks, images) takes the CoreModel-only
+      # inline path, which skips the second native parse and its
+      # materialization.
+      def parse_inline_source(text)
+        source = text.to_s
+        if inline_source?(source)
+          ::Metanorma::Document::Builder::Source.parse_inline(source)
+        else
+          ::Metanorma::Document::Builder::Source.parse(
+            source, format: :asciidoc,
+          )
+        end
+      end
+
+      def inline_source?(source)
+        return false if source.empty? || source.include?("\n")
+
+        stripped = source.lstrip
+        return false if stripped.start_with?("[")
+        return false if stripped.match?(/\A(?:[-=*_+.\/|]{4,})/)
+        return false if source.include?("<<") || source.include?("://") ||
+          source.include?("mailto:") || source.include?("link:") ||
+          source.include?("image:")
+
+        true
       end
 
       def find_first_paragraph(node)
@@ -1740,39 +1774,58 @@ module Metanorma
         end
       end
 
-      def serialized_children(node)
-        rules = begin
-          node.class.mappings_for(:xml).elements
-        rescue StandardError
-          []
-        end
-        order = node.respond_to?(:element_order) ?
-          Array(node.element_order) : []
-        if order_complete?(node, rules, order)
-          return children_from_order(node, rules, order)
-        end
+      # Per-class serialisation plan: XML mapping rules, the rule lookup by
+      # element name, the unique mapped attributes (in rule order) and the
+      # remaining model attributes (in declaration order) appended after
+      # them. Built once per class: the footnote numbering walk asks every
+      # node for its serialized children.
+      def serialized_plan(klass)
+        @serialized_plans ||= {}
+        @serialized_plans[klass] ||= begin
+          rules = begin
+            klass.mappings_for(:xml).elements
+          rescue StandardError
+            []
+          end
+          by_name = {}
+          rule_attrs = []
+          seen = {}
+          rules.each do |rule|
+            by_name[rule.name.to_s] ||= rule
+            attr = rule.to
+            next unless attr && klass.attributes.key?(attr) && !seen[attr]
 
-        children_from_rules(node, rules)
+            seen[attr] = true
+            rule_attrs << [attr, klass.attributes[attr]]
+          end
+          extra_attrs = []
+          klass.attributes.each_key do |attr|
+            next if seen[attr]
+            next if %i[element_order metadata_entries element_attributes
+                       edges].include?(attr)
+
+            extra_attrs << [attr, klass.attributes[attr]]
+          end
+          [rules, by_name, rule_attrs, extra_attrs].freeze
+        end
       end
 
-      def children_from_rules(node, rules)
+      def serialized_children(node)
+        plan = serialized_plan(node.class)
+        order = node.respond_to?(:element_order) ?
+          Array(node.element_order) : []
+        if order_complete?(node, plan, order)
+          return children_from_order(node, plan, order)
+        end
+
+        children_from_rules(node, plan)
+      end
+
+      def children_from_rules(node, plan)
+        _rules, _by_name, rule_attrs, extra_attrs = plan
         values = []
-        emitted = {}
-        rules.each do |rule|
-          attr = rule.to
-          next unless attr && node.class.attributes.key?(attr)
-          next if emitted[attr]
-
-          emitted[attr] = true
-          append_serialized_value(values, node, attr)
-        end
-        node.class.attributes.each_key do |attr|
-          next if emitted[attr]
-          next if %i[element_order metadata_entries element_attributes
-                     edges].include?(attr)
-
-          append_serialized_value(values, node, attr)
-        end
+        rule_attrs.each { |attr, _definition| append_serialized_value(values, node, attr) }
+        extra_attrs.each { |attr, _definition| append_serialized_value(values, node, attr) }
         values
       end
 
@@ -1787,21 +1840,20 @@ module Metanorma
         end
       end
 
-      def order_complete?(node, rules, order)
-        by_name = {}
-        rules.each { |rule| by_name[rule.name.to_s] ||= rule }
-        entries = order.select do |entry|
-          entry.respond_to?(:element?) && entry.element? &&
-            by_name[entry.name.to_s]&.to &&
-            node.class.attributes.key?(by_name[entry.name.to_s].to)
+      def order_complete?(node, plan, order)
+        _rules, by_name, rule_attrs, _extra_attrs = plan
+        attributes = node.class.attributes
+        entries = 0
+        order.each do |entry|
+          next unless entry.respond_to?(:element?) && entry.element?
+
+          rule = by_name[entry.name.to_s]
+          entries += 1 if rule&.to && attributes.key?(rule.to)
         end
-        return false if entries.empty?
+        return false if entries.zero?
 
         total = 0
-        rules.map(&:to).compact.uniq.each do |attr|
-          next unless node.class.attributes.key?(attr)
-
-          definition = node.class.attributes[attr]
+        rule_attrs.each do |attr, definition|
           value = node.public_send(attr)
           total += if definition&.collection?
                      Array(value).count do |item|
@@ -1815,21 +1867,21 @@ module Metanorma
                      0
                    end
         end
-        entries.size >= total
+        entries >= total
       end
 
-      def children_from_order(node, rules, order)
-        by_name = {}
-        rules.each { |rule| by_name[rule.name.to_s] ||= rule }
+      def children_from_order(node, plan, order)
+        rules, by_name, _rule_attrs, _extra_attrs = plan
+        attributes = node.class.attributes
         values = []
         consumed = Hash.new(0)
         order.each do |entry|
           next unless entry.respond_to?(:element?) && entry.element?
 
           attr = by_name[entry.name.to_s]&.to
-          next unless attr && node.class.attributes.key?(attr)
+          next unless attr && attributes.key?(attr)
 
-          definition = node.class.attributes[attr]
+          definition = attributes[attr]
           value = node.public_send(attr)
           if definition&.collection?
             items = Array(value)
@@ -1845,9 +1897,9 @@ module Metanorma
         end
         rules.each do |rule|
           attr = rule.to
-          next unless attr && node.class.attributes.key?(attr)
+          next unless attr && attributes.key?(attr)
 
-          definition = node.class.attributes[attr]
+          definition = attributes[attr]
           value = node.public_send(attr)
           if definition&.collection?
             values.concat(Array(value)[consumed[attr]..].to_a)
@@ -2195,9 +2247,7 @@ module Metanorma
       end
 
       def parse_table_cell_blocks(text)
-        parsed = ::Metanorma::Document::Builder::Source.parse(
-          text, format: :asciidoc,
-        )
+        parsed = parse_inline_source(text)
         Array(parsed.children).reject do |child|
           child.is_a?(CORE::CommentBlock) ||
             child.is_a?(CORE::CommentLine)

@@ -3,14 +3,15 @@ module Metanorma
   class XMLConvert < ::Metanorma::Presentation::Convert
     def prefix_name(node, delims, label, elem, fmt_xref_label: true)
       sem_xml_descendant?(node) and return
-      label, delims = prefix_name_defaults(node, delims, label, elem)
-      name, ins, ids, number = prefix_name_prep(node, elem)
+      name = primary_caption_name(node, elem)
+      label, delims = prefix_name_defaults(node, delims, label, elem, name)
+      name, ins, ids, number = prefix_name_prep(node, elem, name)
       fmt_xref_label and ins.next = fmt_xref_label(label, number, ids)
       # autonum can be empty, e.g single note in clause: "NOTE []"
       number and node["autonum"] = number.gsub(/<[^>]+>/, "")
       !child_element(node, "fmt-#{elem}") &&
         (c = fmt_caption(label, elem, name, ids, delims)) and ins.next = c
-      prefix_name_postprocess(node, elem)
+      prefix_name_postprocess(node, elem, name)
     end
 
     def primary_caption_name(node, elem)
@@ -72,17 +73,17 @@ module Metanorma
       caption
     end
 
-    def prefix_name_defaults(node, delims, label, elem)
+    def prefix_name_defaults(node, delims, label, elem, name = nil)
       label&.empty? and label = nil
-      node["unnumbered"] == "true" && !child_element(node, elem) &&
+      node["unnumbered"] == "true" && !(name || child_element(node, elem)) &&
         node.name != "admonition" and label = nil
       # do not caption unnumbered uncaptioned blocks, other than admonitions
       delims.nil? and delims = {}
       [label, delims]
     end
 
-    def prefix_name_prep(node, elem)
-      name = primary_caption_name(node, elem)
+    def prefix_name_prep(node, elem, name = nil)
+      name ||= primary_caption_name(node, elem)
       lbls = prefix_name_labels(node, elem, name)
       name and name["id"] = lbls[:name]
       ins = name || node.add_first_child("<sentinel/>").elements.first
@@ -103,11 +104,12 @@ module Metanorma
       { elem: node["id"], name: id }
     end
 
-    def prefix_name_postprocess(node, elem)
+    def prefix_name_postprocess(node, elem, name = nil)
       child_element(node, "sentinel")&.remove
-      strip_duplicate_ids(node, primary_caption_name(node, elem),
-                          child_element(node, "fmt-#{elem}"))
-      child_element(node, "fmt-#{elem}")
+      fmt = child_element(node, "fmt-#{elem}")
+      name ||= primary_caption_name(node, elem)
+      strip_duplicate_ids(node, name, fmt)
+      fmt
     end
 
     def transfer_id(old, new)
@@ -299,13 +301,35 @@ module Metanorma
     # do not change to Presentation XML rendering
     # this is sensitive to ordering of Presentation XML processing:
     # blocks > terms > inline
+    TERM_ANCESTORS = %w[preferred admitted deprecated related definition
+                        source].map(&:freeze).freeze
+    INLINE_ANCESTORS = %w[xref eref origin link name title newcontent]
+                       .map(&:freeze).freeze
+    PROVISION_ANCESTORS = %w[requirement recommendation permission]
+                          .map(&:freeze).freeze
     def sem_xml_descendant?(node)
-      ancestor_names = node.ancestors.map(&:name)
-      sem_xml_descendant_terms?(node, ancestor_names) and return true
-      sem_xml_descendant_inline?(node, ancestor_names) and return true
-      sem_xml_descendant_bibitem?(node, ancestor_names) and return true
-      sem_xml_descendant_provision?(node, ancestor_names) and return true
-      false
+      terms = false
+      inline = false
+      bibitem = false
+      formatted = false
+      provision = false
+      fmt_provision = false
+      current = node.parent
+      while current.is_a?(Moxml::Element)
+        name = current.name
+        terms = true if TERM_ANCESTORS.include?(name)
+        inline = true if INLINE_ANCESTORS.include?(name)
+        bibitem = true if name == "bibitem"
+        formatted = true if name == "formattedref" || name == "biblio-tag"
+        provision = true if PROVISION_ANCESTORS.include?(name)
+        fmt_provision = true if name == "fmt-provision"
+        current = current.parent
+      end
+      return true if inline
+      return true if bibitem && !formatted
+      return false if block?(node)
+
+      terms || (provision && !fmt_provision)
     end
 
     # keep Presentation XML blocks within provisions,

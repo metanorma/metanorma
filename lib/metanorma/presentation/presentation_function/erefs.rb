@@ -139,6 +139,7 @@ module Metanorma
         else eref2link1(e, href)
         end
       end
+      refresh_xpath_index(docxml)
     end
 
     def eref2xref(node)

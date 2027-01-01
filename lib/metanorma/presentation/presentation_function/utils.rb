@@ -208,6 +208,17 @@ module Metanorma
         nil
       end
 
+      # An element rename leaves the native XPath element index describing
+      # the old name; Moxml routes every query to the Ruby XPath engine
+      # until a structural edit rebuilds it. A pass that ends on a rename
+      # (annex variant titles, floating titles, eref-to-xref conversion)
+      # refreshes the index with a spliced-and-removed marker node so the
+      # following passes stay on the native engine.
+      def refresh_xpath_index(docxml)
+        root = docxml.root or return
+        root.add_child("<x/>").remove
+      end
+
       def ancestor_with_attribute?(node, name, value)
         current = node.parent
         while current.is_a?(Moxml::Element)
@@ -273,7 +284,7 @@ module Metanorma
       end
 
       def cleanup_entities(text, is_xml: true)
-        c = HTMLEntities.new
+        c = html_entities
         if is_xml
           text.split(/([<>])/).each_slice(4).map do |a|
             a[0] = c.encode(c.decode(a[0]), :hexadecimal)
