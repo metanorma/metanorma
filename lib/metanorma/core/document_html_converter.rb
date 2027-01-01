@@ -116,7 +116,10 @@ module Metanorma
           raise ArgumentError,
                 "No XML document model registered for #{flavor}"
         end
-        model.from_xml(xml.respond_to?(:to_xml) ? xml.to_xml : xml)
+        xml = xml.to_xml if xml.respond_to?(:to_xml)
+        Metanorma::Document::HtmlMathHydrationCache.with_cache do
+          model.from_xml(xml)
+        end
       end
     end
   end

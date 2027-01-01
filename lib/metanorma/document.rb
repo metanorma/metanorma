@@ -82,6 +82,8 @@ module Metanorma
 
   autoload :BasicDocument, "#{__dir__}/basic_document"
   autoload :DocumentCollection, "metanorma/document_collection"
+  autoload :HtmlMathHydrationCache,
+           "metanorma/document/html_math_hydration_cache"
   autoload :Html, "metanorma/html"
   autoload :Docx, "metanorma/docx"
 end
