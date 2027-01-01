@@ -86,7 +86,7 @@ module Metanorma
       end
 
       def compile_css(flavor_css: nil, components_only: false, defaults: true)
-        modules = components_only ? COMPONENT_CSS.dup : BASE_CSS.dup
+        modules = components_only ? COMPONENT_CSS.dup : BASE_CSS + COMPONENT_CSS
         modules.unshift(*DEFAULTS_CSS) if defaults
         modules << "flavors/#{flavor_css}" if flavor_css
 
