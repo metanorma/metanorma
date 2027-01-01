@@ -385,9 +385,12 @@ module Metanorma
     end
 
     def process_input_adoc_overrides(attrs, options)
-      if Metanorma::TasteRegister.instance.available_tastes
-           .include?(options[:supplied_type])
-        c = Metanorma::TasteRegister.get(options[:supplied_type])
+      supplied = options[:supplied_type]
+      direct = supplied && Array(@processor&.short).include?(supplied.to_sym)
+      if !direct &&
+          Metanorma::TasteRegister.instance.available_tastes
+            .include?(supplied)
+        c = Metanorma::TasteRegister.get(supplied)
         c.process_input_adoc_overrides(attrs, options)
       else
         @processor.process_input_adoc_overrides(attrs, options)
