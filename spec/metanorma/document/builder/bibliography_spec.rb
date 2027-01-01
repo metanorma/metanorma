@@ -215,4 +215,95 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
 
     expect(refs).to eq(%w[2 2 3])
   end
+
+  describe "#prefetch" do
+    let(:recording_db_class) do
+      Class.new(::Relaton::Db) do
+        attr_reader :async_refs, :fetch_refs
+
+        def initialize(*args)
+          super
+          @async_refs = []
+          @fetch_refs = []
+        end
+
+        def fetch_async(ref, year = nil, opts = {}, &block)
+          @async_refs << ref
+          super
+        end
+
+        def fetch(ref, year = nil, opts = {})
+          @fetch_refs << ref
+          super
+        end
+      end
+    end
+
+    let(:bibliography_class) do
+      Class.new(described_class) do
+        attr_accessor :test_db
+
+        private
+
+        def db
+          @test_db
+        end
+      end
+    end
+
+    let(:node) do
+      Metanorma::Document::Builder::Attributes.new(
+        "language" => "en",
+        "docfile" => "test.adoc",
+        "local-cache-only" => "spec/relatondb",
+      )
+    end
+
+    let(:converter) do
+      Metanorma::Document::Builder::FlavorConverter.for(:standoc, node)
+    end
+
+    let(:db) { recording_db_class.new(nil, "spec/relatondb/cache") }
+
+    let(:bibliography) do
+      instance = bibliography_class.new(converter, node)
+      instance.test_db = db
+      instance
+    end
+
+    let(:entries) do
+      doi = "10.1515/9783110889406.257"
+      [
+        core::BibliographyEntry.new(
+          anchor_name: "ref_a", document_id: doi,
+          ref_text: "Heller, Gender and public space in a bilingual school",
+        ),
+        core::BibliographyEntry.new(
+          anchor_name: "ref_b", document_id: doi,
+          ref_text: "Heller, Gender and public space in a bilingual school",
+        ),
+        core::BibliographyEntry.new(
+          anchor_name: "ref_c", document_id: "nofetch(Unfetched)",
+          ref_text: "Unfetched reference",
+        ),
+      ]
+    end
+
+    it "prefetches unique fetchable records asynchronously and reuses them" do
+      previous_offline = ::Relaton::Db.configuration.offline
+      ::Relaton::Db.configuration.offline = true
+      begin
+        expect(bibliography.prefetch(entries)).to be(bibliography)
+        expect(db.async_refs).to eq(["10.1515/9783110889406.257"])
+        expect(db.fetch_refs).to eq(["10.1515/9783110889406.257"])
+
+        item = bibliography.resolve(entries.first)
+        expect(item.title.first.content)
+          .to include("Gender and public space in a bilingual school")
+        expect(db.fetch_refs).to eq(["10.1515/9783110889406.257"])
+      ensure
+        ::Relaton::Db.configuration.offline = previous_offline
+      end
+    end
+  end
 end

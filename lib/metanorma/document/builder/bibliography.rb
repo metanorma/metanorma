@@ -22,6 +22,7 @@ module Metanorma
           @node = node
           @attachments = attachments
           @stem_renderer = stem_renderer
+          @records = {}
         end
 
         # A bibliography entry's citation as the reference parser reads it:
@@ -385,6 +386,24 @@ module Metanorma
             role: [role],
             person: ::Relaton::Bib::Person.new(name: name),
           )
+        end
+
+        # Prefetches the Relaton records for +entries+ concurrently through
+        # the Relaton database's async fetch queue. The records are cached
+        # for the +resolve+ calls that follow.
+        def prefetch(entries)
+          refs = prefetch_refs(entries)
+          return self if refs.empty?
+
+          completed = Queue.new
+          refs.each do |key, ref|
+            prefetch_async(ref, key, completed)
+          end
+          refs.size.times do
+            key, record = completed.pop
+            @records[key] = record
+          end
+          self
         end
 
         def resolve(entry)
@@ -872,16 +891,59 @@ module Metanorma
           ref
         end
 
+        def prefetch_refs(entries)
+          Array(entries).each_with_object({}) do |entry, refs|
+            ref = reference(entry)
+            next if @converter.unfetchable_ref_code?(ref)
+
+            refs[prefetch_key(ref)] ||= ref
+          end
+        end
+
+        def prefetch_async(ref, key, completed)
+          db.fetch_async(ref[:code], ref[:year], ref) do |record|
+            completed << [key, record]
+          end
+        rescue StandardError
+          completed << [key, nil]
+        end
+
+        # The fetch identity of a citation: the options that select the
+        # Relaton record. Presentation fields (text, user label, anchor)
+        # do not affect the fetched record and are not part of the key.
+        def prefetch_key(ref)
+          [
+            ref[:code], ref[:year], ref[:all_parts], ref[:no_year],
+            ref[:keep_year], ref[:localfile], ref[:lang],
+            ref[:publication_date_before], ref[:publication_date_after],
+          ]
+        end
+
         def fetch(ref)
           return nil if @converter.unfetchable_ref_code?(ref)
 
+          key = prefetch_key(ref)
+          @records[key] = fetch_record(ref) unless @records.key?(key)
+          fetched_record(@records[key], ref)
+        end
+
+        def fetch_record(ref)
           db.fetch(ref[:code], ref[:year], ref)
-        rescue ::Relaton::RequestError
-          @converter.log.add("STANDOC_40", nil, params: [ref[:code]])
-          nil
-        rescue StandardError
-          # An unreadable database answer leaves the reference unretrieved.
-          nil
+        rescue StandardError => e
+          e
+        end
+
+        def fetched_record(record, ref)
+          case record
+          when ::Relaton::RequestError
+            @converter.log.add("STANDOC_40", nil, params: [ref[:code]])
+            nil
+          when StandardError
+            # An unreadable database answer leaves the reference unretrieved.
+            nil
+          else
+            record
+          end
         end
 
         def db
