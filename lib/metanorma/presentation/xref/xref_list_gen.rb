@@ -4,8 +4,7 @@ module Metanorma
     module Blocks
       def list_anchor_names(sections)
         each_section(sections) do |s|
-          notes = s.xpath(ns(".//ol")) - s.xpath(ns(".//clause//ol")) -
-            s.xpath(ns(".//appendix//ol")) - s.xpath(ns(".//ol//ol"))
+          notes = top_level_content_elements(s, "ol")
           c = list_counter(0, {})
           notes.noblank.each do |n|
             @anchors[n["id"]] =
@@ -62,8 +61,7 @@ refer_list)
 
       def deflist_anchor_names(sections)
         each_section(sections) do |s|
-          notes = s.xpath(ns(".//dl")) - s.xpath(ns(".//clause//dl")) -
-            s.xpath(ns(".//appendix//dl")) - s.xpath(ns(".//dl//dl"))
+          notes = top_level_content_elements(s, "dl")
           deflist_anchor_names1(notes, Counter.new)
         end
       end

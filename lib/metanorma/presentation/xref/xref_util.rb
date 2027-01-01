@@ -115,6 +115,55 @@ module Metanorma
         clause.elements.select { |c| SUB_CLAUSE_NAMES.include?(c.name) }
       end
 
+      CONTENT_SECTION_NAMES = %w[clause appendix terms definitions].freeze
+      LIST_SECTION_NAMES = %w[clause appendix].freeze
+
+      # Elements named +name+ inside a section's own content: direct
+      # children, plus descendants of direct children that are not nested
+      # section containers (the child_asset_path XPath as a tree walk).
+      # A +skip+ proc prunes subtrees whose elements cannot contribute.
+      def content_elements(section, name, skip: nil)
+        out = []
+        section.elements.each do |c|
+          out << c if c.name == name
+          next if CONTENT_SECTION_NAMES.include?(c.name)
+          next if skip&.call(c)
+
+          collect_descendants_named(c, name, out, skip)
+        end
+        out
+      end
+
+      def collect_descendants_named(node, name, out, skip)
+        stack = node.elements.reverse
+        until stack.empty?
+          c = stack.pop
+          out << c if c.name == name
+          next if skip&.call(c)
+
+          stack.concat(c.elements.reverse)
+        end
+      end
+
+      # Top-level +name+ assets of a section: descendants not nested in a
+      # section container or in another asset of the same kind (the
+      # list/deflist anchor XPath as a tree walk).
+      def top_level_content_elements(section, name)
+        out = []
+        section.elements.each { |c| collect_top_level_asset(c, name, out) }
+        out
+      end
+
+      def collect_top_level_asset(node, name, out)
+        return if LIST_SECTION_NAMES.include?(node.name)
+
+        if node.name == name
+          out << node
+          return
+        end
+        node.elements.each { |c| collect_top_level_asset(c, name, out) }
+      end
+
       # Visit +sections+ and their child sections in document order without
       # growing the Ruby call stack: deeply nested documents (the ISO 10303
       # schema corpora) otherwise overflow the recursive anchor passes.

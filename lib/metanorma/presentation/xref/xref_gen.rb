@@ -116,11 +116,12 @@ module Metanorma
         end
       end
 
+      NOTE_SKIP_NAMES = %w[figure table permission recommendation requirement].freeze
+
       def note_anchor_names(sections)
+        skip = ->(c) { NOTE_SKIP_NAMES.include?(c.name) }
         each_section(sections) do |s|
-          notes = s.xpath(child_asset_path("note")) -
-            s.xpath(ns(".//figure//note | .//table//note")) -
-            requirement_nested_notes(s)
+          notes = content_elements(s, "note", skip:)
           note_anchor_names1(notes, Counter.new)
         end
       end
@@ -148,8 +149,11 @@ module Metanorma
 
       def admonition_anchor_names(sections)
         each_section(sections) do |s|
-          s.at(ns(".//admonition[@type = 'box']")) or next
-          notes = s.xpath(child_asset_path("admonition[@type = 'box']"))
+          notes = content_elements(s, "admonition").select do |n|
+            n["type"] == "box"
+          end
+          notes.empty? and next
+
           admonition_anchor_names1(notes, Counter.new)
         end
       end
@@ -177,8 +181,7 @@ module Metanorma
 
       def example_anchor_names(sections)
         each_section(sections) do |s|
-          notes = s.xpath(child_asset_path("example")) -
-            requirement_nested_notes(s)
+          notes = content_elements(s, "example")
           example_anchor_names1(notes, Counter.new)
         end
       end
@@ -194,7 +197,7 @@ module Metanorma
 
       def para_anchor_names(sections)
         each_section(sections) do |s|
-          notes = s.xpath(ns("./p"))
+          notes = s.elements.select { |c| c.name == "p" }
           para_anchor_names1(notes, Counter.new)
         end
       end
