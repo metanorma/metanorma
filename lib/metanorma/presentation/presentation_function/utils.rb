@@ -59,17 +59,41 @@ module Metanorma
       def descendant_elements(node, names)
         names = Array(names)
         out = []
-        each_descendant(node) do |n|
-          out << n if n.element? && names.include?(n.name)
+        each_descendant_element(node) do |n|
+          out << n if names.include?(n.name)
         end
         out
       end
 
       def first_descendant_element(node, name)
-        each_descendant(node) do |n|
-          return n if n.element? && n.name == name
+        each_descendant_element(node) do |n|
+          return n if n.name == name
         end
         nil
+      end
+
+      def each_descendant_element(node, &block)
+        case node
+        when Array, ::Moxml::NodeSet
+          node.each { |n| each_descendant_element(n, &block) }
+        else
+          stack = []
+          push_child_elements_reversed(stack, node)
+          until stack.empty?
+            n = stack.pop
+            yield n
+            push_child_elements_reversed(stack, n)
+          end
+        end
+      end
+
+      def push_child_elements_reversed(stack, node)
+        children = node.elements
+        i = children.size
+        while i.positive?
+          i -= 1
+          stack << children[i]
+        end
       end
 
       def each_descendant(node, &block)
