@@ -263,7 +263,8 @@ module Metanorma
       def renumber_bibliography(root)
         sections = []
         citation_nodes = []
-        SiteModel::ModelWalker.each_node(root) do |node|
+        skip = ->(node) { node.class.name.to_s.start_with?("Mml::") }
+        SiteModel::ModelWalker.each_node(root, skip:) do |node|
           if node.is_a?(
             ::Metanorma::Standoc::Document::Sections::StandardReferencesSection,
           )
