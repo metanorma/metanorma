@@ -2,6 +2,7 @@ require "mime/types"
 require "base64"
 require "English"
 require "plurimath"
+require_relative "../image"
 
 module Metanorma
   module Standoc
@@ -131,7 +132,7 @@ module Metanorma
       end
 
       def image_mimetype(uri)
-        types = if /^data:/.match?(uri) then Vectory::Utils::datauri2mime(uri)
+        types = if /^data:/.match?(uri) then Metanorma::Image.datauri2mime(uri)
                 else MIME::Types.type_for(uri)
                 end
         types.first.to_s

@@ -19,7 +19,7 @@ require_relative "metanorma/collection/collection"
 require_relative "metanorma/collection/manifest/manifest"
 require_relative "metanorma/collection/renderer/renderer"
 require_relative "metanorma/collection/document/document"
-require "vectory"
+require_relative "metanorma/image"
 # The collection renderer drives Relaton::Render directly, and isodoc's
 # render wiring reaches the gem through sub-paths that do not define the
 # Unrenderable marker its render_all rescue raises (the same break

@@ -1,6 +1,6 @@
 require "base64"
 require "moxml"
-require "eikogram/svg"
+require_relative "../../image"
 
 module Metanorma
   class Collection
@@ -38,13 +38,13 @@ module Metanorma
 
       # Resolves SVG map references and processes SVG ID disambiguation.
       #
-      # Delegates SVG manipulation to Vectory gem, which handles:
+      # Delegates SVG manipulation to the image service, which handles:
       # 1. Document-level suffixing for cross-document ID disambiguation
       # 2. Index-based suffixing for multiple svgmaps within one document
       # 3. Link remapping and SVG extraction
       #
       # Metanorma's role: State requirements and coordinate the workflow.
-      # Vectory's role: Handle all SVG ID manipulation internally.
+      # The image service: Handle all SVG ID manipulation internally.
       #
       # @param docxml [Nokogiri::XML::Document] The document XML to process
       # @param docid [String] Document identifier for retrieving suffix
@@ -68,28 +68,27 @@ module Metanorma
         # time document shape, which on a sectionsplit page sit behind this
         # render's suffix chain and possibly on a sibling member page.
         # Targets that resolve against the collection anchor index are
-        # rewritten to links at the owning page, so Vectory maps the SVG
+        # rewritten to links at the owning page, so the image service maps the SVG
         # hotspots onto working addresses. A plain build skips this stage:
         # its targets are already in the form the rest of the pipeline
         # expects.
         @reinflate and resolve_svgmap_bare_targets(docxml, docid, ids)
 
-        # Stage 2: Normalize prefixes (Eikogram expects eref, not fmt-eref)
+        # Stage 2: Normalize prefixes (the SVG model expects eref, not fmt-eref)
         normalize_svgmap_prefixes(docxml, ids)
 
-        # Stage 3: Process the svgmap with the Eikogram SVG model.
+        # Stage 3: Process the svgmap with the image service's SVG model.
         # The document suffix disambiguates SVG ids across documents;
-        # Eikogram adds the per-svgmap index suffix itself. It works on the
+        # the model adds the per-svgmap index suffix itself. It works on the
         # document object and writes the processed tree back into this
         # document in place.
         doc_suffix = @files.get(docid, :document_suffix)
-        Eikogram::Svg::SvgMapping.new(docxml, "",
-                                      id_suffix: doc_suffix).call
+        Metanorma::Image.svgmap(docxml, "", id_suffix: doc_suffix)
 
         # Stage 4: Extract processed SVG content
         extract_svgmap_content(docxml, isodoc)
 
-        # Stage 5: Re-key hotspot anchors. Eikogram remaps an SVG hotspot to
+        # Stage 5: Re-key hotspot anchors. The SVG model remaps an SVG hotspot to
         # the value of its svgmap target, which names an anchor in the
         # compile-time document shape. On a sectionsplit page the declaration
         # carries this render's suffix chain and may live on a sibling
@@ -119,7 +118,7 @@ module Metanorma
       end
 
       # Converts fmt-eref/fmt-link/fmt-xref back to eref/link/xref
-      # Vectory expects non-prefixed element names for proper processing
+      # The SVG model expects non-prefixed element names for proper processing
       def normalize_svgmap_prefixes(docxml, ids)
         svgmap_fmt_prefix_remove(docxml, ids)
       end
@@ -130,14 +129,14 @@ module Metanorma
       end
 
       # Converts Presentation XML fmt- prefix back to standard element names
-      # Vectory expects eref/link/xref, not fmt-eref/fmt-link/fmt-xref.
+      # The SVG model expects eref/link/xref, not fmt-eref/fmt-link/fmt-xref.
       #
       # A target carrying an unresolved fmt-xref/fmt-eref companion next to a
       # resolvable bare node keeps the bare node: the companion is the
       # anchor-type xref the cross-reference machinery fell back to when it
       # could not resolve the reference (its target names a hidden bibitem,
       # not a page anchor), and replacing the target's children with it would
-      # have Vectory remap the SVG hotspots to that dead anchor. Dropping the
+      # have the image service remap the SVG hotspots to that dead anchor. Dropping the
       # companion leaves the bare eref/xref as the target, so an unresolved
       # svgmap keeps its wrapper (the figure renders once through its
       # extracted copy) and the hotspots are left untouched.
@@ -185,7 +184,7 @@ module Metanorma
 
       # A cross-member svgmap target composes its anchor as authored
       # (<hotspot>_<doc-stamp>), while the target page's SVG ids carry
-      # Vectory's disambiguation index (<hotspot>_<counter>) - the two
+      # the image service's disambiguation index (<hotspot>_<counter>) - the two
       # conventions disagree exactly when the members render separately
       # under staging (iso-10303 run 42346461599: 15 fragments broken).
       # Re-key the anchor through the hotspot anchor index: exact, then the
@@ -207,7 +206,7 @@ module Metanorma
       # the anchor in the compile-time document shape; on a sectionsplit page
       # the declaration carries this render's suffix chain and may live on a
       # sibling member page. Resolvable targets are rewritten to links at the
-      # owning page, so Vectory maps the SVG hotspots onto working addresses;
+      # owning page, so the image service maps the SVG hotspots onto working addresses;
       # unresolvable ones are left for Stage 2.
       def resolve_svgmap_bare_targets(docxml, docid, ids)
         idx = hotspot_anchor_index
@@ -217,7 +216,7 @@ module Metanorma
         # base, and this render's suffix chain. It names no live id at
         # this pass, but its stem resolves through the index, so it is
         # re-keyed to the working address like any bare target -
-        # otherwise Vectory remaps the SVG hotspots onto it and the
+        # otherwise the image service remaps the SVG hotspots onto it and the
         # companion anchor vanishes at the HTML render, leaving the
         # hotspots dead (iso-10303#875, annex-D figure hotspots).
         docxml.xpath(
@@ -291,7 +290,7 @@ module Metanorma
 
         page, frag = split
         if page.nil? && page_ids.key?(frag)
-          # The id exists on this page, but Vectory left the href as a
+          # The id exists on this page, but the image service left the href as a
           # bare relative name (no #): re-point it as the in-page anchor.
           return href.start_with?("#") ? nil : "##{frag}"
         end
@@ -398,7 +397,7 @@ module Metanorma
               id
             end
             register_hotspot_base(idx, base, key: key, id: final, url: url)
-            # SVG ids additionally carry Vectory's disambiguation index
+            # SVG ids additionally carry the image service's disambiguation index
             # (<orig>_<counter>): the stored id is the assigned form, while
             # cross-member svgmap links compose the anchor from the authored
             # original. Register the original as a second base candidate;

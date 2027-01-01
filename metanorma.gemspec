@@ -30,6 +30,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "base64"
   spec.add_dependency "bigdecimal"
   spec.add_dependency "ceradoc", "~> 3.0.20"
+  spec.add_dependency "claricle", "~> 0.3"
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"
@@ -67,7 +68,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "uniword", "~> 1.7", ">= 1.7.21"
   spec.add_dependency "uri"
   spec.add_dependency "uuidtools"
-  spec.add_dependency "vectory", "~> 0.13", ">= 0.13.2"
 
   spec.metadata["rubygems_mfa_required"] = "true"
 end

@@ -5,6 +5,7 @@ require "pathname"
 require "moxml"
 require "pubid"
 require "relaton/db/registry"
+require_relative "../../image"
 
 module Metanorma
   module Document
@@ -321,7 +322,7 @@ module Metanorma
           output_file = File.join(attachments_dir, filename)
           FileUtils.cp(path, output_file)
           location = attachment_location(output_file)
-          datauri = ::Vectory::Utils.datauri(output_file, output_dir)
+          datauri = Metanorma::Image.datauri(output_file, output_dir)
           content = datauri.to_s.scan(/.{1,60}/).map { |chunk| "#{chunk}\n" }.join
           @attachments << { name: location, content: content }
           location

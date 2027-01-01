@@ -1,7 +1,6 @@
 require "moxml"
 require "uuidtools"
 require "base64"
-require "image_size"
 require "liquid"
 require "htmlentities"
 require "relaton/render"

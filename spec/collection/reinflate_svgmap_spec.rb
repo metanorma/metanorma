@@ -12,7 +12,7 @@ INPATH = "spec/fixtures/collection"
 # resolve (metanorma#656).
 #
 # The staged artefact store keeps the compile-time svgmap state: storing the
-# Vectory-processed tree would bake the staging build's suffix and the
+# image-service-processed tree would bake the staging build's suffix and the
 # extracted semx companion copies into the stored svgmaps, and the reinflate
 # render would then process already-processed svgmaps -- figures render twice
 # (the stored companion next to its simplified original) and the SVG hotspot
@@ -170,7 +170,7 @@ RSpec.describe "reinflate svgmap figures and hotspots" do
   # The corpus shape (iso-10303): two members embed the same figure. The
   # second member's svgmap erefs bind CROSS-MEMBER to the first member's
   # page, with locality anchors naming the original SVG ids - while the
-  # stored ids on the figure page carry Vectory's disambiguation index.
+  # stored ids on the figure page carry the image service's disambiguation index.
   # The hotspot anchor index must resolve the original form to the
   # assigned id on the target page (iso-10303 run 42346461599: 15 such
   # fragments broken).

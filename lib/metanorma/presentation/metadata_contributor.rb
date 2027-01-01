@@ -1,4 +1,4 @@
-require "eikogram/svg"
+require_relative "../image"
 module Metanorma
   module Presentation
   class Metadata
@@ -114,7 +114,7 @@ module Metanorma
 
     def to_datauri(src)
       /^data:/.match?(src) and return src
-      Eikogram::Svg::Utils.datauri(src, @localdir)
+      Metanorma::Image.datauri(src, @localdir)
     end
 
     def agency(xml)

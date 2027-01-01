@@ -113,7 +113,7 @@ end
 
 RSpec.describe Metanorma::Collection do
   # metanorma#646: the collection renderer's image relocation must resolve
-  # image targets against the emitting document's directory. Vectory's
+  # image targets against the emitting document's directory. the image service's
   # datauri fallback tries the process working directory first, so identical
   # sources built from two directories used to inline different images --
   # each build picked whatever file the working directory happened to place

@@ -1,4 +1,5 @@
 require "marcel"
+require_relative "../../image"
 
 module Metanorma
   class Collection
@@ -44,7 +45,7 @@ module Metanorma
           end
         end
 
-        # Skip SVGs, they are processed by Vectory::SvgDocument#suffix_ids
+        # Skip SVGs, they are processed by Metanorma::Image.suffix_ids
         def add_suffix_to_attrs(doc, suffix, tag, attr, isodoc)
           (suffix.nil? || suffix.empty?) and return
           doc.xpath(isodoc.ns("//#{tag}[@#{attr}][not(ancestor-or-self::*[local-name()='svg'])]")).each do |elem|
@@ -108,7 +109,7 @@ module Metanorma
         end
 
         # Re-key standalone SVG ids and their internal CSS from one
-        # document suffix to another. Mirror of the Vectory leg of
+        # document suffix to another. Mirror of the image service leg of
         # url_in_css_styles for documents keyed by a previous build.
         def swap_svg_ids(doc, ids, from, to)
           suffix_swap?(from, to) or return
@@ -209,21 +210,19 @@ module Metanorma
         # not processed already by add_suffix_to_attrs
         def url_in_css_styles(doc, ids, document_suffix)
           update_ids_css(doc.root, ids, document_suffix)
-          # svgmap SVGs are owned by Vectory::SvgMapping, which applies the
-          # same suffix itself; suffixing them here would double it. Only
-          # standalone SVGs need the suffix from this pass.
+          # svgmap SVGs are owned by the image service's svgmap pass, which
+          # applies the same suffix itself; suffixing them here would double
+          # it. Only standalone SVGs need the suffix from this pass.
           doc.xpath("//i:svg[not(ancestor::*[local-name()='svgmap'])]",
                     "i" => SVG_NS).each do |s|
-            svg = Vectory::SvgDocument.new(s.to_xml)
-            svg.suffix_ids(document_suffix)
-            # suffix_ids mutates SvgDocument's own parse; write the
+            # suffix_ids rewrites an SVG document's own parse; write the
             # suffixed SVG back into the tree, or the suffix is lost
-            s.replace(svg.content)
+            s.replace(Metanorma::Image.suffix_ids(s.to_xml, document_suffix))
           end
         end
 
-        # replicates Vectory update_ids_css, but skips over svgs,
-        # which are processed separately by Vectory::SvgDocument#suffix_ids
+        # replicates the image service's update_ids_css, but skips over svgs,
+        # which are processed separately by Metanorma::Image.suffix_ids
         def update_ids_css(document, ids, suffix)
           suffix = sprintf("%09d", suffix) if suffix.is_a?(Integer)
           document.xpath(".//m:style[not(ancestor::i:svg)]",
@@ -237,7 +236,7 @@ module Metanorma
         end
 
         # Updates ID references in a CSS style string.
-        # Replicates Vectory update_ids_css_string
+        # Replicates the image service's update_ids_css_string
         def update_ids_css_string(style, ids, suffix)
           # a document has thousands of ids and most styles name none, so
           # only build the patterns for an id the style actually contains

@@ -1,4 +1,4 @@
-require "vectory"
+require_relative "image"
 require_relative "standoc/presentation_xml_convert"
 require_relative "standoc/pdf_convert"
 require_relative "converter/converter"

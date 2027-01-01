@@ -93,18 +93,18 @@ RSpec.describe Metanorma::Standoc::Image do
         expect(doc.xpath("//p").map { |p| p["id"] }).to eq %w(g tail)
       end
 
-      it "delegates each SVG to Vectory with its suffix and the shared map" do
-        allow(Vectory::SvgIdDisambiguator).to receive(:rewrite)
+      it "delegates each SVG to the image service with its suffix and the shared map" do
+        allow(Metanorma::Image).to receive(:disambiguate_ids)
           .and_call_original
         harness.svg_cleanup(doc)
-        expect(Vectory::SvgIdDisambiguator).to have_received(:rewrite)
+        expect(Metanorma::Image).to have_received(:disambiguate_ids)
           .with(a_string_including('id="s1"'), "_inject_0",
                 a_hash_including("g" => 2, "cp" => 2))
-        expect(Vectory::SvgIdDisambiguator).to have_received(:rewrite)
+        expect(Metanorma::Image).to have_received(:disambiguate_ids)
           .with(a_string_including('id="mid"'), "_inject_1",
                 a_hash_including("g" => 2, "g_inject_0" => true,
                                  "uniq1" => true))
-        expect(Vectory::SvgIdDisambiguator).to have_received(:rewrite)
+        expect(Metanorma::Image).to have_received(:disambiguate_ids)
           .with(a_string_including('id="s3"'), "_inject_2",
                 a_hash_including("g" => 2, "cp_inject_0" => true,
                                  "solo" => true))

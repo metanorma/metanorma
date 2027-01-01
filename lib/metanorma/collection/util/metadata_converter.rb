@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../../image"
+
 module Metanorma
   class Collection
     module Util
@@ -144,8 +146,7 @@ module Metanorma
         def svg2datauri(node)
           svg = node.at(".//m:svg", "m" => "http://www.w3.org/2000/svg") or
             return nil
-          v = Vectory::Svg.from_node(svg.parent)
-          Vectory::Datauri.from_vector(v).content
+          Metanorma::Image.svg_datauri(svg.parent)
         end
 
         def semx_parse(node, out)

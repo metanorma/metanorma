@@ -3,6 +3,7 @@ require "moxml"
 # The renderer reaches FontistHelper without this gem's entry file; the
 # namespace file is loaded here so the member is registered on this path.
 require_relative "../../util"
+require_relative "../../image"
 
 module Metanorma
   class Collection
@@ -279,7 +280,7 @@ module Metanorma
 
       # Image targets are emitted relative to the document that carries them
       # (metanorma#646). Each target must be anchored at the emitting
-      # document's directory BEFORE it is resolved: Vectory's datauri
+      # document's directory BEFORE it is resolved: the image service's datauri
       # fallback tries the process working directory first, so a relative
       # target was resolved against wherever the build happened to run --
       # picking a same-named file from the wrong tree, or missing both
@@ -305,7 +306,7 @@ module Metanorma
       def datauri_images(docxml, directory)
         docxml.xpath(ns("//image")).each do |i|
           (i["src"] && !i["src"].empty?) or next
-          i["src"] = Vectory::Utils::datauri(i["src"], directory)
+          i["src"] = Metanorma::Image.datauri(i["src"], directory)
         end
       end
 
@@ -321,9 +322,9 @@ module Metanorma
       def anchorable_base?(src)
         return false if src.nil? || src.empty?
 
-        !(Vectory::Utils.datauri?(src) ||
-          Vectory::Utils.url?(src) ||
-          Vectory::Utils.absolute_path?(src))
+        !(Metanorma::Image.datauri?(src) ||
+          Metanorma::Image.url?(src) ||
+          Metanorma::Image.absolute_path?(src))
       end
 
       def read_in_if_svg(img, localdir)
@@ -332,7 +333,7 @@ module Metanorma
           img["src"] = nil
           return
         end
-        path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
+        path = Metanorma::Image.svgmap_rewrite_path(img["src"], localdir)
         svg = svg_in_path?(path) or return
         img.children = Moxml.parse(svg, strict: false).root
         img["src"] = nil

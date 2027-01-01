@@ -1,3 +1,5 @@
+require_relative "../image"
+
 module Metanorma
   module Standoc
     module Attachment
@@ -45,7 +47,7 @@ module Metanorma
         m = add_misc_container(doc)
         f = attachment_location(path)
         e = (m << "<attachment name='#{f}'/>").last_element_child
-        Vectory::Utils::datauri(path, @output_dir).scan(/.{1,60}/)
+        Metanorma::Image.datauri(path, @output_dir).scan(/.{1,60}/)
           .each { |dd| e << "#{dd}\n" }
         f
       end

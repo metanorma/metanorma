@@ -1,0 +1,132 @@
+# frozen_string_literal: true
+
+require_relative "image/size"
+require_relative "image/svg"
+require_relative "image/claricle_backend"
+require_relative "image/conversion"
+require_relative "image/inspection"
+
+module Metanorma
+  # The single image-processing service between Metanorma and the image
+  # libraries: Claricle (detection, inspection, conversion), Eikogram::Svg
+  # (SVG documents, svgmap, id disambiguation, data URIs) and image_size
+  # (the raster fallback for formats Claricle does not inspect). Flavors
+  # call this module for image work and never require those gems directly.
+  module Image
+    module_function
+
+    # --- Data URI and path utilities ---
+
+    # Data URI for +uri+ (already a data URI or URL -> unchanged), resolved
+    # against +local_dir+ then the working directory.
+    def datauri(uri, local_dir = ".")
+      Svg.datauri(uri, local_dir)
+    end
+
+    def datauri?(uri)
+      Svg.datauri?(uri)
+    end
+
+    def url?(url)
+      Svg.url?(url)
+    end
+
+    def absolute_path?(uri)
+      Svg.absolute_path?(uri)
+    end
+
+    # Resolves an img src (a data URI is materialised to a temp file) for
+    # a file read; the Eikogram svgmap_rewrite0_path contract.
+    def svgmap_rewrite_path(src, local_dir)
+      Svg.svgmap_rewrite_path(src, local_dir)
+    end
+
+    # MIME types for a data URI, detected from its bytes.
+    def datauri2mime(uri)
+      Svg.datauri2mime(uri)
+    end
+
+    # Media type of a data URI (detected), a path (by extension) or bytes.
+    def mime_type(source)
+      Svg.mime_type(source)
+    end
+
+    def decode_datauri(uri)
+      Svg.decode_datauri(uri)
+    end
+
+    def datauri_from_bytes(bytes, mime:)
+      Svg.datauri_from_bytes(bytes, mime: mime)
+    end
+
+    # --- SVG document operations ---
+
+    # Processes //svgmap elements in +docxml+ (in place) and returns the
+    # processed document.
+    def svgmap(docxml, local_dir = "", id_suffix: nil)
+      Svg.svgmap(docxml, local_dir, id_suffix: id_suffix)
+    end
+
+    # Rewrites the ids in +duplicate_ids+ with +suffix+ and every reference
+    # to them; returns the rewritten XML.
+    def disambiguate_ids(content, suffix, duplicate_ids)
+      Svg.disambiguate_ids(content, suffix, duplicate_ids)
+    end
+
+    # Suffixes every id in an SVG document with +suffix+; returns the
+    # rewritten SVG.
+    def suffix_ids(content, suffix)
+      Svg.suffix_ids(content, suffix)
+    end
+
+    # Data URI of an image element carrying inline SVG, an SVG data URI or
+    # a file path.
+    def svg_datauri(node)
+      Svg.datauri_from_svg_node(node)
+    end
+
+    def datauri_from_svg_content(content)
+      Svg.datauri_from_svg_content(content)
+    end
+
+    # --- Inspection and dimensions ---
+
+    def inspection(source, format: nil)
+      Inspection.inspection(source, format: format)
+    end
+
+    # Intrinsic dimensions of a path or bytes as a Metanorma::Image::Size
+    # in pixels, or nil when unreadable.
+    def dimensions(source)
+      Inspection.dimensions(source)
+    end
+
+    # --- Conversions ---
+
+    # Converts a path, data URI or bytes to +to+, returning the
+    # Claricle::Models::Conversion (its #content holds the bytes).
+    def convert(source, to:, format: nil)
+      Conversion.convert(source, to: to, format: format)
+    end
+
+    def emf_datauri(path)
+      Conversion.emf_datauri(path)
+    end
+
+    def emf_to_svg(datauri)
+      Conversion.emf_to_svg(datauri)
+    end
+
+    def eps_node_to_svg(node)
+      Conversion.eps_node_to_svg(node)
+    end
+
+    def svg_node_to_emf(node)
+      Conversion.svg_node_to_emf(node)
+    end
+
+    def write_temp(bytes, extension)
+      Conversion.write_temp(bytes, extension)
+    end
+  end
+end

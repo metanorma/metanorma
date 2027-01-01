@@ -1,4 +1,4 @@
-require "vectory"
+require_relative "../image"
 require "crass"
 
 module Metanorma
@@ -8,14 +8,13 @@ module Metanorma
         xmldoc.at("//svgmap") or return xmldoc
         svgmap_moveattrs(xmldoc)
         svgmap_populate(xmldoc)
-        processed = Vectory::SvgMapping.new(xmldoc, @localdir).call.to_xml
+        processed = Metanorma::Image.svgmap(xmldoc, @localdir).to_xml
 
-        # vectory 0.13 processes on its own tree and returns the result
-        # instead of mutating the caller's document; reparse the processed
-        # XML with the caller's own XML library and graft the content back
-        # so the cleanup pipeline (which threads xmldoc by reference
-        # through every step) keeps working. With vectory 0.12 the document
-        # is already mutated and the graft is a no-op.
+        # The image service processes on its own tree and returns the
+        # result instead of mutating the caller's document; reparse the
+        # processed XML with the caller's own XML library and graft the
+        # content back so the cleanup pipeline (which threads xmldoc by
+        # reference through every step) keeps working.
         unless xmldoc.is_a?(Moxml::Node)
           raise ArgumentError, "unsupported xmldoc type: #{xmldoc.class}"
         end
@@ -83,7 +82,7 @@ module Metanorma
         xmldoc.xpath("//image | //altsource").each do |i|
           # do not datauri encode SVG, we need to deduplicate its IDs
           unless read_in_if_svg?(i, @localdir)
-            i["src"] &&= Vectory::Utils::datauri(i["src"], @localdir)
+            i["src"] &&= Metanorma::Image.datauri(i["src"], @localdir)
           end
         end
       end
@@ -154,7 +153,7 @@ module Metanorma
       def read_in_if_svg?(img, localdir)
         img["src"] or return false
         img.elements.map(&:name).include?("svg") and return true
-        path = Vectory::Utils.svgmap_rewrite0_path(img["src"], localdir)
+        path = Metanorma::Image.svgmap_rewrite_path(img["src"], localdir)
         File.file?(path) or return false
         types = MIME::Types.type_for(path) or return false
         types.first == "image/svg+xml" or return false
@@ -211,11 +210,11 @@ module Metanorma
         end
       end
 
-      # Vectory returns a rewritten copy: reparse it with the caller's XML
-      # library and swap it into the caller's tree.
+      # The image service returns a rewritten copy: reparse it with the
+      # caller's XML library and swap it into the caller's tree.
       def svg_uniqueids1(svg, idx, ids)
-        rewritten = Vectory::SvgIdDisambiguator
-          .rewrite(svg.to_xml, "_inject_#{idx}", ids)
+        rewritten = Metanorma::Image
+          .disambiguate_ids(svg.to_xml, "_inject_#{idx}", ids)
           .sub(/\A<\?xml[^>]*\?>\s*/, "")
         new_svg = svg_replace(svg, rewritten)
         new_ids = new_svg.xpath(".//*[@id] | ./@id/..").map { |x| x["id"] }

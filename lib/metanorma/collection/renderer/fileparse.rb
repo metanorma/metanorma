@@ -71,11 +71,11 @@ module Metanorma
         ::Metanorma::Collection::Util::hide_refs(xml)
         # post: references containers with only hidden bibitems flagged hidden.
         sso and eref2link(xml, sso)
-        # svgmap_resolve hands back the tree Vectory rebuilt; keep it.
+        # svgmap_resolve hands back the tree the image service rebuilt; keep it.
         #
         # Skipped only under @nested (the split sections run it in their own
         # render). It runs on EVERY other pass -- staging (which stores the
-        # Vectory-processed tree, the contract the incremental and
+        # image-service-processed tree, the contract the incremental and
         # anchor-agreement specs pin) and reinflate alike: skipping it under
         # reinflate is metanorma#656 (42 of 43 annex pages lost their
         # EXPRESS-G figures; 3,692 section-to-section fragment links dead).

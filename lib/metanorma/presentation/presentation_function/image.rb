@@ -1,4 +1,5 @@
 require "base64"
+require_relative "../../image"
 
 module Metanorma
   module Presentation
@@ -141,15 +142,12 @@ module Metanorma
     def svg_prep(img)
       img["mimetype"] = "image/svg+xml"
       %r{^data:}.match?(img["src"]) or
-        img["src"] = Vectory::Emf.from_path(img["src"]).to_uri.content
+        img["src"] = Metanorma::Image.emf_datauri(img["src"])
     end
 
     def emf_to_svg(img)
       datauri_src = img.at(ns("./emf/@src")).text
-      Vectory::Emf.from_datauri(datauri_src)
-        .to_svg
-        .content
-        .sub(/<\?[^>]+>/, "")
+      Metanorma::Image.emf_to_svg(datauri_src).sub(/<\?[^>]+>/, "")
     end
 
     def eps_to_svg(node)
@@ -164,10 +162,11 @@ module Metanorma
     end
 
     def eps_to_svg_from_node(node, target_path = nil)
-      svg = Vectory::Eps.from_node(node).to_svg
-      return svg.write(target_path).path if target_path
+      svg = Metanorma::Image.eps_node_to_svg(node)
+      return Metanorma::Image.write_temp(svg, "svg") unless target_path
 
-      svg.write.path
+      File.binwrite(target_path, svg)
+      File.expand_path(target_path)
     end
 
     def svg_to_emf(node)
@@ -181,10 +180,9 @@ module Metanorma
     end
 
     def svg_to_emf_from_node(node, target_path = nil)
-      emf = Vectory::Svg.from_node(node).to_emf
-      return emf.write(target_path).to_uri.content if target_path
-
-      emf.to_uri.content
+      emf = Metanorma::Image.svg_node_to_emf(node)
+      File.binwrite(target_path, emf) if target_path
+      Metanorma::Image.datauri_from_bytes(emf, mime: "image/emf")
     end
 
     def svg_impose_height_attr(node)

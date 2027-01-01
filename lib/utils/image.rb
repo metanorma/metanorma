@@ -1,7 +1,7 @@
 require_relative "namespace"
 
 module Metanorma
-  # Image methods were moved to the Vectory gem
+  # Image methods live in Metanorma::Image (metanorma/image)
   module Utils
   end
 end

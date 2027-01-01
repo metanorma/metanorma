@@ -2,7 +2,7 @@
 
 require "crass"
 require "moxml"
-require "vectory"
+require_relative "../../image"
 
 module Metanorma
   module Document
@@ -27,7 +27,7 @@ module Metanorma
 
           base = localdir.to_s
           base = "#{base}/" unless base.empty? || base.end_with?("/")
-          path = ::Vectory::Utils.svgmap_rewrite0_path(source, base)
+          path = ::Metanorma::Image.svgmap_rewrite_path(source, base)
           return nil unless File.file?(path)
 
           types = ::MIME::Types.type_for(path)
@@ -121,8 +121,8 @@ module Metanorma
         end
 
         def rewrite_svg_ids!(svg, index, ids)
-          rewritten = ::Vectory::SvgIdDisambiguator
-            .rewrite(svg.to_xml, "_inject_#{index}", ids)
+          rewritten = ::Metanorma::Image
+            .disambiguate_ids(svg.to_xml, "_inject_#{index}", ids)
             .sub(/\A<\?xml[^>]*\?>\s*/, "")
           doc = Moxml.parse(rewritten)
           replace_svg_node(svg, doc.root)
