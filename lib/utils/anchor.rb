@@ -151,6 +151,10 @@ module Metanorma
       end
 
       def descendant_text(elem)
+        if elem.element? && !fetched_descendant?(elem)
+          return elem.text
+        end
+
         out = +""
         elem.each_node do |node|
           next unless node.text? || node.cdata?
@@ -158,6 +162,13 @@ module Metanorma
           out << node.text.to_s unless fetched_text?(node)
         end
         out
+      end
+
+      def fetched_descendant?(elem)
+        elem.each_node do |node|
+          return true if node.element? && node.name == "fetched"
+        end
+        false
       end
 
       def fetched_text?(node)
