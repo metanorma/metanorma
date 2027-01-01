@@ -79,12 +79,15 @@ module Metanorma
       @parse_settings = {}
     end
 
+    ANCHOR_LOCALISED_FIELDS = %i(label value xref xref_bare modspec).freeze
+    private_constant :ANCHOR_LOCALISED_FIELDS
+
     def localise_anchors(type = nil)
       @anchors_previous ||= {}
       @anchors.each do |id, v|
         type && v[:type] != type and next
         previous = @anchors_previous[id]
-        %i(label value xref xref_bare modspec).each do |t|
+        ANCHOR_LOCALISED_FIELDS.each do |t|
           val = v[t]
           val && !val.empty? or next
           previous && previous[t] == val and next
