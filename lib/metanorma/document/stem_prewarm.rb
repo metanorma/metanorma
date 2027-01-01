@@ -29,8 +29,11 @@ module Metanorma
         if ::Plurimath.respond_to?(:warm!)
           ::Plurimath.warm!(types: notations)
         end
-        parse_parallel(entries.values, workers)
-      rescue StandardError
+        out = parse_parallel(entries.values, workers)
+        warn "SteinPrewarm DEBUG entries=#{entries.size} workers=#{workers} out=#{out.size} cpus=#{Etc.nprocessors}"
+        out
+      rescue StandardError => e
+        warn "SteinPrewarm DEBUG rescued #{e.class}: #{e.message} entries=#{defined?(entries) ? entries&.size : nil} cpus=#{Etc.nprocessors}"
         {}
       end
 
