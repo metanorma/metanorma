@@ -1815,12 +1815,13 @@ the extent of the target is not expressed overtly</a:documentation>
   <define name="ImageSize">
     <a:documentation>Legal values for image height and width.
 Attributes are realised as a real number, with optional percent sign,
-or as the string "auto"</a:documentation>
+or as the string "auto" or "text-width"</a:documentation>
     <choice>
       <data type="string">
         <param name="pattern">\d+([.]\d+)?(%?)</param>
       </data>
       <value>auto</value>
+      <value>text-width</value>
     </choice>
   </define>
   <define name="video">

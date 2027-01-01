@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "activation"
 require "uniword"
 require "metanorma/document"
 require_relative "standoc/document"
