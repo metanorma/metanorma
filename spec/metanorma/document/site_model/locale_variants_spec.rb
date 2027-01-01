@@ -426,10 +426,12 @@ RSpec.describe "SiteModel locale variants (M4)" do
       expect(entry["variant_route"]["locale"]).to eq("ar")
     end
 
-    it "emits the symbolic selector redirects into _redirects" do
+    it "emits the symbolic selector redirects into _redirects before the fallback" do
       expect(files["_redirects"]).to include(
         "/s4-section-100-en/latest.html /s4-section-100-en.html 301",
       )
+      expect(files["_redirects"].index("/s4-section-100-en/latest.html"))
+        .to be < files["_redirects"].index("/* ")
     end
 
     it "round-trips the locale variant fields through the SiteBundle model" do

@@ -321,10 +321,10 @@ module Metanorma
         end
 
         def redirects_text
-          lines = host_fallback.rewrites.map do |rewrite|
+          lines = locale_selector_redirects
+          lines.concat(host_fallback.rewrites.map do |rewrite|
             "#{rewrite.from} #{rewrite.to} #{rewrite.status}"
-          end
-          lines.concat(locale_selector_redirects)
+          end)
           "#{lines.join("\n")}\n"
         end
 
