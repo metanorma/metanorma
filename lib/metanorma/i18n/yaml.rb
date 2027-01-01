@@ -296,11 +296,13 @@ module Metanorma
     def set(key, val)
       @labels[key] = val
       @label_keys = nil
+      reset_l10n_caches
     end
 
     def merge(new_labels)
       @labels = @labels.deep_merge(new_labels)
       @label_keys = nil
+      reset_l10n_caches
     end
   end
 end

@@ -23,6 +23,15 @@ module Metanorma
 
     CJK_LANGS = %w(zh ja ko).map(&:freeze).freeze
 
+    # Label tables drive the memoised lane results and the CJK punctuation
+    # maps; drop both when a caller edits the labels at runtime.
+    def reset_l10n_caches
+      @l10n_memo = nil
+      @zh_punct_map = nil
+      @zh_punct_regex = nil
+      @zh_change_regex = nil
+    end
+
     def l10n_lane(text, lang, script, options)
       return l10n_cjk(text, lang, script, options) if CJK_LANGS.include?(lang)
       return text unless lang == "fr"
