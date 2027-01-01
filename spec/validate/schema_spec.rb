@@ -268,6 +268,17 @@ RSpec.describe Metanorma::Standoc do
       expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
     end
 
+    it "accepts text-width as an image and figure size", :aggregate_failures do
+      xml = valid_rng_xml.sub("</clause>", <<~XML)
+        <figure id="fig" width="text-width">
+          <name id="fn">Figure</name>
+          <image id="img" src="a.png" mimetype="image/png" width="text-width" height="auto" filename="a.png"/>
+        </figure></clause>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
+    end
+
     it "requires a bookmark id and forbids bookmark content",
        :aggregate_failures do
       rng = Leptris::XML::RelaxNG.parse_file(schema)
