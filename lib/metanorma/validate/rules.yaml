@@ -1,0 +1,22 @@
+rules:
+  - id: figure-title
+    context:
+      - Metanorma::Document::Components::AncillaryBlocks::FigureBlock
+      - Metanorma::Document::Components::AncillaryBlocks::Subfigure
+    except_under:
+      - Metanorma::Standoc::Document::Metadata::MetanormaExtension
+    when_present: image
+    required: name
+    code: standoc.style.figure-title
+    message: Figure should have title
+    severity: warning
+  - id: table-title
+    context:
+      - Metanorma::Document::Components::Tables::TableBlock
+    except_under:
+      - Metanorma::Standoc::Document::Metadata::MetanormaExtension
+      - Metanorma::Document::Components::AncillaryBlocks::SourcecodeBlock
+    required: name
+    code: standoc.style.table-title
+    message: Table should have title
+    severity: warning
