@@ -57,4 +57,17 @@ RSpec.describe "Metanorma::Document::Builder typed index terms" do
     expect(paragraph.index.size).to eq(1)
     expect(paragraph.index.first.to).to eq("si_3")
   end
+
+  it "splits a comma-separated term into primary and secondary entries" do
+    inline = core::InlineElement.new(
+      format_type: "index-concealed",
+      content: "types,Object definition",
+      children: [core::TextContent.new(text: "types,Object definition")],
+    )
+    index = build_paragraph(inline).index.first
+
+    expect(index.primary.to_xml).to include("types")
+    expect(index.primary.to_xml).not_to include("Object definition")
+    expect(index.secondary.to_xml).to include("Object definition")
+  end
 end

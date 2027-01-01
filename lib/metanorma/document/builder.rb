@@ -1113,14 +1113,45 @@ module Metanorma
 
       # An index term carried as a typed CoreModel inline element: the
       # index term text (with its inline markup) becomes the primary
-      # entry; a range target attaches `to` to the index element.
+      # entry; a range target attaches `to` to the index element. A
+      # comma-separated term (`primary,secondary`) fills the hierarchy.
       def index_element(node, path)
         index = C::EmptyElements::IndexElement.new
         index.to = node.target unless node.target.to_s.empty?
-        primary = C::EmptyElements::IndexTermText.new
-        inline_content(primary, node, "#{path}/primary")
-        index.primary = primary
+        parts = index_term_parts(node)
+        if parts
+          index.primary = index_term_text(parts[0])
+          index.secondary = index_term_text(parts[1]) if parts[1]
+          index.tertiary = index_term_text(parts[2]) if parts[2]
+        else
+          primary = C::EmptyElements::IndexTermText.new
+          inline_content(primary, node, "#{path}/primary")
+          index.primary = primary
+        end
         index
+      end
+
+      # The comma-separated hierarchy of a plain-text index term, or nil
+      # for a term carrying inline markup (kept whole as the primary).
+      def index_term_parts(node)
+        children = Array(node.children)
+        text = if children.empty?
+                 node.content.to_s
+               elsif children.all?(CORE::TextContent)
+                 children.map { |child| child.text.to_s }.join
+               end
+        return nil unless text && text.include?(",")
+
+        parts = text.split(",", 3).map(&:strip)
+        return nil if parts.size < 2 || parts[0].empty?
+
+        parts
+      end
+
+      def index_term_text(text)
+        term = C::EmptyElements::IndexTermText.new
+        append(term, "#text", smart_text(text))
+        term
       end
 
       # A role-quoted span (`[.role]#text#`): the legacy front end maps
