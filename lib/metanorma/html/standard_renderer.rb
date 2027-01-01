@@ -159,10 +159,20 @@ module Metanorma
 
           org = safe_attr(c, :organization)
           Array(safe_attr(org, :subdivision)).each do |sub|
-            name = safe_attr(sub, :name)
-            name = cover_date_text(name) unless name.is_a?(String)
-            return name if name && !name.empty?
+            name = cover_subdivision_name(sub)
+            return name if name
           end
+        end
+        nil
+      end
+
+      # A subdivision's <name> is a list of localized names, each with
+      # mixed content: the first one with any text.
+      def cover_subdivision_name(subdivision)
+        Array(safe_attr(subdivision, :name)).each do |name|
+          text = cover_date_text(name) ||
+            Array(safe_attr(name, :content)).join
+          return text.strip unless text.strip.empty?
         end
         nil
       end
