@@ -94,8 +94,10 @@ module Metanorma
 
         # Adjust index if prev context prepended
         prev_ctx, foll_ctx = l10n_context_cached(text_cache, prev ? i + 1 : i)
-        text = cleanup_entities(n.text, is_xml: false)
-        n.content = l10_zh1(text, prev_ctx, foll_ctx, script, options)
+        original = n.text
+        text = cleanup_entities(original, is_xml: false)
+        localized = l10_zh1(text, prev_ctx, foll_ctx, script, options)
+        n.content = localized unless localized == original
       end
       to_xml(xml) #.gsub(/<\/?em>|<\/?strong>|<\/?i>|<\/?b>/, "")
     end
@@ -136,6 +138,8 @@ module Metanorma
     end
 
     def l10n_zh_remove_space(text, prev, foll)
+      return text unless text.match?(/\s/)
+
       text = l10n_gsub(text, prev, foll, [/\s+/, ""],
                        [[/(#{ZH_CHAR})$/o, /^#{ZH_CHAR}/o]])
       if sep = @labels.dig("punct", "cjk-latin-separator")

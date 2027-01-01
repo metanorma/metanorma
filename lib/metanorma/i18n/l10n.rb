@@ -201,8 +201,10 @@ module Metanorma
         next if esc_indices.include?(i) # Skip escaped nodes
 
         prev_ctx, foll_ctx = l10n_context_cached(text_cache, prev ? i + 1 : i)
-        text = cleanup_entities(n.text, is_xml: false)
-        n.content = l10n_fr1(text, prev_ctx, foll_ctx, locale)
+        original = n.text
+        text = cleanup_entities(original, is_xml: false)
+        localized = l10n_fr1(text, prev_ctx, foll_ctx, locale)
+        n.content = localized unless localized == original
       end
       to_xml(xml)
     end
@@ -223,20 +225,30 @@ module Metanorma
         text.include?(token) or return text
       end
       context = l10n_gsub_context(text, prev, foll, delim) or return text
-      (1...(context.size - 1)).each do |i|
+      i = 1
+      last = context.size - 1
+      while i < last
         l10_context_valid?(context, i, delim, regexes) and
           context[i] = delim[1].gsub("\\0", context[i]) # Full-width equivalent
+        i += 1
       end
-      context[1...(context.size - 1)].join
+      context[1...last].join
     end
 
     # split string being scanned, and its contextual tokens before and after,
     # into array of tokens determining whether to replace instances of delim[0]
     def l10n_gsub_context(text, prev, foll, delim)
-      d = delim[0].is_a?(Regexp) ? delim[0] : Regexp.quote(delim[0])
-      context = text.split(/(#{d})/) # delim to replace
-      context.size == 1 and return
-      [prev, context.reject(&:empty?), foll].flatten
+      token = delim[0]
+      split_re = (@l10n_split_regex ||= {})[token] ||= begin
+        d = token.is_a?(Regexp) ? token : Regexp.quote(token)
+        /(#{d})/
+      end
+      parts = text.split(split_re) # delim to replace
+      parts.size == 1 and return
+      context = [prev]
+      parts.each { |part| context << part unless part.empty? }
+      context << foll
+      context
     end
 
     def l10_context_valid?(context, idx, delim, regex)
