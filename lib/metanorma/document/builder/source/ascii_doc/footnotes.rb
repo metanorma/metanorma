@@ -303,6 +303,7 @@ module Metanorma
                   result << block
                 end
               end
+              result = flatten_spaced_emphasis(result)
               unless prefix.nil?
                 prefix_node = ::Ceradoc::CoreModel::TextContent.new(
                   text: prefix,
@@ -315,6 +316,32 @@ module Metanorma
               result
             ensure
               @parsing_footnote = false
+            end
+
+            EMPHASIS_MARKERS = [
+              [::Ceradoc::CoreModel::BoldElement, "*"],
+              [::Ceradoc::CoreModel::ItalicElement, "_"],
+            ].freeze
+            private_constant :EMPHASIS_MARKERS
+
+            # Ceradoc reads `* text *` (a space inside the asterisks) as bold
+            # emphasis, while AsciiDoc's constrained emphasis does not allow
+            # spaces inside the markers: the stars are literal text. Restore
+            # the text so the footnote matches the legacy inline parse.
+            def flatten_spaced_emphasis(nodes)
+              nodes.flat_map do |node|
+                marker = EMPHASIS_MARKERS.find do |klass, _|
+                  node.is_a?(klass)
+                end&.last
+                if marker && Array(node.children).empty? &&
+                    node.content.to_s.match?(/\A\s|\s\z/)
+                  [::Ceradoc::CoreModel::TextContent.new(
+                    text: "#{marker}#{node.content}#{marker}",
+                  )]
+                else
+                  [node]
+                end
+              end
             end
 
             def reuse_node(definition)

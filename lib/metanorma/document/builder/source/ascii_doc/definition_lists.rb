@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "ceradoc/asciidoc/serializer"
+require "ceradoc/asciidoc/serializer/serializers/base"
+
 module Metanorma
   module Document
     class Builder
@@ -21,8 +24,34 @@ module Metanorma
             private_constant :INDEX_MARKERS, :INDEX_MACRO
 
             def self.apply(parsed, core)
+              ensure_macro_serializer
               new.apply(parsed, core)
               core
+            end
+
+            # The Ceradoc AsciiDoc serializers register no serializer for
+            # the generic inline macro in the installed version; the
+            # definition rebuild serializes macro content (`index:see[...]`,
+            # `footnote:...` text), so install the plain notation when the
+            # registry holds none.
+            def self.ensure_macro_serializer
+              return if @macro_serializer_registered
+
+              @macro_serializer_registered = true
+              registry = ::Ceradoc::AsciiDoc::Serializer::ElementRegistry
+              model = ::Ceradoc::AsciiDoc::Model::Inline::Macro
+              return if registry.registered?(model)
+
+              serializer = Class.new(
+                ::Ceradoc::AsciiDoc::Serializer::Serializers::Base,
+              ) do
+                def to_adoc(model, _options = {})
+                  "#{model.name}:#{model.target}[#{model.text}]"
+                end
+              end
+              registry.register(model, serializer)
+            rescue LoadError, NameError
+              nil
             end
 
             def apply(parsed, core)
@@ -88,6 +117,9 @@ module Metanorma
                 line = restore_index_macros(
                   content.to_adoc.sub(/\n+\z/, ""),
                 ).gsub("\n", " ")
+                # The serialized line already carries its hard-break
+                # marker; the separator below restores it once.
+                line = line.sub(/\s*\+\z/, "") if breaks.include?(index)
                 parts << line
                 next if index >= contents.size - 1
 

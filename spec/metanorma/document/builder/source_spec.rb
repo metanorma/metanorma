@@ -268,6 +268,61 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(rows.map(&:header)).to eq([false, false])
     end
 
+    it "drops a trailing table row shorter than the table width" do
+      source = <<~ADOC
+        = Example
+
+        |===
+        | a | b | c
+        | d | e
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      table = nodes_of(document, core::Table).first
+
+      expect(table.rows.size).to eq(1)
+      expect(table.rows.first.cells.size).to eq(3)
+    end
+
+    it "joins a footnote wrapping a bullet list into one inline run" do
+      source = <<~ADOC
+        = Example
+
+        == Scope
+
+        Text footnote:[The criteria:
+        * First criterion,
+        * Second criterion.]. After text.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      footnotes = nodes_of(document, core::FootnoteElement)
+
+      expect(footnotes.size).to eq(1)
+      expect(nodes_of(document, core::ListBlock)).to be_empty
+      expect(footnotes.first.content.to_s).to include("First criterion,")
+      expect(footnotes.first.content.to_s).to include("Second criterion.")
+    end
+
+    it "keeps spaced asterisks in a footnote as literal text" do
+      source = <<~ADOC
+        = Example
+
+        == Scope
+
+        Text footnote:[Criteria:
+        * First criterion,
+        * Second criterion.].
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      footnote = nodes_of(document, core::FootnoteElement).first
+      text = Array(footnote.children).filter_map do |child|
+        child.is_a?(core::TextContent) ? child.text : nil
+      end.join
+
+      expect(nodes_of(document, core::BoldElement)).to be_empty
+      expect(text).to include("Criteria: * First criterion, * Second criterion.")
+    end
+
     it "restores index terms inside a definition item's definition" do
       source = <<~ADOC
         = Example
@@ -303,6 +358,83 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(children.map(&:class)).to eq([
         core::StemElement, core::HardLineBreakElement, core::StemElement,
       ])
+    end
+
+    it "does not duplicate the hard line break marker of a definition item's line" do
+      source = <<~ADOC
+        = Example
+
+        Summary:: Summary of Workshop +
+        *Co-Chairs: Olivier Rabin*
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      children = item.definition_children
+
+      expect(children.count { |c| c.is_a?(core::HardLineBreakElement) }).to eq(1)
+      text = children.grep(core::TextContent).map(&:text).join
+      expect(text).to include("Summary of Workshop")
+      expect(text).not_to include("+")
+    end
+
+    it "drops the escape backslash of a superscript in a definition item" do
+      source = <<~ADOC
+        = Example
+
+        *Day 1*:: *Wednesday 28^th^ September*
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      sups = []
+      queue = Array(item.definition_children).dup
+      until queue.empty?
+        node = queue.shift
+        if node.is_a?(core::InlineElement) &&
+            node.resolve_format_type == "superscript"
+          sups << node.content.to_s
+        end
+        queue.concat(Array(node.children)) if node.respond_to?(:children)
+      end
+
+      expect(sups.uniq).to eq(["th"])
+    end
+
+    it "applies the AsciiDoc replacements to a definition item's text" do
+      source = <<~ADOC
+        = Example
+
+        *Discussion*:: *Discussion 1* - (C) RM priorities
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      item = nodes_of(document, core::DefinitionItem).first
+      text = item.definition_children.map do |child|
+        child.is_a?(core::TextContent) ? child.text : ""
+      end.join
+
+      expect(text).to include("© RM priorities")
+    end
+
+    it "keeps a lone + definition as text and starts the next definition item" do
+      source = <<~ADOC
+        = Example
+
+        == Properties
+
+        Name:: Maleic Acid
+        Structure:: +
+        [%unnumbered]
+        image::img02.png[]
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      list = nodes_of(document, core::DefinitionList).first
+
+      expect(list.items.map(&:term)).to eq(["Name", "Structure"])
+      definitions = list.items.last.definition_children.map do |child|
+        child.is_a?(core::TextContent) ? child.text : ""
+      end
+      expect(definitions).to include("+")
+      expect(nodes_of(document, core::Image).map(&:src))
+        .to include("img02.png")
     end
 
     it "keeps the space between a wrapped definition item's lines" do

@@ -123,6 +123,22 @@ RSpec.describe "Metanorma::Document::Builder block anchors" do
     expect(figure.unnumbered).to be(true)
   end
 
+  it "recovers a captioned image's [%unnumbered] block option through its title" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [%unnumbered]
+      .Diagram title
+      image::img01.jpg[]
+    ADOC
+
+    figure = first_clause(root).figures.first
+    expect(figure.unnumbered).to be(true)
+    expect(figure.name.text.join).to eq("Diagram title")
+  end
+
   it "recovers an included image's [%unnumbered] block option" do
     require "tmpdir"
     Dir.mktmpdir do |dir|

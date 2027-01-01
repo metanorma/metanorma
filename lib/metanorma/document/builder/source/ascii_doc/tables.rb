@@ -69,6 +69,41 @@ module Metanorma
                 restore_cells(row, core)
               end
               apply_column_specs(table, target_rows)
+              drop_incomplete_trailing_row(table, target_rows)
+            end
+
+            # Asciidoctor's PSV table parser reads cells into rows of the
+            # table's full width (columns held by a rowspan from an earlier
+            # row count as filled); cells left over at the end of the table
+            # (a trailing row shorter than the width) are dropped.
+            def drop_incomplete_trailing_row(table, rows)
+              return if rows.size < 2
+
+              widths = table_row_widths(rows)
+              width = widths.max.to_i
+              return if width.zero? || widths.last == width
+
+              table.rows = rows[0...-1]
+            end
+
+            def table_row_widths(rows)
+              pending = []
+              rows.map do |row|
+                column = 0
+                Array(row.cells).each do |cell|
+                  column += 1 while pending[column].to_i.positive?
+                  span = [cell.colspan.to_i, 1].max
+                  rowspan = [cell.rowspan.to_i, 1].max
+                  if rowspan > 1
+                    span.times { |k| pending[column + k] = rowspan }
+                  end
+                  column += span
+                end
+                pending_width = pending.rindex { |n| n.to_i.positive? }.to_i + 1
+                width = [column, pending_width].max
+                pending = pending.map { |n| [n.to_i - 1, 0].max }
+                width
+              end
             end
 
             def header_row_count(table)

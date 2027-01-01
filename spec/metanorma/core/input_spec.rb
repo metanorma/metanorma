@@ -325,6 +325,20 @@ RSpec.describe Metanorma::Input::Header do
       expect(rest).to eq("")
     end
 
+    it "ends the header at the blank line before the body" do
+      input = <<~INPUT
+        = Document title
+        :mn-document-class: bipm
+
+        == Scope
+
+        Text.
+      INPUT
+      hdr, rest = Metanorma::Input::Header.header(input)
+      expect(hdr).to eq("= Document title\n:mn-document-class: bipm\n")
+      expect(rest).to eq("== Scope\n\nText.\n")
+    end
+
     it "falls back to the first block for files without a doctitle" do
       input = ":mn-document-class: iho
 

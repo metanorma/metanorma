@@ -192,7 +192,7 @@ module Metanorma
             # heading and truncates the rest of the document. Indent the
             # continuation line so it stays plain paragraph text.
             def normalize_source_text(text)
-              lines = text.to_s.lines
+              lines = join_block_footnotes(text.to_s).lines
               out = []
               fence = nil
               lines.each do |line|
@@ -229,6 +229,14 @@ module Metanorma
                   body = Regexp.last_match(1)
                   '\"' + "`" + body + "`" + '\"'
                 end
+                # A definition-list line whose definition is a lone `+`
+                # (`Structure:: +`: a hard line break): Ceradoc's parser
+                # reads the `+` as a block continuation and folds the next
+                # definition term into this item. Escape it so the `+` is
+                # the definition text, as Asciidoctor reads it.
+                line = line.sub(/\A([^\s:][^:]*::[ \t]*)\+([ \t]*\r?\n?)\z/) do
+                  "#{Regexp.last_match(1)}\\+#{Regexp.last_match(2)}"
+                end
                 if line.match?(/\A=+[ \t]+\S/) && !previous.empty? &&
                     !previous.start_with?("[", ":", "//", "|") &&
                     !previous.match?(/\A[-=.*+_]{4,}\z/) &&
@@ -239,6 +247,70 @@ module Metanorma
                 end
               end
               out.join
+            end
+
+            # A footnote macro wrapping a block marker line (a list item, a
+            # block attribute, a delimiter): AsciiDoc reads the whole macro as
+            # one inline run, while Ceradoc's parser ends the paragraph at the
+            # block. Join the wrapped lines back into the footnote line.
+            BLOCK_FOOTNOTE_LINE = /\A\s*(?:[*.-]+\s+|\[[^\]]*\]|={4,}|-{3,}|
+              \.{4,}|_{4,}|\+{4,}|\/{4,}|\|===)/x.freeze
+
+            def join_block_footnotes(text)
+              lines = text.to_s.lines
+              out = []
+              index = 0
+              while index < lines.size
+                line = lines[index]
+                opener = line.match(/footnote:[A-Za-z0-9_-]*\[/)
+                if opener
+                  joined, cursor =
+                    block_footnote_span(lines, index, opener.end(0))
+                  if joined
+                    out << joined
+                    index = cursor
+                    next
+                  end
+                end
+                out << line
+                index += 1
+              end
+              out.join
+            end
+
+            def block_footnote_span(lines, index, after)
+              rest = lines[index][after..].to_s
+              balance = 1 + rest.count("[") - rest.count("]")
+              return [nil, nil] unless balance.positive?
+
+              span = [lines[index]]
+              cursor = index + 1
+              blocky = false
+              while cursor < lines.size && balance.positive?
+                nxt = lines[cursor]
+                blocky ||= nxt.match?(BLOCK_FOOTNOTE_LINE)
+                balance += nxt.count("[") - nxt.count("]")
+                span << nxt
+                cursor += 1
+              end
+              return [nil, nil] unless balance.zero? && blocky
+
+              joined = ([span.first.chomp] + span[1..].map do |line|
+                stripped = line.strip
+                stripped = escape_footnote_block_marker(stripped)
+                stripped
+              end).join(" ")
+              ["#{joined}\n", cursor]
+            end
+
+            # The block markers a wrapped footnote line carries are literal
+            # text inside the footnote: escape them so the joined line does
+            # not read them as the markup they start outside a footnote.
+            def escape_footnote_block_marker(line)
+              line.sub(/\A([*.-]+\s|\[[^\]]*\]|={4,}|-{3,}|\.{4,}|_{4,}|
+                         \+{4,}|\/{4,}|\|===)/x) do
+                "\\#{Regexp.last_match(1)}"
+              end
             end
 
             FOOTNOTE_ROLE_OPEN = "\uE000"
@@ -554,6 +626,29 @@ module Metanorma
               end
             end
 
+            # Ceradoc's definition item inline parser keeps the escape
+            # backslash of a superscript or subscript closing caret inside
+            # the element content (`28^th^` becomes superscript "th\\").
+            def definition_inline_escapes(core)
+              collect_nodes(core, ::Ceradoc::CoreModel::DefinitionItem)
+                .each do |item|
+                  nodes = collect_nodes(
+                    Array(item.definition_children) +
+                      Array(item.term_children),
+                    ::Ceradoc::CoreModel::InlineElement,
+                  )
+                  nodes.each do |node|
+                    next unless %w[superscript
+                                   subscript].include?(
+                                     node.resolve_format_type,
+                                   )
+
+                    content = node.content.to_s
+                    node.content = content[0...-1] if content.end_with?("\\")
+                  end
+                end
+            end
+
             def normalize(parsed, core, texts = [], literal_note_recovery: true)
               restore_protected_markers(core)
               if parsed
@@ -580,6 +675,7 @@ module Metanorma
               drop_comment_paragraphs(core)
               recover_page_break_roles(core)
               DefinitionLists.apply(parsed, core) if parsed
+              definition_inline_escapes(core)
               QuoteIndexes.apply(core)
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
@@ -1016,25 +1112,61 @@ module Metanorma
             # read the `[%unnumbered]`/named attributes of an image's
             # block attribute list from the source text. The included
             # files' raw text was captured during include resolution.
+            # The block metadata stacks: attribute list(s), an anchor and a
+            # block title may all precede the image macro.
             IMAGE_BLOCK_ATTRIBUTE_LINE = /\A\[([^\]]*)\]\s*\z/.freeze
             IMAGE_BLOCK_LINE = /\Aimage::([^\[]+)\[/.freeze
+            IMAGE_BLOCK_ANCHOR_LINE = /\A\[\[[^\]]+\]\]\s*\z/.freeze
+            IMAGE_BLOCK_TITLE_LINE = /\A\.[^\s.]/.freeze
 
             def image_block_attributes(texts)
               records = Hash.new { |hash, key| hash[key] = [] }
               texts.each do |text|
                 lines = text.to_s.lines.map(&:chomp)
-                lines.each_cons(2) do |line, following|
-                  attr = IMAGE_BLOCK_ATTRIBUTE_LINE.match(line)
-                  next unless attr
+                index = 0
+                while index < lines.size
+                  attr = IMAGE_BLOCK_ATTRIBUTE_LINE.match(lines[index])
+                  unless attr
+                    index += 1
+                    next
+                  end
 
-                  image = IMAGE_BLOCK_LINE.match(following)
-                  next unless image
-
-                  records[image[1].strip] <<
-                    block_attribute_options(attr[1])
+                  options, image, last = image_block_options(attr, lines, index)
+                  if image
+                    records[image[1].strip] << options
+                    index = last + 1
+                  else
+                    index += 1
+                  end
                 end
               end
               records
+            end
+
+            # The attribute list(s) stacked before an image macro, through
+            # any intervening block anchor and block title, apply to the
+            # image block. Returns the options, the image match and the last
+            # consumed line index.
+            def image_block_options(attr, lines, index)
+              options = block_attribute_options(attr[1])
+              title = false
+              cursor = index + 1
+              while cursor < lines.size
+                line = lines[cursor]
+                if (stacked = IMAGE_BLOCK_ATTRIBUTE_LINE.match(line))
+                  options = options.merge(block_attribute_options(stacked[1]))
+                elsif IMAGE_BLOCK_ANCHOR_LINE.match?(line)
+                  nil
+                elsif !title && IMAGE_BLOCK_TITLE_LINE.match?(line)
+                  title = true
+                elsif (image = IMAGE_BLOCK_LINE.match(line))
+                  return [options, image, cursor]
+                else
+                  return [nil, nil, nil]
+                end
+                cursor += 1
+              end
+              [nil, nil, nil]
             end
 
             def block_attribute_options(content)
@@ -1377,11 +1509,9 @@ module Metanorma
             end
 
             # A hard line break (` +` at the end of a line) inside an
-            # AsciiDoc list item: the AsciiDoc parse model keeps one text
-            # element per source line (the line carrying the break loses
-            # its source line), while the CoreModel flattens the item into
-            # one run. Split the run back into lines and insert the line
-            # break element.
+            # AsciiDoc list item: the CoreModel normally carries the break
+            # elements itself; when it flattens the item into one run, split
+            # the run back into lines and insert the line break element.
             def list_item_breaks(parsed, core)
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::List::Item,
@@ -1393,8 +1523,18 @@ module Metanorma
                 lines = parsed_item_lines(original)
                 breaks = parsed_item_breaks(original)
                 next if breaks.empty?
+                next if item_break_elements?(item)
 
                 split_item_at_breaks(item, lines, breaks)
+              end
+            end
+
+            # The CoreModel item already carries its hard line breaks: its
+            # children hold the HardLineBreakElement nodes, so the flattened
+            # run the split repairs is not there.
+            def item_break_elements?(item)
+              Array(item.children).any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::HardLineBreakElement)
               end
             end
 
@@ -3402,8 +3542,19 @@ module Metanorma
                 collect_nodes(cell, ::Ceradoc::CoreModel::TextContent)
                   .each { |node| cell_texts[node] = true }
               end
-              collect_nodes(core,
-                            ::Ceradoc::CoreModel::TextContent).each do |node|
+              nodes = collect_nodes(core,
+                                    ::Ceradoc::CoreModel::TextContent)
+              # A definition item's term and definition runs are reachable
+              # only through its reader accessors, not its model attributes.
+              collect_nodes(core, ::Ceradoc::CoreModel::DefinitionItem)
+                .each do |item|
+                  nodes.concat(collect_nodes(
+                    Array(item.definition_children) +
+                      Array(item.term_children),
+                    ::Ceradoc::CoreModel::TextContent,
+                  ))
+                end
+              nodes.uniq.each do |node|
                 next if node.attr("pseudocode").to_s == "true"
                 next if cell_texts[node]
 

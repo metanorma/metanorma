@@ -77,6 +77,24 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(paragraph.br.size).to eq(1)
   end
 
+  it "restores several hard line breaks in one list item without shifting the text" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * No cell changer +
+      Reference cell contains pure acetonitrile. +
+      Temperature was controlled.
+    ADOC
+
+    paragraph = first_list(root, :ul).listitem.first.paragraphs.first
+    expect(paragraph.br.size).to eq(2)
+    expect(paragraph.text.join).to eq(
+      "No cell changer Reference cell contains pure acetonitrile. Temperature was controlled.",
+    )
+  end
+
   it "restores a hard line break after an inline macro in a list item" do
     root = build_source(<<~ADOC)
       = Example
