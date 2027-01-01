@@ -11,8 +11,8 @@ module Metanorma
       module ModelWalker
         module_function
 
-        def each_node(model, &block)
-          return enum_for(:each_node, model) unless block
+        def each_node(model, skip: nil, &block)
+          return enum_for(:each_node, model, skip: skip) unless block
 
           seen = {}.compare_by_identity
           stack = [model]
@@ -23,6 +23,8 @@ module Metanorma
             next if seen[node]
 
             seen[node] = true
+            next if skip && skip.call(node)
+
             yield node
             names = names_cache[node.class] ||=
               WalkableAttributes.names(node.class)
