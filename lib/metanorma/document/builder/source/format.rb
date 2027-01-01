@@ -45,11 +45,14 @@ module Metanorma
             # including file's directory (e.g. a section including a
             # sibling directory through ".."); Ceradoc's default resolver
             # jails nested includes to their including file's directory.
-            def resolve(document, base_dir, resolver: nil)
-              ::Ceradoc.resolve_includes(document,
-                                         base_dir: File.expand_path(base_dir),
-                                         allow_unsafe: true,
-                                         resolver: resolver)
+            def resolve(document, base_dir, resolver: nil, parse_cache: nil)
+              options = {
+                base_dir: File.expand_path(base_dir),
+                allow_unsafe: true,
+                resolver: resolver,
+              }
+              options[:parse_cache] = parse_cache if parse_cache
+              ::Ceradoc.resolve_includes(document, **options)
             end
           end
         end

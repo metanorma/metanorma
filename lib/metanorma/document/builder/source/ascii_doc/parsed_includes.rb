@@ -17,13 +17,16 @@ module Metanorma
             ].freeze
             private_constant :SKIP_ATTRIBUTES
 
-            def self.resolve(document, base_dir, root: base_dir)
-              new(base_dir, root: root).resolve_document(document)
+            def self.resolve(document, base_dir, root: base_dir,
+                             parse_cache: nil)
+              new(base_dir, root: root,
+                  parse_cache: parse_cache).resolve_document(document)
             end
 
-            def initialize(base_dir, root: base_dir)
+            def initialize(base_dir, root: base_dir, parse_cache: nil)
               @base = File.expand_path(base_dir)
               @root = File.expand_path(root)
+              @parse_cache = parse_cache
               @recorder = IncludeTextRecorder.new(@root)
               @active = {}
             end
@@ -117,6 +120,14 @@ module Metanorma
             # sections only under a document header, so parse it under a
             # synthetic title and shift its source lines back.
             def parse_included(content)
+              if @parse_cache &&
+                  ::Ceradoc::AsciiDoc.respond_to?(:parse_included_with_core)
+                model, = ::Ceradoc::AsciiDoc.parse_included_with_core(
+                  content, cache: @parse_cache,
+                )
+                return model
+              end
+
               first = content.to_s.lines.find { |line| !line.strip.empty? }
               if first.to_s.match?(/\A=\s/)
                 return ::Ceradoc::AsciiDoc.parse(content)

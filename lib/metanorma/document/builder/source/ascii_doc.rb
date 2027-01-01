@@ -880,15 +880,24 @@ module Metanorma
                 text = rewrite_unresolved_includes(text, source_path, jail)
               end
               parse_text = normalize_source_text(text)
-              parsed = parse_model(parse_text)
               protected_text = protect_footnote_role_spans(parse_text)
               protect_markers = protected_text != parse_text
-              core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
+              paired = !protect_markers &&
+                ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
+              if paired
+                parsed, core = parse_paired(parse_text, protected_text)
+              else
+                parsed = parse_model(parse_text)
+                core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
+              end
               texts = [text]
               if resolve_includes && base_dir
-                parsed = resolve_parsed(parsed, source_dir, root: jail) if parsed
+                parse_cache = paired ? {} : nil
+                parsed = resolve_parsed(parsed, source_dir, root: jail,
+                                        parse_cache: parse_cache) if parsed
                 recorder = IncludeTextRecorder.new(jail, docfile: docfile)
-                core = resolve(core, source_dir, resolver: recorder)
+                core = resolve(core, source_dir, resolver: recorder,
+                               parse_cache: parse_cache)
                 reflow_section_levels(core)
                 texts.concat(recorder.texts)
                 protect_markers ||= recorder.protect_markers
@@ -1031,6 +1040,14 @@ module Metanorma
               ::Ceradoc::AsciiDoc.parse(text)
             rescue ::Lutaml::Model::InvalidFormatError
               nil
+            end
+
+            # Parse the paired AsciiDoc model and CoreModel in one native
+            # pass when the source has no protected footnote markers.
+            def parse_paired(parse_text, protected_text)
+              ::Ceradoc::AsciiDoc.parse_with_core(parse_text)
+            rescue ::Lutaml::Model::InvalidFormatError
+              [nil, ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
             end
 
             # The AsciiDoc substitution could not parse this header's
@@ -3221,8 +3238,10 @@ module Metanorma
 
             # Resolve the AsciiDoc parse model's includes too, so the
             # block-level rules pair its nodes with the resolved CoreModel.
-            def resolve_parsed(parsed, base_dir, root: base_dir)
-              ParsedIncludes.resolve(parsed, base_dir, root: root)
+            def resolve_parsed(parsed, base_dir, root: base_dir,
+                               parse_cache: nil)
+              ParsedIncludes.resolve(parsed, base_dir, root: root,
+                                     parse_cache: parse_cache)
             rescue StandardError
               parsed
             end
