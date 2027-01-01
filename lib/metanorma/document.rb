@@ -25,6 +25,7 @@ module Metanorma
     autoload :BibliographySort, "metanorma/document/bibliography_sort"
     autoload :Bilingual, "metanorma/document/bilingual"
     autoload :Builder, "metanorma/document/builder"
+    autoload :StemPrewarm, "metanorma/document/stem_prewarm"
     autoload :ClauseTypes, "metanorma/document/clause_types"
     autoload :Collection, "metanorma/document/collection"
     autoload :Components, "metanorma/document/components"

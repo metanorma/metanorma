@@ -55,6 +55,7 @@ module Metanorma
       autoload :MathCleanup, "#{__dir__}/builder/math_cleanup"
       autoload :NumberMacros, "#{__dir__}/builder/number_macros"
       autoload :Source, "#{__dir__}/builder/source"
+      autoload :StemMath, "#{__dir__}/builder/stem_math"
       autoload :SvgImages, "#{__dir__}/builder/svg_images"
       autoload :TableColumns, "#{__dir__}/builder/table_columns"
       include Blocks
@@ -157,6 +158,9 @@ module Metanorma
         end
         prepare_footnote_blocks(document)
         reserve_ids(document, "document")
+        @stem_mathml = StemPrewarm.fragments(
+          document, keep_asciimath: @keep_asciimath
+        )
         root = @root_class.new
         root.type = "semantic" if @root_class.attributes.key?(:type)
         if @converter
@@ -1752,21 +1756,9 @@ module Metanorma
         end.join(",")
       end
 
-      # The math notations a source stem declares — the CoreModel labels the
-      # input formats write (the AsciiDoc stem macros and block styles,
-      # Markdown and LaTeX math) — as the stem type the document model
-      # records and the notation Plurimath parses the expression in.
-      MATH_NOTATIONS = {
-        "stem" => %w(AsciiMath asciimath),
-        "asciimath" => %w(AsciiMath asciimath),
-        "latex" => %w(LaTeX latex),
-        "latexmath" => %w(LaTeX latex),
-      }.freeze
-
-      MARKUP_MATH = /&lt;([^:>&]+:)?math(\s+[^>&]+)?&gt;|<([^:>&]+:)?math(\s+[^>&]+)?>/x
-
-      # A numeric AsciiMath expression is its own MathML number.
-      NUMERIC_MATH = /\A((\+|-)?\d*\.?\d+)([eE](\+|-){1}\d+)?\z/
+      MATH_NOTATIONS = StemMath::MATH_NOTATIONS
+      MARKUP_MATH = StemMath::MARKUP_MATH
+      NUMERIC_MATH = StemMath::NUMERIC_MATH
 
       def stem_element(node, block, path)
         label = node.is_a?(CORE::StemElement) ? node.stem_type.to_s.downcase : node.language.to_s.downcase
@@ -1801,7 +1793,8 @@ module Metanorma
                                                     stem_type: stem_type,
                                                     text: [text])
           end
-          fragment = mathml_fragment(parsed, block, notation, text)
+          fragment = StemMath.fragment(parsed, notation: notation,
+                                                block: block, text: text)
           @stem_mathml[key] = fragment
         end
 
@@ -1829,27 +1822,6 @@ module Metanorma
 
       def keep_asciimath?
         @keep_asciimath
-      end
-
-      # The MathML of a stem expression as the legacy math cleanup stores
-      # it: the display attribute is dropped, the displaystyle kept in an
-      # <mstyle> wrapper around the content (the MathML 3 shape the
-      # published documents carry).
-      def mathml_fragment(parsed, block, notation, text)
-        if notation == "asciimath" && NUMERIC_MATH.match?(text)
-          return %(<math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mn>#{text}</mn></math>)
-        end
-
-        options = { display_style: block == "true" }
-        if notation == "asciimath" && text.include?("unitsml")
-          options[:unitsml] = { xml: true, multiplier: :space }
-        end
-        parsed.to_mathml(**options)
-          .gsub(/ xml="http:\/\/www\.w3\.org\/XML\/1998\/namespace"/, "")
-          .gsub(/ display="block"/, "")
-          .gsub("<mo>&</mo>", "<mo/>")
-          .gsub(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x\h+);)/, "&amp;")
-          .sub(/\A<\?[^>]+\?>/, "")
       end
 
       def math_model(mathml)
