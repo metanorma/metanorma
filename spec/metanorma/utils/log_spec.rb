@@ -92,10 +92,10 @@ RSpec.describe Metanorma::Utils do
     end
 
     class WithLine
-      attr_accessor :line
+      attr_accessor :line_number
 
       def to_s
-        "Line: #{@line}"
+        "Line: #{@line_number}"
       end
     end
 
@@ -110,7 +110,7 @@ RSpec.describe Metanorma::Utils do
     li1.lineno = "12"
     li2 = WithLineno.new
     li3 = WithLine.new
-    li3.line = "13"
+    li3.line_number = "13"
     li4 = WithLine.new
 
     messages = {

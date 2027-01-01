@@ -81,8 +81,8 @@ module IsoDoc
     # there should be no //variant in bibdata now
     def variant(xml)
       b = xml.xpath(ns("//bibdata//variant"))
-      (xml.xpath(ns("//variant")) - b).each { |f| variant1(f) }
-      (xml.xpath(ns("//variant[@remove = 'true']")) - b).each(&:remove)
+      (xml.xpath(ns("//variant")) - b)
+        .select { |f| variant_superseded?(f) }.each(&:remove)
       (xml.xpath(ns("//variant")) - b).each do |v|
         v.next&.name == "variant" or next
         v.next = "/"
@@ -90,12 +90,11 @@ module IsoDoc
       (xml.xpath(ns("//variant")) - b).each { |f| f.replace(f.children) }
     end
 
-    def variant1(node)
-      if !((!node["lang"] || node["lang"] == @lang) &&
+    # In another language or script, with a sibling in the document's own
+    def variant_superseded?(node)
+      !((!node["lang"] || node["lang"] == @lang) &&
           (!node["script"] || node["script"] == @script)) &&
-          found_matching_variant_sibling(node)
-        node["remove"] = "true"
-      end
+        found_matching_variant_sibling(node)
     end
 
     def identifier(docxml)

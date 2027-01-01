@@ -1323,7 +1323,7 @@ RSpec.describe Metanorma::Standoc do
 <name>Fred</name>
 <address><formattedAddress>10 Jack St<br/>Antarctica &amp; &lt;UK&gt;</formattedAddress></address><email>x@example.com</email><uri>http://www.example.com</uri></organization></contributor><contributor><role type="publisher"/><organization>
 <name>Fred</name>
-<address><formattedAddress>10 Jack St<br/>Antarctica &amp; &lt;UK&gt;</formattedAddress></address><email>x@example.com</email><uri>http://www.example.com</uri></organization></contributor><language>en</language><script>Latn</script><status><stage>10</stage></status><copyright><from>2026</from><owner><organization>
+<address><formattedAddress>10 Jack St<br/>Antarctica &amp; &lt;UK&gt;</formattedAddress></address><email>x@example.com</email><uri>http://www.example.com</uri></organization></contributor><language>en</language><script>Latn</script><status><stage>10</stage></status><copyright><from>#{Date.today.year}</from><owner><organization>
 <name>Fred</name>
 <address><formattedAddress>10 Jack St<br/>Antarctica &amp; &lt;UK&gt;</formattedAddress></address><email>x@example.com</email><uri>http://www.example.com</uri></organization></owner></copyright><ext><doctype>document-type</doctype><flavor>standoc</flavor></ext></bibdata>
 <boilerplate><copyright-statement>
@@ -1552,7 +1552,7 @@ A.<fn id="_" reference="__1"><p id="_">I am a colliding footnote</p>
                  <stage>draft-document</stage>
               </status>
               <copyright>
-                 <from>2026</from>
+                 <from>#{Date.today.year}</from>
                  <owner>
                     <organization>
                        <name>International Standards Organization</name>

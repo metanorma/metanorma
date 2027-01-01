@@ -12,7 +12,7 @@ RSpec.describe IsoDoc do
       </bibdata>
       <boilerplate>
       <copyright-statement>
-      <clause><title><fn reference="44"><p>D</p></fn><</title>
+      <clause><title><fn reference="44"><p>D</p></fn></title>
       </clause>
       </copyright-statement>
       </boilerplate>
@@ -33,13 +33,14 @@ RSpec.describe IsoDoc do
           <clause id="A">
           A.<fn reference="42">
           <p id="_1e228e29-baef-4f38-b048-b05a051747e4">Third footnote.</p>
-      </fn></p>
+      </fn>
           <p>B.<fn reference="2">
         <p id="_1e228e29-baef-4f38-b048-b05a051747e4">Formerly denoted as 15 % (m/m).</p>
       </fn><fn reference="1">
         <p id="_1e228e29-baef-4f38-b048-b05a051747e4">Hello! denoted as 15 % (m/m).</p>
       </fn></p>
           </clause>
+          </sections>
           <bibliography><references id="_normative_references" obligation="informative" normative="true"><title>Normative References</title>
           <p>The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
       <bibitem id="ISO712" type="standard">
@@ -60,165 +61,121 @@ RSpec.describe IsoDoc do
           </iso-standard>
     INPUT
     presxml = <<~INPUT
-        <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
-          <bibdata>
-            <title>
-              <fn id="_1" original-reference="43">
-                <p>C</p>
-              </fn>
-            </title>
-          </bibdata>
-          <boilerplate>
-            <copyright-statement>
-              <clause id="_2">
-                <title id="_12">
-                  <fn original-id="_3" original-reference="44">
+      <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
+        <bibdata>
+          <title>
+            <fn id="_1" original-reference="43">
+              <p>C</p>
+            </fn>
+          </title>
+        </bibdata>
+        <boilerplate>
+          <copyright-statement>
+            <clause id="_2">
+              <title id="_12">
+                <fn original-id="_3" original-reference="44">
+                  <p>D</p>
+                </fn>
+              </title>
+              <fmt-title depth="1" id="_22">
+                <semx element="title" source="_12">
+                  <fn reference="1" id="_3" original-reference="44" target="_17">
                     <p>D</p>
+                    <fmt-fn-label>
+                      <span class="fmt-caption-label">
+                        <sup>
+                          <semx element="autonum" source="_3">1</semx>
+                        </sup>
+                      </span>
+                    </fmt-fn-label>
                   </fn>
-                </title>
-                <fmt-title depth="1" id="_22">
-                  <semx element="title" source="_12">
-                    <fn reference="1" id="_3" original-reference="44" target="_17">
-                      <p>D</p>
-                      <fmt-fn-label>
-                        <span class="fmt-caption-label">
-                          <sup>
-                            <semx element="autonum" source="_3">1</semx>
-                          </sup>
-                        </span>
-                      </fmt-fn-label>
-                    </fn>
-                  </semx>
-                </fmt-title>
-              </clause>
-            </copyright-statement>
-          </boilerplate>
-          <preface>
-            <clause type="toc" id="_11" displayorder="1">
-              <fmt-title depth="1" id="_23">Table of contents</fmt-title>
+                </semx>
+              </fmt-title>
             </clause>
-            <foreword id="F" displayorder="2">
-              <title id="_14">Foreword</title>
-              <fmt-title depth="1" id="_24">
-                <semx element="title" source="_14">Foreword</semx>
-              </fmt-title>
-              <p>A.<fn reference="2" id="_4" original-reference="2" target="_18"><p original-id="_">Formerly denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4">2</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      </p>
-              <p>B.<fn reference="2" id="_5" original-reference="2" target="_18"><p id="_">Formerly denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_5">2</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      </p>
-              <p>C.<fn reference="3" id="_6" original-reference="1" target="_19"><p original-id="_">Hello! denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_6">3</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      </p>
-            </foreword>
-          </preface>
-          <sections>
-            <clause id="A" displayorder="5"><fmt-title depth="1" id="_25"><span class="fmt-caption-label"><semx element="autonum" source="A">2</semx><span class="fmt-clause-delim">.</span></span>
-      </fmt-title>
-      <fmt-xref-label><span class="fmt-element-name">Clause</span><semx element="autonum" source="A">2</semx></fmt-xref-label>
-          A.<fn reference="5" id="_7" original-reference="42" target="_21"><p original-id="_">Third footnote.</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_7">5</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      </clause>
-            <p displayorder="3">B.<fn reference="2" id="_8" original-reference="2" target="_18"><p id="_">Formerly denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_8">2</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      <fn reference="3" id="_9" original-reference="1" target="_19"><p id="_">Hello! denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_9">3</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      </p>
-            <references id="_normative_references" obligation="informative" normative="true" displayorder="4">
-              <title id="_16">Normative References</title>
-              <fmt-title depth="1" id="_26">
-                <span class="fmt-caption-label">
-                  <semx element="autonum" source="_normative_references">1</semx>
-                  <span class="fmt-clause-delim">.</span>
-                </span>
-                <span class="fmt-caption-delim">
-                  <tab/>
-                </span>
-                <semx element="title" source="_16">Normative References</semx>
-              </fmt-title>
-              <fmt-xref-label>
-                <span class="fmt-element-name">Clause</span>
+          </copyright-statement>
+        </boilerplate>
+        <preface>
+          <clause type="toc" id="_11" displayorder="1">
+            <fmt-title depth="1" id="_23">Table of contents</fmt-title>
+          </clause>
+          <foreword id="F" displayorder="2">
+            <title id="_14">Foreword</title>
+            <fmt-title depth="1" id="_24">
+              <semx element="title" source="_14">Foreword</semx>
+            </fmt-title>
+            <p>A.<fn reference="2" id="_4" original-reference="2" target="_18"><p original-id="_">Formerly denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4">2</semx></sup></span></fmt-fn-label></fn></p>
+            <p>B.<fn reference="2" id="_5" original-reference="2" target="_18"><p id="_">Formerly denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_5">2</semx></sup></span></fmt-fn-label></fn></p>
+            <p>C.<fn reference="3" id="_6" original-reference="1" target="_19"><p original-id="_">Hello! denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_6">3</semx></sup></span></fmt-fn-label></fn></p>
+          </foreword>
+        </preface>
+        <sections>
+          <clause id="A" displayorder="4"><fmt-title depth="1" id="_25"><span class="fmt-caption-label"><semx element="autonum" source="A">2</semx><span class="fmt-clause-delim">.</span></span></fmt-title><fmt-xref-label><span class="fmt-element-name">Clause</span><semx element="autonum" source="A">2</semx></fmt-xref-label>
+          A.<fn reference="5" id="_7" original-reference="42" target="_21"><p original-id="_">Third footnote.</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_7">5</semx></sup></span></fmt-fn-label></fn>
+          <p>B.<fn reference="2" id="_8" original-reference="2" target="_18"><p id="_">Formerly denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_8">2</semx></sup></span></fmt-fn-label></fn><fn reference="3" id="_9" original-reference="1" target="_19"><p id="_">Hello! denoted as 15 % (m/m).</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_9">3</semx></sup></span></fmt-fn-label></fn></p>
+          </clause>
+          <references id="_normative_references" obligation="informative" normative="true" displayorder="3">
+            <title id="_16">Normative References</title>
+            <fmt-title depth="1" id="_26">
+              <span class="fmt-caption-label">
                 <semx element="autonum" source="_normative_references">1</semx>
-              </fmt-xref-label>
-              <p>The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
-              <bibitem id="ISO712" type="standard">
-                <biblio-tag>ISO 712, </biblio-tag>
-                <formattedref><em>Cereals and cereal products<fn reference="4" id="_10" original-reference="7" target="_20"><p original-id="_">ISO is a standards organisation.</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_10">4</semx></sup>
-      </span>
-      </fmt-fn-label>
-      </fn>
-      </em>. International Organization for Standardization.</formattedref>
-                <title format="text/plain">Cereals or cereal products</title>
-                <title type="main" format="text/plain">Cereals and cereal products<fn id="_10" original-reference="7"><p id="_">ISO is a standards organisation.</p></fn>
-      </title>
-                <docidentifier type="ISO">ISO 712</docidentifier>
-                <docidentifier scope="biblio-tag">ISO 712</docidentifier>
-                <contributor>
-                  <role type="publisher"/>
-                  <organization>
-                    <name>International Organization for Standardization</name>
-                  </organization>
-                </contributor>
-              </bibitem>
-            </references>
-          </sections>
-          <bibliography/>
-          <fmt-footnote-container>
-            <fmt-fn-body id="_17" target="_3" reference="1">
-              <semx element="fn" source="_3">
-                <p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_3">1</semx></sup>
-      </span>
-      <span class="fmt-caption-delim"><tab/></span>
-      </fmt-fn-label>D</p>
-              </semx>
-            </fmt-fn-body>
-            <fmt-fn-body id="_18" target="_4" reference="2">
-              <semx element="fn" source="_4">
-                <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4">2</semx></sup>
-      </span>
-      <span class="fmt-caption-delim"><tab/></span>
-      </fmt-fn-label>Formerly denoted as 15 % (m/m).</p>
-              </semx>
-            </fmt-fn-body>
-            <fmt-fn-body id="_19" target="_6" reference="3">
-              <semx element="fn" source="_6">
-                <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_6">3</semx></sup>
-      </span>
-      <span class="fmt-caption-delim"><tab/></span>
-      </fmt-fn-label>Hello! denoted as 15 % (m/m).</p>
-              </semx>
-            </fmt-fn-body>
-            <fmt-fn-body id="_20" target="_10" reference="4">
-              <semx element="fn" source="_10">
-                <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_10">4</semx></sup>
-      </span>
-      <span class="fmt-caption-delim"><tab/></span>
-      </fmt-fn-label>ISO is a standards organisation.</p>
-              </semx>
-            </fmt-fn-body>
-            <fmt-fn-body id="_21" target="_7" reference="5">
-              <semx element="fn" source="_7">
-                <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_7">5</semx></sup>
-      </span>
-      <span class="fmt-caption-delim"><tab/></span>
-      </fmt-fn-label>Third footnote.</p>
-              </semx>
-            </fmt-fn-body>
-          </fmt-footnote-container>
-        </iso-standard>
+                <span class="fmt-clause-delim">.</span>
+              </span>
+              <span class="fmt-caption-delim">
+                <tab/>
+              </span>
+              <semx element="title" source="_16">Normative References</semx>
+            </fmt-title>
+            <fmt-xref-label>
+              <span class="fmt-element-name">Clause</span>
+              <semx element="autonum" source="_normative_references">1</semx>
+            </fmt-xref-label>
+            <p>The following documents are referred to in the text in such a way that some or all of their content constitutes requirements of this document. For dated references, only the edition cited applies. For undated references, the latest edition of the referenced document (including any amendments) applies.</p>
+            <bibitem id="ISO712" type="standard">
+              <biblio-tag>ISO&#xA0;712, </biblio-tag>
+              <formattedref><em>Cereals and cereal products<fn reference="4" id="_10" original-reference="7" target="_20"><p original-id="_">ISO is a standards organisation.</p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_10">4</semx></sup></span></fmt-fn-label></fn></em>. International Organization for Standardization.</formattedref>
+              <title format="text/plain">Cereals or cereal products</title>
+              <title type="main" format="text/plain">Cereals and cereal products<fn id="_10" original-reference="7"><p id="_">ISO is a standards organisation.</p></fn></title>
+              <docidentifier type="ISO">ISO&#xA0;712</docidentifier>
+              <docidentifier scope="biblio-tag">ISO&#xA0;712</docidentifier>
+              <contributor>
+                <role type="publisher"/>
+                <organization>
+                  <name>International Organization for Standardization</name>
+                </organization>
+              </contributor>
+            </bibitem>
+          </references>
+        </sections>
+        <bibliography>
+      </bibliography>
+        <fmt-footnote-container>
+          <fmt-fn-body id="_17" target="_3" reference="1">
+            <semx element="fn" source="_3">
+              <p><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_3">1</semx></sup></span><span class="fmt-caption-delim"><tab/></span></fmt-fn-label>D</p>
+            </semx>
+          </fmt-fn-body>
+          <fmt-fn-body id="_18" target="_4" reference="2">
+            <semx element="fn" source="_4">
+              <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_4">2</semx></sup></span><span class="fmt-caption-delim"><tab/></span></fmt-fn-label>Formerly denoted as 15 % (m/m).</p>
+            </semx>
+          </fmt-fn-body>
+          <fmt-fn-body id="_19" target="_6" reference="3">
+            <semx element="fn" source="_6">
+              <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_6">3</semx></sup></span><span class="fmt-caption-delim"><tab/></span></fmt-fn-label>Hello! denoted as 15 % (m/m).</p>
+            </semx>
+          </fmt-fn-body>
+          <fmt-fn-body id="_20" target="_10" reference="4">
+            <semx element="fn" source="_10">
+              <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_10">4</semx></sup></span><span class="fmt-caption-delim"><tab/></span></fmt-fn-label>ISO is a standards organisation.</p>
+            </semx>
+          </fmt-fn-body>
+          <fmt-fn-body id="_21" target="_7" reference="5">
+            <semx element="fn" source="_7">
+              <p id="_"><fmt-fn-label><span class="fmt-caption-label"><sup><semx element="autonum" source="_7">5</semx></sup></span><span class="fmt-caption-delim"><tab/></span></fmt-fn-label>Third footnote.</p>
+            </semx>
+          </fmt-fn-body>
+        </fmt-footnote-container>
+      </iso-standard>
     INPUT
     pres_output = IsoDoc::PresentationXMLConvert
       .new(presxml_options)
