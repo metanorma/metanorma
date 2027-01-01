@@ -25,6 +25,8 @@ module Metanorma
     autoload :BibliographySort, "metanorma/document/bibliography_sort"
     autoload :Bilingual, "metanorma/document/bilingual"
     autoload :Builder, "metanorma/document/builder"
+    autoload :HtmlMathHydrationCache,
+             "metanorma/document/html_math_hydration_cache"
     autoload :ClauseTypes, "metanorma/document/clause_types"
     autoload :Collection, "metanorma/document/collection"
     autoload :Components, "metanorma/document/components"
@@ -82,8 +84,6 @@ module Metanorma
 
   autoload :BasicDocument, "#{__dir__}/basic_document"
   autoload :DocumentCollection, "metanorma/document_collection"
-  autoload :HtmlMathHydrationCache,
-           "metanorma/document/html_math_hydration_cache"
   autoload :Html, "metanorma/html"
   autoload :Docx, "metanorma/docx"
 end
