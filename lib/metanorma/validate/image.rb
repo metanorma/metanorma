@@ -21,7 +21,7 @@ module Metanorma
         FONT_SIGNATURE_RE = /\A(?:wOFF|wOF2|OTTO|true|ttcf|\x00\x01\x00\x00)/n
         # Only shorten complete URLs. Let Crass decode CSS escapes such as
         # line continuations in quoted strings before checking the font.
-        LONG_DATA_URI_RE = %r{data:[^,"'()\s]*,[\w+/=%-]{64,}(?=["']|\s*\))}i
+        LONG_DATA_URI_RE = %r{data:[^,"'()\s:]*,[\w+/=%-]{64,}(?=["']|\s*\))}i
 
         def image_validate(doc)
           image_exists(doc)
