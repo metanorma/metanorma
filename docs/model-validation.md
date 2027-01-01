@@ -49,6 +49,53 @@ share an element name, the parent mapping takes precedence, followed by
 the first declared class. For an existing model, `schematron_diagnostics`
 checks the objects already present in that model.
 
+A rule with `allowed_values` also checks the text of its `required`
+field. This rule reports a document status stage outside the list, and
+leaves the status of related documents alone.
+
+```yaml
+rules:
+  - id: status-stage
+    context:
+      - Metanorma::Document::Relaton::DocumentStatus
+    except_under:
+      - Metanorma::Document::Relaton::DocumentRelation
+    required: stage
+    allowed_values: [draft, published]
+    code: STANDOC_48
+    message: "%s is not a recognised status"
+    severity: warning
+```
+
+`%s` in the message is replaced by the value found, and the message
+must contain it. Values are compared exactly, with case, after removing
+surrounding whitespace. Every value of a collection is checked, and one
+finding names all the unlisted ones.
+
+A rule with a list parses its whole context element with the model's own
+XML parser, after removing comments and processing instructions, so it sees the values the model holds.
+Inline markup inside a value follows the model: for an element with its own
+model class only the element's own text counts. Other rules on the same
+element are not affected.
+
+The `required` field must hold text: a string, or an element whose content
+is a string. Booleans, dates, numbers and elements without text content
+are refused, because the model would not hold the value as written. So is
+the context's own text content, which comes in fragments.
+
+A missing field is always reported, with an empty value, whatever the list
+holds. Presence means the same as in other rules: for a plain string field
+an empty value is absent, while an empty element with its own model class
+is present. To skip an absent field, add `when_present` naming the same
+field. The rule only runs where its context element exists, so a document
+with no `status` element is not reported.
+
+The rules fail to load for an empty list, a list entry that is not a
+string, a message without `%s`, or a missing or non-text `required` field.
+Quote entries that YAML reads as something else, such as `'no'` or `'007'`.
+A single string counts as a list of one, and an `allowed_values` key with
+nothing after it counts as no list at all.
+
 Flavors can extend `schematron_rules` with
 `super + Schematron::RuleSet.from_yaml(yaml).interpreted_rules`.
 Each rule extends `Lutaml::Model::Validation::Rule`. The interpreter

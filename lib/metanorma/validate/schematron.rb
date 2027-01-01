@@ -13,6 +13,8 @@ module Metanorma
           attribute :except_under, :string, collection: true
           attribute :when_present, :string
           attribute :required, :string
+          attribute :allowed_values, Lutaml::Model::Type::Value,
+                    collection: true
           attribute :code, :string
           attribute :message, :string
           attribute :severity, :string
@@ -23,6 +25,7 @@ module Metanorma
             map "except_under", to: :except_under
             map "when_present", to: :when_present
             map "required", to: :required
+            map "allowed_values", to: :allowed_values
             map "code", to: :code
             map "message", to: :message
             map "severity", to: :severity
@@ -51,6 +54,7 @@ module Metanorma
             @rule = declaration
             @contexts = model_classes(declaration.context)
             @except_under = model_classes(declaration.except_under)
+            @allowed = allowed_list(declaration.allowed_values)
           end
 
           def code
@@ -65,8 +69,16 @@ module Metanorma
             @rule.severity
           end
 
+          # A value rule reads the whole element, so it asks nothing of the
+          # partial one that presence rules share.
           def fields
+            return [] if reads_values?
+
             [@rule.when_present, @rule.required].compact.map(&:to_sym)
+          end
+
+          def reads_values?
+            !@allowed.nil?
           end
 
           def applicable?(node)
@@ -76,12 +88,75 @@ module Metanorma
 
           def check(node)
             return [] unless applicable?(node)
-            return [] if present?(node, @rule.required)
 
-            [issue(@rule.message, location: enclosing_id(node))]
+            messages(node).map do |message|
+              issue(message, location: enclosing_id(node))
+            end
           end
 
           private
+
+          def allowed_list(values)
+            return unless values
+
+            unless reports_value? && !values.empty? && values.all?(String)
+              raise ArgumentError, "Rule #{id}: allowed_values needs a list " \
+                                   "of strings, %s in the message, and a " \
+                                   "required text field"
+            end
+            values.map(&:strip)
+          end
+
+          def reports_value?
+            @rule.required && @rule.message.to_s.include?("%s") &&
+              contexts.all? { |context| text_field?(context) }
+          end
+
+          # A string, or an element whose content is one. The model converts
+          # other types, so their value is no longer what the document says.
+          # The context's own content comes in fragments, not as one value.
+          def text_field?(context)
+            field = @rule.required.to_sym
+            own_content = context.mappings_for(:xml).content_mapping&.to
+            own_content != field &&
+              text_type?(context.attributes.fetch(field).type)
+          end
+
+          def text_type?(type)
+            if type <= Lutaml::Model::Serializable
+              content = type.mappings_for(:xml).content_mapping or return false
+              type = type.attributes.fetch(content.to).type
+            end
+            type <= Lutaml::Model::Type::String
+          end
+
+          def messages(node)
+            found = present?(node, @rule.required)
+            return found ? [] : [@rule.message] unless @allowed
+
+            values = unlisted(node, found)
+            return [] if values.empty?
+
+            # One finding per element: diagnostics merge any further ones.
+            [@rule.message.gsub("%s") { values.join(", ") }]
+          end
+
+          # A missing field is reported whatever the list holds.
+          def unlisted(node, found)
+            return [""] unless found
+
+            values = [node.public_send(@rule.required)].flatten
+            (values.map { |value| text(value) } - @allowed).uniq
+          end
+
+          # An element's own text: inline markup children are not compared.
+          def text(value)
+            if value.is_a?(Lutaml::Model::Serializable)
+              content = value.class.mappings_for(:xml).content_mapping
+              value = Array(value.public_send(content.to)).join
+            end
+            value.to_s.strip
+          end
 
           def model_classes(names)
             Array(names).uniq.map { |name| Object.const_get(name, false) }
@@ -247,6 +322,65 @@ module Metanorma
           end
         end
 
+        # Parses one element as the full document parser does. The wrapper
+        # also reads types that only exist inside a parent.
+        class WholeElement
+          SKIPPED = /(<!\[CDATA\[.*?\]\]>)|<!--.*?-->|<\?.*?\?>/m
+
+          def initialize
+            @wrappers = {}
+            @wholes = {}.compare_by_identity
+          end
+
+          def findings(rule, node, source)
+            checked = rule.check(node_for(rule, node, source))
+            checked.map { |issue| [issue, source] }
+          end
+
+          private
+
+          # The whole element for a value rule read from XML, otherwise the
+          # node as given.
+          def node_for(rule, node, source)
+            return node unless source && rule.reads_values?
+
+            @wholes[node] ||= read(node, source)
+          end
+
+          def read(node, source)
+            type = node.class
+            wrapper = @wrappers[[type, source.name]] ||= wrap(type, source.name)
+            # The parser loses the text of a string split by a comment or a
+            # processing instruction. CDATA keeps anything that looks alike.
+            xml = source.to_xml.gsub(SKIPPED) { Regexp.last_match(1) }
+            whole = wrapper
+              .from_xml("<wrapper#{namespaces(source)}>#{xml}</wrapper>").element
+            whole.lutaml_parent = node.lutaml_parent
+            whole
+          end
+
+          # The prefixes declared further up, which the element's own XML
+          # leaves out: without them <o:license> would read as <license>.
+          def namespaces(source)
+            source.in_scope_namespaces.filter_map do |ns|
+              next if ns.prefix == "xml"
+
+              name = ns.prefix.to_s.empty? ? "xmlns" : "xmlns:#{ns.prefix}"
+              " #{name}=#{ns.uri.to_s.encode(xml: :attr)}"
+            end.join
+          end
+
+          def wrap(type, name)
+            Class.new(Lutaml::Model::Serializable) do
+              attribute :element, type
+              xml do
+                element "wrapper"
+                map_element name, to: :element
+              end
+            end
+          end
+        end
+
         def schematron_rules
           @schematron_rules ||= begin
             yaml = File.read(File.join(__dir__, "rules.yaml"))
@@ -295,9 +429,10 @@ module Metanorma
         def schematron_findings(nodes, rules)
           by_type = rules_by_type(rules)
           results = rules.to_h { |rule| [rule, []] }
+          reader = WholeElement.new
           nodes.each do |node, source|
             by_type[node.class].each do |rule|
-              rule.check(node).each { |issue| results[rule] << [issue, source] }
+              results[rule].concat(reader.findings(rule, node, source))
             end
           end
           results.values.flatten(1)

@@ -769,6 +769,153 @@ RSpec.describe Metanorma::Standoc do
       expect(model_validator.schematron_diagnostics(model).map(&:location))
         .to eq(["inner"])
     end
+
+    def status_rules(allowed, message: "'%s' is not a status")
+      Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+        rules:
+          - id: status
+            context: [Metanorma::Document::Relaton::DocumentStatus]
+            except_under: [Metanorma::Document::Relaton::DocumentRelation]
+            required: stage
+            allowed_values: #{allowed}
+            code: STANDOC_48
+            message: "#{message}"
+            severity: warning
+      YAML
+        .interpreted_rules
+    end
+
+    def status_document(status)
+      related = "<bibitem><status><stage>old</stage></status></bibitem>"
+      Moxml.new.parse(<<~XML).root
+        <metanorma><bibdata><status>#{status}</status>
+          <relation type="x">#{related}</relation>
+        </bibdata></metanorma>
+      XML
+    end
+
+    def status_findings(status, allowed: "[' draft ', published]")
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(status_rules(allowed))
+      model_validator.schematron_validate(status_document(status))
+      converter.log.diagnostics.map(&:message)
+    end
+
+    it "reports only the unlisted value, ignoring surrounding whitespace" do
+      stages = "<stage> published\n</stage><stage>draft</stage>" \
+               "<stage>final</stage>"
+      expect(status_findings(stages))
+        .to contain_exactly(a_string_including("'final' is not a status"))
+    end
+
+    ["<stage/>", ""].each do |status|
+      it "reports an empty value for the status #{status.inspect}" do
+        expect(status_findings(status))
+          .to contain_exactly(a_string_including("'' is not a status"))
+      end
+    end
+
+    it "reports a missing value even when the list holds an empty one" do
+      expect(status_findings("", allowed: "['']"))
+        .to contain_exactly(a_string_including("'' is not a status"))
+    end
+
+    it "names every unlisted value in one finding" do
+      stages = "<stage>a</stage><stage>b</stage><stage>a</stage>"
+      expect(status_findings(stages))
+        .to contain_exactly(a_string_including("'a, b' is not a status"))
+    end
+
+    def license_rules(allowed)
+      Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+        rules:
+          - id: license
+            context: [Metanorma::Document::Components::BibData::BibliographicItem]
+            required: license
+            allowed_values: #{allowed}
+            code: STANDOC_48
+            message: "'%s' is not a license"
+            severity: warning
+          - id: number
+            context: [Metanorma::Document::Components::BibData::BibliographicItem]
+            required: docnumber
+            code: STANDOC_48
+            message: Needs a number
+            severity: warning
+      YAML
+        .interpreted_rules
+    end
+
+    def numbered_item(content)
+      Moxml.new.parse(<<~XML).root
+        <metanorma xmlns:o="urn:other"><bibdata>
+          #{content}<docnumber>1</docnumber>
+        </bibdata></metanorma>
+      XML
+    end
+
+    def license_findings(licenses, allowed: "[allowed]")
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(license_rules(allowed))
+      model_validator.schematron_validate(numbered_item(licenses))
+      converter.log.diagnostics.map(&:message)
+    end
+
+    it "reads a string field as the parser does, comments apart" do
+      expect(license_findings("<license>al<?p?>l<!-- c -->owed</license>"))
+        .to be_empty
+    end
+
+    it "reports all the text of a string field with markup" do
+      expect(license_findings("<license>all<em>x</em>owed</license>"))
+        .to contain_exactly(a_string_including("'allxowed' is not a license"))
+    end
+
+    it "leaves out an element of a namespace declared on the root" do
+      licenses = "<o:license>x</o:license><license>allowed</license>"
+      expect(license_findings(licenses)).to be_empty
+    end
+
+    it "reads the value of a document in the Metanorma namespace" do
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(license_rules("[allowed]"))
+      root = Moxml.new.parse(<<~XML).root
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" xmlns:o="urn:a&amp;b"><bibdata>
+          <license>x</license><o:license>y</o:license><docnumber>1</docnumber>
+        </bibdata></metanorma>
+      XML
+      model_validator.schematron_validate(root)
+      expect(converter.log.diagnostics.map(&:message))
+        .to contain_exactly(a_string_including("'x' is not a license"))
+    end
+
+    it "treats an empty string field as absent, whatever the list holds" do
+      expect(license_findings("<license/>", allowed: "['']"))
+        .to contain_exactly(a_string_including("'' is not a license"))
+    end
+
+    it "rejects a rule that cannot compare or report a value" do
+      ["[]", "[draft, ~]", "[{a: b}]", "[no]", "[007]"].each do |allowed|
+        expect { status_rules(allowed) }.to raise_error(ArgumentError)
+      end
+      expect { status_rules("[[draft]]") }
+        .to raise_error(Lutaml::Model::InvalidFormatError)
+      expect { status_rules("[draft]", message: "Bad status") }
+        .to raise_error(ArgumentError)
+    end
+
+    it "rejects a list on a field that is not one text, or with no field" do
+      item = "Metanorma::Document::Components::BibData::BibliographicItem"
+      text = "Metanorma::Document::Components::DataTypes::FormattedString"
+      [[item, "required: hidden, "], [item, "required: status, "], [item, ""],
+       [text, "required: value, "]].each do |context, field|
+        rules = Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(
+          "rules: [{id: s, #{field}context: [#{context}], " \
+          "allowed_values: ['1'], message: '%s'}]",
+        )
+        expect { rules.interpreted_rules }.to raise_error(ArgumentError)
+      end
+    end
   end
 
   describe "passthrough fragment validation" do
