@@ -290,9 +290,9 @@ RSpec.describe IsoDoc do
   it "emits theme CSS covering the semantic classes used by the backends" do
     css = IsoDoc::SourceHighlighter.css(scope: "pre.sourcecode")
     expect(css).to start_with("pre.sourcecode{color:#444444}")
-    expect(css).to include("pre.sourcecode .sl-keyword{color:#0000FF}")
-    expect(css).to include("pre.sourcecode .sl-string-quoted-double{color:#009C00}")
-    expect(css).to include("pre.sourcecode .sl-comment-line{color:#FF0000}")
+    expect(css).to include("pre.sourcecode .sl-keyword{color:#0000ff}")
+    expect(css).to include("pre.sourcecode .sl-string-quoted-double{color:#007500}")
+    expect(css).to include("pre.sourcecode .sl-comment-line{color:#cc0000}")
     expect(css).to include("pre.sourcecode .sl-whitespace{color:#444444}")
   end
 end

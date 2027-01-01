@@ -85,7 +85,7 @@
   display: none !important;
 }
 .reading-mode .header-doc-title {
-  opacity: 0.9; border-left: none; padding-left: 0; margin-left: 0;
+  border-left: none; padding-left: 0; margin-left: 0;
   font-weight: 600; flex: 1; text-align: center;
 }
 .reading-mode .header-actions { margin-left: 0; }

@@ -426,12 +426,22 @@ module IsoDoc
 
     def maths_just_numeral(node)
       mn = node.at(".//m:mn", MATHML).children.text
-        .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
-      if !mn.include?("<") && !mn.include?("&")
-        node.replace(node.document.create_text(mn))
+      base, exponent = mn.match(/\A(.*)\^([0-9+-]+)\z/m)&.captures
+      exponent and node.add_next_sibling(numeral_exponent(node, exponent))
+      base ||= mn
+      if !base.include?("<") && !base.include?("&")
+        node.replace(node.document.create_text(base))
       else
-        node.replace(mn)
+        node.replace(base)
       end
+    end
+
+    # A document element: markup parsed at the math node would put the
+    # unprefixed <sup> in the MathML namespace.
+    def numeral_exponent(node, exponent)
+      sup = node.document.create_element("sup")
+      sup.text = exponent
+      sup
     end
 
     def mathml1(node, locale)

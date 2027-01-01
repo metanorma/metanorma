@@ -116,6 +116,18 @@ module Metanorma
             end
           end
 
+          # For a caller that writes the notes and examples nested in
+          # +source_para+ as blocks of their own: within the block, their
+          # text is left out of the paragraph. Every other caller keeps
+          # the text in the paragraph, the only place it would show.
+          def with_blocks_emitted_by_caller(source_para)
+            previous = @caller_blocks
+            @caller_blocks = nested_blocks(source_para)
+            yield
+          ensure
+            @caller_blocks = previous
+          end
+
           SEMX_NAMED_CHILDREN = %i[
             stem_child strong em sup sub tt underline strike
             preferred_child name_child title_child
@@ -129,6 +141,17 @@ module Metanorma
 
           def id_val_of(source_para)
             source_para.id
+          end
+
+          def nested_blocks(source_para)
+            blocks = %i[note example].flat_map do |attr|
+              next [] unless source_para.class.attributes.key?(attr)
+
+              Array(source_para.public_send(attr))
+            end
+            # By identity: two notes with the same words are equal models.
+            blocks.select { |block| note_transformer.emits?(block) }
+              .each_with_object({}.compare_by_identity) { |b, all| all[b] = true }
           end
 
           def walk_inline(obj, &block)
@@ -220,6 +243,7 @@ module Metanorma
             class_name = node.class.name&.split("::")&.last
             return if PRESENTATION_CLASSES.include?(class_name)
             return if presentation_span?(node)
+            return if @caller_blocks&.key?(node)
 
             case class_name
             when "SemxElement"

@@ -281,6 +281,8 @@ module Metanorma
       # supplies only a clause list labeller, so deeper lists share its counter.
       def scope_jis_lists(instances)
         style = instances.find { |i| i["name"] == "JisLabelStyle" } or return
+        # kaleidl hands its properties out frozen; the style's lists grow here.
+        style["properties"] = style["properties"].transform_values(&:dup)
         scope_jis_terms(instances, style)
         return if instances.any? { |i| i["name"] == "SubclauseListLabeller" }
 
@@ -1109,9 +1111,14 @@ module Metanorma
           child.is_a?(Metanorma::Document::Components::Tables::TableBlock)
       end
 
+      # isodoc's presented copies repeat elements already counted at their
+      # source. A flavor may parse a clause's <semx> as a class of its own
+      # (ISO, for amendments), so a <svgmap>'s copy is also known by name.
       def semx_element?(element)
         klass = self.class.model_class(SEMX_NAME)
-        klass && element.is_a?(klass)
+        return true if klass && element.is_a?(klass)
+
+        element.class.attributes.key?(:element) && element.element == "svgmap"
       end
 
       # A node's model children in document order. Paragraphs, list

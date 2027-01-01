@@ -17,7 +17,6 @@ module LegacySpecSandbox
 
   SANDBOXED_FILES = %w[
     spec/a_run_first_spec.rb
-    spec/iala_parity_spec.rb
     spec/metanorma/collection_image_relocation_spec.rb
     spec/support/bench/table_heavy_doc_spec.rb
   ].freeze

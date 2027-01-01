@@ -109,7 +109,8 @@ module BasicDocxFixture
     base = File.dirname(rels_part.sub(%r{_rels/[^/]+\z}, "x"))
     xml(rels_part).xpath("//r:Relationship[not(@TargetMode='External')]",
                          "r" => REL).map do |rel|
-      File.expand_path(rel["Target"], "/#{base}").delete_prefix("/")
+      # Windows puts its drive in front: "D:/word/styles.xml"
+      File.expand_path(rel["Target"], "/#{base}").sub(%r{\A(?:[A-Z]:)?/}i, "")
     end
   end
 

@@ -606,7 +606,8 @@ module Metanorma
             dt_html = coordinator.render_mixed_inline(dt)
             dd = dl.dd&.[](i)
             dd_html = dd ? coordinator.render_mixed_inline(dd) : nil
-            { "dt" => dt_html, "dd" => dd_html }
+            dt_attrs = element_attrs(id: safe_attr(dt, :id))
+            { "dt" => dt_html, "dt_attrs" => dt_attrs, "dd" => dd_html }
           end || []
           html = render_liquid("_definition_list.html.liquid", {
                                  "attrs" => attrs,
@@ -921,12 +922,13 @@ module Metanorma
         # usual; elements render as their inline HTML inside the code, as
         # the legacy IsoDoc engine did (it walked the listing's children).
         # The body is a typed mixed-content model, walked in order with
-        # SourcecodeBody#each_body_node, which also yields the listing's
-        # XML comments (each_mixed_content drops them); a comment stays
+        # SourcecodeBody#listing_nodes, which also yields the listing's
+        # XML comments (each_mixed_content drops them) and leaves out a
+        # reference whose rendered copy follows it; a comment stays
         # literal code text.
         def render_code_body_html(body, lang: nil)
           parts = []
-          body.each_body_node do |child|
+          body.listing_nodes.each do |child|
             parts << if child.is_a?(Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody::Comment)
                        SourceHighlighter.highlight("<!--#{child.text}-->",
                                                    lang: lang)
@@ -940,11 +942,10 @@ module Metanorma
         # An element without mixed children (xref, concept, ...) keeps
         # its plain text, as the listing's decoded text does.
         def render_code_node(node, lang: nil)
-          parts = []
-          node.each_mixed_content do |child|
-            parts << render_code_child(child, lang: lang)
-          end
-          html = parts.join
+          children = Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody
+            .without_rendered_sources(node.each_mixed_content.to_a)
+          html = children.map { |child| render_code_child(child, lang: lang) }
+            .join
           return html unless html.empty?
 
           SourceHighlighter.highlight(

@@ -159,10 +159,20 @@ module Metanorma
 
           org = safe_attr(c, :organization)
           Array(safe_attr(org, :subdivision)).each do |sub|
-            name = safe_attr(sub, :name)
-            name = cover_date_text(name) unless name.is_a?(String)
-            return name if name && !name.empty?
+            name = cover_subdivision_name(sub)
+            return name if name
           end
+        end
+        nil
+      end
+
+      # A subdivision's <name> is a list of localized names, each with
+      # mixed content: the first one with any text.
+      def cover_subdivision_name(subdivision)
+        Array(safe_attr(subdivision, :name)).each do |name|
+          text = cover_date_text(name) ||
+            Array(safe_attr(name, :content)).join
+          return text.strip unless text.strip.empty?
         end
         nil
       end
@@ -190,13 +200,13 @@ module Metanorma
           label = if %w[in-force published].include?(stage)
                     chrome_string("published", "Published")
                   else
-                    stage.capitalize
+                    stage.split(/[-_\s]+/).map(&:capitalize).join(" ")
                   end
           dates = Array(safe_attr(bibdata, :date))
           pub = dates.find { |d| safe_attr(d, :type) == "published" } ||
             dates.find { |d| safe_attr(d, :type) == "updated" }
           on = cover_date_text(pub && safe_attr(pub, :on))
-          text = on ? "#{label} #{on}" : label
+          text = on ? "#{label} #{cover_date_display(on)}" : label
           bands << %(<p><span class="coverpage-maturity" id="#{escape_html(stage)}">#{escape_html(text)}</span></p>)
         end
         return nil if bands.empty?
@@ -243,7 +253,18 @@ module Metanorma
           text = cover_date_text(item).to_s.strip
           text.empty? ? nil : text
         end
-        texts.last || candidates.first
+        texts.last || cover_doctype_element_text(bibdata) || candidates.first
+      end
+
+      # ISO-derived models keep <doctype> in ext.doctype_element, one per
+      # language: the one in the document language, else the first.
+      def cover_doctype_element_text(bibdata)
+        elements = Array(safe_attr(safe_attr(bibdata, :ext), :doctype_element))
+        wanted = language if @document
+        element = elements.find { |e| safe_attr(e, :language) == wanted } ||
+          elements.first
+        text = cover_date_text(element).to_s.strip
+        text.empty? ? nil : text
       end
 
       # bibdata dates are Relaton value objects; pull the text out.
@@ -287,13 +308,19 @@ module Metanorma
           next unless type && on
 
           label = chrome_string(type, type.capitalize)
-          %(<span class="coverpage-date date-#{escape_html(type)}">#{escape_html(label)}: #{escape_html(on)}</span>)
+          %(<span class="coverpage-date date-#{escape_html(type)}">#{escape_html(label)}: #{escape_html(cover_date_display(on))}</span>)
         end
         return nil if items.empty?
 
         render_liquid("_element.html.liquid", "tag" => "div",
                                               "extra_attrs" => %( class="coverpage-dates"),
                                               "content" => items.join)
+      end
+
+      # A date as the cover shows it: a midnight timestamp is a plain date.
+      # Flavors override this for their own date format.
+      def cover_date_display(value)
+        value.sub(/T00:00(:00(\.0+)?)?(Z|[+-]00:?00)?\z/, "")
       end
 
       # The document <boilerplate> front-matter block (copyright,

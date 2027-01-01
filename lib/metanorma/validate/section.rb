@@ -1,8 +1,11 @@
+require_relative "schematron"
 
 module Metanorma
   module Standoc
     class Validate
       module Section
+        include Schematron
+
         # A StandardError a check raises becomes an error-policy
         # :composition Diagnostic, and content_validate's gate then stops
         # the build. It is re-raised when the log drops or downgrades the
@@ -52,14 +55,7 @@ module Metanorma
         end
 
         def asset_title_style(root)
-          root.xpath("//figure[image][not(name)]")
-            .reject(&reject_metanorma_extension).each do |node|
-            @log.add("standoc.style.figure-title", node)
-          end
-          (root.xpath("//table[not(name)]") - root.xpath("//sourcecode//table"))
-            .reject(&reject_metanorma_extension).each do |node|
-            @log.add("standoc.style.table-title", node)
-          end
+          schematron_validate(root)
         end
 
         def clause_title_style(root)
