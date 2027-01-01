@@ -52,7 +52,7 @@ module Metanorma
 
     # symbols is merged into the Plurimath formatter's locale symbols
     def localize_maths(node, locale)
-      mathml_descendants(node, "mn").each do |x|
+      each_mathml_descendant(node, "mn") do |x|
         fmt = x["data-metanorma-numberformat"]
         x.delete("data-metanorma-numberformat")
         res = localized_mn(x, locale, fmt)
@@ -64,6 +64,12 @@ module Metanorma
       rescue ArgumentError
       rescue StandardError, RuntimeError => e
         number_format_failure(x, e)
+      end
+    end
+
+    def each_mathml_descendant(node, name)
+      node.each_node do |n|
+        yield n if n.element? && n.name == name
       end
     end
 
@@ -471,7 +477,7 @@ module Metanorma
     # convert any Ascii superscripts to correct(ish) MathML
     # Not bothering to match times, base of 1.0 x 10^-20, just ^-20
     def mn_to_msup(node)
-      mathml_descendants(node, "mn").each do |n|
+      each_mathml_descendant(node, "mn") do |n|
         m = %r{^(.+)\^([0-9+-]+)$}.match(n.text) or next
         n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
       end
@@ -488,14 +494,17 @@ module Metanorma
       end
     end
 
+    NUMERIC_MATHML_SKIP = %w(mstyle mrow math text).freeze
+
     def numeric_mathml?(node)
-      m = {}
+      count = 0
       node.traverse do |x|
-        %w(mstyle mrow math text).include?(x.name) and next
-        m[x.name] ||= 0
-        m[x.name] += 1
+        next if NUMERIC_MATHML_SKIP.include?(x.name)
+        return false unless x.name == "mn" && count.zero?
+
+        count = 1
       end
-      m.keys.size == 1 && m["mn"] == 1
+      count == 1
     end
 
     def mathml_style_inherit(node)
