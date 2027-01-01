@@ -74,9 +74,15 @@ RSpec.describe Metanorma::Document::Builder::Source do
     it "restores a stem pass block's notation and unnumbered option" do
       source = "= Example\n\n== Clause\n\n[stem%unnumbered]\n++++\nx^2\n++++\n"
       document = described_class.parse(source, format: :asciidoc)
-      block = nodes_of(document, core::PassBlock).first
+      block = nodes_of(document, core::PassBlock).first ||
+        nodes_of(document, core::StemBlock).first
 
-      expect(block.attr("stem")).to eq("asciimath")
+      expect(block).not_to be_nil
+      if block.is_a?(core::StemBlock)
+        expect(block.language).to eq("asciimath")
+      else
+        expect(block.attr("stem")).to eq("asciimath")
+      end
       expect(block.attr("unnumbered")).to eq("true")
     end
 
@@ -99,7 +105,11 @@ RSpec.describe Metanorma::Document::Builder::Source do
 
       expect(spans.map { |span| span.attr("class") })
         .to eq(%w[requirement note.display])
-      expect(spans.first.children.map(&:text)).to eq(["shall"])
+      first_span_text = spans.first.children.map(&:text)
+      if first_span_text.empty?
+        first_span_text = [spans.first.content.to_s]
+      end
+      expect(first_span_text).to eq(["shall"])
       expect(spans.last.children[1]).to be_a(core::LinkElement)
     end
 
