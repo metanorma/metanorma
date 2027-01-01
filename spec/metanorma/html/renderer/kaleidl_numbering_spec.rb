@@ -33,6 +33,19 @@ RSpec.describe "kaleidl numbering in the HTML renderer" do
       expect(html).not_to match(%r{(Table|Figure)</span> [45]</span>})
     end
 
+    it "keeps the annex letter of a caption marked as one whole number" do
+      marker = '<semx element="autonum" source="fig">4</semx>'
+      whole = '<semx element="autonum" source="fig">' \
+              '<semx element="autonum" source="annex">A</semx>' \
+              "<span class=\"fmt-autonum-delim\">-</span>#{marker}</semx>"
+      root = Metanorma::Standoc::Document::Root
+        .from_xml(File.read(xml).sub(marker, whole))
+      html = Metanorma::Html::Generator.generate(root, labeller_profile: iso_profile)
+
+      expect(Nokogiri::HTML(html).at_css("#fig .caption-label").text
+        .tr("\u00a0", " ")).to eq("Figure A-1")
+    end
+
     it "does not number a figure duplicated inside a semx clone" do
       source = File.read(xml).sub("<figure id=\"fig\"", <<~XML)
         <p id="pclone">Copy:<semx element="definition" source="fig-copy"><figure id="fig-clone" anchor="fig-clone" autonum="4"><name id="fn-clone">Shapes copy</name><fmt-name id="ffn-clone"><span class="fmt-caption-label"><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig-clone">4</semx></span><span class="fmt-caption-delim"> — </span><semx element="name" source="fn-clone">Shapes copy</semx></fmt-name><fmt-xref-label><span class="fmt-element-name">Figure</span> <semx element="autonum" source="fig-clone">4</semx></fmt-xref-label><pre id="pre2">shape copy</pre></figure></semx></p>
