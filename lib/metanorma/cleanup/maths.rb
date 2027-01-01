@@ -247,6 +247,7 @@ module Metanorma
         xmldoc.xpath("//mathml-number").each do |n|
           n.name = "stem"
           n["type"] = "MathML"
+          n["block"] = "false"
           n.children =
             "<math xmlns='#{MATHML_NS}'><mn>#{n.children.to_xml}</mn></math>"
         end
