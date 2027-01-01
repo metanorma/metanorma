@@ -81,6 +81,9 @@ module Metanorma
         "Metanorma::Standoc::Document::Sections::TermsSection",
       ].freeze
 
+      SECTION_OR_REFERENCES_NAMES =
+        (SECTION_NAMES + REFERENCES_NAMES).freeze
+
       # A term numbers as a subclause of its terms clause ("3.1").
       TERM_NAMES = [
         "Metanorma::Standoc::Document::Terms::Term",
@@ -666,9 +669,8 @@ module Metanorma
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
 
-        BLOCK_KINDS.each do |block_name, type|
-          klass = self.class.model_class(block_name)
-          next unless klass && element.is_a?(klass)
+        block_classes.each do |klass, type|
+          next unless element.is_a?(klass)
 
           return [:other, "other"] if unnumbered_block?(element, type)
 
@@ -710,7 +712,7 @@ module Metanorma
       end
 
       def section?(element)
-        kind_of_any?(element, SECTION_NAMES + REFERENCES_NAMES) ||
+        kind_of_any?(element, SECTION_OR_REFERENCES_NAMES) ||
           maps_element?(element, SECTION_ELEMENTS)
       end
 
@@ -725,9 +727,18 @@ module Metanorma
       end
 
       def kind_of_any?(element, names)
-        names.any? do |name|
+        kind_classes(names).any? { |klass| element.is_a?(klass) }
+      end
+
+      def kind_classes(names)
+        cache = (@kind_classes ||= {}.compare_by_identity)
+        cache[names] ||= names.filter_map { |name| self.class.model_class(name) }
+      end
+
+      def block_classes
+        @block_classes ||= BLOCK_KINDS.filter_map do |name, type|
           klass = self.class.model_class(name)
-          klass && element.is_a?(klass)
+          [klass, type] if klass
         end
       end
 
@@ -888,7 +899,7 @@ module Metanorma
       end
 
       def semx_element?(element)
-        klass = self.class.model_class(SEMX_NAME)
+        klass = @semx_class ||= self.class.model_class(SEMX_NAME)
         klass && element.is_a?(klass)
       end
 
@@ -931,14 +942,21 @@ module Metanorma
       end
 
       def declared_children(element)
-        element.class.attributes.each_key.with_object([]) do |name, children|
+        children = []
+        Metanorma::Document::WalkableAttributes.names(element.class)
+          .each do |name|
           value = element.public_send(name)
           next if value.nil?
 
-          Array(value).each do |child|
-            children << child if child.is_a?(Lutaml::Model::Serializable)
+          if value.is_a?(Array)
+            value.each do |child|
+              children << child if child.is_a?(Lutaml::Model::Serializable)
+            end
+          elsif value.is_a?(Lutaml::Model::Serializable)
+            children << value
           end
         end
+        children
       end
 
       # Label-relevant model classes: the projected nodes and the
