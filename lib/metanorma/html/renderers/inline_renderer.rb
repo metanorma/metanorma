@@ -869,9 +869,10 @@ module Metanorma
           # semantic stem stays visible when this returns nil.
           present_math = math_items.reject { |m| Array(m.element_order).empty? }
           if present_math.any?
+            content = fmt_stem_math_html(present_math, ascii_text)
             return render_liquid("_math_container.html.liquid", {
                                    "data_attrs" => data_attrs,
-                                   "content" => present_math.map(&:to_xml).join,
+                                   "content" => content,
                                  })
           end
 
@@ -898,6 +899,25 @@ module Metanorma
                                  })
           end
           nil
+        end
+
+        # Stems repeat across a standard; an identical AsciiMath source with
+        # the same MathML root display attributes serializes to the same
+        # markup. Avoid re-serializing the Mml model for every occurrence.
+        def fmt_stem_math_html(present_math, ascii_text)
+          key = fmt_stem_cache_key(present_math, ascii_text)
+          return present_math.map(&:to_xml).join unless key
+
+          cache = (@fmt_stem_math_cache ||= {})
+          cache[key] ||= present_math.map(&:to_xml).join
+        end
+
+        def fmt_stem_cache_key(present_math, ascii_text)
+          return if ascii_text.empty? || present_math.size != 1
+
+          math = present_math.first
+          [ascii_text, math.display, math.displaystyle, math.mode,
+           math.alttext, math.dir]
         end
 
         # Stem content formats in priority order. Each entry binds an
