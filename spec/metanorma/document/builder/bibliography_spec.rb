@@ -201,4 +201,18 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     expect(title).to start_with("Quality management systems")
     expect(title).to include("<fn ")
   end
+
+  it "numbers reference footnote markup by content after the body footnotes" do
+    seen = { "See 13.3." => "1" }
+    markup = ->(body) { %(<fn id="_x" reference="1"><p id="_y">#{body}</p></fn>) }
+    obp = 'Available at <link target="https://www.iso.org/obp"/>.'
+    other = 'Available at <link target="https://www.iso.org/directives"/> (in the section).'
+    refs = [
+      described_class.renumber_markup_footnotes(markup.call(obp), seen),
+      described_class.renumber_markup_footnotes(markup.call(obp), seen),
+      described_class.renumber_markup_footnotes(markup.call(other), seen),
+    ].map { |fn| fn[/reference="([^"]*)"/, 1] }
+
+    expect(refs).to eq(%w[2 2 3])
+  end
 end

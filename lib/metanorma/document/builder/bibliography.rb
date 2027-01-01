@@ -438,6 +438,27 @@ module Metanorma
           children.map { |child| entry_markup_node(child, state) }.join
         end
 
+        # The legacy footnote cleanup numbers the document's footnotes in
+        # document order, sharing a reference between footnotes with the
+        # same content (ids excluded). A bibliography entry carries its
+        # footnotes as markup on the Relaton title; number those against
+        # the document's footnote signatures once the body has been built.
+        def self.renumber_markup_footnotes(markup, seen)
+          markup.to_s.gsub(%r{<fn\b[^>]*>.*?</fn>}m) do |fn|
+            signature = markup_footnote_signature(fn)
+            reference = seen[signature] ||= (seen.size + 1).to_s
+            open_tag = fn[/\A<fn\b[^>]*>/]
+            updated = open_tag.sub(/\breference="[^"]*"/,
+                                   %(reference="#{reference}"))
+            fn.sub(open_tag, updated)
+          end
+        end
+
+        def self.markup_footnote_signature(fn)
+          inner = fn.sub(/\A<fn\b[^>]*>/m, "").sub(%r{</fn>\z}m, "")
+          inner.gsub(/\s+id="[^"]*"/, "").strip
+        end
+
         def self.entry_markup_node(node, state = +"")
           case node
           when ::Ceradoc::CoreModel::TextContent
