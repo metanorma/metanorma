@@ -41,7 +41,16 @@ module IsoDoc
       conversions(docxml)
       cleanup(docxml.root)
       validate(docxml.root)
-      docxml.to_xml.gsub("&lt;", "&#x3c;").gsub("&gt;", "&#x3e;")
+      escape_xml_markup(docxml.to_xml)
+    end
+
+    # Literal "<" and ">" are emitted as hex character references. Skip
+    # the full-size string copies when the document holds no escaped
+    # markup.
+    def escape_xml_markup(xml)
+      xml = xml.gsub("&lt;", "&#x3c;") if xml.include?("&lt;")
+      xml = xml.gsub("&gt;", "&#x3e;") if xml.include?("&gt;")
+      xml
     end
 
     def counter_init

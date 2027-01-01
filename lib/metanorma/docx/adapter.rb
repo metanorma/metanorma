@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../core/presentation_model_cache"
+
 module Metanorma
   module Docx
     # Converts a flavor document model (presentation XML) to a DOCX
@@ -122,12 +124,16 @@ module Metanorma
       #   from (default: that of the presentation XML file)
       # @param page_options [Hash] header, footer, logo: the keywords of
       #   PageFurniture
+      # @param model_cache [Metanorma::Core::PresentationModelCache, nil] the
+      #   presentation model cache to read and store parsed models in (default:
+      #   the cache bound to the current thread, {PresentationModelCache.with})
       def initialize(root_class: Metanorma::Standoc::Document::Root,
                      style_mapping_config: nil, base_dir: nil,
-                     **page_options)
+                     model_cache: nil, **page_options)
         @base_dir = base_dir
         @page_options = page_options
         @root_class = root_class
+        @model_cache = model_cache
         @style_mapping = StyleMapping.new(config_path: style_mapping_config)
         @context = Context.new
         @resolver = StyleResolver.new(@style_mapping, @context)
@@ -136,10 +142,20 @@ module Metanorma
       # Convert presentation XML (a string or a file path) to DOCX.
       def convert(xml_input, output_path)
         preparer = XmlPreparer.new
-        xml = preparer.prepare(xml_input)
-        convert_model(parse_xml(xml), output_path,
-                      xml: xml, toc_levels: preparer.toc_levels,
+        root = prepared_root(preparer, xml_input)
+        model = parse_xml(root || preparer.source_xml(xml_input))
+        convert_model(model, output_path,
+                      xml: root,
+                      toc_levels: preparer.toc_levels,
                       source_dir: source_dir(xml_input))
+      end
+
+      # The prepared root element of +xml_input+, or nil when the input
+      # is malformed (the model parse then rejects the text).
+      def prepared_root(preparer, xml_input)
+        root = preparer.parse(xml_input)&.root or return
+
+        preparer.prepare_root(root)
       end
 
       COLLECTION_MEMBERS = "/*/*[local-name()='doc-container']/" \
@@ -162,9 +178,10 @@ module Metanorma
       end
 
       # Convert an already-parsed model to DOCX. The cover is read from
-      # +xml+, the XML the model was parsed from, which keeps the bibdata
-      # elements the model does not map; +toc_levels+ is the depth of the
-      # table of contents; +source_dir+ is the folder of the XML file.
+      # +xml+, the prepared Moxml tree the model was parsed from (or an
+      # XML string), which keeps the bibdata elements the model does not
+      # map; +toc_levels+ is the depth of the table of contents;
+      # +source_dir+ is the folder of the XML file.
       def convert_model(model, output_path, xml: nil, toc_levels: nil,
                         source_dir: nil)
         doc = start_document(source_dir)
@@ -225,35 +242,65 @@ module Metanorma
         node = collection.at_xpath("/*/*[local-name()='#{position}-content']")
         return if !node || node.element_children.empty?
 
-        xml = "<metanorma>#{collection_content_xml(node)}</metanorma>"
-        parse_xml(XmlPreparer.new.prepare(xml))
+        root = collection_content_root(collection, node)
+        XmlPreparer.new.prepare_root(root)
+        parse_xml(root)
       end
 
-      def collection_content_xml(node)
+      # The collection prefatory/final content under the <metanorma> root
+      # the model parses, built in memory from the parsed collection.
+      def collection_content_root(collection, node)
+        document = collection.context.create_document
+        root = document.create_element("metanorma")
+        document.root = root
+        wrapper = collection_content_wrapper(document, node)
+        target = content_target(wrapper)
+        node.children.each { |child| target.add_child(child.dup) }
+        root.add_child(wrapper)
+        root
+      end
+
+      def collection_content_wrapper(document, node)
         preface = node.element_children.any? do |child|
           TocBuilder::PREFACE_ATTRS.include?(child.name.to_sym)
         end
-        return "<preface>#{node.inner_xml}</preface>" if preface
+        return document.create_element("preface") if preface
 
         # Only a clause maps both loose blocks and nested clauses. Walk
         # its children directly so the wrapper adds no heading level.
-        "<sections><clause>#{node.inner_xml}</clause></sections>"
+        sections = document.create_element("sections")
+        sections.add_child(document.create_element("clause"))
+        sections
+      end
+
+      # The element that holds the content inside its wrapper.
+      def content_target(wrapper)
+        return wrapper unless wrapper.name == "sections"
+
+        wrapper.element_children.first
       end
 
       def append_member(doc, member, last:)
         preparer = XmlPreparer.new
-        xml = preparer.prepare(member.to_xml)
+        root = preparer.prepare_root(member)
         @inline_renderer.footnote_cache.clear
-        render_model(doc, parse_xml(xml),
-                     xml: xml, toc_levels: preparer.toc_levels, last: last)
+        render_model(doc, parse_xml(root),
+                     xml: root, toc_levels: preparer.toc_levels, last: last)
       end
 
       def render_model(doc, model, xml:, toc_levels:, last:)
         @toc_builder.levels = toc_levels || TocBuilder::DEFAULT_LEVELS
-        @cover_xml = xml || (attribute_value(model, :bibdata) && model.to_xml)
-        @page.read(@cover_xml)
+        @bibdata = cover_bibdata(model, xml)
+        @page.read(@bibdata)
         visit_root(model, doc)
         @page.finish(doc, last: last)
+      end
+
+      # The <bibdata> read once per conversion for the cover and page
+      # fields; nil when the document has none.
+      def cover_bibdata(model, xml)
+        source = xml || (attribute_value(model, :bibdata) && model.to_xml)
+        Bibdata.extract(source)
       end
 
       # The folder of +xml_input+ when it is a file path, not XML.
@@ -264,7 +311,12 @@ module Metanorma
       end
 
       def parse_xml(xml)
-        parse_model_with_ordering(@root_class, xml)
+        cache = @model_cache || Metanorma::Core::PresentationModelCache.current
+        return parse_model_with_ordering(@root_class, xml) unless cache
+
+        cache.fetch_model(xml, @root_class) do
+          parse_model_with_ordering(@root_class, xml)
+        end
       end
 
       def create_document
@@ -428,7 +480,7 @@ module Metanorma
       def render_cover(model, doc)
         top = render_cover_logo(doc)
         render_title(model, doc)
-        lines = @cover_renderer.render(@cover_xml, doc)
+        lines = @cover_renderer.render(@bibdata, doc)
         bottom = @page.draw_logo(doc, :bottom)
         doc.page_break if top || bottom || !lines.empty?
       end

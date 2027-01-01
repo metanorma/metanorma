@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "pathname"
+require_relative "presentation_model_cache"
 
 module Metanorma
   module Core
@@ -19,10 +20,11 @@ module Metanorma
         metadata_init i18n_init init_i18n
       ].freeze
 
-      attr_reader :flavor, :options
+      attr_reader :flavor, :model_cache, :options
 
-      def initialize(flavor)
+      def initialize(flavor, model_cache: nil)
         @flavor = flavor
+        @model_cache = model_cache
         @options = {}
       end
 
@@ -31,27 +33,16 @@ module Metanorma
         self
       end
 
+      # +model+ is a pre-parsed document model; when given, the XML is not
+      # parsed again. +debug+ returns the HTML without writing it.
       def convert(input_filename, file = nil, debug = false,
-                  output_filename = nil)
-        xml = file || File.read(input_filename, encoding: "UTF-8")
-        document = parse_document(xml)
-        renderer = Flavors.renderer_for(
-          document, format: :html, flavor: flavor,
-                    **options.slice(*RESOLVER_OPTIONS)
-        )
-        unless renderer
-          raise ArgumentError,
-                "No document HTML renderer registered for #{flavor}"
-        end
-
-        html = renderer.new.generate_full_document(
-          document, **render_options(document)
-        )
+                  output_filename = nil, model: nil)
+        document = model ||
+          parse_document(file || read_input(input_filename))
+        html = render_html(document)
         return html if debug
 
-        output_filename ||= Pathname.new(input_filename).sub_ext("")
-          .sub(/\.presentation$/, "").to_s + ".html"
-        File.write(output_filename, html, encoding: "UTF-8")
+        write_html(input_filename, output_filename, html)
         html
       end
 
@@ -72,6 +63,34 @@ module Metanorma
       end
 
       private
+
+      def read_input(input_filename)
+        File.read(input_filename, encoding: "UTF-8")
+      end
+
+      def render_html(document)
+        renderer = renderer_for(document)
+        renderer.new.generate_full_document(
+          document, **render_options(document)
+        )
+      end
+
+      def renderer_for(document)
+        renderer = Flavors.renderer_for(
+          document, format: :html, flavor: flavor,
+                    **options.slice(*RESOLVER_OPTIONS)
+        )
+        return renderer if renderer
+
+        raise ArgumentError, "No document HTML renderer registered for " \
+                             "#{flavor}"
+      end
+
+      def write_html(input_filename, output_filename, html)
+        base = Pathname.new(input_filename).sub_ext("")
+          .sub(/\.presentation$/, "").to_s
+        File.write(output_filename || "#{base}.html", html, encoding: "UTF-8")
+      end
 
       # A taste has no renderer of its own: its base flavor's renderer
       # serves it, and a base renderer may pin its own theme without asking
@@ -111,12 +130,21 @@ module Metanorma
       end
 
       def parse_document(xml)
+        model_class = document_model_class
+        xml = xml.to_xml if xml.respond_to?(:to_xml)
+        cache = model_cache || PresentationModelCache.current
+        return model_class.from_xml(xml) unless cache
+
+        cache.fetch_model(xml, model_class) { model_class.from_xml(xml) }
+      end
+
+      def document_model_class
         model = Flavors.model_root_class_for(flavor)
-        unless model && model.respond_to?(:from_xml)
+        unless model.respond_to?(:from_xml)
           raise ArgumentError,
                 "No XML document model registered for #{flavor}"
         end
-        model.from_xml(xml.respond_to?(:to_xml) ? xml.to_xml : xml)
+        model
       end
     end
   end

@@ -2,9 +2,15 @@
 
 module Metanorma
   module Html
+    # Compiles the engine's stylesheets and scripts into single strings.
+    # The output depends only on the requested modules, so the compiled
+    # assets are cached per Context: every page of a site build reuses
+    # the same CSS and JS instead of re-reading the asset files.
     class AssetPipeline
       CSS_DIR = File.expand_path("../../../data/stylesheets", __dir__)
       JS_DIR  = File.expand_path("../../../data/javascripts", __dir__)
+
+      CACHE_KEY = :metanorma_html_asset_cache
 
       CORE_JS = %w[
         core/mn-reader
@@ -68,6 +74,42 @@ module Metanorma
       ].freeze
 
       def compile_js(flavor_js: nil)
+        cached_asset([:js, cache_key_string(flavor_js)]) do
+          compile_js_modules(flavor_js)
+        end
+      end
+
+      def compile_defaults_css
+        cached_asset([:defaults_css]) { load_css(DEFAULTS_CSS) }
+      end
+
+      def compile_css(flavor_css: nil, components_only: false, defaults: true)
+        key = [:css, cache_key_string(flavor_css), components_only, defaults]
+        cached_asset(key) do
+          compile_css_modules(flavor_css: flavor_css,
+                              components_only: components_only,
+                              defaults: defaults)
+        end
+      end
+
+      private
+
+      def cache_key_string(value)
+        value.nil? ? nil : value.to_s.dup.freeze
+      end
+
+      def cached_asset(key)
+        context = Metanorma::Context.current
+        cache = context.fetch(CACHE_KEY) { {} }
+        cached = cache[key]
+        return cached if !cached.nil?
+
+        context.synchronize(CACHE_KEY) do
+          cache[key] ||= yield.freeze
+        end
+      end
+
+      def compile_js_modules(flavor_js)
         modules = CORE_JS + COMPONENT_JS
         modules << "flavors/#{flavor_js}" if flavor_js
 
@@ -81,19 +123,13 @@ module Metanorma
         js_parts.join("\n")
       end
 
-      def compile_defaults_css
-        load_css(DEFAULTS_CSS)
-      end
-
-      def compile_css(flavor_css: nil, components_only: false, defaults: true)
+      def compile_css_modules(flavor_css:, components_only:, defaults:)
         modules = components_only ? COMPONENT_CSS.dup : BASE_CSS + COMPONENT_CSS
         modules.unshift(*DEFAULTS_CSS) if defaults
         modules << "flavors/#{flavor_css}" if flavor_css
 
         load_css(modules)
       end
-
-      private
 
       def load_css(modules)
         css_parts = modules.filter_map do |mod|

@@ -2408,6 +2408,60 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(conv.docstage_valid).to be_nil
   end
 
+  describe "MathML validation memoisation" do
+    let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
+    let(:validator) { Metanorma::Standoc::Validate.new(converter) }
+
+    let(:mathml_doc) do
+      Nokogiri::XML(<<~XML)
+        <root>
+          <formula>
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>
+          </formula>
+          <formula>
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>
+          </formula>
+        </root>
+      XML
+    end
+
+    let(:invalid_mathml_doc) do
+      Nokogiri::XML(<<~XML)
+        <root>
+          <formula>
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>y</mi></math>
+          </formula>
+          <formula>
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>y</mi></math>
+          </formula>
+        </root>
+      XML
+    end
+
+    it "round-trips identical MathML once" do
+      expect(Plurimath::Math).to receive(:parse).once.and_call_original
+      validator.math_validate(mathml_doc)
+      expect(converter.log.diagnostics).to be_empty
+    end
+
+    it "scopes the round-trip memo to the validator" do
+      expect(Plurimath::Math).to receive(:parse).twice.and_call_original
+      validator.math_validate(mathml_doc)
+      Metanorma::Standoc::Validate.new(converter).math_validate(mathml_doc)
+    end
+
+    it "logs an error per element while parsing distinct MathML once" do
+      expect(Plurimath::Math).to receive(:parse).once
+        .and_raise(StandardError, "bad math")
+      validator.math_validate(invalid_mathml_doc)
+      diagnostics = converter.log.diagnostics
+      expect(diagnostics.size).to eq 2
+      expect(diagnostics.map(&:rule_id)).to eq %w(STANDOC_33 STANDOC_33)
+      expect(diagnostics.map(&:message))
+        .to all(include("Invalid MathML"))
+    end
+  end
+
   private
 
   def mock_plurimath_error(times)

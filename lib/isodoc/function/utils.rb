@@ -45,6 +45,14 @@ module IsoDoc
         Metanorma::Utils.fragment_verbatim_text?(text)
       end
 
+      def parse_xml_recovering(xml)
+        Metanorma::Utils.parse_xml_recovering(xml)
+      end
+
+      def parse_fragment_recovering(xml)
+        Metanorma::Utils.parse_fragment_recovering(xml)
+      end
+
       # +text+ serialised as the one text node a fragment parse of it
       # would hold, without a parse (metanorma/metanorma#1542: these
       # fragments are built per label and per document identifier). The

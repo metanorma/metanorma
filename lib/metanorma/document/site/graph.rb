@@ -33,6 +33,7 @@ module Metanorma
           @roots = []
           @nodes = []
           @anchors = Hash.new(0)
+          @section_counts = Hash.new(0)
           Array(collection.doc_container).each do |container|
             add_document(container.id, documents)
           end
@@ -73,6 +74,7 @@ module Metanorma
 
         def make_node(model, key, kind, parent)
           source_id = val(model, :id)
+          @section_counts[key] += 1 if parent
           Node.new(document_key: key, kind: kind, model: model,
                    source_id: source_id, parent: parent, children: [],
                    anchor: anchor(key, source_id, parent),
@@ -88,7 +90,7 @@ module Metanorma
           suffix = if parent.nil?
                      "root"
                    elsif source_id.to_s.empty?
-                     "section-#{nodes.count { |node| node.document_key == key } + 1}"
+                     "section-#{@section_counts[key]}"
                    else
                      "id-#{source_id.unpack1('H*')}"
                    end
