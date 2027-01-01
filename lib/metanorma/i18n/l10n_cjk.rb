@@ -111,6 +111,12 @@ module Metanorma
     def l10n_zh_punct(text, prev, foll, options)
       # Use pre-defined mapping for better performance
       @zh_punct_map ||= init_zh_punct_map
+      if @zh_punct_map.empty?
+        return text
+      end
+      @zh_punct_regex ||= Regexp.union(@zh_punct_map.map(&:first))
+      return text unless @zh_punct_regex.match?(text)
+
       @zh_punct_map.each do |mapping|
         punct_from, punct_to, regexes = mapping
         options[:proportional_mixed_cjk] or regexes = nil
@@ -121,6 +127,8 @@ module Metanorma
     end
 
     def l10n_zh_dash(text, prev, foll)
+      return text unless text.include?("–")
+
       text = l10n_gsub(text, prev, foll, ["–", @labels.dig("punct", "en-dash")],
                        [[ZH1_DASH, ZH2_DASH]])
       l10n_gsub(text, prev, foll, ["–", @labels.dig("punct", "number-en-dash")],
