@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../spec_helper"
+require "fileutils"
 require "tmpdir"
 require "ceradoc"
 
@@ -56,6 +57,38 @@ RSpec.describe "Metanorma::Document::Builder::Source document context" do
       text = text_content(core)
       expect(text).to include("HOOKED MAIN")
       expect(text).to include("HOOKED INCLUDED")
+    end
+  ensure
+    Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id
+  end
+
+  it "advances the current source directory to each included file" do
+    seen = []
+    hook_id = Ceradoc::Hooks.register(:before_parse, name: "spec-current-dir") do |text, format:, **|
+      context = source_class.document_context
+      seen << [text.include?("MAIN_BODY") ? :main :
+               (text.include?("PART_BODY") ? :part : :leaf),
+               context&.current_dir]
+      text
+    end
+
+    Dir.mktmpdir do |dir|
+      sections = File.join(dir, "sections")
+      FileUtils.mkdir_p(sections)
+      File.write(File.join(sections, "part.adoc"),
+                 "== Part\n\nPART_BODY\n\ninclude::leaf.adoc[]\n")
+      File.write(File.join(sections, "leaf.adoc"), "LEAF_BODY\n")
+      docfile = File.join(dir, "main.adoc")
+      source = "= Title\n\n== Main\n\nMAIN_BODY\n\n" \
+               "include::sections/part.adoc[]\n"
+      source_class.parse(source, base_dir: dir,
+                                 resolve_includes: true,
+                                 docfile: docfile)
+
+      by_file = seen.to_h
+      expect(by_file[:main]).to eq(File.expand_path(dir))
+      expect(by_file[:part]).to eq(File.expand_path(sections))
+      expect(by_file[:leaf]).to eq(File.expand_path(sections))
     end
   ensure
     Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id

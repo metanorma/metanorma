@@ -22,6 +22,12 @@ module Metanorma
         # across the document and its includes.
         class Context
           attr_reader :base_dir, :docfile, :attributes
+          # The directory of the source file whose text is being parsed:
+          # the document's own directory at the top level, and the
+          # including file's directory while an included file is parsed.
+          # Source preprocessors resolve paths relative to the file they
+          # are reading through it.
+          attr_accessor :current_dir
 
           def initialize(base_dir: nil, docfile: nil, attributes: nil)
             @base_dir = base_dir && File.expand_path(base_dir)
@@ -32,6 +38,7 @@ module Metanorma
                        end
             @attributes = attributes || {}
             @attributes["docfile"] ||= @docfile if @docfile
+            @current_dir = @docfile ? File.dirname(@docfile) : @base_dir
           end
         end
 

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../../../spec_helper"
+require "fileutils"
+require "tmpdir"
 
 RSpec.describe Metanorma::Document::Builder::Source do
   let(:core) { Ceradoc::CoreModel }
@@ -159,6 +161,36 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(entries.map(&:ref_text)).to eq([nil, "Title of two"])
       expect(entries.first.attr("annotations"))
         .to eq("span:note.display[A note.]")
+    end
+
+    it "splits adjacent entry lines from an included file into entries" do
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "xrefs.adoc"), <<~ADOC)
+          * [[[representation_schema.exp,repo:(current-metanorma-collection/representation_schema.exp)]]]
+          * [[[representation_schema.html,repo:(current-metanorma-collection/representation_schema.html)]]]
+        ADOC
+        source = <<~ADOC
+          = Example
+
+          [bibliography]
+          == Bibliography
+
+          * [[[ISO_1,ISO 1]]]
+
+          include::xrefs.adoc[]
+        ADOC
+        document = described_class.parse(
+          source, format: :asciidoc, base_dir: dir,
+                  resolve_includes: true, docfile: File.join(dir, "main.adoc")
+        )
+        bibliography = nodes_of(document, core::Bibliography).first
+        entries = bibliography.entries
+
+        expect(entries.map(&:anchor_name))
+          .to eq(%w[ISO_1 representation_schema.exp representation_schema.html])
+        expect(entries.map { |entry| entry.ref_text.to_s })
+          .to eq(["", "", ""])
+      end
     end
 
     it "hoists a bibliography nested in a section to the document body" do
@@ -612,6 +644,30 @@ RSpec.describe Metanorma::Document::Builder::Source do
           child.resolve_format_type == "index-concealed"
       end
       expect(stem_index.children.grep(core::StemElement).size).to eq(1)
+    end
+
+    it "keeps a template heading line in a six-dash listing block at column zero" do
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "part.adoc"), <<~ADOC)
+          [data2text,data=yaml]
+          ------
+          {% if true %}
+          === Changes made in edition 2
+          {% endif %}
+          ------
+        ADOC
+        source = "= Example\n\ninclude::part.adoc[]\n"
+        document = described_class.parse(
+          source, format: :asciidoc, base_dir: dir,
+                  resolve_includes: true, docfile: File.join(dir, "main.adoc")
+        )
+        blocks = nodes_of(document, core::ListingBlock) +
+          nodes_of(document, core::SourceBlock)
+        text = blocks.map { |block| block.content.to_s }.join("\n")
+
+        expect(text).to include("=== Changes made in edition 2")
+        expect(text).not_to include(" === Changes made in edition 2")
+      end
     end
   end
 

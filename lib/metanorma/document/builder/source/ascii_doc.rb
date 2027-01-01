@@ -46,6 +46,13 @@ module Metanorma
                 raise ::Ceradoc::IncludeNotFoundError, target
               end
 
+              # The included file's own directory is the source context
+              # for preprocessing its text: the pre-parse hook runs on the
+              # content this returns, and relative paths inside the file
+              # (including in plugin block bodies) resolve against it.
+              source_context = ::Metanorma::Document::Builder::Source.document_context
+              source_context&.current_dir = File.dirname(full)
+
               content = ensure_newline(
                 @resolver.call(target: target, base_dir: base_dir,
                                options: options, context: context)
@@ -143,8 +150,11 @@ module Metanorma
           # resolves outside that root is emitted as an "Unresolved
           # directive" paragraph instead of being read.
           class << self
-            INCLUDE_LITERAL_FENCES = ["----", "....", "++++", "////"].freeze
-            private_constant :INCLUDE_LITERAL_FENCES
+            # An AsciiDoc literal/listing/pass/comment delimiter: four or
+            # more of the delimiter character (a listing block opens with
+            # `----` and may open with `------`).
+            LITERAL_FENCE = /\A(?:-{4,}|\.{4,}|\+{4,}|\/{4,})\z/.freeze
+            private_constant :LITERAL_FENCE
 
             def rewrite_unresolved_includes(content, source_path, root)
               source_dir = File.dirname(File.expand_path(source_path))
@@ -156,7 +166,7 @@ module Metanorma
                   fence = nil if stripped == fence
                   next line
                 end
-                if INCLUDE_LITERAL_FENCES.include?(stripped)
+                if LITERAL_FENCE.match?(stripped)
                   fence = stripped
                   next line
                 end
@@ -207,7 +217,7 @@ module Metanorma
                   out << line
                   next
                 end
-                if %w[---- .... ++++ ////].include?(stripped)
+                if LITERAL_FENCE.match?(stripped)
                   fence = stripped
                   out << line
                   next

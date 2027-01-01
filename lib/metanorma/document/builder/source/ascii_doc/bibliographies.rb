@@ -29,6 +29,13 @@ module Metanorma
               /\A\s*[*+-]\s*\[\[\[([^,\]\n]+)(?:,([^\]\n]*))?\]\]\]\s*(.*)\z/m
             private_constant :ENTRY_PARAGRAPH
 
+            # The start of one bibliography entry inside a paragraph that
+            # holds several consecutive entries: the CoreModel may join
+            # the entry lines with whitespace or nothing, so the marker is
+            # matched at any whitespace/closing-bracket boundary.
+            ENTRY_MARKER = /[*+-]\s*\[\[\[/.freeze
+            private_constant :ENTRY_MARKER
+
             # A `span:key[value]` annotation macro.
             ANNOTATION_MACRO = /span:([^\s\[]+)\[([^\]]*)\]/
             private_constant :ANNOTATION_MACRO
@@ -93,7 +100,7 @@ module Metanorma
               children = Array(section.children)
               return unless children.any? do |child|
                 child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
-                  entry_paragraph(child)
+                  entry_paragraphs(child).any?
               end
 
               if all_bibliography_entries?(children)
@@ -101,8 +108,8 @@ module Metanorma
                 children.each do |child|
                   next if comment?(child)
 
-                  if (entry = entry_paragraph(child))
-                    entries << entry
+                  if (found = entry_paragraphs(child)).any?
+                    entries.concat(found)
                   elsif ignorable_bibliography_paragraph?(child)
                     next
                   else
@@ -126,7 +133,7 @@ module Metanorma
                 next if comment?(child)
                 return false unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
-                if entry_paragraph(child)
+                if entry_paragraphs(child).any?
                   entries += 1
                 elsif ignorable_bibliography_paragraph?(child)
                   next
@@ -140,7 +147,7 @@ module Metanorma
             end
 
             def bibliography_style?(section)
-              metadata_entries = section.attributes.entries
+              metadata_entries = Array(section.attributes&.entries)
               entry = metadata_entries.find do |item|
                 item.is_a?(::Ceradoc::CoreModel::MetadataEntry) &&
                   item.key.to_s == "style"
@@ -154,10 +161,11 @@ module Metanorma
               result = []
               current = nil
               children.each do |child|
-                if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
-                    (entry = entry_paragraph(child))
-                  result << entry
-                  current = entry
+                entries = child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) ?
+                  entry_paragraphs(child) : []
+                if entries.any?
+                  result.concat(entries)
+                  current = entries.last
                 elsif ignorable_bibliography_paragraph?(child)
                   current = nil
                   next
@@ -214,8 +222,9 @@ module Metanorma
                     Array(bibliography.children) + [node]
                   index += 1
                 elsif node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
-                  if (entry = entry_paragraph(node))
-                    add_entry(bibliography, entry)
+                  entries = entry_paragraphs(node)
+                  if entries.any?
+                    entries.each { |entry| add_entry(bibliography, entry) }
                     index += 1
                   elsif ignorable_bibliography_paragraph?(node)
                     index += 1
@@ -237,11 +246,99 @@ module Metanorma
               bibliography.entries = Array(bibliography.entries) + [entry]
             end
 
+            # The entry lines of a paragraph: a paragraph carrying several
+            # consecutive `* [[[anchor...]]]` lines (adjacent entry lines
+            # the AsciiDoc parser leaves as one paragraph when they come
+            # from an included file, as the ISO 10303 schema xrefs list
+            # does) yields one entry per line.
+            def entry_paragraphs(node)
+              unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                entry = entry_paragraph(node)
+                return entry ? [entry] : []
+              end
+
+              text = paragraph_text(node)
+              chunks = entry_line_chunks(text)
+              if chunks.size > 1 && only_entry_lines?(text)
+                return chunks.filter_map { |chunk| entry_from_text(chunk) }
+              end
+              return entry_paragraphs_single(node) if ENTRY_PARAGRAPH.match?(text)
+
+              inline_anchor_entries(node)
+            end
+
+            def entry_paragraphs_single(node)
+              entry = entry_paragraph(node)
+              entry ? [entry] : []
+            end
+
+            # A paragraph whose `[[[anchor,display]]]` marker Ceradoc
+            # parsed as an inline anchor node followed by further adjacent
+            # entry lines: the following entry lines become entries of
+            # their own, and the anchor's entry keeps only its own text.
+            def inline_anchor_entries(node)
+              entry, rest = inline_anchor_parts(node)
+              return [] unless entry
+
+              tail = entry_line_chunks(rest)
+              return [entry] if tail.empty? || !only_entry_lines?(rest)
+
+              entry.ref_text = nil
+              entry.children = []
+              [entry] + tail.filter_map { |chunk| entry_from_text(chunk) }
+            end
+
+            def only_entry_lines?(text)
+              starts = entry_marker_positions(text)
+              return false if starts.empty?
+
+              text[0...starts.first].to_s.strip.empty?
+            end
+
+            def entry_line_chunks(text)
+              starts = entry_marker_positions(text)
+              starts.each_with_index.map do |start, index|
+                finish = starts[index + 1] || text.length
+                text[start...finish]
+              end
+            end
+
+            # Every entry marker position: a list marker followed by the
+            # triple-bracket bibliography anchor, at the start or after
+            # whitespace or the closing bracket of the preceding entry.
+            def entry_marker_positions(text)
+              positions = []
+              offset = 0
+              while (match = ENTRY_MARKER.match(text, offset))
+                index = match.begin(0)
+                previous = index.zero? ? nil : text[index - 1]
+                if index.zero? || previous.match?(/\s/) || previous == "]"
+                  positions << index
+                end
+                offset = match.end(0)
+              end
+              positions
+            end
+
+            def entry_from_text(text)
+              match = ENTRY_PARAGRAPH.match(text) or return
+              entry = ::Ceradoc::CoreModel::BibliographyEntry.new(
+                anchor_name: match[1].to_s.strip,
+                document_id: nilify(match[2]),
+              )
+              annotations, rest = split_annotations(match[3].to_s)
+              ref_text = ref_text(rest)
+              entry.ref_text = ref_text unless ref_text.empty?
+              attach_annotations(entry, annotations) unless annotations.empty?
+              entry
+            end
+
             def entry_paragraph(node)
               text = paragraph_text(node)
               match = ENTRY_PARAGRAPH.match(text)
               unless match
-                return inline_anchor_entry(node, text)
+                entry, = inline_anchor_parts(node)
+                return entry
               end
 
               entry = ::Ceradoc::CoreModel::BibliographyEntry.new(
@@ -265,8 +362,9 @@ module Metanorma
             # An entry whose `[[[anchor,display]]]` marker Ceradoc parsed as
             # an inline anchor node: the leading text ends with the list
             # marker `* [`, the anchor node carries `anchor,display`, and
-            # the following text starts with the closing bracket.
-            def inline_anchor_entry(node, text)
+            # the following text starts with the closing bracket. Returns
+            # the entry and the paragraph text after the closing bracket.
+            def inline_anchor_parts(node)
               return unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
 
               children = Array(node.children)
@@ -300,7 +398,7 @@ module Metanorma
               end
               remainder.concat(Array(children[3..]))
               entry.children = remainder unless remainder.empty?
-              entry
+              [entry, rest]
             end
 
             def paragraph_text(node)
