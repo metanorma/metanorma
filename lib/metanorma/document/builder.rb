@@ -52,12 +52,14 @@ module Metanorma
       autoload :LinkProtect, "#{__dir__}/builder/link_protect"
       autoload :Locality, "#{__dir__}/builder/locality"
       autoload :MathCleanup, "#{__dir__}/builder/math_cleanup"
+      autoload :NumberMacros, "#{__dir__}/builder/number_macros"
       autoload :Source, "#{__dir__}/builder/source"
       autoload :SvgImages, "#{__dir__}/builder/svg_images"
       autoload :TableColumns, "#{__dir__}/builder/table_columns"
       include Blocks
       include ExtensionMetadata
       include MathCleanup
+      include NumberMacros
 
       # The flavor's model root, or the shared Standoc root when the flavor
       # table has no model for the type.
@@ -1027,7 +1029,7 @@ module Metanorma
 
       def inline_content(target, node, path, children: nil)
         if node.is_a?(CORE::TextContent)
-          append(target, "#text", smart_text(node.text)) unless node.text.nil?
+          number_macro_text(target, node.text) unless node.text.nil?
           return
         end
 
@@ -1061,7 +1063,7 @@ module Metanorma
                 text = " #{text}"
               end
               text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
-              append(target, "#text", smart_text(text)) unless text.empty?
+              number_macro_text(target, text) unless text.empty?
             else
               @smart_prev = " " if i.positive? &&
                 line_break_node?(children[i - 1])
@@ -1103,7 +1105,7 @@ module Metanorma
                                           width: node.width, height: node.height,
                                           inline_svg: inline))
         when CORE::TextContent
-          append(parent, "#text", smart_text(node.text))
+          number_macro_text(parent, node.text)
         when CORE::TermElement
           refterm, renderterm, options = term_concept_parts(node.content)
           concept = C::Inline::ConceptElement.new
