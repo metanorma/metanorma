@@ -9,6 +9,7 @@ require_relative "../../metanorma/utils"
 require_relative "render"
 require_relative "localbib"
 require_relative "init"
+require_relative "../validate/validation_abort"
 require_relative "../../mn-requirements"
 
 module Metanorma
@@ -17,6 +18,10 @@ module Metanorma
       FONTS_MANIFEST = "fonts-manifest".freeze
 
       attr_accessor :log
+      # :return makes validation-stop paths (clean_abort) raise
+      # Metanorma::ValidationAbort instead of aborting the process; used by
+      # compile runs that return diagnostics to a library caller.
+      attr_accessor :validation_gate
 
       def xml_root_tag
         "metanorma"
@@ -100,11 +105,13 @@ module Metanorma
       end
 
       def clean_abort(msg, file = nil)
-        if file
+        if file && validation_gate != :return
           doc = to_xml(file)
           File.open("#{@filename}.xml.abort", "w:UTF-8") { |f| f.write(doc) }
         end
         clean_exit
+        validation_gate == :return and
+          raise Metanorma::ValidationAbort.new(msg)
         abort(msg)
       end
 

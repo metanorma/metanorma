@@ -13,20 +13,25 @@ module Metanorma
       # +type+ is the flavor's backend identifier; the model root comes
       # from +options[:type]+.
       def process(file, filename, type, options = {})
+        docfile = options[:docfile] || filename
         core = Metanorma::Document::Builder::Source.parse(
           file,
           base_dir: options[:base_dir] ||
             File.dirname(File.expand_path(filename || ".")),
           resolve_includes: options.fetch(:resolve_includes, true),
-          docfile: filename,
+          docfile: docfile,
         )
         node = Metanorma::Document::Builder::Attributes.from_document(
-          core, filename:, backend: type, output_dir: options[:output_dir],
+          core, filename: docfile, backend: type,
+                    output_dir: options[:output_dir],
                     novalid: options[:novalid], log: options[:log],
                     extra_attributes: options[:model_attributes] || {},
         )
         builder = Metanorma::Document::Builder
         converter = builder::FlavorConverter.for(type, node)
+        if options[:validation_gate]
+          converter.validation_gate = options[:validation_gate]
+        end
         root = builder.build(
           core,
           root_class: builder.root_class_for(options[:type]),

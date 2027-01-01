@@ -54,6 +54,83 @@ $ gem install metanorma-cli
 
 See the https://www.metanorma.org[Metanorma website] for details.
 
+=== Compile contract API
+
+The programmatic compile surface is a typed contract that returns its
+artifacts in memory. A caller describes its requirements as a
+`Metanorma::Compile::Contract` and receives a
+`Metanorma::Compile::Contract::Result`:
+
+[source,ruby]
+----
+result = Metanorma::Compile::Contract.compile(
+  document: "document.adoc",       # or source: "= Title\n...\n"
+  flavor: "iso",                   # the standard type
+  frontend: "model",               # the source front end (default)
+  outputs: ["xml", "html"],        # requested output formats (default ["xml"])
+  options: { agree_to_terms: true, install_fonts: false },
+  validation: { enabled: true },
+  profile: false,
+)
+
+result.ok?                         # true when every requested artifact was produced
+result.artifacts                   # Array<Contract::Artifact>, in requested order
+xml = result.artifact(:xml)        # or result.artifacts[0]
+xml.content                        # bytes in memory (String)
+xml.bytes                          # alias of content
+xml.size                           # bytesize
+xml.digest                         # SHA-256 hex digest of content
+xml.digest_algorithm               # "sha256"
+xml.media_type                     # e.g. "application/xml"
+xml.name                           # logical file name, e.g. "document.xml"
+xml.semantics                      # e.g. "semantic-xml"
+xml.model                          # typed Metanorma document model (XML artifacts,
+                                   # parsed lazily from content)
+xml.model_flavor                   # flavor whose model +model+ parses
+result.errors                      # Array<String> human-readable failures
+result.diagnostics                 # Array<Metanorma::Diagnostic>
+result.error_diagnostics           # diagnostics whose policy is "error"
+result.metadata                    # Contract::Metadata provenance and phase timings
+result.timings                     # Array<Contract::Timing>
+----
+
+A contract specifies:
+
+* `document` (a source path, `.adoc` or `.xml`) or `source` (inline source
+  text); for inline source, `filename` names the logical input file and
+  `base_dir` anchors relative includes and assets;
+* `flavor` (the standard type, e.g. `generic`, `iso`);
+* `frontend` (default `model`);
+* `outputs` (requested output formats, default `["xml"]`);
+* `options`: typed `Contract::Options` (`agree_to_terms`, `install_fonts`,
+  `continue_without_fonts`, `unresolved_eref_markers`, `fonts`,
+  `base_asset_path`, `filename_template`; font installation is off by default
+  and requires `agree_to_terms: true`);
+* `validation`: typed `Contract::Validation` (`enabled`, default `true`);
+* `profile`: enable the compile phase profiler (the result always carries
+  the phase timings).
+
+`Metanorma::Compile::Contract.new(...).compile` (and the class helpers
+`Contract.compile(**attributes)` and `Metanorma::Compile.compile(contract)`)
+never abort the process, write a diagnostics file beside the source, or print
+to the console. A compile or validation failure returns a `Result` with
+`status: "failed"`, its typed diagnostics and errors; a run where some
+requested artifacts were produced is `"partial"`. The compile runs in a
+private temporary directory that is removed before the `Result` is returned,
+so nothing is written to the source document's directory or the caller's
+working directory. Requested artifacts are returned as objects, not as disk
+paths; a caller does not need to derive or read an output file path.
+
+A `Result`, `Artifact`, `Contract` and `Options` are `lutaml-model` models:
+`to_json` / `from_json`, `to_yaml` / `from_yaml` and `to_hash` / `from_hash`
+work through their declared mappings. Since artifact content may be binary
+(PDF, DOCX), the JSON/YAML/hash wire form encodes `content` as base64.
+
+For compatibility with existing callers, the historical instance method
+`Metanorma::Compile.new.compile(filename, options)` keeps its previous
+behavior (writes outputs to `output_dir` or the source directory and gates on
+error-policy diagnostics).
+
 === Compile stages and profiling
 
 By default, each compile phase logs one line when it ends, and the run logs a

@@ -67,27 +67,49 @@ module Metanorma
         processor&.converter_backend || canonical
       end
 
+      # The error a library caller receives from {.load_flavor} with
+      # +on_failure: :raise+ instead of a process abort. +diagnostic+ is
+      # the typed :parse error Diagnostic describing the failure.
+      class FlavorLoadError < StandardError
+        attr_reader :diagnostic
+
+        def initialize(message, diagnostic: nil)
+          super(message)
+          @diagnostic = diagnostic
+        end
+      end
+
       # Load the flavor gem for +stdtype+ if its processor is not yet
       # registered, and return the canonical flavor symbol.
       #
-      # On a fatal LoadError, a :parse Diagnostic is emitted to +log+
-      # (when given) and +abort+ is called via {Metanorma::Util#log}
+      # By default a fatal LoadError emits a :parse Diagnostic to +log+
+      # (when given) and calls +abort+ via {Metanorma::Util#log}
       # (severity +:fatal+); no error file is written. If the gem loads
       # but does not register a processor under the expected canonical
-      # name, the same fatal-abort path runs.
+      # name, the same fatal-abort path runs. A library caller (e.g.
+      # Metanorma::Compile::Contract) passes +on_failure: :raise+ to
+      # receive {FlavorLoadError} carrying the Diagnostic instead, with no
+      # process exit or console output.
       #
       # @param stdtype [Symbol, String] standard type or taste name.
       # @param log [Metanorma::Utils::Log, nil] log a load failure goes to.
+      # @param on_failure [Symbol, nil] nil aborts the process as before;
+      #   :raise raises {FlavorLoadError}.
       # @return [Symbol] canonical flavor symbol.
-      def load_flavor(stdtype, log: nil)
+      def load_flavor(stdtype, log: nil, on_failure: nil)
         canonical = taste2flavor(stdtype)
         registered?(canonical) and return canonical
         gem_name = stdtype2flavor_gem(canonical)
-        gem_installed?(gem_name) or return flavor_unknown(gem_name, stdtype)
-        require_flavor_gem(gem_name, stdtype, log)
-        canonical = load_taste_base(stdtype, canonical, gem_name, log) or
-          return
-        registered?(canonical) or flavor_unsupported(gem_name, stdtype)
+        gem_installed?(gem_name) or
+          return flavor_unknown(
+            gem_name, stdtype, log: log, on_failure: on_failure
+          )
+        require_flavor_gem(gem_name, stdtype, log, on_failure: on_failure)
+        canonical = load_taste_base(stdtype, canonical, gem_name, log,
+                                    on_failure: on_failure) or return
+        registered?(canonical) or
+          flavor_unsupported(gem_name, stdtype, log: log,
+                                               on_failure: on_failure)
         canonical
       end
 
@@ -95,12 +117,18 @@ module Metanorma
       # metanorma-pdfa) registers the taste at load; the taste then
       # resolves to its base flavor, whose gem supplies the processor.
       # Returns the resolved flavor, or nil when its gem is unknown.
-      def load_taste_base(stdtype, canonical, gem_name, log)
+      def load_taste_base(stdtype, canonical, gem_name, log,
+                          on_failure: nil)
         resolved = taste2flavor(stdtype)
         resolved == canonical || registered?(resolved) and return resolved
         base_gem = stdtype2flavor_gem(resolved)
-        gem_installed?(base_gem) or return flavor_unknown(base_gem, stdtype)
-        base_gem == gem_name or require_flavor_gem(base_gem, stdtype, log)
+        gem_installed?(base_gem) or
+          return flavor_unknown(
+            base_gem, stdtype, log: log, on_failure: on_failure
+          )
+        base_gem == gem_name or
+          require_flavor_gem(base_gem, stdtype, log,
+                             on_failure: on_failure)
         resolved
       end
 
@@ -108,18 +136,34 @@ module Metanorma
         Metanorma::Registry.instance.supported_backends.include?(flavor)
       end
 
+      FLAVOR_UNKNOWN_RULE = "METANORMA_FLAVOR_UNKNOWN"
+      FLAVOR_UNSUPPORTED_RULE = "METANORMA_FLAVOR_UNSUPPORTED"
+
       # An unknown standard type resolves to a gem name nothing installed
       # provides; requiring it would surface a raw LoadError named after
       # arbitrary user input. Degrade to the fatal warning instead — the
       # error-log/report ceremony is for gems that exist but fail to load.
-      def flavor_unknown(gem_name, stdtype)
-        Metanorma::Util.log(<<~MSG, :fatal)
+      def flavor_unknown(gem_name, stdtype, log: nil, on_failure: nil)
+        msg = <<~MSG
           Error: the standard type `#{stdtype}` is unknown to Metanorma:
           no `#{gem_name}` gem is installed.
 
           Check the requested standard type, or install the gem that
           provides it.
         MSG
+        diagnostic = flavor_unknown_diagnostic(gem_name, stdtype, msg)
+        fail_flavor(msg, log: log, on_failure: on_failure,
+                         diagnostic: diagnostic)
+      end
+
+      def flavor_unknown_diagnostic(gem_name, stdtype, message)
+        Metanorma::Diagnostic.new(
+          rule_id: FLAVOR_UNKNOWN_RULE, stage: "parse", severity: 0,
+          policy: "error", message_ref: FLAVOR_UNKNOWN_RULE,
+          message: message.strip,
+          context: "standard type `#{stdtype}` resolves to missing gem " \
+                   "`#{gem_name}`"
+        )
       end
 
       def gem_installed?(gem_name)
@@ -146,14 +190,14 @@ module Metanorma
       # @param stdtype [Symbol, String] standard type for the user-facing
       #   info log line.
       # @param log [Metanorma::Utils::Log, nil] log the failure goes to.
-      def require_flavor_gem(gem_name, stdtype, log = nil)
+      def require_flavor_gem(gem_name, stdtype, log = nil, on_failure: nil)
         Metanorma::Util.log("[metanorma] Info: Loading `#{gem_name}` gem " \
                             "for standard type `#{stdtype}`.", :info)
         require flavor_require_path(gem_name, stdtype)
         Metanorma::Util.log("[metanorma] Info: gem `#{gem_name}` loaded.",
                             :info)
       rescue LoadError => e
-        flavor_load_failure(e, gem_name, log)
+        flavor_load_failure(e, gem_name, log, on_failure: on_failure)
       end
 
       FLAVOR_LOAD_RULE = "METANORMA_FLAVOR_LOAD"
@@ -200,8 +244,9 @@ module Metanorma
       # @param gem_name [String] gem name that failed to load.
       # @param log [Metanorma::Utils::Log, nil] log the diagnostic goes to.
       # @return [void] (calls +abort+ via {Metanorma::Util#log}).
-      def flavor_load_failure(err, gem_name, log = nil)
-        log&.emit(flavor_load_diagnostic(err, gem_name))
+      def flavor_load_failure(err, gem_name, log = nil, on_failure: nil)
+        diagnostic = flavor_load_diagnostic(err, gem_name)
+        log&.emit(diagnostic)
         msg = <<~MSG
           Error: #{err.message}
           Metanorma has encountered an exception.
@@ -214,7 +259,8 @@ module Metanorma
 
           - The Metanorma team
         MSG
-        Metanorma::Util.log(msg, :fatal)
+        fail_flavor(msg, log: log, on_failure: on_failure,
+                         diagnostic: diagnostic, emit: false)
       end
 
       # Fatal-abort path for the case where the flavor gem loaded but
@@ -224,10 +270,31 @@ module Metanorma
       # @param stdtype [Symbol, String] standard type that the gem did
       #   not register a processor for.
       # @return [void] (calls +abort+ via {Metanorma::Util#log}).
-      def flavor_unsupported(gem_name, stdtype)
-        Metanorma::Util.log("[metanorma] Error: The `#{gem_name}` gem does " \
-                            "not support the standard type #{stdtype}. " \
-                            "Exiting.", :fatal)
+      def flavor_unsupported(gem_name, stdtype, log: nil, on_failure: nil)
+        msg = "[metanorma] Error: The `#{gem_name}` gem does " \
+              "not support the standard type #{stdtype}. Exiting."
+        diagnostic = Metanorma::Diagnostic.new(
+          rule_id: FLAVOR_UNSUPPORTED_RULE, stage: "parse", severity: 0,
+          policy: "error", message_ref: FLAVOR_UNSUPPORTED_RULE,
+          message: msg,
+          context: "gem `#{gem_name}` loaded without a processor for " \
+                   "`#{stdtype}`"
+        )
+        fail_flavor(msg, log: log, on_failure: on_failure,
+                         diagnostic: diagnostic)
+      end
+
+      # Report a flavor resolution failure either as the historical fatal
+      # abort or, for library callers with +on_failure: :raise+, as a
+      # {FlavorLoadError} carrying the typed Diagnostic.
+      def fail_flavor(message, on_failure:, diagnostic: nil, log: nil,
+                      emit: true)
+        if on_failure == :raise
+          log&.emit(diagnostic) if diagnostic && emit
+          raise FlavorLoadError.new(message.to_s.strip,
+                                    diagnostic: diagnostic)
+        end
+        Metanorma::Util.log(message, :fatal)
       end
     end
   end

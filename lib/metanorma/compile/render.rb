@@ -347,6 +347,7 @@ module Metanorma
     def isodoc_error_process(err)
       msg = "#{err.class}: #{err.message}"
       @errors << msg
+      @on_error == :return and return
       puts msg
       puts err.backtrace.join("\n")
     end

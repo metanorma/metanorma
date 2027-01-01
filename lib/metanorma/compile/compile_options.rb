@@ -128,6 +128,7 @@ module Metanorma
       end
 
       def get_extensions(options)
+        @output_formats = effective_output_formats(options)
         ext = extract_extensions(options)
         !ext.include?(:presentation) && ext.any? do |e|
           uses_presentation_xml?(e, options)
@@ -144,7 +145,7 @@ module Metanorma
       end
 
       def extract_extensions(options)
-        formats = effective_output_formats(options)
+        formats = @output_formats ||= effective_output_formats(options)
         options[:extension_keys] ||=
           default_output_formats(options).reduce([]) { |memo, (k, _)| memo << k }
         one_word_format(supported_extensions(options, formats), formats)

@@ -40,6 +40,7 @@ require_relative "relaton_drop"
 require_relative "render"
 require_relative "phase_timer"
 require_relative "ractor_seal"
+require_relative "../validate/validation_abort"
 
 module Metanorma
   class Compile
@@ -63,10 +64,20 @@ module Metanorma
     # @param log [Metanorma::Utils::Log, nil] the log this compile reports
     #   to, e.g. a collection's, so a flavor load that aborts lands in the
     #   caller's diagnostics; a fresh log when nil.
-    def initialize(log: nil)
+    # @param on_error [Symbol] :abort (default, the historical CLI
+    #   contract: error-policy diagnostics abort the process and the
+    #   report file is written next to the output) or :return (library
+    #   contract: no process exit, no diagnostics file or console output;
+    #   stage errors are recorded as diagnostics in +log+ and the caller
+    #   inspects them, e.g. Metanorma::Compile::Contract).
+    def initialize(log: nil, on_error: :abort)
+      %i(abort return).include?(on_error) or
+        raise ArgumentError, "on_error must be :abort or :return, got " \
+                             "#{on_error.inspect}"
       @registry = Metanorma::Registry.instance
       @errors = []
       @fontist_installed = false
+      @on_error = on_error
       @log = log || Metanorma::Utils::Log.new
     end
 
@@ -193,6 +204,7 @@ module Metanorma
       @diagnostics_basename = diagnostics_basename(filename, options)
       validate_options!(options)
       options[:log] = @log
+      options[:validation_gate] = :return if @on_error == :return
     end
 
     # A filename template names the JSON from the bibliographic data, which
@@ -217,14 +229,17 @@ module Metanorma
     # stderr. A run that failed before its options were processed has no
     # basename, and writes nothing.
     def clean_exit(options)
+      @on_error == :return and return
       no_valid?(options) || @diagnostics_basename.nil? and return
       @log.write_diagnostics(@diagnostics_basename)
     end
 
     # The build gate, run after clean_exit has written the report: a
     # diagnostic whose policy resolves to error stops the build with a
-    # non-zero exit. novalid builds are not gated.
+    # non-zero exit. novalid builds are not gated. A compile created with
+    # on_error: :return never aborts: its caller owns the diagnostics.
     def gate!(options)
+      @on_error == :return and return
       no_valid?(options) || @diagnostics_basename.nil? and return
       failures = @log.gate_failures
       failures.empty? and return
@@ -247,6 +262,20 @@ module Metanorma
     end
 
     def stage_failed?(err, stage, options)
+      # In :return mode the caller receives the result, not a process
+      # exit: a stage exception is always captured as an error-policy
+      # diagnostic of its stage, even for a novalid build or a suppressed
+      # diagnostic.
+      if @on_error == :return
+        # A validation stop already recorded its error-policy diagnostic
+        # in the log; only an unexplained failure becomes an exception
+        # diagnostic of this stage.
+        unless err.is_a?(Metanorma::ValidationAbort) &&
+            !@log.gate_failures.empty?
+          @log.emit(Metanorma::Diagnostic.from_exception(err, stage:))
+        end
+        return true
+      end
       no_valid?(options) || @diagnostics_basename.nil? and return false
       diagnostic = Metanorma::Diagnostic.from_exception(err, stage:)
       @log.emit(diagnostic)&.policy == "error"
@@ -424,10 +453,15 @@ module Metanorma
     # e.g. new attributes from Metanorma taste
     def update_options_after_preprocessing(file, options)
       new_options = { extension_keys: options[:extension_keys] }
-      Tempfile.open(["tmp", ".adoc"], encoding: "UTF-8") do |f|
-        f.write(file)
-        f.close
-        new_options = extract_options(f, new_options)
+      tempfile = Tempfile.new(["tmp", ".adoc"], encoding: "UTF-8")
+      begin
+        tempfile.write(file)
+        tempfile.close
+        new_options = extract_options(tempfile, new_options)
+      ensure
+        # close! unlinks now: a closed Tempfile whose finalizer only runs
+        # at process exit would leave its file behind in the temp dir.
+        tempfile.close!
       end
       new_options.compact!
       new_options.delete(:filename)
@@ -462,6 +496,16 @@ module Metanorma
       end
     end
 
+    # The path this compile writes (or would write) +ext+ to, once output
+    # paths are prepared; nil before that and for a format the flavor
+    # does not offer. Mirrors process_ext's output naming, including the
+    # harness formats (mko, json) that are not in the processor's own
+    # table.
+    def output_path(ext)
+      suffix = @output_formats&.[](ext.to_sym) or return nil
+      @output_filename&.with_extension(suffix)
+    end
+
     def process_compile_dummy(flavor)
       file = Tempfile.new(%w(tmp .adoc))
       file.write <<~OUTPUT
@@ -483,3 +527,5 @@ module Metanorma
     end
   end
 end
+
+require_relative "contract"

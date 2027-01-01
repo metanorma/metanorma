@@ -41,6 +41,11 @@ module Metanorma
     # spawning a JVM inside this Ractor (see Output::XslfoPdf#convert).
     attr_accessor :pdf_service
 
+    # When true, compile legs suppress the console output of external
+    # wrappers (e.g. mn2pdf's command echo) so a library caller receives
+    # its report only through the returned result object.
+    attr_accessor :capture_console
+
     attr_writer :configuration
 
     def initialize(configuration: nil, generic_configuration: nil,

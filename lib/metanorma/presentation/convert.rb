@@ -143,8 +143,16 @@ module Metanorma
       teardown_workdir unless debug
     end
 
-    # Remove the work root if and only if this converter created it.
+    # Remove the work root if and only if this converter created it, and
+    # release the persisted tempfiles collected during conversion (e.g.
+    # data-URI images and the XML handed to mn2pdf).
     def teardown_workdir
+      Array(@tempfile_cache).each do |file|
+        file&.close!
+      rescue StandardError
+        nil
+      end
+      @tempfile_cache = []
       @workdir && @workdir_owner and FileUtils.rm_rf(@workdir)
     end
 
