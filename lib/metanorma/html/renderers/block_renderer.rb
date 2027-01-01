@@ -605,7 +605,8 @@ module Metanorma
             dt_html = coordinator.render_mixed_inline(dt)
             dd = dl.dd&.[](i)
             dd_html = dd ? coordinator.render_mixed_inline(dd) : nil
-            { "dt" => dt_html, "dd" => dd_html }
+            dt_attrs = element_attrs(id: safe_attr(dt, :id))
+            { "dt" => dt_html, "dt_attrs" => dt_attrs, "dd" => dd_html }
           end || []
           html = render_liquid("_definition_list.html.liquid", {
                                  "attrs" => attrs,
