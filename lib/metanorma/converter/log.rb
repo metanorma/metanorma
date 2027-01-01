@@ -266,6 +266,7 @@ module Metanorma
                      error: "(Error from Relaton) %s",
                      severity: 3 },
 
+        STANDOC_80: { category: "Schematron", error: "%s", severity: 2 },
       }.freeze
       Ractor.make_shareable(STANDOC_LOG_MESSAGES)
       # rubocop:enable Naming/VariableNumber

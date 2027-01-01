@@ -59,3 +59,24 @@ IDs preserve the original context and line.
 template parameter. The code's registered severity governs the validation
 diagnostic, so use the matching severity in YAML. Existing suppression,
 severity overrides and the error gate apply to the resulting diagnostic.
+
+## Flavor Schematron file
+
+A flavor's validator can name a Schematron file, relative to the directory of the file that defines the method:
+
+```ruby
+def schematron_file
+  "flavor.sch"
+end
+```
+
+Failed assertions and successful reports are logged as `STANDOC_80` warnings.
+The rules read the XML before the Metanorma namespace is added, so contexts and tests name elements without a prefix.
+A file that is missing or does not compile stops the build.
+
+The Leptris Schematron engine has limits:
+
+- `<value-of>` and `<name/>` in a message give no text.
+- A `role` attribute does not change the severity.
+- An XPath expression it cannot read raises no error, and the rule reports nothing.
+- A rule whose context is an attribute gives findings with no element or line.

@@ -474,6 +474,120 @@ RSpec.describe Metanorma::Standoc do
     end
   end
 
+  describe "flavor Schematron file" do
+    let(:schematron) do
+      <<~SCH
+        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
+          <pattern>
+            <rule context="clause">
+              <assert test="title">Clause needs a title</assert>
+              <report test="@obligation = 'informative'">Informative clause</report>
+            </rule>
+          </pattern>
+        </schema>
+      SCH
+    end
+
+    def findings(body, sch: schematron, header: "")
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "flavor.sch")
+        File.write(path, sch) if sch
+        allow_any_instance_of(Metanorma::Standoc::Validate)
+          .to receive(:schematron_file).and_return(path)
+        input = "= T\nA\n:docfile: test.adoc\n:nodoc:\n#{header}\n#{body}"
+        Dir.chdir(dir) do
+          Asciidoctor.convert(input, *OPTIONS)
+          JSON.parse(File.read("test.diagnostics.json"))["diagnostics"]
+            .select { |d| d["rule_id"] == "STANDOC_80" }
+        end
+      end
+    end
+
+    it "logs the failed assertions and reports of a failing document" do
+      found = findings("[obligation=informative]\n== Clause\n\nPara\n")
+
+      expect(found.map { |d| d["message"] }).to eq(["Informative clause"])
+      expect(findings("[%untitled]\n== {blank}\n\nPara\n")
+        .map { |d| [d["message"], d.dig("source_span", "line").nil?] })
+        .to eq([["Clause needs a title", false]])
+    end
+
+    it "passes a good document" do
+      expect(findings("== Clause\n\nPara\n")).to be_empty
+    end
+
+    ["<schema", "<other/>", nil].each do |sch|
+      it "stops with a message naming a broken or missing file: " \
+         "#{sch.inspect}" do
+        expect { findings("== Clause\n\nPara\n", sch: sch) }
+          .to raise_error(SystemExit)
+          .and output(/Schematron validation with .*flavor.sch failed/)
+          .to_stderr
+      end
+    end
+
+    it "locates a text node finding and keeps the whole message" do
+      sch = schematron.sub('context="clause"', 'context="clause/title/text()"')
+        .sub(%r{<assert.*</report>}m,
+             '<assert test="false()">Title :: required</assert>')
+      found = findings("== Clause\n\nPara\n", sch: sch)
+
+      expect(found.map { |d| d["message"] }).to eq(["Title: required"])
+    end
+
+    it "logs a finding on a comment or an attribute" do
+      xml = '<metanorma><clause id="c"><!--x--></clause></metanorma>'
+      %w[clause/comment() clause/@id].each do |context|
+        converter = Metanorma::Standoc::Converter.new(:standoc, {})
+        converter.init_image(Asciidoctor.load(""))
+        validator = Metanorma::Standoc::Validate.new(converter)
+        sch = schematron.sub('context="clause"', "context=\"#{context}\"")
+          .sub(%r{<assert.*</report>}m, '<assert test="false()">No</assert>')
+        Tempfile.create(["flavor", ".sch"]) do |file|
+          File.write(file.path, sch)
+          allow(validator).to receive(:schematron_file).and_return(file.path)
+          validator.schematron_file_validate(Moxml.new.parse(xml))
+        end
+
+        expect(converter.log.diagnostics.map(&:message)).to eq(["No"])
+      end
+    end
+
+    it "runs the file when a flavor checks content without validate" do
+      converter = Metanorma::Standoc::Converter.new(:standoc, {})
+      converter.init_image(Asciidoctor.load(""))
+      validator = Metanorma::Standoc::Validate.new(converter)
+      allow(validator).to receive(:schematron_file_validate)
+      doc = Moxml.new.parse("<metanorma/>")
+      validator.content_validate(doc)
+
+      expect(validator).to have_received(:schematron_file_validate).with(doc)
+    end
+
+    it "resolves a relative name beside the file that defines it" do
+      flavor = Class.new(Metanorma::Standoc::Validate) do
+        def schematron_file
+          "../fixtures/absent.sch"
+        end
+      end
+      converter = Metanorma::Standoc::Converter.new(:standoc, {})
+      allow(converter).to receive(:clean_abort) { |msg, _| raise msg }
+      subclass = Class.new(flavor)
+      subclass._file = "/elsewhere/validate.rb"
+
+      expect do
+        subclass.new(converter)
+          .schematron_file_validate(Moxml.new.parse("<metanorma/>"))
+      end.to raise_error(/#{File.expand_path('../fixtures', __dir__)}.absent/)
+    end
+
+    it "runs no Schematron file unless the flavor names one" do
+      expect(Metanorma::Standoc::Validate.new(
+        Metanorma::Standoc::Converter.new(:standoc, {}),
+      ).schematron_file).to be_nil
+    end
+  end
+
   describe "Schematron model rules" do
     let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
     let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
