@@ -94,6 +94,94 @@ module Metanorma
       nil
     end
 
+    # Warm the pubid memo for a batch of identifiers in one flavor-major
+    # pass. Each string goes through exactly the flavor walk
+    # {#pubid_parse_uncached} performs (same registry order, same result),
+    # transposed so every flavor's grammar is loaded once for the whole
+    # set: walking flavor-by-flavor per string thrashes parsanol's bounded
+    # grammar-handle cache when a document carries many distinct
+    # identifiers (SRL part 41: 594 schema-reference ids x 61 flavors).
+    def pubid_parse_many(strings)
+      strings = Array(strings).uniq
+      strings.empty? and return
+
+      context = Metanorma::Context.current
+      memo = context.fetch(:isodoc_pubid_parse_memo) { {} }
+      pending = strings.reject do |string|
+        context.synchronize(:isodoc_pubid_parse_memo) { memo.key?(string) }
+      end
+      pending.empty? and return
+
+      Pubid.eager_load_flavors!
+      state = pending.to_h do |string|
+        [string, { parsed_any: false, plain_roundtrip: false,
+                   canonicalized: false, annotated: nil, done: false }]
+      end
+      Pubid::Registry.flavors.each_value do |flavor|
+        next unless flavor.respond_to?(:parse)
+
+        state.each do |string, entry|
+          next if entry[:done]
+
+          begin
+            parsed = flavor.parse(string)
+            next if publisher_replaced?(string, parsed)
+
+            entry[:parsed_any] = true
+            if parsed.to_s == string
+              annotated = parsed.to_s(annotated: true)
+              if annotated != parsed.to_s
+                entry[:annotated] = annotated
+                entry[:done] = true
+              else
+                entry[:plain_roundtrip] = true
+              end
+            elsif dash_normalize(parsed.to_s) == dash_normalize(string)
+              entry[:canonicalized] = true
+            end
+          rescue StandardError
+            next
+          end
+        end
+      end
+      context.synchronize(:isodoc_pubid_parse_memo) do
+        state.each do |string, entry|
+          next if memo.size >= PUBID_PARSE_MEMO_MAX
+
+          memo[string] = if entry[:annotated]
+                           entry[:annotated]
+                         elsif entry[:parsed_any] &&
+                             !entry[:plain_roundtrip] &&
+                             !entry[:canonicalized]
+                           string
+                         end
+        end
+      end
+    end
+
+    # Prefetch the pubid annotation of raw docidentifier strings: applies
+    # the same guards and normalization {#std_docid_semantic} applies
+    # before it can reach {#pubid_parse}, then warms the memo in one
+    # {#pubid_parse_many} pass. Conversion is unaffected: the memoized
+    # value is what the per-identifier call would have computed.
+    def std_docid_semantic_prefetch(ids)
+      strings = Array(ids).filter_map do |raw|
+        std_docid_semantic_prefetch_id(raw)
+      end
+      pubid_parse_many(strings)
+    end
+
+    # The identifier {#std_docid_semantic} hands to {#pubid_parse}: nil
+    # for the values it returns unchanged and for a converter that does
+    # not annotate docidentifiers.
+    def std_docid_semantic_prefetch_id(raw)
+      annotate_docid?(raw) or return nil
+      return nil if raw.nil? || raw.empty? || raw == "IEV" ||
+        /^\[?\d+\]?$/.match?(raw)
+
+      raw.gsub("\u00a0", " ").sub(/\A\[(.+)\]\Z/m, "\\1")
+    end
+
     # Compare strings ignoring dash FORM (em-dash / double dash / single
     # dash), so a parse that only canonicalizes punctuation is not
     # mistaken for structure synthesis.

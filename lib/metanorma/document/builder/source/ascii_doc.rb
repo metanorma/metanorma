@@ -1097,18 +1097,23 @@ module Metanorma
             end
 
             # The parse model and the CoreModel of the source text.
-            # Ceradoc's combined parse produces both from one native parse
-            # when the protected text is the source text; protected
-            # markers alter the source, so the text is parsed for each
-            # layer on its own.
+            # Ceradoc's combined parse produces both from one native parse;
+            # the protection markers (footnote roles, quoted backticks)
+            # only rewrite inline bytes and never change block structure,
+            # so the protected text is parsed once and the parse model's
+            # text is restored to the source bytes afterwards (see
+            # {#restore_model_protected_markers}). Only a Ceradoc without
+            # the combined parse falls back to parsing each layer alone.
             def parse_layers(parse_text, protected_text, protect_markers)
-              if !protect_markers &&
-                  ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
-                model_and_core(parse_text)
-              else
-                [parse_model(parse_text),
-                 ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
+              if ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
+                if protect_markers
+                  model, core = model_and_core(protected_text)
+                  return [model && restore_model_protected_markers(model), core]
+                end
+                return model_and_core(parse_text)
               end
+              [parse_model(parse_text),
+               ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
             end
 
             def model_and_core(text)
@@ -1349,6 +1354,65 @@ module Metanorma
                     restore_protected_markers(value, seen)
                   end
                 end
+              end
+            end
+
+            # The source byte each protection marker replaced. The parse
+            # model is paired against the source, so its text is restored
+            # to the source bytes (where the CoreModel renders an escaped
+            # bracket as literal text, the source spelled a backslash).
+            MODEL_MARKER_SOURCE = {
+              FOOTNOTE_ROLE_OPEN => "[",
+              FOOTNOTE_ROLE_CLOSE => "]",
+              FOOTNOTE_QUOTE => "`",
+              FOOTNOTE_INNER_OPEN => "[",
+              FOOTNOTE_INNER_CLOSE => "]",
+              FOOTNOTE_ESCAPE => "\\",
+            }.freeze
+            private_constant :MODEL_MARKER_SOURCE
+
+            # Restore the protection markers in the paired AsciiDoc parse
+            # model: when the model is parsed from the protected text
+            # (one native parse for both layers), every text value maps
+            # back to the bytes the source spelled.
+            def restore_model_protected_markers(node,
+                                                seen = {}.compare_by_identity)
+              case node
+              when nil then return node
+              when String then return restore_model_marker_string(node)
+              end
+              seen[node] and return node
+
+              seen[node] = true
+              case node
+              when Array
+                changed = false
+                restored = node.map do |child|
+                  updated = restore_model_protected_markers(child, seen)
+                  changed ||= !updated.equal?(child)
+                  updated
+                end
+                changed ? restored : node
+              when ::Lutaml::Model::Serializable
+                restore_marker_names(node.class).each do |name|
+                  value = node.public_send(name)
+                  updated = restore_model_protected_markers(value, seen)
+                  unless updated.equal?(value)
+                    node.public_send(:"#{name}=", updated)
+                  end
+                end
+                node
+              else
+                node
+              end
+            end
+
+            def restore_model_marker_string(value)
+              return value if value.ascii_only? ||
+                !value.match?(PROTECTED_MARKER)
+
+              value.gsub(PROTECTED_MARKER) do |marker|
+                MODEL_MARKER_SOURCE.fetch(marker, marker)
               end
             end
 
@@ -3766,6 +3830,7 @@ module Metanorma
             # parsers' paragraph sequences differ around nested blocks.
             def copy_paragraph_attributes(source, target)
               by_signature = nil
+              target_signatures = nil
               used = {}.compare_by_identity
               unmatched = []
               source.each do |original|
@@ -3775,7 +3840,10 @@ module Metanorma
                 # The target paragraph index and its signatures are only
                 # needed once a source paragraph actually carries attributes.
                 unless by_signature
-                  by_signature = paragraph_signature_index(target)
+                  target_signatures = {}.compare_by_identity
+                  by_signature = paragraph_signature_index(
+                    target, target_signatures,
+                  )
                 end
                 candidates = by_signature[Pairing.source_signature(original)]
                   .reject { |node| used[node] }
@@ -3789,7 +3857,7 @@ module Metanorma
               end
               unmatched.each do |original, list|
                 node = closest_paragraph(
-                  original, target.reject { |candidate| used[candidate] },
+                  original, target, used, target_signatures,
                 )
                 next unless node
 
@@ -3798,9 +3866,11 @@ module Metanorma
               end
             end
 
-            def paragraph_signature_index(target)
+            def paragraph_signature_index(target,
+                                          signatures = {}.compare_by_identity)
               target.each_with_object(Hash.new { |h, k| h[k] = [] }) do |node, index|
-                index[Pairing.target_signature(node)] << node
+                signatures[node] ||= Pairing.target_signature(node)
+                index[signatures[node]] << node
               end
             end
 
@@ -3818,14 +3888,25 @@ module Metanorma
             # An attributed paragraph whose inline markup renders differently
             # in the two models (e.g. quoted monospace around a stem macro):
             # match on the common prefix and suffix of their text signatures.
-            def closest_paragraph(original, targets)
+            # +signatures+ memoizes the target signatures across the
+            # unmatched paragraphs: each candidate is scored against every
+            # unmatched paragraph, so recomputing its signature per scan
+            # dominated the pass on large documents.
+            def closest_paragraph(original, targets, used = nil,
+                                  signatures = nil)
               signature = Pairing.source_signature(original)
               best = nil
               best_score = 0.0
               targets.each do |node|
-                score = signature_similarity(
-                  signature, Pairing.target_signature(node),
-                )
+                used && used[node] and next
+
+                target_signature = if signatures
+                                     signatures[node] ||=
+                                       Pairing.target_signature(node)
+                                   else
+                                     Pairing.target_signature(node)
+                                   end
+                score = signature_similarity(signature, target_signature)
                 line_match = original.source_line &&
                   node.source_line == original.source_line
                 next if score < (line_match ? 0.08 : 0.5)
