@@ -213,8 +213,8 @@ module Metanorma
       def listlabel(list, depth)
         case ol_type(list, depth)
         when :arabic, :boxed then @num.to_s
-        when :alphabet then (96 + @num).chr.to_s
-        when :alphabet_upper then (64 + @num).chr.to_s
+        when :alphabet then (96 + @num).chr(Encoding::UTF_8)
+        when :alphabet_upper then (64 + @num).chr(Encoding::UTF_8)
         when :roman then RomanNumerals.to_roman(@num).downcase
         when :roman_upper then RomanNumerals.to_roman(@num).upcase
         when :japanese then Rhoella.spellout(@num, locale: "ja")
