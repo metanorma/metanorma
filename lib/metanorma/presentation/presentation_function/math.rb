@@ -474,8 +474,9 @@ module Metanorma
       @formula_number_formatter ||= Plurimath::Formatter::Standard.new
     end
 
-    def maths_just_numeral(node)
-      mn = first_mathml_descendant(node, "mn").children.text
+    def maths_just_numeral(node, mn_node = nil)
+      mn_node ||= first_mathml_descendant(node, "mn")
+      mn = mn_node.children.text
         .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
       if !mn.include?("<") && !mn.include?("&")
         node.replace(node.document.create_text(mn))
@@ -529,21 +530,37 @@ module Metanorma
     end
 
     def mn_to_msup_node(n)
-      m = MN_SUPERSCRIPT.match(n.text) or return
+      text = n.text
+      text.include?("^") or return
+      m = MN_SUPERSCRIPT.match(text) or return
       n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
     end
 
     def mathml_number(node, locale)
-      justnumeral = numeric_mathml?(node)
+      mns, justnumeral = scan_mathml(node)
       justnumeral or asciimath_dup(node)
+      mns.each { |x| localize_math_number(x, locale) }
       if justnumeral
-        localize_maths(node, locale)
-        maths_just_numeral(node)
+        maths_just_numeral(node, mns.first)
       else
-        mns = []
-        localize_maths(node, locale, mns)
         mns.each { |n| mn_to_msup_node(n) }
       end
+    end
+
+    # One descendant walk answers both questions: which <mn> nodes need
+    # number localisation, and whether the formula is a lone numeral.
+    def scan_mathml(node)
+      mns = []
+      justnumeral = true
+      node.each_node do |x|
+        if x.name == "mn"
+          justnumeral = false unless mns.empty?
+          mns << x
+        elsif !NUMERIC_MATHML_SKIP.include?(x.name)
+          justnumeral = false
+        end
+      end
+      [mns, justnumeral && mns.size == 1]
     end
 
     NUMERIC_MATHML_SKIP = %w(mstyle mrow math text).freeze
