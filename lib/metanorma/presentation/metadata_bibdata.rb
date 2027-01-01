@@ -30,23 +30,22 @@ module Metanorma
 
   class Metadata
     def bibdata(isoxml, _out)
-      set(:bibdata, bibdata_hash(isoxml))
+      b = isoxml.at("//bibdata") || isoxml.at("//xmlns:bibdata") or
+        return set(:bibdata, nil)
+      key = b.to_xml
+      set(:bibdata, LazyBibdata.new do
+        # memoised by content, not unconditionally: after
+        # docidentifier_boilerplate_isodoc resolves Liquid docidentifiers,
+        # refresh_isodoc_bibdata re-runs this walker on the same Metadata
+        # instance and must re-parse the changed bibdata
+        @bibdata_hash_cache ||= {}
+        @bibdata_hash_cache.key?(key) or
+          @bibdata_hash_cache[key] = bibdata_hash_parse(key)
+        @bibdata_hash_cache[key]
+      end)
     end
 
     private
-
-    def bibdata_hash(isoxml)
-      b = isoxml.at("//bibdata") || isoxml.at("//xmlns:bibdata") or return
-      key = b.to_xml
-      # memoised by content, not unconditionally: after
-      # docidentifier_boilerplate_isodoc resolves Liquid docidentifiers,
-      # refresh_isodoc_bibdata re-runs this walker on the same Metadata
-      # instance and must re-parse the changed bibdata
-      @bibdata_hash_cache ||= {}
-      @bibdata_hash_cache.key?(key) or
-        @bibdata_hash_cache[key] = bibdata_hash_parse(key)
-      @bibdata_hash_cache[key]
-    end
 
     def bibdata_hash_parse(bibdata_xml)
       stripped = Moxml.parse(bibdata_xml)

@@ -2,6 +2,8 @@
 
 module Metanorma
   module Presentation
+    autoload :LazyBibdata, "#{__dir__}/presentation/lazy_bibdata"
+
     class << self
       # Publish this namespace's own constants as shareable data for
       # worker Ractors; called from the main Ractor's seal step.
