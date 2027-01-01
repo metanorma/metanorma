@@ -33,10 +33,105 @@ module Metanorma
             end
 
             def apply(core)
+              repair_truncated_links(core)
+              unwrap_invalid_links(core)
               walk(core, false)
             end
 
             private
+
+            def unwrap_invalid_links(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.map! do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::LinkElement) &&
+                      invalid_bare_link?(child)
+                    text_node(child.target.to_s, child)
+                  else
+                    child
+                  end
+                end
+                node.each { |child| unwrap_invalid_links(child, seen) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              WalkableAttributes.names(node.class).each do |name|
+                value = node.public_send(name)
+                unwrap_invalid_links(value, seen) if
+                  value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
+              end
+            end
+
+            def invalid_bare_link?(link)
+              target = link.target.to_s
+              content = link.content.to_s
+              return false unless target.match?(%r{\A(?:https?|file|ftp|irc)://}i)
+              return false unless content.empty? || content == target
+
+              !valid_host?(target)
+            end
+
+            # A bare URL the parser cut at an exclamation mark
+            # (`.../T-REC-G.722-198703-I!AppII/en`): the rest of the URL is
+            # the text run right after the link. Reattach it to the link
+            # target; the trailing punctuation rule then restores any
+            # sentence punctuation to the text.
+            def repair_truncated_links(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                repair_link_children(node)
+                node.each { |child| repair_truncated_links(child, seen) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              WalkableAttributes.names(node.class).each do |name|
+                value = node.public_send(name)
+                repair_truncated_links(value, seen) if
+                  value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
+              end
+            end
+
+            def repair_link_children(children)
+              index = 0
+              while index < children.length
+                link = children[index]
+                following = children[index + 1]
+                suffix = link.is_a?(::Ceradoc::CoreModel::LinkElement) &&
+                  !link.target.to_s.empty? &&
+                  link.content.to_s == link.target.to_s &&
+                  following.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  bang_suffix(following.text.to_s)
+                unless suffix
+                  index += 1
+                  next
+                end
+
+                old_target = link.target.to_s
+                link.target = "#{old_target}#{suffix}"
+                link.content = link.target if link.content.to_s == old_target
+                rest = following.text.to_s[suffix.length..].to_s
+                if rest.empty?
+                  children.delete_at(index + 1)
+                else
+                  children[index + 1] =
+                    ::Ceradoc::CoreModel::TextContent.new(
+                      text: rest, source_line: following.source_line,
+                    )
+                end
+                index += 1
+              end
+            end
+
+            def bang_suffix(text)
+              match = /\A![^\s\[\]<>"`]+/.match(text)
+              match && match[0]
+            end
 
             def walk(node, skip, seen = {}.compare_by_identity)
               return if node.nil? || seen[node]
@@ -120,14 +215,15 @@ module Metanorma
 
               result = []
               position = 0
-              while (match = URL.match(text, position))
+              search = 0
+              while (match = URL.match(text, search))
                 if match.begin(0).zero? && blocked_previous?(previous)
-                  position = 1
+                  search = 1
                   next
                 end
                 url = match[1].sub(TRAILING, "")
-                if url.empty?
-                  position = match.begin(0) + 1
+                if url.empty? || !valid_host?(url)
+                  search = match.begin(0) + 1
                   next
                 end
                 before = text[position...match.begin(0)]
@@ -135,6 +231,7 @@ module Metanorma
                 link = ::Ceradoc::CoreModel::LinkElement.new(target: url)
                 result << link
                 position = match.begin(0) + url.length
+                search = position
                 break if position <= match.begin(0)
               end
               return [node] if result.empty?
@@ -142,6 +239,21 @@ module Metanorma
               tail = text[position..].to_s
               result << text_node(tail, node) unless tail.empty?
               result
+            end
+
+            # A placeholder authority with a non-numeric port
+            # (`http://hostname:port/...`) is not a valid URI and the
+            # legacy front end leaves it as text.
+            def valid_host?(url)
+              authority = url.sub(%r{\A[a-z][a-z0-9+.-]*://}i, "")
+                .split(%r{[/?#]}, 2).first.to_s
+              hostport = authority.split("@").last.to_s
+              return true if hostport.start_with?("[")
+
+              host, port = hostport.split(":", 2)
+              return false if host.to_s.empty?
+
+              port.nil? || port.empty? || port.match?(/\A\d+\z/)
             end
 
             def blocked_previous?(char)

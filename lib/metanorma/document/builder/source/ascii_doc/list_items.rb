@@ -44,6 +44,13 @@ module Metanorma
 
             def extract_anchor(item)
               children = Array(item.children)
+              first_child = children.first
+              if first_child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                  !first_child.id.to_s.empty? && item.id.to_s.empty?
+                item.id = first_child.id.to_s
+                first_child.id = nil
+                return
+              end
               first = children.find do |child|
                 !child.is_a?(::Ceradoc::CoreModel::TextContent) ||
                   !child.text.to_s.strip.empty?

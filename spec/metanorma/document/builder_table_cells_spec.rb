@@ -73,6 +73,26 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(table.tbody.tr.first.th.first.text.join).to eq("A")
   end
 
+  it "puts a single-line all-header first row in thead" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      h| A h| B
+
+      | x | y
+      |===
+    ADOC
+    table = root.sections.clause.first.tables.first
+    expect(table.thead.tr.length).to eq(1)
+    expect(table.thead.tr.first.th.map { |cell| cell.text.join }).to eq(
+      ["A", "B"],
+    )
+    expect(table.tbody.tr.length).to eq(1)
+  end
+
   it "keeps a multi-line h| first row in tbody" do
     root = build_source(<<~ADOC)
       = Example
@@ -91,6 +111,26 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(table.thead).to be_nil
     expect(table.tbody.tr.length).to eq(2)
     expect(table.tbody.tr.first.th.map { |th| th.text.join }).to eq(%w(A B))
+  end
+
+  it "keeps a first row wrapped between cells in tbody" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="2,2,1,^2,^2"]
+      |===
+      ^.^| Edition ^.^| Recommendation ^.^| Approval ^.^| Study Group ^.^|
+      Unique ID
+
+      ^.^| 1.0 <.<| ITU-T Z.100 ^.^| 1984-10-19 ^.^| <.<| 11.1002/1000/2222
+      |===
+    ADOC
+    table = root.sections.clause.first.tables.first
+    expect(table.thead).to be_nil
+    expect(table.tbody.tr.length).to eq(2)
+    expect(table.tbody.tr.first.td.first.text.join).to eq("Edition")
   end
 
   it "still wraps inline runs around a block inside an AsciiDoc cell" do
@@ -145,5 +185,54 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     ADOC
 
     expect(root.to_xml).not_to match(%r{<p[^>]*>\s*</p>})
+  end
+
+  it "drops an incomplete trailing table row" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="2"]
+      |===
+      | A | B
+      | C | D
+      | E
+      |===
+    ADOC
+    table = root.sections.clause.first.tables.first
+    expect(table.tbody.tr.length).to eq(2)
+  end
+
+  it "lays out a combined colspan.rowspan cell in the table grid" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="4"]
+      |===
+      ^h| A ^h| B ^h| C ^h| D
+
+      | mimetype 3.3+| See x
+      | encoding
+      | schema
+      | (any) | v1 | v2 | v3
+      |===
+    ADOC
+
+    table = root.sections.clause.first.tables.first
+    expect(table.thead.tr.length).to eq(1)
+    expect(table.tbody.tr.length).to eq(4)
+    first = table.tbody.tr.first.td
+    expect(first.map { |td| td.text.join }).to eq(%w(mimetype See\ x))
+    expect(first.last.colspan).to eq(3)
+    expect(first.last.rowspan).to eq(3)
+    expect(table.tbody.tr[1].td.map { |td| td.text.join })
+      .to eq(["encoding"])
+    expect(table.tbody.tr[2].td.map { |td| td.text.join })
+      .to eq(["schema"])
+    expect(table.tbody.tr[3].td.map { |td| td.text.join })
+      .to eq(["(any)", "v1", "v2", "v3"])
   end
 end

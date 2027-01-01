@@ -293,6 +293,55 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(list.listitem.first.unordered_lists).not_to be_empty
   end
 
+  it "keeps explicit numbered list items as siblings" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      1.  One
+      2.  Two
+      3.  Three
+    ADOC
+
+    list = first_clause(root).ordered_lists.first
+    expect(list.listitem.size).to eq(3)
+  end
+
+  it "nests a lettered list under the preceding item with the alphabet type" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * Item:
+      a.  One
+      b.  Two
+      * Next
+    ADOC
+
+    list = first_clause(root).unordered_lists.first
+    expect(list.listitem.size).to eq(2)
+    nested = list.listitem.first.ordered_lists.first
+    expect(nested.type).to eq("alphabet")
+    expect(nested.listitem.size).to eq(2)
+  end
+
+  it "moves a list item paragraph anchor onto the item" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      . [[tc-hand-vote]] Hand vote
+      . No objection
+    ADOC
+
+    list = first_clause(root).ordered_lists.first
+    expect(list.listitem.first.anchor).to eq("tc-hand-vote")
+    expect(list.listitem.first.paragraphs.first.anchor).to be_nil
+  end
+
   it "applies block options from the attribute line before an image" do
     root = build_source(<<~ADOC)
       = Example
@@ -587,5 +636,308 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     attributes = Metanorma::Document::Builder::Attributes.from_document(document)
     expect(attributes.attr("title-main-en")).to eq("Example title")
     expect(attributes.attr("language")).to eq("en")
+  end
+
+  it "reads a source language from a stacked unnumbered attribute list" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [%unnumbered]
+      [source,java]
+      ----
+      int x = 1;
+      ----
+    ADOC
+
+    code = first_clause(root).sourcecode_blocks.first
+    expect(code.lang).to eq("java")
+    expect(code.unnumbered).to eq(true)
+  end
+
+  it "reads a table attribute list with a trailing style option" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="2",options="header",%unnumbered]
+      |===
+      |A |B
+
+      |1 |2
+      |===
+    ADOC
+
+    table = first_clause(root).tables.first
+    expect(table).not_to be_nil
+    expect(table.unnumbered).to be_falsey
+    expect(table.thead.tr.length).to eq(1)
+  end
+
+  it "keeps inline markup and hard line breaks in a pseudocode block" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [pseudocode]
+      [%unnumbered]
+      ====
+      _name ::= value_ =~def~ _other_ +
+      _next_
+      ====
+    ADOC
+
+    figure = first_clause(root).figures.first
+    xml = figure.to_xml
+    expect(xml).to include("<em>name ::= value</em>")
+    expect(xml).to include("<sub>def</sub>")
+    expect(xml).to include("<br/>")
+  end
+
+  it "wraps two backtick spans that contain bare links in tt" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      All references to media type `application/gml+xml; profile=http://example.org/a` are replaced by `application/gml+xml; profile=http://example.org/b`.
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    xml = paragraph.to_xml
+    expect(xml).to include(
+      "<tt>application/gml+xml; profile=http://example.org/a</tt>",
+    )
+    expect(xml).to include(
+      "<tt>application/gml+xml; profile=http://example.org/b</tt>",
+    )
+    expect(xml).not_to include("<link ")
+  end
+
+  it "renders a listing-styled literal block as sourcecode" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [%unnumbered]
+      [listing]
+      ....
+      url: https://example.org/a
+      ....
+    ADOC
+
+    code = first_clause(root).sourcecode_blocks.first
+    expect(code).not_to be_nil
+    expect(code.unnumbered).to be true
+    expect(code.body.decoded_content).to include(
+      "link:++https://example.org/a++[]",
+    )
+  end
+
+  it "restores an exclamation mark the parser cut from a bare URL" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See https://example.org/#!thematic] for more.
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    link = paragraph.link.first
+    expect(link.target).to eq("https://example.org/#!thematic")
+    expect(paragraph.text.join).to eq("See ] for more.")
+  end
+
+  it "leaves a bare URL with a placeholder port as plain text" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See http://hostname:port/path?service=WPS&request=GetCapabilities now.
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.to_xml).not_to include("<link ")
+    expect(paragraph.text.join).to include(
+      "http://hostname:port/path?service=WPS&request=GetCapabilities",
+    )
+  end
+
+  it "wraps a bare link between emphasis delimiters in strong" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      Refer to *https://example.org/spec*
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.to_xml).to include(
+      "<strong><link target=\"https://example.org/spec\"/></strong>",
+    )
+  end
+
+  it "builds the legacy mstyle math wrapper around a stem" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [stem]
+      ++++
+      mu: X -> Y
+      ++++
+    ADOC
+
+    formula = first_clause(root).formulas.first
+    expect(formula.to_xml).to include(%(<mstyle displaystyle="true">))
+  end
+
+  it "reads positional image width and height and keeps the block title" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [[fig1]]
+      .Diagram
+      image::diagram.png["",743,419]
+    ADOC
+
+    figure = first_clause(root).figures.first
+    expect(figure.width).to eq("743")
+    expect(figure.height).to eq("419")
+    expect(figure.name.text.join).to eq("Diagram")
+    expect(figure.image.alt).to eq("")
+    expect(figure.image.width).to eq("743")
+    expect(figure.image.height).to eq("419")
+  end
+
+  it "wraps a smart-quoted span between italic delimiters in em" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      _The identifier is "`process`"._
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.to_xml).to include(
+      "<em>The identifier is “process”.</em>",
+    )
+  end
+
+  it "nests a list in the preceding definition and continues the list" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      *I.GEN*::: Display resolution.
+
+      * PC/TV: screen.
+      * Mobile: screen.
+
+      *I.11*::: Audio coding.
+    ADOC
+
+    xml = first_clause(root).to_xml
+    expect(xml).to match(
+      %r{<dd[^>]*>.*<ul[^>]*>.*PC/TV: screen\..*</ul>.*</dd>.*I\.11}m,
+    )
+  end
+
+  it "keeps brackets inside an inline footnote with an escaped bracket" do
+    root = build_source(<<~'ADOC')
+      = Example
+
+      == Clause
+
+      Text footnote:[See [ISO 1\]. Next.] after.
+    ADOC
+
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.to_xml).to include("See [ISO 1]. Next.")
+    expect(paragraph.text.join).to eq("Text after.")
+  end
+
+  it "substitutes footnote macros in a listing with macros subs" do
+    root = build_source(<<~'ADOC')
+      = Example
+
+      == Clause
+
+      [%unnumbered]
+      [subs="macros"]
+      ----
+      schema footnote:[See [ISO 1\]. Next.]:
+      value = 1
+      ----
+    ADOC
+
+    code = first_clause(root).sourcecode_blocks.first
+    xml = code.to_xml
+    expect(xml).to include("<fn ")
+    expect(xml).to include("See [ISO 1]. Next.")
+    expect(code.body.decoded_content).to include("value = 1")
+  end
+
+  it "applies the document xrefstyle to cross references" do
+    root = build_source(<<~ADOC)
+      = Example
+      :xrefstyle: short
+
+      == Clause
+
+      See <<target>>.
+
+      [[target]]
+      == Target
+    ADOC
+
+    xref = first_clause(root).paragraphs.first.xref.first
+    expect(xref.style).to eq("short")
+  end
+
+  it "restores escaped brackets in an inline stem" do
+    root = build_source(<<~'ADOC')
+      = Example
+
+      == Clause
+
+      The set stem:[< f,[a\],b >] is finite.
+    ADOC
+
+    xml = first_clause(root).paragraphs.first.to_xml
+    expect(xml).to include("[a],b")
+    expect(xml).to include("is finite.")
+  end
+
+  it "keeps spaced underscores literal and parses emphasis inside a role span" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [%unnumbered]
+      |===
+      | _ = _   prec(4) | Boolean values
+      | *static domain* [smallcap]#_Boolean_# | Boolean
+      |===
+    ADOC
+
+    xml = first_clause(root).tables.first.to_xml
+    expect(xml).to include("_ = _")
+    expect(xml).to match(
+      %r{<smallcap>\s*<em>Boolean</em>\s*</smallcap>},
+    )
   end
 end

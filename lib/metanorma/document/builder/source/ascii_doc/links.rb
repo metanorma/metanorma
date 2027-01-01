@@ -13,7 +13,10 @@ module Metanorma
           # explicit link macro carrying display text.
           class Links
             BOUNDARY = /\A(?:\p{Blank}|[<>()\[\];"'])\z/.freeze
-            URL_TAIL = /\A[^\s\[\]<>"`]+/.freeze
+            # `*` is a constrained emphasis delimiter, not part of the
+            # autolink target (the parser splits it off), so the
+            # reattachment stops before it.
+            URL_TAIL = /\A[^\s\[\]<>"`*]+/.freeze
             URL_PUNCTUATION = /[.,;:!?)\]]+\z/.freeze
             SKIP_ATTRIBUTES = %i[
               element_order metadata_entries element_attributes edges

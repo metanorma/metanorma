@@ -14,7 +14,6 @@ module Metanorma
             private_constant :ITALIC
 
             SKIP_NODES = [
-              ::Ceradoc::CoreModel::TableCell,
               ::Ceradoc::CoreModel::MonospaceElement,
               ::Ceradoc::CoreModel::StemElement,
               ::Ceradoc::CoreModel::RawInlineElement,
@@ -131,6 +130,110 @@ module Metanorma
               repair_open_span_emphasis(updated)
               repair_emphasis_around_links(updated)
               repair_invalid_emphasis_boundaries(updated)
+              repair_emphasis_across_children(updated)
+            end
+
+            # Constrained italic emphasis whose delimiters flank an inline
+            # element (a monospace span, a link): the text scan never sees
+            # the pair because the split placed the markers in separate
+            # text runs.
+            def repair_emphasis_across_children(children)
+              result = []
+              index = 0
+              while index < children.length
+                child = children[index]
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  open_at = opening_marker_index(
+                    child.text.to_s, children, index
+                  )
+                  if open_at
+                    closing = closing_marker_child(children, index)
+                    if closing
+                      text = child.text.to_s
+                      before_text = text[0...open_at]
+                      inner_head = text[(open_at + 1)..].to_s
+                      result << text_node(before_text, child) unless
+                        before_text.empty?
+                      italic = ::Ceradoc::CoreModel::ItalicElement.new
+                      inner = []
+                      inner << text_node(inner_head, child) unless
+                        inner_head.empty?
+                      close_index, close_at = closing
+                      inner.concat(children[(index + 1)...close_index])
+                      close_text = children[close_index].text.to_s
+                      inner_tail = close_text[0...close_at]
+                      inner << text_node(inner_tail, children[close_index]) unless
+                        inner_tail.empty?
+                      italic.children = inner
+                      result << italic
+                      after_text = close_text[(close_at + 1)..].to_s
+                      unless after_text.empty?
+                        result << text_node(after_text,
+                                            children[close_index])
+                      end
+                      index = close_index + 1
+                      next
+                    end
+                  end
+                end
+                result << child
+                index += 1
+              end
+              result
+            end
+
+            def opening_marker_index(text, children, index)
+              match = /(?<![\p{Alnum}\\<])_(?!_)(?=\S)/.match(text)
+              return match.begin(0) if match
+              return nil unless
+                text.match?(/(?<![\p{Alnum}\\<])_(?!_)\z/)
+
+              following = children[index + 1]
+              return nil unless following.is_a?(::Lutaml::Model::Serializable)
+              return nil if line_break_element?(following)
+
+              text.length - 1
+            end
+
+            def closing_marker_child(children, from)
+              index = from + 1
+              while index < children.length
+                child = children[index]
+                return nil if line_break_element?(child)
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  text = child.text.to_s
+                  match = /(?<=\S)_(?!_)(?!\p{Alnum})/.match(text)
+                  return [index, match.begin(0)] if match
+                  if text.match?(/\A_(?!_)(?!\p{Alnum})/) &&
+                      preceding_content?(children, index)
+                    return [index, 0]
+                  end
+                  return nil if text.include?("_")
+                end
+                index += 1
+              end
+              nil
+            end
+
+            def line_break_element?(node)
+              node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                %w[hard_line_break line_break].include?(
+                  node.resolve_format_type,
+                )
+            end
+
+            def preceding_content?(children, index)
+              (index - 1).downto(0) do |i|
+                previous = children[i]
+                if previous.is_a?(::Ceradoc::CoreModel::TextContent)
+                  text = previous.text.to_s
+                  return true unless text.empty? || text.match?(/\A\s+\z/)
+                  next
+                end
+                return true if previous.is_a?(::Lutaml::Model::Serializable) &&
+                  !line_break_element?(previous)
+              end
+              false
             end
 
             def repair_invalid_emphasis_boundaries(children)

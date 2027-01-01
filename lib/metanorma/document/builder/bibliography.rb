@@ -151,6 +151,241 @@ module Metanorma
           item
         end
 
+        # A structured AsciiBib `[%bibitem]` section: its definition list
+        # carries the reference fields directly, without citation parsing.
+        def resolve_structured_section(section)
+          entries = structured_section_entries(section)
+          attributes = structured_section_attributes(section, entries)
+          item = ::Relaton::Bib::ItemData.new(**attributes)
+          item.schema_version = "v1.5.6"
+          item.extend(::Metanorma::Document::ReferenceAnchor)
+          anchor = entries.find { |key, _| key == "id" }&.last.to_s
+            .strip.gsub(/[^A-Za-z0-9_]/, "")
+          unless anchor.empty?
+            item.anchor = anchor
+            item.id = "_#{Metanorma::Utils.random_uuid}"
+          end
+          apply_entry_i18n(item)
+          item
+        end
+
+        def structured_section_entries(section)
+          list = Array(section.children).find do |child|
+            child.is_a?(::Ceradoc::CoreModel::DefinitionList)
+          end
+          entries = []
+          structured_list_entries(list, nil, entries)
+          entries
+        end
+
+        def structured_list_entries(list, prefix, out)
+          Array(list&.items).each do |item|
+            terms = Array(item.terms).map(&:to_s)
+            terms = [item.term.to_s] if terms.empty?
+            definitions = Array(item.definitions).map(&:to_s)
+            last = terms.length - 1
+            terms.each_with_index do |term, index|
+              key = prefix ? "#{prefix}.#{term}" : term
+              if index == last && !definitions.empty?
+                definitions.each { |value| out << [key, value] }
+              else
+                out << [key, nil]
+              end
+            end
+            next unless item.nested
+
+            nested_prefix = [prefix, terms.last.to_s].compact.join(".")
+            structured_list_entries(item.nested, nested_prefix, out)
+          end
+        end
+
+        def structured_section_attributes(section, entries)
+          language = @node&.attr("language") || @converter.lang || "en"
+          title = section.title.to_s.strip
+          docid_type = nil
+          docid_content = nil
+          docid_fallback = nil
+          links = []
+          current_link = nil
+          dates = []
+          current_date = nil
+          contributor_groups = []
+          current_contributor = nil
+          entries.each do |key, value|
+            case key
+            when "docid"
+              docid_fallback = value unless value.to_s.empty?
+            when "docid.type"
+              docid_type = value unless value.to_s.empty?
+            when "docid.id"
+              docid_content = value unless value.to_s.empty?
+            when "link"
+              current_link = {}
+              links << current_link
+            when "link.type"
+              current_link ||= (links << {}).last
+              current_link[:type] = value
+            when "link.content"
+              current_link ||= (links << {}).last
+              current_link[:content] = value
+            when "date"
+              current_date = {}
+              dates << current_date
+            when "date.type"
+              current_date ||= (dates << {}).last
+              current_date[:type] = value
+            when "date.value"
+              current_date ||= (dates << {}).last
+              current_date[:value] = value
+            when "contributor"
+              current_contributor = { value: value }
+              contributor_groups << current_contributor
+            else
+              next unless key.start_with?("contributor.")
+
+              current_contributor ||= {}
+              if contributor_groups.last != current_contributor
+                contributor_groups << current_contributor
+              end
+              structured_contributor_field(current_contributor,
+                                           key.delete_prefix("contributor."),
+                                           value)
+            end
+          end
+          attributes = {}
+          unless title.empty?
+            attributes[:title] = [::Relaton::Bib::Title.new(
+              type: "main", language: language, content: title,
+            )]
+          end
+          uris = links.filter_map do |link|
+            content = link[:content].to_s
+            next if content.empty?
+
+            ::Relaton::Bib::Uri.new(type: link[:type] || "src",
+                                    content: content)
+          end
+          attributes[:source] = uris unless uris.empty?
+          content = docid_content
+          type = docid_type
+          if type.to_s.empty? && !docid_fallback.to_s.empty? &&
+              content.to_s.empty?
+            type = docid_fallback
+          end
+          if content.to_s.empty? && !docid_fallback.to_s.empty?
+            content = docid_fallback
+          end
+          unless content.to_s.empty?
+            attributes[:docidentifier] = [::Relaton::Bib::Docidentifier.new(
+              type: type, content: content,
+            )]
+          end
+          date_models = dates.filter_map do |date|
+            value = date[:value].to_s.strip
+            next if value.empty?
+
+            citation_date(date[:type] || "published", value) ||
+              ::Relaton::Bib::Date.new(type: date[:type] || "published",
+                                       at: value)
+          end
+          attributes[:date] = date_models unless date_models.empty?
+          contributors = contributor_groups.filter_map do |group|
+            structured_contributor(group)
+          end
+          attributes[:contributor] = contributors unless contributors.empty?
+          attributes[:language] = [language] unless language.to_s.empty?
+          attributes
+        end
+
+        def structured_contributor_field(group, field, value)
+          case field
+          when "role"
+            group[:role] = value unless value.to_s.empty?
+          when "person.name.surname"
+            group[:kind] = :person
+            group[:surname] = value unless value.to_s.empty?
+          when "person.name.completename"
+            group[:kind] = :person
+            group[:completename] = value unless value.to_s.empty?
+          when "person.name.givenname", "person.name.forename",
+               "person.name.given"
+            group[:kind] = :person
+            group[:forename] = value unless value.to_s.empty?
+          when "person.name.initial", "person.name.formatted-initials"
+            group[:kind] = :person
+            group[:initial] = value unless value.to_s.empty?
+          when "organization.name"
+            group[:kind] = :organization
+            group[:organization_name] = value unless value.to_s.empty?
+          when "organization.abbreviation"
+            group[:kind] = :organization
+            group[:abbreviation] = value unless value.to_s.empty?
+          when "organization.identifier.type"
+            group[:kind] = :organization
+            group[:identifier_type] = value unless value.to_s.empty?
+          when "organization.identifier.id"
+            group[:kind] = :organization
+            group[:identifier_id] = value unless value.to_s.empty?
+          end
+        end
+
+        def structured_contributor(group)
+          role = ::Relaton::Bib::Contributor::Role.new(
+            type: group[:role] || "author",
+          )
+          if group[:kind] == :organization ||
+              group[:organization_name] || group[:abbreviation]
+            name = group[:organization_name] || group[:value] ||
+              group[:abbreviation]
+            organization = ::Relaton::Bib::Organization.new(
+              name: [::Relaton::Bib::TypedLocalizedString.new(
+                content: name.to_s,
+              )],
+            )
+            if group[:abbreviation]
+              organization.abbreviation =
+                ::Relaton::Bib::LocalizedString.new(
+                  content: group[:abbreviation].to_s,
+                )
+            end
+            if group[:identifier_id]
+              organization.identifier <<
+                ::Relaton::Bib::Organization::Identifier.new(
+                  type: group[:identifier_type] || "uri",
+                  content: group[:identifier_id].to_s,
+                )
+            end
+            return ::Relaton::Bib::Contributor.new(
+              role: [role], organization: organization,
+            )
+          end
+          name = ::Relaton::Bib::FullName.new
+          if group[:surname]
+            name.surname = ::Relaton::Bib::LocalizedString.new(
+              content: group[:surname].to_s,
+            )
+          end
+          if group[:completename]
+            name.completename = ::Relaton::Bib::LocalizedString.new(
+              content: group[:completename].to_s,
+            )
+          end
+          if group[:initial]
+            name.formatted_initials = ::Relaton::Bib::LocalizedString.new(
+              content: group[:initial].to_s,
+            )
+          end
+          if group[:forename]
+            name.forename << ::Relaton::Bib::FullNameType::Forename.new(
+              content: group[:forename].to_s,
+            )
+          end
+          ::Relaton::Bib::Contributor.new(
+            role: [role],
+            person: ::Relaton::Bib::Person.new(name: name),
+          )
+        end
+
         def resolve(entry)
           ref = reference(entry)
           fetched = self.class.sanitize_record(fetch(ref))

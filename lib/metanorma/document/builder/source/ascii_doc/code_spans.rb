@@ -88,7 +88,8 @@ module Metanorma
             end
 
             def split_text_children(children)
-              split = children.flat_map do |child|
+              collapsed = collapse_open_backticks(children)
+              split = collapsed.flat_map do |child|
                 if child.is_a?(::Ceradoc::CoreModel::TextContent)
                   split_text(child)
                 else
@@ -96,6 +97,79 @@ module Metanorma
                 end
               end
               collapse_cross_spans(split)
+            end
+
+            # A backtick span the parser split around an inline node (a
+            # bare URL the parser linked inside the span): the opening
+            # backtick is an unmatched text run, the closing backtick sits
+            # in a later text run, with inline nodes between.
+            def collapse_open_backticks(children)
+              result = []
+              work = children.dup
+              until work.empty?
+                child = work.shift
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  text = child.text.to_s
+                  open_at = text.index("`")
+                  if open_at && text.index("`", open_at + 1).nil?
+                    closing = work.index do |node|
+                      node.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                        node.text.to_s.include?("`")
+                    end
+                    if closing
+                      before = text[0...open_at]
+                      result << text_node(before, child) unless before.empty?
+                      inner = []
+                      tail = text[(open_at + 1)..].to_s
+                      inner << text_node(tail, child) unless tail.empty?
+                      work[0...closing].each do |node|
+                        inner << monospace_inner_node(node)
+                      end
+                      closing_node = work[closing]
+                      close_text = closing_node.text.to_s
+                      close_at = close_text.index("`")
+                      inside = close_text[0...close_at]
+                      inner << text_node(inside, closing_node) unless
+                        inside.empty?
+                      result << monospace_from_children(inner)
+                      after = close_text[(close_at + 1)..].to_s
+                      remaining = work[(closing + 1)..].to_a
+                      work = after.empty? ? remaining : [text_node(after, closing_node)] + remaining
+                      next
+                    end
+                  end
+                end
+                result << child
+              end
+              result
+            end
+
+            def monospace_inner_node(node)
+              if node.is_a?(::Ceradoc::CoreModel::LinkElement)
+                target = node.target.to_s
+                content = node.content.to_s
+                content = target if content.empty? || content == target
+                ::Ceradoc::CoreModel::TextContent.new(text: content)
+              else
+                node
+              end
+            end
+
+            def monospace_from_children(inner)
+              if inner.size == 1 &&
+                  inner.first.is_a?(::Ceradoc::CoreModel::TextContent)
+                text = inner.first.text.to_s
+                if URL.match?(text)
+                  return ::Ceradoc::CoreModel::MonospaceElement.new(
+                    children: [::Ceradoc::CoreModel::LinkElement.new(
+                      target: text,
+                    )],
+                  )
+                end
+                ::Ceradoc::CoreModel::MonospaceElement.new(content: text)
+              else
+                ::Ceradoc::CoreModel::MonospaceElement.new(children: inner)
+              end
             end
 
             # Ceradoc can split a backtick span across adjacent TextContent

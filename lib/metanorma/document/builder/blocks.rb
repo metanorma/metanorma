@@ -37,7 +37,11 @@ module Metanorma
           when CORE::SourceBlock, CORE::ListingBlock
             sourcecode_block(parent, node, path)
           when CORE::LiteralBlock
-            literal_block(parent, node, path)
+            if listing_block?(node)
+              sourcecode_block(parent, node, path, legacy_links: true)
+            else
+              literal_block(parent, node, path)
+            end
           when CORE::PassBlock
             pass_block(parent, node, path)
           when CORE::OpenBlock
@@ -512,6 +516,7 @@ module Metanorma
           end
           apply_quote_metadata(result, node) if node.is_a?(CORE::QuoteBlock)
           if result.is_a?(C::AncillaryBlocks::ExampleBlock)
+            result.unnumbered = true if unnumbered_option?(node)
             collapsible = node.attr("collapsible").to_s
             result.collapsible = collapsible unless collapsible.empty?
           end
@@ -587,8 +592,10 @@ module Metanorma
               if rich.empty?
                 dt.content = [term]
               else
-                inline_content(dt, item, "#{path}/#{i}/dt/#{j}",
-                               children: rich)
+                with_smartquotes_state do
+                  inline_content(dt, item, "#{path}/#{i}/dt/#{j}",
+                                 children: rich)
+                end
               end
               if @in_definitions
                 dt.id = "_#{Metanorma::Utils.random_uuid}"
@@ -791,6 +798,8 @@ module Metanorma
           when /\A[A-Z]\.\z/ then "alphabet_upper"
           when /\A[ivx]+\)\z/ then "roman"
           when /\A[IVX]+\)\z/ then "roman_upper"
+          when /\A[a-z]\)\z/ then "alphabet"
+          when /\A[A-Z]\)\z/ then "alphabet_upper"
           end
         end
 
@@ -809,12 +818,12 @@ module Metanorma
           inline = SvgImages.inline_content(
             source, @node&.attr("docdir") || Dir.pwd,
           )
-          alt = image_alt(node).to_s
+          alt = image_alt(node)
           image = C::IdElements::Image.new(id: block_id("#{path}/image"),
                                            source: image_uri(source, media_type),
                                            type: media_type,
                                            filename: source,
-                                           alt: alt.empty? ? nil : alt,
+                                           alt: alt,
                                            width: node.width || "auto",
                                            height: node.height || "auto",
                                            inline_svg: inline)
@@ -837,7 +846,9 @@ module Metanorma
         # quoted) or as the macro's named attribute.
         def image_alt(node)
           value = node.alt
-          value = node.attr("alt") if value.nil? || value.to_s.empty?
+          value = node.attr("alt") if value.nil?
+          return nil if value.nil?
+
           unquoted_alt(value)
         end
 
@@ -953,17 +964,17 @@ module Metanorma
           "data:#{media_type};base64,#{Base64.strict_encode64(File.binread(path))}"
         end
 
-        def sourcecode_block(parent, node, path)
+        def sourcecode_block(parent, node, path, legacy_links: false)
           text = node.content || Array(node.lines).join("\n")
+          text = protect_sourcecode_links(text.to_s) if legacy_links
+          lang = node.is_a?(CORE::SourceBlock) ? node.language : nil
           code = block_identity(
-            C::AncillaryBlocks::SourcecodeBlock.new(lang: node.language),
+            C::AncillaryBlocks::SourcecodeBlock.new(lang: lang),
             node, path,
           )
-          name = title_text(node.title) if node.title
-          unless name.nil? || name.empty?
-            code.name = C::Inline::NameWithIdElement.new(
-              id: "_#{Metanorma::Utils.random_uuid}", text: name,
-            )
+          name = node.title.to_s
+          unless name.empty?
+            code.name = title_name_element(name, "#{path}/name")
           end
           code.linenums = "true" if sourcecode_linenums?(node)
           code.unnumbered = true if unnumbered_option?(node)
@@ -972,12 +983,89 @@ module Metanorma
           callouts = Array(node.callouts)
           if callouts.empty?
             body = C::AncillaryBlocks::SourcecodeBody.new
-            append(body, "#text", text.to_s) unless text.to_s.empty?
+            if macros_substitution?(node) && text.to_s.include?("footnote:[")
+              sourcecode_footnotes(body, node, text.to_s, path)
+            elsif !text.to_s.empty?
+              append(body, "#text", text.to_s)
+            end
             code.body = body
           else
             sourcecode_callouts(code, node, text, callouts, path)
           end
           append(parent, "sourcecode", code)
+        end
+
+        # `[listing]` style on a `....` literal block: AsciiDoc converts the
+        # block to a listing block, which the legacy renderer emits as
+        # sourcecode.
+        def listing_block?(node)
+          Array(node.element_attributes).any? do |attribute|
+            value = attribute.value.to_s
+            attribute.name.to_s == "style" && value == "listing" ||
+              attribute.name.to_s == "positional" &&
+                value.split(",").map(&:strip).include?("listing")
+          end
+        end
+
+        # The legacy LinkProtectPreprocessor escapes bare URLs in every
+        # input line before parsing; a listing block keeps those
+        # `link:++...++[]` sequences as literal body text.
+        def protect_sourcecode_links(text)
+          text.to_s.lines.map do |line|
+            ending = line[/\r?\n\z/].to_s
+            body = ending.empty? ? line : line[0...-ending.length]
+            "#{LinkProtect.escape_line(body)}#{ending}"
+          end.join
+        end
+
+        # A listing with `subs="macros"` substitutes inline macros such as
+        # `footnote:[...]` inside its text; the body then carries the
+        # footnote elements between its text runs.
+        def macros_substitution?(node)
+          Array(node.element_attributes).any? do |attribute|
+            attribute.name.to_s == "subs" ||
+              attribute.value.to_s.gsub(/["']/, "")
+                .split(/[,;\s]+/).include?("macros")
+          end
+        end
+
+        def sourcecode_footnotes(body, node, text, path)
+          position = 0
+          index = 0
+          while (start = text.index("footnote:[", position))
+            content_start = start + "footnote:[".length
+            finish = footnote_macro_end(text, content_start)
+            unless finish
+              tail = text[position..].to_s
+              append(body, "#text", tail) unless tail.empty?
+              return
+            end
+            segment = text[position...start]
+            append(body, "#text", segment) unless segment.empty?
+            content = text[content_start...finish].gsub(/\\([\[\]])/, '\1')
+            footnote = CORE::InlineElement.new(format_type: "footnote",
+                                               content: content)
+            inline(body, footnote, "#{path}/fn#{index}")
+            index += 1
+            position = finish + 1
+          end
+          tail = text[position..].to_s
+          append(body, "#text", tail) unless tail.empty?
+        end
+
+        def footnote_macro_end(text, start)
+          index = start
+          while index < text.length
+            char = text[index]
+            if char == "\\"
+              index += 2
+              next
+            elsif char == "]"
+              return index
+            end
+            index += 1
+          end
+          nil
         end
 
         def sourcecode_linenums?(node)

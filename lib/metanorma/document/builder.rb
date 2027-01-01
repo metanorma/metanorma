@@ -128,6 +128,7 @@ module Metanorma
         @generated = {}
         @definition_sections = []
         @internal_erefs = {}
+        @citation_erefs = []
         @generated_section_ids = generated_section_ids(document)
         unless document.is_a?(CORE::DocumentElement)
           raise ArgumentError,
@@ -167,6 +168,7 @@ module Metanorma
         end
         apply_build_cleanups
         SvgImages.cleanup!(root)
+        renumber_footnotes(root)
         root
       end
 
@@ -922,7 +924,9 @@ module Metanorma
         title_nodes = Array(node.title_children)
         if !title_nodes.empty?
           title = C::Inline::TitleWithAnnotationElement.new
-          inline_content(title, node, "#{at}/title", children: title_nodes)
+          with_smartquotes_state do
+            inline_content(title, node, "#{at}/title", children: title_nodes)
+          end
           section.title = title unless empty_title?(title)
         else
           title = title_text(node.title || node.content || "")
@@ -1249,6 +1253,7 @@ module Metanorma
           style = reference_eref_style(target)
           element.style = style if style
           eref_content(element, node, target)
+          (@citation_erefs ||= []) << element
           return element
         end
 
@@ -1267,9 +1272,15 @@ module Metanorma
         source_text = reference_arg_text(node) if source_text.empty?
         content = (flags ? apply_xref_flags(element, source_text) : source_text)
           .strip
+        if element.style.to_s.empty?
+          xrefstyle = @node&.attr("xrefstyle").to_s
+          element.style = xrefstyle unless xrefstyle.empty?
+        end
         children = Array(node.children)
+        explicit_same = node.attr("explicit-display").to_s == "true"
         return if target.empty? ||
-          ((content.empty? || content == target) && children.empty?)
+          ((content.empty? ||
+            (content == target && !explicit_same)) && children.empty?)
 
         display = C::Inline::DisplayTextElement.new
         with_smartquote_prev("dummy") do
@@ -1344,6 +1355,15 @@ module Metanorma
       def explicit_column_widths?(specs)
         values = Array(specs).map(&:to_s)
         values.size > 1 && values.all? { |spec| spec.match?(/\d/) }
+      end
+
+      # Refresh the citation labels of the bibliography erefs after a flavor
+      # renumbers its bibliography entries.
+      def refresh_citation_erefs
+        Array(@citation_erefs).each do |element|
+          citeas = reference_citation(element.bibitemid.to_s)
+          element.citeas = citeas if citeas
+        end
       end
 
       # The citation a cross reference's target resolves to (the bibliography
@@ -1603,13 +1623,15 @@ module Metanorma
       end
 
       # The MathML of a stem expression as the legacy math cleanup stores
-      # it: the display attribute is dropped, the displaystyle kept.
+      # it: the display attribute is dropped, the displaystyle kept in an
+      # <mstyle> wrapper around the content (the MathML 3 shape the
+      # published documents carry).
       def mathml_fragment(parsed, block, notation, text)
         if notation == "asciimath" && NUMERIC_MATH.match?(text)
           return %(<math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mn>#{text}</mn></math>)
         end
 
-        options = { display_style: block == "true" }
+        options = { display_style: block == "true", legacy_mstyle: true }
         if notation == "asciimath" && text.include?("unitsml")
           options[:unitsml] = { xml: true, multiplier: :space }
         end
@@ -1680,6 +1702,160 @@ module Metanorma
         yield
       ensure
         @footnote_scope = previous
+      end
+
+      # Number the document-level footnotes in serialization order: the
+      # legacy cleanup assigns references over the assembled document, while
+      # blocks are built in flavor assembly order (a preface assembled after
+      # the body would otherwise number its footnotes last). Footnotes
+      # scoped to a table or figure keep their lettered references.
+      def renumber_footnotes(root)
+        numbers = {}
+        counter = 0
+        walk_serialized(root) do |node|
+          next unless node.is_a?(C::Inline::FnElement)
+
+          reference = node.reference.to_s
+          next unless reference.match?(/\A\d+\z/)
+
+          signature = footnote_signature(node)
+          numbers[signature] ||= (counter += 1)
+          node.reference = numbers[signature].to_s
+        end
+        root
+      end
+
+      def walk_serialized(node, seen = {}.compare_by_identity, &block)
+        return if node.nil? || seen[node]
+        if node.is_a?(Array)
+          node.each { |child| walk_serialized(child, seen, &block) }
+          return
+        end
+        return unless node.is_a?(Lutaml::Model::Serializable)
+
+        seen[node] = true
+        yield node
+        serialized_children(node).each do |child|
+          walk_serialized(child, seen, &block)
+        end
+      end
+
+      def serialized_children(node)
+        rules = begin
+          node.class.mappings_for(:xml).elements
+        rescue StandardError
+          []
+        end
+        order = node.respond_to?(:element_order) ?
+          Array(node.element_order) : []
+        if order_complete?(node, rules, order)
+          return children_from_order(node, rules, order)
+        end
+
+        children_from_rules(node, rules)
+      end
+
+      def children_from_rules(node, rules)
+        values = []
+        emitted = {}
+        rules.each do |rule|
+          attr = rule.to
+          next unless attr && node.class.attributes.key?(attr)
+          next if emitted[attr]
+
+          emitted[attr] = true
+          append_serialized_value(values, node, attr)
+        end
+        node.class.attributes.each_key do |attr|
+          next if emitted[attr]
+          next if %i[element_order metadata_entries element_attributes
+                     edges].include?(attr)
+
+          append_serialized_value(values, node, attr)
+        end
+        values
+      end
+
+      def append_serialized_value(values, node, attr)
+        definition = node.class.attributes[attr]
+        value = node.public_send(attr)
+        if definition&.collection?
+          values.concat(Array(value))
+        elsif value.is_a?(Lutaml::Model::Serializable) ||
+            value.is_a?(Array)
+          values << value
+        end
+      end
+
+      def order_complete?(node, rules, order)
+        by_name = {}
+        rules.each { |rule| by_name[rule.name.to_s] ||= rule }
+        entries = order.select do |entry|
+          entry.respond_to?(:element?) && entry.element? &&
+            by_name[entry.name.to_s]&.to &&
+            node.class.attributes.key?(by_name[entry.name.to_s].to)
+        end
+        return false if entries.empty?
+
+        total = 0
+        rules.map(&:to).compact.uniq.each do |attr|
+          next unless node.class.attributes.key?(attr)
+
+          definition = node.class.attributes[attr]
+          value = node.public_send(attr)
+          total += if definition&.collection?
+                     Array(value).count do |item|
+                       item.is_a?(Lutaml::Model::Serializable) ||
+                         item.is_a?(Array)
+                     end
+                   elsif value.is_a?(Lutaml::Model::Serializable) ||
+                       value.is_a?(Array)
+                     1
+                   else
+                     0
+                   end
+        end
+        entries.size >= total
+      end
+
+      def children_from_order(node, rules, order)
+        by_name = {}
+        rules.each { |rule| by_name[rule.name.to_s] ||= rule }
+        values = []
+        consumed = Hash.new(0)
+        order.each do |entry|
+          next unless entry.respond_to?(:element?) && entry.element?
+
+          attr = by_name[entry.name.to_s]&.to
+          next unless attr && node.class.attributes.key?(attr)
+
+          definition = node.class.attributes[attr]
+          value = node.public_send(attr)
+          if definition&.collection?
+            items = Array(value)
+            index = consumed[attr]
+            values << items[index] if index < items.size
+            consumed[attr] = index + 1
+          else
+            next if consumed[attr].positive?
+
+            consumed[attr] = 1
+            values << value
+          end
+        end
+        rules.each do |rule|
+          attr = rule.to
+          next unless attr && node.class.attributes.key?(attr)
+
+          definition = node.class.attributes[attr]
+          value = node.public_send(attr)
+          if definition&.collection?
+            values.concat(Array(value)[consumed[attr]..].to_a)
+          elsif consumed[attr].zero?
+            values << value
+          end
+        end
+        values
       end
 
       def paragraph(node, path, authored: true, children: nil)
@@ -1834,6 +2010,9 @@ module Metanorma
       def unnumbered_option?(node)
         node.attr("unnumbered").to_s == "true" ||
           Array(node.element_attributes).any? do |attribute|
+            next true if attribute.name.to_s == "unnumbered" &&
+              attribute.value.to_s == "true"
+
             value = attribute.value.to_s
             tokens = value.split(/[,\s]+/)
             tokens.any? { |token| token.split("%").include?("unnumbered") } ||
@@ -1849,7 +2028,9 @@ module Metanorma
       def table_cell_content(cell_model, cell, path, header: false)
         children = table_cell_children(cell, inline_only: header)
         if header && children.all? { |child| inline_child?(child) }
-          inline_content(cell_model, cell, path, children: children)
+          with_smartquotes_state do
+            inline_content(cell_model, cell, path, children: children)
+          end
           return
         end
         blocks = children.reject { |child| inline_child?(child) }
@@ -1859,7 +2040,9 @@ module Metanorma
                    paragraph(cell, "#{path}/p", authored: false,
                                                 children: children))
           else
-            inline_content(cell_model, cell, path, children: children)
+            with_smartquotes_state do
+              inline_content(cell_model, cell, path, children: children)
+            end
           end
           return
         end
