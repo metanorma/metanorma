@@ -34,6 +34,15 @@ module Metanorma
               core
             end
 
+            # A bare `link:target` without the macro's square brackets is
+            # plain text in AsciiDoc, but the parser reads it as an empty
+            # link; restore the literal text when the source carries no
+            # `link:target[]` macro for it.
+            def self.restore_bracketless_link_macros(core, texts)
+              new.restore_bracketless_link_macros(core, texts)
+              core
+            end
+
             def apply(parsed, core)
               strip_scheme_links(core)
               repair_split_links(core)
@@ -96,6 +105,56 @@ module Metanorma
                 end
                 parent.public_send("#{attribute}=", updated) if changed
               end
+            end
+
+            URL_SCHEME = /\A[a-z][a-z0-9+.-]*:/i.freeze
+            private_constant :URL_SCHEME
+
+            def restore_bracketless_link_macros(core, texts)
+              source = Array(texts).join("\n")
+              return if source.empty?
+
+              remaining = Hash.new(0)
+              collect(core, ::Ceradoc::CoreModel::LinkElement).each do |node|
+                target = node.target.to_s
+                next if target.empty? || target.match?(URL_SCHEME)
+                next unless empty_link_display?(node)
+
+                remaining[target] += source.scan("link:#{target}[]").size
+              end
+              return if remaining.empty?
+
+              each_children(core) do |parent, attribute, children|
+                updated = []
+                changed = false
+                children.each do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::LinkElement) &&
+                      empty_link_display?(child)
+                    target = child.target.to_s
+                    if !target.empty? && !target.match?(URL_SCHEME)
+                      if remaining[target].positive?
+                        remaining[target] -= 1
+                      else
+                        updated << ::Ceradoc::CoreModel::TextContent.new(
+                          text: "link:#{target}",
+                          source_line: child.source_line,
+                        )
+                        changed = true
+                        next
+                      end
+                    end
+                  end
+                  updated << child
+                end
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def empty_link_display?(node)
+              return false unless Array(node.children).empty?
+
+              visible = node.content.to_s
+              visible.empty? || visible == node.target.to_s
             end
 
             def strip_scheme_links(core)

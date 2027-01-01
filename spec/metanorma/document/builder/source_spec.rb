@@ -242,6 +242,24 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(link.content).to eq("https://example.org/doc")
     end
 
+    it "keeps a bracketless link macro target as literal text" do
+      source = "= Example\n\nSee the Euler equation " \
+               "link:6_schema.xml#eqnGM1 reduces here.\n"
+      document = described_class.parse(source, format: :asciidoc)
+      text = nodes_of(document, core::TextContent).map(&:text).join
+
+      expect(nodes_of(document, core::LinkElement)).to be_empty
+      expect(text).to include("link:6_schema.xml#eqnGM1 reduces here.")
+    end
+
+    it "keeps an empty-display link macro as a link" do
+      source = "= Example\n\nSee link:6_schema.xml#eqnGM1[] here.\n"
+      document = described_class.parse(source, format: :asciidoc)
+      link = nodes_of(document, core::LinkElement).first
+
+      expect(link.target).to eq("6_schema.xml#eqnGM1")
+    end
+
     it "keeps a URL character the parser split from the autolink target" do
       source = "= Example\n\nSee https://hydrology-tep.eo.esa.int/#!thematic] " \
                "for more.\n"

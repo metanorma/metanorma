@@ -1487,6 +1487,7 @@ module Metanorma
               quote_adjacent_monospace(core)
               Links.apply(parsed, core)
               BareLinks.apply(core)
+              Links.restore_bracketless_link_macros(core, texts)
               Italics.wrap_links(core)
               truncate_malformed_role_spans(core)
               restore_stem_bracket_markers(core)
