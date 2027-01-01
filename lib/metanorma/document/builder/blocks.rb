@@ -766,29 +766,79 @@ module Metanorma
           "arabic"
         end
 
+        # The list types that suppress list markers (metanorma-pdfa#103):
+        # `nobullet` from the `.nobullet` role, `no-bullet` from the
+        # `options="no-bullet"` attribute or `%no-bullet` option, and `none`
+        # from the AsciiDoc `[none]` list style.
+        BULLETLESS_LIST_TYPES = %w(nobullet no-bullet none).freeze
+
         # A list's block attributes (converter/lists.rb ol_attrs): the
         # positional list style is the `type` (an unstyled ordered list
         # carries none), the `.role`/`#id.role` positional shorthand or a
         # `role` attribute the `class`, and `start` the starting number.
+        # A bulletless list directive (`.nobullet`, `.no-bullet`,
+        # `options="no-bullet"`, `%no-bullet`, `[none]`, `type="none"`)
+        # applies to both list kinds and sets the semantic `type` the
+        # renderers read to suppress the list markers.
         def apply_list_attributes(list, node)
-          return unless list.is_a?(C::Lists::OrderedList)
+          roles = list_roles(node)
+          bulletless = list_bulletless_type(node)
+          if list.is_a?(C::Lists::OrderedList)
+            list.type = bulletless || ordered_list_type(node)
+            list.class_attr = roles.join(" ") unless roles.empty?
+            start = node.attr("start") || node.start
+            list.start = start.to_s unless start.to_s.empty?
+          elsif bulletless
+            list.type = bulletless
+          end
+        end
 
+        # The `.role`/`#id.role` positional shorthand and the `role`
+        # attribute, as the list's custom classes (the bulletless role
+        # tokens belong to the list type, not the class).
+        def list_roles(node)
           roles = node.attr("role").to_s.split
           style = node.attr("style").to_s.strip
           if style.start_with?(".", "#")
             roles = style.split(".").reject do |token|
               token.empty? || token.start_with?("#")
             end + roles
-          elsif !style.empty?
-            list.type = ORDERED_LIST_STYLES.fetch(style, style)
-          elsif (marker_type = ordered_list_type_from_marker(node))
-            list.type = marker_type
-          elsif (default_type = ordered_list_default_type)
-            list.type = default_type
           end
-          list.class_attr = roles.join(" ") unless roles.empty?
-          start = node.attr("start") || node.start
-          list.start = start.to_s unless start.to_s.empty?
+          roles.reject { |role| BULLETLESS_LIST_TYPES.include?(role) }.uniq
+        end
+
+        def ordered_list_type(node)
+          style = node.attr("style").to_s.strip
+          return nil if style.start_with?(".", "#")
+
+          if !style.empty?
+            ORDERED_LIST_STYLES.fetch(style, style)
+          elsif (marker_type = ordered_list_type_from_marker(node))
+            marker_type
+          else
+            ordered_list_default_type
+          end
+        end
+
+        # A list suppression directive on the block attributes: a
+        # bulletless role or style, the `options` attribute or the
+        # `%option` shorthand, or an explicit `type` attribute.
+        def list_bulletless_type(node)
+          roles = node.attr("role").to_s.split
+          style = node.attr("style").to_s.strip
+          style_tokens = if style.start_with?(".", "#")
+                           style.split(".").reject do |token|
+                             token.empty? || token.start_with?("#")
+                           end
+                         else
+                           [style]
+                         end
+          options = node.attr("options").to_s.split(/[\s,]+/)
+          options += BULLETLESS_LIST_TYPES.select do |type|
+            node.attr(type).to_s == "true"
+          end
+          (roles + style_tokens + options + [node.attr("type").to_s])
+            .find { |token| BULLETLESS_LIST_TYPES.include?(token) }
         end
 
         # The id of a `[#id...]` block attribute shorthand: the CoreModel

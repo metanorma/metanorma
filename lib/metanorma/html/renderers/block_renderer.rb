@@ -385,7 +385,7 @@ module Metanorma
 
           labeled = ul.listitem&.any? { |li| list_label(li) } || false
           attrs = element_attrs(id: safe_attr(ul, :id),
-                                class: labeled ? "mn-labeled-list" : nil)
+                                class: list_html_class(ul, labeled))
           notes = notes_after_items(ul)
           items = Array(ul.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,
@@ -455,7 +455,7 @@ module Metanorma
 
           labeled = ol.listitem&.any? { |li| list_label(li) } || false
           attrs = element_attrs(id: safe_attr(ol, :id),
-                                class: labeled ? "mn-labeled-list" : nil,
+                                class: list_html_class(ol, labeled),
                                 start: safe_attr(ol, :start), type: safe_attr(ol, :type_attr))
           notes = notes_after_items(ol)
           items = Array(ol.listitem).filter_map do |li|
@@ -551,6 +551,21 @@ module Metanorma
           return nil if label.empty?
 
           label == "o" ? "•" : label
+        end
+
+        # Semantic list types that suppress the list markers
+        # (metanorma-pdfa#103): nobullet (metanorma), no-bullet / none
+        # (asciidoctor-derived).
+        NO_BULLET_TYPES = %w(nobullet no-bullet none).freeze
+
+        # The HTML classes of a list: the labeled-list marker layout, and
+        # the bulletless class that suppresses the browser's own markers
+        # (components/lists.css).
+        def list_html_class(list, labeled)
+          classes = []
+          classes << "mn-labeled-list" if labeled
+          classes << "nobullet" if NO_BULLET_TYPES.include?(safe_attr(list, :type).to_s)
+          classes.empty? ? nil : classes.join(" ")
         end
 
         # Key (legend) block: title, definition list and paragraphs, as

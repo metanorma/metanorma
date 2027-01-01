@@ -123,10 +123,20 @@ module Metanorma
     end
 
     def ul_label(elem)
-      val = ul_label_value(elem)
+      val = bulletless_list?(elem.parent) ? "" : ul_label_value(elem)
       semx = "<semx element='autonum' source='#{elem['id'] || elem["original-id"]}'>#{val}</semx>"
       lbl = "<fmt-name>#{semx}</fmt-name>"
       elem.add_first_child(lbl)
+    end
+
+    # Semantic list types that suppress list markers (metanorma-pdfa#103):
+    # nobullet (metanorma), no-bullet / none (asciidoctor-derived). A
+    # bulletless list item carries no label (an empty fmt-name, as for
+    # `[none]` ordered lists).
+    NO_BULLET_TYPES = %w(nobullet no-bullet none).freeze
+
+    def bulletless_list?(node)
+      NO_BULLET_TYPES.include?(node["type"].to_s)
     end
 
     def ul_label_value(elem)

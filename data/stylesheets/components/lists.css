@@ -21,3 +21,11 @@
 .mn-labeled-list > li > .li-label + p {
   display: inline;
 }
+
+/* Bulletless lists (metanorma-pdfa#103): the presentation XML carries an
+   empty item label, and the class suppresses the browser's own markers. */
+
+ul.nobullet,
+ol.nobullet {
+  list-style: none;
+}

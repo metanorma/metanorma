@@ -9,6 +9,7 @@ module Metanorma
           attribute :id, :string
           attribute :semx_id, :string
           attribute :original_id, :string
+          attribute :type, :string
           attribute :nobullet, :boolean
           attribute :spacing, :string
           attribute :indent, :string
@@ -33,6 +34,7 @@ module Metanorma
             map_attribute "anchor", to: :anchor
             map_attribute "semx-id", to: :semx_id
             map_attribute "original-id", to: :original_id
+            map_attribute "type", to: :type
             map_attribute "nobullet", to: :nobullet
             map_attribute "spacing", to: :spacing
             map_attribute "indent", to: :indent
