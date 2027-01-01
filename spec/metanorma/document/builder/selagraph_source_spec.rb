@@ -33,6 +33,53 @@ RSpec.describe Metanorma::Document::Builder::Source::Selagraph do
     expect(core.attributes["docnumber"]).to eq("17301")
   end
 
+  it "maps canonical meta, bibdata and document blocks to header attributes" do
+    canonical = <<~SEL
+      meta {
+        locale: "en"
+        revdate: 2016-05-01
+      }
+
+      bibdata {
+        identifier {
+          docnumber: 17301
+          edition: 2
+        }
+        docnumber: 17301
+        edition: 2
+        language: en
+        script: latn
+        status {
+          stage: 30
+          substage: 92
+        }
+        ext {
+          doctype: international-standard
+          tcDocumentNumber: 3321
+        }
+      }
+
+      document {
+        xrefstyle: short
+        sectnumlevels: 7
+      }
+
+      = Rice
+    SEL
+    core = Metanorma::Document::Builder::Source::Selagraph.parse(canonical)
+    expect(core.attributes["language"]).to eq("en")
+    expect(core.attributes["revdate"]).to eq("2016-05-01")
+    expect(core.attributes["docnumber"]).to eq("17301")
+    expect(core.attributes["edition"]).to eq("2")
+    expect(core.attributes["script"]).to eq("latn")
+    expect(core.attributes["docstage"]).to eq("30")
+    expect(core.attributes["docsubstage"]).to eq("92")
+    expect(core.attributes["doctype"]).to eq("international-standard")
+    expect(core.attributes["tc-docnumber"]).to eq("3321")
+    expect(core.attributes["xrefstyle"]).to eq("short")
+    expect(core.attributes["sectnumlevels"]).to eq("7")
+  end
+
   it "normalises a typed Selagraph section to the CoreModel shape the builder reads" do
     core = Metanorma::Document::Builder::Source.parse(source, format: :selagraph)
     section = core.children.grep(Ceradoc::CoreModel::SectionElement).first
@@ -145,5 +192,64 @@ RSpec.describe Metanorma::Document::Builder::Source::Selagraph do
     expect(xml).to include('bibitemid="iso712"')
     expect(xml).to include("<figure ")
     expect(xml).to include("rice_images/rice_image1.png")
+  end
+
+  it "lowers model-fill typed blocks: change annotations, bibliography, concepts and addresses" do
+    typed = <<~SEL
+      meta {
+        mn-document-class: generic
+        language: en
+      }
+
+      = Model fill-ins
+
+      ~~ Scope
+      type: iso-standard.section.scope
+
+      {
+      type: annotation.change
+      kind: comment
+      by: ISO
+      date: 2017-01-01
+      visibility: "[author, editor]"
+
+      A change annotation.
+      }
+
+      {
+      type: relaton.bibliographic-item
+      id: iso712
+      identifier { docnumber: 712, edition: 2009 }
+      title: Cereals and cereal products — Determination of moisture content
+      }
+
+      {
+      type: glossarist.concept
+      id: paddy
+      designations { type: glossarist.expression-designation, text: paddy, language: eng, normativeStatus: preferred }
+      designations { type: glossarist.expression-designation, text: paddy rice, language: eng, normativeStatus: admitted }
+      definition { content: rice retaining its husk after threshing }
+      notes { content: A note about paddy. }
+      }
+
+      {
+      type: address
+      name: Vache Equipment
+      street: Fictitious
+      country: World
+      email: gehf@vacheequipment.fic
+      }
+    SEL
+    root = Metanorma::Document::Builder.parse(typed, format: :selagraph)
+    xml = root.to_xml
+    expect(xml).to include("<annotation ")
+    expect(xml).to include('reviewer="ISO"')
+    expect(xml).to include("A change annotation.")
+    expect(xml).to include("anchor=\"iso712\"")
+    expect(xml).to include("Cereals and cereal products")
+    expect(xml).to include("<dt>paddy</dt>")
+    expect(xml).to include("<dt>paddy rice</dt>")
+    expect(xml).to include("Note: A note about paddy.")
+    expect(xml).to include("Vache Equipment, Fictitious, World, gehf@vacheequipment.fic")
   end
 end

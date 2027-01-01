@@ -18,9 +18,8 @@ module Metanorma
                       resolve_includes: false, docfile: nil,
                       literal_note_recovery: true)
               core = ::Ceradoc.parse(source, format: :selagraph)
-              core = normalize_core(core)
               core = resolve(core, base_dir) if resolve_includes && base_dir
-              core
+              normalize_core(core)
             end
 
             private
@@ -36,6 +35,7 @@ module Metanorma
 
               normalize_document_frame(core)
               normalize_nodes(core)
+              normalize_bibliography_sections(core)
               core
             end
 
@@ -49,23 +49,33 @@ module Metanorma
               present = entries.to_h { |entry| [entry.key.to_s, entry.value] }
               entries.each do |entry|
                 key = entry.key.to_s
-                next unless key.start_with?('meta.')
+                if key.start_with?('meta.')
+                  flat = key.delete_prefix('meta.')
+                  next if present.key?(flat)
 
-                flat = key.delete_prefix('meta.')
-                next if present.key?(flat)
-
-                attributes[flat] = entry.value
-                present[flat] = entry.value
+                  value = unquote(entry.value)
+                  attributes[flat] = value
+                  present[flat] = value
+                elsif present.key?("meta.#{key}")
+                  value = unquote(entry.value)
+                  attributes[key] = value
+                  present[key] = value
+                end
               end
               if present['language'].nil? && present['locale']
-                attributes['language'] = present['locale']
+                attributes['language'] = unquote(present['locale'])
               end
               # The document frame's declaration attributes (`use` and
               # `use.from.*`) have no CoreModel header meaning; keep them as
               # metadata and clear the element-attribute list the builder
-              # rejects on structural nodes.
+              # rejects on structural nodes. The canonical `bibdata` and
+              # `document` blocks are also projected to the flat header
+              # attributes the Metanorma builder reads.
               Array(core.element_attributes).each do |attribute|
-                attributes["selagraph.#{attribute.name}"] = attribute.value
+                name = attribute.name.to_s
+                map_document_config_attribute(name, unquote(attribute.value),
+                                              attributes)
+                attributes["selagraph.#{name}"] = attribute.value
               end
               core.element_attributes = []
             end
@@ -78,6 +88,36 @@ module Metanorma
             # metadata keys the builder consumes; the syntax-neutral
             # document-profile label (`scope`, `clause`, `annex`, …) is the
             # section `type`.
+            def map_document_config_attribute(name, value, attributes)
+              case name
+              when /\Aconfig\.document\.(.+)\z/
+                key = Regexp.last_match(1)
+                attributes[key] = value unless value.empty?
+              when /\Aconfig\.bibdata\.(.+)\z/
+                map_bibdata_attribute(Regexp.last_match(1), value, attributes)
+              end
+            end
+
+            def map_bibdata_attribute(path, value, attributes)
+              key = case path
+                    when 'docnumber', 'identifier.docnumber' then 'docnumber'
+                    when 'partnumber', 'identifier.partnumber' then 'partnumber'
+                    when 'edition', 'identifier.edition' then 'edition'
+                    when 'identifier.type' then nil
+                    when 'language' then 'language'
+                    when 'script' then 'script'
+                    when 'date' then 'revdate'
+                    when 'ext.doctype', 'doctype' then 'doctype'
+                    when 'ext.tcDocumentNumber', 'tc-document-number' then 'tc-docnumber'
+                    when 'ext.draft' then 'draft'
+                    when 'status.stage' then 'docstage'
+                    when 'status.substage' then 'docsubstage'
+                    end
+              return if key.nil? || value.empty?
+
+              attributes[key] ||= value
+            end
+
             def normalize_nodes(node, inline_cache = {})
               return unless node.is_a?(::Ceradoc::CoreModel::Base)
 
@@ -108,6 +148,79 @@ module Metanorma
                   node.public_send("#{name}=", converted) if changed
                 end
               end
+            end
+
+            # A section whose children are bibliography entries (the model
+            # fill-in `relaton.bibliographic-item` blocks) becomes the
+            # CoreModel Bibliography node the Metanorma builder consumes.
+            def normalize_bibliography_sections(node)
+              return unless node.is_a?(::Ceradoc::CoreModel::Base)
+
+              node.class.attributes.each_key do |name|
+                next if name == :attributes
+
+                value = node.public_send(name)
+                next unless value.is_a?(Array)
+
+                changed = false
+                converted = value.map do |child|
+                  if child.is_a?(::Ceradoc::CoreModel::SectionElement)
+                    normalize_bibliography_sections(child)
+                    replacement = normalize_bibliography_section(child)
+                    next child if replacement.equal?(child)
+
+                    changed = true
+                    replacement
+                  else
+                    normalize_bibliography_sections(child)
+                    child
+                  end
+                end
+                node.public_send("#{name}=", converted) if changed
+              end
+            end
+
+            def normalize_bibliography_section(section)
+              children = Array(section.children)
+              entries = children.grep(::Ceradoc::CoreModel::BibliographyEntry)
+              return section if entries.empty?
+
+              others = children.reject do |child|
+                child.is_a?(::Ceradoc::CoreModel::BibliographyEntry) ||
+                  child.is_a?(::Ceradoc::CoreModel::CommentLine) ||
+                  child.is_a?(::Ceradoc::CoreModel::CommentBlock)
+              end
+              if others.empty?
+                return ::Ceradoc::CoreModel::Bibliography.new(
+                  id: section.id,
+                  title: section.title,
+                  level: section.level,
+                  entries: entries,
+                )
+              end
+              section.children = group_bibliography_entries(children)
+              section
+            end
+
+            def group_bibliography_entries(children)
+              result = []
+              bucket = []
+              flush = lambda do
+                next if bucket.empty?
+
+                result << ::Ceradoc::CoreModel::Bibliography.new(entries: bucket)
+                bucket = []
+              end
+              children.each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::BibliographyEntry)
+                  bucket << child
+                else
+                  flush.call
+                  result << child
+                end
+              end
+              flush.call
+              result
             end
 
             def normalize_section_attributes(node)
@@ -191,6 +304,14 @@ module Metanorma
                 typed_table(block, inline_cache)
               when 'definition'
                 typed_definition(block, inline_cache)
+              when 'annotation.change'
+                [typed_change_annotation(block, inline_cache)]
+              when 'relaton.bibliographic-item'
+                [typed_bibliographic_entry(block)]
+              when 'glossarist.concept'
+                [typed_concept(block, inline_cache)]
+              when 'address'
+                typed_address(block, inline_cache)
               else
                 [block]
               end
@@ -327,6 +448,110 @@ module Metanorma
               [::Ceradoc::CoreModel::DefinitionList.new(items: [item])]
             end
 
+            def typed_change_annotation(block, inline_cache)
+              annotation = ::Ceradoc::CoreModel::ReviewerBlock.new(
+                id: unquote(typed_entry_value(block, 'id')),
+                source_line: block.source_line,
+                children: typed_block_body_blocks(block, inline_cache),
+              )
+              annotation.set_attr('reviewer', unquote(typed_entry_value(block, 'by')).to_s)
+              annotation.set_attr('date', unquote(typed_entry_value(block, 'date')).to_s)
+              annotation.set_attr('type', unquote(typed_entry_value(block, 'kind')).to_s)
+              visibility = unquote(typed_entry_value(block, 'visibility')).to_s
+              annotation.set_attr('visibility', visibility) unless visibility.empty?
+              annotation
+            end
+
+            def typed_bibliographic_entry(block)
+              id = unquote(typed_entry_value(block, 'id')).to_s
+              title = unquote(typed_entry_value(block, 'title')).to_s
+              formatted = unquote(typed_entry_value(block, 'formattedref')).to_s
+              identifier = typed_entry(block, 'identifier')
+              document_id = bibliographic_document_id(identifier) || id
+              ::Ceradoc::CoreModel::BibliographyEntry.new(
+                anchor_name: id,
+                document_id: document_id,
+                ref_text: formatted.empty? ? title : formatted,
+              )
+            end
+
+            def bibliographic_document_id(identifier)
+              return nil if identifier.nil?
+
+              number = unquote(typed_nested_value(identifier, 'docnumber')).to_s
+              return nil if number.empty?
+
+              prefix = if typed_nested_value(identifier, 'type').to_s.include?('iso')
+                         'ISO '
+                       else
+                         ''
+                       end
+              "#{prefix}#{number}"
+            end
+
+            def typed_concept(block, inline_cache)
+              id = unquote(typed_entry_value(block, 'id')).to_s
+              designations = typed_entries_for(block, 'designations').filter_map do |entry|
+                text = unquote(typed_nested_value(entry, 'text')).to_s
+                next if text.empty?
+
+                [text, typed_nested_value(entry, 'normativeStatus').to_s]
+              end
+              preferred = designations.find { |_, status| status == 'preferred' } ||
+                designations.first
+              terms = designations.map(&:first).uniq
+              term = preferred&.first || id
+              definition = unquote(nested_content(typed_entry(block, 'definition'))).to_s
+              notes = typed_entries_for(block, 'notes').map do |entry|
+                unquote(nested_content(entry)).to_s
+              end.reject(&:empty?)
+              examples = typed_entries_for(block, 'examples').map do |entry|
+                unquote(nested_content(entry)).to_s
+              end.reject(&:empty?)
+              definitions = [definition]
+              definitions.concat(notes.map { |note| "Note: #{note}" })
+              definitions.concat(examples.map { |example| "Example: #{example}" })
+              definitions.reject!(&:empty?)
+              definitions = [''] if definitions.empty?
+              term_content, term_children = typed_inline(term, inline_cache)
+              parsed_definitions = definitions.map do |text|
+                typed_inline(text, inline_cache)
+              end
+              item = ::Ceradoc::CoreModel::DefinitionItem.new(
+                term: term_content,
+                terms: terms,
+                definitions: parsed_definitions.map(&:first),
+                term_children: term_children,
+                definition_children: parsed_definitions.first&.last || [],
+              )
+              ::Ceradoc::CoreModel::DefinitionList.new(id: id, items: [item])
+            end
+
+            def typed_address(block, inline_cache)
+              keys = %w[name street city state country email]
+              lines = keys.filter_map do |key|
+                value = unquote(typed_entry_value(block, key)).to_s
+                value unless value.empty?
+              end
+              return [] if lines.empty?
+
+              text = lines.join(', ')
+              content, children = typed_inline(text, inline_cache)
+              [::Ceradoc::CoreModel::ParagraphBlock.new(
+                content: content,
+                children: children,
+                source_line: block.source_line,
+              )]
+            end
+
+            def nested_content(entry)
+              return nil if entry.nil?
+
+              typed_nested_value(entry, 'content') ||
+                typed_nested_value(entry, 'text') ||
+                entry.value
+            end
+
             def typed_block_body_blocks(block, inline_cache)
               blocks = []
               lines = []
@@ -396,6 +621,18 @@ module Metanorma
             def typed_entry_value(block, key)
               entry = Array(block.entries).find { |item| item.key.to_s == key.to_s }
               entry&.value
+            end
+            def typed_entry(block, key)
+              Array(block.entries).find { |item| item.key.to_s == key.to_s }
+            end
+
+            def typed_entries_for(block, key)
+              Array(block.entries).select { |item| item.key.to_s == key.to_s }
+            end
+
+            def typed_nested_value(entry, key)
+              child = Array(entry&.entries).find { |item| item.key.to_s == key.to_s }
+              child&.value
             end
 
             def unquote(value)
