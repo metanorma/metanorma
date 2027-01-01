@@ -517,6 +517,20 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xref.display_text).to be_nil
   end
 
+  it "keeps the authored display text of a namespaced internal reference" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See <<express:action_schema.action_directive,action_directive>>.
+    ADOC
+
+    eref = first_clause(root).paragraphs.first.eref.first
+    expect(eref.bibitemid).to eq("express_action_schema.action_directive")
+    expect(eref.display_text.text.join).to eq("action_directive")
+  end
+
   it "joins CJK source lines without inserting a space" do
     root = build_source(<<~ADOC)
       = Example

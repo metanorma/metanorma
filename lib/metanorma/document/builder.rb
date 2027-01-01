@@ -1206,7 +1206,9 @@ module Metanorma
       def inline_xref(node)
         target = node.target.to_s
         if (internal = internal_eref_target(target))
-          return internal_eref_element(internal)
+          element = internal_eref_element(internal)
+          add_xref_display(element, node, target, flags: false)
+          return element
         end
         if (citeas = reference_citation(target))
           element = C::Inline::ErefElement.new
@@ -1222,24 +1224,32 @@ module Metanorma
         element = C::Inline::XrefElement.new
         element.target = target
         @converter&.track_xref_target(element.target)
+        add_xref_display(element, node, target, flags: true)
+        element
+      end
+
+      # The display text of a cross-reference, when the source wrote one (a
+      # bare reference is rendered from its target): an internal reference
+      # keeps its authored label like the legacy eref conversion does.
+      def add_xref_display(element, node, target, flags:)
         source_text = node.content.to_s
         source_text = reference_arg_text(node) if source_text.empty?
-        content = apply_xref_flags(element, source_text).strip
+        content = (flags ? apply_xref_flags(element, source_text) : source_text)
+          .strip
         children = Array(node.children)
-        if !element.target.empty? &&
-           !((content.empty? || content == element.target) && children.empty?)
-          display = C::Inline::DisplayTextElement.new
-          with_smartquote_prev("dummy") do
-            if children.empty?
-              OrderedChildren.attach_text(display, smart_text(content))
-            else
-              inline_content(display, node, "document/xref",
-                             children: trimmed_display_children(children))
-            end
+        return if target.empty? ||
+          ((content.empty? || content == target) && children.empty?)
+
+        display = C::Inline::DisplayTextElement.new
+        with_smartquote_prev("dummy") do
+          if children.empty?
+            OrderedChildren.attach_text(display, smart_text(content))
+          else
+            inline_content(display, node, "document/xref",
+                           children: trimmed_display_children(children))
           end
-          element.display_text = display
         end
-        element
+        element.display_text = display
       end
 
       def internal_eref_target(target)
