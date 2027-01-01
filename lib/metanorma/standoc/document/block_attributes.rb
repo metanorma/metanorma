@@ -29,6 +29,11 @@ module Metanorma
           attribute :svgmaps,
                     Metanorma::Document::Components::AncillaryBlocks::SvgmapElement,
                     collection: true
+          # The presented copy isodoc adds after a block, whose own element
+          # stays as the source: a <svgmap>'s labelled figure.
+          attribute :presentation_semx,
+                    Metanorma::Document::Components::Inline::SemxElement,
+                    collection: true
           attribute :imagemaps,
                     Metanorma::Document::Components::AncillaryBlocks::ImagemapElement,
                     collection: true
@@ -154,6 +159,7 @@ module Metanorma
         "table" => :tables,
         "figure" => :figures,
         "svgmap" => :svgmaps,
+        "semx" => :presentation_semx,
         "imagemap" => :imagemaps,
         "columnbreak" => :columnbreaks,
         "formula" => :formulas,

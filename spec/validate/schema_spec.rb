@@ -49,6 +49,24 @@ RSpec.describe Metanorma::Standoc do
         .to output(/Syntax Valid!/).to_stderr
     end
 
+    def compile_schema_errors(xml)
+      validator = Class.new { include Metanorma::Standoc::Validate::Schema }.new
+      schema = File.expand_path("../../lib/metanorma/validate/" \
+                                "standoc-compile.rng", __dir__)
+      validator.schema_validate_xml_errors(schema, xml)
+    end
+
+    it "accepts security and recipient in the bibdata extension" do
+      xml = nil
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) { xml = Asciidoctor.convert(valid_input, *OPTIONS) }
+      end
+      metadata = "<security>unrestricted</security>" \
+                 "<recipient>comments@example.org</recipient></ext>"
+
+      expect(compile_schema_errors(xml.sub("</ext>", metadata))).to eq []
+    end
+
     it "leaves the repository's tracked test.err.html and test.xml alone" do
       before = tracked_outputs
       expect { convert_in_tmpdir(valid_input) }.to output.to_stderr

@@ -323,11 +323,13 @@ module IsoDoc
     def set(key, val)
       @labels[key] = val
       @label_keys = nil
+      @l10n_memo = nil
     end
 
     def merge(new_labels)
       @labels = @labels.deep_merge(new_labels)
       @label_keys = nil
+      @l10n_memo = nil
     end
 
     private
