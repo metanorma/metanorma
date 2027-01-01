@@ -299,6 +299,10 @@ module Metanorma
                 root = File.expand_path(base_dir)
                 source_path = docfile ? File.expand_path(docfile) :
                   File.join(root, "document.adoc")
+                # The document's own directory anchors its relative
+                # includes; base_dir is the include jail those targets
+                # must stay inside (the legacy compile prefixing rule).
+                source_dir = File.dirname(source_path)
                 text = rewrite_unresolved_includes(text, source_path, root)
               end
               parse_text = normalize_source_text(text)
@@ -308,9 +312,9 @@ module Metanorma
               )
               texts = [text]
               if resolve_includes && base_dir
-                parsed = resolve_parsed(parsed, base_dir) if parsed
-                recorder = IncludeTextRecorder.new(base_dir, docfile: docfile)
-                core = resolve(core, base_dir, resolver: recorder)
+                parsed = resolve_parsed(parsed, source_dir, root: root) if parsed
+                recorder = IncludeTextRecorder.new(root, docfile: docfile)
+                core = resolve(core, source_dir, resolver: recorder)
                 reflow_section_levels(core)
                 texts.concat(recorder.texts)
               end
@@ -1623,8 +1627,8 @@ module Metanorma
 
             # Resolve the AsciiDoc parse model's includes too, so the
             # block-level rules pair its nodes with the resolved CoreModel.
-            def resolve_parsed(parsed, base_dir)
-              ParsedIncludes.resolve(parsed, base_dir)
+            def resolve_parsed(parsed, base_dir, root: base_dir)
+              ParsedIncludes.resolve(parsed, base_dir, root: root)
             rescue StandardError
               parsed
             end

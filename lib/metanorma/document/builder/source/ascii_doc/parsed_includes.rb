@@ -17,19 +17,20 @@ module Metanorma
             ].freeze
             private_constant :SKIP_ATTRIBUTES
 
-            def self.resolve(document, base_dir)
-              new(base_dir).resolve_document(document)
+            def self.resolve(document, base_dir, root: base_dir)
+              new(base_dir, root: root).resolve_document(document)
             end
 
-            def initialize(base_dir)
-              @root = File.expand_path(base_dir)
+            def initialize(base_dir, root: base_dir)
+              @base = File.expand_path(base_dir)
+              @root = File.expand_path(root)
               @recorder = IncludeTextRecorder.new(@root)
               @active = {}
             end
 
             def resolve_document(document)
               sections = Array(document.sections).flat_map do |node|
-                resolve_node(node, @root)
+                resolve_node(node, @base)
               end
               attributes = {
                 document_attributes: document.document_attributes,
