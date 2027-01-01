@@ -132,6 +132,15 @@ module Metanorma
           # The AsciiDoc admonition types a block attribute list names.
           NOTE_TYPES = %w(NOTE TIP WARNING CAUTION IMPORTANT).freeze
 
+          # A block attribute list on a nested structured-text directive
+          # (`yaml2text`, `json2text`, `data2text`) left behind by a
+          # preprocessor. Ceradoc parses an empty `--` open block and stops
+          # at it, dropping the content that follows, so the source
+          # normalizer removes these empty directive blocks after the
+          # plugin before_parse hooks have run.
+          EMPTY_DIRECTIVE_ATTRLIST =
+            /\A\s*\[(?:yaml2text|json2text|data2text)\b/m.freeze
+
           # The typographic substitutions AsciiDoc applies to text runs.
           autoload :Replacements, "#{__dir__}/ascii_doc/replacements"
           # The Metanorma `span:role[text]` inline macro expansion.
@@ -263,6 +272,36 @@ module Metanorma
             # heading, but Ceradoc's native parser treats it as a level-1
             # heading and truncates the rest of the document. Indent the
             # continuation line so it stays plain paragraph text.
+            # Remove empty `--` open blocks left by nested structured-text
+            # directives after preprocessing. The Ceradoc parser treats an
+            # empty open block as an unterminated block and drops every
+            # following section; an empty block carries no document content,
+            # so deleting it lets the preprocessor-rendered sections parse.
+            def strip_empty_directive_open_blocks(text)
+              source = text.to_s
+              lines = source.lines
+              return source unless
+                lines.any? { |line| EMPTY_DIRECTIVE_ATTRLIST.match?(line) }
+
+              out = []
+              index = 0
+              while index < lines.length
+                if EMPTY_DIRECTIVE_ATTRLIST.match?(lines[index]) &&
+                    lines[index + 1]&.strip == "--"
+                  cursor = index + 2
+                  cursor += 1 while cursor < lines.length &&
+                    lines[cursor].strip.empty?
+                  if cursor < lines.length && lines[cursor].strip == "--"
+                    index = cursor + 1
+                    next
+                  end
+                end
+                out << lines[index]
+                index += 1
+              end
+              out.join
+            end
+
             def normalize_source_text(text)
               lines = reattach_standalone_anchors(
                 join_block_footnotes(text.to_s),

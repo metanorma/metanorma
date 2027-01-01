@@ -116,10 +116,31 @@ module Metanorma
           # Included files go through Ceradoc.parse in the include resolver
           # and invoke the hook there.
           def preprocess_source(adapter, source)
-            return source unless defined?(::Ceradoc::Hooks)
             return source unless adapter <= AsciiDoc
+            source = ::Ceradoc::Hooks.invoke(:before_parse, source,
+                                              format: :asciidoc) if
+              defined?(::Ceradoc::Hooks)
+            AsciiDoc.strip_empty_directive_open_blocks(source)
+          end
 
-            ::Ceradoc::Hooks.invoke(:before_parse, source, format: :asciidoc)
+          # Preprocessors registered after the plugin source hooks (the
+          # nested structured-text output they leave) run through this
+          # normalizer for both the main document and included files.
+          def install_before_parse_normalizer!
+            return if @before_parse_normalizer_installed
+            return unless defined?(::Ceradoc::Hooks)
+
+            ::Ceradoc::Hooks.register(
+              :before_parse, priority: 10_000,
+              name: "metanorma-source-normalize-empty-directive-blocks",
+            ) do |text, format: nil, **|
+              next text unless %w[asciidoc adoc ascii_doc].include?(
+                format.to_s,
+              )
+
+              AsciiDoc.strip_empty_directive_open_blocks(text)
+            end
+            @before_parse_normalizer_installed = true
           end
 
           # The whole-document CoreModel is final after include resolution;
@@ -144,6 +165,7 @@ module Metanorma
         # autoload shared classes.
         load_adapters
         ADAPTERS.freeze
+        install_before_parse_normalizer!
       end
     end
   end

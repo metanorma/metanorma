@@ -62,6 +62,43 @@ RSpec.describe "Metanorma::Document::Builder::Source document context" do
     Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id
   end
 
+  it "drops empty nested structured-text open blocks emitted by a before_parse hook" do
+    hook_id = Ceradoc::Hooks.register(:before_parse, name: "spec-nested-yaml2text") do |text, format:, **|
+      next text unless text.include?("CATALOG_PLACEHOLDER")
+
+      text.sub("CATALOG_PLACEHOLDER", <<~ADOC.chomp)
+        [yaml2text,profiles.yaml,LOW_data]
+        --
+
+        --
+
+        === Family
+
+        ==== AC-1 ACCESS CONTROL
+
+        Control text.
+      ADOC
+    end
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "catalog.adoc"),
+                 "== Catalog\n\nCATALOG_PLACEHOLDER\n")
+      docfile = File.join(dir, "main.adoc")
+      source = "= Title\n\ninclude::catalog.adoc[]\n"
+      core = source_class.parse(source, base_dir: dir,
+                                          resolve_includes: true,
+                                          docfile: docfile)
+
+      text = text_content(core)
+      expect(text).to include("Family")
+      expect(text).to include("AC-1 ACCESS CONTROL")
+      expect(text).to include("Control text.")
+      expect(text).not_to include("yaml2text")
+    end
+  ensure
+    Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id
+  end
+
   it "advances the current source directory to each included file" do
     seen = []
     hook_id = Ceradoc::Hooks.register(:before_parse, name: "spec-current-dir") do |text, format:, **|
