@@ -222,7 +222,7 @@ module IsoDoc
       docid_all_parts(text, citation)
       fragment_verbatim_text?(text) and
         return text_node_xml(text.gsub(/ /, "\u00a0"))
-      x = Moxml.parse("<doc>#{text}</doc>").root
+      x = parse_xml_recovering("<doc>#{text}</doc>").root
       (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
         n.replace(n.text.gsub(/ /, "&#xa0;"))
       end

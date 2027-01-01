@@ -59,6 +59,10 @@ module Metanorma
         # IEEE-style metadata definition list (figdl) attached to the term
         attribute :dl, Metanorma::Document::Components::Lists::DefinitionList
 
+        # The numbers the author can set by hand: the term's own, under its
+        # section's ("3.4bis"), or the whole number ("4bis").
+        attribute :number, :string
+        attribute :branch_number, :string
         attribute :semx_id, :string
         attribute :original_id, :string
 
@@ -95,6 +99,8 @@ module Metanorma
           # <termsource>; the semantic vocabulary nests it as <source>.
           map_element "termsource", to: :source
 
+          map_attribute "number", to: :number
+          map_attribute "branch-number", to: :branch_number
           map_attribute "semx-id", to: :semx_id
           map_attribute "original-id", to: :original_id
         end

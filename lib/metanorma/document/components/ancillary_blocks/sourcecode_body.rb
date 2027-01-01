@@ -61,15 +61,18 @@ module Metanorma
           def decoded_content(footnotes: true)
             return Array(text).join unless element_order
 
-            parts = []
-            each_body_node do |node|
-              parts << if node.is_a?(Comment)
-                         "<!--#{node.text}-->"
-                       else
-                         self.class.listing_part(node, footnotes: footnotes)
-                       end
-            end
-            parts.join
+            listing_nodes.map do |node|
+              if node.is_a?(Comment)
+                "<!--#{node.text}-->"
+              else
+                self.class.listing_part(node, footnotes: footnotes)
+              end
+            end.join
+          end
+
+          # The body's nodes to print, in order, each reference once.
+          def listing_nodes
+            self.class.without_rendered_sources(each_body_node.to_a)
           end
 
           # Every footnote in the listing, in the order written: those
@@ -122,12 +125,37 @@ module Metanorma
             end.join(" ")
           end
 
-          def self.listing_text(node, footnotes: true)
-            parts = []
-            node.each_mixed_content do |child|
-              parts << listing_part(child, footnotes: footnotes)
+          # Presentation XML keeps a reference beside its rendered copy
+          # (<xref id="a"/><semx source="a">...</semx>). Only the rendered
+          # copy is listing text; a footnote is never dropped here.
+          def self.without_rendered_sources(nodes)
+            rendered = nodes.filter_map do |node|
+              case node
+              when Metanorma::Document::Components::Inline::SemxElement
+                node.source unless listing_text(node).empty?
+              end
             end
-            parts.join
+            return nodes if rendered.empty?
+
+            nodes.reject { |node| rendered_source?(node, rendered) }
+          end
+
+          def self.rendered_source?(node, rendered)
+            case node
+            when String, Comment,
+                 Metanorma::Document::Components::Inline::FnElement,
+                 Metanorma::Document::Components::Inline::SemxElement
+              false
+            else
+              node.respond_to?(:id) && !node.id.nil? &&
+                rendered.include?(node.id)
+            end
+          end
+
+          def self.listing_text(node, footnotes: true)
+            without_rendered_sources(node.each_mixed_content.to_a).map do |child|
+              listing_part(child, footnotes: footnotes)
+            end.join
           end
 
           def self.listing_part(child, footnotes: true)

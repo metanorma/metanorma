@@ -39,6 +39,13 @@ RSpec.describe Metanorma::Log do
       expect(Precono.validate_profile(profile)).to be_empty
     end
 
+    it "contributes a JSON-LD context for its extension terms" do
+      expect(profile["profile_version"]).to eq "0.2.0"
+      expect(profile["context"].keys).to match_array(profile["extensions"].keys)
+      expect(profile["context"].values)
+        .to all(start_with("https://www.metanorma.org/ns/"))
+    end
+
     it "declares the metanorma compile and validate channels" do
       expect(Metanorma.precono_channels.map { |c| c["name"] })
         .to contain_exactly("metanorma.compile", "metanorma.validate")
@@ -276,9 +283,10 @@ RSpec.describe Metanorma::Log do
 
     it "materialises a separate logger per Ractor" do
       main_logger = described_class.logger("metanorma.compile")
-      worker_logger = Ractor.new do
+      worker = Ractor.new do
         Metanorma::Log.logger("metanorma.compile")
-      end.value
+      end
+      worker_logger = defined?(Ractor::Port) ? worker.value : worker.take
       expect(worker_logger).to be_a(described_class::ChannelLogger)
       expect(worker_logger).not_to equal(main_logger)
     end

@@ -2,6 +2,7 @@
 
 require "base64"
 require "tempfile"
+require "moxml"
 
 module Metanorma
   module Docx
@@ -15,13 +16,34 @@ module Metanorma
       # no-break space ("101 325", "−9,806 65").
       NUMBER_PATTERN = /\A[+\-−]?(?:\d{1,3}(?:[   ]\d{3})+|\d+)
                         (?:[.,]\d+(?:[   ]\d+)*)?(?:[eE][+-]?\d+)?\z/x
-      # Parse +xml+ into +model_class+. The conversion pipeline depends
-      # on lutaml's mixed-content metadata (element_order and
-      # map_all_content targets): element_order drives ordered walking
-      # (inline spans, sourcecode, titles) and map_all_content carries
-      # raw text (RawParagraph, SourcecodeBody).
+      # Parse +xml+ into +model_class+. +xml+ is an XML string, or a
+      # Moxml document/root element already prepared for the model: a
+      # prepared tree is adopted as is instead of being serialised and
+      # parsed again. The conversion pipeline depends on lutaml's
+      # mixed-content metadata (element_order and map_all_content
+      # targets): element_order drives ordered walking (inline spans,
+      # sourcecode, titles) and map_all_content carries raw text
+      # (RawParagraph, SourcecodeBody).
       def parse_model_with_ordering(model_class, xml)
-        model_class.from_xml(xml)
+        root = xml_root_of(xml)
+        return model_class.from_xml(xml) unless root
+
+        model_class.of(:xml, parsed_xml_document(root))
+      end
+
+      # The Moxml root element of +xml+, or nil when +xml+ is XML text.
+      def xml_root_of(xml)
+        case xml
+        when Moxml::Document then xml.root
+        when Moxml::Element then xml
+        end
+      end
+
+      # The parsed-document wrapper lutaml's XML adapter reads, built
+      # from an existing Moxml root element.
+      def parsed_xml_document(root)
+        adapter = Lutaml::Model::Config.adapter_for(:xml)
+        adapter.new(adapter.parsed_element_class.new(root), "UTF-8")
       end
 
       # Whether a model node carries element_order information

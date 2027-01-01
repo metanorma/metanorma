@@ -67,6 +67,67 @@ RSpec.describe Metanorma::Standoc::Validate do
     expect(validate_assets(body)).to contain_exactly(title_warning("Table"))
   end
 
+  context "with embedded XML vocabularies" do
+    let(:svg) do
+      <<~XML
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <foreignObject>
+            <table xmlns="http://www.w3.org/1999/xhtml" id="html">
+              <tbody><tr><td>Label</td></tr></tbody>
+            </table>
+          </foreignObject>
+        </svg>
+      XML
+    end
+
+    def namespaced_document
+      uri = converter.xml_namespace
+      <<~XML
+        <metanorma xmlns="#{uri}" xmlns:mn="#{uri}"
+                   xmlns:h="http://www.w3.org/1999/xhtml">
+          #{clause('<h:table id="html"/><mn:table id="zz"/>')}
+        </metanorma>
+      XML
+    end
+
+    def escalate_title_warnings
+      config = described_class::Suppression::Config
+      converter.log.suppression = config.from_yaml_string(<<~YAML)
+        rules:
+          STANDOC_48:
+            severity: escalate
+      YAML
+    end
+
+    it "escalates only the document table, ignoring XHTML inside SVG" do
+      escalate_title_warnings
+      validate_assets(clause("<image>#{svg}</image>#{table}"))
+      expect(converter.log.gate_failures.map(&:node_id)).to eq(["zz"])
+    end
+
+    it "ignores a standalone XHTML table fragment" do
+      xml = '<table xmlns="http://www.w3.org/1999/xhtml" id="html"/>'
+      validator.asset_title_style(Moxml.new.parse(xml).root)
+      expect(converter.log.diagnostics).to be_empty
+    end
+
+    it "distinguishes document tables by namespace URI across prefixes" do
+      validator.asset_title_style(Moxml.new.parse(namespaced_document).root)
+      expect(converter.log.diagnostics)
+        .to contain_exactly(title_warning("Table"))
+    end
+
+    it "does not count a foreign name as a document title" do
+      body = clause('<table id="zz"><name xmlns="urn:other"/></table>')
+      expect(validate_assets(body)).to contain_exactly(title_warning("Table"))
+    end
+
+    it "does not count an SVG image as a document image" do
+      image = '<image xmlns="http://www.w3.org/2000/svg"/>'
+      expect(validate_assets(clause("<figure>#{image}</figure>"))).to be_empty
+    end
+  end
+
   %w[sections colophon].each do |container|
     it "checks a standalone #{container} fragment" do
       xml = %(<#{container}><clause id="c">#{table}</clause></#{container}>)

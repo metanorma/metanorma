@@ -61,7 +61,8 @@ module Metanorma
       # @return [Object] the same +converter+, fully initialised.
       def self.init(converter, lang:, script:, locale: nil,
                     i18nyaml: nil, punctuation: nil, xml: nil, localdir: nil,
-                    fonts: nil)
+                    fonts: nil, site_chrome: nil, breadcrumb: nil,
+                    alternates: nil, site_labels: nil)
         if defined?(DocumentHtmlConverter) && converter.is_a?(DocumentHtmlConverter)
           if punctuation
             variant = punctuation[:variant]
@@ -74,7 +75,10 @@ module Metanorma
           end
           return converter.configure(lang: lang, script: script, locale: locale,
                                      i18nyaml: i18nyaml, localdir: localdir,
-                                     fonts: fonts)
+                                     fonts: fonts, site_chrome: site_chrome,
+                                     breadcrumb: breadcrumb,
+                                     alternates: alternates,
+                                     site_labels: site_labels)
         end
 
         opts = { i18nyaml: i18nyaml, language: lang, script: script,
@@ -176,14 +180,18 @@ module Metanorma
       # +log+ is forwarded to {.resolve_converter}.
       def self.create(flavor, lang:, script:, locale: nil, i18nyaml: nil,
                       xml: nil, localdir: nil, presxml: true,
-                      html_engine: nil, fonts: nil, log: nil)
+                      html_engine: nil, fonts: nil, log: nil,
+                      site_chrome: nil, breadcrumb: nil, alternates: nil,
+                      site_labels: nil)
         selection = {}
         selection[:html_engine] = html_engine unless html_engine.nil?
         selection[:log] = log unless log.nil?
         conv = resolve_converter(flavor, presxml: presxml, **selection)
         init(conv, lang: lang, script: script, locale: locale,
                    i18nyaml: i18nyaml, xml: xml, localdir: localdir,
-                   fonts: fonts)
+                   fonts: fonts, site_chrome: site_chrome,
+                   breadcrumb: breadcrumb, alternates: alternates,
+                   site_labels: site_labels)
       end
     end
   end

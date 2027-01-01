@@ -41,10 +41,10 @@ jobs:
           restore-keys: gems-metanorma-${{ runner.os }}-
 
       - name: Set up metanorma
-        uses: metanorma/actions-mn/setup@main
+        uses: actions-mn/setup@v1
 
       - name: Compile iso-prc/document.adoc
-        uses: metanorma/actions-mn/compile@main
+        uses: actions-mn/compile@v1
         with:
           source-path: ${{ env.SOURCE }}
           flavor: iso

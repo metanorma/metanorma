@@ -63,7 +63,7 @@
 :root[data-theme="sepia"] {
   --color-text: #3e2c1a;
   --color-text-light: #5c4830;
-  --color-text-muted: #8a7560;
+  --color-text-muted: #6f5c48;
   --color-bg: #f4edd8;
   --color-bg-light: #ebe3cc;
   --color-border: #d4c9a8;
@@ -123,7 +123,7 @@
 :root[data-theme="oled"] {
   --color-text: #e8e8e8;
   --color-text-light: #b0b0b0;
-  --color-text-muted: #707070;
+  --color-text-muted: #808080;
   --color-bg: #000;
   --color-bg-light: #0a0a0a;
   --color-border: #1a1a1a;
@@ -149,7 +149,7 @@
 [data-theme="oled"] tr:nth-child(even) td { background: #080808; }
 [data-theme="oled"] tr:hover td { background: #0c0c0c; }
 [data-theme="oled"] .sourcecode pre { background: #000; border-color: #111; color: #c0c0c0; }
-[data-theme="oled"] .doc-footer { background: #080808; border-top-color: #1a1a1a; color: #707070; }
+[data-theme="oled"] .doc-footer { background: #080808; border-top-color: #1a1a1a; color: var(--color-text-muted); }
 [data-theme="oled"] .back-to-top { background: #0a0a0a; border-color: #1a1a1a; color: #b0b0b0; }
 [data-theme="oled"] .back-to-top:hover { background: #9C60C1; color: #fff; border-color: #9C60C1; }
 [data-theme="oled"] .note-block { background: #080808; border-left-color: #333; }
@@ -166,7 +166,7 @@
 [data-theme="oled"] h1::after { background: #9C60C1; }
 [data-theme="oled"] .reader-btn { color: rgba(255,255,255,0.5); }
 [data-theme="oled"] .reader-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
-[data-theme="oled"] figcaption { color: #707070; }
+[data-theme="oled"] figcaption { color: var(--color-text-muted); }
 [data-theme="oled"] .biblio-entry { border-bottom-color: #1a1a1a; }
 [data-theme="oled"] .doc-title { color: #c0c0c0; }
 [data-theme="oled"] .foreword-title, [data-theme="oled"] .intro-title { color: #c0c0c0; border-bottom-color: #222; }

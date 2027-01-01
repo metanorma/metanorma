@@ -38,12 +38,20 @@
     if (target) sections.push({ el: target, link: link });
   });
 
+  // A bilingual view carries two TOC lists in the sidebar and hides one of
+  // them: a link in the hidden list must not take the active state.
+  function tocLinkVisible(link) {
+    return link.getClientRects().length > 0;
+  }
+
   if (sections.length > 0 && 'IntersectionObserver' in window) {
     var observer = new IntersectionObserver(function(entries) {
       entries.forEach(function(entry) {
         if (entry.isIntersecting) {
           tocLinks.forEach(function(l) { l.classList.remove('toc-active'); });
-          var match = sections.find(function(s) { return s.el === entry.target; });
+          var match = sections.find(function(s) {
+            return s.el === entry.target && tocLinkVisible(s.link);
+          });
           if (match) {
             match.link.classList.add('toc-active');
             if (match.link.scrollIntoViewIfNeeded) {

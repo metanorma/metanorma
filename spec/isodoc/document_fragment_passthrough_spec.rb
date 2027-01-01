@@ -3,10 +3,15 @@ require "spec_helper"
 RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   # The parser paths the fast paths replace, kept as the byte reference:
   # the exact bodies docid_l10n / stripsemx ran before they skipped the
-  # parse for verbatim character data.
+  # parse for verbatim character data. They parse in recovery mode, as
+  # the Nokogiri parser they replaced did.
+  def recover_context
+    @recover_context ||= Moxml.new { |config| config.strict_parsing = false }
+  end
+
   def parsed_docid_l10n(text)
     text.sub!(%r{\p{Zs}\(all\p{Zs}parts\)}, "")
-    x = Moxml.parse("<doc>#{text}</doc>").root
+    x = recover_context.parse("<doc>#{text}</doc>").root
     (x.xpath(".//text()") - x.xpath(".//fn//text()")).each do |n|
       n.replace(n.text.gsub(/ /, "&#xa0;"))
     end
@@ -14,7 +19,7 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   end
 
   def parsed_stripsemx(elem)
-    xml = Moxml::DocumentFragment.parse(elem)
+    xml = Moxml::DocumentFragment.parse(elem, recover_context)
     while (t = xml.at("//*[self::semx or (self::span and " \
                       "starts-with(@class, 'fmt-'))]"))
       t.replace(t.children)
@@ -25,7 +30,7 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   def parsed_empty_xml?(str)
     return true if str.blank?
 
-    Moxml::DocumentFragment.parse(str).to_str.strip.empty?
+    Moxml::DocumentFragment.parse(str, recover_context).to_str.strip.empty?
   end
 
   let(:convert) do
@@ -98,5 +103,12 @@ RSpec.describe IsoDoc do # rubocop:disable RSpec/SpecFilePathFormat
   it "answers empty_xml? with the parse path's verdict" do
     expect(empty_inputs.map { |i| [i, convert.empty_xml?(i)] })
       .to eq(empty_inputs.map { |i| [i, parsed_empty_xml?(i)] })
+  end
+
+  it "renders text_node_xml with the parse path's bytes" do
+    expect(["条 1", "a > b", "a & b"].to_h do |s|
+      [s, convert.text_node_xml(s)]
+    end).to eq("条 1" => "条 1", "a > b" => "a &gt; b",
+               "a & b" => "a &amp; b")
   end
 end

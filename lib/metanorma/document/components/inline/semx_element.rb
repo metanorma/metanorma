@@ -107,6 +107,8 @@ module Metanorma
           attribute :tab_child, TabElement, collection: true
 
           # Block elements inside semx
+          attribute :table, "Metanorma::Document::Components::Tables::TableBlock",
+                    collection: true
           attribute :figure_child, "Metanorma::Document::Components::AncillaryBlocks::FigureBlock",
                     collection: true
           attribute :formula_child, "Metanorma::Document::Components::AncillaryBlocks::FormulaBlock",
@@ -182,6 +184,7 @@ module Metanorma
             map_element "br", to: :br_child
             map_element "tab", to: :tab_child
             # Block children
+            map_element "table", to: :table
             map_element "figure", to: :figure_child
             map_element "formula", to: :formula_child
             map_element "sourcecode", to: :sourcecode_child

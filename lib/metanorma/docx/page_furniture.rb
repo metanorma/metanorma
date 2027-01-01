@@ -59,9 +59,11 @@ module Metanorma
         @front_closed = false
       end
 
-      # Take the values of the placeholders from the bibdata of +xml+.
-      def read(xml)
-        @values = PageFields.new(xml).to_h
+      # Take the values of the placeholders from the document's <bibdata>
+      # (prepared document, <bibdata> element, or XML); empty values
+      # when it has none.
+      def read(source)
+        @values = PageFields.new(source).to_h
       end
 
       # Draw the logo when +position+ is where the caller wants it; nil
@@ -84,13 +86,16 @@ module Metanorma
         @front_closed = true
       end
 
-      # Lay out the last section, after the whole document is written.
-      def finish(doc)
-        return last_section(doc) { |s| current(s) } unless closing_footer
-
-        doc.section_break { |section| current(section) }
-        doc << Uniword::Builder::ParagraphBuilder.new
-        last_section(doc) { |section| closing(section) }
+      # Only the last member ends with body-level section properties.
+      # All earlier members end with a next-page section break.
+      def finish(doc, last: true)
+        if closing_footer
+          doc.section_break { |section| current(section) }
+          doc << Uniword::Builder::ParagraphBuilder.new
+        end
+        finish_section(doc, last) do |section|
+          closing_footer ? closing(section) : current(section)
+        end
       end
 
       private
@@ -99,7 +104,9 @@ module Metanorma
         @options[:closing_footer]
       end
 
-      def last_section(doc)
+      def finish_section(doc, last, &)
+        return doc.section_break(&) unless last
+
         section = Uniword::Builder::SectionBuilder.new(document: doc.model)
         yield section
         doc.model.body.section_properties = section.build

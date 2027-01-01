@@ -159,10 +159,20 @@ module Metanorma
 
           org = safe_attr(c, :organization)
           Array(safe_attr(org, :subdivision)).each do |sub|
-            name = safe_attr(sub, :name)
-            name = cover_date_text(name) unless name.is_a?(String)
-            return name if name && !name.empty?
+            name = cover_subdivision_name(sub)
+            return name if name
           end
+        end
+        nil
+      end
+
+      # A subdivision's <name> is a list of localized names, each with
+      # mixed content: the first one with any text.
+      def cover_subdivision_name(subdivision)
+        Array(safe_attr(subdivision, :name)).each do |name|
+          text = cover_date_text(name) ||
+            Array(safe_attr(name, :content)).join
+          return text.strip unless text.strip.empty?
         end
         nil
       end
@@ -190,13 +200,13 @@ module Metanorma
           label = if %w[in-force published].include?(stage)
                     chrome_string("published", "Published")
                   else
-                    stage.capitalize
+                    stage.split(/[-_\s]+/).map(&:capitalize).join(" ")
                   end
           dates = Array(safe_attr(bibdata, :date))
           pub = dates.find { |d| safe_attr(d, :type) == "published" } ||
             dates.find { |d| safe_attr(d, :type) == "updated" }
           on = cover_date_text(pub && safe_attr(pub, :on))
-          text = on ? "#{label} #{on}" : label
+          text = on ? "#{label} #{cover_date_display(on)}" : label
           bands << %(<p><span class="coverpage-maturity" id="#{escape_html(stage)}">#{escape_html(text)}</span></p>)
         end
         return nil if bands.empty?
@@ -243,7 +253,18 @@ module Metanorma
           text = cover_date_text(item).to_s.strip
           text.empty? ? nil : text
         end
-        texts.last || candidates.first
+        texts.last || cover_doctype_element_text(bibdata) || candidates.first
+      end
+
+      # ISO-derived models keep <doctype> in ext.doctype_element, one per
+      # language: the one in the document language, else the first.
+      def cover_doctype_element_text(bibdata)
+        elements = Array(safe_attr(safe_attr(bibdata, :ext), :doctype_element))
+        wanted = language if @document
+        element = elements.find { |e| safe_attr(e, :language) == wanted } ||
+          elements.first
+        text = cover_date_text(element).to_s.strip
+        text.empty? ? nil : text
       end
 
       # bibdata dates are Relaton value objects; pull the text out.
@@ -287,13 +308,19 @@ module Metanorma
           next unless type && on
 
           label = chrome_string(type, type.capitalize)
-          %(<span class="coverpage-date date-#{escape_html(type)}">#{escape_html(label)}: #{escape_html(on)}</span>)
+          %(<span class="coverpage-date date-#{escape_html(type)}">#{escape_html(label)}: #{escape_html(cover_date_display(on))}</span>)
         end
         return nil if items.empty?
 
         render_liquid("_element.html.liquid", "tag" => "div",
                                               "extra_attrs" => %( class="coverpage-dates"),
                                               "content" => items.join)
+      end
+
+      # A date as the cover shows it: a midnight timestamp is a plain date.
+      # Flavors override this for their own date format.
+      def cover_date_display(value)
+        value.sub(/T00:00(:00(\.0+)?)?(Z|[+-]00:?00)?\z/, "")
       end
 
       # The document <boilerplate> front-matter block (copyright,
@@ -1219,29 +1246,21 @@ module Metanorma
         parts.join
       end
 
-      # Term note children beyond paragraphs and lists (isodoc grammar).
-      TERM_NOTE_BLOCKS = %i[table figure formula sourcecode quote admonition
-                            example].freeze
+      # Fallback order for term blocks built without XML element order.
+      TERM_BLOCKS = %i[p ul ol dl table figure formula sourcecode quote
+                       admonition example].freeze
 
       def render_term_note(note)
         attrs = element_attrs(id: safe_attr(note, :id), class: "note-block")
         label = extract_termnote_label(note)
         parts = []
-        note_content_parts = []
-        note.p&.each do |para|
-          note_content_parts << (render_mixed_inline(para) || "")
-        end
-        note_content = note_content_parts.join
+        lead, rest = term_block_children(note)
+        note_content = lead.map { |para| render_mixed_inline(para) }.join
         parts << render_liquid("_term_note.html.liquid", {
                                  "label" => escape_html(label),
                                  "content" => note_content,
                                })
-        note.ul&.each { |ul| parts << (render_unordered_list(ul) || "") }
-        note.ol&.each { |ol| parts << (render_ordered_list(ol) || "") }
-        note.dl&.then { |dl| parts << (render_definition_list(dl) || "") }
-        TERM_NOTE_BLOCKS.each do |attr|
-          Array(safe_attr(note, attr)).each { |blk| parts << (render(blk) || "") }
-        end
+        rest.each { |node| parts << (render(node) || "") }
         render_liquid("_element.html.liquid", {
                         "tag" => "div",
                         "extra_attrs" => attrs,
@@ -1252,7 +1271,7 @@ module Metanorma
       def render_term_example(example)
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
         label_html = block_label_html(example, "EXAMPLE")
-        lead, rest = term_example_children(example)
+        lead, rest = term_block_children(example)
         parts = []
         parts << render_liquid("_term_example.html.liquid", {
                                  "label" => label_html,
@@ -1266,16 +1285,24 @@ module Metanorma
                       })
       end
 
-      # The paragraphs that open a term example share the line of its label;
-      # formulas, lists and other blocks follow in document order.
-      def term_example_children(example)
-        blocks = collect_ordered_children(example).reject do |node|
-          node.is_a?(String) || node.class.name.match?(/(Name|FmtXrefLabel)\w*Element\z/)
-        end
+      # Leading paragraphs share the term note or example label's line.
+      # Subsequent blocks follow in the same order as their numbers.
+      def term_block_children(block)
+        blocks = ordered_term_blocks(block)
         lead = blocks.take_while do |node|
           node.is_a?(Metanorma::Document::Components::Paragraphs::ParagraphBlock)
         end
         [lead, blocks.drop(lead.size)]
+      end
+
+      def ordered_term_blocks(block)
+        blocks = collect_ordered_children(block).reject do |node|
+          node.is_a?(String) ||
+            node.class.name.match?(/(Name|FmtXrefLabel)\w*Element\z/)
+        end
+        return blocks unless blocks.empty?
+
+        TERM_BLOCKS.flat_map { |attr| Array(safe_attr(block, attr)) }
       end
 
       def render_term_source(source, **_opts)
@@ -1381,6 +1408,8 @@ module Metanorma
       def render_bibliography(bib, level: 1, **_opts)
         parts = []
         bib.references&.each do |ref|
+          next if hidden_reference?(ref)
+
           parts << (render_references_section(ref, level: level) || "")
         end
         bib.clause&.each { |cl| parts << (render(cl, level: level) || "") }
@@ -1389,6 +1418,21 @@ module Metanorma
                         "extra_attrs" => "",
                         "content" => parts.join,
                       })
+      end
+
+      # A presentation XML flag ("true" or the boolean the model decodes
+      # it to).
+      def truthy_attr?(node, name)
+        value = safe_attr(node, name)
+        value == true || value.to_s == "true"
+      end
+
+      # Presentation XML hides a references section whose bibitems are
+      # all hidden (isodoc section_refs hidden_items) and single hidden
+      # bibitems: they carry cross-reference bookkeeping, and isodoc
+      # prints neither the hidden section nor a hidden entry.
+      def hidden_reference?(node)
+        truthy_attr?(node, :hidden)
       end
 
       # Paragraphs, quoted entries and source code blocks, in written order.
@@ -1416,7 +1460,9 @@ module Metanorma
       end
 
       def render_references_section(section, level: 1, **_opts)
-        is_normative = safe_attr(section, :normative) == "true"
+        return "" if hidden_reference?(section)
+
+        is_normative = truthy_attr?(section, :normative)
         attrs = element_attrs(id: safe_attr(section, :id))
         parts = []
         parts << (render_standard_title(section, level,
@@ -1429,7 +1475,8 @@ module Metanorma
         Array(safe_attr(section, :ul)).each do |list|
           parts << (render_unordered_list(list) || "")
         end
-        section.references&.each_with_index do |bibitem, i|
+        visible = Array(section.references).reject { |b| hidden_reference?(b) }
+        visible.each_with_index do |bibitem, i|
           parts << (render_bibitem(bibitem, i + 1,
                                    normative: is_normative) || "")
         end

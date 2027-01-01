@@ -206,7 +206,7 @@ module Metanorma
       def empty_doc(xml)
         out = xml.dup
         out.xpath(
-          ns("//preface | //sections | //annex | " \
+          ns("//preface | //sections | //annex | //bibliography | " \
           "//references/bibitem[not(@hidden = 'true')] | " \
           "//indexsect | //colophon"),
         ).each(&:remove)

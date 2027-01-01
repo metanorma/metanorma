@@ -30,8 +30,11 @@ The optional `except_under` list excludes descendants of those model
 classes. `when_present` and `required` name mapped attributes. A nil
 value or an empty collection counts as absent.
 
-The XML reader follows the flavor's Lutaml mappings and builds models
-only for rule contexts and excluded ancestors. For a child presence check,
+The XML reader accepts unqualified input before schema validation or XML
+in the flavor root's namespace. It skips embedded vocabularies such as SVG
+and XHTML when matching rule contexts and child fields.
+It follows the flavor's Lutaml mappings and builds models only for rule
+contexts and excluded ancestors. For a child presence check,
 it populates the mapped field with one typed child if present. This keeps
 table rows and embedded image data out of title checks. Rules that need
 scalar element content use normal Lutaml parsing for that context.

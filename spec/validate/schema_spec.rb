@@ -35,7 +35,7 @@ RSpec.describe Metanorma::Standoc do
 
     def injected_violation_log
       allow_any_instance_of(Metanorma::Standoc::Validate::Schema)
-        .to receive(:schema_validate_errors)
+        .to receive(:schema_validate_xml_errors)
         .and_return([{ line: 1, column: 1, message: "injected violation" }])
       convert_in_tmpdir(valid_input)
     end
@@ -49,6 +49,24 @@ RSpec.describe Metanorma::Standoc do
     it "validates a metadata-complete document against the compile schema" do
       expect { convert_in_tmpdir(valid_input) }
         .to output(/Syntax Valid!/).to_stderr
+    end
+
+    def compile_schema_errors(xml)
+      validator = Class.new { include Metanorma::Standoc::Validate::Schema }.new
+      schema = File.expand_path("../../lib/metanorma/validate/" \
+                                "standoc-compile.rng", __dir__)
+      validator.schema_validate_xml_errors(schema, xml)
+    end
+
+    it "accepts security and recipient in the bibdata extension" do
+      xml = nil
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) { xml = Asciidoctor.convert(valid_input, *OPTIONS) }
+      end
+      metadata = "<security>unrestricted</security>" \
+                 "<recipient>comments@example.org</recipient></ext>"
+
+      expect(compile_schema_errors(xml.sub("</ext>", metadata))).to eq []
     end
 
     it "leaves the repository's tracked test.err.html and test.xml alone" do
@@ -187,7 +205,7 @@ RSpec.describe Metanorma::Standoc do
       report = [{ line: 3, column: 16, message: message }]
       validator = double(schema_validate_errors: report)
       Tempfile.create(["recovery", ".xml"]) do |file|
-        File.write(file.path, xml)
+        File.binwrite(file.path, xml)
         row = { "path" => File.basename(file.path), "errors" => errors,
                 "sha256" => Digest::SHA256.hexdigest(xml), "seconds" => 0.1 }
         dir = File.dirname(file.path)
@@ -228,6 +246,57 @@ RSpec.describe Metanorma::Standoc do
       doc = Leptris::XML.parse(invalid, readonly: true)
       expect(rng.valid?(doc)).to be(false)
       expect(validation_positions(invalid)).to include([6, 26])
+    end
+
+    it "accepts SVG-namespaced embedded SVG with attributes", :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="main">T</title>
+            <docidentifier primary="true" type="ISO">1</docidentifier>
+            <docnumber>1</docnumber>
+            <contributor><role type="author"/><organization>
+              <name>A</name>
+              <logo><image src="x.svg" mimetype="image/svg+xml"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect x="0" y="0" width="10" height="10" style="fill:red"/></svg></image></logo>
+            </organization></contributor>
+            <language>en</language><script>Latn</script>
+          </bibdata>
+          <sections><clause id="c" obligation="normative"><title id="t">S</title><p id="p">Text.</p></clause></sections>
+        </metanorma>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
+    end
+
+    it "allows attributes on open-ended metanorma-extension data",
+       :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="main">T</title>
+            <docidentifier primary="true" type="ISO">1</docidentifier>
+            <docnumber>1</docnumber>
+            <language>en</language><script>Latn</script>
+          </bibdata>
+          <metanorma-extension><semantic-metadata><stage-published>true</stage-published></semantic-metadata><presentation-metadata><coverpage-image><image src="a.png" alt="cover"/></coverpage-image></presentation-metadata><attachment name="a.yml">data</attachment></metanorma-extension>
+          <sections><clause id="c" obligation="normative"><title id="t">S</title><p id="p">Text.</p></clause></sections>
+        </metanorma>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
+    end
+
+    it "accepts text-width as an image and figure size", :aggregate_failures do
+      xml = valid_rng_xml.sub("</clause>", <<~XML)
+        <figure id="fig" width="text-width">
+          <name id="fn">Figure</name>
+          <image id="img" src="a.png" mimetype="image/png" width="text-width" height="auto" filename="a.png"/>
+        </figure></clause>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
     end
 
     it "requires a bookmark id and forbids bookmark content",
@@ -361,8 +430,8 @@ RSpec.describe Metanorma::Standoc do
     end
 
     # The full converter boots Moxml, which preloads every Leptris XML
-    # autoload for Ractors. Isolate Schema with just its Utils namespace
-    # so the load check measures the RNG compiler's own dependencies.
+    # autoload for Ractors. Load the RNG compiler with its cache context
+    # and Utils namespace in isolation.
     it "loads and compiles the RNG schema without loading Schematron" do
       lib = File.expand_path("../../lib", __dir__)
       script = <<~RUBY
@@ -371,6 +440,7 @@ RSpec.describe Metanorma::Standoc do
             module Utils; end
           end
         end
+        require "metanorma/context"
         require "metanorma/validate/schema"
         validator = Object.new.extend(Metanorma::Standoc::Validate::Schema)
         validator.compiled_schema_rng(ARGV.fetch(0))
@@ -425,6 +495,12 @@ RSpec.describe Metanorma::Standoc do
   describe "Schematron model rules" do
     let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
     let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
+
+    it "uses the walker without preempting the SiteModel autoload" do
+      site = Metanorma::Document::SiteModel
+      expect(site::ModelWalker).to respond_to(:each_node)
+      expect(site).to be < Lutaml::Model::Serializable
+    end
 
     context "with rules for different flavors sharing the metanorma tag" do
       let(:converter) { Metanorma::Generic::Converter.new(:generic, {}) }

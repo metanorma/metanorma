@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "liquid"
 require "sts"
 
@@ -90,6 +91,26 @@ module Metanorma
           DEFAULT_LOGO_LIGHT = "metanorma-icon-light.svg"
           DEFAULT_LOGO_DARK = "metanorma-icon-dark.svg"
 
+          # Reader chrome strings and the shared i18n table key each
+          # resolves from (the IsoDoc::I18n packs, e.g. table_of_contents
+          # → 目次 in zh-Hans). The English wording is the default when
+          # the table has no value for the document language.
+          CHROME_I18N_KEYS = {
+            "contents" => ["table_of_contents", "Contents"],
+            "table_of_contents_aria" => ["table_of_contents", "Contents"],
+            "show_contents" => ["open_table_of_contents", "Show contents"],
+            "breadcrumb" => ["breadcrumb", "Breadcrumb"],
+            "toggle_theme" => ["toggle_theme", "Toggle light and dark mode"],
+            "toggle_theme_title" => ["toggle_theme_title",
+                                     "Toggle light / dark mode"],
+            "switch_to_light" => ["switch_to_light", "Switch to light mode"],
+            "switch_to_dark" => ["switch_to_dark", "Switch to dark mode"],
+            "back_to_top" => ["back_to_top", "Back to top"],
+            "link_to_section" => ["link_to_section",
+                                  "Link to this section"],
+          }.freeze
+          Ractor.make_shareable(CHROME_I18N_KEYS)
+
           def initialize(templates_dir: nil, assets_dir: nil, publisher_name: nil, publisher_address: nil, license_text: nil, profile: nil)
             @profile = profile.is_a?(Symbol) ? Metanorma::Document::Sts::Profiles.resolve(profile) : profile
             identity = @profile&.identity
@@ -115,6 +136,8 @@ module Metanorma
             @assemble = full_document
             @toc = []
             @depth = 0
+            @chrome_labels = nil
+            @language_tag = detect_document_language(model)
             body = render_node(model)
             return body unless full_document
 
@@ -422,7 +445,7 @@ module Metanorma
 
             level = (1 + @depth).clamp(2, 4)
             anchor = if @current_section_id
-                       %(<a class="h-anchor" href="##{@current_section_id}" aria-label="Link to this section">§</a>)
+                       %(<a class="h-anchor" href="##{@current_section_id}" aria-label="#{escape(chrome_labels['link_to_section'])}">§</a>)
                      else
                        ""
                      end
@@ -851,7 +874,7 @@ module Metanorma
             footnotes = deferred_footnotes_html
             title_p = body_title_paragraph(meta)
             render_liquid("document.html.liquid", {
-                            "lang" => "en",
+                            "lang" => document_language_tag,
                             "title" => meta[:title],
                             "css" => stylesheet,
                             "logo_light" => logo_svg_light,
@@ -861,6 +884,8 @@ module Metanorma
                             "hero" => hero_html(meta),
                             "content" => title_p + body + footnotes,
                             "footer" => footer_html(meta),
+                            "labels" => chrome_labels,
+                            "labels_json" => labels_json,
                             "js" => javascript,
                           })
           end
@@ -892,7 +917,7 @@ module Metanorma
             chips << meta[:docid] unless meta[:docid].empty?
             chips << "Series #{meta[:series]}" unless meta[:series].empty?
             chips << meta[:year] unless meta[:year].empty?
-            chips << "EN"
+            chips << document_language_tag.split("-").first.upcase
             render_liquid("_hero.html.liquid", {
                             "eyebrow" => publisher_name,
                             "title" => meta[:title],
@@ -907,6 +932,7 @@ module Metanorma
                             "year" => meta[:year],
                             "docid" => meta[:docid],
                             "series" => meta[:series],
+                            "lang" => document_language_tag.split("-").first.upcase,
                             "publisher_name" => publisher_name,
                             "publisher_address" => publisher_address,
                             "license" => @license_text,
@@ -941,9 +967,65 @@ module Metanorma
             items = @toc.map do |entry|
               %(<li><a class="toc-link toc-link-d#{entry[:depth]}" href="##{entry[:id]}">#{escape(entry[:title])}</a></li>)
             end.join
+            labels = chrome_labels
             <<~NAV.chomp
-              <nav id="toc" class="toc-panel sticky top-[68px] self-start max-h-[calc(100vh-5rem)] overflow-y-auto py-4 pr-3 text-sm [scrollbar-width:thin]" aria-label="Contents"><h2 class="toc-heading m-0 mb-2 ml-4 text-xs font-bold tracking-[0.14em] uppercase text-ink-faint">Contents</h2><ol class="toc-list list-none m-0 p-0">#{items}</ol></nav>
+              <nav id="toc" class="toc-panel sticky top-[68px] self-start max-h-[calc(100vh-5rem)] overflow-y-auto py-4 pr-3 text-sm [scrollbar-width:thin]" aria-label="#{escape(labels['table_of_contents_aria'])}"><h2 class="toc-heading m-0 mb-2 ml-4 text-xs font-bold tracking-[0.14em] uppercase text-ink-faint">#{escape(labels['contents'])}</h2><ol class="toc-list list-none m-0 p-0">#{items}</ol></nav>
             NAV
+          end
+
+          # ---- Reader chrome labels (i18n) -----------------------------
+
+          # The document language, from the <standard> language attributes
+          # (lang / xml:lang) or the content-language metadata.
+          def detect_document_language(model)
+            tag = [model_language_attr(model, :lang),
+                   model_language_attr(model, :xml_lang)]
+                  .find { |value| !value.empty? }
+            return tag if tag
+
+            meta = find_meta_node(model)
+            meta ? meta_content_language(meta) : "en"
+          end
+
+          def model_language_attr(model, attr)
+            return "" unless model.class.attributes.key?(attr)
+
+            model.public_send(attr).to_s.strip
+          rescue StandardError
+            ""
+          end
+
+          def meta_content_language(meta_node)
+            if meta_node.class.attributes.key?(:content_language)
+              values = Array(meta_node.public_send(:content_language))
+                .map(&:to_s).map(&:strip).reject(&:empty?)
+              return values.first unless values.empty?
+            end
+            find_text(meta_node, ["ContentLanguage"])
+          rescue StandardError
+            ""
+          end
+
+          def document_language_tag
+            tag = @language_tag.to_s
+            tag.empty? ? "en" : tag
+          end
+
+          # The chrome label map: every key resolves from the document
+          # i18n table for the document language, with the English
+          # wording kept as the default.
+          def chrome_labels
+            @chrome_labels ||= begin
+              table = Metanorma::Document::I18nLabels.table(document_language_tag)
+              CHROME_I18N_KEYS.each_with_object({}) do |(name, (key, default)), out|
+                out[name] = Metanorma::Document::I18nLabels.label(table, key,
+                                                                  default)
+              end
+            end
+          end
+
+          def labels_json
+            JSON.generate(chrome_labels).gsub("</", "<\\/")
           end
 
           def meta_info(model)

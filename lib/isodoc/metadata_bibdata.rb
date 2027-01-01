@@ -130,7 +130,7 @@ module IsoDoc
       text = keyword.text.strip
       text.empty? and return
       vocab = keyword.attribute_nodes
-        .to_h { |a| [ext_hash_key(a.node_name), a.value] }
+        .to_h { |a| [ext_hash_key(a.name), a.value] }
       { vocab: [vocab.merge(content: text)] }
     end
 
