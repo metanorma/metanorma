@@ -461,7 +461,8 @@ module Metanorma
                       end
                     elsif format == "footnote"
                       id = "_#{Metanorma::Utils.random_uuid}"
-                      %(<fn id="#{id}" reference="1"><p>#{inner}</p></fn>)
+                      paragraph_id = "_#{Metanorma::Utils.random_uuid}"
+                      %(<fn id="#{id}" reference="1"><p id="#{paragraph_id}">#{inner}</p></fn>)
                     elsif format == "span"
                       if entry_annotation_class(node) == "type"
                         ""
@@ -643,7 +644,7 @@ module Metanorma
         def from_citation(ref, markup = nil)
           return unfetched_citation(ref, markup) if ref[:process].to_i.zero?
 
-          title_text = markup || reference_text(ref[:text].to_s)
+          title_text = markup ? reference_title(markup) : reference_text(ref[:text].to_s)
           attributes = {
             type: "standard",
             docidentifier: citation_identifiers(ref),
@@ -719,13 +720,20 @@ module Metanorma
 
           if /\A\[\d+\]\z/.match?(value) || /\A\(.+\)/.match?(value)
             docidentifier(meta_code(value), "metanorma")
-          elsif %w(attachment repo path).include?(codetype.to_s) ||
+          elsif no_isobib? || %w(attachment repo path).include?(codetype.to_s) ||
               /\A\d+\z/.match?(value.strip)
             docidentifier(strip_nofetch(value), nil)
           else
             idtype, = route_identifier(value)
             docidentifier(strip_nofetch(value), idtype)
           end
+        end
+
+        # The legacy reference renderer reads the docidentifier type from the
+        # Relaton database; with bibliographic lookups disabled (`:no-isobib:`)
+        # there is no database, so a citation identifier stays untyped.
+        def no_isobib?
+          @node.attr?("no-isobib")
         end
 
         def strip_nofetch(value)
@@ -785,6 +793,13 @@ module Metanorma
             .sub(%r{\A<em>(.*)</em>\z}m, "\\1")
         end
 
+        # The legacy reference cleanup strips the outer emphasis of an
+        # italicised reference title: the formattedref template adds the
+        # title emphasis itself.
+        def reference_title(markup)
+          markup.to_s.sub(/\A<em>(.*)<\/em>/, '\1')
+        end
+
         def citation_identifiers(ref)
           code = ref[:analyse_code] || {}
           [ref[:match_usrlbl], code[:usrlabel], citation_code(ref)]
@@ -808,6 +823,8 @@ module Metanorma
             docidentifier(meta_code(code), "metanorma")
           elsif /\A\d+\z/.match?(code.strip)
             docidentifier(code, nil)
+          elsif no_isobib?
+            docidentifier(strip_nofetch(code), nil)
           else
             idtype, pubid = route_identifier(code)
             docidentifier(pubid || code, idtype)

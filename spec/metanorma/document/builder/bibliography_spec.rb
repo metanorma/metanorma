@@ -48,8 +48,8 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     )
     markup = described_class.entry_markup(entry)
     expect(markup).to include("<fn id=\"_" )
-    expect(markup).to include(
-      %(<p>Available at <link target="https://www.iso.org/obp"/></p></fn>),
+    expect(markup).to match(
+      %r{<p id="_[0-9a-f-]+">Available at <link target="https://www\.iso\.org/obp"/></p></fn>},
     )
   end
 
@@ -104,5 +104,86 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     markup = described_class.entry_markup(entry)
     expect(markup).not_to include("<fn")
     expect(markup).to eq(", IEC 604172")
+  end
+
+  it "leaves a no-isobib citation's docidentifier untyped" do
+    document = Metanorma::Document::Builder::Source.parse(<<~ADOC,
+      = Example
+      :no-isobib:
+
+      [bibliography]
+      == Normative references
+
+      * [[[ISO_128-30,ISO 128-30]]], ISO 128-30, _Technical drawings_
+    ADOC
+      format: :asciidoc,
+    )
+    attributes = Metanorma::Document::Builder::Attributes.from_document(
+      document,
+    )
+    converter = Metanorma::Document::Builder::FlavorConverter.for(
+      :standoc, attributes,
+    )
+    entry = Array(document.children).grep(core::Bibliography).first
+      .entries.first
+    item = described_class.new(converter, attributes).resolve(entry)
+
+    identifiers = Array(item.docidentifier)
+    expect(identifiers.map(&:type)).to eq([nil])
+    expect(identifiers.first.content.to_s).to eq("ISO 128-30")
+  end
+
+  it "strips the outer emphasis from an italicised reference title" do
+    document = Metanorma::Document::Builder::Source.parse(<<~ADOC,
+      = Example
+      :no-isobib:
+
+      [bibliography]
+      == Normative references
+
+      * [[[ISO-IEC_guide-2,ISO/IEC GUIDE 2:2004]]], _Standardization and related activities -- General vocabulary_
+    ADOC
+      format: :asciidoc,
+    )
+    attributes = Metanorma::Document::Builder::Attributes.from_document(
+      document,
+    )
+    converter = Metanorma::Document::Builder::FlavorConverter.for(
+      :standoc, attributes,
+    )
+    entry = Array(document.children).grep(core::Bibliography).first
+      .entries.first
+    item = described_class.new(converter, attributes).resolve(entry)
+
+    title = item.title.first.content.to_s
+    expect(title).not_to include("<em>")
+    expect(title).to start_with("Standardization and related activities")
+  end
+
+  it "strips the outer emphasis from a reference title carrying a footnote" do
+    document = Metanorma::Document::Builder::Source.parse(<<~ADOC,
+      = Example
+      :no-isobib:
+
+      [bibliography]
+      == Normative references
+
+      * [[[iso_1764,ISO/TC 1764]]], _Quality management systems_{blank}footnote:[Available at https://www.iso.org/directives.]
+    ADOC
+      format: :asciidoc,
+    )
+    attributes = Metanorma::Document::Builder::Attributes.from_document(
+      document,
+    )
+    converter = Metanorma::Document::Builder::FlavorConverter.for(
+      :standoc, attributes,
+    )
+    entry = Array(document.children).grep(core::Bibliography).first
+      .entries.first
+    item = described_class.new(converter, attributes).resolve(entry)
+
+    title = item.title.first.content.to_s
+    expect(title).to start_with("Quality management systems")
+    expect(title).to include("<fn ")
   end
 end
