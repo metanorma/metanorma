@@ -713,6 +713,7 @@ module Metanorma
               year_list_continuations(core)
               table_cell_comments(core)
               nested_lists(core)
+              attach_list_continuations(core)
               merge_sibling_lists(core)
               flatten_list_continuations(core)
               mixed_marker_lists(core)
@@ -886,7 +887,8 @@ module Metanorma
 
             # AsciiDoc nests a list item carrying a different marker inside
             # the preceding item; the CoreModel keeps the mixed-marker items
-            # as siblings in one list.
+            # as siblings in one list. A marker that continues the ordered
+            # list's own sequence (a. -> b., 1. -> 2.) stays a sibling item.
             def mixed_marker_lists(core)
               collect_nodes(core, ::Ceradoc::CoreModel::ListBlock)
                 .each { |list| nest_mixed_marker_items(list) }
@@ -902,12 +904,15 @@ module Metanorma
               result = []
               nested = nil
               nested_marker = nil
+              previous = primary
               items.each do |item|
                 marker = item.marker.to_s
-                if marker == primary
+                if marker == primary ||
+                    sequential_ordered_marker?(previous, marker)
                   result << item
                   nested = nil
                   nested_marker = nil
+                  previous = marker
                   next
                 end
                 if nested.nil? || nested_marker != marker
@@ -937,10 +942,135 @@ module Metanorma
               list.items = result
             end
 
+            # The next sibling marker of the same ordered list sequence:
+            # lettered (`a.` -> `b.`), numeric (`1.` -> `2.`) or roman
+            # (`i.` -> `ii.`) markers, with the same delimiter.
+            def sequential_ordered_marker?(previous, marker)
+              prev = previous.to_s.strip
+              cur = marker.to_s.strip
+              return false if prev.empty? || cur.empty?
+
+              if (match = /\A(\d+)([.)])\z/.match(prev))
+                return cur == "#{match[1].to_i + 1}#{match[2]}"
+              end
+              match = /\A([a-zA-Z]+)([.)])\z/.match(prev) or return false
+              delimiter = match[2]
+              return false unless cur.end_with?(delimiter)
+
+              word = cur[0...-delimiter.length]
+              successors = [alpha_successor(match[1])]
+              roman = roman_successor(match[1])
+              successors << roman if roman
+              successors.include?(word)
+            end
+
+            def alpha_successor(letters)
+              chars = letters.chars
+              index = chars.length - 1
+              while index >= 0
+                if %w[z Z].include?(chars[index])
+                  chars[index] = chars[index] == "Z" ? "A" : "a"
+                  index -= 1
+                else
+                  chars[index] = chars[index].next
+                  return chars.join
+                end
+              end
+              (letters == letters.upcase ? "A" : "a") + chars.join
+            end
+
+            ROMAN_VALUES = {
+              "i" => 1, "v" => 5, "x" => 10, "l" => 50, "c" => 100,
+              "d" => 500, "m" => 1000,
+            }.freeze
+            private_constant :ROMAN_VALUES
+
+            def roman_successor(letters)
+              return nil unless letters.match?(/\A[ivxlcdm]+\z/i)
+
+              down = letters.downcase
+              total = 0
+              previous = 0
+              down.each_char.to_a.reverse_each do |char|
+                value = ROMAN_VALUES[char] or return nil
+                if value < previous
+                  total -= value
+                else
+                  total += value
+                  previous = value
+                end
+              end
+              return nil unless roman_numeral(total) == down
+
+              following = roman_numeral(total + 1)
+              letters == letters.upcase ? following.upcase : following
+            end
+
+            def roman_numeral(number)
+              pairs = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"],
+                       [100, "c"], [90, "xc"], [50, "l"], [40, "xl"],
+                       [10, "x"], [9, "ix"], [5, "v"], [4, "iv"],
+                       [1, "i"]]
+              pairs.each_with_object(+"") do |(value, digits), out|
+                while number >= value
+                  out << digits
+                  number -= value
+                end
+              end
+            end
+
             def marker_type_for_list(marker)
               marker.match?(/\A\.+\z/) ||
                 marker.match?(/\A[0-9]+[.)]\z/) ||
-                marker.match?(/\A[a-zA-Z][.)]\z/) ? "ordered" : "unordered"
+                marker.match?(/\A[a-zA-Z]+[.)]\z/) ? "ordered" : "unordered"
+            end
+
+            # A list continuation marker (`+`) the CoreModel parser leaves as
+            # a paragraph after a list whose continuation block it did not
+            # attach (it loses the list context past a table continuation):
+            # the marker is not content; the block that follows attaches to
+            # the list's last item, as the legacy parser's continuation does.
+            def attach_list_continuations(core)
+              each_child_list(core) do |parent, attribute, children|
+                updated, changed = absorb_list_continuations(children)
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def absorb_list_continuations(children)
+              updated = []
+              changed = false
+              index = 0
+              while index < children.size
+                child = children[index]
+                updated << child
+                index += 1
+                next unless child.is_a?(::Ceradoc::CoreModel::ListBlock)
+
+                while index < children.size &&
+                    continuation_marker_paragraph?(children[index])
+                  changed = true
+                  index += 1
+                  index += 1 while index < children.size &&
+                    continuation_marker_paragraph?(children[index])
+                  following = children[index]
+                  next if following.nil?
+
+                  item = Array(child.items).last
+                  if item
+                    item.children = Array(item.children) + [following]
+                  else
+                    updated << following
+                  end
+                  index += 1
+                end
+              end
+              [updated, changed]
+            end
+
+            def continuation_marker_paragraph?(node)
+              node.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                node.content.to_s.strip == "+"
             end
 
             # An image block macro inside a list item continuation reaches
@@ -1322,6 +1452,7 @@ module Metanorma
                            continuations[child.source_line.to_i]
                          end
                 if record &&
+                    record[:text] != "+" &&
                     following.is_a?(::Ceradoc::CoreModel::ListBlock) &&
                     following.source_line.to_i == record[:list_line] &&
                     child.content.to_s.strip == record[:text]

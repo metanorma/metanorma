@@ -202,4 +202,78 @@ RSpec.describe "Metanorma::Document::Builder lists" do
     expect(sibling.type).to eq("alphabet_upper")
     expect(sibling.listitem.size).to eq(2)
   end
+
+  it "keeps sequential lettered ordered list items as siblings" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      a. first
+      b. second
+      c. third
+    ADOC
+
+    list = first_list(root, :ol)
+    expect(list.listitem.size).to eq(3)
+    expect(list.listitem.map { |item| item.paragraphs.first.text.join })
+      .to eq(%w[first second third])
+    expect(list.listitem.flat_map { |item| Array(item.ordered_lists) }).to be_empty
+  end
+
+  it "keeps sequential numeric ordered list items as siblings" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      1. first
+      2. second
+      3. third
+    ADOC
+
+    expect(first_list(root, :ol).listitem.size).to eq(3)
+  end
+
+  it "attaches the blocks of a `+` continuation after a list whose continuation context the parser lost" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      a. *Latitude/Longitude.*
+      +
+      Precision of positions:
+      +
+      [cols="65%,35%"]
+      |===
+      | A | B
+      |===
+      +
+      * one
+      * two
+      +
+      See B-131.
+      b. *Bearing.*
+      +
+      More text.
+    ADOC
+
+    clause = root.sections.clause.first
+    expect(Array(clause.paragraphs).map { |p| p.text.join.strip }).not_to include("+")
+    expect(Array(clause.tables).size).to eq(0)
+    list = first_list(root, :ol)
+    expect(list.listitem.size).to eq(2)
+    first = list.listitem.first
+    expect(Array(first.paragraphs).map { |p| Metanorma::Document::PlainText.call(p) })
+      .to include("Precision of positions:")
+    expect(Array(first.table).size).to eq(1)
+    bullets = Array(first.unordered_lists).first
+    expect(bullets.listitem.size).to eq(2)
+    expect(Array(bullets.listitem.last.paragraphs).map { |p| p.text.join })
+      .to include("See B-131.")
+    last = list.listitem.last
+    expect(Array(last.paragraphs).map { |p| Metanorma::Document::PlainText.call(p) })
+      .to include("Bearing.", "More text.")
+  end
 end
