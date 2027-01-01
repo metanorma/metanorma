@@ -115,7 +115,7 @@
 .toc-list-toggle:hover { background: var(--color-bg-light); color: var(--mn-primary); }
 .toc-list-toggle svg { flex-shrink: 0; opacity: 0.7; }
 .toc-list-toggle:hover svg { opacity: 1; }
-.toc-list-count { font-weight: 400; opacity: 0.6; font-size: 0.9em; }
+.toc-list-count { font-weight: 400; font-size: 0.9em; }
 .toc-list-item .toc-link { font-size: 0.84em; padding-left: 2em; }
 .toc-list-item { }
 .toc-divider { height: 1px; background: var(--color-border); margin: 0.5em 0; }
