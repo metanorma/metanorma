@@ -383,9 +383,11 @@ module Metanorma
           table = fmt && Array(safe_attr(fmt, :table)).first
           return render_fmt_list_table(ul, table, "ul") if table
 
-          labeled = ul.listitem&.any? { |li| list_label(li) } || false
+          nobullet = list_nobullet?(ul)
+          labeled = !nobullet &&
+            (ul.listitem&.any? { |li| list_label(li) } || false)
           attrs = element_attrs(id: safe_attr(ul, :id),
-                                class: labeled ? "mn-labeled-list" : nil)
+                                class: (labeled || nobullet) ? "mn-labeled-list" : nil)
           notes = notes_after_items(ul)
           items = Array(ul.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,
@@ -393,6 +395,23 @@ module Metanorma
           end
           render_list_with_attached_notes(ul, items, "ul", attrs,
                                           notes.values.flatten)
+        end
+
+        BULLETLESS_TYPES = %w(nobullet no-bullet none).freeze
+
+        def list_nobullet?(list)
+          type = safe_attr(list, :type_attr) || safe_attr(list, :type)
+          BULLETLESS_TYPES.include?(type.to_s)
+        end
+
+        HTML_ORDERED_LIST_TYPES = {
+          "arabic" => "1", "alphabet" => "a", "alphabet_upper" => "A",
+          "roman" => "i", "roman_upper" => "I"
+        }.freeze
+
+        def ordered_list_type(list)
+          type = safe_attr(list, :type_attr) || safe_attr(list, :type)
+          HTML_ORDERED_LIST_TYPES[type.to_s]
         end
 
         # A list with a rendered form of its own (display="table") carries
@@ -453,10 +472,13 @@ module Metanorma
           table = fmt && Array(safe_attr(fmt, :table)).first
           return render_fmt_list_table(ol, table, "ol") if table
 
-          labeled = ol.listitem&.any? { |li| list_label(li) } || false
+          nobullet = list_nobullet?(ol)
+          labeled = !nobullet &&
+            (ol.listitem&.any? { |li| list_label(li) } || false)
           attrs = element_attrs(id: safe_attr(ol, :id),
-                                class: labeled ? "mn-labeled-list" : nil,
-                                start: safe_attr(ol, :start), type: safe_attr(ol, :type_attr))
+                                class: (labeled || nobullet) ? "mn-labeled-list" : nil,
+                                start: safe_attr(ol, :start),
+                                type: ordered_list_type(ol))
           notes = notes_after_items(ol)
           items = Array(ol.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,
