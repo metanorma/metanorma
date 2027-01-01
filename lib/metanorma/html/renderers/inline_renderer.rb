@@ -45,6 +45,9 @@ module Metanorma
 
               next if allow_filter && !allow_filter.include?(attr_name)
 
+              # read through its source element, never on its own
+              next if attr_name == :presentation_semx
+
               coll = node.public_send(attr_name)
               obj = if coll.is_a?(Array)
                       idx = indices[attr_name]
@@ -53,6 +56,7 @@ module Metanorma
                     else
                       coll
                     end
+              obj = presented_svgmap(node, obj) if attr_name == :svgmaps
               yield :element, obj if obj && block
             end
           end
@@ -84,12 +88,26 @@ module Metanorma
 
               Array(safe_attr(node, rule.to)).each do |child|
                 next unless child.is_a?(Lutaml::Model::Serializable)
+                next if rule.to == :presentation_semx
 
                 yield :element, child
               end
             end
           end
           true
+        end
+
+        # isodoc keeps <svgmap> as the source, its figure unnumbered, and
+        # follows it with <semx element="svgmap"> holding the figure as
+        # presented. The <target> link rewrites stay on the source.
+        def presented_svgmap(node, svgmap)
+          semx = Array(safe_attr(node, :presentation_semx)).find do |s|
+            s.element_attr == "svgmap" && s.source == svgmap&.id
+          end
+          return svgmap unless semx&.figure_child&.any?
+
+          svgmap.class.new(id: svgmap.id, class_attr: svgmap.class_attr,
+                           figure: semx.figure_child, target: svgmap.target)
         end
 
         def build_semx_skip_set(node)

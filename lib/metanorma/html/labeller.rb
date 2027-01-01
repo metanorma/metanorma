@@ -1299,9 +1299,14 @@ module Metanorma
           child.is_a?(Metanorma::Document::Components::Tables::TableBlock)
       end
 
+      # isodoc's presented copies repeat elements already counted at their
+      # source. A flavor may parse a clause's <semx> as a class of its own
+      # (ISO, for amendments), so a <svgmap>'s copy is also known by name.
       def semx_element?(element)
         klass = self.class.model_class(SEMX_NAME)
-        klass && element.is_a?(klass)
+        return true if klass && element.is_a?(klass)
+
+        element.class.attributes.key?(:element) && element.element == "svgmap"
       end
 
       # A node's model children in document order. Paragraphs, list

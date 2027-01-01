@@ -473,7 +473,7 @@ RSpec.describe "validation suppression wiring" do
       expect(flagged.map { |e| e[:error] })
         .not_to include(a_string_including('attribute "align"'))
       expect(flagged.map { |e| e[:error] })
-        .to include(a_string_including("not allowed here"))
+        .to include(a_string_including("not allowed yet"))
     end
   end
 
