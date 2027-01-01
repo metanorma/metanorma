@@ -465,12 +465,30 @@ module Metanorma
       mathml_number(node, locale)
     end
 
+    # The fmt-stem wrapper and its semx duplicate are parsed as one
+    # fragment, so the stem attaches with a single namespace
+    # reconciliation pass instead of one per inserted element.
     def stem_dup(node)
       sem_xml_descendant?(node) and return
-      ret = semx_fmt_dup(node)
-      f = node.document.create_element("fmt-stem")
-      t = node["type"] and f["type"] = t
-      f << ret
+      add_id(node)
+      ns = node.namespace&.href
+      if ns && node.children.empty? &&
+          ns == (@semx_default_ns ||= node.document.root&.namespace&.href)
+        ret = semx_fmt_dup(node)
+        f = node.document.create_element("fmt-stem")
+        t = node["type"] and f["type"] = t
+        f << ret
+        node.next = f
+        return
+      end
+
+      markup = to_xml(node.children)
+      t = node["type"] and t = " type='#{t}'"
+      source = node["original-id"] || node["id"]
+      fragment = "<fmt-stem#{t}><semx xmlns='#{ns}' " \
+        "element='#{node.name}' source='#{source}'>#{markup}</semx></fmt-stem>"
+      f = node.parse_markup_fragment(fragment).first
+      strip_duplicate_ids(nil, node, f, markup: markup)
       node.next = f
     end
 
