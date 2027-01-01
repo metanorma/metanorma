@@ -1631,7 +1631,7 @@ module Metanorma
           return %(<math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false"><mn>#{text}</mn></math>)
         end
 
-        options = { display_style: block == "true", legacy_mstyle: true }
+        options = { display_style: block == "true" }
         if notation == "asciimath" && text.include?("unitsml")
           options[:unitsml] = { xml: true, multiplier: :space }
         end

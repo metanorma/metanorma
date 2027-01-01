@@ -799,7 +799,7 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     )
   end
 
-  it "builds the legacy mstyle math wrapper around a stem" do
+  it "keeps displaystyle on the math element without an mstyle wrapper" do
     root = build_source(<<~ADOC)
       = Example
 
@@ -812,7 +812,8 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     ADOC
 
     formula = first_clause(root).formulas.first
-    expect(formula.to_xml).to include(%(<mstyle displaystyle="true">))
+    expect(formula.to_xml).to include(%(displaystyle="true"))
+    expect(formula.to_xml).not_to include("<mstyle")
   end
 
   it "reads positional image width and height and keeps the block title" do
