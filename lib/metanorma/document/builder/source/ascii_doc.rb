@@ -2916,7 +2916,7 @@ module Metanorma
 
               seen[node] = true
               WalkableAttributes.names(node.class).each do |name|
-                next if name == :parent
+                next if name == :parent || CHILD_LIST_SKIP.include?(name)
 
                 value = begin node.public_send(name) rescue nil end
                 next unless value.is_a?(Array)
@@ -2939,7 +2939,7 @@ module Metanorma
               seen[node] = true
               lines = [node.respond_to?(:source_line) ? node.source_line.to_i : 0]
               WalkableAttributes.names(node.class).each do |name|
-                next if name == :parent
+                next if name == :parent || CHILD_LIST_SKIP.include?(name)
 
                 value = begin node.public_send(name) rescue nil end
                 next unless value.is_a?(Array) ||
@@ -3501,6 +3501,8 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
+                  next if CHILD_LIST_SKIP.include?(name)
+
                   value = current.public_send(name)
                   if value.is_a?(Array)
                     value.reverse_each do |child|
@@ -3945,6 +3947,7 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
+                  next if CHILD_LIST_SKIP.include?(name)
                   next if skip_strings &&
                     (name == :attributes || name == :attrs)
 
@@ -3954,7 +3957,10 @@ module Metanorma
                     nil
                   end
                   if value.is_a?(Array)
-                    value.reverse_each { |child| stack << child }
+                    value.reverse_each do |child|
+                      stack << child if child.is_a?(Array) ||
+                        child.is_a?(Lutaml::Model::Serializable)
+                    end
                   elsif value.is_a?(Lutaml::Model::Serializable)
                     stack << value
                   end
@@ -4840,6 +4846,8 @@ module Metanorma
               return unless node.is_a?(Lutaml::Model::Serializable)
 
               WalkableAttributes.names(node.class).each do |name|
+                next if CHILD_LIST_SKIP.include?(name)
+
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   next if value.empty?
