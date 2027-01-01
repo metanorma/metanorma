@@ -387,4 +387,37 @@ RSpec.describe Metanorma::Presentation do
       .convert("test", input, true)))
       .to be_xml_equivalent_to output
   end
+
+  it "gives a provision's fmt-provision its own id, not a copy of the provision id" do
+    input = <<~INPUT
+      <iso-standard xmlns="http://riboseinc.com/isoxml">
+        <bibdata><title language="en">test</title></bibdata>
+        <sections>
+          <clause id="c1">
+            <title>Clause</title>
+            <recommendation id="R1" anchor="REC1" model="default">
+              <description><p>Do the right thing.</p></description>
+            </recommendation>
+          </clause>
+        </sections>
+      </iso-standard>
+    INPUT
+    log = Metanorma::Utils::Log.new
+    output = Metanorma::Presentation::XMLConvert
+      .new({ log: log }.merge(presxml_options))
+      .convert("test", input, true)
+
+    expect(log.messages.select { |m| m[:error_id] == "STANDOC_36" })
+      .to be_empty
+    xml = moxml_tree(output)
+    ids = xml.xpath("//*[@id]").map { |x| x["id"] }
+    expect(ids).to eq(ids.uniq)
+    rec = xml.at("//*[local-name()='recommendation']")
+    fmt = rec.at("./*[local-name()='fmt-provision']")
+    expect(rec["id"]).to eq("REC1")
+    expect(fmt["id"]).to match(/\A_[0-9a-f-]{36}\z/)
+    expect(fmt["id"]).not_to eq(rec["id"])
+    expect(fmt["anchor"]).to be_nil
+    expect(fmt["semx-id"]).to be_nil
+  end
 end

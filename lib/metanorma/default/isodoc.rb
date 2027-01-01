@@ -93,10 +93,20 @@ module Metanorma
         out
       end
 
+      # Attributes identifying the provision itself, not its rendered copy:
+      # fmt-provision keeps only the presentation attributes (model, autonum,
+      # obligation, ...). Copying identity attributes would duplicate the
+      # provision's id and anchor on the child, which presentation id
+      # validation flags (STANDOC_36).
+      PROVISION_IDENTITY_ATTRIBUTES =
+        %w(id anchor semx-id original-id).freeze
+
       def recommendation_base(node, klass)
         out = node.document.create_element(klass)
         node.attributes.each do |a|
           name, value = a.is_a?(Array) ? [a[0], a[1].value] : [a.name, a.value]
+          next if PROVISION_IDENTITY_ATTRIBUTES.include?(name)
+
           out[name] = value
         end
         out

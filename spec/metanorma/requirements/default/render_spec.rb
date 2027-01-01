@@ -164,7 +164,7 @@ RSpec.describe Metanorma::Requirements::Default do
             <component exclude="false" class="component1" id="_">
                <p original-id="_">Hello</p>
             </component>
-            <fmt-provision id="A" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
+            <fmt-provision id="_" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
                <p>
                   <em>
                      Subject:
@@ -458,7 +458,7 @@ RSpec.describe Metanorma::Requirements::Default do
             <component exclude="false" class="component1" id="_">
                <p original-id="_">Hello</p>
             </component>
-            <fmt-provision id="A" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
+            <fmt-provision id="_" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
                <p>
                   <em>
                      Subject:
@@ -680,7 +680,7 @@ RSpec.describe Metanorma::Requirements::Default do
             <component exclude="false" class="component1" id="_">
                <p original-id="_">Hello</p>
             </component>
-            <fmt-provision id="A" model="default" autonum="1">
+            <fmt-provision id="_" model="default" autonum="1">
                <p>
                   <em>
                      Sujet :
@@ -904,7 +904,7 @@ RSpec.describe Metanorma::Requirements::Default do
             <component exclude="false" class="component1" id="_">
                <p original-id="_">Hello</p>
             </component>
-            <fmt-provision id="A" obligation="shall,could" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
+            <fmt-provision id="_" obligation="shall,could" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
                <p>
                   <em>Obligation: shall,could</em>
                   <br/>
@@ -1150,7 +1150,7 @@ RSpec.describe Metanorma::Requirements::Default do
            <component exclude="false" class="component1">
              <p id="_">Hello</p>
            </component>
-           <fmt-provision id="A" obligation="shall,could" keep-with-next="true" keep-lines-together="true" model="default" render="inline" autonum="1">
+           <fmt-provision id="_" obligation="shall,could" keep-with-next="true" keep-lines-together="true" model="default" render="inline" autonum="1">
              <semx element="description" source="_">
                <p id="_">[<semx element="identifier" source="_">/ogc/recommendation/wfs/2</semx>] I recommend <em>this</em>.</p>
              </semx>

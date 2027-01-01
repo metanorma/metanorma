@@ -170,7 +170,7 @@ RSpec.describe Metanorma::Presentation do
                    <note autonum="2" original-id="N2">text</note>
                    <example autonum="2" original-id="E2">text</example>
                  </component>
-                 <fmt-provision id="A" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
+                 <fmt-provision id="_" keep-with-next="true" keep-lines-together="true" model="default" autonum="1">
                    <p>
                      <em>Subject: <semx element="subject" source="_">user</semx></em>
                      <br/>
@@ -321,7 +321,7 @@ RSpec.describe Metanorma::Presentation do
                  <note autonum="" original-id="N3">text</note>
                  <example autonum="" original-id="E3">text</example>
                </description>
-               <fmt-provision id="AnnexPermission" model="default" autonum="A.1">
+               <fmt-provision id="_" model="default" autonum="A.1">
                  <div type="requirement-description">
                    <semx element="description" source="_">
                      <p id="_">As for the measurement targets,</p>
@@ -584,7 +584,7 @@ RSpec.describe Metanorma::Presentation do
          <component exclude="false" class="component1" id="_">
                    <p original-id="_">Hello</p>
                  </component>
-       <fmt-provision id="A" unnumbered="true" keep-with-next="true" keep-lines-together="true" model="default"><p><em>Subject: <semx element="subject" source="_">user</semx></em><br/>
+       <fmt-provision id="_" unnumbered="true" keep-with-next="true" keep-lines-together="true" model="default"><p><em>Subject: <semx element="subject" source="_">user</semx></em><br/>
        <em>Inherits: <semx element="inherit" source="_">/ss/584/2015/level/1</semx></em></p><div type="requirement-description"><semx element="description" source="_">
            <p id="_">I recommend <em>this</em>.</p>
          </semx></div><div type="requirement-description"><semx element="description" source="_">
@@ -725,7 +725,7 @@ RSpec.describe Metanorma::Presentation do
          <component exclude="false" class="component1" id="_">
                    <p original-id="_">Hello</p>
                  </component>
-       <fmt-provision id="A" obligation="shall,could" keep-with-next="true" keep-lines-together="true" model="default" autonum="1"><p><em>Obligation: shall,could</em><br/>
+       <fmt-provision id="_" obligation="shall,could" keep-with-next="true" keep-lines-together="true" model="default" autonum="1"><p><em>Obligation: shall,could</em><br/>
        <em>Subject: <semx element="subject" source="_">user</semx></em><br/>
        <em>Inherits: <semx element="inherit" source="_">/ss/584/2015/level/1</semx></em><br/>
        <em><semx element="tag" source="_">Type</semx>: <semx element="value" source="_">text</semx></em><br/>
