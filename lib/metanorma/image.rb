@@ -12,8 +12,34 @@ module Metanorma
   # (SVG documents, svgmap, id disambiguation, data URIs) and image_size
   # (the raster fallback for formats Claricle does not inspect). Flavors
   # call this module for image work and never require those gems directly.
+  #
+  # Ractor contract: Claricle and Eikogram::Svg are loaded in the main
+  # Ractor when this file loads, and both keep their mutable state per
+  # Ractor (Claricle::Context, Eikogram::Svg.context). The adapter's own
+  # constants are frozen/shareable; {publish_ractor_state!} runs from
+  # Metanorma::Compile::RactorSeal.seal! to load the conversion stack,
+  # lazy inspection delegates and Eikogram classes in the main Ractor and
+  # seal this namespace, so worker Ractors may call inspection/dimensions
+  # (Claricle inspection and the image_size raster fallback), data-URI and
+  # SVG operations after seal!. EMF parse/serialize remains a main-Ractor
+  # operation on eikogram-emf 0.2.x platform gems (its Fiddle lane refuses
+  # a worker Ractor and the magnus lane is absent there); the delegates
+  # raise Eikogram::Emf::MainRactorRequiredError in a worker, surfaced as
+  # Claricle::ConversionError.
   module Image
     module_function
+
+    # Publish this namespace's own constants as shareable data for worker
+    # Ractors; called from the main Ractor's seal step.
+    def publish_ractor_state!
+      unless defined?(Metanorma::Core::RactorPublication)
+        require_relative "core/ractor_publication"
+      end
+      Svg.prepare_ractor_state!
+      ClaricleBackend.prepare_ractor_state!
+      Metanorma::Core::RactorPublication.publish_constants!(self,
+                                                           tolerant: true)
+    end
 
     # --- Data URI and path utilities ---
 

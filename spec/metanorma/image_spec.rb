@@ -47,6 +47,15 @@ RSpec.describe Metanorma::Image do
     end
   end
 
+  describe ".inspection" do
+    it "reports format, parse status and dimensions through Claricle" do
+      info = described_class.inspection(png)
+      expect(info.format).to eq "png"
+      expect(info.parse_status).to eq "ok"
+      expect([info.width, info.height]).to eq [922.0, 776.0]
+    end
+  end
+
   describe ".datauri" do
     it "encodes a path resolved against local_dir into a base64 data URI" do
       expect(described_class.datauri("rice_image1.png", "spec/assets"))

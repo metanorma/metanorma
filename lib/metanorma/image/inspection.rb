@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "image_size"
 require_relative "claricle_backend"
 
 module Metanorma
@@ -32,7 +33,6 @@ module Metanorma
 
       # Raster fallback for formats Claricle does not inspect.
       def raster_dimensions(source)
-        require "image_size"
         info = raster_info(source)
         return nil unless info && info.format
 

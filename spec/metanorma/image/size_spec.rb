@@ -16,6 +16,16 @@ RSpec.describe Metanorma::Image::Size do
       expect(described_class.parse_px("2.54cm")).to be_within(1e-9).of(96.0)
       expect(described_class.parse_px("25.4mm")).to be_within(1e-9).of(96.0)
       expect(described_class.parse_px("6pc")).to eq 96.0
+      expect(described_class.parse_px("101.6q")).to be_within(1e-9).of(96.0)
+    end
+
+    it "applies a caller-supplied default unit to a bare number" do
+      expect(described_class.parse_px("72", default_unit: "pt")).to eq 96.0
+      expect(described_class.parse_px("1", default_unit: :in)).to eq 96.0
+      expect(described_class.parse_px("10", default_unit: :mm))
+        .to be_within(1e-9).of(10 * 96 / 25.4)
+      expect { described_class.parse_px("10", default_unit: :furlong) }
+        .to raise_error(ArgumentError)
     end
 
     it "resolves percentages against the supplied axis length" do
@@ -45,6 +55,12 @@ RSpec.describe Metanorma::Image::Size do
       expect(described_class.parse_px("-5px", positive: true)).to be_nil
       expect(described_class.parse_px("5px", positive: true)).to eq 5.0
     end
+
+    it "keeps zero and signed negatives unless positive is asked" do
+      expect(described_class.parse_px("0")).to eq 0.0
+      expect(described_class.parse_px("-5px")).to eq(-5.0)
+      expect(described_class.parse_px("12.3.4px")).to be_nil
+    end
   end
 
   describe ".parse_emu" do
@@ -60,6 +76,19 @@ RSpec.describe Metanorma::Image::Size do
       expect(described_class.parse_emu("1in")).to eq 914_400
       expect(described_class.parse_emu("10mm")).to eq 360_000
       expect(described_class.parse_emu("6pc")).to eq 914_400
+    end
+
+    it "applies a caller-supplied default unit to a bare number" do
+      expect(described_class.parse_emu("200", default_unit: :px))
+        .to eq 1_905_000
+      expect(described_class.parse_emu("72", default_unit: :pt))
+        .to eq 914_400
+      expect(described_class.parse_emu("500", default_unit: :twips))
+        .to eq 317_500
+      expect(described_class.parse_emu("1", default_unit: :cm))
+        .to eq 360_000
+      expect { described_class.parse_emu("1", default_unit: :furlong) }
+        .to raise_error(ArgumentError)
     end
 
     it "returns nil for auto and nil" do
@@ -78,6 +107,16 @@ RSpec.describe Metanorma::Image::Size do
     it "converts EMU back to pixels" do
       size = described_class.new(1_905_000, 952_500, unit: :emu)
       expect(size.to_px(rounding: :round).to_a).to eq [200, 100]
+    end
+
+    it "converts between physical units and EMU" do
+      size = described_class.new(96, 192)
+      expect(size.to_in.to_a).to eq [1.0, 2.0]
+      expect(size.to_pt(rounding: :round).to_a).to eq [72, 144]
+      expect(size.to_cm.to_a[0]).to be_within(1e-9).of(2.54)
+      expect(size.to_mm.to_a[0]).to be_within(1e-9).of(25.4)
+      expect(size.to_twips(rounding: :round).to_a).to eq [1440, 2880]
+      expect(size.to_emu(rounding: :round).to_a).to eq [914_400, 1_828_800]
     end
 
     it "preserves nil sides and the unit" do
@@ -162,6 +201,40 @@ RSpec.describe Metanorma::Image::Size do
     it "leaves a size inside the box unchanged" do
       size = described_class.new(200, 100)
       expect(size.fit_within(300, 300)).to eq size
+    end
+
+    it "can clamp each side independently when preserve_ratio is false" do
+      fitted = described_class.new(400, 200).fit_within(300, 300,
+                                                         preserve_ratio: false)
+      expect(fitted.to_a).to eq [300, 200]
+    end
+  end
+
+  describe "legacy sizing examples" do
+    it "matches the ITU DOCX EMU sizing and page cap" do
+      expect(described_class.new(200, 100).to_emu(rounding: :round).to_a)
+        .to eq [200 * 9525, 100 * 9525]
+      small = described_class.new(200, 100)
+        .shrink_to_fit(100, 90, rounding: :floor)
+      expect(small.to_a).to eq [100, 50]
+    end
+
+    it "matches the OGC DOCX px fit" do
+      fitted = described_class.new(1400.0, 140.0)
+        .fit_within(9752.fdiv(15), 11_000.fdiv(15))
+      expect(fitted.width).to be_within(1e-9).of(650.1333333333333)
+      expect(fitted.height).to be_within(1e-9).of(65.01333333333334)
+    end
+
+    it "matches the ISO resolved_image_dimensions fill and 6M EMU cap" do
+      intrinsic = described_class.new(922 * 9525, 776 * 9525, unit: :emu)
+      filled = described_class.new(200 * 9525, nil, unit: :emu)
+        .fill(intrinsic, rounding: :round)
+      expect(filled.to_a).to eq [200 * 9525, 1_603_341]
+      capped = intrinsic.fit_within(6_000_000, 6_000_000,
+                                    rounding: :truncate)
+      expect(capped.to_a)
+        .to eq [6_000_000, (776 * 9525 * (6_000_000.0 / (922 * 9525))).to_i]
     end
   end
 end

@@ -27,7 +27,10 @@ module Metanorma
       }.freeze
 
       # EMU per unit (1 inch = 914400 EMU; 1 twip = 635 EMU).
-      EMU_PER = { emu: 1, twips: 635, px: 9_525 }.freeze
+      EMU_PER = {
+        emu: 1, twips: 635, px: 9_525, pt: 12_700, pc: 152_400,
+        "in": 914_400, cm: 360_000, mm: 36_000, q: 9_000,
+      }.freeze
 
       EMU_PER_PX = 9_525
       TWIPS_PER_PX = 15
@@ -60,18 +63,30 @@ module Metanorma
       #             pixel sizes keep their fraction until the final read)
       #   :css    - the ImageResize rule: px and % truncate to an Integer,
       #             physical units round (ITU's ITU-T DOCX sizing)
+      # +default_unit+ is the unit a bare number carries (pixels by
+      # default; ISO's bare-number convention is pixels for block images
+      # and twips for some inline/table callers).
       # +positive+ drops zero and negative sizes (OGC ignores them).
       def self.parse_px(value, dpi: DPI, percent_of: nil, rounding: nil,
-                        positive: false)
+                        positive: false, default_unit: "px")
         return nil if value.nil?
 
         text = value.to_s.strip.downcase
         return nil if text.empty? || text == "auto"
 
+        default = default_unit.to_s
+        default = "px" if default.empty?
+        unless default == "px" || UNIT_PX.key?(default)
+          raise ArgumentError, "unknown default unit: #{default_unit.inspect}"
+        end
+
         if (bare = /\A\d+(?:\.\d+)?\z/.match(text))
-          px = bare[0].to_f
-          px = px.to_i if rounding == :css
-          return positive && !(px.positive?) ? nil : px
+          px = px_from_unit(bare[0].to_f, default, dpi: dpi,
+                                                percent_of: percent_of)
+          if rounding == :css
+            px = %w[px %].include?(default) ? px.to_i : px.round
+          end
+          return positive && !px.positive? ? nil : px
         end
 
         match = /\A([-+]?[0-9]*\.?[0-9]+)([a-z%]+)\z/.match(text)
@@ -109,17 +124,20 @@ module Metanorma
       private_class_method :px_from_unit
 
       # Parses an explicit length directly into EMU, the unit the ISO DOCX
-      # renderer works in. Bare numbers are pixels; pt keeps the legacy
-      # twips intermediate (value * 20 twips, then 635 EMU per twip); px,
-      # cm, in, mm and pc use the exact EMU factors. A value whose unit is
-      # unknown falls back to its integer prefix (the ISO renderer's
-      # historical parse_dimension fallback).
-      def self.parse_emu(value)
+      # renderer works in. Bare numbers carry +default_unit+ (pixels;
+      # :twips serves the legacy inline/table convention); pt keeps the
+      # legacy twips intermediate (value * 20 twips, then 635 EMU per
+      # twip); px, cm, in, mm and pc use the exact EMU factors. A value
+      # whose unit is unknown falls back to its integer prefix (the ISO
+      # renderer's historical parse_dimension fallback).
+      def self.parse_emu(value, default_unit: :px)
         return nil if value.nil?
 
         text = value.to_s
         return nil if text == "auto"
-        return (text.to_f * EMU_PER_PX).round if /\A\d+(?:\.\d+)?\z/.match?(text)
+        if /\A\d+(?:\.\d+)?\z/.match?(text)
+          return bare_emu(text, default_unit)
+        end
 
         case text
         when /\A([-+]?[0-9]*\.?[0-9]+)pt\z/i
@@ -139,6 +157,26 @@ module Metanorma
         end
       end
 
+      def self.bare_emu(text, default_unit)
+        unit = default_unit.to_s
+        unit = "px" if unit.empty?
+        number = text.to_f
+        case unit
+        when "px" then (number * EMU_PER_PX).round
+        when "pt" then (number * 20).to_i * EMU_PER_TWIP
+        when "cm" then (number * EMU_PER_CM).to_i
+        when "in" then (number * EMU_PER_INCH).to_i
+        when "mm" then (number * EMU_PER_MM).to_i
+        when "pc" then (number * 12 * 20).to_i * EMU_PER_TWIP
+        when "twips", "twip" then text.to_i * EMU_PER_TWIP
+        else
+          raise ArgumentError, "unknown default unit: #{default_unit.inspect}"
+        end
+      end
+      private_class_method :bare_emu
+
+      # Rounds +value+ with :round, :ceil, :floor or :truncate; nil leaves
+      # the value untouched.
       def self.round_value(value, rounding)
         return value if value.nil? || rounding.nil?
 
@@ -239,8 +277,18 @@ module Metanorma
       # and lands exactly on its limit, the other side follows.
       # +rounding+: nil keeps the Float (OGC), :truncate cuts the derived
       # side toward zero (the ISO renderer's .to_i).
-      def fit_within(max_width, max_height, rounding: nil)
+      # +preserve_ratio: false clamps each side to its bound independently.
+      def fit_within(max_width, max_height, rounding: nil, preserve_ratio: true)
         return self unless complete?
+
+        unless preserve_ratio
+          w = max_width && width > max_width ? max_width : width
+          h = max_height && height > max_height ? max_height : height
+          return self if w == width && h == height
+
+          return Size.new(self.class.round_value(w, rounding),
+                          self.class.round_value(h, rounding), unit: unit)
+        end
 
         ratios = []
         ratios << [:width, max_width.fdiv(width)] if max_width && width > max_width
@@ -254,8 +302,9 @@ module Metanorma
                  self.class.round_value(h, rounding), unit: unit)
       end
 
-      # Converts both sides to +target+ (:px, :emu or :twips), preserving
-      # nil sides. +rounding+ (if given) rounds each converted value.
+      # Converts both sides to +target+ (:px, :pt, :pc, :in, :cm, :mm, :q,
+      # :twips or :emu), preserving nil sides. +rounding+ (if given) rounds
+      # each converted value.
       def to(target, rounding: nil)
         target = target.to_sym
         return self if target == unit && rounding.nil?
@@ -268,6 +317,22 @@ module Metanorma
 
       def to_px(rounding: nil)
         to(:px, rounding: rounding)
+      end
+
+      def to_pt(rounding: nil)
+        to(:pt, rounding: rounding)
+      end
+
+      def to_in(rounding: nil)
+        to(:in, rounding: rounding)
+      end
+
+      def to_cm(rounding: nil)
+        to(:cm, rounding: rounding)
+      end
+
+      def to_mm(rounding: nil)
+        to(:mm, rounding: rounding)
       end
 
       def to_emu(rounding: nil)

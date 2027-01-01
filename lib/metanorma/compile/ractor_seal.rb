@@ -136,6 +136,8 @@ module Metanorma
           seal_third_party_constants!
           seal_stdlib_constants!
           ::Metanorma::Utils.publish_ractor_state! if defined?(::Metanorma::Utils)
+          ::Metanorma::Image.publish_ractor_state! if
+            defined?(::Metanorma::Image)
           ::Metanorma::Standoc.publish_ractor_state! if
             defined?(::Metanorma::Standoc)
           ::Metanorma::Compile.publish_ractor_state!

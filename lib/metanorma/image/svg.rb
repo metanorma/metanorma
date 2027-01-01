@@ -3,7 +3,6 @@
 require "base64"
 require "eikogram/svg"
 require "marcel"
-require "mime/types"
 require "stringio"
 
 module Metanorma
@@ -54,7 +53,7 @@ module Metanorma
             datauri2mime(source)&.first
           end
         elsif !source.include?("\0") && File.file?(source)
-          MIME::Types.type_for(source)&.first&.to_s
+          Marcel::MimeType.for(name: source)
         else
           Marcel::MimeType.for(StringIO.new(source))
         end
@@ -108,6 +107,24 @@ module Metanorma
         doc = Eikogram::Svg::SvgDocument.new(content)
         doc.suffix_ids(suffix)
         doc.content
+      end
+
+      # Resolves the Eikogram::Svg classes this adapter calls, so the seal
+      # step loads them in the main Ractor before worker Ractors start.
+      # Marcel's lookup tables are plain mutable hashes/arrays at load;
+      # freezing them shareable lets a worker Ractor resolve media types.
+      def prepare_ractor_state!
+        %i[ROOT_XML TYPE_EXTS TYPE_PARENTS EXTENSIONS TYPE_ALIASES MAGIC]
+          .each do |name|
+            next unless ::Marcel.const_defined?(name, false)
+
+            table = ::Marcel.const_get(name, false)
+            Ractor.make_shareable(table) unless Ractor.shareable?(table)
+          end
+        [Eikogram::Svg::Utils, Eikogram::Svg::Datauri, Eikogram::Svg::Svg,
+         Eikogram::Svg::SvgMapping, Eikogram::Svg::SvgIdDisambiguator,
+         Eikogram::Svg::SvgDocument]
+        nil
       end
     end
   end
