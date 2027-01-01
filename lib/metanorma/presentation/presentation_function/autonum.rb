@@ -86,7 +86,11 @@ module Metanorma
       name ||= primary_caption_name(node, elem)
       lbls = prefix_name_labels(node, elem, name)
       name and name["id"] = lbls[:name]
-      ins = name || node.add_first_child("<sentinel/>").elements.first
+      ins = name
+      unless ins
+        ins = node.document.create_element("sentinel")
+        node.add_first_child(ins)
+      end
       node["unnumbered"] or
         number = @xrefs.anchor(node["id"], :value, false)&.strip
       [name, ins, lbls, number]
@@ -129,6 +133,19 @@ module Metanorma
 
     def semx_fmt_dup(elem)
       add_id(elem)
+      # An element with no content (most cross references) duplicates into
+      # an empty semx wrapper: build it directly instead of serialising no
+      # children and parsing a wrapper fragment. Only when the element
+      # shares the document's default namespace (the wrapper would need no
+      # namespace declaration of its own).
+      ns = elem.namespace&.href
+      if ns && elem.children.empty? &&
+          ns == (@semx_default_ns ||= elem.document.root&.namespace&.href)
+        new = elem.document.create_element("semx")
+        new["element"] = elem.name
+        new["source"] = (elem["original-id"] || elem["id"]).to_s
+        return new
+      end
       # Built inside the element's own document. Parsing a fresh document
       # per duplicate (a new Moxml context and Leptris document per call,
       # then adopted into the tree and pinned through its context's

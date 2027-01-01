@@ -283,7 +283,18 @@ module Metanorma
           .intersection(LABELLED_ANCESTOR_ELEMENTS - exceptions).empty?
       end
 
+      # Characters HTMLEntities encodes in :hexadecimal mode; text with none
+      # of them (all XML output of the presentation stage escapes them
+      # already) round-trips through decode/encode unchanged.
+      CLEANUP_ENTITIES_SPECIAL = /[\x00-\x1f\x7f&"'<>]/.freeze
+      private_constant :CLEANUP_ENTITIES_SPECIAL
+
       def cleanup_entities(text, is_xml: true)
+        if text.is_a?(String) && text.ascii_only? &&
+            !CLEANUP_ENTITIES_SPECIAL.match?(text)
+          return text
+        end
+
         c = html_entities
         if is_xml
           text.split(/([<>])/).each_slice(4).map do |a|

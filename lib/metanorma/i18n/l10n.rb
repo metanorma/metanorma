@@ -14,7 +14,10 @@ module Metanorma
     # half-width punctuation
     def l10n(text, lang = @lang, script = @script, options = {})
       text = l10n_lane(text, lang, script, options)
-      text&.gsub!(/<esc>|<\/esc>/, "") # Strip esc tags
+      # Strip esc tags; the check avoids a regex scan on the common plain text.
+      if text.is_a?(String) && text.include?("esc>")
+        text.gsub!(/<esc>|<\/esc>/, "")
+      end
       bidiwrap(text, lang, script)
     end
 
@@ -61,21 +64,22 @@ module Metanorma
     end
 
     def bidiwrap(text, lang, script)
-      my_script, my_rtl, outer_rtl = bidiwrap_vars(lang, script)
+      by_lang = (@bidiwrap_flags ||= {})[lang] ||= {}
+      flags = by_lang[script]
+      unless flags
+        my_script = script || Metanorma::Utils.default_script(lang)
+        flags = [my_script, Metanorma::Utils.rtl_script?(my_script),
+                 Metanorma::Utils.rtl_script?(@script ||
+                   Metanorma::Utils.default_script(@lang))]
+        by_lang[script] = flags
+      end
+      my_script, my_rtl, outer_rtl = flags
       if my_rtl && !outer_rtl
         mark = %w(Arab Aran).include?(my_script) ? "&#x61c;" : "&#x200f;"
         "#{mark}#{text}#{mark}"
       elsif !my_rtl && outer_rtl then "&#x200e;#{text}&#x200e;"
       else text
       end
-    end
-
-    def bidiwrap_vars(lang, script)
-      my_script = script || Metanorma::Utils.default_script(lang)
-      [my_script,
-       Metanorma::Utils.rtl_script?(my_script),
-       Metanorma::Utils.rtl_script?(@script || Metanorma::Utils
-         .default_script(@lang))]
     end
 
     def l10n_prep(text, options)

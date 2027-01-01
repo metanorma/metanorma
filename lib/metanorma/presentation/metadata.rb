@@ -11,9 +11,20 @@ module Metanorma
       Common::ns(xpath)
     end
 
-    def l10n(expr, lang = @lang, script = @script, opt = {})
-      opt[:locale] ||= @locale
-      @i18n.l10n(expr, lang, script, opt)
+    EMPTY_L10N_OPTIONS = {}.freeze
+    private_constant :EMPTY_L10N_OPTIONS
+
+    def l10n(expr, lang = @lang, script = @script, opt = nil)
+      if opt.nil?
+        if @locale
+          @i18n.l10n(expr, lang, script, { locale: @locale })
+        else
+          @i18n.l10n(expr, lang, script, EMPTY_L10N_OPTIONS)
+        end
+      else
+        opt[:locale] ||= @locale
+        @i18n.l10n(expr, lang, script, opt)
+      end
     end
 
     def connectives_strip(text)
