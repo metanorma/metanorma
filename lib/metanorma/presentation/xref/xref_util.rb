@@ -124,18 +124,20 @@ module Metanorma
       # A +skip+ proc prunes subtrees whose elements cannot contribute.
       def content_elements(section, name, skip: nil)
         out = []
+        stack = []
         section.elements.each do |c|
           out << c if c.name == name
           next if CONTENT_SECTION_NAMES.include?(c.name)
           next if skip&.call(c)
 
-          collect_descendants_named(c, name, out, skip)
+          collect_descendants_named(c, name, out, skip, stack)
         end
         out
       end
 
-      def collect_descendants_named(node, name, out, skip)
-        stack = []
+      def collect_descendants_named(node, name, out, skip, stack = nil)
+        stack ||= []
+        stack.clear
         children = node.elements
         i = children.size
         while i.positive?
@@ -161,7 +163,28 @@ module Metanorma
       # list/deflist anchor XPath as a tree walk).
       def top_level_content_elements(section, name)
         out = []
-        section.elements.each { |c| collect_top_level_asset(c, name, out) }
+        stack = []
+        children = section.elements
+        i = children.size
+        while i.positive?
+          i -= 1
+          stack << children[i]
+        end
+        until stack.empty?
+          node = stack.pop
+          next if LIST_SECTION_NAMES.include?(node.name)
+
+          if node.name == name
+            out << node
+            next
+          end
+          children = node.elements
+          i = children.size
+          while i.positive?
+            i -= 1
+            stack << children[i]
+          end
+        end
         out
       end
 
