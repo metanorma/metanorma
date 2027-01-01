@@ -157,6 +157,11 @@ module Metanorma
       # Projected types no labeller numbers.
       UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
 
+      # Bookkeeping attributes on model nodes, not content children.
+      NON_CHILD_ATTRIBUTES = %i[element_order metadata_entries
+                                element_attributes edges].freeze
+      private_constant :NON_CHILD_ATTRIBUTES
+
       SECTIONS_CONTAINER_CHILDREN = %i[introduction clause terms
                                        definitions references floating_title].freeze
 
@@ -907,6 +912,9 @@ module Metanorma
       # items and other wrappers are walked through, so a note inside a
       # paragraph or a formula inside a list item is still found.
       def ordered_members(element)
+        names = child_attribute_names(element.class)
+        return [] if names.empty?
+
         children = document_order(element).map(&:last)
         children = declared_children(element) if children.empty?
         children.grep(Lutaml::Model::Serializable)
@@ -941,10 +949,15 @@ module Metanorma
         Renderers::ElementOrderTraversal.element_to_attr_map(mapping)
       end
 
+      def child_attribute_names(klass)
+        cache = (@child_attribute_names ||= {})
+        cache[klass] ||= Metanorma::Document::WalkableAttributes.names(klass)
+          .reject { |name| NON_CHILD_ATTRIBUTES.include?(name) }
+      end
+
       def declared_children(element)
         children = []
-        Metanorma::Document::WalkableAttributes.names(element.class)
-          .each do |name|
+        child_attribute_names(element.class).each do |name|
           value = element.public_send(name)
           next if value.nil?
 
