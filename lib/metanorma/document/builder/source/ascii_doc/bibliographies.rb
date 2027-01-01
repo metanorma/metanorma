@@ -40,9 +40,13 @@ module Metanorma
             ANNOTATION_MACRO = /span:([^\s\[]+)\[([^\]]*)\]/
             private_constant :ANNOTATION_MACRO
 
-            def self.apply(core)
-              new.apply(core)
+            def self.apply(core, parsed = nil)
+              new(parsed).apply(core)
               core
+            end
+
+            def initialize(parsed = nil)
+              @parsed = parsed
             end
 
             def apply(core)
@@ -99,8 +103,7 @@ module Metanorma
             def section_bibliography(section)
               children = Array(section.children)
               return unless children.any? do |child|
-                child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
-                  entry_paragraphs(child).any?
+                child_bibliography_entries(child).any?
               end
 
               if all_bibliography_entries?(children)
@@ -108,7 +111,8 @@ module Metanorma
                 children.each do |child|
                   next if comment?(child)
 
-                  if (found = entry_paragraphs(child)).any?
+                  found = child_bibliography_entries(child)
+                  if found.any?
                     entries.concat(found)
                   elsif ignorable_bibliography_paragraph?(child)
                     next
@@ -161,8 +165,7 @@ module Metanorma
               result = []
               current = nil
               children.each do |child|
-                entries = child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) ?
-                  entry_paragraphs(child) : []
+                entries = child_bibliography_entries(child)
                 if entries.any?
                   result.concat(entries)
                   current = entries.last
@@ -177,6 +180,104 @@ module Metanorma
                 end
               end
               result
+            end
+
+            def child_bibliography_entries(child)
+              if child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                entry_paragraphs(child)
+              elsif child.is_a?(::Ceradoc::CoreModel::DefinitionList)
+                definition_list_entries(child)
+              else
+                []
+              end
+            end
+
+            # A bibliography list whose trailing `::` AsciiDoc reads as a
+            # definition list: every definition item text holds one or more
+            # `* [[[anchor]]]` entries. The paired AsciiDoc parse model
+            # keeps the original source ordering and markup of the item
+            # (the CoreModel flattens it and drops the delimiter), so its
+            # serialized source is the entry text; fall back to the
+            # CoreModel text when the parse model is absent.
+            def definition_list_entries(dl)
+              items = Array(dl.items)
+              parsed_items = parsed_definition_items(dl)
+              paired = {}
+              Pairing.pair(parsed_items, items).each do |source, target|
+                paired[target] = source
+              end
+              items.each_with_index.flat_map do |item, index|
+                text = definition_item_source(paired[item] || parsed_items[index],
+                                              item)
+                entry_line_chunks(text).filter_map do |chunk|
+                  entry_from_text(chunk)
+                end
+              end
+            end
+
+            def definition_item_source(parsed_item, core_item)
+              if parsed_item
+                begin
+                  require "ceradoc/asciidoc/serializer"
+                  text = parsed_item.to_adoc.to_s
+                  return text unless text.strip.empty?
+                rescue LoadError, NoMethodError
+                  nil
+                end
+              end
+              definition_item_texts(core_item).join("\n")
+            end
+
+            def definition_item_texts(item)
+              values = if item.respond_to?(:terms) && Array(item.terms).any?
+                         Array(item.terms)
+                       else
+                         [item.respond_to?(:term) ? item.term : nil]
+                       end
+              values += Array(item.definitions) if
+                item.respond_to?(:definitions)
+              values.compact.map(&:to_s).reject(&:empty?)
+            end
+
+            def parsed_definition_items(dl)
+              return [] unless @parsed
+
+              parsed = parsed_definition_for(dl)
+              parsed ? Array(parsed.items) : []
+            end
+
+            def parsed_definition_for(dl)
+              @parsed_definitions ||= collect_parsed_definition_lists
+              line = dl.respond_to?(:source_line) ? dl.source_line : nil
+              line && @parsed_definitions.find { |node| node.source_line == line }
+            end
+
+            def collect_parsed_definition_lists
+              out = []
+              collect_parsed_nodes(@parsed,
+                                   ::Ceradoc::AsciiDoc::Model::List::Definition,
+                                   out)
+              out
+            end
+
+            def collect_parsed_nodes(node, klass, out,
+                                     seen = {}.compare_by_identity)
+              return out if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| collect_parsed_nodes(child, klass, out, seen) }
+              elsif node.is_a?(Lutaml::Model::Serializable)
+                out << node if node.is_a?(klass)
+                WalkableAttributes.names(node.class).each do |name|
+                  value = node.public_send(name)
+                  if value.is_a?(Array) ||
+                      value.is_a?(Lutaml::Model::Serializable)
+                    collect_parsed_nodes(value, klass, out, seen)
+                  end
+                end
+              end
+              out
             end
 
             # A blank paragraph, a bare `[bibliography]` attribute line, or a

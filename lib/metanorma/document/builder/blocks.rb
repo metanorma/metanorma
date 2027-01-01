@@ -54,7 +54,7 @@ module Metanorma
             Array(node.children).each_with_index do |child, i|
               block(parent, child, "#{path}/open/#{i}")
             end
-          when CORE::ReviewerBlock
+          when CORE::ReviewerBlock, CORE::SidebarBlock
             reviewer_annotation(node, path)
           when CORE::AnnotationBlock
             note_block(parent, node, path)

@@ -1190,6 +1190,10 @@ module Metanorma
             append(parent, "span", element)
           elsif format == "span"
             span_element(parent, node, path)
+          elsif format == "index"
+            append(parent, "index-xref", index_xref_element(node))
+          elsif format == "raw_inline"
+            raw_inline(parent, node)
           elsif %w[index-concealed index-range].include?(format)
             append(parent, "index", index_element(node, path))
           elsif format == "index-visible"
@@ -1269,6 +1273,87 @@ module Metanorma
         term = C::EmptyElements::IndexTermText.new
         append(term, "#text", smart_text(text))
         term
+      end
+
+      # An index cross-reference macro (`index:see[primary,target]`,
+      # `index:see-also[primary,secondary,target]`): the source front end
+      # resolves it to a typed inline element whose target is the macro
+      # name. The positional arguments are top-level comma separated; the
+      # last is the term pointed at, the earlier ones are the index term
+      # hierarchy. A quoted argument keeps its commas.
+      def index_xref_element(node)
+        xref = C::ReferenceElements::IndexXrefElement.new(
+          also: node.target.to_s == "see" ? "false" : "true",
+        )
+        fields = split_index_xref_fields(node.content.to_s)
+          .map { |field| unquote_index_xref_field(field) }
+        return xref if fields.empty?
+
+        xref.primary = plain_index_term(fields[0])
+        xref.secondary = plain_index_term(fields[1]) if fields.size > 2
+        xref.tertiary = plain_index_term(fields[2]) if fields.size > 3
+        xref.target = plain_index_term(fields.last)
+        xref
+      end
+
+      def split_index_xref_fields(text)
+        fields = []
+        current = +""
+        depth = 0
+        quote = nil
+        text.each_char do |ch|
+          if quote
+            quote = nil if (quote == '"' && ch == '"') ||
+              (quote == "“" && ch == "”")
+            current << ch
+          elsif ch == '"' || ch == "“"
+            quote = ch
+            current << ch
+          elsif "([{".include?(ch)
+            depth += 1
+            current << ch
+          elsif ")]}".include?(ch)
+            depth -= 1 if depth.positive?
+            current << ch
+          elsif ch == "," && depth.zero?
+            fields << current
+            current = +""
+          else
+            current << ch
+          end
+        end
+        fields << current
+        fields
+      end
+
+      def unquote_index_xref_field(text)
+        text.to_s.strip.sub(/\A"(.*)"\z/m, '\1')
+      end
+
+      def plain_index_term(text)
+        term = C::EmptyElements::IndexTermText.new
+        value = text.to_s.strip
+        unless value.empty?
+          append(term, "#text",
+                 smart_text(::Metanorma::Utils.unescape_html(value)))
+        end
+        term
+      end
+
+      # A `pass:[...]` inline passthrough carries Metanorma markup, which the
+      # legacy passthrough cleanup injects into the document when it is a
+      # well-formed fragment. The tab and break markup become their inline
+      # elements; any other content stays text.
+      def raw_inline(parent, node)
+        content = node.content.to_s
+        case content.strip
+        when "<tab/>", "<tab />"
+          append(parent, "tab", C::Inline::TabElement.new)
+        when "<br/>", "<br />"
+          append(parent, "br", C::Inline::BrElement.new)
+        else
+          append(parent, "#text", content)
+        end
       end
 
       # A role-quoted span (`[.role]#text#`): the legacy front end maps
@@ -1352,7 +1437,7 @@ module Metanorma
       # from its target), and the target registered so the reference queue
       # can tell cross-reference targets from bibliographic citations.
       def inline_xref(node)
-        target = node.target.to_s
+        target = node.target.to_s.strip
         if (internal = internal_eref_target(target))
           element = internal_eref_element(internal)
           add_xref_display(element, node, target, flags: false)
@@ -2366,11 +2451,27 @@ module Metanorma
       end
 
       def parse_table_cell_blocks(text)
-        parsed = parse_inline_source(text)
+        source = text.to_s
+        parsed = if inline_source?(source)
+                   ::Metanorma::Document::Builder::Source.parse_inline(source)
+                 else
+                   ::Metanorma::Document::Builder::Source.parse(
+                     protect_inline_equals(source), format: :asciidoc,
+                   )
+                 end
         Array(parsed.children).reject do |child|
           child.is_a?(CORE::CommentBlock) ||
             child.is_a?(CORE::CommentLine)
         end
+      end
+
+      # A cell text fragment can begin mid-inline with `=` (`_U_=500 V`),
+      # where the source front end splits the run at the mark inside it:
+      # AsciiDoc reads a leading `=` as a section title marker, but a
+      # heading marker takes whitespace after it. Escape the `=` of a line
+      # like `=500` so the fragment stays a paragraph.
+      def protect_inline_equals(text)
+        text.gsub(/^=(?=[^\s=])/, "\\\\=")
       end
 
       def normalize_cell_footnotes(children)

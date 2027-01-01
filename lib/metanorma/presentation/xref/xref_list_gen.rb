@@ -92,7 +92,7 @@ refer_list)
 
       def deflist_term_anchor_lbl(listitem, list_anchor)
         s = semx(listitem, dt2xreflabel(listitem))
-        %(#{list_anchor[:xref]}#{delim_wrap(":")} #{s}</semx>)
+        %(#{list_anchor[:xref]}#{delim_wrap(":")} #{s})
       end
 
       def dt2xreflabel(dterm)

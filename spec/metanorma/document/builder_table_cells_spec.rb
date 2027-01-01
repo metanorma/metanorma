@@ -326,4 +326,22 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     second = table.tbody.tr[1].td.first
     expect(second.to_xml).to include("<br/>")
   end
+
+  it "keeps a cell text fragment beginning with = as text, not a heading" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="1"]
+      |===
+      a| 不適切：::: "_U_=500 V~max~"
+      |===
+    ADOC
+
+    cell = root.sections.clause.first.tables.first.tbody.tr.first.td.first
+    expect(cell.to_xml).to include("=500")
+    expect(cell.to_xml).to include("<em>U</em>")
+    expect(cell.to_xml).not_to include("fmt-title")
+  end
 end

@@ -37,6 +37,12 @@ RSpec.describe "Metanorma::Document::Builder typed CoreModel nodes" do
     expect(xref_model.display_text.to_xml).to include("clause=4.1")
   end
 
+  it "trims the whitespace around a cross reference target" do
+    xref = core::CrossReferenceElement.new(target: " ref12 ", content: "")
+    paragraph = build_paragraph([xref])
+    expect(paragraph.xref.first.target).to eq("ref12")
+  end
+
   it "maps block paragraph attributes onto the document paragraph" do
     paragraph = core::ParagraphBlock.new(
       element_attributes: [

@@ -213,11 +213,21 @@ module Metanorma
       def stripsemx(elem)
         elem.nil? and return elem
         fragment_verbatim_text?(elem) and return text_node_xml(elem)
-        xml = Moxml::DocumentFragment.parse(elem)
+        xml = parse_presentation_fragment(elem)
         while (target = xml.at(SEMX_STRIP_XPATH))
           target.replace(target.children)
         end
         xml.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      end
+
+      # A label's markup is assembled from document text (a title can hold a
+      # raw `&`), and the legacy Nokogiri fragment parse recovered malformed
+      # input; keep that recovery contract on the Moxml parse.
+      def parse_presentation_fragment(text)
+        wrapper = Moxml::DocumentFragment::WRAPPER_TAG
+        context = Moxml.new(:leptris)
+        root = context.parse("<#{wrapper}>#{text}</#{wrapper}>", strict: false).root
+        Moxml::DocumentFragment.new(root, context)
       end
 
       def labelled_autonum(label, autonum)

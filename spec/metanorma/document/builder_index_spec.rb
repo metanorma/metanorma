@@ -70,4 +70,34 @@ RSpec.describe "Metanorma::Document::Builder typed index terms" do
     expect(index.primary.to_xml).not_to include("Object definition")
     expect(index.secondary.to_xml).to include("Object definition")
   end
+
+  it "builds an index:see macro as an index cross-reference" do
+    inline = core::InlineElement.new(
+      format_type: "index",
+      content: 'convolution,"probability distributions, convolving"',
+      target: "see",
+    )
+    paragraph = build_paragraph(inline)
+    xref = paragraph.index_xref.first
+
+    expect(xref.also).to eq("false")
+    expect(xref.primary.to_xml).to include("convolution")
+    expect(xref.target.to_xml)
+      .to include("probability distributions, convolving")
+    expect(Array(paragraph.index)).to be_empty
+  end
+
+  it "keeps the term hierarchy of an index:see-also cross-reference" do
+    inline = core::InlineElement.new(
+      format_type: "index",
+      content: "primary,secondary,target term",
+      target: "see-also",
+    )
+    xref = build_paragraph(inline).index_xref.first
+
+    expect(xref.also).to eq("true")
+    expect(xref.primary.to_xml).to include("primary")
+    expect(xref.secondary.to_xml).to include("secondary")
+    expect(xref.target.to_xml).to include("target term")
+  end
 end

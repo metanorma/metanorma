@@ -1482,7 +1482,7 @@ module Metanorma
               BareLinks.apply(core)
               demote_bare_scheme_links(core)
               Autolinks.apply(core)
-              Bibliographies.apply(core)
+              Bibliographies.apply(core, parsed)
               Links.repair_split_links(core)
               Spans.apply(core)
               repair_space_italics(core)
