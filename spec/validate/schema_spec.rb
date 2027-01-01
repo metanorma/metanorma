@@ -230,6 +230,57 @@ RSpec.describe Metanorma::Standoc do
       expect(validation_positions(invalid)).to include([6, 26])
     end
 
+    it "accepts SVG-namespaced embedded SVG with attributes", :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="main">T</title>
+            <docidentifier primary="true" type="ISO">1</docidentifier>
+            <docnumber>1</docnumber>
+            <contributor><role type="author"/><organization>
+              <name>A</name>
+              <logo><image src="x.svg" mimetype="image/svg+xml"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect x="0" y="0" width="10" height="10" style="fill:red"/></svg></image></logo>
+            </organization></contributor>
+            <language>en</language><script>Latn</script>
+          </bibdata>
+          <sections><clause id="c" obligation="normative"><title id="t">S</title><p id="p">Text.</p></clause></sections>
+        </metanorma>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
+    end
+
+    it "allows attributes on open-ended metanorma-extension data",
+       :aggregate_failures do
+      xml = <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic"
+          version="3.6.18" schema-version="v2.3.0" flavor="standoc">
+          <bibdata type="standard">
+            <title language="en" type="main">T</title>
+            <docidentifier primary="true" type="ISO">1</docidentifier>
+            <docnumber>1</docnumber>
+            <language>en</language><script>Latn</script>
+          </bibdata>
+          <metanorma-extension><semantic-metadata><stage-published>true</stage-published></semantic-metadata><presentation-metadata><coverpage-image><image src="a.png" alt="cover"/></coverpage-image></presentation-metadata><attachment name="a.yml">data</attachment></metanorma-extension>
+          <sections><clause id="c" obligation="normative"><title id="t">S</title><p id="p">Text.</p></clause></sections>
+        </metanorma>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
+    end
+
+    it "accepts text-width as an image and figure size", :aggregate_failures do
+      xml = valid_rng_xml.sub("</clause>", <<~XML)
+        <figure id="fig" width="text-width">
+          <name id="fn">Figure</name>
+          <image id="img" src="a.png" mimetype="image/png" width="text-width" height="auto" filename="a.png"/>
+        </figure></clause>
+      XML
+      validator = validator_class.new(xml)
+      expect(validator.schema_validate_xml_errors(schema, xml)).to be_empty
+    end
+
     it "requires a bookmark id and forbids bookmark content",
        :aggregate_failures do
       rng = Leptris::XML::RelaxNG.parse_file(schema)
