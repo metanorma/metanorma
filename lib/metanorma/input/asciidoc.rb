@@ -124,16 +124,18 @@ module Metanorma
       end
       private :document_title_end
 
-      # Attributes and comments may precede or separate the author and
-      # revision lines. Leave includes and conditionals to scan_header_entries.
+      # A conditional author or revision is still part of the title block.
+      # If the conditional reaches an include or the body, let the entry
+      # scanner handle it from its opening directive.
       def title_block_end(lines, idx)
         seen_attribute = false
-        while (line = lines[idx])
-          break unless line.start_with?(":", "//") || author_line?(line)
-
-          seen_attribute = true if line.start_with?(":")
+        conditions = []
+        while title_line?(lines[idx])
+          track_header_condition(conditions, lines[idx], idx)
+          seen_attribute = true if lines[idx].start_with?(":")
           idx = next_header_line(lines, idx)
         end
+        return [conditions.first, nil] unless conditions.empty?
         return [idx, nil] if seen_attribute
 
         separated_author_end(lines, idx)
@@ -169,29 +171,47 @@ module Metanorma
       end
       private :author_line?
 
-      HEADER_ENTRY = %r{\A(?:\s*\z|//|:|(?:ifn?def|ifeval|endif|include)::)}
+      TITLE_ENTRY = %r{\A(?::|//|(?:ifn?def|ifeval|endif)::)}
+      HEADER_ENTRY = Regexp.union(TITLE_ENTRY, /\A(?:\s*\z|include::)/)
 
-      # A leading include or conditional may start the body. An attribute
-      # confirms it belongs to the header only if the conditional closes
-      # before the body. Never split a conditional to insert attributes.
-      def scan_header_entries(lines, idx)
-        first_directive = nil
+      def title_line?(line)
+        TITLE_ENTRY.match?(line) || author_line?(line)
+      end
+      private :title_line?
+
+      # A directive can introduce attributes within the same block. Once
+      # a body include stands on its own, later attributes belong to the body.
+      def scan_header_entries(lines, start)
+        idx = start
+        pending = nil
         conditions = []
         while HEADER_ENTRY.match?(lines[idx])
-          line = lines[idx]
-          first_directive ||= idx if body_directive?(line, conditions)
-          first_directive = nil if line.start_with?(":")
-          track_header_condition(conditions, line, idx)
+          break if body_block_end?(pending, start, lines[idx], conditions)
+
+          pending = pending_directive(lines[idx], idx, pending, conditions)
+          track_header_condition(conditions, lines[idx], idx)
           idx = next_header_line(lines, idx)
         end
-        [idx, first_directive || conditions.fetch(0, idx)]
+        [idx, pending || conditions.fetch(0, idx)]
       end
       private :scan_header_entries
 
-      def body_directive?(line, conditions)
-        conditions.empty? && line.start_with?("include::", "if")
+      # The scan at zero can still lead to a title. After the title, a
+      # directive right at the scan start is attached to the title block
+      # and can supply shared header attributes.
+      def body_block_end?(pending, start, line, conditions)
+        start.positive? && pending && pending > start &&
+          conditions.empty? && line.strip.empty?
       end
-      private :body_directive?
+      private :body_block_end?
+
+      def pending_directive(line, idx, first, conditions)
+        return nil if line.start_with?(":")
+        return first if first || !conditions.empty?
+
+        idx if line.start_with?("include::", "if")
+      end
+      private :pending_directive
 
       def track_header_condition(conditions, line, idx)
         case line

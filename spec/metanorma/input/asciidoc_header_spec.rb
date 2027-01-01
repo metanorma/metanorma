@@ -84,6 +84,18 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(asciidoc.header("#{header}\n#{body}")).to eq([header, body])
     end
 
+    it "keeps a conditional author with the following class attribute" do
+      header = "= T\nifndef::anon[]\nJo Doe <a@b.c>\nendif::[]\n" \
+               ":mn-document-class: standoc\n"
+      expect(asciidoc.header("#{header}\n== Scope")).to eq([header, "== Scope"])
+    end
+
+    it "ends before a body include even if a later block sets an attribute" do
+      header = "= T\n:mn-document-class: standoc\n"
+      body = "include::s1.adoc[]\n\n:foo: bar\n\ninclude::s2.adoc[]\n"
+      expect(asciidoc.header("#{header}\n#{body}")).to eq([header, body])
+    end
+
     ["Author Name", "v1.0, 2026-01-01", "Author Name\nv1.0, 2026-01-01"]
       .each do |details|
         it "finds the flavor after a blank line and #{details.inspect}" do

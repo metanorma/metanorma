@@ -173,6 +173,15 @@ RSpec.describe Metanorma::Compile do
       expect(outputs.join).not_to match(/:mn-document-class:|:novalid:/)
     end
 
+    ["ifndef::anon[]", "ifdef::pub[]"].each do |condition|
+      it "infers the document class after an author in #{condition}" do
+        input = "= T\n#{condition}\nJo Doe <a@b.c>\nendif::[]\n" \
+                ":docnumber: 1\n:mn-document-class: standoc\n\n" \
+                "== Scope\nBody one.\n"
+        expect(compile_outputs(input).first).to include("Body one.")
+      end
+    end
+
     it "keeps attributes adjacent to a separated author out of the body",
        :aggregate_failures do
       input = adoc.sub("= T\n", "= T\n\nAuthor Name\n")
@@ -229,6 +238,37 @@ RSpec.describe Metanorma::Compile do
           File.write(File.join(dir, "note.adoc"), "Draft note.\n")
           File.write(File.join(dir, "body.adoc"), body)
         end.first
+      end
+    end
+
+    context "when a body attribute separates two includes" do
+      let(:header) { adoc.split("\n:novalid:").first }
+      let(:first_include) { "include::s1.adoc[]" }
+
+      def compile_stems(first, **options)
+        input = "#{header}\n\n#{first}\n\n:foo: bar\n\ninclude::s2.adoc[]\n"
+        xml = compile_outputs(input, asciimath: true, **options) do |dir|
+          File.write(File.join(dir, "s1.adoc"), "== Scope\nOne stem:[x^2].\n")
+          second = "== Second\nTwo stem:[y^2] {foo}.\n"
+          File.write(File.join(dir, "s2.adoc"), second)
+        end.first
+        Nokogiri::XML(xml).remove_namespaces!
+      end
+
+      [false, true].each do |novalid|
+        it "keeps both stems as AsciiMath with novalid=#{novalid}",
+           :aggregate_failures do
+          xml = compile_stems(first_include, novalid: novalid)
+          expect(xml.xpath("//stem[@type='AsciiMath']").map(&:text))
+            .to eq(%w[x^2 y^2])
+          expect(xml.at_xpath("//sections").text).to include("bar.")
+        end
+      end
+
+      it "keeps both stems as AsciiMath after a conditional include" do
+        xml = compile_stems("ifndef::zz[]\n#{first_include}\nendif::[]")
+        expect(xml.xpath("//stem[@type='AsciiMath']").map(&:text))
+          .to eq(%w[x^2 y^2])
       end
     end
 
