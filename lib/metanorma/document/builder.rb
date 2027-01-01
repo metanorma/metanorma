@@ -124,6 +124,8 @@ module Metanorma
         @root_class = root_class
         @converter = converter
         @node = node
+        @monospace_depth = 0
+        @pseudocode_depth = 0
         @smartquotes_default = node.nil? ||
           node.attr("smartquotes") != "false"
         keep_asciimath = node&.attr("mn-keep-asciimath")
@@ -595,8 +597,8 @@ module Metanorma
       # text content.
       def smart_text(text)
         string = text.to_s
-        return cleanup_text_lines(string) if @pseudocode_depth.to_i.positive?
-        return cleanup_text_lines(string) if @monospace_depth.to_i.positive?
+        return cleanup_text_lines(string) if @pseudocode_depth.positive?
+        return cleanup_text_lines(string) if @monospace_depth.positive?
         return cleanup_text_lines(dumbquote_typography(string)) unless smartquotes?
 
         previous = @smart_prev
@@ -757,16 +759,30 @@ module Metanorma
         end
       end
 
-      def inline_source?(source)
-        return false if source.empty? || source.include?("\n")
+      LIST_MARKER_LINE = /\A(?:\*+|-|\.+|\d+\.|[A-Za-z]\.)\s/.freeze
+      BLOCK_DELIMITER_LINE = /\A[-=*_+.\/|]{4,}/.freeze
+      private_constant :LIST_MARKER_LINE, :BLOCK_DELIMITER_LINE
 
-        stripped = source.lstrip
-        return false if stripped.start_with?("[", ":", "//")
-        return false if stripped.match?(/\A(?:[-=*_+.\/|]{4,})/)
+      def inline_source?(source)
+        return false if source.empty?
         return false if source.include?("<<") || source.include?("::") ||
           source.include?("://") || source.include?("mailto:") ||
           source.include?("link:") || source.include?("image:")
 
+        lines = if source.include?("\n") || source.include?("\r")
+                  source.lines
+                else
+                  [source]
+                end
+        lines.each do |raw|
+          line = raw.strip
+          next if line.empty?
+          return false if line.start_with?("[", ":", "//", "|")
+
+          return false if BLOCK_DELIMITER_LINE.match?(line) ||
+            LIST_MARKER_LINE.match?(line) ||
+            line.match?(/\A=+\s/) || line.match?(/\A\.+\S/)
+        end
         true
       end
 
@@ -788,12 +804,11 @@ module Metanorma
 
       # Attach a child model to its container, in document order.
       def append(parent, element_name, value)
-        if element_name == "p" && legacy_index_only_paragraph?(value) &&
-            place_legacy_index_terms(parent, value)
-          return value
-        end
         if element_name == "#text"
           OrderedChildren.attach_text(parent, value.to_s)
+        elsif element_name == "p" && legacy_index_only_paragraph?(value) &&
+            place_legacy_index_terms(parent, value)
+          return value
         else
           OrderedChildren.attach(parent, element_name, value)
         end

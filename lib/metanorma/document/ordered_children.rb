@@ -47,8 +47,11 @@ module Metanorma
         if definition.collection?
           append_collection(parent, rule.to, text)
         else
-          parent.public_send("#{rule.to}=",
-                             "#{parent.public_send(rule.to)}#{text}")
+          current = parent.public_send(rule.to)
+          parent.public_send(
+            "#{rule.to}=",
+            current.nil? || current.to_s.empty? ? text : "#{current}#{text}",
+          )
         end
         record(parent,
                Lutaml::Xml::Element.new("Text", "text", node_type: :text,

@@ -27,6 +27,7 @@ module Metanorma
           # "Unresolved directive" paragraph.
           class IncludeTextRecorder
             attr_reader :texts
+            attr_reader :protect_markers
 
             def initialize(base_dir, docfile: nil)
               @root = File.expand_path(base_dir)
@@ -35,6 +36,7 @@ module Metanorma
                 base_dir: @root, allow_unsafe: true,
               )
               @texts = []
+              @protect_markers = false
             end
 
             TITLED_INCLUDE = /^[.][^\n]+\n(?:[ \t]*\n)*include::([^\[]+)\[[^\]]*\]/
@@ -64,9 +66,11 @@ module Metanorma
               content = prepend_pending_anchors(content)
               content = take_trailing_anchors(content)
               @texts << content
-              AsciiDoc.protect_footnote_role_spans(
-                AsciiDoc.normalize_source_text(content),
-              )
+              normalized = AsciiDoc.normalize_source_text(content)
+              protected_text =
+                AsciiDoc.protect_footnote_role_spans(normalized)
+              @protect_markers = true if protected_text != normalized
+              protected_text
             end
 
             ANCHOR_ONLY = /\A\[\[[^\[\]]+\]\](?:\[\[[^\[\]]+\]\])*\z/.freeze
@@ -823,9 +827,9 @@ module Metanorma
               end
               parse_text = normalize_source_text(text)
               parsed = parse_model(parse_text)
-              core = ::Ceradoc::AsciiDoc.parse_to_core(
-                protect_footnote_role_spans(parse_text),
-              )
+              protected_text = protect_footnote_role_spans(parse_text)
+              protect_markers = protected_text != parse_text
+              core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
               texts = [text]
               if resolve_includes && base_dir
                 parsed = resolve_parsed(parsed, source_dir, root: jail) if parsed
@@ -833,6 +837,7 @@ module Metanorma
                 core = resolve(core, source_dir, resolver: recorder)
                 reflow_section_levels(core)
                 texts.concat(recorder.texts)
+                protect_markers ||= recorder.protect_markers
               end
               recover_header_attributes(core, texts.first)
               source_texts = [parse_text] + texts.drop(1).map do |included|
@@ -840,7 +845,8 @@ module Metanorma
               end
               normalize(parsed, core, texts,
                         source_texts: source_texts,
-                        literal_note_recovery: literal_note_recovery)
+                        literal_note_recovery: literal_note_recovery,
+                        restore_markers: protect_markers)
               AnchorRuns.apply(core, texts)
               apply_image_block_attributes(core, image_block_attributes(texts))
               apply_image_macro_attributes(core, texts)
@@ -855,27 +861,33 @@ module Metanorma
             def parse_inline(source)
               text = source.to_s
               text = "#{text}\n" unless text.empty? || text.end_with?("\n")
+              multiline = text.include?("\n") && text.chomp.include?("\n")
               parse_text = normalize_source_text(text)
-              core = ::Ceradoc::AsciiDoc.parse_to_core(
-                protect_footnote_role_spans(parse_text),
-              )
+              protected_text = protect_footnote_role_spans(parse_text)
+              protect_markers = protected_text != parse_text
+              core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
               stem_notation(nil, core)
-              normalize_inline(core, parse_text)
-              AnchorRuns.apply(core, [parse_text])
-              apply_image_block_attributes(core, image_block_attributes([parse_text]))
-              apply_image_macro_attributes(core, [parse_text])
+              if multiline
+                normalize(nil, core, [text], source_texts: [parse_text],
+                          restore_markers: protect_markers)
+              else
+                normalize_inline(core, parse_text,
+                                 restore_markers: protect_markers)
+              end
+              AnchorRuns.apply(core, [text])
+              apply_image_block_attributes(core, image_block_attributes([text]))
+              apply_image_macro_attributes(core, [text])
               core
             end
 
             # The normalize passes that can act on a single inline
             # paragraph: the block-structure passes (lists, tables,
             # sections, source blocks) are skipped.
-            def normalize_inline(core, text)
-              restore_protected_markers(core)
+            def normalize_inline(core, text, restore_markers: true)
+              restore_protected_markers(core) if restore_markers
               anchor_reftext_ids(core)
               QuoteIndexes.apply(core)
               literal_notes(core)
-              literal_cross_references(core)
               xref_display_children(core)
               Footnotes.apply(core)
               RoleSpans.apply(core)
@@ -1104,20 +1116,29 @@ module Metanorma
               end
             end
 
-            def restore_protected_markers(node, seen = {}.compare_by_identity)
+            RESTORE_SKIP_ATTRIBUTES = %i[element_order metadata_entries
+                                         element_attributes edges].freeze
+            PROTECTED_MARKER = /[\uE000-\uE005]/.freeze
+            private_constant :RESTORE_SKIP_ATTRIBUTES, :PROTECTED_MARKER
+
+            def restore_protected_markers(node, seen = {}.compare_by_identity,
+                                          names_cache = {})
               return if node.nil? || seen[node]
 
               seen[node] = true
               if node.is_a?(Array)
-                node.each { |child| restore_protected_markers(child, seen) }
+                node.each do |child|
+                  restore_protected_markers(child, seen, names_cache)
+                end
               elsif node.is_a?(Lutaml::Model::Serializable)
-                node.class.attributes.each_key do |name|
-                  next if %i[element_order metadata_entries element_attributes
-                             edges].include?(name)
-
+                names = names_cache[node.class] ||=
+                  node.class.attributes.keys - RESTORE_SKIP_ATTRIBUTES
+                names.each do |name|
                   value = node.public_send(name)
-                  if value.is_a?(String) &&
-                      value.match?(/[\uE000-\uE005]/)
+                  if value.is_a?(String)
+                    next if value.ascii_only? ||
+                      !value.match?(PROTECTED_MARKER)
+
                     sourcecode = node.is_a?(
                       ::Ceradoc::CoreModel::SourceBlock,
                     ) || node.is_a?(
@@ -1125,7 +1146,7 @@ module Metanorma
                     )
                     node.public_send(
                       :"#{name}=",
-                      value.gsub(/[\uE000-\uE005]/) do |marker|
+                      value.gsub(PROTECTED_MARKER) do |marker|
                         if marker == FOOTNOTE_ESCAPE
                           sourcecode ? "\\" : ""
                         else
@@ -1135,7 +1156,7 @@ module Metanorma
                     )
                   elsif value.is_a?(Array) ||
                       value.is_a?(Lutaml::Model::Serializable)
-                    restore_protected_markers(value, seen)
+                    restore_protected_markers(value, seen, names_cache)
                   end
                 end
               end
@@ -1395,8 +1416,8 @@ module Metanorma
             end
 
             def normalize(parsed, core, texts = [], source_texts: nil,
-                          literal_note_recovery: true)
-              restore_protected_markers(core)
+                          literal_note_recovery: true, restore_markers: true)
+              restore_protected_markers(core) if restore_markers
               if parsed
                 stem_notation(parsed, core)
                 reviewer_annotations(parsed, core)
@@ -2924,25 +2945,117 @@ module Metanorma
             # and `.variant-title` roles, the list styles, and the table
             # options/cols. The attributes are restored on the paired
             # CoreModel nodes.
+            ATTR_SOURCE_CLASSES = [
+              ::Ceradoc::AsciiDoc::Model::Paragraph,
+              ::Ceradoc::AsciiDoc::Model::List::Core,
+              ::Ceradoc::AsciiDoc::Model::List::Definition,
+              ::Ceradoc::AsciiDoc::Model::Table,
+              ::Ceradoc::AsciiDoc::Model::Image::BlockImage,
+              ::Ceradoc::AsciiDoc::Model::Block::Example,
+              ::Ceradoc::AsciiDoc::Model::Block::SourceCode,
+              ::Ceradoc::AsciiDoc::Model::Block::Listing,
+              ::Ceradoc::AsciiDoc::Model::Block::Open,
+            ].freeze
+            ATTR_CORE_CLASSES = [
+              ::Ceradoc::CoreModel::ParagraphBlock,
+              ::Ceradoc::CoreModel::ListBlock,
+              ::Ceradoc::CoreModel::DefinitionList,
+              ::Ceradoc::CoreModel::Table,
+              ::Ceradoc::CoreModel::Image,
+              ::Ceradoc::CoreModel::AnnotationBlock,
+              ::Ceradoc::CoreModel::SourceBlock,
+              ::Ceradoc::CoreModel::ListingBlock,
+            ].freeze
+            private_constant :ATTR_SOURCE_CLASSES, :ATTR_CORE_CLASSES
+
             def block_attributes(parsed, core)
-              copy_paragraph_attributes(parsed, core)
-              copy_list_attributes(parsed, core)
-              copy_table_attributes(parsed, core)
-              copy_image_attributes(parsed, core)
-              copy_note_attributes(parsed, core)
-              copy_sourcecode_attributes(parsed, core)
+              source = attribute_source_groups(parsed)
+              target = attribute_target_groups(core)
+              copy_paragraph_attributes(
+                source[:paragraph], target[:paragraph],
+              )
+              copy_paired_attributes(
+                source[:list], target[:list],
+              )
+              copy_paired_attributes(
+                source[:definition], target[:definition],
+              )
+              copy_table_attributes(source[:table], target[:table])
+              copy_image_attributes(source[:image], target[:image])
+              copy_note_attributes(source[:example], target[:annotation])
+              copy_sourcecode_attributes(
+                source[:sourcecode], target[:sourcecode],
+              )
             end
 
-            def copy_sourcecode_attributes(parsed, core)
-              source = []
-              collect_source_blocks(
-                parsed,
-                [::Ceradoc::AsciiDoc::Model::Block::SourceCode,
-                 ::Ceradoc::AsciiDoc::Model::Block::Listing,
-                 ::Ceradoc::AsciiDoc::Model::Block::Open,],
-                source,
-              )
-              source.select! do |original|
+            # One traversal of the parse model and one of the CoreModel for
+            # every block attribute recovery pass: each pass previously
+            # walked both trees for its own node classes.
+            def attribute_source_groups(parsed)
+              nodes = []
+              collect_source_blocks(parsed, ATTR_SOURCE_CLASSES, nodes)
+              groups = Hash.new { |h, k| h[k] = [] }
+              nodes.each do |node|
+                groups[:paragraph] << node if node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::Paragraph,
+                )
+                groups[:list] << node if node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::List::Core,
+                )
+                groups[:definition] << node if node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::List::Definition,
+                )
+                groups[:table] << node if node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::Table,
+                )
+                groups[:image] << node if node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::Image::BlockImage,
+                )
+                groups[:example] << node if node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::Block::Example,
+                )
+                if node.is_a?(::Ceradoc::AsciiDoc::Model::Block::SourceCode) ||
+                    node.is_a?(::Ceradoc::AsciiDoc::Model::Block::Listing) ||
+                    node.is_a?(::Ceradoc::AsciiDoc::Model::Block::Open)
+                  groups[:sourcecode] << node
+                end
+              end
+              groups
+            end
+
+            def attribute_target_groups(core)
+              nodes = []
+              collect_core_blocks(core, ATTR_CORE_CLASSES, nodes)
+              groups = Hash.new { |h, k| h[k] = [] }
+              nodes.each do |node|
+                groups[:paragraph] << node if node.is_a?(
+                  ::Ceradoc::CoreModel::ParagraphBlock,
+                )
+                groups[:list] << node if node.is_a?(
+                  ::Ceradoc::CoreModel::ListBlock,
+                )
+                groups[:definition] << node if node.is_a?(
+                  ::Ceradoc::CoreModel::DefinitionList,
+                )
+                groups[:table] << node if node.is_a?(
+                  ::Ceradoc::CoreModel::Table,
+                )
+                groups[:image] << node if node.is_a?(
+                  ::Ceradoc::CoreModel::Image,
+                )
+                groups[:annotation] << node if node.is_a?(
+                  ::Ceradoc::CoreModel::AnnotationBlock,
+                )
+                if node.is_a?(::Ceradoc::CoreModel::SourceBlock) ||
+                    node.is_a?(::Ceradoc::CoreModel::ListingBlock)
+                  groups[:sourcecode] << node
+                end
+              end
+              groups
+            end
+
+            def copy_sourcecode_attributes(source, target)
+              source = source.select do |original|
                 next true unless original.is_a?(
                   ::Ceradoc::AsciiDoc::Model::Block::Open,
                 )
@@ -2951,13 +3064,6 @@ module Metanorma
                   .first&.value.to_s.strip
                 token.split("%").first == "source"
               end
-              target = []
-              collect_core_blocks(
-                core,
-                [::Ceradoc::CoreModel::SourceBlock,
-                 ::Ceradoc::CoreModel::ListingBlock,],
-                target,
-              )
               Pairing.pair(source, target).each do |original, node|
                 copy_attribute_list(parsed_attribute_list(original), node)
               end
@@ -3078,14 +3184,7 @@ module Metanorma
               [callouts, position]
             end
 
-            def copy_image_attributes(parsed, core)
-              source = []
-              collect_source_blocks(parsed,
-                                     [::Ceradoc::AsciiDoc::Model::Image::BlockImage],
-                                     source)
-              target = []
-              collect_core_blocks(core, [::Ceradoc::CoreModel::Image], target)
-
+            def copy_image_attributes(source, target)
               Pairing.pair(source, target).each do |original, node|
                 copy_attribute_list(parsed_attribute_list(original), node)
                 # The block anchor the CoreModel drops survives on the
@@ -3098,12 +3197,8 @@ module Metanorma
             # The notation of a delimited note (`[NOTE,keep-separate=true]`)
             # lives on the AsciiDoc parse model's attribute list; restore its
             # named attributes on the paired annotation block.
-            def copy_note_attributes(parsed, core)
-              originals = []
-              collect_source_blocks(parsed,
-                                     [::Ceradoc::AsciiDoc::Model::Block::Example],
-                                     originals)
-              originals.select! do |node|
+            def copy_note_attributes(originals, converted)
+              originals = originals.select do |node|
                 list = parsed_attribute_list(node)
                 next false unless list
 
@@ -3115,10 +3210,6 @@ module Metanorma
               end
               return if originals.empty?
 
-              converted = []
-              collect_core_blocks(core,
-                                  [::Ceradoc::CoreModel::AnnotationBlock],
-                                  converted)
               originals.each do |original|
                 target = converted.find do |node|
                   note_attribute_target?(original, node)
@@ -3218,12 +3309,7 @@ module Metanorma
             # paragraphs carrying attributes are matched, by their text:
             # source lines collide across included files, and the two
             # parsers' paragraph sequences differ around nested blocks.
-            def copy_paragraph_attributes(parsed, core)
-              source = []
-              collect_source_blocks(parsed,
-                                     [::Ceradoc::AsciiDoc::Model::Paragraph],
-                                     source)
-              target = nil
+            def copy_paragraph_attributes(source, target)
               by_signature = nil
               used = {}.compare_by_identity
               unmatched = []
@@ -3234,10 +3320,6 @@ module Metanorma
                 # The target paragraph index and its signatures are only
                 # needed once a source paragraph actually carries attributes.
                 unless by_signature
-                  target = []
-                  collect_core_blocks(core,
-                                      [::Ceradoc::CoreModel::ParagraphBlock],
-                                      target)
                   by_signature = paragraph_signature_index(target)
                 end
                 candidates = by_signature[Pairing.source_signature(original)]
@@ -3318,36 +3400,7 @@ module Metanorma
               (prefix + suffix).to_f / [left.length, right.length].max
             end
 
-            def copy_list_attributes(parsed, core)
-              copy_paired_block_attributes(
-                parsed, core,
-                [::Ceradoc::AsciiDoc::Model::List::Core],
-                [::Ceradoc::CoreModel::ListBlock],
-              )
-              copy_paired_block_attributes(
-                parsed, core,
-                [::Ceradoc::AsciiDoc::Model::List::Definition],
-                [::Ceradoc::CoreModel::DefinitionList],
-              )
-            end
-
-            def copy_paired_block_attributes(parsed, core, source_classes,
-                                             target_classes)
-              source = []
-              collect_source_blocks(parsed, source_classes, source)
-              target = []
-              collect_core_blocks(core, target_classes, target)
-              copy_paired_attributes(source, target)
-            end
-
-            def copy_table_attributes(parsed, core)
-              source = []
-              collect_source_blocks(parsed,
-                                     [::Ceradoc::AsciiDoc::Model::Table],
-                                     source)
-              target = []
-              collect_core_blocks(core, [::Ceradoc::CoreModel::Table],
-                                  target)
+            def copy_table_attributes(source, target)
               copy_paired_attributes(source, target)
             end
 
@@ -4231,35 +4284,47 @@ module Metanorma
             # (`<<target,text:pass:[<tab/>]text>>`) reaches the CoreModel as
             # literal text around its inline siblings; the AsciiDoc syntax
             # is a cross reference whose display text is that inline content.
-            def literal_cross_references(node, seen = {}.compare_by_identity)
+            def literal_cross_references(node, seen = {}.compare_by_identity,
+                                         names_cache = {})
               return if node.nil? || seen[node]
 
               seen[node] = true
               if node.is_a?(Array)
-                node.each { |child| literal_cross_references(child, seen) }
+                node.each do |child|
+                  literal_cross_references(child, seen, names_cache)
+                end
                 return
               end
               return unless node.is_a?(Lutaml::Model::Serializable)
 
-              WalkableAttributes.names(node.class).each do |name|
+              names = names_cache[node.class] ||=
+                WalkableAttributes.names(node.class)
+              names.each do |name|
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   next if value.empty?
 
-                  merged = merge_literal_cross_references(value)
-                  node.public_send("#{name}=", merged) unless merged.equal?(value)
-                  literal_cross_references(merged, seen)
+                  if array_has_literal_xref?(value)
+                    merged = merge_literal_cross_references(value)
+                    node.public_send("#{name}=", merged) unless merged.equal?(value)
+                    value = merged
+                  end
+                  literal_cross_references(value, seen, names_cache)
                 elsif value.is_a?(Lutaml::Model::Serializable)
-                  literal_cross_references(value, seen)
+                  literal_cross_references(value, seen, names_cache)
                 end
               end
             end
 
-            def merge_literal_cross_references(items)
-              return items unless items.any? do |item|
+            def array_has_literal_xref?(items)
+              items.any? do |item|
                 item.is_a?(::Ceradoc::CoreModel::TextContent) &&
                   item.text.to_s.include?("<<")
               end
+            end
+
+            def merge_literal_cross_references(items)
+              return items unless array_has_literal_xref?(items)
 
               out = []
               index = 0
@@ -4433,7 +4498,11 @@ module Metanorma
                   end
                   next
                 end
-                joined = children.map { |child| child.text.to_s }.join
+                joined = if children.length == 1
+                           children[0].text.to_s
+                         else
+                           children.map { |child| child.text.to_s }.join
+                         end
                 if content.include?("\n")
                   next unless joined == content.gsub("\n", " ")
 
@@ -4486,26 +4555,38 @@ module Metanorma
             end
 
             def restore_source_paragraph(sources, text)
-              [text, text.gsub(/\s+/, " ").strip].uniq.each do |needle|
-                next if needle.empty?
+              restored = restore_source_needle(sources, text)
+              return restored if restored
 
-                sources.each do |source|
-                  position = source[:text].byteindex(needle) or next
-                  relative = source[:boundaries].filter_map do |boundary|
-                    next unless boundary >= position &&
-                      boundary < position + needle.bytesize
+              collapsed = text.gsub(/\s+/, " ").strip
+              return nil if collapsed.empty? || collapsed == text
 
-                    boundary - position
-                  end
-                  next if relative.empty?
+              restore_source_needle(sources, collapsed)
+            end
 
-                  restored = needle.dup
-                  relative.each do |offset|
-                    restored.setbyte(offset, 0x0a) if
-                      restored.getbyte(offset) == 0x20
-                  end
-                  return restored
+            def restore_source_needle(sources, needle)
+              return nil if needle.empty?
+
+              size = needle.bytesize
+              sources.each do |source|
+                position = source[:text].byteindex(needle) or next
+                boundaries = source[:boundaries]
+                index = boundaries.bsearch_index { |boundary| boundary >= position } ||
+                  boundaries.length
+                finish = position + size
+                relative = []
+                while index < boundaries.length && boundaries[index] < finish
+                  relative << boundaries[index] - position
+                  index += 1
                 end
+                next if relative.empty?
+
+                restored = needle.dup
+                relative.each do |offset|
+                  restored.setbyte(offset, 0x0a) if
+                    restored.getbyte(offset) == 0x20
+                end
+                return restored
               end
               nil
             end

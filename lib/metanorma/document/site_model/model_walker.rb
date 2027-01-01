@@ -15,7 +15,29 @@ module Metanorma
           return enum_for(:each_node, model) unless block
 
           seen = {}.compare_by_identity
-          walk(model, seen, &block)
+          stack = [model]
+          names_cache = {}
+          until stack.empty?
+            node = stack.pop
+            next unless node.is_a?(Lutaml::Model::Serializable)
+            next if seen[node]
+
+            seen[node] = true
+            yield node
+            names = names_cache[node.class] ||=
+              WalkableAttributes.names(node.class)
+            names.reverse_each do |attr|
+              value = node.public_send(attr)
+              if value.is_a?(Array)
+                value.reverse_each do |child|
+                  stack << child if child.is_a?(Lutaml::Model::Serializable)
+                end
+              elsif value.is_a?(Lutaml::Model::Serializable)
+                stack << value
+              end
+            end
+          end
+          model
         end
 
         def each_child(model, &block)
