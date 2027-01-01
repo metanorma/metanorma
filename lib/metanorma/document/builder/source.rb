@@ -113,8 +113,8 @@ module Metanorma
           # the AsciiDoc parse model as well as the CoreModel), so the
           # generic Ceradoc before_parse hook is invoked here; the generic
           # Format adapter reaches Ceradoc.parse, which invokes it itself.
-          # Included files go through Ceradoc.parse in the include resolver
-          # and invoke the hook there.
+          # Included files invoke the hook in the AsciiDoc include parse
+          # resolver, or in Ceradoc.parse when Ceradoc parses the include.
           def preprocess_source(adapter, source)
             return source unless adapter <= AsciiDoc
             source = ::Ceradoc::Hooks.invoke(:before_parse, source,

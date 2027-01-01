@@ -184,6 +184,10 @@ module Metanorma
           autoload :Links, "#{__dir__}/ascii_doc/links"
           # Resilient include resolution for the paired AsciiDoc parse model.
           autoload :ParsedIncludes, "#{__dir__}/ascii_doc/parsed_includes"
+          # The include resolver that parses an included file to both
+          # layers for the paired parse caches.
+          autoload :IncludeParseResolver,
+                   "#{__dir__}/ascii_doc/include_parse_resolver"
 
           # The legacy Asciidoctor build compiles in safe mode rooted at
           # the document base directory: an include that is missed or
@@ -882,22 +886,29 @@ module Metanorma
               parse_text = normalize_source_text(text)
               protected_text = protect_footnote_role_spans(parse_text)
               protect_markers = protected_text != parse_text
-              paired = !protect_markers &&
-                ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
-              if paired
-                parsed, core = parse_paired(parse_text, protected_text)
-              else
-                parsed = parse_model(parse_text)
-                core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
-              end
+              parsed, core = parse_layers(parse_text, protected_text,
+                                          protect_markers)
               texts = [text]
               if resolve_includes && base_dir
-                parse_cache = paired ? {} : nil
-                parsed = resolve_parsed(parsed, source_dir, root: jail,
-                                        parse_cache: parse_cache) if parsed
-                recorder = IncludeTextRecorder.new(jail, docfile: docfile)
-                core = resolve(core, source_dir, resolver: recorder,
-                               parse_cache: parse_cache)
+                if include_parse_cache?
+                  parse_cache = {}
+                  model_cache = {}
+                  recorder = IncludeParseResolver.new(
+                    IncludeTextRecorder.new(jail, docfile: docfile),
+                    parse_cache: parse_cache, model_cache: model_cache,
+                  )
+                  core = resolve(core, source_dir,
+                                 resolver: recorder,
+                                 parse_cache: parse_cache)
+                  if parsed
+                    parsed = resolve_parsed(parsed, source_dir, root: jail,
+                                            model_cache: model_cache)
+                  end
+                else
+                  parsed = resolve_parsed(parsed, source_dir, root: jail) if parsed
+                  recorder = IncludeTextRecorder.new(jail, docfile: docfile)
+                  core = resolve(core, source_dir, resolver: recorder)
+                end
                 reflow_section_levels(core)
                 texts.concat(recorder.texts)
                 protect_markers ||= recorder.protect_markers
@@ -1042,12 +1053,33 @@ module Metanorma
               nil
             end
 
-            # Parse the paired AsciiDoc model and CoreModel in one native
-            # pass when the source has no protected footnote markers.
-            def parse_paired(parse_text, protected_text)
-              ::Ceradoc::AsciiDoc.parse_with_core(parse_text)
+            # The parse model and the CoreModel of the source text.
+            # Ceradoc's combined parse produces both from one native parse
+            # when the protected text is the source text; protected
+            # markers alter the source, so the text is parsed for each
+            # layer on its own.
+            def parse_layers(parse_text, protected_text, protect_markers)
+              if !protect_markers &&
+                  ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
+                model_and_core(parse_text)
+              else
+                [parse_model(parse_text),
+                 ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
+              end
+            end
+
+            def model_and_core(text)
+              ::Ceradoc::AsciiDoc.parse_with_core(text)
             rescue ::Lutaml::Model::InvalidFormatError
-              [nil, ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
+              [nil, ::Ceradoc::AsciiDoc.parse_to_core(text)]
+            end
+
+            # Ceradoc's combined include parse fills both the include
+            # resolver's parse cache and the paired include resolver's
+            # model cache from one native parse per included file; older
+            # Ceradoc parses each layer separately.
+            def include_parse_cache?
+              ::Ceradoc::AsciiDoc.respond_to?(:parse_included_with_core)
             end
 
             # The AsciiDoc substitution could not parse this header's
@@ -3239,9 +3271,9 @@ module Metanorma
             # Resolve the AsciiDoc parse model's includes too, so the
             # block-level rules pair its nodes with the resolved CoreModel.
             def resolve_parsed(parsed, base_dir, root: base_dir,
-                               parse_cache: nil)
+                               model_cache: nil)
               ParsedIncludes.resolve(parsed, base_dir, root: root,
-                                     parse_cache: parse_cache)
+                                     model_cache: model_cache)
             rescue StandardError
               parsed
             end
