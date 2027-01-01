@@ -60,6 +60,48 @@ RSpec.describe "Metanorma::Document::Builder key blocks" do
       .to eq(["Paragraphs (containing requirements) and notes to the figure"])
   end
 
+  it "renders a [%key] definition list inside a note as its definition list" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [NOTE]
+      --
+      Values are derived as follows:
+
+      [%key]
+      1:: funnel
+      2:: collection boxes
+      --
+    ADOC
+
+    note = first_clause(root).notes.first
+    expect(note.to_xml).not_to include("<key")
+    expect(note.dl.dt.map { |dt| dt.content.first }).to eq(%w(1 2))
+  end
+
+  it "renders a [%key] paragraph inside a note as a paragraph" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [NOTE]
+      --
+      Key context:
+
+      [%key]
+      Paragraphs (containing requirements) and notes to the figure
+      --
+    ADOC
+
+    note = first_clause(root).notes.first
+    expect(note.to_xml).not_to include("<key")
+    expect(note.content.map { |para| para.text.join })
+      .to include("Paragraphs (containing requirements) and notes to the figure")
+  end
+
   it "puts the bookmark of a trailing change-clause annotation in its own paragraph" do
     root = build_source(<<~ADOC)
       = Example

@@ -627,6 +627,11 @@ module Metanorma
         end
 
         def key_block(parent, node, path)
+          target = containing_key_target(parent)
+          unless target || key_container?(parent)
+            return key_content_block(parent, node, path)
+          end
+
           key = C::AncillaryBlocks::KeyElement.new
           case node
           when CORE::DefinitionList
@@ -636,12 +641,31 @@ module Metanorma
           else
             unsupported(node, path, "key block")
           end
-          target = containing_key_target(parent)
           if target
             target.key = key
           else
             append(parent, "key", key)
           end
+        end
+
+        # A key block with neither a keyed target nor a container that admits
+        # a <key> child (a note, for instance, whose schema has no key
+        # element): the key shorthand carries no target there, so the block
+        # stands as its ordinary content, as the legacy Asciidoctor build
+        # leaves it.
+        def key_content_block(parent, node, path)
+          case node
+          when CORE::DefinitionList
+            definition_list_block(parent, node, path)
+          when CORE::ParagraphBlock
+            append(parent, "p", paragraph(node, path))
+          else
+            unsupported(node, path, "key block")
+          end
+        end
+
+        def key_container?(parent)
+          OrderedChildren.element_rules(parent.class).key?("key")
         end
 
         KEY_TARGETS = %w(figure table formula).freeze
