@@ -23,9 +23,9 @@ module Metanorma
             label_rendered = true
           elsif Array(renderer.safe_attr(note, :semx)).empty?
             # A semx-wrapped body comes through render_note_children;
-            # the mixed content here would repeat it, label metadata too.
-            inline = renderer.render_mixed_inline(note)
-            if inline
+            # so do blocks. Only loose text is left to print here.
+            inline = loose_text(note, renderer)
+            unless inline.empty?
               if label_rendered
                 content_parts << inline
               else
@@ -64,6 +64,14 @@ module Metanorma
           text.empty? ? nil : text
         end
         private_class_method :fmt_name_label
+
+        def self.loose_text(note, renderer)
+          texts = Array(note.element_order).select(&:text?)
+            .map { |node| node.text_content.to_s }
+          texts.all? { |text| text.strip.empty? } and return ""
+          renderer.escape_html(texts.join)
+        end
+        private_class_method :loose_text
       end
     end
   end
