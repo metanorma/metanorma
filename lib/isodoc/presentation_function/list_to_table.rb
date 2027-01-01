@@ -12,6 +12,9 @@ module IsoDoc
     def list_table_convert(elem)
       n = list_table_depth(elem)
       table = list_table_build(elem, n)
+      # the rendered table copy owns the ids of the copied content; the
+      # source list keeps them as original-id, so no id is duplicated
+      strip_duplicate_ids(nil, elem, table)
       elem << "<fmt-#{elem.name}></fmt-#{elem.name}>"
       elem.elements.last << table
     end
