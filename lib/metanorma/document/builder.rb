@@ -1775,7 +1775,7 @@ module Metanorma
         end
         if label == "mathml" || MARKUP_MATH.match?(text)
           return C::Inline::StemInlineElement.new(
-            block: block, stem_type: "MathML", math: [math_model(text)],
+            block: block, stem_type: "MathML", math: [stem_math_model(text)],
           )
         end
 
@@ -1806,7 +1806,7 @@ module Metanorma
 
         element = C::Inline::StemInlineElement.new(block: block,
                                                    stem_type: "MathML")
-        element.math = [math_model(fragment)]
+        element.math = [stem_math_model(fragment)]
         if notation == "asciimath"
           element.asciimath = [
             C::Inline::AsciimathElement.new(text: text.delete("&")),
@@ -1817,6 +1817,13 @@ module Metanorma
           ]
         end
         element
+      end
+
+      # Repeated stems share the parsed, cleaned MathML model; cleanup is
+      # deterministic and idempotent within the document (UnitsML extraction
+      # keys by id), and later stages work from the serialized XML.
+      def stem_math_model(mathml)
+        (@stem_models ||= {})[mathml] ||= math_model(mathml)
       end
 
       def keep_asciimath?
