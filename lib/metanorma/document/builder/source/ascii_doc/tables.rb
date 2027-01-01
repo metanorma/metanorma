@@ -405,8 +405,29 @@ module Metanorma
               return false if first.empty? || second.empty?
               return false if second.min - first.max <= 1
               return false if row_continues?(source_rows[0], first.min)
+              return false if delimiter_gap?(source_rows[0], first.min)
 
               true
+            end
+
+            # Asciidoctor's implicit header requires the table body to start
+            # on the line right after the opening delimiter: a blank line
+            # there makes the first row a body row.
+            def delimiter_gap?(row, line)
+              return false if @source_lines.empty? || line.to_i.zero?
+
+              markers = row_markers(row)
+              @source_lines.each do |lines|
+                row_line = lines[line - 1]
+                next unless row_line
+                next unless markers.empty? || markers.any? do |marker|
+                  row_line.include?(marker)
+                end
+
+                previous = lines[line - 2]
+                return previous.nil? || previous.strip.empty?
+              end
+              false
             end
 
             # Whether the source line after the row's first line still holds

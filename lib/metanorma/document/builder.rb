@@ -2000,7 +2000,7 @@ module Metanorma
           end
         end
         result.thead = head if head
-        result.tbody = body
+        result.tbody = body unless Array(body.tr).empty?
         result.tfoot = foot if foot
         result
       end
@@ -2026,7 +2026,9 @@ module Metanorma
       # (`a|`) wraps its inline content in a paragraph, as the legacy
       # parser does; other cell styles keep their inline runs direct.
       def table_cell_content(cell_model, cell, path, header: false)
-        children = table_cell_children(cell, inline_only: header)
+        children = split_trailing_cell_break(
+          table_cell_children(cell, inline_only: header),
+        )
         if header && children.all? { |child| inline_child?(child) }
           with_smartquotes_state do
             inline_content(cell_model, cell, path, children: children)
@@ -2073,6 +2075,29 @@ module Metanorma
         run.all? do |child|
           child.is_a?(CORE::TextContent) && child.text.to_s.strip.empty?
         end
+      end
+
+      # A ` +` at the end of a table cell (the next cell delimiter on the
+      # same line) is a hard line break in AsciiDoc; the CoreModel keeps it
+      # as literal text because no line follows it. Split it into the hard
+      # line break element the legacy parser emits.
+      def split_trailing_cell_break(children)
+        last = children.last
+        return children unless last.is_a?(CORE::TextContent)
+
+        text = last.text.to_s
+        match = /\A(.*?)[ \t]\+[ \t]*\z/m.match(text)
+        return children unless match
+
+        updated = children[0...-1]
+        prefix = match[1]
+        unless prefix.empty?
+          node = CORE::TextContent.new(text: prefix)
+          node.source_line = last.source_line if last.source_line
+          updated << node
+        end
+        updated << CORE::HardLineBreakElement.new
+        updated
       end
 
       # An AsciiDoc-style cell body that arrives as one multi-line text run

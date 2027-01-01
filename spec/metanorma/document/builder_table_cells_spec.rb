@@ -235,4 +235,79 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(table.tbody.tr[3].td.map { |td| td.text.join })
       .to eq(["(any)", "v1", "v2", "v3"])
   end
+
+  it "does not treat a first row after a blank delimiter line as a header" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="2",options="unnumbered"]
+      |===
+
+      | Correct: "`10 mm to 12 mm`" | Incorrect: "`10 to 12 mm`"
+
+      | Correct: "`0 °C to 10 °C`" | Incorrect: "`0 to 10 °C`"
+      |===
+    ADOC
+
+    table = root.sections.clause.first.tables.first
+    expect(table.thead).to be_nil
+    expect(table.tbody.tr.length).to eq(2)
+    expect(table.tbody.tr.first.td.length).to eq(2)
+
+    adjacent = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="2"]
+      |===
+      | A | B
+
+      | C | D
+      |===
+    ADOC
+    adjacent_table = adjacent.sections.clause.first.tables.first
+    expect(adjacent_table.thead.tr.length).to eq(1)
+  end
+
+  it "omits an empty tbody when the table has only header rows" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="4",options="unnumbered,header"]
+      |===
+      | Type | Length | Inside | Outside
+      |===
+    ADOC
+
+    table = root.sections.clause.first.tables.first
+    expect(table.thead.tr.length).to eq(1)
+    expect(table.tbody).to be_nil
+    expect(table.to_xml).not_to include("<tbody")
+  end
+
+  it "emits the hard line break at the end of a table cell" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="2"]
+      |===
+      | _IEC 60335 (all parts), Safety_ + | Reference to all parts
+      | foo + | bar
+      |===
+    ADOC
+
+    table = root.sections.clause.first.tables.first
+    first = table.tbody.tr.first.td.first
+    expect(first.to_xml).to include("<br/>")
+    expect(first.to_xml).not_to include("+")
+    second = table.tbody.tr[1].td.first
+    expect(second.to_xml).to include("<br/>")
+  end
 end
