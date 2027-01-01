@@ -241,7 +241,7 @@ RSpec.describe IsoDoc do
         </iso-standard>
     INPUT
     presxml = <<~OUTPUT
-      <p id="A">
+      <p id="A" xmlns:m="http://www.w3.org/1998/Math/MathML">
          <stem type="AsciiMath" id="_">&lt;A&gt;</stem>
          <fmt-stem type="AsciiMath">
             <semx element="stem" source="_">&lt;A&gt;</semx>
@@ -297,7 +297,8 @@ RSpec.describe IsoDoc do
       .new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(Nokogiri::XML(pres_output)
-      .at("//xmlns:p[@id = 'A']").to_xml))
+      .at("//xmlns:p[@id = 'A']").to_xml)
+      .sub("<p ", '<p xmlns:m="http://www.w3.org/1998/Math/MathML" '))
       .to be_xml_equivalent_to presxml
   end
 

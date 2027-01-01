@@ -94,21 +94,27 @@ module Metanorma
       end
 
       # TODO needs internationalisation of quote
+      # Returns markup: "&", "<" and ">" come back escaped.
       def smartformat(text)
-        return text unless ENTITY_TRIGGER.match?(text) ||
-          SmartFormat.triggers?(text)
-
-        ret = if ENTITY_DECODE_TRIGGER.match?(text)
-                HTML_ENTITIES.decode(text)
-              else
-                text
-              end
-        ret = SmartFormat.apply(ret)
+        ret = smartformat_text(text)
         if ENTITY_ENCODE_TRIGGER.match?(ret)
           HTML_ENTITIES.encode(ret, :basic)
         else
           ret
         end
+      end
+
+      # Returns plain text, for a node's content, which is escaped on output.
+      def smartformat_text(text)
+        return text unless ENTITY_TRIGGER.match?(text) ||
+          SmartFormat.triggers?(text)
+
+        decoded = if ENTITY_DECODE_TRIGGER.match?(text)
+                    HTML_ENTITIES.decode(text)
+                  else
+                    text
+                  end
+        SmartFormat.apply(decoded)
       end
 
       def endash_date(elem)

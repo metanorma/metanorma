@@ -14,7 +14,6 @@ Text<fn id="_" reference="1"><p id="_">A footnote right here</p>
 
 <sourcecode id="_" lang="ruby"><name id="_">Sourcename</name><body>puts "hi"</body></sourcecode>
 
-
 <table id="_"><tbody><tr id="_"><td id="_" valign="top" align="left">A</td>
 <td id="_" valign="top" align="left">B</td>
 </tr><tr id="_"><td id="_" valign="top" align="left">1</td>
