@@ -1953,6 +1953,7 @@ module Metanorma
           return
         end
         return unless node.is_a?(Lutaml::Model::Serializable)
+        return if node.class.name.to_s.start_with?("Mml::")
 
         seen[node] = true
         yield node
