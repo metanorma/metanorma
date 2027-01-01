@@ -2251,10 +2251,23 @@ module Metanorma
               node.width = width.to_s if width && !width.to_s.empty?
               node.height = height.to_s if height && !height.to_s.empty?
               node.alt = alt.to_s unless alt.nil?
+              applied_image_macro_named_attributes(node, named)
               if node.caption.to_s != "" &&
                   [record[:width], record[:height]].compact
                     .map(&:to_s).include?(node.caption.to_s)
                 node.caption = nil
+              end
+            end
+
+            # The remaining named macro attributes (e.g. `titleattr`) stay
+            # on the node, as Asciidoctor keeps them, so the builder reads
+            # them like the block attribute list's attributes.
+            def applied_image_macro_named_attributes(node, named)
+              named.each do |key, value|
+                next if %w(width height alt).include?(key)
+                next unless node.attr(key).nil?
+
+                node.set_attr(key, value)
               end
             end
 

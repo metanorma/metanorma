@@ -899,6 +899,7 @@ module Metanorma
                                            type: media_type,
                                            filename: source,
                                            alt: alt,
+                                           title: image_title(node),
                                            width: node.width || "auto",
                                            height: node.height || "auto",
                                            inline_svg: inline)
@@ -925,6 +926,13 @@ module Metanorma
           return nil if value.nil?
 
           unquoted_alt(value)
+        end
+
+        # The image accessibility title (`titleattr`, metanorma-pdfa#194),
+        # distinct from the caption: the image XML `title` attribute.
+        def image_title(node)
+          value = node.attr("titleattr")
+          value.to_s.empty? ? nil : value
         end
 
         # The quoted form AsciiDoc allows in a block attribute value
