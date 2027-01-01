@@ -58,6 +58,17 @@ RSpec.describe Metanorma::Document::StemMathCache do
     expect(filenames.uniq.size).to eq(3)
   end
 
+  it "includes every key component in the cache filename" do
+    first = described_class.filename(
+      ["rendered-math-xml-v1", "RenderedMathElement", :mml_v3, 1, ""],
+    )
+    second = described_class.filename(
+      ["rendered-math-xml-v1", "RenderedMathElement", :mml_v3, 2, ""],
+    )
+
+    expect(first).not_to eq(second)
+  end
+
   it "prefetches missing fragments in worker processes" do
     skip "fork unavailable" unless Process.respond_to?(:fork)
 

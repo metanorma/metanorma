@@ -96,8 +96,7 @@ module Metanorma
       end
 
       def filename(key)
-        notation, block, text = key
-        payload = JSON.generate([FORMAT_VERSION, versions, notation, block, text])
+        payload = JSON.generate([FORMAT_VERSION, versions, *key])
         "#{Digest::SHA256.hexdigest(payload)}.mathml"
       end
 

@@ -64,7 +64,15 @@ module Metanorma
           return cached if cached
 
           result = super
-          cache[key] = result unless result.nil?
+          unless result.nil?
+            cache[key] = result
+            if MATH_CLASS_NAMES.include?(model_class.name)
+              result.instance_variable_set(
+                :@metanorma_math_xml_cache_key,
+                [model_class.name, kwargs[:register], key[2], node.prefix],
+              )
+            end
+          end
           result
         end
       end
