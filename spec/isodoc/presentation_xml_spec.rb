@@ -1608,4 +1608,21 @@ RSpec.describe IsoDoc do
       end
     end
   end
+
+  it "emits literal angle brackets as hex character references" do
+    output = IsoDoc::PresentationXMLConvert.new(presxml_options)
+      .convert("test", <<~INPUT, true)
+        <iso-standard xmlns="http://riboseinc.com/isoxml">
+          <sections><clause id="A"><p>a &lt; b &gt; c</p></clause></sections>
+        </iso-standard>
+      INPUT
+    expect(output).to include("a &#x3c; b &#x3e; c")
+    expect(output).not_to include("&lt;")
+  end
+
+  it "skips the escape copy when the XML holds no escaped markup" do
+    conv = IsoDoc::PresentationXMLConvert.new(presxml_options)
+    xml = "<clause id=\"A\">plain &amp; text</clause>"
+    expect(conv.escape_xml_markup(xml)).to equal(xml)
+  end
 end

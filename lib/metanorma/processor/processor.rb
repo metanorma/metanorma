@@ -1,6 +1,8 @@
 # Registry of all Metanorma types and entry points
 #
 
+require_relative "../core/presentation_model_cache"
+
 module Metanorma
   # Abstract base class for Metanorma flavor processors. Each flavor
   # gem (metanorma-iso, metanorma-itu, etc.) defines a subclass and
@@ -219,17 +221,35 @@ module Metanorma
     def render_via_document_model(isodoc_node, inname, outname, format, options,
                                   spec = nil)
       spec ||= effective_document_transformers(options).fetch(format)
-      xml = document_model_input_xml(isodoc_node, inname)
-      xml = xml.gsub(/\sxmlns="[^"]*"/, "") if spec[:strip_default_namespace]
-      transformer = spec.fetch(:transformer)
-        .new(spec.fetch(:reader).from_xml(xml), options)
-      out = transformer.transform.to_xml(**(spec[:to_xml_options] || {}))
-      if (post = spec[:post_process])
-        out = post.call(out, transformer, options)
-      end
+      out = document_model_output(spec, isodoc_node, inname, options)
       File.open(outname, "w:UTF-8") { |f| f.write(out) } if outname
       out
     end
+
+    def document_model_output(spec, isodoc_node, inname, options)
+      xml = document_model_input_xml(isodoc_node, inname)
+      xml = xml.gsub(/\sxmlns="[^"]*"/, "") if spec[:strip_default_namespace]
+      model = document_model_for(spec.fetch(:reader), xml,
+                                 presentation: isodoc_node.nil?)
+      transformer = spec.fetch(:transformer).new(model, options)
+      out = transformer.transform.to_xml(**(spec[:to_xml_options] || {}))
+      post = spec[:post_process]
+      post ? post.call(out, transformer, options) : out
+    end
+    private :document_model_output
+
+    # Read +xml+ through +reader+. A presentation-leg read (not the semantic
+    # leg, whose input is not presentation XML) goes through the compile's
+    # presentation model cache when one is bound, so outputs sharing a
+    # reader and XML share one parse.
+    def document_model_for(reader, xml, presentation:)
+      cache = presentation &&
+        Metanorma::Core::PresentationModelCache.current
+      return reader.from_xml(xml) unless cache
+
+      cache.fetch_model(xml, reader) { reader.from_xml(xml) }
+    end
+    private :document_model_for
 
     # Resolve the input XML string from whichever leg fired: the semantic
     # leg passes the XML as +isodoc_node+; the presentation leg passes nil

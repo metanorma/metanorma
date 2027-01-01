@@ -5,6 +5,7 @@ class Array
 end
 
 require_relative "metanorma/version"
+require_relative "metanorma/activation"
 require_relative "metanorma/core"
 require_relative "metanorma/util"
 require_relative "metanorma/log"

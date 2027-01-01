@@ -121,6 +121,8 @@ module IsoDoc
       @ul_label_list_from_metadata = list.empty? ? nil : list.map(&:text)
     end
 
+    NO_BULLET_TYPES = %w(nobullet no-bullet none).freeze
+
     def ul_label(elem)
       val = ul_label_value(elem)
       semx = "<semx element='autonum' source='#{elem['id'] || elem["original-id"]}'>#{val}</semx>"
@@ -129,6 +131,7 @@ module IsoDoc
     end
 
     def ul_label_value(elem)
+      NO_BULLET_TYPES.include?(elem.parent["type"].to_s) and return ""
       depth = list_nesting_depth(elem)
       val = ul_label_list_from_metadata(elem.document.root) ||
         ul_label_list(elem)

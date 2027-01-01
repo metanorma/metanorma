@@ -263,6 +263,8 @@ The `to-site` command of `Metanorma::Document::CLI` builds one page per document
 
 With a site configuration every page carries the themed top bar, the site navigation tree in the left sidebar, and an "On this page" rail built from the page's headings. `--theme` overrides the configured theme. Without a site configuration the plain document index and the document's own ToC are kept.
 
+`to-site` persists each member's anchor/index record and page digests under `.metanorma-site-cache` (override with `--cache-dir`) and reuses an unchanged member when its presentation XML, the collection anchor index, the site configuration, the theme, the flavor and the engine version are unchanged. A member whose output files in the target folder still match its cached digests is not parsed, rendered or written again; stale, missing or corrupt cache entries are rebuilt. `--jobs N` (default 4) bounds how many members are read side by side.
+
 == Extending
 
 To add a new flavor renderer:

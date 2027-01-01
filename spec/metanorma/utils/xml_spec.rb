@@ -8,6 +8,14 @@ RSpec.describe Metanorma::Utils do
     expect(Metanorma::Utils.to_ncname("Löwe")).to eq "Löwe"
   end
 
+  it "builds the same XPath path as Moxml for elements and text nodes" do
+    doc = Moxml.parse("<a><b><c>1</c><c>2</c><b><d/></b></b><e/></a>")
+    nodes = doc.xpath("//*").to_a + doc.xpath("//text()").to_a
+
+    expect(nodes.map { |n| described_class.node_path(n) })
+      .to eq(nodes.map(&:path))
+  end
+
   it "namespaces an XPath the same way after its result is changed" do
     described_class.ns("//sections/clause[title]") << "/changed"
     described_class.ns("//sections/clause[title]") << "/changed"

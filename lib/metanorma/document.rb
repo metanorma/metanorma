@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "activation"
 require "lutaml/model"
 
 # See: https://metanorma.org
@@ -35,6 +36,7 @@ module Metanorma
     autoload :ModelAccess, "metanorma/document/model_access"
     autoload :NativeModels, "metanorma/document/native_models"
     autoload :PlainText, "metanorma/document/plain_text"
+    autoload :Plugins, "metanorma/document/plugins"
     autoload :Relaton, "metanorma/document/relaton"
     autoload :RenderingContract, "metanorma/document/rendering_contract"
     autoload :Root, "metanorma/document/root"

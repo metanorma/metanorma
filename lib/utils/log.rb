@@ -41,9 +41,17 @@ module Metanorma
       end
 
       # pass Nokogiri XML in, to record where all the anchors and ids
-      # are in the target document
+      # are in the target document. The ranges are built on first use
+      # by a location filter, so documents without location suppression
+      # never pay for them.
       def add_error_ranges(xml)
-        @anchor_ranges = AnchorRanges.new(xml)
+        @error_ranges_doc = xml
+        @anchor_ranges = nil
+      end
+
+      def anchor_ranges
+        @anchor_ranges ||=
+          @error_ranges_doc && AnchorRanges.new(@error_ranges_doc)
       end
 
       def add_prep(id)
@@ -497,7 +505,7 @@ module Metanorma
 
       def filter_locations?
         @suppress_log[:locations] && !@suppress_log[:locations].empty? or return
-        @anchor_ranges or return
+        anchor_ranges or return
         true
       end
 
@@ -520,9 +528,10 @@ module Metanorma
       def entry_in_suppress_range?(entry, id)
         # Use anchor if present, otherwise use id
         id.nil? and return false
+        ranges = anchor_ranges or return false
         @suppress_log[:locations].each do |loc|
           entry_in_suppress_range_prep(loc)
-          @anchor_ranges.in_range?(id, loc[:from], loc[:to]) or next
+          ranges.in_range?(id, loc[:from], loc[:to]) or next
           return true if location_rule_matches?(loc, entry)
         end
         false

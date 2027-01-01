@@ -17,8 +17,13 @@ module IsoDoc
       add_missing_presxml_id(docxml)
       repeat_id_validate(docxml) # feeds orig_id_cleanup
       orig_id_cleanup(docxml)
+      # Each anchor attribute pair is queried once and the result
+      # drives both passes below.
+      @anchor_attribute_nodes = anchor_attribute_nodes(docxml, presxml: true)
       idref_validate(docxml)
       contenthash_id_cleanup(docxml)
+    ensure
+      @anchor_attribute_nodes = nil
     end
 
     def add_missing_presxml_id(docxml)
@@ -58,13 +63,27 @@ module IsoDoc
       end
     end
 
+    # Nodes carrying each [element, attribute] pair of
+    # Metanorma::Utils.anchor_attributes, in document order. Built once
+    # per conversion and shared by idref validation and contenthash
+    # rewriting, which used to query every pair twice.
+    def anchor_attribute_nodes(docxml, presxml: false)
+      Metanorma::Utils.anchor_attributes(presxml: presxml).map do |elem, attr|
+        [[elem, attr], docxml.xpath("//xmlns:#{elem}[@#{attr}]").to_a]
+      end
+    end
+
     def idref_validate(doc)
       @log or return
-      Metanorma::Utils::anchor_attributes(presxml: true).each do |e|
-        doc.xpath("//xmlns:#{e[0]}[@#{e[1]}]").each do |x|
-          idref_validate1(x, e[1])
+      anchor_attribute_index(doc).each do |(_elem, attr), nodes|
+        nodes.each do |x|
+          idref_validate1(x, attr)
         end
       end
+    end
+
+    def anchor_attribute_index(doc)
+      @anchor_attribute_nodes || anchor_attribute_nodes(doc, presxml: true)
     end
 
     def idref_validate1(node, attr)
@@ -81,11 +100,22 @@ module IsoDoc
     end
 
     def anchor_sanitise(docxml)
-      Metanorma::Utils::anchor_attributes.each do |a|
-        docxml.xpath("//xmlns:#{a[0]}").each do |x|
-          x[a[1]] &&= to_ncname(x[a[1]])
+      pairs = Metanorma::Utils.anchor_attributes
+      nodes = anchor_element_nodes(docxml, pairs.map(&:first))
+      pairs.each do |elem, attr|
+        nodes[elem].each do |x|
+          x[attr] &&= to_ncname(x[attr])
         end
       end
+    end
+
+    def anchor_element_nodes(docxml, names)
+      names = names.uniq
+      grouped = Hash.new { |h, k| h[k] = [] }
+      names.empty? and return grouped
+      docxml.xpath(names.map { |name| "//xmlns:#{name}" }.join(" | "))
+        .each { |x| grouped[x.name] << x }
+      grouped
     end
 
     def populate_id(docxml)
@@ -132,11 +162,11 @@ module IsoDoc
     end
 
     def xref_new_contenthash_id(docxml, ids)
-      Metanorma::Utils::anchor_attributes(presxml: true).each do |e|
-        docxml.xpath("//xmlns:#{e[0]}[@#{e[1]}]").each do |x|
-          ids.has_key?(x[e[1]]) or next
-          ids[x[e[1]]] or next
-          x[e[1]] = ids[x[e[1]]]
+      anchor_attribute_index(docxml).each do |(_elem, attr), nodes|
+        nodes.each do |x|
+          ids.has_key?(x[attr]) or next
+          ids[x[attr]] or next
+          x[attr] = ids[x[attr]]
         end
       end
     end
