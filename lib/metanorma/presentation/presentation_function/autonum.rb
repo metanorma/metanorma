@@ -101,7 +101,7 @@ module Metanorma
     # that mint ordering is stable regardless of document shape
     def prefix_name_labels(node, elem, name)
       if name
-        id = minted_id(Metanorma::Utils.contenthash(name), shaped: true)
+        id = minted_id(presentation_contenthash(name), shaped: true)
       else
         id = minted_id("#{elem}\t#{node['id']}")
       end
