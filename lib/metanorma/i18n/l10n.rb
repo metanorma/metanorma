@@ -83,7 +83,17 @@ module Metanorma
     end
 
     def l10n_prep(text, options)
-      xml = Moxml::DocumentFragment.parse(text, l10n_moxml_context)
+      context = l10n_moxml_context
+      host = Thread.current[:metanorma_l10n_moxml][:host] ||= context.parse("<host/>")
+      wrapper = context.parse_fragment(
+        "<#{Moxml::DocumentFragment::WRAPPER_TAG}>#{text}</#{Moxml::DocumentFragment::WRAPPER_TAG}>",
+        host: host,
+      ).first
+      xml = if wrapper
+              Moxml::DocumentFragment.new(wrapper, context)
+            else
+              Moxml::DocumentFragment.parse(text, context)
+            end
       wrap_tt_children_in_esc(xml) if text.is_a?(String) && text.include?("tt")
       t = []
       esc_indices = Set.new
@@ -104,6 +114,7 @@ module Metanorma
       state[:calls] += 1
       if state[:context].nil? || state[:calls] > L10N_MOXML_CONTEXT_CALLS
         state[:context] = Moxml.new
+        state[:host] = nil
         state[:calls] = 1
       end
       state[:context]
