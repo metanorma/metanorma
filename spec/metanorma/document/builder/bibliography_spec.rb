@@ -289,18 +289,24 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
       ]
     end
 
-    it "prefetches unique fetchable records asynchronously and reuses them" do
+    it "prefetches records asynchronously and gives each entry its own item" do
       previous_offline = ::Relaton::Db.configuration.offline
       ::Relaton::Db.configuration.offline = true
       begin
         expect(bibliography.prefetch(entries)).to be(bibliography)
-        expect(db.async_refs).to eq(["10.1515/9783110889406.257"])
-        expect(db.fetch_refs).to eq(["10.1515/9783110889406.257"])
+        doi = "10.1515/9783110889406.257"
+        expect(db.async_refs).to eq([doi, doi])
+        expect(db.fetch_refs).to eq([doi, doi])
 
-        item = bibliography.resolve(entries.first)
-        expect(item.title.first.content)
-          .to include("Gender and public space in a bilingual school")
-        expect(db.fetch_refs).to eq(["10.1515/9783110889406.257"])
+        first = bibliography.resolve(entries[0])
+        second = bibliography.resolve(entries[1])
+        expect(first).not_to be(second)
+        expect(first.anchor).to eq("ref_a")
+        expect(second.anchor).to eq("ref_b")
+        title = "Gender and public space in a bilingual school"
+        expect(first.title.first.content).to include(title)
+        expect(second.title.first.content).to include(title)
+        expect(db.fetch_refs).to eq([doi, doi])
       ensure
         ::Relaton::Db.configuration.offline = previous_offline
       end

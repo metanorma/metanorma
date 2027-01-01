@@ -22,7 +22,7 @@ module Metanorma
           @node = node
           @attachments = attachments
           @stem_renderer = stem_renderer
-          @records = {}
+          @prefetched = {}.compare_by_identity
         end
 
         # A bibliography entry's citation as the reference parser reads it:
@@ -389,26 +389,27 @@ module Metanorma
         end
 
         # Prefetches the Relaton records for +entries+ concurrently through
-        # the Relaton database's async fetch queue. The records are cached
-        # for the +resolve+ calls that follow.
+        # the Relaton database's async fetch queue. Each entry keeps its own
+        # record for the +resolve+ call that follows; a record is consumed
+        # there because resolving mutates the item.
         def prefetch(entries)
-          refs = prefetch_refs(entries)
-          return self if refs.empty?
+          pending = prefetch_entries(entries)
+          return self if pending.empty?
 
           completed = Queue.new
-          refs.each do |key, ref|
-            prefetch_async(ref, key, completed)
+          pending.each do |entry, ref|
+            prefetch_async(ref, entry, completed)
           end
-          refs.size.times do
-            key, record = completed.pop
-            @records[key] = record
+          pending.size.times do
+            entry, record = completed.pop
+            @prefetched[entry] = record
           end
           self
         end
 
         def resolve(entry)
           ref = reference(entry)
-          fetched = self.class.sanitize_record(fetch(ref))
+          fetched = self.class.sanitize_record(fetch(ref, entry))
           markup = self.class.entry_markup(entry,
                                          stem_renderer: @stem_renderer)
           if markup.nil? && !entry.ref_text.to_s.strip.empty?
@@ -891,40 +892,34 @@ module Metanorma
           ref
         end
 
-        def prefetch_refs(entries)
-          Array(entries).each_with_object({}) do |entry, refs|
+        def prefetch_entries(entries)
+          seen = {}.compare_by_identity
+          Array(entries).each_with_object([]) do |entry, pending|
+            next if seen[entry]
+
+            seen[entry] = true
             ref = reference(entry)
             next if @converter.unfetchable_ref_code?(ref)
 
-            refs[prefetch_key(ref)] ||= ref
+            pending << [entry, ref]
           end
         end
 
-        def prefetch_async(ref, key, completed)
+        def prefetch_async(ref, entry, completed)
           db.fetch_async(ref[:code], ref[:year], ref) do |record|
-            completed << [key, record]
+            completed << [entry, record]
           end
         rescue StandardError
-          completed << [key, nil]
+          completed << [entry, nil]
         end
 
-        # The fetch identity of a citation: the options that select the
-        # Relaton record. Presentation fields (text, user label, anchor)
-        # do not affect the fetched record and are not part of the key.
-        def prefetch_key(ref)
-          [
-            ref[:code], ref[:year], ref[:all_parts], ref[:no_year],
-            ref[:keep_year], ref[:localfile], ref[:lang],
-            ref[:publication_date_before], ref[:publication_date_after],
-          ]
-        end
-
-        def fetch(ref)
+        def fetch(ref, entry = nil)
           return nil if @converter.unfetchable_ref_code?(ref)
 
-          key = prefetch_key(ref)
-          @records[key] = fetch_record(ref) unless @records.key?(key)
-          fetched_record(@records[key], ref)
+          if entry && @prefetched.key?(entry)
+            return fetched_record(@prefetched.delete(entry), ref)
+          end
+          fetched_record(fetch_record(ref), ref)
         end
 
         def fetch_record(ref)
