@@ -26,7 +26,8 @@ module Metanorma
         seed_flavors!
         model = source.is_a?(String) ? model_from_xml(source) : source
         presentation = case presentation_xml
-                       when String then model_from_xml(presentation_xml)
+                       when String then model_from_xml(presentation_xml,
+                                                       cache: true)
                        when nil then nil
                        else presentation_xml
                        end
@@ -53,28 +54,35 @@ module Metanorma
 
       private
 
-      def model_from_xml(xml)
+      def model_from_xml(xml, cache: false)
         root = Moxml.parse(xml).root
-        flavor = root["flavor"]
-        klass = nil
-        Metanorma::Core::Flavors.table.reverse_each do |entry|
-          next if entry.taste?
+        klass = model_class_for(root["flavor"])
+        cached_model(xml, klass, cache)
+      end
 
-          candidate = entry.model_root_class or next
-          name = entry.name.to_s
-          next if flavor && !flavor.empty? && name != flavor
-
-          klass = candidate
-          break
+      def model_class_for(flavor)
+        entry = Metanorma::Core::Flavors.table.reverse_each.find do |candidate|
+          flavor_entry?(candidate, flavor)
         end
-        unless klass
+        entry&.model_root_class or
           raise ArgumentError,
                 "no document model registered for flavor #{flavor.inspect}; " \
                 "require the flavor gem (metanorma-standoc or a flavor) " \
                 "before exporting"
-        end
+      end
 
-        klass.from_xml(xml)
+      def flavor_entry?(entry, flavor)
+        !entry.taste? && entry.model_root_class &&
+          (flavor.nil? || flavor.empty? || entry.name.to_s == flavor)
+      end
+
+      def cached_model(xml, klass, cache)
+        store = cache && Metanorma::Core::PresentationModelCache.current
+        if store
+          store.fetch_model(xml, klass) { klass.from_xml(xml) }
+        else
+          klass.from_xml(xml)
+        end
       end
     end
 

@@ -61,7 +61,8 @@ module Metanorma
       # @return [Object] the same +converter+, fully initialised.
       def self.init(converter, lang:, script:, locale: nil,
                     i18nyaml: nil, punctuation: nil, xml: nil, localdir: nil,
-                    fonts: nil)
+                    fonts: nil, site_chrome: nil, breadcrumb: nil,
+                    alternates: nil, site_labels: nil)
         if defined?(DocumentHtmlConverter) && converter.is_a?(DocumentHtmlConverter)
           if punctuation
             variant = punctuation[:variant]
@@ -74,7 +75,10 @@ module Metanorma
           end
           return converter.configure(lang: lang, script: script, locale: locale,
                                      i18nyaml: i18nyaml, localdir: localdir,
-                                     fonts: fonts)
+                                     fonts: fonts, site_chrome: site_chrome,
+                                     breadcrumb: breadcrumb,
+                                     alternates: alternates,
+                                     site_labels: site_labels)
         end
 
         opts = { i18nyaml: i18nyaml, language: lang, script: script,
@@ -124,18 +128,30 @@ module Metanorma
       end
 
       # The flavor's registered Asciidoctor converter's presentation-XML
-      # converter.
+      # converter. A direct flavor may declare a processor whose
+      # Asciidoctor backend is another flavor's converter (OIML over
+      # ISO); the backend is resolved when no converter is registered
+      # under the flavor's own name.
       def self.flavor_converter(resolved)
-        conv_class = ::Asciidoctor::Converter.for(resolved.to_s) ||
-          ::Asciidoctor::Converter.for(resolved) or
+        backend = converter_backend(resolved)
+        conv_class = ::Asciidoctor::Converter.for(backend.to_s) ||
+          ::Asciidoctor::Converter.for(backend) or
           raise "No Asciidoctor converter registered for #{resolved}"
-        conv_instance = conv_class.new(resolved.to_s, {})
+        conv_instance = conv_class.new(backend.to_s, {})
         conv_instance.respond_to?(:presentation_xml_converter) or
           raise "Flavor #{resolved} does not support " \
                 "presentation XML conversion"
         conv_instance.presentation_xml_converter(EmptyNode.new)
       end
       private_class_method :flavor_converter
+
+      def self.converter_backend(resolved)
+        return resolved if ::Asciidoctor::Converter.for(resolved.to_s) ||
+          ::Asciidoctor::Converter.for(resolved)
+
+        FlavorLoader.asciidoctor_backend(resolved)
+      end
+      private_class_method :converter_backend
 
       # Convenience wrapper combining {.resolve_converter} and {.init}:
       # resolve the converter for +flavor+ and immediately initialise it
@@ -164,14 +180,18 @@ module Metanorma
       # +log+ is forwarded to {.resolve_converter}.
       def self.create(flavor, lang:, script:, locale: nil, i18nyaml: nil,
                       xml: nil, localdir: nil, presxml: true,
-                      html_engine: nil, fonts: nil, log: nil)
+                      html_engine: nil, fonts: nil, log: nil,
+                      site_chrome: nil, breadcrumb: nil, alternates: nil,
+                      site_labels: nil)
         selection = {}
         selection[:html_engine] = html_engine unless html_engine.nil?
         selection[:log] = log unless log.nil?
         conv = resolve_converter(flavor, presxml: presxml, **selection)
         init(conv, lang: lang, script: script, locale: locale,
                    i18nyaml: i18nyaml, xml: xml, localdir: localdir,
-                   fonts: fonts)
+                   fonts: fonts, site_chrome: site_chrome,
+                   breadcrumb: breadcrumb, alternates: alternates,
+                   site_labels: site_labels)
       end
     end
   end

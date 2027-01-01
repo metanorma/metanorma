@@ -8,6 +8,20 @@ module Metanorma
     # formulas, a network stall of tens of seconds per document).
     NO_FONTIST_FORMATS = %i[xml presentation rxl mko json html].freeze
 
+    # Native extensions whose engine keeps thread-local state (kaleidl
+    # through parsanol, semalume). A DLL's static TLS is initialised
+    # only for the thread that loads it and for threads created after
+    # that on Windows: a lazy require from an output leg running on a
+    # pool thread leaves the other pool threads without a TLS block,
+    # and their first thread-local read aborts the process with a Rust
+    # panic (metanorma-pdfa#199). They are loaded here, on the calling
+    # thread, before the pool's threads exist.
+    NATIVE_OUTPUT_LIBRARIES = %w[kaleidl semalume].freeze
+
+    def preload_native_output_libraries
+      NATIVE_OUTPUT_LIBRARIES.each { |lib| require lib }
+    end
+
     # Generate presentation XML from semantic XML
     def generate_presentation_xml(source_file, xml, bibdata, output_paths, opt)
       process_ext(:presentation, source_file, xml, bibdata, output_paths, opt)
@@ -17,6 +31,7 @@ module Metanorma
     def generate_outputs_parallel(
       source_file, semantic_xml, bibdata, extensions, output_paths, options
     )
+      preload_native_output_libraries
       @queue = ::Metanorma::Util::WorkersPool.new(
         ENV["METANORMA_PARALLEL"]&.to_i || DEFAULT_NUM_WORKERS,
       )
@@ -52,7 +67,7 @@ module Metanorma
     # @param xml [Nokogiri::XML::Document] the XML document
     # @return [Nokogiri::XML::Element] the bibliographic data element
     def extract_relaton_metadata(xml)
-      xml.at("//bibdata") || xml.at("//xmlns:bibdata")
+      Metanorma::SemanticBibdata.at(xml)
     end
 
     # Re-root a bibdata Node into a document of its own. The returned
@@ -61,11 +76,7 @@ module Metanorma
     # DOM it was parsed from — for large documents that DOM is the
     # bulk of the compile's retained memory through the output phase.
     def reroot_bibdata(bibdata)
-      return bibdata unless bibdata.is_a?(Moxml::Node)
-
-      doc = Moxml.parse(bibdata.to_xml)
-      doc.at("//bibdata") || doc.at("//xmlns:bibdata") ||
-        doc.root || bibdata
+      Metanorma::SemanticBibdata.reroot(bibdata)
     end
 
     def wrap_html(options, file_extension, outfilename)
@@ -81,7 +92,7 @@ module Metanorma
     def gather_and_install_fonts(source_file, options, extensions)
       return if (extensions - NO_FONTIST_FORMATS).empty?
 
-      install_options = @processor.extract_options(source_file).merge(options)
+      install_options = processor_extract_options(source_file).merge(options)
       font_install(install_options)
     end
 
@@ -262,9 +273,11 @@ module Metanorma
     # Generate output format from presentation XML
     def process_output_from_presentation_xml(ext, output_paths, options,
                                              isodoc_options)
-      @processor.output(nil, output_paths[:presentationxml],
-                        output_paths[:out], ext, isodoc_options)
-      wrap_html(options, output_paths[:ext], output_paths[:out])
+      with_model_cache do
+        @processor.output(nil, output_paths[:presentationxml],
+                          output_paths[:out], ext, isodoc_options)
+        wrap_html(options, output_paths[:ext], output_paths[:out])
+      end
       # Each extension converter leaves a full DOM of the presentation XML
       # behind; collect it before the next extension stacks its own.
       GC.start if Ractor.current == Ractor.main
@@ -304,6 +317,14 @@ module Metanorma
     end
 
     private
+
+    # Bind this compile's presentation model cache on the thread running one
+    # output leg, so the converters' parse_document/parse_xml calls share
+    # one model per XML digest and model class across the parallel legs.
+    def with_model_cache(&)
+      cache = @presentation_model_cache
+      cache ? Metanorma::Core::PresentationModelCache.with(cache, &) : yield
+    end
 
     # An output converter error (any format) becomes an error-policy
     # :presentation Diagnostic the gate fails the build on, as in

@@ -1,11 +1,13 @@
 <header class="site-topbar">
   <div class="site-topbar-inner">
+    {% if brand_name or brand_logo %}
     <a class="site-brand" href="{{ brand_href | escape }}">
       {% if brand_logo %}<img class="site-brand-logo" src="{{ brand_logo | escape }}" alt="{{ brand_name | escape }}" />{% endif %}
       {% if brand_name %}<span class="site-brand-name">{{ brand_name | escape }}</span>{% endif %}
     </a>
+    {% endif %}
     {% if nav.size > 0 %}
-    <nav class="site-topnav" aria-label="Site">
+    <nav class="site-topnav" aria-label="{{ nav_label | default: 'Site' | escape }}">
       <ul>
         {% for item in nav %}<li><a href="{{ item.href | escape }}">{{ item.label | escape }}</a></li>{% endfor %}
       </ul>

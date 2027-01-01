@@ -21,14 +21,41 @@ module Metanorma
         map "diagnostics", to: :diagnostics, render_empty: true
       end
 
-      # Builds a report from a Metanorma::Utils::Log (its #messages
-      # entries). Log entries do not record the processing stage, so the
-      # caller names it.
+      # Prefer the typed stream. For legacy message-only stores the
+      # caller supplies the missing stage.
       def self.from_log(log, document:, stage: :validation)
+        log.respond_to?(:diagnostics) and
+          return new(document: document, diagnostics: log.diagnostics)
         diagnostics = log.messages.map do |e|
           Diagnostic.from_log_entry(e, stage: stage)
         end
         new(document: document, diagnostics: diagnostics)
+      end
+
+      # Legacy ids can cover several findings on one element. Only
+      # namespaced rules have a stable identity for merging channels.
+      # When channels disagree, keep the stricter policy
+      # so a duplicate warning cannot hide a build failure.
+      def self.aggregate(*streams)
+        groups = streams.flatten.group_by.with_index do |diagnostic, index|
+          identity(diagnostic) || index
+        end
+        groups.values.map { |items| items.min_by { |item| rank(item) } }
+      end
+
+      def self.identity(diagnostic)
+        anchor = diagnostic.node_anchor || diagnostic.node_id
+        [diagnostic.rule_id, anchor] if anchor && diagnostic.namespace
+      end
+
+      def self.rank(diagnostic)
+        [Diagnostic::POLICIES.index(diagnostic.policy) || Diagnostic::POLICIES.size,
+         diagnostic.severity || 4]
+      end
+      private_class_method :identity, :rank
+
+      def by_namespace
+        Array(diagnostics).group_by(&:namespace)
       end
 
       # Output file suffix per diagnostics format.

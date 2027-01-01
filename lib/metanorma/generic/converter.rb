@@ -24,7 +24,8 @@ module Metanorma
         type = @default_doctype || configuration.doctypes.keys[0]
         if !configuration.doctypes.key?(d)
           node.attr("doctype") && node.attr("doctype") != "article" and # factory default
-            @log.add("GENERIC_1", nil, params: [d, type])
+            @log.add("generic.doctype", nil,
+                     params: { doctype: d.to_s, fallback: type.to_s })
           d = type
         end
         d
@@ -83,7 +84,8 @@ module Metanorma
           :generic, presxml: false, html_engine: :document,
                 lang: node&.attr("language") || "en",
                 script: (node && html_extract_attributes(node)[:script]) ||
-                  "Latn"
+                  "Latn",
+                **Metanorma::Core::HtmlSiteChrome.options(node, @localdir)
         )
       end
 

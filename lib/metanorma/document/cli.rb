@@ -36,14 +36,26 @@ module Metanorma
         :manifest,
         :site,
         :theme,
+        :cache_dir,
         keyword_init: true,
       )
+
+      # Bounded default for to-site member workers (>1 so members read side by
+      # side), capped like the collection renderer's member pool.
+      DEFAULT_JOBS = 4
 
       ValidateOptions = Struct.new(
         :xml_path,
         :output,
         :flavor,
         :model_parse,
+        keyword_init: true,
+      )
+
+      MergeBilingualOptions = Struct.new(
+        :zh_path,
+        :en_path,
+        :output,
         keyword_init: true,
       )
 
@@ -72,6 +84,8 @@ module Metanorma
           to_mirror(argv)
         when "to-html"
           to_html(argv)
+        when "merge-bilingual"
+          merge_bilingual(argv)
         when "validate"
           validate(argv)
         when "to-site"
@@ -95,7 +109,7 @@ module Metanorma
                                       id_strategy: nil, title: nil)
 
         parser = OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-mirror <xml_path> [options]"
+          opts.banner = "Usage: metanorma to-mirror <xml_path> [options]"
 
           opts.on("-o", "--output PATH",
                   "Output JSON path (default: stdout)") do |path|
@@ -188,7 +202,7 @@ module Metanorma
         end
         parser.parse!(argv)
         opts.xml_path = argv.shift
-        raise Error, "Usage: metanorma-document validate FILE [--out FILE] [--flavor NAME] [--model-parse]" if opts.xml_path.nil?
+        raise Error, "Usage: metanorma validate FILE [--out FILE] [--flavor NAME] [--model-parse]" if opts.xml_path.nil?
 
         opts
       end
@@ -287,7 +301,7 @@ module Metanorma
         options = ToHtmlOptions.new(output: nil, flavor: nil, headless: false)
 
         parser = OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-html <xml_path> [options]"
+          opts.banner = "Usage: metanorma to-html <xml_path> [options]"
 
           opts.on("-o", "--output PATH",
                   "Output HTML path (default: stdout)") do |path|
@@ -342,12 +356,59 @@ module Metanorma
         nil
       end
 
+      # Merge a zh/en rendered HTML pair into the side-by-side bilingual
+      # reader (Metanorma::Document::Bilingual).
+      def self.merge_bilingual(argv)
+        options = parse_merge_bilingual_options(argv)
+        options.output ||= Bilingual.default_output_path(options.zh_path)
+        zh_path = options.zh_path
+        en_path = options.en_path
+        zh_html = File.read(zh_path)
+        en_html = File.read(en_path)
+        alternates = Bilingual.pair_alternates(zh_path, en_path,
+                                               zh_html, en_html)
+        merger = Bilingual::Merger.new(zh_html, en_html,
+                                       alternates: alternates)
+        html = merger.merge
+        FileUtils.mkdir_p(File.dirname(options.output))
+        File.write(options.output, html)
+        puts "#{options.output}: #{merger.summary}"
+        html
+      end
+
+      def self.parse_merge_bilingual_options(argv)
+        options = MergeBilingualOptions.new
+        OptionParser.new do |opts|
+          opts.banner = "Usage: metanorma merge-bilingual <zh.html> <en.html> -o OUT [options]"
+          opts.on("-o", "--output PATH",
+                  "Output HTML path (default: <stem>-bilingual.html)") do |path|
+            options.output = path
+          end
+        end.parse!(argv)
+        options.zh_path = argv.shift
+        options.en_path = argv.shift
+        raise Error, "zh HTML path required" unless options.zh_path
+        raise Error, "en HTML path required" unless options.en_path
+        raise Error, "File not found: #{options.zh_path}" unless File.exist?(options.zh_path)
+        raise Error, "File not found: #{options.en_path}" unless File.exist?(options.en_path)
+
+        options
+      end
+
       # Tastes carry no model classes of their own: the mirror pipeline's
       # dispatch requires metanorma/<flavor>/document, so a taste name
       # ("wmo") silently falls back to the Standoc root and the flavor
       # walk then misses the taste's renderer. Follow the base_flavor
       # chain to the owning model ("wmo" -> "iho"); unknown names pass
       # through untouched.
+      def self.add_cache_dir_option(opts, options)
+        opts.on("--cache-dir DIR",
+                "Persistent build cache directory " \
+                "(default: .metanorma-site-cache)") do |dir|
+          options.cache_dir = dir
+        end
+      end
+
       def self.to_site(argv)
         options = parse_to_site_options(argv)
         require_relative "site/collection_loader"
@@ -360,14 +421,16 @@ module Metanorma
       end
 
       def self.parse_to_site_options(argv)
-        options = ToSiteOptions.new
+        options = ToSiteOptions.new(jobs: DEFAULT_JOBS)
         OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document to-site <input.xml | build folder> -o OUTDIR [options]"
+          opts.banner = "Usage: metanorma to-site <input.xml | build folder> -o OUTDIR [options]"
           opts.on("--check", "Gate only: resolve links and files one member at a time, " \
                              "writing no pages (only site-report.json, when -o is given)") do
             options.check = true
           end
-          opts.on("--jobs N", Integer, "Members read side by side (default: 1)") do |jobs|
+          opts.on("--jobs N", Integer,
+                  "Members read side by side " \
+                  "(default: #{DEFAULT_JOBS})") do |jobs|
             options.jobs = jobs
           end
           opts.on("-o", "--output DIR", "Output directory (required without --check)") { |dir| options.output = dir }
@@ -383,6 +446,7 @@ module Metanorma
           opts.on("--theme THEME", "HTML theme for the pages (default: the site config's theme)") do |theme|
             options.theme = theme
           end
+          add_cache_dir_option(opts, options)
         end.parse!(argv)
         options.input = argv.shift
         raise Error, "Input path required" unless options.input
@@ -467,7 +531,7 @@ module Metanorma
           compile_cache: true
         )
         OptionParser.new do |opts|
-          opts.banner = "Usage: metanorma-document collection #{action} " \
+          opts.banner = "Usage: metanorma collection #{action} " \
                         "--config FILE [options]"
           opts.on("--config FILE",
                   "Static rendering configuration (rendering.yml)") do |file|
@@ -540,7 +604,7 @@ module Metanorma
 
       def self.collection_usage
         <<~USAGE
-          Usage: metanorma-document collection <action> --config FILE [options]
+          Usage: metanorma collection <action> --config FILE [options]
 
           Actions:
             validate   Validate the static rendering configuration, sources,
@@ -585,11 +649,14 @@ module Metanorma
 
       def self.usage
         <<~USAGE
-          Usage: metanorma-document <command> [options]
+          Usage: metanorma <command> [options]
 
           Commands:
             to-mirror    Convert presentation XML to mirror JSON
             to-html      Render presentation XML to standalone HTML
+            merge-bilingual
+                         Merge a zh/en rendered HTML pair into the side-by-side
+                         bilingual reader with a zh/en/both toggle
             to-site      Build a multi-page site (one page per section) from a
                          collection XML or a single presentation XML
             collection   Validate, plan or build a collection site from the
@@ -597,7 +664,7 @@ module Metanorma
             validate     Standalone diagnostics: encoding, well-formedness,
                          document kind, optional model parse (JSON report)
 
-          Run `metanorma-document <command> --help` for command-specific options.
+          Run `metanorma <command> --help` for command-specific options.
         USAGE
       end
     end

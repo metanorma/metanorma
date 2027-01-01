@@ -67,6 +67,33 @@ RSpec.describe Metanorma::Compile do
      [stage, "ArgumentError", "bad attribute"]]
   end
 
+  context "when the invocation escalates style warnings" do
+    around { |example| Dir.chdir(dir) { example.run } }
+
+    let(:options) do
+      path = File.join(dir, "invocation.yml")
+      File.write(path, "category_rules:\n  category:\n    Style: escalate\n")
+      { validation_config: path }
+    end
+
+    def source
+      super.tap do |src|
+        File.write(src, "\n== Section\n\n|===\n|Cell\n|===\n", mode: "a")
+      end
+    end
+
+    it "reports the error policy with the original warning severity" do
+      expect(report.diagnostics).to include(
+        have_attributes(rule_id: "standoc.style.table-title",
+                        severity: 2, policy: "error"),
+      )
+    end
+
+    it "exits non-zero" do
+      expect(exit_error).to have_attributes(success?: false)
+    end
+  end
+
   context "when the parser raises" do
     before do
       allow(processor).to receive(:input_to_isodoc).and_raise(chained_error)

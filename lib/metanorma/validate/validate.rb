@@ -11,6 +11,8 @@ module Metanorma
     class Validate
       extend Forwardable
 
+      autoload :CompositionChecker, "metanorma/validate/composition_checker"
+
       # Declarative validation suppression (metanorma-standoc#1369).
       module Suppression
         autoload :Config, "metanorma/validate/suppression/config"
@@ -62,10 +64,23 @@ module Metanorma
         konv._file = caller_locations(1..1).first.absolute_path
       end
 
+      # Flavors can supply a declaration for their current @doctype.
+      def composition
+        @composition ||= Document::Composition.standoc
+      end
+
+      def composition_validate(doc)
+        CompositionChecker.new(composition).check(doc).each do |finding|
+          params = [finding.role, finding.attribute_name].compact
+          @log.add(finding.rule_id, finding.node, stage: :composition, params:)
+        end
+      end
+
       def content_validate(doc)
         @doctype = doc.at("//bibdata/ext/doctype")&.text
         repeat_id_validate(doc.root) # feeds xref_validate, termsect_validate
         xref_validate(doc) # feeds nested_asset_validate
+        composition_validate(doc)
         section_validate(doc)
         norm_ref_validate(doc)
         # iev_validate(doc.root) # disabled, access restrictions
@@ -98,11 +113,27 @@ module Metanorma
             m.parent.delete("validate")
           else
             math = mathml_sanitise(m.dup)
-            Plurimath::Math.parse(math, "mathml").to_mathml
+            error = math_validate_memo.fetch(math) do
+              math_validate_memo[math] = math_roundtrip_error(math)
+            end
+            error and math_validate_error(math, m, error)
           end
         rescue StandardError => e
           math_validate_error(math, m, e)
         end
+      end
+
+      def math_validate_memo
+        @math_validate_memo ||= {}
+      end
+
+      # The round-trip result depends only on the sanitised MathML string,
+      # so identical expressions share one parse; nil means it succeeded.
+      def math_roundtrip_error(math)
+        Plurimath::Math.parse(math, "mathml").to_mathml
+        nil
+      rescue StandardError => e
+        e
       end
 
       # The prefix strip matches element names only: a character class that
@@ -173,7 +204,7 @@ module Metanorma
       def validate(doc)
         @log.add_error_ranges(doc)
         content_validate(doc)
-        stripped = formattedstr_strip(doc.dup)
+        stripped = formattedstr_strip_for_validation(doc)
         add_validation_namespace(doc)
         add_validation_namespace(stripped)
         schema_validate(stripped, schema_location)

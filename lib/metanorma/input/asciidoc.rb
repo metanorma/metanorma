@@ -1,3 +1,5 @@
+require_relative "../semantic_bibdata"
+
 module Metanorma
   module Input
     # Asciidoc input processor. Wraps Asciidoctor to convert raw
@@ -17,6 +19,7 @@ module Metanorma
       #   +:standoc+).
       # @param options [Hash] passthrough options. Recognised:
       #   +:log+ (Asciidoctor logger), +:novalid+ (skip validation),
+      #   +:validation_config+ (invocation validation policy path),
       #   +:output_dir+ (forwarded as the +output_dir+ attribute),
       #   +:base_dir+ (asset anchor: the directory that Asciidoctor
       #   resolves relative asset paths against and jails includes
@@ -42,9 +45,14 @@ module Metanorma
         out_opts = { to_file: false, safe: :safe, backend: type,
                      header_footer: true, log: options[:log],
                      novalid: options[:novalid],
+                     validation_config: options[:validation_config],
                      syntax_highlighter_factory:
                        Metanorma::Core::NullSyntaxHighlighterFactory,
                      attributes: attrs }
+        # The compile's sink for the bibdata node the converter re-roots
+        # from the semantic DOM it serialises (metanorma#2150). The
+        # converter reads it back off the Asciidoctor document options.
+        forward_bibdata_sink(options, out_opts)
         # A string conversion without base_dir anchors Asciidoctor at the
         # process working directory: asset macro targets and the
         # safe-mode include jail all resolve against it, making the
@@ -55,6 +63,13 @@ module Metanorma
         ::Asciidoctor.convert(file, out_opts)
       end
 
+      # Forward the compile's bibdata sink (metanorma#2150) into the
+      # Asciidoctor options, where the converter reads it.
+      def forward_bibdata_sink(options, out_opts)
+        sink = options[Metanorma::SemanticBibdata::SINK_OPTION]
+        out_opts[Metanorma::SemanticBibdata::SINK_OPTION] = sink if sink
+      end
+
       # Split a raw Asciidoc file into its header and body. The header
       # spans the doctitle line and the attribute entries that follow
       # it; Asciidoctor permits blank lines and comments between the
@@ -62,48 +77,70 @@ module Metanorma
       # every attribute after it (metanorma-cli#528: "Please specify a
       # standard type" on the second document of a site generate).
       #
+      # Only the header region is scanned: lines are read from the start
+      # until the boundary with the body, and the body is returned as
+      # the remaining slice of +file+.
+      #
       # @param file [String] raw Asciidoc source.
       # @return [Array<(String, String), (nil, nil)>] +[header, body]+;
       #   +[nil, nil]+ if +file+ does not split.
+      # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity
+      # rubocop:disable Metrics/MethodLength, Metrics/PerceivedComplexity
       def header(file)
         file or return [nil, nil]
-        lines = file.split("\n")
         trailing = file.end_with?("\n") ? "\n" : ""
         blank = ->(l) { l.match?(/\A\s*\z/) }
         attr_like = ->(l) { l.match?(%r{\A//}) || l.match?(/\A:/) }
-        # the header block runs to the first blank line; the block then
-        # extends across each run of (blank line + attribute entries),
-        # so entries separated from the block by blank lines are not
-        # dropped (metanorma-cli#528: "Please specify a standard type"
-        # on the second document of a site generate)
-        idx = lines.index { |l| blank.(l) } || lines.length
-        # documents in the wild start with a blank line before the
-        # doctitle: the first blank is then not the header boundary.
-        # Advance to the next blank until the one whose following line
-        # is an attribute entry, or the file ends.
-        while blank.(lines[idx].to_s) && lines[idx + 1] &&
-            !attr_like.(lines[idx + 1].to_s)
-          nxt = ((idx + 1)...lines.length).find { |i| blank.(lines[i]) }
-          nxt or break
-          idx = nxt
-        end
-        while blank.(lines[idx].to_s) && attr_like.(lines[idx + 1].to_s)
-          idx += 1
-          while attr_like.(lines[idx].to_s)
-            idx += 1
-            # a `+` continuation marker: the next line belongs to the
-            # attribute value
-            idx += 1 if lines[idx].to_s.match?(/\A\+\s*\z/)
+        lines = []
+        offsets = []
+        pos = 0
+        read_line = lambda do
+          next if pos >= file.length
+
+          offsets << pos
+          nl = file.index("\n", pos)
+          if nl
+            lines << file[pos...nl]
+            pos = nl + 1
+          else
+            lines << file[pos..]
+            pos = file.length
+          end
+          next unless pos >= file.length
+
+          while !lines.empty? && lines.last == ""
+            lines.pop
+            offsets.pop
           end
         end
-        hdr_end = blank.(lines[idx].to_s) ? idx + 1 : idx
-        hdr = lines[0...hdr_end]
+        line_at = lambda do |i|
+          read_line.call while lines.length <= i && pos < file.length
+          lines[i]
+        end
+        first = 0
+        first += 1 while line_at.call(first) && blank.(line_at.call(first))
+        return ["\n", trailing] unless line_at.call(first)
+
+        # A document starting with blank lines and no doctitle or
+        # attribute entry has no header: the leading blanks are not a
+        # header boundary but must not swallow the body either.
+        if first.positive? && !attr_like.(line_at.call(first)) &&
+            !line_at.call(first).to_s.start_with?("= ")
+          return ["\n", rest_body(file, offsets[first], trailing)]
+        end
+
+        boundary = header_boundary(line_at, first, blank, attr_like)
+        hdr = lines[0...(boundary || lines.length)]
         hdr.pop while !hdr.empty? && blank.(hdr[-1])
-        # hdr_end can pass the last index (an attribute entry ending the
-        # file without a trailing newline walks idx to lines.length);
-        # past-the-end slicing returns nil, not [].
-        [hdr.join("\n") + "\n", lines[hdr_end..].to_a.join("\n") + trailing]
+        rest = if boundary
+                 rest_body(file, offsets[boundary], trailing)
+               else
+                 trailing
+               end
+        ["#{hdr.join("\n")}\n", rest]
       end
+      # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity
+      # rubocop:enable Metrics/MethodLength, Metrics/PerceivedComplexity
 
       # Read metanorma-specific attributes from an Asciidoc header.
       # Supports both bare (e.g. +:document-class:+) and +mn-+ prefixed
@@ -111,12 +148,13 @@ module Metanorma
       # are aliases. Returns a +.compact+'d hash so absent keys are
       # omitted entirely.
       #
-      # @param file [String] raw Asciidoc source (header is
-      #   re-extracted internally).
+      # @param file [String] raw Asciidoc source.
+      # @param header [String, nil] the already-extracted header of
+      #   +file+, when the caller has it.
       # @return [Hash] subset of the keys +:type+, +:extensions+,
       #   +:relaton+, +:asciimath+, +:novalid+.
-      def extract_metanorma_options(file)
-        hdr, = header(file)
+      def extract_metanorma_options(file, header = nil)
+        hdr = header || self.header(file).first
         /\n:(?:mn-)?(?:document-class|flavor):\s+(?<type>\S[^\n]*)\n/ =~ hdr
         /\n:(?:mn-)?output-extensions:\s+(?<extensions>\S[^\n]*)\n/ =~ hdr
         /\n:(?:mn-)?relaton-output-file:\s+(?<relaton>\S[^\n]*)\n/ =~ hdr
@@ -164,7 +202,8 @@ module Metanorma
            pdf-stylesheet pdf-stylesheet-override relaton-render-config
            fonts font-license-agreement pdf-allow-access-content
            pdf-encrypt-metadata iso-word-template document-scheme
-           localize-number iso-word-bg-strip-color modspec-identifier-base)
+           localize-number iso-word-bg-strip-color modspec-identifier-base
+           html-site-chrome)
           .freeze
 
       # Boolean Asciidoc attributes that default to +true+ if the
@@ -198,8 +237,8 @@ module Metanorma
       #
       # @param file [String] raw Asciidoc source.
       # @return [Hash{Symbol => String, Boolean}]
-      def extract_options(file)
-        hdr, = header(file)
+      def extract_options(file, header = nil)
+        hdr = header || self.header(file).first
         ret = ADOC_OPTIONS.each_with_object({}) do |w, acc|
           m = /\n:#{w}:\s+([^\n]+)\n/.match(hdr) or next
           acc[attr_name_normalise(w)] = m[1]&.strip
@@ -213,6 +252,84 @@ module Metanorma
           acc[attr_name_normalise(w)] = !["false"].include?(m[1].strip)
         end
         ret.merge(ret2).merge(ret3).compact
+      end
+
+      private
+
+      # The line index where the body starts, or nil when the header
+      # runs to the end of the file. Leading blanks, the doctitle/author
+      # block and blank-separated attribute/comment entries belong to
+      # the header; the first other block after the attribute region
+      # (or after the author block when no attributes follow) starts the
+      # body.
+      # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity
+      # rubocop:disable Metrics/MethodLength, Metrics/PerceivedComplexity
+      def header_boundary(line_at, first, blank, attr_like)
+        block_end = first
+        block_end += 1 while line_at.call(block_end) &&
+            !blank.(line_at.call(block_end))
+        seen_attr = (first...block_end).any? do |i|
+          attr_like.(line_at.call(i))
+        end
+        current = block_end
+        while line_at.call(current)
+          nxt = current + 1
+          nxt += 1 while line_at.call(nxt) && blank.(line_at.call(nxt))
+          break unless line_at.call(nxt)
+
+          blk_end = nxt
+          blk_end += 1 while line_at.call(blk_end) &&
+              !blank.(line_at.call(blk_end))
+          return nxt unless header_block?(
+            line_at, attr_like, seen_attr, nxt, blk_end
+          )
+
+          seen_attr ||= (nxt...blk_end).any? do |i|
+            attr_like.(line_at.call(i))
+          end
+          current = blk_end
+        end
+        nil
+      end
+      # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity
+      # rubocop:enable Metrics/MethodLength, Metrics/PerceivedComplexity
+
+      # Whether the block at +from...+to+ continues the header: an
+      # attribute/comment block, a block carrying attribute entries, or
+      # the author/revision block before the attribute region.
+      # rubocop:disable-next Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+      def header_block?(line_at, attr_like, seen_attr, from, to)
+        return true if attr_like.(line_at.call(from))
+        return true if !seen_attr && (from...to).any? do |i|
+          attr_like.(line_at.call(i))
+        end
+        return true if !seen_attr && author_block?(line_at, from) &&
+          next_block_attr?(line_at, attr_like, to)
+
+        false
+      end
+
+      # A non-heading, non-block-delimiter block before the attribute
+      # region (the doctitle's author and revision lines).
+      def author_block?(line_at, from)
+        line = line_at.call(from).to_s
+        !line.match?(/\A={1,6}\s/) &&
+          !line.match?(/\A\[.*\]\s*\z/) &&
+          !line.match?(/\A(-{4,}|={4,}|\.{4,}|\+{4,}|\*{4,}|_{4,})\s*\z/)
+      end
+
+      def next_block_attr?(line_at, attr_like, from)
+        idx = from
+        idx += 1 while line_at.call(idx) && blank?(line_at.call(idx))
+        !line_at.call(idx).nil? && attr_like.(line_at.call(idx))
+      end
+
+      def blank?(line)
+        line.match?(/\A\s*\z/)
+      end
+
+      def rest_body(file, offset, trailing)
+        file[offset..].to_s.sub(/\n+\z/, "") + trailing
       end
     end
   end

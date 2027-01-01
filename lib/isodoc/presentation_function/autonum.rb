@@ -118,7 +118,12 @@ module IsoDoc
 
     def semx_fmt_dup(elem)
       add_id(elem)
-      new = Moxml.parse(<<~XML).root
+      # Built inside the element's own document. Parsing a fresh document
+      # per duplicate (a new Moxml context and Leptris document per call,
+      # then adopted into the tree and pinned through its context's
+      # wrapper registry) was where the presentation stage's memory went:
+      # millions of wrappers pinned by thousands of once-used contexts.
+      new = elem.parse_markup_fragment(<<~XML).first
         <semx xmlns='#{elem.namespace.href}' element='#{elem.name}' source='#{elem['original-id'] || elem['id']}'>#{to_xml(elem.children)}</semx>
       XML
       strip_duplicate_ids(nil, elem, new)
@@ -126,8 +131,8 @@ module IsoDoc
     end
 
     def gather_all_ids(elem)
-      elem.xpath(".//*[@id]").each_with_object([]) do |i, m|
-        m << i["id"]
+      elem.xpath(".//*[@id]").each_with_object({}) do |i, m|
+        m[i["id"]] = true
       end
     end
 
@@ -137,11 +142,12 @@ module IsoDoc
       (sem_title && pres_title) or return
       ids = gather_all_ids(pres_title)
       sem_title.xpath(".//*[@id]").each do |x|
-        ids.include?(x["id"]) or next
+        ids.key?(x["id"]) or next
         x["original-id"] = x["id"]
         x.delete("id")
       end
-      sem_title.xpath(ns(".//index")).each(&:remove)
+      @doc_has_index != false &&
+        sem_title.xpath(ns(".//index")).each(&:remove)
     end
 
     def semx(node, label, element = "autonum")
@@ -204,7 +210,7 @@ module IsoDoc
       str.blank? and return true
       # verbatim text parses to itself: emptiness is just whitespace
       fragment_verbatim_text?(str) and return str.strip.empty?
-      Moxml::DocumentFragment.parse(str).to_str.strip.empty?
+      parse_fragment_recovering(str).to_str.strip.empty?
     end
 
     # Remove ".blank?" tests if want empty delim placeholders for manipulation

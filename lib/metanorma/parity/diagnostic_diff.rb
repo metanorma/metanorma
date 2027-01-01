@@ -11,10 +11,10 @@ module Metanorma
     # Diagnostics are matched by rule id and where they point: the node
     # anchor when there is one, else the source span (file, line, column).
     # A key the build has more often than the baseline is added, one it has
-    # less often is removed, and a matched pair whose policy differs is
-    # changed.
+    # less often is removed. A matched pair with different severity,
+    # policy or citation is changed.
     class DiagnosticDiff
-      # One matched diagnostic whose policy differs between the runs.
+      # One matched diagnostic whose severity, policy or citation changed.
       Change = Struct.new(:key, :baseline, :build)
 
       Result = Struct.new(:added, :removed, :changed) do
@@ -61,9 +61,8 @@ module Metanorma
         Array(report.diagnostics).group_by { |d| self.class.key(d) }
       end
 
-      # Entries sharing a key are first matched by policy, regardless of
-      # report order, so reordering or losing one entry does not show up as
-      # a policy change. The entries left over are paired in report order:
+      # Match severity, policy and citation first, so reordering one entry
+      # does not show up as a change. Pair the rest in report order:
       # a pair is changed, an unpaired baseline entry removed and an
       # unpaired build entry added.
       def compare(key, baseline, build, result)
@@ -77,7 +76,10 @@ module Metanorma
       def unmatched(baseline, build)
         build = build.dup
         before = baseline.reject do |b|
-          i = build.index { |a| a.policy == b.policy }
+          i = build.index do |a|
+            a.policy == b.policy && a.severity == b.severity &&
+              a.citation == b.citation
+          end
           i && build.delete_at(i)
         end
         [before, build]

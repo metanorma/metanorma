@@ -379,9 +379,15 @@ module Metanorma
         def render_unordered_list(ul, **_opts)
           return nil if coordinator.skip_coverpage_node?(ul)
 
-          labeled = ul.listitem&.any? { |li| list_label(li) } || false
+          fmt = safe_attr(ul, :fmt_ul)
+          table = fmt && Array(safe_attr(fmt, :table)).first
+          return render_fmt_list_table(ul, table, "ul") if table
+
+          nobullet = list_nobullet?(ul)
+          labeled = !nobullet &&
+            (ul.listitem&.any? { |li| list_label(li) } || false)
           attrs = element_attrs(id: safe_attr(ul, :id),
-                                class: labeled ? "mn-labeled-list" : nil)
+                                class: (labeled || nobullet) ? "mn-labeled-list" : nil)
           notes = notes_after_items(ul)
           items = Array(ul.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,
@@ -389,6 +395,38 @@ module Metanorma
           end
           render_list_with_attached_notes(ul, items, "ul", attrs,
                                           notes.values.flatten)
+        end
+
+        BULLETLESS_TYPES = %w(nobullet no-bullet none).freeze
+
+        def list_nobullet?(list)
+          type = safe_attr(list, :type_attr) || safe_attr(list, :type)
+          BULLETLESS_TYPES.include?(type.to_s)
+        end
+
+        HTML_ORDERED_LIST_TYPES = {
+          "arabic" => "1", "alphabet" => "a", "alphabet_upper" => "A",
+          "roman" => "i", "roman_upper" => "I"
+        }.freeze
+
+        def ordered_list_type(list)
+          type = safe_attr(list, :type_attr) || safe_attr(list, :type)
+          HTML_ORDERED_LIST_TYPES[type.to_s]
+        end
+
+        # A list with a rendered form of its own (display="table") carries
+        # that form in fmt-ul/fmt-ol; it replaces the semantic list items.
+        # The list's id stays on the wrapper so xrefs to the list resolve.
+        def render_fmt_list_table(list, table, list_tag)
+          content = render_table(table).to_s
+          render_liquid("_element.html.liquid", {
+                          "tag" => "div",
+                          "extra_attrs" => element_attrs(
+                            id: safe_attr(list, :id),
+                            class: "#{list_tag}_wrap",
+                          ),
+                          "content" => content,
+                        })
         end
 
         def render_table_cell(cell, force_tag = nil)
@@ -430,10 +468,17 @@ module Metanorma
         def render_ordered_list(ol, **_opts)
           return nil if coordinator.skip_coverpage_node?(ol)
 
-          labeled = ol.listitem&.any? { |li| list_label(li) } || false
+          fmt = safe_attr(ol, :fmt_ol)
+          table = fmt && Array(safe_attr(fmt, :table)).first
+          return render_fmt_list_table(ol, table, "ol") if table
+
+          nobullet = list_nobullet?(ol)
+          labeled = !nobullet &&
+            (ol.listitem&.any? { |li| list_label(li) } || false)
           attrs = element_attrs(id: safe_attr(ol, :id),
-                                class: labeled ? "mn-labeled-list" : nil,
-                                start: safe_attr(ol, :start), type: safe_attr(ol, :type_attr))
+                                class: (labeled || nobullet) ? "mn-labeled-list" : nil,
+                                start: safe_attr(ol, :start),
+                                type: ordered_list_type(ol))
           notes = notes_after_items(ol)
           items = Array(ol.listitem).filter_map do |li|
             render_list_item_content(li, labeled: labeled,
@@ -560,7 +605,8 @@ module Metanorma
             dt_html = coordinator.render_mixed_inline(dt)
             dd = dl.dd&.[](i)
             dd_html = dd ? coordinator.render_mixed_inline(dd) : nil
-            { "dt" => dt_html, "dd" => dd_html }
+            dt_attrs = element_attrs(id: safe_attr(dt, :id))
+            { "dt" => dt_html, "dt_attrs" => dt_attrs, "dd" => dd_html }
           end || []
           html = render_liquid("_definition_list.html.liquid", {
                                  "attrs" => attrs,
@@ -618,13 +664,8 @@ module Metanorma
           if svg_xml && !svg_xml.empty?
             # Native parity: isodoc inlines embedded SVG markup (its text
             # nodes are page text), not a base64 <img> data URI.
-            return render_liquid("_element.html.liquid", {
-                                   "tag" => "span",
-                                   "extra_attrs" => element_attrs(
-                                     **inline_svg_image_attrs(image, svg_xml),
-                                   ),
-                                   "content" => clean_inline_svg(svg_xml),
-                                 })
+            return render_inline_svg(svg_xml,
+                                     inline_svg_image_attrs(image, svg_xml))
           end
 
           src = image_source(image)
@@ -638,6 +679,25 @@ module Metanorma
             **(raster ? image_dimension_attrs(image) : {}),
           )
           render_liquid("_image.html.liquid", { "attrs" => attrs })
+        end
+
+        # An svg root sitting directly under <figure> -- the collection
+        # svgmap processing unnests the <image> wrapper around it -- has no
+        # <image> attributes; the wrapper still carries the figure-svg class
+        # and the svg root's own dimensions.
+        def render_figure_svg(svg_xml)
+          svg_xml = site_svg(svg_xml)
+          return nil if svg_xml.nil? || svg_xml.empty?
+
+          render_inline_svg(svg_xml, inline_svg_image_attrs(nil, svg_xml))
+        end
+
+        def render_inline_svg(svg_xml, attrs)
+          render_liquid("_element.html.liquid", {
+                          "tag" => "span",
+                          "extra_attrs" => element_attrs(**attrs),
+                          "content" => clean_inline_svg(svg_xml),
+                        })
         end
 
         CSS_DIMENSION = /
@@ -861,12 +921,13 @@ module Metanorma
         # usual; elements render as their inline HTML inside the code, as
         # the legacy IsoDoc engine did (it walked the listing's children).
         # The body is a typed mixed-content model, walked in order with
-        # SourcecodeBody#each_body_node, which also yields the listing's
-        # XML comments (each_mixed_content drops them); a comment stays
+        # SourcecodeBody#listing_nodes, which also yields the listing's
+        # XML comments (each_mixed_content drops them) and leaves out a
+        # reference whose rendered copy follows it; a comment stays
         # literal code text.
         def render_code_body_html(body, lang: nil)
           parts = []
-          body.each_body_node do |child|
+          body.listing_nodes.each do |child|
             parts << if child.is_a?(Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody::Comment)
                        SourceHighlighter.highlight("<!--#{child.text}-->",
                                                    lang: lang)
@@ -880,11 +941,10 @@ module Metanorma
         # An element without mixed children (xref, concept, ...) keeps
         # its plain text, as the listing's decoded text does.
         def render_code_node(node, lang: nil)
-          parts = []
-          node.each_mixed_content do |child|
-            parts << render_code_child(child, lang: lang)
-          end
-          html = parts.join
+          children = Metanorma::Document::Components::AncillaryBlocks::SourcecodeBody
+            .without_rendered_sources(node.each_mixed_content.to_a)
+          html = children.map { |child| render_code_child(child, lang: lang) }
+            .join
           return html unless html.empty?
 
           SourceHighlighter.highlight(

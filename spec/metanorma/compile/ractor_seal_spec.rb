@@ -1,5 +1,4 @@
 require_relative "../../spec_helper"
-require "open3"
 
 # RactorSeal freezes process-global constants and prepends overrides for
 # exclusive use by non-main Ractors; the main Ractor's state cannot be
@@ -14,7 +13,7 @@ RSpec.describe Metanorma::Compile::RactorSeal do
       require "metanorma/generic"
       #{body}
     RUBY
-    Open3.capture2e(RbConfig.ruby, "-e", script)
+    run_child_ruby(script)
   end
 
   it "lets a non-main Ractor read the sealed Asciidoctor globals" do
@@ -343,6 +342,28 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     expect(out).to include("PLUGIN_AUTOLOAD_CONFIG_OK")
   end
 
+  it "lets a non-main Ractor tokenize with the sealed Tokenizer tables" do
+    out, status = run_script(<<~'RUBY')
+      require "tokenizer"
+      Metanorma::Compile::RactorSeal.seal!
+
+      probe = proc do
+        Tokenizer::WhitespaceTokenizer.new.tokenize("Hello, world!")
+      rescue Exception => e
+        [e.class.name, e.message]
+      end
+      ractor = Ractor.new(&probe)
+      got = Timeout.timeout(60) do
+        defined?(Ractor::Port) ? ractor.value : ractor.take
+      end
+      raise "worker tokenize #{got.inspect}" unless
+        got == ["Hello", ",", "world", "!"]
+      puts "TOKENIZER_OK"
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("TOKENIZER_OK")
+  end
+
   it "seals loaded flavor namespace constants for workers" do
     out, status = run_script(<<~'RUBY')
       Metanorma::Generic.const_set(:WORKER_PROBE, +"mutable")
@@ -358,6 +379,100 @@ RSpec.describe Metanorma::Compile::RactorSeal do
     RUBY
     expect(status.success?).to be(true), out
     expect(out).to include("FLAVOR_NAMESPACE_OK")
+  end
+
+  it "does not resolve autoloads of flavor namespaces not compiled" do
+    out, status = run_script(<<~RUBY)
+      require "tmpdir"
+      require "isodoc"
+
+      Dir.mktmpdir("mn-unused-flavor") do |dir|
+        trap_path = File.join(dir, "trap.rb")
+        File.write(trap_path, 'raise "unrelated flavor autoload was resolved"')
+
+        module Metanorma
+          module UnusedFlavor; end
+        end
+        Metanorma::UnusedFlavor.autoload(:Document, trap_path)
+        module IsoDoc
+          module UnusedFlavor; end
+        end
+        IsoDoc::UnusedFlavor.autoload(:Trap, trap_path)
+
+        Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
+          name: :unused_flavor,
+          gem: "metanorma-unused-flavor",
+          model_root: "Metanorma::UnusedFlavor::Document::Root",
+        ))
+
+        Metanorma::Compile::RactorSeal.seal!
+        raise "metanorma flavor autoload resolved" unless
+          Metanorma::UnusedFlavor.autoload?(:Document)
+        raise "isodoc flavor autoload resolved" unless
+          IsoDoc::UnusedFlavor.autoload?(:Trap)
+        puts "UNUSED_FLAVOR_AUTOLOAD_UNTOUCHED"
+      end
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("UNUSED_FLAVOR_AUTOLOAD_UNTOUCHED")
+  end
+
+  it "resolves and seals only the flavor requested for the worker pool" do
+    out, status = run_script(<<~'RUBY')
+      require "tmpdir"
+
+      Dir.mktmpdir("mn-active-flavor") do |dir|
+        active_path = File.join(dir, "active.rb")
+        inactive_path = File.join(dir, "inactive.rb")
+        File.write(active_path, <<~'ACTIVE')
+          module Metanorma
+            module ActiveFlavor
+              module Payload
+                VALUE = +"active"
+              end
+            end
+          end
+        ACTIVE
+        File.write(inactive_path,
+                   'raise "inactive flavor autoload was resolved"')
+
+        module Metanorma
+          module ActiveFlavor; end
+          module InactiveFlavor; end
+        end
+        Metanorma::ActiveFlavor.autoload(:Payload, active_path)
+        Metanorma::InactiveFlavor.autoload(:Payload, inactive_path)
+
+        Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
+          name: :active_flavor, gem: "metanorma-active-flavor",
+          model_root: "Metanorma::ActiveFlavor::Document::Root"))
+        Metanorma::Core::Flavors.register(Metanorma::Core::Flavor.new(
+          name: :inactive_flavor, gem: "metanorma-inactive-flavor",
+          model_root: "Metanorma::InactiveFlavor::Document::Root"))
+
+        Metanorma::Compile::RactorSeal.seal!
+        raise "active autoload resolved before request" unless
+          Metanorma::ActiveFlavor.autoload?(:Payload)
+
+        Metanorma::Compile::RactorSeal.seal_flavors!(:active_flavor)
+        raise "active autoload not resolved" if
+          Metanorma::ActiveFlavor.autoload?(:Payload)
+        raise "inactive autoload resolved" unless
+          Metanorma::InactiveFlavor.autoload?(:Payload)
+
+        probe = Ractor.new do
+          value = Metanorma::ActiveFlavor::Payload::VALUE
+          value.frozen? && value == "active"
+        end
+        got = Timeout.timeout(60) do
+          defined?(Ractor::Port) ? probe.value : probe.take
+        end
+        raise "worker probe #{got.inspect}" unless got == true
+        puts "ACTIVE_FLAVOR_ONLY_OK"
+      end
+    RUBY
+    expect(status.success?).to be(true), out
+    expect(out).to include("ACTIVE_FLAVOR_ONLY_OK")
   end
 
   it "renders an IsoDoc I18n Liquid template in a worker as in main" do

@@ -140,10 +140,70 @@ module Metanorma
 
       def contenthash(elem)
         # Bibliography retrieval dates change on cache refresh, not content edits.
-        text = elem.xpath(".//text()[not(ancestor::*[local-name()='fetched'])]")
+        # The descendant-text query rides the native engine; the `fetched`
+        # exclusion is a parent walk, because an ancestor step inside the
+        # predicate sends the whole query to the Ruby engine — once per
+        # hashed anchor (949 calls on a mid-size standard).
+        text = elem.xpath(".//text()").reject { |t| fetched_text?(t) }
           .map(&:text).join
-        Digest::MD5.hexdigest("#{elem.path}////#{text}")
+        Digest::MD5.hexdigest("#{node_path(elem)}////#{text}")
           .sub(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "_\\1-\\2-\\3-\\4-\\5")
+      end
+
+      # The same XPath string as Moxml::NodeBehavior#path, without the
+      # per-ancestor select/find_index allocations: hashing anchors calls
+      # this for every caption and identifier, and the path walk was the
+      # dominant cost of contenthash on table-heavy documents.
+      def node_path(node)
+        return "/" if node.document?
+
+        segments = []
+        current = node
+        while current && !current.document?
+          segments.unshift(node_path_segment(current))
+          current = current.parent
+        end
+        "/#{segments.join('/')}"
+      end
+
+      def node_path_segment(node)
+        element = node.element?
+        name = element ? node.name : node.path_type_test
+        parent = node.parent or return name
+
+        count, index = node_path_position(parent, node, element, name)
+        count > 1 ? "#{name}[#{index}]" : name
+      end
+
+      def node_path_position(parent, node, element, name)
+        count = 0
+        index = nil
+        parent.children.each do |child|
+          next unless node_path_sibling?(child, element, name)
+
+          count += 1
+          index = count if index.nil? &&
+            (child.equal?(node) || child == node)
+        end
+        [count, index]
+      end
+
+      def node_path_sibling?(child, element, name)
+        if element
+          child.element? && child.name == name
+        else
+          !child.element? && child.path_type_test == name
+        end
+      end
+
+      def fetched_text?(node)
+        current = node.parent
+        while current&.element?
+          return true if current.name == "fetched"
+
+          current = current.parent
+        end
+        false
       end
     end
   end

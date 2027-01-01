@@ -20,8 +20,9 @@ module Metanorma
       # Keep these names below the root. In particular, formulas consume
       # their own fmt-footnote-container.
 
-      def self.prune(document)
-        root = document.root
+      # Removes root-level presentation metadata from +root+ (the
+      # document root element, or a collection member root).
+      def self.prune(root)
         return unless root
 
         namespace = root.namespace&.href

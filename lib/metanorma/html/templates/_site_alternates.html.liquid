@@ -1,0 +1,3 @@
+<nav class="site-editions" aria-label="{{ label | escape }}">
+  {% for alt in alternates %}<a href="{{ alt.href | escape }}" hreflang="{{ alt.lang | escape }}" lang="{{ alt.lang | escape }}"{% if alt.current %} aria-current="page"{% endif %}>{{ alt.label | escape }}</a>{% endfor %}
+</nav>

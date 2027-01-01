@@ -25,6 +25,12 @@ module IsoDoc
         super.deep_merge(y)
       end
 
+      def i18n_pack_extra_cache_key
+        config = configuration.i18nyaml
+        file = config.is_a?(Hash) ? config[@lang] : config
+        file.nil? ? nil : i18n_yaml_content_digest(file)
+      end
+
       include Utils
     end
   end

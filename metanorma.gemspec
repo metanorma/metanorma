@@ -19,8 +19,6 @@ Gem::Specification.new do |spec|
   spec.homepage      = "https://github.com/metanorma/metanorma"
   spec.license       = "BSD-2-Clause"
 
-  spec.bindir        = "exe"
-  spec.executables   = ["metanorma-document"]
   spec.require_paths = ["lib"]
   spec.files         = `git ls-files -z`.split("\x0").reject do |f|
     f.match(%r{^(test|spec|features|bin|.github)/}) \
@@ -32,6 +30,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency "asciidoctor", "~> 2.0.0"
   spec.add_dependency "base64"
   spec.add_dependency "bigdecimal"
+  # 3.0.14 supports the AsciiDoc bindings and uses the same lutaml gem as
+  # Metanorma. Later releases dropped the ceradoc/metanorma builder.
+  spec.add_dependency "ceradoc", ">= 3.0.14", "< 3.0.24"
+  # The standalone frontend autoloads MetanormaInput from 2.0.57.
+  spec.add_dependency "ceradoc-adoc", "~> 2.0", ">= 2.0.57"
   spec.add_dependency "concurrent-ruby"
   spec.add_dependency "crass", "~> 1.0.0"
   spec.add_dependency "csv"
@@ -52,13 +55,13 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mml", "~> 2.4"
   spec.add_dependency "mn2pdf", ">= 2.13"
   spec.add_dependency "moxml", "~> 0.6.55"
-  # Not used here: the flavor gems still use Nokogiri without declaring it.
-  spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "plurimath", "~> 0.12.6"
   spec.add_dependency "png_conform", "~> 0.1.7"
+  spec.add_dependency "precono", "~> 0.1"
   spec.add_dependency "pubid", "~> 2.0.3"
   spec.add_dependency "relaton", "~> 3.1.30", ">= 3.1.53"
-  spec.add_dependency "rhoella", "~> 0.3.4"
+  # 0.3.72 falls back to lambdas on Ruby 3, where Ractors cannot share Methods.
+  spec.add_dependency "rhoella", "~> 0.3.72"
   spec.add_dependency "rhoella-cldr", "~> 0.2.5"
   spec.add_dependency "roman-numerals"
   spec.add_dependency "rubyzip", "~> 3.7"

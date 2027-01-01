@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<standard xmlns:mml="http://www.w3.org/1998/Math/MathML" dtd-version="1.0">
+  <front>
+    <std-meta>
+      <title-wrap lang="en"><main>Widget Specification</main></title-wrap>
+      <content-language>en</content-language>
+      <std-ident>
+        <originator>ISO</originator>
+        <doc-number>123</doc-number>
+      </std-ident>
+      <pub-date>2024</pub-date>
+    </std-meta>
+  </front>
+  <body>
+    <sec id="sec_scope">
+      <label>1</label>
+      <title>Scope</title>
+      <p id="p1">This document covers <bold>widgets</bold> and refers to <xref ref-type="sec" rid="sec_scope">Clause 1</xref>.</p>
+      <p id="p2">A second paragraph with <italic>emphasis</italic> and <monospace>code</monospace>.</p>
+      <list list-type="bullet">
+        <list-item>
+          <p>First item</p>
+        </list-item>
+        <list-item>
+          <p>Second item</p>
+        </list-item>
+      </list>
+      <table-wrap id="table1">
+        <label>Table 1</label>
+        <caption>
+          <title>Widget parameters</title>
+        </caption>
+        <table>
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Size</td>
+              <td>Large</td>
+            </tr>
+          </tbody>
+        </table>
+      </table-wrap>
+    </sec>
+  </body>
+  <back>
+    <ref-list content-type="bibl">
+      <title>Bibliography</title>
+      <ref id="ref1">
+        <mixed-citation>ISO 1, Widgets</mixed-citation>
+      </ref>
+    </ref-list>
+  </back>
+</standard>

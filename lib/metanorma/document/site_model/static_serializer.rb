@@ -43,6 +43,26 @@ module Metanorma
           },
         }.freeze
 
+        # Site profile label name → shared i18n table key. Where the
+        # site profile declares no label, the document i18n pack for the
+        # page language supplies it (e.g. contents → table_of_contents
+        # → 目次 in zh-Hans); the English fallback passed by the caller
+        # is kept when the table has no value.
+        I18N_LABEL_KEYS = {
+          home: "home",
+          documents: "documents",
+          all_documents: "all_documents",
+          contents: "table_of_contents",
+          on_this_page: "on_this_page",
+          previous: "previous",
+          next: "next",
+          search: "search",
+          no_results: "no_results",
+          skip_to_content: "skip_to_content",
+          not_found: "not_found",
+        }.freeze
+        Ractor.make_shareable(I18N_LABEL_KEYS)
+
         NAV_SCRIPT = <<~'JS'
           (function(){
             function normalize(value){
@@ -1321,6 +1341,7 @@ module Metanorma
           meta = @model.metadata || Metadata.new
           title = primary&.title || route.title || route.path
           language = route.locale.to_s.empty? ? meta.language : route.locale
+          @current_language = language
           profile = RenderHelpers.theme_profile_name(@model)
           profile_attr = ""
           unless profile.empty?
@@ -1366,6 +1387,8 @@ module Metanorma
             "</html>",
           )
           "#{lines.join("\n")}\n"
+        ensure
+          @current_language = nil
         end
 
         def render_head(route, primary, meta, title)
@@ -1503,7 +1526,24 @@ module Metanorma
         def profile_label(name, fallback)
           labels = @model.site_profile&.labels
           value = labels ? labels.public_send(name).to_s : ""
-          value.empty? ? fallback : value
+          return value unless value.empty?
+
+          key = I18N_LABEL_KEYS[name]
+          return fallback unless key
+
+          Metanorma::Document::I18nLabels.label(
+            i18n_table(current_language), key, fallback,
+          )
+        end
+
+        # The shared i18n table for +language+, cached per page language.
+        def i18n_table(language)
+          @i18n_tables ||= {}
+          @i18n_tables[language.to_s] ||= Metanorma::Document::I18nLabels.table(language)
+        end
+
+        def current_language
+          @current_language || @model.metadata&.language || "en"
         end
 
         def structured_data_lines(route, primary, meta, title)

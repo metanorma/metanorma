@@ -31,7 +31,7 @@ module Metanorma
       # --- Text & backgrounds ---
       attribute :text_color, :string, default: -> { "#1a1a2e" }
       attribute :text_light, :string, default: -> { "#4a4a6a" }
-      attribute :text_muted, :string, default: -> { "#8888a0" }
+      attribute :text_muted, :string, default: -> { "#6b6b84" }
       attribute :bg, :string, default: -> { "#fff" }
       attribute :bg_light, :string, default: -> { "#fafbff" }
       attribute :border, :string, default: -> { "#e0e2ee" }
@@ -104,6 +104,12 @@ module Metanorma
 
       # --- Arbitrary per-element CSS overrides ---
       attribute :extra_css, :string
+
+      # --- Publisher site chrome ---
+      # The top bar rendered before the document header on standalone
+      # document HTML: brand and navigation links (see SiteChrome). The
+      # per-document breadcrumb and edition switcher are Generator options.
+      attribute :site_chrome, SiteChrome
 
       # --- Publisher metadata ---
       #
@@ -220,15 +226,41 @@ module Metanorma
         end
       end
 
+      # A theme loaded from the theme registries is shared by every render
+      # of the Context: parsing the YAML and its parent theme is the same
+      # answer for every page. The cached prototype is never handed out —
+      # each caller gets its own dup, because rendering applies document
+      # fonts to the theme it renders with.
       def self.load(flavor, chain: [])
         name = flavor.to_s
+        validate_theme_name!(name, chain)
+        return load_uncached(name, chain) unless chain.empty?
+
+        cached_theme(name)
+      end
+
+      def self.validate_theme_name!(name, chain)
         unless /\A[a-z0-9][a-z0-9_-]*\z/.match?(name)
           raise ArgumentError, "Invalid theme name: #{name.inspect}"
         end
-        if chain.include?(name)
-          raise ArgumentError, "Theme inheritance cycle: #{(chain + [name]).join(' -> ')}"
-        end
+        return unless chain.include?(name)
 
+        raise ArgumentError,
+              "Theme inheritance cycle: #{(chain + [name]).join(' -> ')}"
+      end
+
+      def self.cached_theme(name)
+        context = Metanorma::Context.current
+        cache = context.fetch(:metanorma_html_theme_cache) { {} }
+        key = [name, extra_themes_dirs.dup, single_theme_dirs.dup]
+        prototype = cache[key] ||
+          context.synchronize(:metanorma_html_theme_cache) do
+            cache[key] ||= load_uncached(name, [])
+          end
+        prototype.dup
+      end
+
+      def self.load_uncached(name, chain)
         single_theme_dirs.each do |dir|
           next unless File.basename(dir) == name
 
@@ -342,25 +374,50 @@ module Metanorma
           raise ArgumentError, "Unknown theme key #{key.inspect}: #{path}" unless definition
           next if value.nil?
 
-          record = definition.type.is_a?(Class) &&
-            definition.type < Lutaml::Model::Serializable
-          valid = if record
-                    value.is_a?(Array) && value.all? do |item|
-                      item.is_a?(Hash) && item.keys.all?(String) &&
-                        item.values.all?(String)
-                    end
-                  elsif definition.collection?
-                    value.is_a?(Array) && value.all?(String)
-                  elsif definition.type == Lutaml::Model::Type::Hash
-                    value.is_a?(Hash) && value.all? { |k, v| k.is_a?(String) && v.is_a?(String) }
-                  elsif definition.type == Lutaml::Model::Type::Boolean
-                    BOOLEAN_VALUES.include?(value)
-                  else
-                    value.is_a?(String)
-                  end
-          raise ArgumentError, "Invalid theme value for #{key}: #{path}" unless valid
+          unless valid_theme_value?(definition, value)
+            raise ArgumentError, "Invalid theme value for #{key}: #{path}"
+          end
         end
         validate_logo_records!(config, path)
+      end
+
+      # A theme value must match its attribute's declaration: a record (or a
+      # collection of records) carries the record class's own attributes,
+      # recursively; collections of scalars, hashes and booleans keep their
+      # declared types.
+      def self.valid_theme_value?(definition, value)
+        type = definition.type
+        if record_type?(type)
+          if definition.collection?
+            value.is_a?(Array) && value.all? { |item| valid_record_value?(type, item) }
+          else
+            valid_record_value?(type, value)
+          end
+        elsif definition.collection?
+          value.is_a?(Array) && value.all?(String)
+        elsif type == Lutaml::Model::Type::Hash
+          value.is_a?(Hash) && value.all? { |k, v| k.is_a?(String) && v.is_a?(String) }
+        elsif type == Lutaml::Model::Type::Boolean
+          BOOLEAN_VALUES.include?(value)
+        else
+          value.is_a?(String)
+        end
+      end
+
+      def self.record_type?(type)
+        type.is_a?(Class) && type < Lutaml::Model::Serializable
+      end
+
+      def self.valid_record_value?(klass, value)
+        return false unless value.is_a?(Hash) && value.keys.all?(String)
+
+        value.all? do |key, item|
+          definition = klass.attributes[key.to_sym]
+          next false unless definition
+          next true if item.nil?
+
+          valid_theme_value?(definition, item)
+        end
       end
 
       # Record entries are string-keyed string-valued mappings carrying
@@ -421,13 +478,17 @@ module Metanorma
         theme_template_directories.first
       end
 
+      # The renderer asks for the template directories on every
+      # render_liquid to key its resolver; the filesystem answer is
+      # fixed for the theme instance (resource_dirs reads immutable
+      # configuration), so it is probed once.
       def theme_template_directories
-        resource_dirs.map { |dir| File.join(dir, "templates") }
+        @theme_template_directories ||= resource_dirs.map { |dir| File.join(dir, "templates") }
           .select { |dir| File.directory?(dir) }
       end
 
       def theme_assets_dir
-        resource_dirs.map { |dir| File.join(dir, "assets") }
+        @theme_assets_dir ||= resource_dirs.map { |dir| File.join(dir, "assets") }
           .find { |dir| File.directory?(dir) }
       end
 

@@ -24,10 +24,14 @@ require_relative "relaton/render-isodoc/general"
 module IsoDoc
   class << self
     # Publish this namespace's own constants as shareable data for
-    # worker Ractors; called from the main Ractor's seal step.
+    # worker Ractors; called from the main Ractor's seal step. Autoloads
+    # under IsoDoc belong to the flavor gems (isodoc/<flavor>/...): the
+    # flavors a worker compiles are resolved by RactorSeal.seal_flavors!,
+    # so this core walk must not load an unrelated flavor's load path.
     def publish_ractor_state!
-      Metanorma::Core::RactorPublication.publish_constants!(self,
-                                                             tolerant: true)
+      Metanorma::Core::RactorPublication.publish_constants!(
+        self, tolerant: true, resolve_autoloads: false
+      )
     end
   end
 end

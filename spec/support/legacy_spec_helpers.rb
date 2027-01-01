@@ -4,7 +4,7 @@ require "date"
 require "fileutils"
 
 # Assertion helpers the compile and collection specs restored from
-# metanorma-legacy call (spec/collection, spec/compile, spec/iala_parity_spec,
+# metanorma-legacy call (spec/collection, spec/compile,
 # spec/metanorma/collection_image_relocation_spec). They lived in
 # metanorma-legacy's spec_helper, which this gem's spec_helper does not carry,
 # so they are kept here verbatim: the specs stay at their original paths and

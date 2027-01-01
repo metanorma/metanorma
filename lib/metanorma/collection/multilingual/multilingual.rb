@@ -379,10 +379,10 @@ module Metanorma
                   <xsl:copy-of select="@displayorder"/>
                   <xsl:copy-of select="."/>
                 </xsl:element>
-                <xsl:if test="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id() = $curr_id]]">
+                <xsl:if test="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id(.) = $curr_id]]">
                   <xsl:element name="cross-align" namespace="https://www.metanorma.org/ns/bipm">
-                  <!-- <xsl:copy-of select="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id() = $curr_id]][1]/@element-number"/> -->
-                  <xsl:for-each select="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id() = $curr_id]]">
+                  <!-- <xsl:copy-of select="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id(.) = $curr_id]][1]/@element-number"/> -->
+                  <xsl:for-each select="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id(.) = $curr_id]]">
                     <xsl:if test="position() = 1">
                       <xsl:copy-of select="@element-number"/>
                     </xsl:if>
@@ -408,7 +408,7 @@ module Metanorma
                 <xsl:copy-of select="."/>
 
                 <!-- copy next elements until next element with cross-align=true -->
-                <xsl:for-each select="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id() = $curr_id]]">
+                <xsl:for-each select="following-sibling::*[(not(@cross-align) or not(@cross-align='true')) and preceding-sibling::*[@cross-align='true'][1][generate-id(.) = $curr_id]]">
                   <xsl:copy-of select="."/>
                 </xsl:for-each>
               </xsl:element>
@@ -455,7 +455,7 @@ module Metanorma
             </xsl:copy>
           </xsl:template>
 
-          <xsl:template match="//*[local-name()='doc-container'][1]">
+          <xsl:template match="*[local-name()='doc-container'][1]">
             <xsl:copy>
             <xsl:apply-templates select="@* | node()" mode="multi_columns"/>
             </xsl:copy>
@@ -467,7 +467,7 @@ module Metanorma
             </xsl:copy>
           </xsl:template>
 
-          <xsl:template match="//*[local-name()='doc-container'][position() &gt; 1]">
+          <xsl:template match="*[local-name()='doc-container'][position() &gt; 1]">
           </xsl:template>
 
                   <!-- =================== -->
@@ -625,11 +625,14 @@ module Metanorma
       end
 
       def htmlconv
-        x = Asciidoctor.load nil, backend: Util::taste2flavor(@flavor)
+        x = Asciidoctor.load nil, backend: Util::flavor_backend(@flavor)
         x.converter.html_converter(@converter_opt)
       end
 
       def to_bilingual(input)
+        # The two-column transform looks up the matching translation for
+        # every aligned element. It runs through Moxml's XSLT support on
+        # the default adapter.
         ctx = Moxml.new
         presxml = ctx.parse(input)
         doc_first_input = xmldoc(presxml.at("//xmlns:doc-container[1]"))

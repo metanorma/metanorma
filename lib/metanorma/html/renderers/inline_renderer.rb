@@ -43,6 +43,9 @@ module Metanorma
 
               next if allow_filter && !allow_filter.include?(attr_name)
 
+              # read through its source element, never on its own
+              next if attr_name == :presentation_semx
+
               coll = node.public_send(attr_name)
               obj = if coll.is_a?(Array)
                       idx = indices[attr_name]
@@ -51,6 +54,7 @@ module Metanorma
                     else
                       coll
                     end
+              obj = presented_svgmap(node, obj) if attr_name == :svgmaps
               yield :element, obj if obj && block
             end
           end
@@ -82,12 +86,26 @@ module Metanorma
 
               Array(safe_attr(node, rule.to)).each do |child|
                 next unless child.is_a?(Lutaml::Model::Serializable)
+                next if rule.to == :presentation_semx
 
                 yield :element, child
               end
             end
           end
           true
+        end
+
+        # isodoc keeps <svgmap> as the source, its figure unnumbered, and
+        # follows it with <semx element="svgmap"> holding the figure as
+        # presented. The <target> link rewrites stay on the source.
+        def presented_svgmap(node, svgmap)
+          semx = Array(safe_attr(node, :presentation_semx)).find do |s|
+            s.element_attr == "svgmap" && s.source == svgmap&.id
+          end
+          return svgmap unless semx&.figure_child&.any?
+
+          svgmap.class.new(id: svgmap.id, class_attr: svgmap.class_attr,
+                           figure: semx.figure_child, target: svgmap.target)
         end
 
         def build_semx_skip_set(node)
@@ -805,11 +823,11 @@ module Metanorma
 
           # An empty <math/> or empty asciimath is not a rendering: the
           # semantic stem stays visible when this returns nil.
-          math_items = math_items.reject { |m| Array(m.element_order).empty? }
-          if math_items.any?
+          present_math = math_items.reject { |m| Array(m.element_order).empty? }
+          if present_math.any?
             return render_liquid("_math_container.html.liquid", {
                                    "data_attrs" => data_attrs,
-                                   "content" => math_items.map(&:to_xml).join,
+                                   "content" => present_math.map(&:to_xml).join,
                                  })
           end
 
@@ -818,6 +836,21 @@ module Metanorma
             return render_liquid("_stem_span.html.liquid", {
                                    "data_attrs" => data_attrs,
                                    "text" => text,
+                                 })
+          end
+
+          # maths_just_numeral replaces the MathML of a lone numeral with
+          # its formatted value written directly into the semx (e.g. 0x17
+          # for 23, with a <sup> when the notation is scientific), so the
+          # slice has no <math> or asciimath to render. Render that text;
+          # trimming drops any layout whitespace around it.
+          return nil unless math_items.empty? && ascii_items.empty?
+
+          formatted = render_semx_content(semx).to_s.strip
+          unless formatted.empty?
+            return render_liquid("_stem_span.html.liquid", {
+                                   "data_attrs" => data_attrs,
+                                   "text" => formatted,
                                  })
           end
           nil

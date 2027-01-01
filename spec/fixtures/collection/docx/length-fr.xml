@@ -1,0 +1,14 @@
+<metanorma xmlns="https://www.metanorma.org/ns/bipm" type="presentation" flavor="standoc">
+  <bibdata type="standard">
+    <title type="main" language="fr">Mesure de longueur</title>
+    <docidentifier primary="true">JCGM 1 (FR)</docidentifier>
+    <language>fr</language>
+    <script>Latn</script>
+  </bibdata>
+  <sections>
+    <clause id="units" displayorder="1">
+      <fmt-title depth="1">Unités</fmt-title>
+      <p id="length">Mesurer la longueur en mètres.</p>
+    </clause>
+  </sections>
+</metanorma>

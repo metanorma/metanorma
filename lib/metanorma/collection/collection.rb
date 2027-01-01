@@ -3,6 +3,7 @@ require "relaton/bib"
 require_relative "../../metanorma/utils"
 require "moxml"
 require_relative "util/util"
+require_relative "input_closure"
 require_relative "change_set"
 require_relative "util/disambig_files"
 require_relative "config/bibdata_parser"
@@ -269,7 +270,7 @@ module Metanorma
     end
 
     def prefatory_parse_semantic(cnt)
-      c = Asciidoctor.convert(cnt, backend: Util::taste2flavor(flavor).to_sym,
+      c = Asciidoctor.convert(cnt, backend: Util::flavor_backend(flavor),
                                    header_footer: true)
       x = Moxml.parse(c, strict: false)
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }

@@ -36,10 +36,22 @@ RSpec.describe "document HTML shell" do
     expect(doc.css("body > a.skip-nav").size).to eq(0)
   end
 
+  it "includes the section component's annex title rule" do
+    styles = doc.css("style").map(&:text).join("\n")
+    expect(styles).to match(/^\s*\.annex-title\s*\{/)
+  end
+
   it "emits the reader label map for the JS components" do
     labels = doc.at_css("script").text
     expect(labels).to include("window.MN_LABELS")
     expect(labels).to include("search_document")
+  end
+
+  it "emits the bilingual reader bar labels in the label map" do
+    labels = doc.at_css("script").text
+    expect(labels).to include("bilingual_bar_title")
+    expect(labels).to include("bilingual_view_both")
+    expect(labels).to include("bilingual_colhead_zh")
   end
 
   it "localizes the header controls from the i18n table" do

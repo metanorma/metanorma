@@ -1,0 +1,211 @@
+= Jing and leptris RelaxNG comparison
+
+The comparison uses the same semantic XML bytes for both validators.
+Jing runs with `-i`, as the old validator did, against the complete
+Standoc grammar from `ea502f325` (the parent of the Jing removal commit
+`27afe5e1d`). Leptris runs through `schema_validate_errors` against
+both that grammar and the current Standoc grammar. Jing 20091111
+rejects the current grammar at compile time with a duplicate
+`untitled` attribute, so the shared historical grammar isolates the
+engine change.
+
+== Inputs and interpretation
+
+The local run used the `metanorma.source.files` lists in the available
+`mn-samples-*` checkouts, expanding collection manifests and deduplicating
+source paths. For SWF and WMO the inputs were the `document.adoc` files
+under `sources/`. All samples were converted with the Standoc backend,
+with `novalid`, `nodoc`, `no-isobib` and `no-isobib-cache` set.
+Only successfully produced semantic XML entered the comparison. This
+exercises the shared Standoc schema across source corpora. Flavor-specific
+grammars may accept documents that the Standoc grammar rejects.
+
+The comparison ran on arm64 macOS with Ruby 3.4.8, leptris 1.10.19.0
+and an offline historical baseline from Jing 20091111 on Java 8.
+Each XML input was timed once per engine and grammar. Conversion jobs
+ran concurrently, so the timings measure this run under load.
+Jing launched a fresh process for every input. Each leptris run used a
+loaded Ruby process and compiled the grammar once per document.
+
+== Original run before the parity fixes
+
+There were 33 local checkouts with eligible inputs. A further checkout
+contained only Word sources. Two PLATEAU checkouts exhausted the XML
+conversion timeout on every input. The other gaps in the table occurred
+before schema validation, including timeouts and a title conversion error.
+These counts describe the available sample sources, not the full
+flavor-specific release sweep.
+
+The run paired 266 inputs (283,754,685 bytes) across 31 repositories.
+Jing accepted six. Leptris accepted five of those six. Both validators
+rejected the other 260 with the historical grammar. A shared rejection
+counts toward verdict agreement even when the two reports contain
+different errors. Jing emitted 113,949 errors and leptris 2,965.
+
+The table holds the grammar constant. Valid counts documents accepted by
+Jing. Agreement counts equal validity verdicts, including rejections by
+both validators. Exact counts documents with identical multisets of
+line/column pairs, including empty multisets. Positions shows equal pairs
+over comparable pairs using the matching rule below. Times are sums of
+per-document elapsed seconds.
+
+[cols="2,1,1,1,1,1,1,1,1",options="header"]
+|===
+|Sample suffix |Sources |Paired |Valid |Agreement |Exact |Positions |Jing (s) |Leptris (s)
+|cc |1 |1 |0 |1 |0 |4/4 |11.83 |0.64
+|cie |5 |5 |0 |5 |2 |14/16 |40.76 |5.05
+|csa |1 |1 |0 |1 |1 |1/1 |7.25 |0.15
+|dsa |1 |1 |0 |1 |1 |2/2 |4.35 |0.12
+|elf |11 |11 |0 |11 |8 |28/28 |125.03 |11.80
+|en |9 |9 |0 |9 |9 |17/17 |104.61 |3.75
+|enosema |3 |3 |0 |3 |3 |6/6 |28.53 |5.57
+|gb |10 |10 |0 |10 |0 |20/20 |107.69 |15.95
+|iala |25 |25 |0 |25 |24 |26/27 |268.04 |30.51
+|icc |8 |5 |1 |5 |2 |9/11 |49.47 |76.82
+|iec |2 |2 |0 |2 |0 |4/4 |17.91 |3.28
+|ieee |1 |1 |0 |1 |0 |1/1 |9.96 |0.59
+|ieee-private |4 |4 |2 |4 |3 |4/4 |40.25 |9.02
+|ietf |23 |23 |0 |23 |22 |23/23 |266.95 |13.55
+|iho |9 |9 |0 |9 |6 |14/14 |111.57 |29.87
+|iso-private |1 |1 |0 |1 |0 |3/3 |19.79 |0.33
+|itu |23 |22 |0 |22 |5 |29/30 |247.40 |54.87
+|jcgm |2 |2 |0 |2 |0 |5/5 |25.91 |41.26
+|jis |12 |12 |0 |12 |1 |21/23 |143.92 |25.84
+|m3aawg |3 |3 |0 |3 |2 |8/8 |43.94 |0.59
+|mbxif |10 |10 |3 |9 |2 |17/17 |112.58 |14.76
+|mpfa |6 |6 |0 |6 |4 |9/9 |57.76 |4.65
+|nist |14 |14 |0 |14 |9 |14/14 |179.12 |52.96
+|ogc |23 |23 |0 |23 |11 |29/29 |270.59 |44.65
+|oiml |36 |35 |0 |35 |8 |82/92 |288.53 |94.89
+|pdfa |11 |11 |0 |11 |1 |15/17 |163.34 |12.84
+|plateau |2 |0 |0 |0 |0 |0/0 |0.00 |0.00
+|plateau-cg3 |2 |0 |0 |0 |0 |0/0 |0.00 |0.00
+|ribose |2 |2 |0 |2 |1 |4/4 |28.76 |2.43
+|standoc |1 |1 |0 |1 |0 |2/2 |12.47 |3.04
+|swf |3 |3 |0 |3 |1 |4/4 |25.40 |1.95
+|un |10 |10 |0 |10 |2 |13/13 |118.12 |12.80
+|wmo |1 |1 |0 |1 |0 |4/4 |12.74 |1.91
+|Total |275 |266 |6 |265 |128 |432/452 |2944.56 |576.43
+|===
+
+On the historical grammar the validators disagreed on one verdict.
+Leptris took 576.43 seconds against 2944.56 seconds
+for Jing (5.11 times as fast). With the current grammar
+leptris took 571.02 seconds and agreed with
+Jing's historical verdict on 264 of 266 documents.
+Both runs matched 432 of 452 comparable positions. Only 128 documents
+had identical sets of positions. Recovery after the first failure can
+produce very different diagnostic counts.
+For example, on the first ICC sample Jing reports the incomplete clause
+at its closing tag (29, 10) and leptris at its opening tag (27, 10).
+Both reports identify the same clause.
+
+Two inputs illustrate why the grammar must be held constant:
+
+* `mn-samples-mbxif/sources/cax-if/ts-53j-v1.0/document.adoc` was rejected
+  by both engines on the archived schema. The current grammar accepts
+  its floating titles.
+* `mn-samples-mbxif/sources/mbx-if/gg-v2.0/document.adoc` at `4f1dbb33`
+  passed Jing. With the identical archived grammar, leptris returned
+  `false` from `valid?` and 17 findings from `validate_report`.
+
+== Replay after the parity fixes
+
+This independent run regenerated the XML and recorded fresh Jing results.
+It covered 268 documents (527,429,850 bytes) from 33 repositories. The
+31-repository group again produced 266 inputs. Conversion success varied
+within ICC, ITU, NIST and OIML. The original table above preserves the
+first measurement. These counts describe the available sample sources,
+not the full flavor-specific release sweep.
+
+Both PLATEAU checkouts had a 1,800-second conversion limit per source.
+`001-v5` and `001-cg3pre` reached the limit. `002-v5` converted in
+617.34 seconds and `002-cg3pre` in 1,071.20 seconds. Both validators
+rejected both XML documents under the shared Standoc grammar.
+
+[options="header"]
+|===
+|Group |Paired |Valid |Agreement |Exact |Positions |Jing (s) |Leptris (s)
+|31 original repositories |266 |6 |266 |149 |448/450 |1960.404 |766.932
+|plateau |1 |0 |1 |0 |7/7 |19.054 |117.676
+|plateau-cg3 |1 |0 |1 |0 |0/0 |17.240 |90.129
+|Total |268 |6 |268 |149 |455/457 |1996.699 |974.737
+|===
+
+The paired runs used SHA-256 to check the input bytes. On the shared
+grammar both engines accepted six documents and rejected 262. Jing
+emitted 114,121 errors and leptris emitted 3,164. Timings include
+concurrent workloads and sum one measurement per input. The two
+PLATEAU documents took longer in leptris. On the shipped grammar
+leptris took 983.917 seconds and accepted one additional document,
+the CAX-IF floating-title case above.
+
+The bookmark pattern already requires an ID and allows only attributes.
+Removing the redundant `<empty/>` after `RequiredId` preserves that
+constraint. To reproduce the shared grammar, copy the validation RNG
+files from the parent of the Jing removal commit and apply only the
+bookmark change in `basicdoc.rng`.
+Both engines compiled this same grammar. Jing reproduced the original
+verdict and complete error list for each XML input in the replay.
+Both engines accepted the full MBx-IF document. The spec also checks the
+reduced case with a paragraph, a list, and a subclause containing an
+anchored bookmark, plus invalid controls. The full document's Jing record
+for this run is:
+
+[source,json]
+----
+{"path":"xml/mn-samples-mbxif/sources/mbx-if/gg-v2.0/document.xml","sha256":"6b578b8ff5838f57c31f3f58729e390caf0f0a341b3c2c01e027804e46fe0e33","seconds":10.591741000069305,"errors":[]}
+----
+
+The original 20 shifts included 17 incomplete elements and one column
+after Japanese text. Leptris combines an incomplete element's opening
+line with its closing column. Standoc now locates the closing line in
+the parsed document and converts UTF-8 byte columns to UTF-16 code
+units. This also resolves seven attribute positions in the PLATEAU SVG.
+
+The replay retains both remaining message pairs in `moved`. The XML
+paths in `different_parents` show where recovery reached different
+elements. Each position points immediately after its own opening tag.
+
+[options="header"]
+|===
+|Source |Jing |Leptris
+|JIS Z 8301:2019 |6262:50, `td/note` |3598:50, `clause/note`
+|PDF Association tagged PDF syntax |189:52, `example/figure` |350:52, `clause/figure`
+|===
+
+All 455 findings paired at the same XML site agree on line and column.
+The two recovery differences above remain in the 457 message pairs.
+The engines produced identical complete position lists on 149 inputs.
+
+== Replay
+
+Keep each semantic XML file and its corresponding historical Jing run.
+Record one JSON object per line with these fields:
+
+[cols="1,3",options="header"]
+|===
+|Field |Value
+|`path` |XML path relative to the input directory.
+|`sha256` |SHA-256 digest of the exact XML supplied to Jing.
+|`seconds` |Wall-clock seconds for the historical validation command, including JVM startup and schema compilation.
+|`errors` |Jing errors as arrays of `[line, column, message]`. Use an empty array only for successful validation. Treat schema compilation errors and other process failures as failed measurements.
+|===
+
+[source,shell]
+----
+safe-run bundle exec ruby -Ilib script/benchmark_schema.rb baseline.jsonl xml-dir archived-schema/standoc-compile.rng
+----
+
+Omit the third argument to test the current Standoc grammar. The replay
+checks input digests and emits per-document validity, diagnostic counts,
+position differences and both timings. It matches diagnostic messages up
+to the semicolon and pairs positions in source order when both engines
+report the same number of that diagnostic. Compare `jing_errors` and
+`leptris_errors` with `comparable` to see which findings had no pair.
+The leptris time includes schema staging and compilation, reading and
+parsing XML, and validation. Both times exclude document conversion.
+
+The schema specs replay Jing's results for the pinned IALA R1025 sample
+and a positive control with isolated invalid-attribute and invalid-child
+variants. RSpec and the replay command both run without Jing or Java.

@@ -209,10 +209,22 @@ module DocxContentCheck
       doc.root
     end
 
+    # Normative references can be stored last in <sections> but displayed
+    # earlier (OGC 19-004). Compare whole sections in display order, keeping
+    # XML order for ties and for children without a displayorder.
+    def ordered_children(node)
+      children = node.element_children
+      return children unless node.name == "sections"
+
+      children.sort_by.with_index do |child, index|
+        [child["displayorder"]&.to_i || Float::INFINITY, index]
+      end
+    end
+
     # A hidden element (a bibliography entry, a references section whose
     # entries are all hidden) is not rendered.
     def walk(node)
-      node.element_children.each do |el|
+      ordered_children(node).each do |el|
         next if SKIP.include?(el.name) || el["hidden"] == "true"
 
         handler = HANDLERS[el.name]
@@ -483,7 +495,7 @@ module DocxContentCheck
         zip.each do |entry|
           next unless entry.name.match?(%r{\Aword/[^/]+\.xml\z})
 
-          parts[entry.name] = entry.get_input_stream.read
+          parts[entry.name] = entry.get_input_stream(&:read)
         end
       end
       parts

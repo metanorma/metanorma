@@ -147,12 +147,15 @@ module Metanorma
         STANDOC_46: { category: "Images",
                       error: "Image too large for Data URI encoding: disable Data URI encoding (`:data-uri-image: false`), or set `:data-uri-maxsize: 0`",
                       severity: 0 },
-        STANDOC_47: { category: "Crossreferences",
-                      error: "mismatch of callouts (%s) and annotations (%s)",
+        STANDOC_47: { rule_id: "standoc.callouts.count", channel: "standoc",
+                      slots: { callouts: Integer, annotations: Integer },
+                      category: "Crossreferences",
+                      error: "mismatch of callouts ({callouts}) and annotations ({annotations})",
                       severity: 0 },
         STANDOC_48: { category: "Style", error: "(generic warning) %s",
                       severity: 2 },
-        STANDOC_49: { category: "Bibliography",
+        STANDOC_49: { rule_id: "standoc.references.numeric", channel: "standoc",
+                      slots: {}, category: "Bibliography",
                       error: "Numeric reference in normative references",
                       severity: 1 },
         STANDOC_50: { category: "Fatal Error", error: "%s", severity: 0 },
@@ -189,7 +192,8 @@ module Metanorma
         STANDOC_61: { category: "AsciiDoc Input",
                       error: "Improperly nested sourcecode markup: %s",
                       severity: 0 },
-        STANDOC_62: { category: "Crossreferences",
+        STANDOC_62: { rule_id: "standoc.callouts.missing-annotations",
+                      channel: "standoc", slots: {}, category: "Crossreferences",
                       error: "Sourcecode with callout markup but no annotations",
                       severity: 1 },
         STANDOC_63: { category: "Images",
@@ -243,6 +247,12 @@ module Metanorma
                       error: "Crossreference target %s points to an " \
                              "unnumbered %s block and will render as (??)",
                       severity: 1 },
+        STANDOC_77: { category: "Composition",
+                      error: "Required clause missing: %s", severity: 2 },
+        STANDOC_78: { category: "Composition",
+                      error: "Clause out of order: %s", severity: 2 },
+        STANDOC_79: { category: "Composition",
+                      error: "Clause %s requires attribute %s", severity: 2 },
         RELATON_1: { category: "Relaton",
                      error: "(Error from Relaton) %s",
                      severity: 0 },
@@ -260,8 +270,22 @@ module Metanorma
       Ractor.make_shareable(STANDOC_LOG_MESSAGES)
       # rubocop:enable Naming/VariableNumber
 
+      # STANDOC_48 remains a family alias for existing documents and
+      # extensions calling style_warning with their own wording.
+      STYLE_MESSAGES = {
+        "standoc.style.figure-title" => "Figure should have title",
+        "standoc.style.table-title" => "Table should have title",
+        "standoc.style.clause-title" => "Clause should have title",
+        "standoc.style.hanging-paragraph" => "Hanging paragraph in clause",
+      }.to_h do |code, text|
+        [code.to_sym, { rule_id: code, channel: "standoc", slots: {},
+                        legacy_id: "STANDOC_48", category: "Style",
+                        severity: 2, error: "(generic warning) #{text}" }]
+      end
+      Ractor.make_shareable(STYLE_MESSAGES)
+
       def log_messages
-        STANDOC_LOG_MESSAGES
+        STANDOC_LOG_MESSAGES.merge(STYLE_MESSAGES)
       end
     end
   end

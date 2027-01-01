@@ -30,6 +30,11 @@ module Metanorma
     # The Relaton::Logger::Configuration for this Ractor.
     attr_accessor :relaton_logger_configuration
 
+    # The frozen Metanorma::Log::Configuration for this Ractor's Precono
+    # channels (see Metanorma::Log.configure); nil means the default
+    # configuration (NullHandler).
+    attr_accessor :log_configuration
+
     # Optional callable observing compile stage boundaries:
     #   reporter.call(stage_name, :start)
     #   reporter.call(stage_name, :done, seconds, completed?)
@@ -45,13 +50,15 @@ module Metanorma
 
     def initialize(configuration: nil, generic_configuration: nil,
                    relaton_logger_configuration: nil, logger: nil,
-                   stage_reporter: nil, pdf_service: nil)
+                   stage_reporter: nil, pdf_service: nil,
+                   log_configuration: nil)
       @configuration = configuration
       @generic_configuration = generic_configuration
       @relaton_logger_configuration = relaton_logger_configuration
       @logger = logger
       @stage_reporter = stage_reporter
       @pdf_service = pdf_service
+      @log_configuration = log_configuration
       @memo = {}
       @mutexes = {}
       @counters = {}

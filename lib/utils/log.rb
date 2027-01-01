@@ -1,10 +1,11 @@
 require_relative "log_html"
-require_relative "../metanorma/diagnostic"
+require_relative "../metanorma/diagnostic/catalog"
 
 module Metanorma
   module Utils
     class Log
-      attr_accessor :suppress_log, :suppression
+      attr_accessor :suppress_log
+      attr_reader :suppression
 
       # messages: hash of message IDs to {error, severity, category}
       # severity: 0: abort; 1: serious; 2: not serious; 3: info only
@@ -20,7 +21,7 @@ module Metanorma
       def initialize(messages = {})
         @log = {}
         @suppressed_messages = []
-        @suppression = nil
+        @suppression_overrides = {}
         @suppress_log = { severity: 4, category: [], error_ids: [],
                           error_regexes: [], locations: [] }
         # copies: the message tables are frozen for the worker Ractors
@@ -30,29 +31,58 @@ module Metanorma
         end
       end
 
+      def catalog
+        @catalog ||= Metanorma::Diagnostic::Catalog.new(@msg)
+      end
+
       def add_msg(messages)
+        catalog.register(messages)
         @msg.merge!(messages)
       end
 
       # pass Nokogiri XML in, to record where all the anchors and ids
-      # are in the target document
+      # are in the target document. The ranges are built on first use
+      # by a location filter, so documents without location suppression
+      # never pay for them.
       def add_error_ranges(xml)
-        @anchor_ranges = AnchorRanges.new(xml)
+        @error_ranges_doc = xml
+        @anchor_ranges = nil
+      end
+
+      def anchor_ranges
+        @anchor_ranges ||=
+          @error_ranges_doc && AnchorRanges.new(@error_ranges_doc)
       end
 
       def add_prep(id)
         id = id.to_sym
-        @msg[id] or raise "Logging: Error #{id} is not defined!"
-        @novalid || suppress_log?(id) and return nil
-        @log[@msg[id][:category]] ||= []
-        @msg[id]
+        definition = @msg[id] or raise "Logging: Error #{id} is not defined!"
+        return if legacy_logging_disabled?(definition)
+        return if suppress_log?(id) && !invocation_policy?([id])
+
+        @log[definition[:category]] ||= []
+        definition
+      end
+
+      def legacy_ids(id)
+        [id.to_s, *Array(@msg.dig(id.to_sym, :answers_to)).map(&:to_s)]
       end
 
       def add(id, loc, display: true, params: [], stage: :validation)
         check_stage(stage)
+        id = catalog.reference(id)
+        if @msg.dig(id.to_sym, :rule_id)
+          return emit(catalog_diagnostic(id, loc, params, stage),
+                      display: display)
+        end
+
+        add_legacy(id, loc, params, stage, display)
+      end
+
+      def add_legacy(id, loc, params, stage, display)
         m = add_prep(id) or return
         msg = create_entry(loc, m[:error], m[:severity], id, params)
-        return if suppressed_message?(msg[:error])
+        return if suppressed_message?(msg[:error]) && !invocation_policy?([id])
         return unless keep_after_suppression?(msg, m, id, loc)
 
         record_entry(m[:category], msg, stage)
@@ -116,10 +146,10 @@ module Metanorma
       # rule_id in every filter and suppression rule, takes the message's
       # severity when it has none, and is also recorded in the hash store
       # under the message id, so err.html lists it as #add would.
-      def emit(diagnostic)
-        message_defaults(diagnostic)
+      def emit(diagnostic, display: true)
+        catalog.apply(diagnostic)
         keep_diagnostic?(diagnostic) or return nil
-        record_message_entry(diagnostic)
+        record_message_entry(diagnostic, display)
         store_diagnostic(diagnostic,
                          diagnostic.node_anchor || diagnostic.node_id)
       end
@@ -130,17 +160,17 @@ module Metanorma
       def diagnostics
         list = @diagnostics || []
         filter_locations? and list = list.reject do |d, range_id|
-          diagnostic_ids(d).any? do |id|
-            entry_in_suppress_range?({ error_id: id }, range_id)
-          end
+          entry_in_suppress_range?({ error_ids: diagnostic_ids(d) }, range_id)
         end
-        list.map(&:first)
+        Metanorma::Diagnostic::Report.aggregate(list.map(&:first))
       end
 
       # The ids a diagnostic answers to: its rule_id, then the message id
       # its message_ref names, when that message is defined.
       def diagnostic_ids(diagnostic)
-        [diagnostic.rule_id.to_s, message_id(diagnostic)].compact.uniq
+        ref = message_id(diagnostic)
+        legacy = ref && @msg[ref.to_sym][:legacy_id]
+        [diagnostic.rule_id.to_s, ref, legacy].compact.uniq
       end
 
       def message_id(diagnostic)
@@ -148,21 +178,21 @@ module Metanorma
         @msg.key?(ref.to_sym) ? ref : nil
       end
 
-      def message_defaults(diagnostic)
-        id = message_id(diagnostic) or return
-        diagnostic.severity.nil? or return
-        diagnostic.severity = @msg[id.to_sym][:severity]
-        diagnostic.policy ||=
-          Metanorma::Diagnostic::SEVERITY_POLICY[diagnostic.severity]
+      def catalog_diagnostic(id, loc, params, stage)
+        location, anchor, node_id = current_location(loc)
+        entry = { location: location, anchor: anchor, id: node_id,
+                  line: line(loc, ""), context: context(loc) }
+        catalog.build(id, entry, params, stage)
       end
 
-      def record_message_entry(diagnostic)
+      def record_message_entry(diagnostic, display)
         id = message_id(diagnostic) or return
         category = @msg[id.to_sym][:category]
         entry = diagnostic_entry(diagnostic)
+        entry[:error_ids] = diagnostic_ids(diagnostic)
         (@log[category] ||= []) << entry
         loc = entry[:location]
-        display_entry(category, loc.empty? ? nil : loc, entry, true)
+        display_entry(category, loc.empty? ? nil : loc, entry, display)
       end
 
       def store_diagnostic(diagnostic, range_id)
@@ -171,45 +201,95 @@ module Metanorma
       end
 
       def keep_diagnostic?(diagnostic)
-        diagnostic_filtered?(diagnostic) and return false
+        return false if @novalid
+
         action = diagnostic_suppression_action(diagnostic)
-        action.is_a?(::Hash) or return true
-        if %i(off exclude allow).include?(action[:action])
-          record_suppressed(diagnostic_entry(diagnostic), action)
-          return false
-        end
-        action[:action] == :reclassify and
+        suppression = apply_policy(diagnostic, action)
+        return !diagnostic_filtered?(diagnostic) unless suppression
+
+        record_suppressed(diagnostic_entry(diagnostic), suppression)
+        false
+      end
+
+      # A document or invocation may re-enable a catalog-suppressed rule.
+      # Only a suppression that survives resolution goes to the audit.
+      def apply_policy(diagnostic, action)
+        case action&.[](:action)
+        when :off, :exclude, :allow then return action
+        when :reclassify
           reclassify_diagnostic(diagnostic, action[:severity])
-        action[:action] == :escalate and diagnostic.policy = "error"
-        true
+        when :escalate then diagnostic.policy = "error"
+        end
+        return unless diagnostic.policy == "suppressed"
+
+        { reason: "suppressed by catalog (#{diagnostic.rule_id})" }
       end
 
-      # The suppress_log filters #add applies through add_prep and
-      # suppressed_message?; a rule without a message definition is
-      # checked on its own id and severity.
+      # An explicit invocation policy takes precedence over the document's
+      # log-filter-* attributes, including delayed location filtering.
+      def invocation_policy?(ids)
+        @invocation or return false
+        ids = legacy_ids(ids.first) if ids.one?
+        category = ids.lazy.filter_map { |id| @msg.dig(id.to_sym, :category) }
+          .first
+        !!@invocation.policy_for_ids(ids, category)
+      end
+
       def diagnostic_filtered?(diagnostic)
-        @novalid ||
-          diagnostic_ids(diagnostic).any? do |id|
-            rule_filtered?(id, diagnostic.severity)
-          end ||
-          suppressed_message?(diagnostic.message.to_s)
+        ids = diagnostic_ids(diagnostic)
+        return false if invocation_policy?(ids)
+
+        severity = diagnostic.severity
+        (!severity.nil? && @suppress_log[:severity] <= severity) ||
+          suppressed_message?(diagnostic.message.to_s) ||
+          ids.any? { |id| rule_filtered?(id) }
       end
 
-      def rule_filtered?(id, severity)
-        @suppress_log[:error_ids].include?(id) and return true
-        @msg.key?(id.to_sym) && suppress_log?(id.to_sym) and return true
-        !severity.nil? && @suppress_log[:severity] <= severity
+      def rule_filtered?(id)
+        @suppress_log[:error_ids].include?(id) ||
+          @suppress_log[:category].include?(@msg.dig(id.to_sym, :category))
       end
 
-      # The first action the hook gives for any of the diagnostic's ids.
+      # A caller-installed hook is the fallback for documents that have
+      # no configuration of their own on a shared log.
+      def suppression=(hook)
+        @default_suppression = hook
+        configure_suppression(nil, [], nil)
+      end
+
+      # A taste catalog supersedes the flavor's severity actions for
+      # these codes. Keep the inherited message filters for each alias.
+      def configure_suppression(config, taste_codes, higher, invocation: nil)
+        @suppression = config || @default_suppression
+        @invocation = invocation
+        @suppression_overrides = {}
+        return if config.nil? || taste_codes.empty?
+
+        filters = config.content_filters
+        effective = higher ? filters.merge(higher) : filters
+        @suppression_overrides = taste_codes.to_h { |code| [code, effective] }
+      end
+
       def diagnostic_suppression_action(diagnostic)
-        @suppression or return nil
-        diagnostic_ids(diagnostic).each do |id|
-          action = @suppression.action_for(
-            id: id, message: diagnostic.message,
-            category: @msg.dig(id.to_sym, :category),
-            severity: diagnostic.severity, location: diagnostic.node_anchor
-          )
+        hook = @suppression_overrides.fetch(diagnostic.rule_id, @suppression)
+        hook or return nil
+        ids = diagnostic_ids(diagnostic)
+        ref = message_id(diagnostic) || ids.first
+        hook_action(hook, ids, message: diagnostic.message,
+                               category: @msg.dig(ref.to_sym, :category),
+                               severity: diagnostic.severity,
+                               location: diagnostic.node_anchor)
+      end
+
+      # Resolve all aliases before category fallback. Custom hooks
+      # implement the original single-id contract.
+      def hook_action(hook, ids, **details)
+        if hook.respond_to?(:action_for_ids)
+          return hook.action_for_ids(ids, **details.slice(:message, :category))
+        end
+
+        ids.each do |id|
+          action = hook.action_for(id:, **details)
           action.is_a?(::Hash) and return action
         end
         nil
@@ -218,13 +298,13 @@ module Metanorma
       # A hash-store entry (create_entry's keys) for an emitted
       # diagnostic, so the suppressed audit has one shape for #add and
       # #emit. A diagnostic naming a defined message is entered under
-      # that message id, at "XML Line N:C" when it has no anchor, as
-      # #add enters a location string.
+      # that message id, at "XML Line N:C" when it has neither an
+      # anchor nor an element ID.
       def diagnostic_entry(diagnostic)
         line = diagnostic.source_span&.line
         anchor = diagnostic.node_anchor
         msg_id = message_id(diagnostic)
-        { error_id: msg_id || diagnostic.rule_id,
+        { error_id: diagnostic_ids(diagnostic).last,
           location: entry_location(diagnostic, msg_id),
           severity: diagnostic.severity, error: diagnostic.message,
           context: diagnostic.context || "",
@@ -233,7 +313,9 @@ module Metanorma
       end
 
       def entry_location(diagnostic, msg_id)
-        anchor = diagnostic.node_anchor and return "ID #{anchor}"
+        ref = diagnostic.node_anchor || diagnostic.node_id
+        return "ID #{ref}" if ref
+
         span = diagnostic.source_span
         (msg_id && span&.line) or return ""
         format("XML Line %06d:%s", span.line, span.column)
@@ -259,16 +341,11 @@ module Metanorma
       # A message whose definition lists answers_to (ids of the rule it
       # restates in a later stage, e.g. ISODOC_1 restating STANDOC_38)
       # takes the first action given for its own id, then for those ids.
-      def suppression_action(msg, m, id, loc)
+      def suppression_action(msg, definition, id, loc)
         @suppression or return nil
-        [id.to_s, *Array(m[:answers_to]).map(&:to_s)].each do |rule|
-          action = @suppression.action_for(
-            id: rule, message: msg[:error], category: m[:category],
-            severity: msg[:severity], location: loc
-          )
-          action.is_a?(::Hash) and return action
-        end
-        nil
+        hook_action(@suppression, legacy_ids(id),
+                    message: msg[:error], category: definition[:category],
+                    severity: msg[:severity], location: loc)
       end
 
       def record_suppressed(msg, action)
@@ -300,12 +377,14 @@ module Metanorma
         end
       end
 
+      def legacy_logging_disabled?(definition)
+        @novalid ||
+          (definition[:category] && /^Fetching /.match?(definition[:error]))
+      end
+
       def suppress_log?(id)
-        category =  @msg[id][:category]
-        category && /^Fetching /.match?(@msg[id][:error]) ||
-          @suppress_log[:severity] <= @msg[id][:severity] ||
-          @suppress_log[:category].include?(category) ||
-          @suppress_log[:error_ids].include?(id.to_s)
+        @suppress_log[:severity] <= @msg[id][:severity] ||
+          rule_filtered?(id.to_s)
       end
 
       # Message-text suppressions (`log-filter-error-regex`): drop entries
@@ -389,9 +468,16 @@ module Metanorma
         [loc, anchor, id]
       end
 
+      def node_line(node)
+        number = node.line_number if node.respond_to?(:line_number)
+        return number if number
+
+        node.line if node.respond_to?(:to_xml) && node.respond_to?(:line)
+      end
+
       def line(node, msg)
-        if node.respond_to?(:line_number) && !node.line_number.nil?
-          "#{'%06d' % node.line_number}"
+        if (number = node_line(node))
+          format("%06d", number)
         elsif /^XML Line /.match?(msg)
           msg.sub(/^XML Line /, "").sub(/(^[^:]+):.*$/, "\\1")
         else
@@ -419,7 +505,7 @@ module Metanorma
 
       def filter_locations?
         @suppress_log[:locations] && !@suppress_log[:locations].empty? or return
-        @anchor_ranges or return
+        anchor_ranges or return
         true
       end
 
@@ -442,13 +528,20 @@ module Metanorma
       def entry_in_suppress_range?(entry, id)
         # Use anchor if present, otherwise use id
         id.nil? and return false
+        ranges = anchor_ranges or return false
         @suppress_log[:locations].each do |loc|
           entry_in_suppress_range_prep(loc)
-          @anchor_ranges.in_range?(id, loc[:from], loc[:to]) or next
-          loc[:error_ids].empty? || loc[:error_ids]
-            .include?(entry[:error_id].to_s) and return true
+          ranges.in_range?(id, loc[:from], loc[:to]) or next
+          return true if location_rule_matches?(loc, entry)
         end
         false
+      end
+
+      def location_rule_matches?(loc, entry)
+        ids = entry[:error_ids] || [entry[:error_id].to_s]
+        return false if invocation_policy?(ids)
+
+        loc[:error_ids].empty? || loc[:error_ids].intersect?(ids)
       end
     end
   end

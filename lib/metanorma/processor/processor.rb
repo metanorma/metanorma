@@ -1,6 +1,8 @@
 # Registry of all Metanorma types and entry points
 #
 
+require_relative "../core/presentation_model_cache"
+
 module Metanorma
   # Abstract base class for Metanorma flavor processors. Each flavor
   # gem (metanorma-iso, metanorma-itu, etc.) defines a subclass and
@@ -36,6 +38,32 @@ module Metanorma
     # @raise [RuntimeError] always — concrete flavors must override.
     def initialize
       raise "This is an abstract class!"
+    end
+
+    # The flavor's own configuration data: a data model the flavor loads
+    # itself (e.g. a metanorma-taste Taste::Base built from the flavor's
+    # config.yaml), or +nil+ when the flavor has none. Direct flavors
+    # expose it here so core consumers (AsciiDoc header override
+    # processing, collection attribute extraction) read the flavor's own
+    # data without registering a taste.
+    #
+    # @return [Object, nil] a taste-shaped data model, or +nil+.
+    def flavor_data
+      nil
+    end
+
+    # Apply the flavor's own AsciiDoc header attribute overrides before
+    # parsing. Returns true when this processor supplied the overrides (a
+    # direct flavor with its own data); false when the overrides come
+    # from a registered taste (or there are none).
+    #
+    # @param attrs [Array<String>] AsciiDoc attribute strings (mutated).
+    # @param options [Hash] compile options (mutated).
+    # @return [Boolean] true when overrides were applied from flavor data.
+    def process_input_adoc_overrides(attrs, options)
+      data = flavor_data or return false
+      data.process_input_adoc_overrides(attrs, options)
+      true
     end
 
     # Mapping of output-format name to file extension. Subclasses
@@ -193,17 +221,35 @@ module Metanorma
     def render_via_document_model(isodoc_node, inname, outname, format, options,
                                   spec = nil)
       spec ||= effective_document_transformers(options).fetch(format)
-      xml = document_model_input_xml(isodoc_node, inname)
-      xml = xml.gsub(/\sxmlns="[^"]*"/, "") if spec[:strip_default_namespace]
-      transformer = spec.fetch(:transformer)
-        .new(spec.fetch(:reader).from_xml(xml), options)
-      out = transformer.transform.to_xml(**(spec[:to_xml_options] || {}))
-      if (post = spec[:post_process])
-        out = post.call(out, transformer, options)
-      end
+      out = document_model_output(spec, isodoc_node, inname, options)
       File.open(outname, "w:UTF-8") { |f| f.write(out) } if outname
       out
     end
+
+    def document_model_output(spec, isodoc_node, inname, options)
+      xml = document_model_input_xml(isodoc_node, inname)
+      xml = xml.gsub(/\sxmlns="[^"]*"/, "") if spec[:strip_default_namespace]
+      model = document_model_for(spec.fetch(:reader), xml,
+                                 presentation: isodoc_node.nil?)
+      transformer = spec.fetch(:transformer).new(model, options)
+      out = transformer.transform.to_xml(**(spec[:to_xml_options] || {}))
+      post = spec[:post_process]
+      post ? post.call(out, transformer, options) : out
+    end
+    private :document_model_output
+
+    # Read +xml+ through +reader+. A presentation-leg read (not the semantic
+    # leg, whose input is not presentation XML) goes through the compile's
+    # presentation model cache when one is bound, so outputs sharing a
+    # reader and XML share one parse.
+    def document_model_for(reader, xml, presentation:)
+      cache = presentation &&
+        Metanorma::Core::PresentationModelCache.current
+      return reader.from_xml(xml) unless cache
+
+      cache.fetch_model(xml, reader) { reader.from_xml(xml) }
+    end
+    private :document_model_for
 
     # Resolve the input XML string from whichever leg fired: the semantic
     # leg passes the XML as +isodoc_node+; the presentation leg passes nil

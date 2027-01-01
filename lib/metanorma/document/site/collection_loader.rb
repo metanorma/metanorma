@@ -21,25 +21,43 @@ module Metanorma
       module CollectionLoader
         module_function
 
+        # Bounded member parallelism for `to-site` when --jobs is not given:
+        # members read side by side, capped like the collection renderer's
+        # pool so a large machine is not oversubscribed.
+        DEFAULT_JOBS = 4
+
         # What a build needs: the collection, each member's parsed model,
         # source folder and presentation XML path (all by member key), and the
         # collection's title when the input names one.
         Source = Struct.new(:collection, :documents, :directories, :files,
                             :title, :root, keyword_init: true)
 
+        # Both read the members one at a time, so none is parsed here.
         def build(options)
-          # Both read the members one at a time, so none is parsed here.
           source = load(options, parse: false)
-          jobs = options.jobs || 1
-          if options.check
-            checker = Checker.new(source, flavor: options.flavor, jobs: jobs)
-            return checker.check(options.output)
-          end
+          jobs = options.jobs || DEFAULT_JOBS
+          return check(source, options, jobs) if options.check
 
           site = load_site(options)
-          StreamBuilder.new(source, flavor: options.flavor, jobs: jobs,
-                                    site: site, theme: load_theme(options, site))
+          StreamBuilder.new(source, **builder_options(options, jobs, site))
             .build(options.output)
+        end
+
+        def builder_options(options, jobs, site)
+          {
+            flavor: options.flavor, jobs: jobs, site: site,
+            theme: load_theme(options, site),
+            cache_dir: cache_dir(options)
+          }
+        end
+
+        def check(source, options, jobs)
+          Checker.new(source, flavor: options.flavor, jobs: jobs)
+            .check(options.output)
+        end
+
+        def cache_dir(options)
+          options.cache_dir if options.respond_to?(:cache_dir)
         end
 
         # The site config named by --site, or a site.yaml beside a build

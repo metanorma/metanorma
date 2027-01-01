@@ -135,7 +135,8 @@ module Metanorma
         return nil if cands.nil? || cands.empty?
         return cands.first if cands.size == 1
 
-        term = mention_enclosing_term(node) or return nil
+        # XPath ".." can return the same node indefinitely outside a term.
+        term = node.ancestors("term").first or return nil
         name = first_descendant(term, "name")&.text or return nil
         anchor = term[:anchor] || term["anchor"] or return nil
         name_key = norm_ref_id_text(name)
@@ -180,22 +181,6 @@ module Metanorma
           return found if found
         end
         nil
-      end
-
-      # The moxml/leptris XML engine's XPath does not support the ancestor
-      # axis, and Node#parent is unreliable on XPath-result nodes; hop the
-      # parent axis with ".." instead.
-      def mention_enclosing_term(node)
-        cur = node
-        loop do
-          cur = begin
-            cur&.at("..")
-          rescue StandardError
-            nil
-          end
-          return nil if cur.nil?
-          return cur if cur.element? && cur.name == "term"
-        end
       end
 
       def remove_missing_ref(node, target)

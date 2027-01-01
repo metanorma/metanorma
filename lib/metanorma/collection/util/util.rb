@@ -3,6 +3,18 @@ require "marcel"
 module Metanorma
   class Collection
     module Util
+      # Minimal node carrying a fixed attribute hash for the
+      # Metanorma::Standoc::Base attribute extractors below.
+      class NodeAttr
+        def initialize(options)
+          @options = options
+        end
+
+        def attr(key)
+          @options[key]
+        end
+      end
+
       class << self
         def mime_file_recognised?(filename)
           mime_type = Marcel::MimeType.for name: filename
@@ -187,19 +199,91 @@ module Metanorma
           ::Metanorma::Core::FlavorLoader.taste2flavor(taste)
         end
 
+        # The Asciidoctor backend the flavor converts through: its
+        # processor's declared backend (a direct flavor may share its
+        # base's converter, e.g. OIML over ISO), else the flavor name.
+        def flavor_backend(flavor)
+          ::Metanorma::Core::FlavorLoader.asciidoctor_backend(flavor)
+        end
+
         def taste2isodoc_attrs(taste, format)
-          tastes = Metanorma::TasteRegister.instance.aliases
-          tastes[taste.to_sym] or return {}
-          Metanorma::TasteRegister.isodoc_attrs(taste.to_sym, format)
+          sym = taste.to_sym
+          if Metanorma::TasteRegister.instance.aliases[sym]
+            return Metanorma::TasteRegister.isodoc_attrs(sym, format)
+          end
+
+          base = processor_flavor_data(sym) or return {}
+          isodoc_attrs_from_base(base, format)
         end
 
         def taste2coverpage_pdf_portfolio(taste)
-          tastes = Metanorma::TasteRegister.instance.aliases
-          tastes[taste.to_sym] or return nil
-          taste = Metanorma::TasteRegister.instance.get(taste.to_sym)
-          ret = taste.config.base_override&.filename_attributes
+          base = taste_base(taste) or return nil
+          ret = base.config.base_override&.filename_attributes
             &.coverpage_pdf_portfolio or return
-          File.join(taste.directory, ret)
+          File.join(base.directory, ret)
+        end
+
+        # The taste-shaped configuration data for a taste or direct
+        # flavor: a registered taste's Taste::Base, or a direct flavor
+        # processor's +flavor_data+ (e.g. OIML's config.yaml-backed data).
+        def taste_base(taste)
+          sym = taste.to_sym
+          if Metanorma::TasteRegister.instance.aliases[sym]
+            Metanorma::TasteRegister.get(sym)
+          else
+            processor_flavor_data(sym)
+          end
+        end
+
+        def processor_flavor_data(taste)
+          processor = Metanorma::Registry.instance.find_processor(taste.to_sym)
+          return nil unless processor.respond_to?(:flavor_data)
+
+          processor.flavor_data
+        end
+
+        # The format-specific converter attributes a taste-shaped
+        # configuration contributes: its override attributes run through
+        # the Standoc::Base extractors.
+        def isodoc_attrs_from_base(base, format)
+          require "metanorma-standoc" unless defined?(::Metanorma::Standoc::Base)
+          extractor_class = Class.new do
+            include ::Metanorma::Standoc::Base
+
+            def initialize(attrs_hash)
+              @attrs_hash = attrs_hash
+              @htmltoclevels = @doctoclevels = @pdftoclevels = nil
+              @tocfigures = @toctables = @tocrecommendations = nil
+              @tocexamples = nil
+              @localdir = Dir.pwd
+            end
+
+            def create_node
+              Metanorma::Collection::Util::NodeAttr.new(@attrs_hash)
+            end
+
+            def i18nyaml_path(node)
+              node.attr("i18nyaml")
+            end
+
+            def relaton_render_path(node)
+              node.attr("relaton-render-config")
+            end
+          end
+          _, overrides = base.build_all_attribute_overrides([])
+          attrs_hash = overrides.each_with_object({}) do |attr_str, hash|
+            if attr_str =~ /^:([^:]+):\s*(.*)$/
+              hash[$1] = $2
+            end
+          end
+          helper = extractor_class.new(attrs_hash)
+          node = helper.create_node
+          case format
+          when :html then helper.html_extract_attributes(node)
+          when :pdf then helper.pdf_extract_attributes(node)
+          when :doc then helper.doc_extract_attributes(node)
+          else {}
+          end
         end
 
         SVG_NS = "http://www.w3.org/2000/svg".freeze

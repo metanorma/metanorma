@@ -1,3 +1,4 @@
+require_relative "activation"
 require_relative "generic/committee"
 require_relative "generic/processor"
 require_relative "generic/version"
