@@ -63,6 +63,7 @@ module Metanorma
               if node.is_a?(Array)
                 node.each { |child| walk(child, seen) }
               elsif node.is_a?(Lutaml::Model::Serializable)
+                normalize_bibliography_entries(node)
                 WalkableAttributes.names(node.class).each do |name|
                   value = node.public_send(name)
                   if block_children?(value)
@@ -72,6 +73,17 @@ module Metanorma
                     walk(value, seen)
                   end
                 end
+              end
+            end
+
+            # A bibliography entry the parser built itself carries an empty
+            # string for a missing reference text; the CoreModel leaf uses
+            # nil for absence, as the recovered entries below do.
+            def normalize_bibliography_entries(node)
+              return unless node.is_a?(::Ceradoc::CoreModel::Bibliography)
+
+              Array(node.entries).each do |entry|
+                entry.ref_text = nil if entry.ref_text.to_s.empty?
               end
             end
 
@@ -619,9 +631,26 @@ module Metanorma
               separator = ::Ceradoc::CoreModel::TextContent.new(text: "\n")
               entry.children = existing + [separator] + children
               if existing.empty?
-                text = paragraph_text(node)
-                annotations, = split_annotations(text)
+                annotations = paragraph_annotations(node)
                 attach_annotations(entry, annotations) unless annotations.empty?
+              end
+            end
+
+            # The annotation macros of an annotation paragraph: from the
+            # source text when the CoreModel left them literal, or rebuilt
+            # from the typed SpanElements when the parser resolved the
+            # `span:class[value]` macros into spans itself.
+            def paragraph_annotations(node)
+              annotations, = split_annotations(paragraph_text(node))
+              return annotations unless annotations.empty?
+
+              children = node.is_a?(::Ceradoc::CoreModel::ParagraphBlock) ?
+                Array(node.children) : []
+              children.filter_map do |child|
+                next unless child.is_a?(::Ceradoc::CoreModel::SpanElement)
+
+                klass = span_annotation_class(child)
+                klass.empty? ? nil : "span:#{klass}[#{child.content}]"
               end
             end
 
