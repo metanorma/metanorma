@@ -51,6 +51,18 @@ module Metanorma
       # is refreshed like the noko template (metanorma/metanorma#748).
       TEXT_NODE_XML_CALLS = 256
 
+      # All <fetched> elements come from the parsed source document; the
+      # presentation passes do not add any. Check the document once, then
+      # let contenthash skip the per-element descendant scan when none exist.
+      def presentation_contenthash(elem)
+        doc = elem.document
+        unless @presentation_contenthash_doc.equal?(doc)
+          @presentation_contenthash_doc = doc
+          @presentation_has_fetched = !doc.at("//*[local-name()='fetched']").nil?
+        end
+        Metanorma::Utils.contenthash(elem, fetched: @presentation_has_fetched)
+      end
+
       # Descendant elements by name, looked up by direct traversal. The
       # native XPath engine rebuilds its element index after any node
       # creation or structural edit, and the presentation passes insert or
