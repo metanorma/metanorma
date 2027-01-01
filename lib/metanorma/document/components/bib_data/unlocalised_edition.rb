@@ -30,8 +30,11 @@ module Metanorma
 
           def edition_variants=(editions)
             super
-            chosen = unlocalised_edition(Array(@edition_variants))
-            self.edition = chosen if chosen
+            # Lutaml supplies nil for an omitted collection after reading
+            # the singular field. An explicit empty collection clears it.
+            return if editions.nil?
+
+            self.edition = unlocalised_edition(Array(@edition_variants))
           end
 
           private

@@ -72,6 +72,11 @@ require "metanorma/standoc/document"
       expect(written(copies)).to eq([])
     end
 
+    it "clears the selected edition when all copies are removed" do
+      copies.edition_variants = []
+      expect([copies.edition, written(copies)]).to eq([nil, []])
+    end
+
     it "writes later changes to an edition equal to the one it replaced" do
       read = bibdata("<edition>2</edition>")
       read.edition = Metanorma::Document::Relaton::Edition.new(content: "2")
