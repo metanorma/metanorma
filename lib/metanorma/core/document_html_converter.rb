@@ -118,7 +118,9 @@ module Metanorma
         end
         xml = xml.to_xml if xml.respond_to?(:to_xml)
         Metanorma::Document::HtmlMathHydrationCache.with_cache do
-          model.from_xml(xml)
+          document = model.from_xml(xml)
+          Metanorma::Document::HtmlMathHydrationCache.prefetch_serialized_math
+          document
         end
       end
     end

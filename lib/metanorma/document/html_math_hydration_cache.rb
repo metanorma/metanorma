@@ -9,6 +9,7 @@ module Metanorma
     # call and cleared on exit, so no model outlives its document.
     module HtmlMathHydrationCache
       CACHE_KEY = :metanorma_html_math_hydration_cache
+      MODELS_KEY = Object.new.freeze
       MATH_CLASS_NAMES = [
         "Metanorma::Document::Components::Inline::MathElement",
         "Metanorma::Document::Components::Inline::SemanticMathElement",
@@ -48,6 +49,35 @@ module Metanorma
 
           hydrator.prepend(HydratorPatch)
         end
+
+        # Serialize every hydrated math model whose XML is missing from
+        # the opt-in math cache in parallel worker processes. HTML
+        # rendering serializes these models with the generic Mml ordered
+        # serializer; doing the work here lets a cold build use the
+        # available cores instead of serializing one formula at a time.
+        def prefetch_serialized_math
+          return unless StemMathCache.cache_dir
+
+          models = current&.[](MODELS_KEY)
+          return if models.nil? || models.empty?
+
+          by_key = {}
+          models.each do |model|
+            key = model.instance_variable_get(:@metanorma_math_xml_cache_key)
+            next unless key
+
+            cache_key = [
+              Components::Inline::MathElement::MATH_XML_CACHE_VERSION, *key,
+            ]
+            by_key[cache_key] ||= model
+          end
+          return if by_key.empty?
+
+          serializer = ::Mml::V3::Math.instance_method(:to_xml)
+          StemMathCache.prefetch(by_key.keys) do |cache_key|
+            serializer.bind_call(by_key[cache_key])
+          end
+        end
       end
 
       module HydratorPatch
@@ -71,6 +101,7 @@ module Metanorma
                 :@metanorma_math_xml_cache_key,
                 [model_class.name, kwargs[:register], key[2], node.prefix],
               )
+              (cache[MODELS_KEY] ||= []) << result
             end
           end
           result
