@@ -1945,14 +1945,29 @@ module Metanorma
               target.each do |node|
                 by_signature[Pairing.target_signature(node)] << node
               end
+              used = {}.compare_by_identity
+              unmatched = []
               source.each do |original|
                 list = parsed_attribute_list(original)
                 next if empty_attribute_list?(list)
 
                 candidates = by_signature[Pairing.source_signature(original)]
-                next if candidates.nil? || candidates.empty?
-
+                  .reject { |node| used[node] }
+                if candidates.empty?
+                  unmatched << [original, list]
+                  next
+                end
                 node = paragraph_match(candidates, original)
+                used[node] = true
+                copy_attribute_list(list, node)
+              end
+              unmatched.each do |original, list|
+                node = closest_paragraph(
+                  original, target.reject { |candidate| used[candidate] },
+                )
+                next unless node
+
+                used[node] = true
                 copy_attribute_list(list, node)
               end
             end
@@ -1966,6 +1981,46 @@ module Metanorma
               line = original.source_line
               index = line && candidates.index { |node| node.source_line == line }
               candidates.delete_at(index || 0)
+            end
+
+            # An attributed paragraph whose inline markup renders differently
+            # in the two models (e.g. quoted monospace around a stem macro):
+            # match on the common prefix and suffix of their text signatures.
+            def closest_paragraph(original, targets)
+              signature = Pairing.source_signature(original)
+              best = nil
+              best_score = 0.0
+              targets.each do |node|
+                score = signature_similarity(
+                  signature, Pairing.target_signature(node),
+                )
+                next if score < 0.5
+
+                line_match = original.source_line &&
+                  node.source_line == original.source_line
+                if score > best_score ||
+                    (score == best_score && line_match)
+                  best = node
+                  best_score = score
+                end
+              end
+              best
+            end
+
+            def signature_similarity(left, right)
+              return 0.0 if left.empty? || right.empty?
+
+              limit = [left.length, right.length].min
+              prefix = 0
+              prefix += 1 while prefix < limit &&
+                left[prefix] == right[prefix]
+              suffix = 0
+              while suffix < limit - prefix &&
+                  left[left.length - 1 - suffix] ==
+                    right[right.length - 1 - suffix]
+                suffix += 1
+              end
+              (prefix + suffix).to_f / [left.length, right.length].max
             end
 
             def copy_list_attributes(parsed, core)

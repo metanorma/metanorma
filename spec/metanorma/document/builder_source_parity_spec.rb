@@ -384,6 +384,21 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     )
   end
 
+  it "keeps an example style when inline markup differs from the source" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [example]
+      Write "`from stem:[63 %] to stem:[67 %]`" to express a range.
+    ADOC
+
+    clause = first_clause(root)
+    expect(clause.examples.size).to eq(1)
+    expect(clause.examples.first.paragraphs.first.to_xml).to include("from")
+  end
+
   it "leaves a bare cross reference without display text" do
     root = build_source(<<~ADOC)
       = Example
