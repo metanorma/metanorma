@@ -399,6 +399,23 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(clause.examples.first.paragraphs.first.to_xml).to include("from")
   end
 
+  it "keeps an example style when stem markup differs from the source" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      * Item.
+      +
+      [example]
+      stem:[23456] &nbsp; &nbsp; stem:[2345] but the year 2011
+    ADOC
+
+    xml = root.to_xml
+    expect(xml.scan("<example").size).to eq(1)
+    expect(xml).to include("year 2011")
+  end
+
   it "leaves a bare cross reference without display text" do
     root = build_source(<<~ADOC)
       = Example

@@ -1994,10 +1994,10 @@ module Metanorma
                 score = signature_similarity(
                   signature, Pairing.target_signature(node),
                 )
-                next if score < 0.5
-
                 line_match = original.source_line &&
                   node.source_line == original.source_line
+                next if score < (line_match ? 0.08 : 0.5)
+
                 if score > best_score ||
                     (score == best_score && line_match)
                   best = node
