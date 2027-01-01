@@ -43,7 +43,10 @@ module Metanorma
       end
 
       def unescape_html(text)
-        text.to_s.gsub(HTML_UNESCAPE_PATTERN) do |full|
+        string = text.to_s
+        return string unless string.include?("&")
+
+        string.gsub(HTML_UNESCAPE_PATTERN) do |full|
           name = Regexp.last_match(1)
           case name
           when "apos" then "'"

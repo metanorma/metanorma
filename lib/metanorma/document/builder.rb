@@ -379,6 +379,7 @@ module Metanorma
       # parser's generated one. Ceradoc marks authored section anchors with
       # explicit_id; non-section blocks carry only authored ids.
       def authored_anchor(node)
+        return unless node
         return unless node.id && !node.id.to_s.empty?
         return if node.is_a?(CORE::SectionElement) && !node.explicit_id
 
@@ -492,7 +493,7 @@ module Metanorma
       # the authored id is the anchor).
       def block_identity(model, node, path)
         model.id = block_id(path)
-        anchor = authored_anchor(node)
+        anchor = authored_anchor(node) if node
         model.anchor = anchor if anchor && model.class.attributes.key?(:anchor)
         model
       end
@@ -1079,17 +1080,20 @@ module Metanorma
           append(target, "#text", smart_text(text)) unless text.nil?
         else
           children.each_with_index do |child, i|
-            if child.is_a?(CORE::TextContent) &&
-                ((i.positive? && line_break_node?(children[i - 1])) ||
-                 footnote_node?(children[i + 1]))
-              text = child.text.to_s
-              if i.positive? && line_break_node?(children[i - 1]) &&
-                  !text.empty? &&
-                  !text.match?(/\A(?:#{::Metanorma::Utils::CJK})/)
-                text = " #{text}"
+            if child.is_a?(CORE::TextContent)
+              if (i.positive? && line_break_node?(children[i - 1])) ||
+                  footnote_node?(children[i + 1])
+                text = child.text.to_s
+                if i.positive? && line_break_node?(children[i - 1]) &&
+                    !text.empty? &&
+                    !text.match?(/\A(?:#{::Metanorma::Utils::CJK})/)
+                  text = " #{text}"
+                end
+                text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
+                macro_text(target, text) unless text.empty?
+              else
+                macro_text(target, child.text) unless child.text.nil?
               end
-              text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
-              macro_text(target, text) unless text.empty?
             else
               @smart_prev = " " if i.positive? &&
                 line_break_node?(children[i - 1])
@@ -1781,8 +1785,8 @@ module Metanorma
         # Formulas repeat across a standard (roughly half of the PDF
         # Reference's inline stems are repeats); the Plurimath parse and
         # MathML conversion depend only on the notation, block flag and
-        # text, so a repeated formula reuses the converted MathML string.
-        # Each occurrence still builds its own model tree.
+        # text, so a repeated formula reuses the converted MathML string
+        # and the cleaned model built from it.
         key = [notation, block, text]
         fragment = (@stem_mathml ||= {})[key]
         unless fragment
@@ -1841,9 +1845,14 @@ module Metanorma
       end
 
       def math_model(mathml)
-        model = C::Inline::SemanticMathElement.from_xml(mathml)
-        model.display = nil
-        cleanup_math_model(model)
+        # The cleaned MathML model depends only on the MathML string;
+        # repeated formulas reuse it instead of parsing and cleaning the
+        # same XML for every occurrence.
+        (@math_models ||= {})[mathml] ||= begin
+          model = C::Inline::SemanticMathElement.from_xml(mathml)
+          model.display = nil
+          cleanup_math_model(model)
+        end
       end
 
       # Footnote numbering of the legacy footnote cleanup: footnotes inside a
@@ -1935,6 +1944,33 @@ module Metanorma
         plan = serialized_plan(node.class)
         return if plan[:leaf]
 
+        unless plan[:element_order]
+          plan[:child_attrs].each do |attr, _definition, collection|
+            value = node.public_send(attr)
+            if collection
+              if value.is_a?(Array)
+                value.each do |child|
+                  next unless child.is_a?(Lutaml::Model::Serializable) ||
+                    child.is_a?(Array)
+
+                  walk_serialized(child, seen, &block)
+                end
+              elsif !value.nil?
+                Array(value).each do |child|
+                  next unless child.is_a?(Lutaml::Model::Serializable) ||
+                    child.is_a?(Array)
+
+                  walk_serialized(child, seen, &block)
+                end
+              end
+            elsif value.is_a?(Lutaml::Model::Serializable) ||
+                value.is_a?(Array)
+              walk_serialized(value, seen, &block)
+            end
+          end
+          return
+        end
+
         serialized_children(node, plan).each do |child|
           walk_serialized(child, seen, &block)
         end
@@ -1957,6 +1993,7 @@ module Metanorma
           by_name = {}
           by_name_attr = {}
           rule_attrs = []
+          child_attrs = []
           seen = {}
           rules.each do |rule|
             name = rule.name.to_s
@@ -1978,15 +2015,19 @@ module Metanorma
 
             extra_attrs << [attr, attributes[attr]]
           end
-          leaf = (rule_attrs + extra_attrs).all? do |_attr, definition|
-            scalar_definition?(definition)
+          (rule_attrs + extra_attrs).each do |attr, definition|
+            next unless WalkableAttributes.walkable?(definition)
+
+            child_attrs << [attr, definition, definition.collection?]
           end
+          leaf = child_attrs.empty?
           {
             rules: rules,
             by_name: by_name,
             by_name_attr: by_name_attr,
             rule_attrs: rule_attrs,
             extra_attrs: extra_attrs,
+            child_attrs: child_attrs.freeze,
             element_order: attributes.key?(:element_order),
             attributes: attributes,
             leaf: leaf,
@@ -1994,33 +2035,18 @@ module Metanorma
         end
       end
 
-      SCALAR_ATTRIBUTE_TYPES = %i[string integer float decimal boolean date
-                                    datetime date_time time symbol].freeze
       SKIPPED_SERIALIZED_ATTRIBUTES = %i[element_order metadata_entries
                                          element_attributes edges].freeze
-      private_constant :SCALAR_ATTRIBUTE_TYPES,
-                       :SKIPPED_SERIALIZED_ATTRIBUTES
-
-      def scalar_definition?(definition)
-        return false if definition.union?
-
-        type = begin
-          definition.unresolved_type
-        rescue StandardError
-          nil
-        end
-        type.is_a?(Symbol) && SCALAR_ATTRIBUTE_TYPES.include?(type)
-      end
+      private_constant :SKIPPED_SERIALIZED_ATTRIBUTES
 
       def serialized_children(node, plan = serialized_plan(node.class))
-        order = if plan[:element_order]
-                  value = node.element_order
-                  value.is_a?(Array) ? value : (value.nil? ? [] : [value])
-                else
-                  []
-                end
-        if order_complete?(node, plan, order)
-          return children_from_order(node, plan, order)
+        if plan[:element_order]
+          order = node.element_order
+          order = [order] unless order.nil? || order.is_a?(Array)
+          if order.is_a?(Array) && !order.empty?
+            values = children_from_order(node, plan, order)
+            return values if values
+          end
         end
 
         children_from_rules(node, plan)
@@ -2028,95 +2054,74 @@ module Metanorma
 
       def children_from_rules(node, plan)
         values = []
-        plan[:rule_attrs].each do |attr, _definition|
-          append_serialized_value(values, node, attr)
-        end
-        plan[:extra_attrs].each do |attr, _definition|
-          append_serialized_value(values, node, attr)
+        plan[:child_attrs].each do |attr, _definition, collection|
+          value = node.public_send(attr)
+          if collection
+            values.concat(Array(value))
+          elsif value.is_a?(Lutaml::Model::Serializable) ||
+              value.is_a?(Array)
+            values << value
+          end
         end
         values
       end
 
-      def append_serialized_value(values, node, attr)
-        definition = node.class.attributes[attr]
-        value = node.public_send(attr)
-        if definition&.collection?
-          values.concat(Array(value))
-        elsif value.is_a?(Lutaml::Model::Serializable) ||
-            value.is_a?(Array)
-          values << value
-        end
-      end
-
-      def order_complete?(node, plan, order)
-        by_name_attr = plan[:by_name_attr]
-        entries = 0
-        order.each do |entry|
-          next unless entry.respond_to?(:element?) && entry.element?
-
-          entries += 1 if by_name_attr[entry.name.to_s]
-        end
-        return false if entries.zero?
-
-        total = 0
-        plan[:rule_attrs].each do |attr, definition|
-          value = node.public_send(attr)
-          total += if definition&.collection?
-                     Array(value).count do |item|
-                       item.is_a?(Lutaml::Model::Serializable) ||
-                         item.is_a?(Array)
-                     end
-                   elsif value.is_a?(Lutaml::Model::Serializable) ||
-                       value.is_a?(Array)
-                     1
-                   else
-                     0
-                   end
-        end
-        entries >= total
-      end
-
+      # Children in serialization order, or nil when element_order does not
+      # cover every child attribute (the caller then reads the declaration
+      # order): counts the matches in the same pass that collects them.
       def children_from_order(node, plan, order)
-        rules = plan[:rules]
         by_name_attr = plan[:by_name_attr]
         values = []
-        consumed = Hash.new(0)
+        consumed = {}
+        entries = 0
         order.each do |entry|
           next unless entry.respond_to?(:element?) && entry.element?
 
           pair = by_name_attr[entry.name.to_s]
           next unless pair
 
+          entries += 1
           attr = pair[0]
           definition = pair[1]
           value = node.public_send(attr)
           if definition&.collection?
             items = Array(value)
-            index = consumed[attr]
+            index = consumed[attr] || 0
             values << items[index] if index < items.size
             consumed[attr] = index + 1
           else
-            next if consumed[attr].positive?
+            next if (consumed[attr] || 0).positive?
 
             consumed[attr] = 1
             values << value
           end
         end
+        return nil if entries.zero?
+
+        total = 0
         plan[:rule_attrs].each do |attr, definition|
           value = node.public_send(attr)
           if definition&.collection?
-            values.concat(Array(value)[consumed[attr]..].to_a)
-          elsif consumed[attr].zero?
-            values << value
+            items = Array(value)
+            items.each do |item|
+              total += 1 if item.is_a?(Lutaml::Model::Serializable) ||
+                item.is_a?(Array)
+            end
+            index = consumed[attr] || 0
+            values.concat(items[index..]) if index < items.length
+          else
+            total += 1 if value.is_a?(Lutaml::Model::Serializable) ||
+              value.is_a?(Array)
+            values << value if (consumed[attr] || 0).zero?
           end
         end
-        values
+        entries >= total ? values : nil
       end
 
       def paragraph(node, path, authored: true, children: nil)
         p = block_identity(
           C::Paragraphs::ParagraphBlock.new,
-          authored ? node : CORE::ParagraphBlock.new, path
+          authored ? node : nil, path
         )
         apply_paragraph_attributes(p, node)
         with_smartquotes_state do

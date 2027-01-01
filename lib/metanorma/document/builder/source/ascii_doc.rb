@@ -918,6 +918,7 @@ module Metanorma
               text = "#{text}\n" unless text.empty? || text.end_with?("\n")
               multiline = text.include?("\n") && text.chomp.include?("\n")
               parse_text = normalize_source_text(text)
+              features = inline_markup_features([parse_text])
               protected_text = protect_footnote_role_spans(parse_text)
               protect_markers = protected_text != parse_text
               core = ::Ceradoc::AsciiDoc.parse_to_core(protected_text)
@@ -928,7 +929,8 @@ module Metanorma
                           restore_markers: protect_markers)
               else
                 normalize_inline(core, parse_text,
-                                 restore_markers: protect_markers)
+                                 restore_markers: protect_markers,
+                                 features: features)
               end
               AnchorRuns.apply(core, [text])
               apply_image_block_attributes(core, image_block_attributes([text]))
@@ -939,40 +941,42 @@ module Metanorma
             # The normalize passes that can act on a single inline
             # paragraph: the block-structure passes (lists, tables,
             # sections, source blocks) are skipped.
-            def normalize_inline(core, text, restore_markers: true)
+            def normalize_inline(core, text, restore_markers: true,
+                                 features: nil)
               restore_protected_markers(core) if restore_markers
-              anchor_reftext_ids(core)
-              QuoteIndexes.apply(core)
+              f = features || inline_markup_features([text])
+              anchor_reftext_ids(core) if f[:anchors]
+              QuoteIndexes.apply(core) if f[:index]
               literal_notes(core)
-              xref_display_children(core)
-              Footnotes.apply(core)
-              RoleSpans.apply(core)
-              IdentifierMacros.apply(core)
-              TermMacros.apply(core)
-              CodeSpans.apply(core)
-              BareLinks.apply(core)
-              demote_bare_scheme_links(core)
-              Autolinks.apply(core)
-              Bibliographies.apply(core)
-              Links.repair_split_links(core)
-              Spans.apply(core)
+              xref_display_children(core) if f[:xref]
+              Footnotes.apply(core) if f[:footnotes]
+              RoleSpans.apply(core) if f[:roles]
+              IdentifierMacros.apply(core) if f[:identifier]
+              TermMacros.apply(core) if f[:term]
+              CodeSpans.apply(core) if f[:code]
+              BareLinks.apply(core) if f[:links]
+              demote_bare_scheme_links(core) if f[:links]
+              Autolinks.apply(core) if f[:links]
+              Bibliographies.apply(core) if f[:bibliographies]
+              Links.repair_split_links(core) if f[:links]
+              Spans.apply(core) if f[:spans]
               repair_space_italics(core)
-              Italics.apply(core)
-              Bold.apply(core)
-              EmphasisSpans.apply(core)
-              bare_link_labels(core)
+              Italics.apply(core) if f[:italics]
+              Bold.apply(core) if f[:bold]
+              EmphasisSpans.apply(core) if f[:italics] || f[:bold]
+              bare_link_labels(core) if f[:links]
               repair_stem_continuations(core)
               unescape_stem_content(core)
               escaped_backtick_links(core, [text])
               typography(core, [text])
               quote_adjacent_monospace(core)
-              Links.apply(nil, core)
-              BareLinks.apply(core)
-              Italics.wrap_links(core)
+              Links.apply(nil, core) if f[:links]
+              BareLinks.apply(core) if f[:links]
+              Italics.wrap_links(core) if f[:links]
               truncate_malformed_role_spans(core)
-              restore_novalid_markers(core, [text])
-              recover_structured_bibitems(core, [text])
-              recover_appendix_bibliographies(core, [text])
+              restore_novalid_markers(core, [text]) if f[:novalid]
+              recover_structured_bibitems(core, [text]) if f[:bibitems]
+              recover_appendix_bibliographies(core, [text]) if f[:appendix_bib]
             end
 
             # Ceradoc's include resolver expands an include into the section
@@ -1069,6 +1073,10 @@ module Metanorma
 
             def truncate_malformed_role_spans(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  malformed_italic_span?(child)
+                end
+
                 updated = []
                 changed = false
                 index = 0
@@ -1125,7 +1133,10 @@ module Metanorma
 
               texts = Array(texts)
               texts.each_with_index do |text, text_index|
-                lines = text.to_s.lines.map(&:chomp)
+                text = text.to_s
+                next unless text.include?(":novalid:")
+
+                lines = text.lines.map(&:chomp)
                 lines.each_with_index do |line, index|
                   next unless line.strip == ":novalid:"
 
@@ -1175,10 +1186,29 @@ module Metanorma
             RESTORE_SKIP_ATTRIBUTES = %i[element_order metadata_entries
                                          element_attributes edges].freeze
             PROTECTED_MARKER = /[\uE000-\uE005]/.freeze
-            private_constant :RESTORE_SKIP_ATTRIBUTES, :PROTECTED_MARKER
+            RESTORE_NAMES_KEY = :__metanorma_restore_marker_names__
+            private_constant :RESTORE_SKIP_ATTRIBUTES, :PROTECTED_MARKER,
+                             :RESTORE_NAMES_KEY
 
-            def restore_protected_markers(node, seen = {}.compare_by_identity,
-                                          names_cache = {})
+            def restore_marker_names(klass)
+              cache = Ractor.current[RESTORE_NAMES_KEY] ||= {}
+              cache[klass] ||=
+                klass.attributes.filter_map do |name, definition|
+                  next if RESTORE_SKIP_ATTRIBUTES.include?(name)
+
+                  type = begin
+                    definition.unresolved_type
+                  rescue StandardError
+                    nil
+                  end
+                  next if type.is_a?(Symbol) &&
+                    !%i[string symbol].include?(type)
+
+                  name
+                end.freeze
+            end
+
+            def restore_protected_markers(node, seen = {}.compare_by_identity)
               return if node.nil? || seen[node]
 
               seen[node] = true
@@ -1187,24 +1217,21 @@ module Metanorma
                   next unless child.is_a?(Array) ||
                     child.is_a?(Lutaml::Model::Serializable)
 
-                  restore_protected_markers(child, seen, names_cache)
+                  restore_protected_markers(child, seen)
                 end
               elsif node.is_a?(Lutaml::Model::Serializable)
-                names = names_cache[node.class] ||=
-                  node.class.attributes.filter_map do |name, definition|
-                    next if RESTORE_SKIP_ATTRIBUTES.include?(name)
-
-                    type = begin
-                      definition.unresolved_type
-                    rescue StandardError
-                      nil
+                if node.is_a?(::Ceradoc::CoreModel::TextContent)
+                  text = node.text
+                  if text.is_a?(String) && !text.ascii_only? &&
+                      text.match?(PROTECTED_MARKER)
+                    node.text = text.gsub(PROTECTED_MARKER) do |marker|
+                      FOOTNOTE_MARKER_MAP[marker].to_s
                     end
-                    next if type.is_a?(Symbol) &&
-                      !%i[string symbol].include?(type)
-
-                    name
                   end
-                names.each do |name|
+                  return
+                end
+
+                restore_marker_names(node.class).each do |name|
                   value = node.public_send(name)
                   if value.is_a?(String)
                     next if value.ascii_only? ||
@@ -1227,7 +1254,7 @@ module Metanorma
                     )
                   elsif value.is_a?(Array) ||
                       value.is_a?(Lutaml::Model::Serializable)
-                    restore_protected_markers(value, seen, names_cache)
+                    restore_protected_markers(value, seen)
                   end
                 end
               end
@@ -1290,7 +1317,10 @@ module Metanorma
             end
 
             def structured_bibitem_sections(text)
-              lines = text.to_s.lines.map(&:chomp)
+              text = text.to_s
+              return [] unless text.include?("[%bibitem]")
+
+              lines = text.lines.map(&:chomp)
               sections = []
               index = 0
               while index < lines.length
@@ -1413,7 +1443,10 @@ module Metanorma
             end
 
             def appendix_bibliography_titles(text)
-              lines = text.to_s.lines.map(&:chomp)
+              text = text.to_s
+              return [] unless text.include?("[appendix]")
+
+              lines = text.lines.map(&:chomp)
               titles = []
               index = 0
               while index < lines.length
@@ -1444,6 +1477,9 @@ module Metanorma
             end
 
             def recover_unnumbered_blocks(core, texts)
+              texts = Array(texts)
+              return unless texts.any? { |text| text.to_s.include?("unnumbered") }
+
               nodes = collect_nodes(core, [
                 ::Ceradoc::CoreModel::SourceBlock,
                 ::Ceradoc::CoreModel::ListingBlock,
@@ -1451,37 +1487,132 @@ module Metanorma
               ])
               return if nodes.empty?
 
-              lines_by_text = Array(texts).map do |text|
-                text.to_s.lines.map(&:chomp)
-              end
+              first_lines = unnumbered_source_first_lines(texts)
+              return if first_lines.empty?
+
               nodes.each do |node|
                 text = (node.content || Array(node.lines).join("\n")).to_s
                 first = text.lines.first.to_s.strip
                 next if first.empty?
-                next unless source_block_unnumbered?(lines_by_text, first)
+                next unless first_lines[first]
 
                 node.set_attr("unnumbered", "true")
               end
             end
 
-            def source_block_unnumbered?(lines_by_text, first_line)
-              lines_by_text.any? do |lines|
-                lines.each_with_index.any? do |line, index|
-                  next false unless line.strip == first_line
+            # The opening content line of every source block whose block
+            # attribute list carries `unnumbered`: read in one pass over the
+            # source texts instead of scanning every text for every block.
+            def unnumbered_source_first_lines(texts)
+              first_lines = {}
+              texts.each do |text|
+                text = text.to_s
+                next unless text.include?("unnumbered")
 
-                  delimiter = index - 1
-                  next false unless delimiter >= 0 &&
-                    lines[delimiter].strip.match?(/\A[-.=]{4,}\z/)
-
-                  cursor = delimiter - 1
-                  found = false
-                  while cursor >= 0 &&
-                      lines[cursor].strip.start_with?("[")
-                    found = true if
-                      lines[cursor].match?(/\bunnumbered\b/)
-                    cursor -= 1
+                lines = text.lines.map(&:chomp)
+                index = 0
+                while index < lines.length
+                  unless lines[index].strip.start_with?("[")
+                    index += 1
+                    next
                   end
-                  found
+                  cursor = index
+                  unnumbered = false
+                  while cursor < lines.length &&
+                      lines[cursor].strip.start_with?("[")
+                    unnumbered ||= lines[cursor].match?(/\bunnumbered\b/)
+                    cursor += 1
+                  end
+                  if unnumbered && cursor < lines.length &&
+                      lines[cursor].strip.match?(/\A[-.=]{4,}\z/)
+                    first = lines[cursor + 1]
+                    if first && !first.strip.empty?
+                      first_lines[first.strip] = true
+                    end
+                  end
+                  index = cursor
+                end
+              end
+              first_lines
+            end
+
+            REVIEWER_MARKUP = /^[ \t]*\[[^\]\n]*\breviewer\b/.freeze
+            PAGE_BREAK_MARKUP = /<<<|\[[^\]\n]*\bpage[-_]?break\b/i.freeze
+            STEM_ESCAPED_BRACKET_MARKUP = /stem:\[[^\n]*\\\]/.freeze
+            # Plugin source hooks expand directives into AsciiDoc markup the
+            # raw source does not show; when any directive is present the
+            # source-text feature scan cannot speak for the parsed tree, so
+            # every pass runs (the plantuml hook only emits image blocks,
+            # which no feature-gated pass inspects).
+            HOOK_EXPANDED_MARKUP = %r{
+              glossarist::|\[glossarist,|lutaml_[a-z_]+::|\[lutaml_|:lutaml-
+              |\{%|load_file
+              |\[(?:yaml2text|json2text|data2text|express2text|xsd2text
+                |jsonschema2text|ea_xmi|ea_uml|xmi_uml)[,\]]
+            }x.freeze
+            private_constant :REVIEWER_MARKUP, :PAGE_BREAK_MARKUP,
+                             :STEM_ESCAPED_BRACKET_MARKUP,
+                             :HOOK_EXPANDED_MARKUP
+
+            def hook_expanded_source?(texts)
+              Array(texts).any? do |text|
+                HOOK_EXPANDED_MARKUP.match?(text.to_s)
+              end
+            end
+
+            def source_feature?(texts, pattern)
+              texts = Array(texts)
+              return true if texts.empty?
+              return true if hook_expanded_source?(texts)
+
+              texts.any? { |text| pattern.match?(text.to_s) }
+            end
+
+            INLINE_FEATURE_MARKERS = {
+              links: %w[:// mailto: link: @ www. http:].freeze,
+              urls: ["://"].freeze,
+              footnotes: ["footnote"].freeze,
+              identifier: ["identifier:"].freeze,
+              term: ["{{"].freeze,
+              code: ["`"].freeze,
+              spans: ["span:"].freeze,
+              roles: ["]#"].freeze,
+              bibliographies: ["[[[", "[bibliography", "span:"].freeze,
+              xref: ["<<", "xref:"].freeze,
+              xref_literal: ["<<"].freeze,
+              anchors: ["[["].freeze,
+              index: ["((", "indexterm"].freeze,
+              italics: ["_"].freeze,
+              bold: ["*"].freeze,
+              novalid: [":novalid:"].freeze,
+              link_macro: ["link:"].freeze,
+              table_styles: ["tr-style:", "td-style:"].freeze,
+              bibitems: ["[%bibitem]"].freeze,
+              appendix_bib: ["[appendix]"].freeze,
+              pseudocode: ["pseudocode"].freeze,
+              definition_escape: ["\\^", "\\~"].freeze,
+            }.freeze
+            ALL_INLINE_FEATURES = INLINE_FEATURE_MARKERS.keys
+              .to_h { |key| [key, true] }.freeze
+            private_constant :INLINE_FEATURE_MARKERS,
+                             :ALL_INLINE_FEATURES
+
+            # Which source syntax families occur in +texts+: the inline
+            # repair passes walk the whole model tree and only act on the
+            # nodes of one family, so a family absent from the source lets
+            # its pass be skipped (most table cells carry one or two).
+            def inline_markup_features(texts)
+              texts = Array(texts)
+              return ALL_INLINE_FEATURES if texts.empty?
+
+              strings = texts.map(&:to_s).reject(&:empty?)
+              return ALL_INLINE_FEATURES if strings.any? do |string|
+                HOOK_EXPANDED_MARKUP.match?(string)
+              end
+
+              INLINE_FEATURE_MARKERS.transform_values do |needles|
+                strings.any? do |string|
+                  needles.any? { |needle| string.include?(needle) }
                 end
               end
             end
@@ -1489,13 +1620,16 @@ module Metanorma
             def normalize(parsed, core, texts = [], source_texts: nil,
                           literal_note_recovery: true, restore_markers: true)
               restore_protected_markers(core) if restore_markers
+              reviewer = source_feature?(texts, REVIEWER_MARKUP)
+              page_break = source_feature?(texts, PAGE_BREAK_MARKUP)
+              f = inline_markup_features(texts)
               if parsed
                 stem_notation(parsed, core)
-                reviewer_annotations(parsed, core)
+                reviewer_annotations(parsed, core) if reviewer
                 block_roles(parsed, core)
                 block_attributes(parsed, core)
               end
-              anchor_reftext_ids(core)
+              anchor_reftext_ids(core) if f[:anchors]
               formula_keys(core)
               source_callouts(core)
               if parsed
@@ -1513,58 +1647,62 @@ module Metanorma
               recover_image_blocks(core)
               recover_table_attribute_paragraphs(core)
               drop_comment_paragraphs(core)
-              recover_page_break_roles(core)
+              recover_page_break_roles(core) if page_break
               DefinitionLists.apply(parsed, core) if parsed
-              definition_inline_escapes(core)
-              QuoteIndexes.apply(core)
+              definition_inline_escapes(core) if f[:definition_escape]
+              QuoteIndexes.apply(core) if f[:index]
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
-              reviewer_bookmarks(core)
+              reviewer_bookmarks(core) if reviewer
               literal_notes(core) if literal_note_recovery
               if parsed
                 authored_ids(parsed, core)
                 bare_cross_references(parsed, core)
               end
-              literal_cross_references(core)
-              xref_display_children(core)
+              literal_cross_references(core) if f[:xref_literal]
+              xref_display_children(core) if f[:xref]
               Tables.apply(parsed, core, source_texts: source_texts) if parsed
-              ListItems.apply(core)
-              Footnotes.apply(core)
-              RoleSpans.apply(core)
-              IdentifierMacros.apply(core)
-              TermMacros.apply(core)
-              CodeSpans.apply(core)
-              BareLinks.apply(core)
-              demote_bare_scheme_links(core)
-              Autolinks.apply(core)
-              Bibliographies.apply(core, parsed)
-              Links.repair_split_links(core)
-              Spans.apply(core)
+              ListItems.apply(core) if f[:anchors]
+              Footnotes.apply(core) if f[:footnotes]
+              RoleSpans.apply(core) if f[:roles]
+              IdentifierMacros.apply(core) if f[:identifier]
+              TermMacros.apply(core) if f[:term]
+              CodeSpans.apply(core) if f[:code]
+              BareLinks.apply(core) if f[:links]
+              demote_bare_scheme_links(core) if f[:links]
+              Autolinks.apply(core) if f[:links]
+              Bibliographies.apply(core, parsed) if f[:bibliographies]
+              Links.repair_split_links(core) if f[:links]
+              Spans.apply(core) if f[:spans]
               repair_space_italics(core)
-              Italics.apply(core)
-              Bold.apply(core)
-              EmphasisSpans.apply(core)
-              bare_link_labels(core)
-              TableStyles.apply(core)
+              Italics.apply(core) if f[:italics]
+              Bold.apply(core) if f[:bold]
+              EmphasisSpans.apply(core) if f[:italics] || f[:bold]
+              bare_link_labels(core) if f[:links]
+              TableStyles.apply(core) if f[:table_styles]
               restore_content_newlines(core, texts)
               repair_stem_continuations(core)
               unescape_stem_content(core)
-              pseudocode_blocks(core)
+              pseudocode_blocks(core) if f[:pseudocode]
               sourcecode_languages(core)
               escaped_backtick_links(core, texts)
               recover_sourcecode_angles(core, texts)
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
               quote_adjacent_monospace(core)
-              Links.apply(parsed, core)
-              BareLinks.apply(core)
-              Links.restore_bracketless_link_macros(core, texts)
-              Italics.wrap_links(core)
+              Links.apply(parsed, core) if f[:links]
+              BareLinks.apply(core) if f[:links]
+              Links.restore_bracketless_link_macros(core, texts) if
+                f[:link_macro]
+              Italics.wrap_links(core) if f[:links]
               truncate_malformed_role_spans(core)
-              restore_stem_bracket_markers(core)
-              restore_novalid_markers(core, texts)
-              recover_structured_bibitems(core, source_texts || texts)
-              recover_appendix_bibliographies(core, source_texts || texts)
+              restore_stem_bracket_markers(core) if
+                source_feature?(texts, STEM_ESCAPED_BRACKET_MARKUP)
+              restore_novalid_markers(core, texts) if f[:novalid]
+              recover_structured_bibitems(core, source_texts || texts) if
+                f[:bibitems]
+              recover_appendix_bibliographies(core, source_texts || texts) if
+                f[:appendix_bib]
               recover_unnumbered_blocks(core, texts)
             end
 
@@ -1665,6 +1803,11 @@ module Metanorma
             # literal underscores around the inline content.
             def repair_space_italics(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ItalicElement) &&
+                    child.content.to_s.match?(/\A\s|\s\z/)
+                end
+
                 updated = children.flat_map do |child|
                   if child.is_a?(::Ceradoc::CoreModel::ItalicElement) &&
                       child.content.to_s.match?(/\A\s|\s\z/)
@@ -1705,6 +1848,10 @@ module Metanorma
             # nested list precedes the next sibling item.
             def merge_sibling_lists(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ListBlock)
+                end
+
                 merged = []
                 changed = false
                 index = 0
@@ -1982,6 +2129,13 @@ module Metanorma
             # the list's last item, as the legacy parser's continuation does.
             def attach_list_continuations(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ListBlock)
+                end
+                next unless children.any? do |child|
+                  continuation_marker_paragraph?(child)
+                end
+
                 updated, changed = absorb_list_continuations(children)
                 parent.public_send("#{attribute}=", updated) if changed
               end
@@ -2028,11 +2182,20 @@ module Metanorma
             # the macro back into the Image node the legacy parser makes.
             def recover_image_blocks(core)
               each_child_list(core) do |parent, attribute, children|
-                updated = children.map do |child|
-                  image_block_paragraph(child) || child
+                updated = nil
+                children.each_with_index do |child, index|
+                  next unless child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+                  content = child.content.to_s
+                  next unless content.include?("image::")
+
+                  replacement = image_block_paragraph(child)
+                  next unless replacement
+
+                  updated ||= children.dup
+                  updated[index] = replacement
                 end
-                parent.public_send("#{attribute}=", updated) unless
-                  updated == children
+                parent.public_send("#{attribute}=", updated) if updated
               end
             end
 
@@ -2088,6 +2251,10 @@ module Metanorma
 
             def recover_table_attribute_paragraphs(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  table_attribute_paragraph?(child)
+                end
+
                 updated = []
                 changed = false
                 index = 0
@@ -2155,6 +2322,12 @@ module Metanorma
             # before rendering.
             def drop_comment_paragraphs(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                    (child.content.to_s.lstrip.start_with?("// ") ||
+                     child.content.to_s.strip == ":novalid:")
+                end
+
                 updated = []
                 changed = false
                 children.each do |child|
@@ -2205,6 +2378,8 @@ module Metanorma
             # legacy front end reads it as the page break's orientation.
             def recover_page_break_roles(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? { |child| page_break_node?(child) }
+
                 updated = []
                 changed = false
                 children.each do |child|
@@ -2274,7 +2449,10 @@ module Metanorma
             def image_macro_records(texts)
               records = Hash.new { |hash, key| hash[key] = [] }
               Array(texts).each do |text|
-                text.to_s.each_line do |line|
+                text = text.to_s
+                next unless text.include?("image::")
+
+                text.each_line do |line|
                   match = IMAGE_MACRO_LINE.match(line.chomp)
                   next unless match
 
@@ -2532,6 +2710,13 @@ module Metanorma
             # before a list; restore the paragraph continuation.
             def year_list_continuations(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                end
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ListBlock)
+                end
+
                 updated = []
                 changed = false
                 children.each do |child|
@@ -2852,6 +3037,10 @@ module Metanorma
             # the last item of the list before it.
             def nested_lists(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ListBlock)
+                end
+
                 updated = nest_list_siblings(children)
                 parent.public_send("#{attribute}=", updated) if updated
               end
@@ -2958,6 +3147,11 @@ module Metanorma
 
             def strip_cell_comments(cell)
               original = Array(cell.children)
+              return unless original.any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  COMMENT_LINE.match?(child.text.to_s)
+              end
+
               updated = original.filter_map do |child|
                 next child unless child.is_a?(::Ceradoc::CoreModel::TextContent)
 
@@ -3169,13 +3363,45 @@ module Metanorma
             # the reftext in the node id, while the rendered anchor is the
             # id alone.
             def anchor_reftext_ids(core)
-              collect_nodes(core, ::Ceradoc::CoreModel::Base).each do |node|
-                id = node.id.to_s
-                next unless id.include?(",")
+              seen = {}.compare_by_identity
+              stack = [core]
+              names_cache = {}
+              until stack.empty?
+                current = stack.pop
+                next if current.nil? || seen[current]
 
-                anchor = id.split(",", 2).first.strip
-                node.id = anchor unless anchor.empty?
+                seen[current] = true
+                if current.is_a?(Array)
+                  current.reverse_each do |child|
+                    stack << child if child.is_a?(Array) ||
+                      child.is_a?(Lutaml::Model::Serializable)
+                  end
+                  next
+                end
+                next unless current.is_a?(Lutaml::Model::Serializable)
+
+                if current.is_a?(::Ceradoc::CoreModel::Base)
+                  id = current.id.to_s
+                  if id.include?(",")
+                    anchor = id.split(",", 2).first.strip
+                    current.id = anchor unless anchor.empty?
+                  end
+                end
+                names = names_cache[current.class] ||=
+                  WalkableAttributes.names(current.class)
+                names.reverse_each do |name|
+                  value = current.public_send(name)
+                  if value.is_a?(Array)
+                    value.reverse_each do |child|
+                      stack << child if child.is_a?(Array) ||
+                        child.is_a?(Lutaml::Model::Serializable)
+                    end
+                  elsif value.is_a?(Lutaml::Model::Serializable)
+                    stack << value
+                  end
+                end
               end
+              core
             end
 
             # The legacy formula cleanup moves a "where" paragraph and the
@@ -3186,6 +3412,8 @@ module Metanorma
             # (`symbol:: is ...`) or an unordered list of definitions.
             def formula_keys(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? { |child| formula_block_node?(child) }
+
                 updated, changed = absorb_formula_keys(children)
                 parent.public_send("#{attribute}=", updated) if changed
               end
@@ -3259,6 +3487,15 @@ module Metanorma
 
             def source_callouts(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::SourceBlock) &&
+                    Array(child.callouts).empty?
+                end
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) &&
+                    CALL_OUT_ANNOTATION.match?(child.content.to_s)
+                end
+
                 updated, changed = absorb_source_callouts(children)
                 parent.public_send("#{attribute}=", updated) if changed
               end
@@ -3887,23 +4124,23 @@ module Metanorma
             # turns it into a link whose target and text are the word.
             def demote_bare_scheme_links(core)
               each_child_list(core) do |parent, attribute, children|
-                changed = false
-                updated = children.map do |child|
-                  if bare_scheme_link?(child)
-                    changed = true
-                    node = ::Ceradoc::CoreModel::TextContent.new(
-                      text: child.target.to_s,
-                    )
-                    if node.respond_to?(:source_line=) &&
-                        child.respond_to?(:source_line) && child.source_line
-                      node.source_line = child.source_line
-                    end
-                    node
-                  else
-                    child
+                updated = nil
+                children.each_with_index do |child, index|
+                  next unless child.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                    child.resolve_format_type == "link"
+                  next unless bare_scheme_link?(child)
+
+                  updated ||= children.dup
+                  node = ::Ceradoc::CoreModel::TextContent.new(
+                    text: child.target.to_s,
+                  )
+                  if node.respond_to?(:source_line=) &&
+                      child.respond_to?(:source_line) && child.source_line
+                    node.source_line = child.source_line
                   end
+                  updated[index] = node
                 end
-                parent.public_send("#{attribute}=", updated) if changed
+                parent.public_send("#{attribute}=", updated) if updated
               end
             end
 
@@ -4471,8 +4708,7 @@ module Metanorma
             # (`<<target,text:pass:[<tab/>]text>>`) reaches the CoreModel as
             # literal text around its inline siblings; the AsciiDoc syntax
             # is a cross reference whose display text is that inline content.
-            def literal_cross_references(node, seen = {}.compare_by_identity,
-                                         names_cache = {})
+            def literal_cross_references(node, seen = {}.compare_by_identity)
               return if node.nil? ||
                 node.is_a?(::Ceradoc::CoreModel::TextContent)
               return if seen[node]
@@ -4480,19 +4716,17 @@ module Metanorma
               seen[node] = true
               if node.is_a?(Array)
                 node.each do |child|
-                  next unless child.is_a?(Array) ||
-                    child.is_a?(Lutaml::Model::Serializable)
+                  next unless child.is_a?(Lutaml::Model::Serializable) ||
+                    child.is_a?(Array)
                   next if child.is_a?(::Ceradoc::CoreModel::TextContent)
 
-                  literal_cross_references(child, seen, names_cache)
+                  literal_cross_references(child, seen)
                 end
                 return
               end
               return unless node.is_a?(Lutaml::Model::Serializable)
 
-              names = names_cache[node.class] ||=
-                WalkableAttributes.names(node.class)
-              names.each do |name|
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   next if value.empty?
@@ -4502,9 +4736,15 @@ module Metanorma
                     node.public_send("#{name}=", merged) unless merged.equal?(value)
                     value = merged
                   end
-                  literal_cross_references(value, seen, names_cache)
+                  value.each do |child|
+                    next unless child.is_a?(Lutaml::Model::Serializable) ||
+                      child.is_a?(Array)
+                    next if child.is_a?(::Ceradoc::CoreModel::TextContent)
+
+                    literal_cross_references(child, seen)
+                  end
                 elsif value.is_a?(Lutaml::Model::Serializable)
-                  literal_cross_references(value, seen, names_cache)
+                  literal_cross_references(value, seen)
                 end
               end
             end
@@ -4671,7 +4911,7 @@ module Metanorma
             # read as a spaced dash. Restore the source line breaks in
             # plain-text paragraphs so the substitutions see them.
             def restore_content_newlines(core, texts)
-              sources = nil
+              jobs = nil
               collect_nodes(core, ::Ceradoc::CoreModel::ParagraphBlock)
                 .each do |node|
                 content = node.content.to_s
@@ -4685,9 +4925,7 @@ module Metanorma
                     next if text.empty? || text.include?("\n")
                     next unless ::Metanorma::Utils::SmartFormat.triggers?(text)
 
-                    sources ||= source_paragraph_lines(texts)
-                    restored = restore_source_paragraph(sources, text)
-                    run.text = restored if restored
+                    (jobs ||= []) << [:run, run, text]
                   end
                   next
                 end
@@ -4706,13 +4944,25 @@ module Metanorma
                 end
                 next unless ::Metanorma::Utils::SmartFormat.triggers?(joined)
 
-                sources ||= source_paragraph_lines(texts)
-                restored = restore_source_paragraph(sources, joined)
+                (jobs ||= []) << [:node, node, joined]
+              end
+              restore_content_newline_jobs(jobs, texts) if jobs
+            end
+
+            def restore_content_newline_jobs(jobs, texts)
+              sources = source_paragraph_lines(texts)
+              index = source_needle_index(sources, jobs)
+              jobs.each do |kind, target, text|
+                restored = restore_source_paragraph(sources, text, index)
                 next unless restored
 
-                node.children = [::Ceradoc::CoreModel::TextContent.new(
-                  text: restored,
-                )]
+                if kind == :run
+                  target.text = restored
+                else
+                  target.children = [::Ceradoc::CoreModel::TextContent.new(
+                    text: restored,
+                  )]
+                end
               end
             end
 
@@ -4747,41 +4997,90 @@ module Metanorma
               end
             end
 
-            def restore_source_paragraph(sources, text)
-              restored = restore_source_needle(sources, text)
+            # First-word lookup from a source paragraph's opening token to
+            # the sources holding it: every needle's opening token occurs
+            # where the needle occurs, so only the listed sources need the
+            # full byte search. Without it every triggering paragraph
+            # scanned every source text (quadratic on a large document).
+            def source_needle_index(sources, jobs)
+              words = {}
+              jobs.each do |_kind, _target, text|
+                word = needle_first_word(text)
+                words[word] = true if word
+                collapsed = text.gsub(/\s+/, " ").strip
+                next if collapsed.empty? || collapsed == text
+
+                word = needle_first_word(collapsed)
+                words[word] = true if word
+              end
+              return nil if words.empty?
+
+              occurrences = Hash.new { |hash, key| hash[key] = [] }
+              sources.each_with_index do |source, source_index|
+                source[:text].scan(/\S+/) do |word|
+                  next unless words.key?(word)
+
+                  list = occurrences[word]
+                  list << source_index unless list.last == source_index
+                end
+              end
+              occurrences
+            end
+
+            def needle_first_word(text)
+              text[/\S+/]
+            end
+
+            def restore_source_paragraph(sources, text, index = nil)
+              restored = restore_source_needle(sources, text, index)
               return restored if restored
 
               collapsed = text.gsub(/\s+/, " ").strip
               return nil if collapsed.empty? || collapsed == text
 
-              restore_source_needle(sources, collapsed)
+              restore_source_needle(sources, collapsed, index)
             end
 
-            def restore_source_needle(sources, needle)
+            def restore_source_needle(sources, needle, index = nil)
               return nil if needle.empty?
 
-              size = needle.bytesize
+              word = needle_first_word(needle)
+              candidates = word && index && index[word]
+              if candidates
+                candidates.each do |source_index|
+                  restored = restore_needle_in_source(
+                    sources[source_index], needle,
+                  )
+                  return restored if restored
+                end
+                return nil if candidates.length == sources.length
+              end
               sources.each do |source|
-                position = source[:text].byteindex(needle) or next
-                boundaries = source[:boundaries]
-                index = boundaries.bsearch_index { |boundary| boundary >= position } ||
-                  boundaries.length
-                finish = position + size
-                relative = []
-                while index < boundaries.length && boundaries[index] < finish
-                  relative << boundaries[index] - position
-                  index += 1
-                end
-                next if relative.empty?
-
-                restored = needle.dup
-                relative.each do |offset|
-                  restored.setbyte(offset, 0x0a) if
-                    restored.getbyte(offset) == 0x20
-                end
-                return restored
+                restored = restore_needle_in_source(source, needle)
+                return restored if restored
               end
               nil
+            end
+
+            def restore_needle_in_source(source, needle)
+              position = source[:text].byteindex(needle) or return nil
+              boundaries = source[:boundaries]
+              index = boundaries.bsearch_index { |boundary| boundary >= position } ||
+                boundaries.length
+              finish = position + needle.bytesize
+              relative = []
+              while index < boundaries.length && boundaries[index] < finish
+                relative << boundaries[index] - position
+                index += 1
+              end
+              return nil if relative.empty?
+
+              restored = needle.dup
+              relative.each do |offset|
+                restored.setbyte(offset, 0x0a) if
+                  restored.getbyte(offset) == 0x20
+              end
+              restored
             end
 
             def quote_adjacent_monospace(core)
@@ -4861,6 +5160,9 @@ module Metanorma
             end
 
             def recover_sourcecode_angles(core, texts)
+              blocks = collect_nodes(core, ::Ceradoc::CoreModel::SourceBlock)
+              return if blocks.empty?
+
               lines = Array(texts).flat_map do |text|
                 text.to_s.lines.map(&:chomp)
               end
@@ -4869,8 +5171,7 @@ module Metanorma
                   .gsub(/\s+/, " ").strip
               end
               cursor = 0
-              collect_nodes(core, ::Ceradoc::CoreModel::SourceBlock)
-                .each do |block|
+              blocks.each do |block|
                 first_unit = block.content.to_s.lines.map do |line|
                   normalize.call(line)
                 end.find { |unit| !unit.empty? }
@@ -4894,7 +5195,10 @@ module Metanorma
             def escaped_backtick_links(core, texts)
               targets = {}
               Array(texts).each do |text|
-                text.to_s.scan(
+                text = text.to_s
+                next unless text.include?("`") && text.include?("\\")
+
+                text.scan(
                   /`\\((?:https?|file|ftp|irc):\/\/[^`\n]+)`/
                 ) { |match| targets[match[0]] = true }
               end
@@ -4918,6 +5222,10 @@ module Metanorma
 
             def collapse_consecutive_line_breaks(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  line_break_element?(child)
+                end
+
                 updated = []
                 changed = false
                 children.each do |child|
@@ -4944,6 +5252,11 @@ module Metanorma
             # parser; the rest of the macro is the following text run.
             def repair_stem_continuations(core)
               each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::StemElement) &&
+                    child.content.to_s.end_with?("\\")
+                end
+
                 updated = repair_stem_children(children)
                 parent.public_send("#{attribute}=", updated) unless
                   updated == children
@@ -5392,7 +5705,12 @@ module Metanorma
                 names.reverse_each do |name|
                   value = current.public_send(name)
                   if value.is_a?(Array)
-                    value.reverse_each { |child| stack << child }
+                    value.reverse_each do |child|
+                      next unless child.is_a?(Lutaml::Model::Serializable) ||
+                        child.is_a?(Array)
+
+                      stack << child
+                    end
                   elsif value.is_a?(Lutaml::Model::Serializable)
                     stack << value
                   end

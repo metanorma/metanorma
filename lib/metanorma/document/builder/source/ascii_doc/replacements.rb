@@ -68,6 +68,8 @@ module Metanorma
             end
 
             def self.sub_specialchars(text)
+              return text unless SPECIAL_CHARS_RX.match?(text)
+
               text.gsub(SPECIAL_CHARS_RX, SPECIAL_CHARS)
             end
 
