@@ -47,6 +47,7 @@ module Metanorma
       autoload :Bibliography, "#{__dir__}/builder/bibliography"
       autoload :Blocks, "#{__dir__}/builder/blocks"
       autoload :ExtensionMetadata, "#{__dir__}/builder/extension_metadata"
+      autoload :FootnoteBlocks, "#{__dir__}/builder/footnote_blocks"
       autoload :FlavorConverter, "#{__dir__}/builder/flavor_converter"
       autoload :Labels, "#{__dir__}/builder/labels"
       autoload :LinkProtect, "#{__dir__}/builder/link_protect"
@@ -58,6 +59,7 @@ module Metanorma
       autoload :TableColumns, "#{__dir__}/builder/table_columns"
       include Blocks
       include ExtensionMetadata
+      include FootnoteBlocks
       include MathCleanup
       include NumberMacros
 
@@ -151,6 +153,7 @@ module Metanorma
           unsupported(document, "document",
                       "string document body; use typed children")
         end
+        prepare_footnote_blocks(document)
         reserve_ids(document, "document")
         root = @root_class.new
         root.type = "semantic" if @root_class.attributes.key?(:type)
@@ -1029,7 +1032,7 @@ module Metanorma
 
       def inline_content(target, node, path, children: nil)
         if node.is_a?(CORE::TextContent)
-          number_macro_text(target, node.text) unless node.text.nil?
+          macro_text(target, node.text) unless node.text.nil?
           return
         end
 
@@ -1063,7 +1066,7 @@ module Metanorma
                 text = " #{text}"
               end
               text = text.sub(/\s+\z/, "") if footnote_node?(children[i + 1])
-              number_macro_text(target, text) unless text.empty?
+              macro_text(target, text) unless text.empty?
             else
               @smart_prev = " " if i.positive? &&
                 line_break_node?(children[i - 1])
@@ -1105,7 +1108,7 @@ module Metanorma
                                           width: node.width, height: node.height,
                                           inline_svg: inline))
         when CORE::TextContent
-          number_macro_text(parent, node.text)
+          macro_text(parent, node.text)
         when CORE::TermElement
           refterm, renderterm, options = term_concept_parts(node.content)
           concept = C::Inline::ConceptElement.new

@@ -10,31 +10,37 @@ module Metanorma
       # number-format hint (`<stem block="false" type="MathML">`), while
       # the AsciiDoc CoreModel leaves the macro as literal text. The
       # builder expands it where the document attributes (number
-      # presentation defaults and profiles) are at hand.
+      # presentation defaults and profiles) are at hand. The text split
+      # also resolves the `footnoteblock:[anchor]` macro (FootnoteBlocks).
       module NumberMacros
-        NUMBER_MACRO = /(?<![A-Za-z0-9_])number:([^\s\[\]]+)\[([^\]]*)\]/.freeze
+        INLINE_MACRO = /(?<![A-Za-z0-9_])(?:number:([^\s\[\]]+)\[([^\]]*)\]|footnoteblock:\[([^\]]*)\])/.freeze
         MATHML_NS = "http://www.w3.org/1998/Math/MathML".freeze
 
         private
 
         # The text of a text-content node: number macros inside it become
-        # inline stems, everything around them stays text.
-        def number_macro_text(target, text)
+        # inline stems, footnoteblock macros inline footnotes, and
+        # everything around them stays text.
+        def macro_text(target, text)
           text = text.to_s
           if text.empty? || @monospace_depth.to_i.positive? ||
               @pseudocode_depth.to_i.positive? ||
-              !text.include?("number:")
+              (!text.include?("number:") && !text.include?("footnoteblock:"))
             append(target, "#text", smart_text(text)) unless text.empty?
             return
           end
 
           position = 0
-          text.scan(NUMBER_MACRO) do
+          text.scan(INLINE_MACRO) do
             match = Regexp.last_match
             before = text[position...match.begin(0)]
             append(target, "#text", smart_text(before)) unless before.empty?
-            append(target, "stem",
-                   number_macro_stem(match[1], match[2]))
+            if match[3]
+              append(target, "fn", footnote_block_fn(match[3]))
+            else
+              append(target, "stem",
+                     number_macro_stem(match[1], match[2]))
+            end
             position = match.end(0)
           end
           rest = text[position..].to_s
