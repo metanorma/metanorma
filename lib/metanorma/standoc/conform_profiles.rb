@@ -3,9 +3,8 @@
 module Metanorma
   module Standoc
     # The Metanorma conformance-profile registry — one resolution engine
-    # for every image-conformance type (svg_conform today, png_conform
-    # when it exposes profile selection on its service path, and any
-    # future engine).
+    # for every image-conformance type (Eikogram SVG conformance via
+    # eikogram-svg, PNG validation via eikopixel-png, and any future engine).
     #
     # MECE partition:
     # - Registry (here): resolution semantics only — reserved words

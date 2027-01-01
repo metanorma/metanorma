@@ -59,7 +59,7 @@ RSpec.describe Metanorma::Standoc::ConformProfiles::Registry do
 
   it "does not let the colliding metanorma name fall back to the engine" do
     # "metanorma" is reserved for the owned baseline: with the baseline
-    # present it resolves to it, never to a svg_conform gem profile.
+    # present it resolves to it, never to a eikogram-svg gem profile.
     expect(registry.resolve("metanorma")).to eq(
       [:file, File.join(standoc_dir, "metanorma.yml")],
     )
@@ -97,8 +97,8 @@ RSpec.describe "the owned metanorma SVG baseline" do
   # marker-end="url(#...)" failed while the same marker in a style
   # attribute passed.
   it "accepts marker presentation attributes on shape elements" do
-    require "svg_conform"
-    profile = SvgConform::Profile.load_from_file(baseline_path)
+    require "eikogram/svg/conform"
+    profile = Eikogram::Svg::Conform::Profile.load_from_file(baseline_path)
     svg = <<~SVG
       <svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" width="40" height="12" viewBox="0 0 40 12">
         <defs>
@@ -112,19 +112,19 @@ RSpec.describe "the owned metanorma SVG baseline" do
         <polygon points="2,11 20,11 38,11" marker-end="url(#a)"/>
       </svg>
     SVG
-    result = SvgConform::Validator.new(profile: profile).validate(svg)
+    result = Eikogram::Svg::Conform::Validator.new.validate(svg, profile: profile)
     expect(result.valid?).to be(true), result.errors.map(&:message).join("; ")
   end
 
   it "still rejects marker attributes where SVG does not define them" do
-    require "svg_conform"
-    profile = SvgConform::Profile.load_from_file(baseline_path)
+    require "eikogram/svg/conform"
+    profile = Eikogram::Svg::Conform::Profile.load_from_file(baseline_path)
     svg = <<~SVG
       <svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" width="40" height="12" viewBox="0 0 40 12">
         <rect x="2" y="2" width="36" height="8" marker-end="url(#a)"/>
       </svg>
     SVG
-    result = SvgConform::Validator.new(profile: profile).validate(svg)
+    result = Eikogram::Svg::Conform::Validator.new.validate(svg, profile: profile)
     expect(result.valid?).to be(false)
     expect(result.errors.map(&:message).join).to include("marker-end")
   end
