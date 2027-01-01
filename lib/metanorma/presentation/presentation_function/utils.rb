@@ -150,13 +150,21 @@ module Metanorma
       # retains the nodes built against it (metanorma/metanorma#748), so
       # the document is per call, the context is renewed periodically,
       # and the nodes are dropped the moment they are serialised.
+      XML_TEXT_ESCAPES = {
+        "&" => "&amp;", "<" => "&lt;", ">" => "&gt;"
+      }.freeze
+      private_constant :XML_TEXT_ESCAPES
+
       def text_node_xml(text)
         text = text.to_s
         return text if text.empty?
+        unless text.include?("&") || text.include?("<") || text.include?(">")
+          return text
+        end
 
         # A text node serialises with only &, < and > escaped; building a
         # document and node per label was most of the section naming cost.
-        text.gsub(/[&<>]/, "&" => "&amp;", "<" => "&lt;", ">" => "&gt;")
+        text.gsub(/[&<>]/, XML_TEXT_ESCAPES)
       end
 
       # Entity-decode attribute values. Values without "&" cannot carry an
