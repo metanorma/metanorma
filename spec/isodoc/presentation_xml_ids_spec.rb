@@ -101,57 +101,57 @@ RSpec.describe Metanorma::Presentation do
       <standard-document xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
          <bibdata/>
          <preface>
-            <clause type="toc" id="_ad031967-2ffb-7abe-7724-fe42e3e69ab6" displayorder="1">
-               <fmt-title depth="1" id="_94e961da-c46e-10c4-3633-df05fa9b249b">Table of contents</fmt-title>
+            <clause type="toc" id="_2c4560a5-14dd-43c0-2c11-0cefef1da23d" displayorder="1">
+               <fmt-title depth="1" id="_223979b5-06e9-1702-a413-eb4c104f0500">Table of contents</fmt-title>
             </clause>
-            <floating-title original-id="_7a358acc-ba01-efef-79d3-ffddb271a5f2">FL 6</floating-title>
-            <p id="_6bc6edd4-ce02-3d09-6fb9-fe9a58b0add6" type="floating-title" displayorder="2">
-               <semx element="floating-title" source="_6bc6edd4-ce02-3d09-6fb9-fe9a58b0add6">FL 6</semx>
+            <floating-title original-id="_8b87c7e8-d8a3-112a-745f-ba75f1c9162f">FL 6</floating-title>
+            <p id="_5b5447e6-f8e8-3804-f14b-b5bd7be17220" type="floating-title" displayorder="2">
+               <semx element="floating-title" source="_5b5447e6-f8e8-3804-f14b-b5bd7be17220">FL 6</semx>
             </p>
-            <abstract id="_342ec181-36d5-e26a-f135-7a2ab9504cc7" displayorder="3"/>
-            <floating-title original-id="_5eb946b0-308e-6eba-08b6-6b4c87e08eed">FL 3</floating-title>
-            <p id="_b702b5ff-2973-3b1f-b5a1-ef974f0dcb53" type="floating-title" displayorder="4">
-               <semx element="floating-title" source="_b702b5ff-2973-3b1f-b5a1-ef974f0dcb53">FL 3</semx>
+            <abstract id="_c2fe3905-d5fb-9143-9ee6-88771957017c" displayorder="3"/>
+            <floating-title original-id="_4e712ec2-0693-81b3-220f-740987e618ed">FL 3</floating-title>
+            <p id="_93ba11e9-c175-5279-e7de-d10adc1191ea" type="floating-title" displayorder="4">
+               <semx element="floating-title" source="_93ba11e9-c175-5279-e7de-d10adc1191ea">FL 3</semx>
             </p>
-            <floating-title original-id="_9e7ab2e8-e33c-91c3-7744-66800e5b8a87">FL 4</floating-title>
-            <p id="_2eb9f685-30aa-f993-e7ce-77a904a5998c" type="floating-title" displayorder="5">
-               <semx element="floating-title" source="_2eb9f685-30aa-f993-e7ce-77a904a5998c">FL 4</semx>
+            <floating-title original-id="_8afe8529-440c-efd3-f641-70a0e6c39a03">FL 4</floating-title>
+            <p id="_af442974-931c-95a8-3e6c-9603af61e655" type="floating-title" displayorder="5">
+               <semx element="floating-title" source="_af442974-931c-95a8-3e6c-9603af61e655">FL 4</semx>
             </p>
-            <foreword id="_92a0fd29-1e23-10a1-7ccf-79659e1d55c4" displayorder="6">
-               <title id="_6ef51b59-4654-aa9d-dd44-776977643101">Foreword 1</title>
-               <fmt-title depth="1" id="_78ad0ed3-d83f-8139-0bcd-200a2d61daf5">
-                  <semx element="title" source="_6ef51b59-4654-aa9d-dd44-776977643101">Foreword 1</semx>
+            <foreword id="_214d5310-0ef7-6966-f2e3-b63aac674cf9" displayorder="6">
+               <title id="_ea6a8020-055f-d7c4-e238-42d2d4835e1b">Foreword 1</title>
+               <fmt-title depth="1" id="_8db37291-d3be-9ad7-377a-c6614d445ee8">
+                  <semx element="title" source="_ea6a8020-055f-d7c4-e238-42d2d4835e1b">Foreword 1</semx>
                </fmt-title>
             </foreword>
-            <floating-title original-id="_e448c5b5-a5e2-25ba-292b-bc6388f9c0bb">FL 5</floating-title>
-            <p id="_d01a6376-a126-1b02-481e-e66a095e91fd" type="floating-title" displayorder="7">
-               <semx element="floating-title" source="_d01a6376-a126-1b02-481e-e66a095e91fd">FL 5</semx>
+            <floating-title original-id="_76d14e51-4bc8-ed93-c234-343260f12a14">FL 5</floating-title>
+            <p id="_bcfcc77b-a31f-a714-2b16-6cff89ac6fa5" type="floating-title" displayorder="7">
+               <semx element="floating-title" source="_bcfcc77b-a31f-a714-2b16-6cff89ac6fa5">FL 5</semx>
             </p>
-            <foreword id="_35070999-7e5f-7e8f-cf70-1ca23584af50" displayorder="8">
-               <title id="_bb6f6961-5f5e-540e-e2a9-bfd743bea25f">Foreword 2</title>
-               <fmt-title depth="1" id="_d7ffd817-6fae-c526-d5cb-5b33e3f75cea">
-                  <semx element="title" source="_bb6f6961-5f5e-540e-e2a9-bfd743bea25f">Foreword 2</semx>
+            <foreword id="_607f8d9e-af8b-1505-768e-bdf93e1817b2" displayorder="8">
+               <title id="_dd5de381-3518-14bb-fdb0-0d41ded9936b">Foreword 2</title>
+               <fmt-title depth="1" id="_250bae1d-e418-6bde-e5da-1e77a32ea5a6">
+                  <semx element="title" source="_dd5de381-3518-14bb-fdb0-0d41ded9936b">Foreword 2</semx>
                </fmt-title>
             </foreword>
-            <floating-title original-id="_6d170179-ba49-4af9-ed38-7987c1a7cbe0">FL 1</floating-title>
-            <p id="_f8a8f840-3950-a27d-a79d-7db536f9980a" type="floating-title" displayorder="9">
-               <semx element="floating-title" source="_f8a8f840-3950-a27d-a79d-7db536f9980a">FL 1</semx>
+            <floating-title original-id="_3322298f-9844-1a47-6cf2-db9d25b575f4">FL 1</floating-title>
+            <p id="_9922837a-c9ce-3047-55e0-5a34ef83ef7c" type="floating-title" displayorder="9">
+               <semx element="floating-title" source="_9922837a-c9ce-3047-55e0-5a34ef83ef7c">FL 1</semx>
             </p>
-            <floating-title original-id="_a139118f-038f-e387-88cc-9dbf651bcbcb">FL 2</floating-title>
-            <p id="_9fdb84cf-58b7-1ac8-450f-29cfe0117412" type="floating-title" displayorder="10">
-               <semx element="floating-title" source="_9fdb84cf-58b7-1ac8-450f-29cfe0117412">FL 2</semx>
+            <floating-title original-id="_8ed657d3-1253-c59c-cfba-194b22902a86">FL 2</floating-title>
+            <p id="_dfcfb931-f6fa-bca3-4695-2259b9392ec9" type="floating-title" displayorder="10">
+               <semx element="floating-title" source="_dfcfb931-f6fa-bca3-4695-2259b9392ec9">FL 2</semx>
             </p>
-            <introduction id="_27e1812e-2d86-ea96-5220-c895b505e1aa" displayorder="11"/>
-            <floating-title original-id="_6cfccd90-6101-23b5-f708-728b534920f9">FL 0</floating-title>
-            <p id="_2b26a4c5-3893-fdd2-ab37-0be1cf6424d4" type="floating-title" displayorder="12">
-               <semx element="floating-title" source="_2b26a4c5-3893-fdd2-ab37-0be1cf6424d4">FL 0</semx>
+            <introduction id="_67e5ecb1-a92a-0dfe-76e0-a4240b0c3009" displayorder="11"/>
+            <floating-title original-id="_8d4171e6-f4cd-073e-c38a-199d67a0e75c">FL 0</floating-title>
+            <p id="_e027fc02-4cce-6c42-7d34-37ff8581aaf6" type="floating-title" displayorder="12">
+               <semx element="floating-title" source="_e027fc02-4cce-6c42-7d34-37ff8581aaf6">FL 0</semx>
             </p>
-            <acknowledgements id="_8afab461-7af9-b53a-d387-6ff08ef0e2d1" displayorder="13"/>
-            <floating-title original-id="_5622af3a-8c11-41a3-2998-1f268a74ac1c">FL 7</floating-title>
-            <p id="_c888c2f8-b742-0209-ffaa-d5783dec2c65" type="floating-title" displayorder="14">
-               <semx element="floating-title" source="_c888c2f8-b742-0209-ffaa-d5783dec2c65">FL 7</semx>
+            <acknowledgements id="_fc075cc9-a253-a3d8-c0e6-cd0e5e473b83" displayorder="13"/>
+            <floating-title original-id="_abc76a59-c091-25d9-7ed5-f02ec1dcadba">FL 7</floating-title>
+            <p id="_5a1b1e81-ec83-2061-5774-d87335c53fd7" type="floating-title" displayorder="14">
+               <semx element="floating-title" source="_5a1b1e81-ec83-2061-5774-d87335c53fd7">FL 7</semx>
             </p>
-            <executivesummary id="_3d8ba6d3-5e1a-e024-7985-661f63bdab97" displayorder="15"/>
+            <executivesummary id="_cd1b0165-0e10-cffb-8e28-6e7f3e49d3ee" displayorder="15"/>
          </preface>
       </standard-document>
     OUTPUT
@@ -164,57 +164,57 @@ RSpec.describe Metanorma::Presentation do
       <standard-document xmlns="https://www.metanorma.org/ns/standoc" document_suffix="doc001" type="presentation">
          <bibdata/>
          <preface>
-            <clause type="toc" id="_ad031967-2ffb-7abe-7724-fe42e3e69ab6_doc001" displayorder="1">
-               <fmt-title depth="1" id="_94e961da-c46e-10c4-3633-df05fa9b249b_doc001">Table of contents</fmt-title>
+            <clause type="toc" id="_2c4560a5-14dd-43c0-2c11-0cefef1da23d_doc001" displayorder="1">
+               <fmt-title depth="1" id="_223979b5-06e9-1702-a413-eb4c104f0500_doc001">Table of contents</fmt-title>
             </clause>
-            <floating-title original-id="_7a358acc-ba01-efef-79d3-ffddb271a5f2_doc001">FL 6</floating-title>
-            <p id="_6bc6edd4-ce02-3d09-6fb9-fe9a58b0add6_doc001" type="floating-title" displayorder="2">
-               <semx element="floating-title" source="_6bc6edd4-ce02-3d09-6fb9-fe9a58b0add6_doc001">FL 6</semx>
+            <floating-title original-id="_8b87c7e8-d8a3-112a-745f-ba75f1c9162f_doc001">FL 6</floating-title>
+            <p id="_5b5447e6-f8e8-3804-f14b-b5bd7be17220_doc001" type="floating-title" displayorder="2">
+               <semx element="floating-title" source="_5b5447e6-f8e8-3804-f14b-b5bd7be17220_doc001">FL 6</semx>
             </p>
-            <abstract id="_342ec181-36d5-e26a-f135-7a2ab9504cc7_doc001" displayorder="3"/>
-            <floating-title original-id="_5eb946b0-308e-6eba-08b6-6b4c87e08eed_doc001">FL 3</floating-title>
-            <p id="_b702b5ff-2973-3b1f-b5a1-ef974f0dcb53_doc001" type="floating-title" displayorder="4">
-               <semx element="floating-title" source="_b702b5ff-2973-3b1f-b5a1-ef974f0dcb53_doc001">FL 3</semx>
+            <abstract id="_c2fe3905-d5fb-9143-9ee6-88771957017c_doc001" displayorder="3"/>
+            <floating-title original-id="_4e712ec2-0693-81b3-220f-740987e618ed_doc001">FL 3</floating-title>
+            <p id="_93ba11e9-c175-5279-e7de-d10adc1191ea_doc001" type="floating-title" displayorder="4">
+               <semx element="floating-title" source="_93ba11e9-c175-5279-e7de-d10adc1191ea_doc001">FL 3</semx>
             </p>
-            <floating-title original-id="_9e7ab2e8-e33c-91c3-7744-66800e5b8a87_doc001">FL 4</floating-title>
-            <p id="_2eb9f685-30aa-f993-e7ce-77a904a5998c_doc001" type="floating-title" displayorder="5">
-               <semx element="floating-title" source="_2eb9f685-30aa-f993-e7ce-77a904a5998c_doc001">FL 4</semx>
+            <floating-title original-id="_8afe8529-440c-efd3-f641-70a0e6c39a03_doc001">FL 4</floating-title>
+            <p id="_af442974-931c-95a8-3e6c-9603af61e655_doc001" type="floating-title" displayorder="5">
+               <semx element="floating-title" source="_af442974-931c-95a8-3e6c-9603af61e655_doc001">FL 4</semx>
             </p>
-            <foreword id="_92a0fd29-1e23-10a1-7ccf-79659e1d55c4_doc001" displayorder="6">
-               <title id="_6ef51b59-4654-aa9d-dd44-776977643101_doc001">Foreword 1</title>
-               <fmt-title depth="1" id="_78ad0ed3-d83f-8139-0bcd-200a2d61daf5_doc001">
-                  <semx element="title" source="_6ef51b59-4654-aa9d-dd44-776977643101_doc001">Foreword 1</semx>
+            <foreword id="_214d5310-0ef7-6966-f2e3-b63aac674cf9_doc001" displayorder="6">
+               <title id="_ea6a8020-055f-d7c4-e238-42d2d4835e1b_doc001">Foreword 1</title>
+               <fmt-title depth="1" id="_8db37291-d3be-9ad7-377a-c6614d445ee8_doc001">
+                  <semx element="title" source="_ea6a8020-055f-d7c4-e238-42d2d4835e1b_doc001">Foreword 1</semx>
                </fmt-title>
             </foreword>
-            <floating-title original-id="_e448c5b5-a5e2-25ba-292b-bc6388f9c0bb_doc001">FL 5</floating-title>
-            <p id="_d01a6376-a126-1b02-481e-e66a095e91fd_doc001" type="floating-title" displayorder="7">
-               <semx element="floating-title" source="_d01a6376-a126-1b02-481e-e66a095e91fd_doc001">FL 5</semx>
+            <floating-title original-id="_76d14e51-4bc8-ed93-c234-343260f12a14_doc001">FL 5</floating-title>
+            <p id="_bcfcc77b-a31f-a714-2b16-6cff89ac6fa5_doc001" type="floating-title" displayorder="7">
+               <semx element="floating-title" source="_bcfcc77b-a31f-a714-2b16-6cff89ac6fa5_doc001">FL 5</semx>
             </p>
-            <foreword id="_35070999-7e5f-7e8f-cf70-1ca23584af50_doc001" displayorder="8">
-               <title id="_bb6f6961-5f5e-540e-e2a9-bfd743bea25f_doc001">Foreword 2</title>
-               <fmt-title depth="1" id="_d7ffd817-6fae-c526-d5cb-5b33e3f75cea_doc001">
-                  <semx element="title" source="_bb6f6961-5f5e-540e-e2a9-bfd743bea25f_doc001">Foreword 2</semx>
+            <foreword id="_607f8d9e-af8b-1505-768e-bdf93e1817b2_doc001" displayorder="8">
+               <title id="_dd5de381-3518-14bb-fdb0-0d41ded9936b_doc001">Foreword 2</title>
+               <fmt-title depth="1" id="_250bae1d-e418-6bde-e5da-1e77a32ea5a6_doc001">
+                  <semx element="title" source="_dd5de381-3518-14bb-fdb0-0d41ded9936b_doc001">Foreword 2</semx>
                </fmt-title>
             </foreword>
-            <floating-title original-id="_6d170179-ba49-4af9-ed38-7987c1a7cbe0_doc001">FL 1</floating-title>
-            <p id="_f8a8f840-3950-a27d-a79d-7db536f9980a_doc001" type="floating-title" displayorder="9">
-               <semx element="floating-title" source="_f8a8f840-3950-a27d-a79d-7db536f9980a_doc001">FL 1</semx>
+            <floating-title original-id="_3322298f-9844-1a47-6cf2-db9d25b575f4_doc001">FL 1</floating-title>
+            <p id="_9922837a-c9ce-3047-55e0-5a34ef83ef7c_doc001" type="floating-title" displayorder="9">
+               <semx element="floating-title" source="_9922837a-c9ce-3047-55e0-5a34ef83ef7c_doc001">FL 1</semx>
             </p>
-            <floating-title original-id="_a139118f-038f-e387-88cc-9dbf651bcbcb_doc001">FL 2</floating-title>
-            <p id="_9fdb84cf-58b7-1ac8-450f-29cfe0117412_doc001" type="floating-title" displayorder="10">
-               <semx element="floating-title" source="_9fdb84cf-58b7-1ac8-450f-29cfe0117412_doc001">FL 2</semx>
+            <floating-title original-id="_8ed657d3-1253-c59c-cfba-194b22902a86_doc001">FL 2</floating-title>
+            <p id="_dfcfb931-f6fa-bca3-4695-2259b9392ec9_doc001" type="floating-title" displayorder="10">
+               <semx element="floating-title" source="_dfcfb931-f6fa-bca3-4695-2259b9392ec9_doc001">FL 2</semx>
             </p>
-            <introduction id="_27e1812e-2d86-ea96-5220-c895b505e1aa_doc001" displayorder="11"/>
-            <floating-title original-id="_6cfccd90-6101-23b5-f708-728b534920f9_doc001">FL 0</floating-title>
-            <p id="_2b26a4c5-3893-fdd2-ab37-0be1cf6424d4_doc001" type="floating-title" displayorder="12">
-               <semx element="floating-title" source="_2b26a4c5-3893-fdd2-ab37-0be1cf6424d4_doc001">FL 0</semx>
+            <introduction id="_67e5ecb1-a92a-0dfe-76e0-a4240b0c3009_doc001" displayorder="11"/>
+            <floating-title original-id="_8d4171e6-f4cd-073e-c38a-199d67a0e75c_doc001">FL 0</floating-title>
+            <p id="_e027fc02-4cce-6c42-7d34-37ff8581aaf6_doc001" type="floating-title" displayorder="12">
+               <semx element="floating-title" source="_e027fc02-4cce-6c42-7d34-37ff8581aaf6_doc001">FL 0</semx>
             </p>
-            <acknowledgements id="_8afab461-7af9-b53a-d387-6ff08ef0e2d1_doc001" displayorder="13"/>
-            <floating-title original-id="_5622af3a-8c11-41a3-2998-1f268a74ac1c_doc001">FL 7</floating-title>
-            <p id="_c888c2f8-b742-0209-ffaa-d5783dec2c65_doc001" type="floating-title" displayorder="14">
-               <semx element="floating-title" source="_c888c2f8-b742-0209-ffaa-d5783dec2c65_doc001">FL 7</semx>
+            <acknowledgements id="_fc075cc9-a253-a3d8-c0e6-cd0e5e473b83_doc001" displayorder="13"/>
+            <floating-title original-id="_abc76a59-c091-25d9-7ed5-f02ec1dcadba_doc001">FL 7</floating-title>
+            <p id="_5a1b1e81-ec83-2061-5774-d87335c53fd7_doc001" type="floating-title" displayorder="14">
+               <semx element="floating-title" source="_5a1b1e81-ec83-2061-5774-d87335c53fd7_doc001">FL 7</semx>
             </p>
-            <executivesummary id="_3d8ba6d3-5e1a-e024-7985-661f63bdab97_doc001" displayorder="15"/>
+            <executivesummary id="_cd1b0165-0e10-cffb-8e28-6e7f3e49d3ee_doc001" displayorder="15"/>
          </preface>
       </standard-document>
     OUTPUT
