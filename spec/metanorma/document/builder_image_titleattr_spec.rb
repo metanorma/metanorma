@@ -32,6 +32,23 @@ RSpec.describe "Metanorma::Document::Builder image titleattr" do
     expect(figure.image.alt).to eq("Alt text")
     expect(Metanorma::Document::PlainText.call(Array(figure.name).first))
       .to eq("Caption")
+    image = moxml_tree(root.to_xml).at("//*[local-name()='image']")
+    expect(image["title"]).to eq("Title Attribute")
+  end
+
+  it "maps an inline image macro titleattr to the image title" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      See image:icon.png[alt="Icon",titleattr="Inline Title"] here.
+    ADOC
+    image = moxml_tree(root.to_xml)
+      .at("//*[local-name()='p']/*[local-name()='image']")
+
+    expect(image["title"]).to eq("Inline Title")
+    expect(image["alt"]).to eq("Icon")
   end
 
   it "maps a macro named titleattr to the image title" do

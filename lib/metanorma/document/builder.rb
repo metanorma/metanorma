@@ -1122,7 +1122,8 @@ module Metanorma
                  C::IdElements::Image.new(source: image_uri(source, media_type),
                                           type: media_type,
                                           filename: source,
-                                          alt: unquoted_alt(node.alt),
+                                          alt: image_alt(node),
+                                          title: image_title(node),
                                           width: node.width || "auto",
                                           height: node.height || "auto",
                                           inline_svg: inline))

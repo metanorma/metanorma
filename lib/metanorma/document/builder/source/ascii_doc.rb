@@ -2965,6 +2965,7 @@ module Metanorma
               ::Ceradoc::AsciiDoc::Model::List::Definition,
               ::Ceradoc::AsciiDoc::Model::Table,
               ::Ceradoc::AsciiDoc::Model::Image::BlockImage,
+              ::Ceradoc::AsciiDoc::Model::Image::InlineImage,
               ::Ceradoc::AsciiDoc::Model::Block::Example,
               ::Ceradoc::AsciiDoc::Model::Block::SourceCode,
               ::Ceradoc::AsciiDoc::Model::Block::Listing,
@@ -3024,6 +3025,8 @@ module Metanorma
                 )
                 groups[:image] << node if node.is_a?(
                   ::Ceradoc::AsciiDoc::Model::Image::BlockImage,
+                ) || node.is_a?(
+                  ::Ceradoc::AsciiDoc::Model::Image::InlineImage,
                 )
                 groups[:example] << node if node.is_a?(
                   ::Ceradoc::AsciiDoc::Model::Block::Example,
