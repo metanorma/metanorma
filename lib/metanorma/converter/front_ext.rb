@@ -59,7 +59,8 @@ module Metanorma
         m = value.match(/\A(?:image:)?(?<src>[^\[]+)\[(?<alt>[^\]]*)\]\z/)
         return { src: value } unless m
 
-        { src: m[:src], alt: m[:alt] }
+        alt = m[:alt].sub(/\A(["'])(.*)\1\z/, "\\2")
+        { src: m[:src], alt: alt }
       end
     end
   end
