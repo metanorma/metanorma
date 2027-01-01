@@ -853,30 +853,43 @@ module Metanorma
           semx = semx_items.first
           math_items = Array(semx.math)
           ascii_items = Array(semx.asciimath)
+          ascii_text = ascii_items.map { |a| a.text.to_s.strip }.join
 
+          # An empty <math/> or empty asciimath is not a rendering: the
+          # semantic stem stays visible when this returns nil.
+          present_math = math_items.reject { |m| Array(m.element_order).empty? }
+
+          # Stems repeat across a standard; an identical AsciiMath source
+          # with the same MathML root display attributes has the same
+          # markup and data attributes, so cache the whole rendered stem.
+          cache_key = fmt_stem_cache_key(present_math, ascii_text)
+          cache = (@fmt_stem_html_cache ||= {})
+          return cache[cache_key] if cache_key && cache.key?(cache_key)
+
+          html = render_fmt_stem_html(semx, math_items, ascii_items,
+                                      ascii_text, present_math)
+          cache[cache_key] = html if cache_key && html
+          html
+        end
+
+        def render_fmt_stem_html(semx, math_items, ascii_items, ascii_text,
+                                 present_math)
           source_formats = {}
-          if ascii_items.any?
-            ascii_text = ascii_items.map { |a| a.text.to_s.strip }.join
-            source_formats["asciimath"] = ascii_text unless ascii_text.empty?
-          end
-
+          source_formats["asciimath"] = ascii_text unless ascii_text.empty?
           data_attrs = ""
           unless source_formats.empty?
             data_attrs = " data-stem-formats='#{escape_html(source_formats.to_json)}'"
           end
 
-          # An empty <math/> or empty asciimath is not a rendering: the
-          # semantic stem stays visible when this returns nil.
-          present_math = math_items.reject { |m| Array(m.element_order).empty? }
           if present_math.any?
-            content = fmt_stem_math_html(present_math, ascii_text)
+            content = present_math.map(&:to_xml).join
             return render_liquid("_math_container.html.liquid", {
                                    "data_attrs" => data_attrs,
                                    "content" => content,
                                  })
           end
 
-          text = escape_html(ascii_items.map { |a| a.text.to_s.strip }.join)
+          text = escape_html(ascii_text)
           unless text.empty?
             return render_liquid("_stem_span.html.liquid", {
                                    "data_attrs" => data_attrs,
@@ -899,17 +912,6 @@ module Metanorma
                                  })
           end
           nil
-        end
-
-        # Stems repeat across a standard; an identical AsciiMath source with
-        # the same MathML root display attributes serializes to the same
-        # markup. Avoid re-serializing the Mml model for every occurrence.
-        def fmt_stem_math_html(present_math, ascii_text)
-          key = fmt_stem_cache_key(present_math, ascii_text)
-          return present_math.map(&:to_xml).join unless key
-
-          cache = (@fmt_stem_math_cache ||= {})
-          cache[key] ||= present_math.map(&:to_xml).join
         end
 
         def fmt_stem_cache_key(present_math, ascii_text)

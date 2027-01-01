@@ -135,13 +135,13 @@ module Metanorma
       end
 
       def collect_descendants_named(node, name, out, skip)
-        stack = node.elements.reverse
+        stack = node.elements.map { |c| c }.reverse
         until stack.empty?
           c = stack.pop
           out << c if c.name == name
           next if skip&.call(c)
 
-          stack.concat(c.elements.reverse)
+          stack.concat(c.elements.map { |d| d }.reverse)
         end
       end
 
