@@ -912,6 +912,28 @@ RSpec.describe Metanorma::Standoc do
       .to eq(["P&AS"])
   end
 
+  it "keeps formatted identifiers as plain text in references and citations" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+      == Section
+
+      See <<a>>.
+
+      [bibliography]
+      == Normative References
+
+      * [[[a, ISO _123_]]], span:title[T]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    aggregate_failures do
+      expect(xml.at("//s:bibitem/s:docidentifier", ns).children.to_xml)
+        .to eq("ISO 123")
+      expect(xml.at("//s:eref[@bibitemid='a']", ns)["citeas"])
+        .to eq("ISO\u00A0123")
+    end
+  end
+
   it "processes microformatting of formatted references" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
