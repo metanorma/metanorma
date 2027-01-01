@@ -3192,6 +3192,7 @@ module Metanorma
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::List::Item,
               )
+              originals.empty? and return
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::ListItem)
 
@@ -3434,6 +3435,7 @@ module Metanorma
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::Block::Example,
               )
+              originals.empty? and return
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::ExampleBlock)
 
@@ -4805,6 +4807,7 @@ module Metanorma
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::Block::Pass,
               )
+              originals.empty? and return
               converted = collect_nodes(
                 core,
                 [::Ceradoc::CoreModel::PassBlock,
@@ -4951,9 +4954,10 @@ module Metanorma
               originals = collect_nodes(
                 source, ::Ceradoc::AsciiDoc::Model::Inline::CrossReference,
               )
+              originals.empty? and return
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::CrossReferenceElement)
-              return if originals.empty? || converted.empty?
+              return if converted.empty?
 
               if originals.size == converted.size
                 originals.zip(converted).each do |original, node|
@@ -5758,6 +5762,8 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
+                  next if CHILD_LIST_SKIP.include?(name)
+
                   value = current.public_send(name)
                   if value.is_a?(Array)
                     value.reverse_each { |c| stack << [c, child_cell] }
@@ -5811,6 +5817,7 @@ module Metanorma
               # The pass only collapses gaps between CJK characters; a run
               # without one is returned as it is without building a char array.
               return text if text.ascii_only? || !CJK_ANY.match?(text)
+              return text unless text.include?(" ") || text.include?("\n")
 
               chars = text.chars
               out = []
@@ -5854,19 +5861,21 @@ module Metanorma
 
                   text = child.text.to_s
                   next if text.empty?
+                  next unless text.end_with?(" ") || text.start_with?(" ")
                   next if text.ascii_only? || !CJK_ANY.match?(text)
 
-                  if text.end_with?(" ") &&
-                      cjk_char?(text.rstrip[-1]) &&
+                  updated = text
+                  if updated.end_with?(" ") &&
+                      cjk_char?(updated.rstrip[-1]) &&
                       cjk_char?(sibling_first_char(children, index))
-                    text = text.rstrip
+                    updated = updated.rstrip
                   end
-                  if text.start_with?(" ") &&
-                      cjk_char?(text.lstrip[0]) &&
+                  if updated.start_with?(" ") &&
+                      cjk_char?(updated.lstrip[0]) &&
                       cjk_char?(sibling_last_char(children, index))
-                    text = text.lstrip
+                    updated = updated.lstrip
                   end
-                  child.text = text
+                  child.text = updated unless updated.equal?(text)
                 end
               end
             end
@@ -5943,13 +5952,19 @@ module Metanorma
                 next unless current.is_a?(Lutaml::Model::Serializable)
 
                 if klasses
-                  out << current if klasses.any? { |k| current.is_a?(k) }
+                  if klasses.length == 1
+                    out << current if current.is_a?(klasses[0])
+                  elsif klasses.any? { |k| current.is_a?(k) }
+                    out << current
+                  end
                 elsif current.is_a?(klass)
                   out << current
                 end
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
+                  next if CHILD_LIST_SKIP.include?(name)
+
                   value = current.public_send(name)
                   if value.is_a?(Array)
                     value.reverse_each do |child|

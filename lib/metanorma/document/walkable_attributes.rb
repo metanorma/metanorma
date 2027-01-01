@@ -34,7 +34,6 @@ module Metanorma
       end
 
       def walkable?(definition)
-        return true if definition.collection?
         return true if definition.union?
 
         type = definition.unresolved_type
