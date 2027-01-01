@@ -96,6 +96,7 @@ module Metanorma
         end
         type = meta.call("mn-document-class") || meta.call("document-class") ||
           meta.call("mn-flavor") || meta.call("flavor")
+        type ||= selagraph_module_flavor(core)
         extensions = meta.call("mn-output-extensions") ||
           meta.call("output-extensions")
         relaton = meta.call("mn-relaton-output-file") ||
@@ -115,6 +116,26 @@ module Metanorma
           asciimath: asciimath,
           novalid: novalid,
         }.compact
+      end
+
+      SELAGRAPH_FLAVOR_MODULES = {
+        "iso-standard" => "iso",
+        "iso" => "iso",
+        "iho" => "iho",
+        "bipm" => "bipm",
+        "pdfa" => "pdfa",
+        "generic" => "generic",
+      }.freeze
+
+      def selagraph_module_flavor(core)
+        Array(core.element_attributes).each do |attribute|
+          next unless attribute.name.to_s == "use"
+
+          name = attribute.value.to_s.strip.delete_prefix("metanorma-")
+          flavor = SELAGRAPH_FLAVOR_MODULES[name]
+          return flavor if flavor
+        end
+        nil
       end
 
       def extract_flavor_options(options, options_in_file)

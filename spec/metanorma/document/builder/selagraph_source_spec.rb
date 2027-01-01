@@ -33,6 +33,21 @@ RSpec.describe Metanorma::Document::Builder::Source::Selagraph do
     expect(core.attributes["docnumber"]).to eq("17301")
   end
 
+  it "selects a flavor from a Selagraph profile module import" do
+    imported = <<~SEL
+      use iso-standard
+
+      = Rice
+
+      ~~ Scope
+      type: iso-standard.section.scope
+
+      This document specifies rice.
+    SEL
+    core = Metanorma::Document::Builder::Source::Selagraph.parse(imported)
+    expect(core.attributes["mn-document-class"]).to eq("iso")
+  end
+
   it "maps canonical meta, bibdata and document blocks to header attributes" do
     canonical = <<~SEL
       meta {

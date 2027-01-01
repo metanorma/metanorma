@@ -13,6 +13,17 @@ module Metanorma
         class Selagraph < Format
           format_names :selagraph, :sel
 
+          # Selagraph model modules that name a Metanorma flavor when a
+          # document imports its profile with `use <flavor> from "<path>.selm"`.
+          FLAVOR_MODULES = {
+            'iso-standard' => 'iso',
+            'iso' => 'iso',
+            'iho' => 'iho',
+            'bipm' => 'bipm',
+            'pdfa' => 'pdfa',
+            'generic' => 'generic',
+          }.freeze
+
           class << self
             def parse(source, format: nil, base_dir: nil,
                       resolve_includes: false, docfile: nil,
@@ -73,6 +84,10 @@ module Metanorma
               # attributes the Metanorma builder reads.
               Array(core.element_attributes).each do |attribute|
                 name = attribute.name.to_s
+                if name == 'use' && attributes['mn-document-class'].nil?
+                  flavor = flavor_for_module(attribute.value)
+                  attributes['mn-document-class'] = flavor if flavor
+                end
                 map_document_config_attribute(name, unquote(attribute.value),
                                               attributes)
                 attributes["selagraph.#{name}"] = attribute.value
@@ -88,6 +103,14 @@ module Metanorma
             # metadata keys the builder consumes; the syntax-neutral
             # document-profile label (`scope`, `clause`, `annex`, …) is the
             # section `type`.
+            def flavor_for_module(module_name)
+              name = module_name.to_s.strip
+              return nil if name.empty?
+
+              name = name.delete_prefix('metanorma-')
+              FLAVOR_MODULES[name]
+            end
+
             def map_document_config_attribute(name, value, attributes)
               case name
               when /\Aconfig\.document\.(.+)\z/
