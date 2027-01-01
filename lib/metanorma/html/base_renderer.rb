@@ -1000,8 +1000,6 @@ module Metanorma
                              :render_bookmark
       register_inline_render Metanorma::Document::Components::IdElements::Image,
                              :render_image
-      register_inline_render Metanorma::Document::Components::Inline::MathElement,
-                             :render_math
       register_inline_render Metanorma::Document::Components::Inline::AsciimathElement,
                              :render_asciimath
       register_inline_render Metanorma::Document::Components::EmptyElements::IndexElement,

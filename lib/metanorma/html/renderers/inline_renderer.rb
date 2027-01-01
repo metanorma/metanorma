@@ -441,6 +441,16 @@ module Metanorma
           names.to_h { |name| [name, safe_attr(el, name)] }
         end
 
+        MATH_ELEMENT_NAMES = [
+          "Metanorma::Document::Components::Inline::MathElement",
+          "Metanorma::Document::Components::Inline::SemanticMathElement",
+          "Metanorma::Document::Components::Inline::RenderedMathElement",
+        ].freeze
+
+        def math_element?(element)
+          MATH_ELEMENT_NAMES.include?(element.class.name)
+        end
+
         def render_math(el)
           el.to_xml
         end
@@ -931,6 +941,7 @@ module Metanorma
           # of being dropped.
           method = coordinator.lookup_dispatch(element.class, :inline_registry) ||
             coordinator.lookup_dispatch(element.class, :render_registry)
+          method ||= :render_math if math_element?(element)
           if method
             coordinator.public_send(method, element)
           elsif element.is_a?(Lutaml::Model::Serializable) && element.mixed?
