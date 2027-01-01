@@ -83,7 +83,7 @@ module Metanorma
     end
 
     def l10n_prep(text, options)
-      xml = Moxml::DocumentFragment.parse(text)
+      xml = Moxml::DocumentFragment.parse(text, l10n_moxml_context)
       wrap_tt_children_in_esc(xml) if text.is_a?(String) && text.include?("tt")
       t = []
       esc_indices = Set.new
@@ -91,6 +91,22 @@ module Metanorma
       text_cache = build_text_cache(t, options[:prev], options[:foll])
 
       [t, text_cache, xml, options[:prev], options[:foll], esc_indices]
+    end
+
+    L10N_MOXML_CONTEXT_CALLS = 256
+
+    # A fresh Moxml context for every fragment parse made the CJK label
+    # path construct a parser/context thousands of times; reuse one
+    # context and retire it periodically so wrapper retention stays
+    # bounded.
+    def l10n_moxml_context
+      state = Thread.current[:metanorma_l10n_moxml] ||= { calls: 0 }
+      state[:calls] += 1
+      if state[:context].nil? || state[:calls] > L10N_MOXML_CONTEXT_CALLS
+        state[:context] = Moxml.new
+        state[:calls] = 1
+      end
+      state[:context]
     end
 
     # Collect text nodes and mark those under <esc> in one tree walk.
