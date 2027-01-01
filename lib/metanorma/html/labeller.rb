@@ -157,11 +157,6 @@ module Metanorma
       # Projected types no labeller numbers.
       UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
 
-      # Bookkeeping attributes on model nodes, not content children.
-      NON_CHILD_ATTRIBUTES = %i[element_order metadata_entries
-                                element_attributes edges].freeze
-      private_constant :NON_CHILD_ATTRIBUTES
-
       SECTIONS_CONTAINER_CHILDREN = %i[introduction clause terms
                                        definitions references floating_title].freeze
 
@@ -950,9 +945,8 @@ module Metanorma
       end
 
       def child_attribute_names(klass)
-        cache = (@child_attribute_names ||= {})
-        cache[klass] ||= Metanorma::Document::WalkableAttributes.names(klass)
-          .reject { |name| NON_CHILD_ATTRIBUTES.include?(name) }
+        (@child_attribute_names ||= {})[klass] ||=
+          Metanorma::Document::WalkableAttributes.names(klass)
       end
 
       def declared_children(element)
