@@ -327,18 +327,20 @@ module Metanorma
       end
 
       # The flavor's own numbering profile, when the flavor prints
-      # kaleidl's numbers. The profile's {key} tokens resolve against
-      # the document's i18n table, so the printed label texts ("Abb.",
-      # "Anhang") are the flavor's own. A profile or projection failure
-      # keeps isodoc's numbers and records a warning: the document
-      # still renders.
+      # kaleidl's numbers. The profile is the one the flavor declares for
+      # this document (a flavor whose documents number differently selects
+      # it by the document), else the flavor's profile on disk. The
+      # profile's {key} tokens resolve against the document's i18n table,
+      # so the printed label texts ("Abb.", "Anhang") are the flavor's
+      # own. A profile or projection failure keeps isodoc's numbers and
+      # records a warning: the document still renders.
       def flavor_numbering
         flavor = numbering_flavor
         return nil unless flavor && LabelProfile.kaleidl?(flavor)
         return nil if presentation_fragment?
 
-        path = LabelProfile.path_for(flavor) or return nil
-        Labeller.new(path, labels: labeller_vocab(nil), root: @document,
+        profile = LabelProfile.resolve(flavor, document: @document) or return nil
+        Labeller.new(profile, labels: labeller_vocab(nil), root: @document,
                            sourcecode_figures: LabelProfile.sourcecode_figures?(flavor),
                            figures_in_blocks: LabelProfile.figures_in_blocks?(flavor),
                            units_notes: LabelProfile.units_notes?(flavor))

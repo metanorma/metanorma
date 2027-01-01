@@ -127,4 +127,46 @@ RSpec.describe Metanorma::Core::Flavors do
     expect(described_class.flavor_for(document).name).to eq(:rspec_flavor)
     expect(described_class.renderer_for(document, format: :html)).to eq(Object)
   end
+
+  # A flavor's label style is a profile path, or a resolver selecting
+  # the profile by the document (a document family that numbers its own
+  # way, as IHO's S-4 Part documents do).
+  module RspecLabelStyles
+    DEFAULT = "default_label_style.lml".freeze
+    S4 = "s4_label_style.lml".freeze
+
+    RESOLVER = ->(document) { document.nil? ? DEFAULT : S4 }
+  end
+
+  it "answers a declared profile path for every document" do
+    flavor = Metanorma::Core::Flavor.new(name: :rspec_flavor, model_root: "String",
+                                         label_style: RspecLabelStyles::DEFAULT)
+    expect(flavor.label_style_for(nil)).to eq(RspecLabelStyles::DEFAULT)
+    expect(flavor.label_style_for("document")).to eq(RspecLabelStyles::DEFAULT)
+  end
+
+  it "lets a flavor select its profile by the document" do
+    flavor = Metanorma::Core::Flavor.new(name: :rspec_flavor, model_root: "String",
+                                         label_style: RspecLabelStyles::RESOLVER)
+    expect(flavor.label_style_for(nil)).to eq(RspecLabelStyles::DEFAULT)
+    expect(flavor.label_style_for("document")).to eq(RspecLabelStyles::S4)
+  end
+
+  it "declares no label style by default" do
+    flavor = Metanorma::Core::Flavor.new(name: :rspec_flavor, model_root: "String")
+    expect(flavor.label_style_for("document")).to be_nil
+  end
+
+  it "publishes a shareable resolver, and the default profile of one that is not" do
+    shareable = Metanorma::Core::Flavor.new(name: :rspec_flavor, model_root: "String",
+                                            label_style: RspecLabelStyles::RESOLVER)
+    descriptor = described_class.send(:flavor_descriptor, shareable)
+    expect(descriptor[:label_style].call("document")).to eq(RspecLabelStyles::S4)
+
+    captured = +"captured.lml"
+    unshareable = Metanorma::Core::Flavor.new(name: :rspec_flavor, model_root: "String",
+                                              label_style: ->(_document) { captured })
+    descriptor = described_class.send(:flavor_descriptor, unshareable)
+    expect(descriptor[:label_style]).to eq("captured.lml")
+  end
 end

@@ -16,6 +16,13 @@ module Metanorma
     # (document, **options) and returning a class — flavor-owned variant
     # selection (publisher/profile/doctype). Returning nil falls through
     # to the next matching entry.
+    #
+    # label_style: the flavor's LADL label-style profile — a profile
+    # path, or a Proc resolver taking the document and returning one,
+    # for a flavor whose documents number differently (IHO's S-4 Part
+    # documents carry their own numbers). Every output of the document
+    # asks the flavor table for its profile; a flavor without one keeps
+    # the profile found on disk for it.
     class Flavor
       ENGINE_OPTIONS = {
         html_engine: %i[document].freeze,
@@ -24,7 +31,7 @@ module Metanorma
       attr_reader :name, :base_flavor, :gem, :model_root, :processor,
                   :renderers, :pubid_module, :branding_dir,
                   :publisher_abbr, :doctype_map, :semantic_input,
-                  :html_engine
+                  :html_engine, :label_style
 
       def self.engine_choice(kind, value)
         choices = ENGINE_OPTIONS.fetch(kind) do
@@ -42,7 +49,7 @@ module Metanorma
       def initialize(name:, base_flavor: nil, gem: nil, model_root: nil,
                      processor: nil, renderers: {}, pubid_module: nil,
                      branding_dir: nil, publisher_abbr: nil, doctype_map: {},
-                     semantic_input: false, html_engine: nil)
+                     semantic_input: false, html_engine: nil, label_style: nil)
         @name = name&.to_sym
         @base_flavor = base_flavor&.to_sym
         @gem = gem || "metanorma-#{name}"
@@ -55,9 +62,19 @@ module Metanorma
         @doctype_map = doctype_map
         @semantic_input = semantic_input
         @html_engine = self.class.engine_choice(:html_engine, html_engine)
+        @label_style = label_style
       end
 
       def taste? = !!base_flavor
+
+      # The label-style profile the flavor declares for this document, or
+      # nil when it declares none. A document-dependent resolver takes
+      # nil as "the flavor's default profile".
+      def label_style_for(document)
+        return nil if label_style.nil?
+
+        label_style.is_a?(Proc) ? label_style.call(document) : label_style
+      end
 
       def renderer_for(format, document, **options)
         entry = renderers[format]
