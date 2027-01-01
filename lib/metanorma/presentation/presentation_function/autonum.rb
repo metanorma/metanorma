@@ -193,8 +193,17 @@ module Metanorma
     end
 
     def semx(node, label, element = "autonum")
+      label = label.to_s
       id = node["id"] || node[:id] || node["original-id"]
-      /<semx element='[^']+' source='#{id}'/.match?(label) and return label
+      scan = 0
+      while (start = label.index("<semx element='", scan))
+        quote = label.index("'", start + 15)
+        if quote && quote > start + 15 &&
+            label.index(" source='#{id}'", quote + 1) == quote + 1
+          return label
+        end
+        scan = start + 15
+      end
       l = stripsemx(label)
       %(<semx element='#{element}' source='#{id}'>#{l}</semx>)
     end

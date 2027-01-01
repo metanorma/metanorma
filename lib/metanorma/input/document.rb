@@ -33,6 +33,12 @@ module Metanorma
           converter: converter,
           node: node,
         )
+        # The source CoreModel and its builder are dead once the document
+        # model is built; dropping them lets GC reclaim the parse model
+        # while the document serializes instead of keeping it live.
+        core = nil
+        node = nil
+        builder = nil
         # The model's text is character data: escape it on emission rather
         # than passing named entities (a literal `&nbsp;` in the source)
         # through as markup, which would emit a non-XML entity reference.

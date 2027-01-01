@@ -729,11 +729,51 @@ module Metanorma
                 protect_footnote_role_spans(parse_text),
               )
               stem_notation(nil, core)
-              normalize(nil, core, [parse_text])
+              normalize_inline(core, parse_text)
               AnchorRuns.apply(core, [parse_text])
               apply_image_block_attributes(core, image_block_attributes([parse_text]))
               apply_image_macro_attributes(core, [parse_text])
               core
+            end
+
+            # The normalize passes that can act on a single inline
+            # paragraph: the block-structure passes (lists, tables,
+            # sections, source blocks) are skipped.
+            def normalize_inline(core, text)
+              restore_protected_markers(core)
+              anchor_reftext_ids(core)
+              QuoteIndexes.apply(core)
+              literal_notes(core)
+              literal_cross_references(core)
+              xref_display_children(core)
+              Footnotes.apply(core)
+              RoleSpans.apply(core)
+              IdentifierMacros.apply(core)
+              TermMacros.apply(core)
+              CodeSpans.apply(core)
+              BareLinks.apply(core)
+              demote_bare_scheme_links(core)
+              Autolinks.apply(core)
+              Bibliographies.apply(core)
+              Links.repair_split_links(core)
+              Spans.apply(core)
+              repair_space_italics(core)
+              Italics.apply(core)
+              Bold.apply(core)
+              EmphasisSpans.apply(core)
+              bare_link_labels(core)
+              repair_stem_continuations(core)
+              unescape_stem_content(core)
+              escaped_backtick_links(core, [text])
+              typography(core, [text])
+              quote_adjacent_monospace(core)
+              Links.apply(nil, core)
+              BareLinks.apply(core)
+              Italics.wrap_links(core)
+              truncate_malformed_role_spans(core)
+              restore_novalid_markers(core, [text])
+              recover_structured_bibitems(core, [text])
+              recover_appendix_bibliographies(core, [text])
             end
 
             # Ceradoc's include resolver expands an include into the section
@@ -1292,7 +1332,6 @@ module Metanorma
               recover_sourcecode_angles(core, texts)
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
-              clear_pseudocode_attributes(core)
               quote_adjacent_monospace(core)
               Links.apply(parsed, core)
               BareLinks.apply(core)
@@ -3228,6 +3267,7 @@ module Metanorma
             # concatenated it, several times per normalize pass.
             def collect_blocks(node, classes, out, seen, skip_strings)
               stack = [node]
+              names_cache = {}
               until stack.empty?
                 current = stack.pop
                 next if current.nil? || seen[current]
@@ -3240,7 +3280,8 @@ module Metanorma
                 next unless current.is_a?(Lutaml::Model::Serializable)
 
                 out << current if classes.any? { |klass| current.is_a?(klass) }
-                names = WalkableAttributes.names(current.class)
+                names = names_cache[current.class] ||=
+                  WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
                   next if skip_strings &&
                     (name == :attributes || name == :attrs)
@@ -3562,26 +3603,36 @@ module Metanorma
                 node.content.to_s.strip == target
             end
 
-            def each_child_list(node, seen = {}.compare_by_identity, &blk)
+            CHILD_LIST_SKIP = %i[element_order metadata_entries
+                                 element_attributes edges].freeze
+            private_constant :CHILD_LIST_SKIP
+
+            def each_child_list(node, seen = {}.compare_by_identity,
+                                names_cache = {}, &blk)
               return if node.nil? || seen[node]
 
               seen[node] = true
               if node.is_a?(Array)
-                node.each { |child| each_child_list(child, seen, &blk) }
+                node.each do |child|
+                  each_child_list(child, seen, names_cache, &blk)
+                end
                 return
               end
               return unless node.is_a?(Lutaml::Model::Serializable)
 
-              WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
+              names = names_cache[node.class] ||=
+                WalkableAttributes.names(node.class)
+              names.each do |name|
+                next if CHILD_LIST_SKIP.include?(name)
 
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   yield(node, name, value)
-                  value.each { |child| each_child_list(child, seen, &blk) }
+                  value.each do |child|
+                    each_child_list(child, seen, names_cache, &blk)
+                  end
                 elsif value.is_a?(Lutaml::Model::Serializable)
-                  each_child_list(value, seen, &blk)
+                  each_child_list(value, seen, names_cache, &blk)
                 end
               end
             end
@@ -4685,35 +4736,70 @@ module Metanorma
 
             def typography(core, texts)
               protected_spaces = authored_cjk_spaces(texts)
-              cell_texts = {}.compare_by_identity
-              collect_nodes(core, ::Ceradoc::CoreModel::TableCell).each do |cell|
-                collect_nodes(cell, ::Ceradoc::CoreModel::TextContent)
-                  .each { |node| cell_texts[node] = true }
-              end
-              nodes = collect_nodes(core,
-                                    ::Ceradoc::CoreModel::TextContent)
-              # A definition item's term and definition runs are reachable
-              # only through its reader accessors, not its model attributes.
-              collect_nodes(core, ::Ceradoc::CoreModel::DefinitionItem)
-                .each do |item|
-                  nodes.concat(collect_nodes(
-                    Array(item.definition_children) +
-                      Array(item.term_children),
-                    ::Ceradoc::CoreModel::TextContent,
-                  ))
-                end
-              nodes.uniq.each do |node|
-                next if node.attr("pseudocode").to_s == "true"
-                next if cell_texts[node]
+              # One walk collects the text runs outside table cells for the
+              # replacements and drops the pseudocode marker from every run
+              # (table cell runs included, as the marker is builder-only).
+              stack = [[core, false]]
+              seen = {}.compare_by_identity
+              names_cache = {}
+              until stack.empty?
+                current, in_cell = stack.pop
+                next if current.nil? || seen[current]
 
-                text = collapse_cjk_spaces(node.text.to_s, protected_spaces)
-                node.text = Replacements.apply(text)
+                seen[current] = true
+                case current
+                when Array
+                  current.reverse_each { |child| stack << [child, in_cell] }
+                  next
+                when ::Ceradoc::CoreModel::TextContent
+                  pseudocode = current.attr("pseudocode").to_s == "true"
+                  if pseudocode
+                    unless in_cell == :definition
+                      current.element_attributes =
+                        Array(current.element_attributes).reject do |attr|
+                          attr.name.to_s == "pseudocode"
+                        end
+                    end
+                    next
+                  end
+                  next if in_cell == true
+
+                  text = collapse_cjk_spaces(current.text.to_s,
+                                             protected_spaces)
+                  current.text = Replacements.apply(text)
+                  next
+                when ::Ceradoc::CoreModel::DefinitionItem
+                  # Term and definition runs are reachable only through the
+                  # item's reader accessors, not its model attributes.
+                  child = Array(current.definition_children)
+                  child.reverse_each { |c| stack << [c, :definition] }
+                  term = Array(current.term_children)
+                  term.reverse_each { |c| stack << [c, :definition] }
+                end
+                next unless current.is_a?(Lutaml::Model::Serializable)
+
+                child_cell = if in_cell == :definition
+                               :definition
+                             elsif in_cell == true ||
+                                 current.is_a?(::Ceradoc::CoreModel::TableCell)
+                               true
+                             end
+                names = names_cache[current.class] ||=
+                  WalkableAttributes.names(current.class)
+                names.reverse_each do |name|
+                  value = current.public_send(name)
+                  if value.is_a?(Array)
+                    value.reverse_each { |c| stack << [c, child_cell] }
+                  elsif value.is_a?(Lutaml::Model::Serializable)
+                    stack << [value, child_cell]
+                  end
+                end
               end
               collapse_cjk_boundaries(core)
             end
 
             # The pseudocode marker on a text run only tells typography to
-            # leave the run alone; the document builder does not carry it.
+            # leave the run alone; typography drops it during its walk.
             def clear_pseudocode_attributes(core)
               collect_nodes(core, ::Ceradoc::CoreModel::TextContent).each do |node|
                 next unless node.attr("pseudocode").to_s == "true"
@@ -4868,6 +4954,7 @@ module Metanorma
               out = []
               klasses = klass.is_a?(Array) ? klass : nil
               stack = [node]
+              names_cache = {}
               until stack.empty?
                 current = stack.pop
                 next if current.nil? || seen[current]
@@ -4884,7 +4971,8 @@ module Metanorma
                 elsif current.is_a?(klass)
                   out << current
                 end
-                names = WalkableAttributes.names(current.class)
+                names = names_cache[current.class] ||=
+                  WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
                   value = current.public_send(name)
                   if value.is_a?(Array)

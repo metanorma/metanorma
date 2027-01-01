@@ -65,13 +65,13 @@ module Metanorma
           # Parse a single inline text run (an inline table cell body or a
           # title): no include resolution, no paired AsciiDoc parse model.
           # The caller checks the text has no block structure first.
+          # The caller has already established the text is a single inline
+          # run with no block directive or macro (no leading attribute list
+          # or attribute entry, no `::` macro), so the plugin source hooks
+          # have nothing to expand and their per-document processors are not
+          # started.
           def parse_inline(source)
-            adapter = adapter_for(:asciidoc)
-            with_document_context do
-              source = preprocess_source(adapter, source)
-              core = adapter.parse_inline(source)
-              postprocess_source(adapter, core)
-            end
+            adapter_for(:asciidoc).parse_inline(source)
           end
 
           # The adapter serving +format+: the one that declared the name,

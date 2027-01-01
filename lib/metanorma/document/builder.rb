@@ -120,6 +120,11 @@ module Metanorma
         @root_class = root_class
         @converter = converter
         @node = node
+        @smartquotes_default = node.nil? ||
+          node.attr("smartquotes") != "false"
+        keep_asciimath = node&.attr("mn-keep-asciimath")
+        @keep_asciimath = !keep_asciimath.nil? &&
+          keep_asciimath.to_s != "false"
       end
 
       def build(document)
@@ -377,8 +382,14 @@ module Metanorma
         WalkableAttributes.names(node.class).each do |name|
           next if name == :id
 
-          Array(node.public_send(name)).each_with_index do |value, i|
-            reserve_ids(value, "#{path}/#{name}/#{i}") if value.is_a?(CORE::Base)
+          value = node.public_send(name)
+          if value.is_a?(Array)
+            value.each_with_index do |child, i|
+              reserve_ids(child, "#{path}/#{name}/#{i}") if
+                child.is_a?(CORE::Base)
+            end
+          elsif value.is_a?(CORE::Base)
+            reserve_ids(value, "#{path}/#{name}/0")
           end
         end
       end
@@ -551,7 +562,8 @@ module Metanorma
 
         previous = @smart_prev
         trigger = ::Metanorma::Utils::SmartFormat.triggers?(string)
-        if previous && string.match?(/\A["']/) && previous.match?(/\S\z/)
+        if previous && (string.start_with?('"') || string.start_with?("'")) &&
+            previous.match?(/\S\z/)
           string = string.sub(/\A"/, "”").sub(/\A'/, "‘")
         end
         unless trigger
@@ -601,7 +613,7 @@ module Metanorma
       def smartquotes?
         return @smartquotes_override unless @smartquotes_override.nil?
 
-        @node.nil? || @node.attr("smartquotes") != "false"
+        @smartquotes_default
       end
 
       # Content outside the legacy smartquotes_cleanup (boilerplate) keeps
@@ -710,11 +722,11 @@ module Metanorma
         return false if source.empty? || source.include?("\n")
 
         stripped = source.lstrip
-        return false if stripped.start_with?("[")
+        return false if stripped.start_with?("[", ":", "//")
         return false if stripped.match?(/\A(?:[-=*_+.\/|]{4,})/)
-        return false if source.include?("<<") || source.include?("://") ||
-          source.include?("mailto:") || source.include?("link:") ||
-          source.include?("image:")
+        return false if source.include?("<<") || source.include?("::") ||
+          source.include?("://") || source.include?("mailto:") ||
+          source.include?("link:") || source.include?("image:")
 
         true
       end
@@ -1652,8 +1664,7 @@ module Metanorma
       end
 
       def keep_asciimath?
-        value = @node&.attr("mn-keep-asciimath")
-        !value.nil? && value.to_s != "false"
+        @keep_asciimath
       end
 
       # The MathML of a stem expression as the legacy math cleanup stores
@@ -1787,33 +1798,50 @@ module Metanorma
           rescue StandardError
             []
           end
+          attributes = klass.attributes
           by_name = {}
+          by_name_attr = {}
           rule_attrs = []
           seen = {}
           rules.each do |rule|
-            by_name[rule.name.to_s] ||= rule
+            name = rule.name.to_s
+            by_name[name] ||= rule
             attr = rule.to
-            next unless attr && klass.attributes.key?(attr) && !seen[attr]
+            next unless attr && attributes.key?(attr)
+            by_name_attr[name] ||= [attr, attributes[attr]]
+            next if seen[attr]
 
             seen[attr] = true
-            rule_attrs << [attr, klass.attributes[attr]]
+            rule_attrs << [attr, attributes[attr]]
           end
           extra_attrs = []
-          klass.attributes.each_key do |attr|
+          attributes.each_key do |attr|
             next if seen[attr]
             next if %i[element_order metadata_entries element_attributes
                        edges].include?(attr)
 
-            extra_attrs << [attr, klass.attributes[attr]]
+            extra_attrs << [attr, attributes[attr]]
           end
-          [rules, by_name, rule_attrs, extra_attrs].freeze
+          {
+            rules: rules,
+            by_name: by_name,
+            by_name_attr: by_name_attr,
+            rule_attrs: rule_attrs,
+            extra_attrs: extra_attrs,
+            element_order: attributes.key?(:element_order),
+            attributes: attributes,
+          }.freeze
         end
       end
 
       def serialized_children(node)
         plan = serialized_plan(node.class)
-        order = node.respond_to?(:element_order) ?
-          Array(node.element_order) : []
+        order = if plan[:element_order]
+                  value = node.element_order
+                  value.is_a?(Array) ? value : (value.nil? ? [] : [value])
+                else
+                  []
+                end
         if order_complete?(node, plan, order)
           return children_from_order(node, plan, order)
         end
@@ -1822,10 +1850,13 @@ module Metanorma
       end
 
       def children_from_rules(node, plan)
-        _rules, _by_name, rule_attrs, extra_attrs = plan
         values = []
-        rule_attrs.each { |attr, _definition| append_serialized_value(values, node, attr) }
-        extra_attrs.each { |attr, _definition| append_serialized_value(values, node, attr) }
+        plan[:rule_attrs].each do |attr, _definition|
+          append_serialized_value(values, node, attr)
+        end
+        plan[:extra_attrs].each do |attr, _definition|
+          append_serialized_value(values, node, attr)
+        end
         values
       end
 
@@ -1841,19 +1872,17 @@ module Metanorma
       end
 
       def order_complete?(node, plan, order)
-        _rules, by_name, rule_attrs, _extra_attrs = plan
-        attributes = node.class.attributes
+        by_name_attr = plan[:by_name_attr]
         entries = 0
         order.each do |entry|
           next unless entry.respond_to?(:element?) && entry.element?
 
-          rule = by_name[entry.name.to_s]
-          entries += 1 if rule&.to && attributes.key?(rule.to)
+          entries += 1 if by_name_attr[entry.name.to_s]
         end
         return false if entries.zero?
 
         total = 0
-        rule_attrs.each do |attr, definition|
+        plan[:rule_attrs].each do |attr, definition|
           value = node.public_send(attr)
           total += if definition&.collection?
                      Array(value).count do |item|
@@ -1871,17 +1900,18 @@ module Metanorma
       end
 
       def children_from_order(node, plan, order)
-        rules, by_name, _rule_attrs, _extra_attrs = plan
-        attributes = node.class.attributes
+        rules = plan[:rules]
+        by_name_attr = plan[:by_name_attr]
         values = []
         consumed = Hash.new(0)
         order.each do |entry|
           next unless entry.respond_to?(:element?) && entry.element?
 
-          attr = by_name[entry.name.to_s]&.to
-          next unless attr && attributes.key?(attr)
+          pair = by_name_attr[entry.name.to_s]
+          next unless pair
 
-          definition = attributes[attr]
+          attr = pair[0]
+          definition = pair[1]
           value = node.public_send(attr)
           if definition&.collection?
             items = Array(value)
@@ -1895,6 +1925,7 @@ module Metanorma
             values << value
           end
         end
+        attributes = plan[:attributes]
         rules.each do |rule|
           attr = rule.to
           next unless attr && attributes.key?(attr)
@@ -2194,7 +2225,11 @@ module Metanorma
               return blocks
             end
 
-            inline = parse_table_cell_inline(text)
+            inline = if table_cell_inline_source(text) == text
+                       inline_cell_children(blocks)
+                     else
+                       parse_table_cell_inline(text)
+                     end
             return inline.empty? ? children : inline
           end
           blocks = parse_table_cell_blocks(text)
@@ -2291,7 +2326,12 @@ module Metanorma
       BOLD_ASTERISK_RUN = /\A(\*{2})(\*+)\1\z/.freeze
 
       def parse_table_cell_inline(text)
-        blocks = parse_table_cell_blocks(table_cell_inline_source(text))
+        inline_cell_children(
+          parse_table_cell_blocks(table_cell_inline_source(text)),
+        )
+      end
+
+      def inline_cell_children(blocks)
         result = []
         blocks.each do |block|
           unless block.is_a?(CORE::ParagraphBlock)

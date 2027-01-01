@@ -27,8 +27,7 @@ module Metanorma
         rule = element_rule(parent, element_name)
         definition = parent.class.attributes[rule.to]
         if definition.collection?
-          parent.public_send("#{rule.to}=",
-                             Array(parent.public_send(rule.to)) + [child])
+          append_collection(parent, rule.to, child)
         elsif parent.public_send(rule.to)
           raise ArgumentError,
                 "Repeated singular #{element_name} in #{parent.class}"
@@ -46,8 +45,7 @@ module Metanorma
           raise ArgumentError, "#{parent.class} holds no text content"
         definition = parent.class.attributes[rule.to]
         if definition.collection?
-          parent.public_send("#{rule.to}=",
-                             Array(parent.public_send(rule.to)) + [text])
+          append_collection(parent, rule.to, text)
         else
           parent.public_send("#{rule.to}=",
                              "#{parent.public_send(rule.to)}#{text}")
@@ -56,6 +54,20 @@ module Metanorma
                Lutaml::Xml::Element.new("Text", "text", node_type: :text,
                                                        text_content: text.to_s))
         text
+      end
+
+      # Append to a collection attribute in place when the accessor hands
+      # back the model's own mutable array (copying the array per child
+      # made a parent with k children O(k^2) allocations); fall back to
+      # the setter for frozen/default arrays.
+      def append_collection(parent, attribute, child)
+        current = parent.public_send(attribute)
+        if current.is_a?(Array) && !current.frozen? &&
+            current.equal?(parent.public_send(attribute))
+          current << child
+        else
+          parent.public_send("#{attribute}=", Array(current) + [child])
+        end
       end
 
       def element_rule(parent, element_name)
