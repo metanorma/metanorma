@@ -124,6 +124,22 @@ module Metanorma
             Metanorma::Document::PlainText::EXTRACTOR.extract_plain_text(block).to_s.strip
           end
 
+          # Whether #transform writes a block for this note or example:
+          # it needs a paragraph, a list or (for an example) a listing.
+          def emits?(source_note)
+            attrs = LIST_ATTRS.dup
+            case source_note
+            when note_block_class
+              return true if Array(source_note.content).grep(paragraph_block_class).any?
+            when example_block_class
+              attrs.push(:paragraphs, :sourcecode)
+            end
+            attrs.any? do |attr|
+              source_note.class.attributes.key?(attr) &&
+                !Array(source_note.public_send(attr)).empty?
+            end
+          end
+
           private
 
           # Guarded attribute read: only classes that declare the

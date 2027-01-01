@@ -283,6 +283,50 @@ RSpec.describe Metanorma::Html::Labeller do
       .to eq(%w[VI VII])
   end
 
+  def unnumbered_body_clause
+    parse(<<~XML)
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation" flavor="un">
+        <sections>
+          <clause id="chapter"><clause id="plain" unnumbered="true">
+            <clause id="inner"><clause id="leaf"><p id="p">x</p></clause></clause>
+          </clause></clause>
+        </sections>
+      </metanorma>
+    XML
+  end
+
+  it "numbers the clauses inside an unnumbered body clause" do
+    renderer = render("un", document: unnumbered_body_clause)
+    expect(numbers(renderer, %w[chapter plain inner leaf]).values)
+      .to eq(["I", nil, "1", "1"])
+  end
+
+  def hand_numbered_chapter
+    xml = File.read(File.join(fixtures, "un_sections.presentation.xml"))
+    parse(xml.sub("<clause id='chapter'>", <<~XML))
+      <clause id='chapter' number='7a'>
+        <fmt-xref-label>Clause <semx element='autonum' source='chapter'>VII</semx></fmt-xref-label>
+    XML
+  end
+
+  # isodoc's own numbers stay for the clauses when a chapter is numbered by
+  # hand; the annex paragraphs still need the annex clauses' positions.
+  it "keeps annex paragraph paths beside a hand-numbered chapter",
+     :aggregate_failures do
+    labeller = render("un", document: hand_numbered_chapter).numbering
+    refs = %w[east west].map { |id| labeller.label_for_id(id).global_value }
+    expect(refs).to eq(%w[I.1.I.A.1 II.1.1])
+    expect(labeller.label_for_id("chapter")).to be_nil
+  end
+
+  it "ignores a hand-set number on a paragraph, a subclause or a box" do
+    xml = %w[a sub box1].reduce(source("un")) do |text, id|
+      text.sub(%( id="#{id}"), %( id="#{id}" number="7a"))
+    end
+    renderer = render("un", document: parse(xml))
+    expect(numbers(renderer, %w[a sub b box1 box2]).values).to eq(%w[1 A 2 1 2])
+  end
+
   it "distinguishes paragraph 1 in two annexes by its full section path" do
     labeller = render("un", document: sections).numbering
     refs = %w[east west].map { |id| labeller.label_for_id(id).global_value }

@@ -76,6 +76,7 @@ module Metanorma
       ].freeze
 
       SECTION_NAMES = [
+        *ANNEX_NAMES,
         "Metanorma::Document::Components::Sections::BasicSection",
         "Metanorma::Standoc::Document::Sections::ClauseSection",
         "Metanorma::Standoc::Document::Sections::ContentSection",
@@ -96,8 +97,8 @@ module Metanorma
       # Blocks whose figures isodoc leaves unnumbered in the flavors that
       # call labelled_ancestor (isodoc LABELLED_ANCESTOR_ELEMENTS, less
       # figure itself).
-      LABELLED_BLOCKS = %w[table note example requirement recommendation
-                           permission].freeze
+      PROVISIONS = %w[requirement recommendation permission].freeze
+      LABELLED_BLOCKS = (%w[table note example] + PROVISIONS).freeze
       SECTION_ELEMENTS = %w[terms].freeze
       TERM_ELEMENTS = %w[term].freeze
 
@@ -193,6 +194,13 @@ module Metanorma
       # Projected types no labeller numbers.
       UNLABELED_TYPES = %w[unnumbered preface document_control other].freeze
 
+      # Projected types that isodoc counts together.
+      SHARED_SEQUENCES = {
+        "clause" => %w[clause subclause nested_subclause],
+        "subclause" => %w[clause subclause nested_subclause],
+        "figure" => %w[figure subfigure], "subfigure" => %w[figure subfigure]
+      }.freeze
+
       SECTIONS_CONTAINER_CHILDREN = %i[introduction clause terms
                                        definitions references floating_title].freeze
 
@@ -246,6 +254,10 @@ module Metanorma
         @zero_id = nil
         @appendices = {}.compare_by_identity
         @isodoc_autonum = {}
+        @caption_sources = {}.compare_by_identity
+        @ids_by_type = {}
+        @hand_numbered = []
+        @counted_only = []
         profile = Kaleidl.load_profile(profile_path)
         @un_levels = running_paragraphs && un_clause_levels?(profile)
         profile, @context_names, @preface_contexts = prepare_profile(profile)
@@ -254,8 +266,11 @@ module Metanorma
         content = project(root, depth: 0, annex: false)
         # Clause 0 itself prints its title alone. (Kaleidl freezes its labels.)
         @labels_by_id = label_document(profile, content, labels)
-          .except(@zero_id)
+          .except(@zero_id, *@counted_only)
+        # Before the clauses that keep isodoc's numbers lose their labels:
+        # the paragraphs' paths are built from them.
         qualify_annex_paragraphs if @un_levels
+        @labels_by_id = labels_by_id.except(*isodoc_numbered_ids)
       end
 
       # Any flavor document root: the class-name convention is that the
@@ -322,6 +337,10 @@ module Metanorma
         end
       end
 
+      def number_for_marker(marker)
+        number_for_id(@caption_sources.fetch(marker, marker.source))
+      end
+
       # The local label for a model element, or nil when it is unlabeled.
       def local_for(element)
         label_for(element)&.value
@@ -357,6 +376,8 @@ module Metanorma
       # supplies only a clause list labeller, so deeper lists share its counter.
       def scope_jis_lists(instances)
         style = instances.find { |i| i["name"] == "JisLabelStyle" } or return
+        # kaleidl hands its properties out frozen; the style's lists grow here.
+        style["properties"] = style["properties"].transform_values(&:dup)
         scope_jis_terms(instances, style)
         return if instances.any? { |i| i["name"] == "SubclauseListLabeller" }
 
@@ -518,13 +539,13 @@ module Metanorma
         end
         child_params = child_params_for(kind, type, depth, annex)
         node["children"] = within_preface(kind) do
-          within_example(type) do
-            within_figure(type) do
-              within_labelled_block(element, type) do
-                within_bibliography(element) do
-                  within_skipped(type, annex) do
-                    children_of(element, kind).map do |child|
-                      project(child, **child_params)
+          within_unnumbered(type) do
+            within_example(element) do
+              within_figure(element, type) do
+                within_labelled_block(element, type) do
+                  within_bibliography(element) do
+                    within_skipped(type, annex) do
+                      project_children(element, kind, type, child_params)
                     end
                   end
                 end
@@ -553,22 +574,37 @@ module Metanorma
         context_type = clause_context_type(type, depth)
         context = context_for(context_type, annex, element) ||
           preface_context_for(element, kind) ||
-          block_context_for(type, kind)
+          block_context_for(element, kind)
         node["context"] = context if context && labeled_descendants?(node)
         record_isodoc_autonum(element, node["id"], type)
         record_text_caption(element, type, node["id"])
+        remember_sequence(element, node, annex)
         node
+      end
+
+      # An author's hand-set number ("3bis", "0") is used verbatim.
+      def explicit_number(element, type, annex)
+        # isodoc advances the subfigure index by one for every nested
+        # figure or listing, regardless of a listing's own number.
+        number = attribute_value(element, :number) unless type == "subfigure"
+        @un_levels ? un_number(element, number, type, annex) : number
       end
 
       # UN respects explicit chapter and annex numbers, but uses sibling
       # positions for the clauses below them.
-      def explicit_number(element, type, annex)
-        number = attribute_value(element, :number)
-        return number unless @un_levels
+      def un_number(element, number, type, annex)
         return un_annex_number(element, number) if type == "annex"
         return roman_number(type, number) if type == "clause" && !annex
 
         number unless CLAUSE_TYPES.include?(type)
+      end
+
+      # Whether the number comes from the element's position alone, so that
+      # one the author set moves no other number.
+      def positional?(type, annex)
+        return true if SEQUENCE_ONLY_TYPES.include?(type)
+
+        @un_levels && CLAUSE_TYPES.include?(type) && (annex || type != "clause")
       end
 
       # An empty override keeps the annex as the parent of its own sequences
@@ -705,6 +741,130 @@ module Metanorma
         end
       end
 
+      def project_children(element, kind, type, params)
+        children_of(element, kind).flat_map do |child|
+          node = project(child, **params)
+          projected_siblings(node, type, params[:annex])
+        end
+      end
+
+      def projected_siblings(node, parent_type, annex)
+        type = node["type"]
+        return [node, *lift_subfigures(node)] if type == "subfigure"
+        if provision_context?(parent_type) && provision_context?(type)
+          return nested_provision(node)
+        end
+        return annex_table(node) if annex && type == "table"
+
+        [node]
+      end
+
+      # Kaleidl nests a table under its parent table ("A.1.1"). isodoc
+      # counts both in the annex ("A.1", "A.2"). Keep the outer table's
+      # contents in order and its note context on a separate wrapper.
+      def annex_table(node)
+        return [node] unless contains_table?(node)
+
+        contents = node.slice("context", "children")
+        [node.except("context").merge("children" => []),
+         contents.merge("id" => unnamed_id, "type" => "other")]
+      end
+
+      def contains_table?(node)
+        node["children"].any? do |child|
+          child["type"] == "table" || contains_table?(child)
+        end
+      end
+
+      def provision_context?(type)
+        PROVISIONS.include?(type) && @preface_contexts.key?(type)
+      end
+
+      # isodoc's nested_examples keeps the outer provision's labels, while
+      # nested_notes numbers the notes again inside each nested provision.
+      def nested_provision(node)
+        context = @preface_contexts["nested_provision"]
+        node["context"] = context if context && node["context"]
+        counted = provision_notes(node).map do |note|
+          id = unnamed_id
+          @counted_only << id
+          note.merge("id" => id, "children" => [])
+        end
+        [node, *counted]
+      end
+
+      # Count notes through wrappers such as lists. Deeper provisions have
+      # already contributed a counter entry for each of their notes.
+      def provision_notes(node)
+        node["children"].flat_map do |child|
+          next [] if provision_context?(child["type"])
+
+          notes = provision_notes(child)
+          child["type"] == "note" ? [child, *notes] : notes
+        end
+      end
+
+      # Takes the subfigures nested in this one out of it, to follow it:
+      # isodoc counts all the figures inside a figure in one sequence,
+      # whatever their depth (xref_gen_seq.rb subfigure_increment).
+      def lift_subfigures(node)
+        nested = node["children"].flat_map do |child|
+          deeper = lift_subfigures(child)
+          child["type"] == "subfigure" ? [child, *deeper] : deeper
+        end
+        node["children"].reject! { |child| child["type"] == "subfigure" }
+        nested
+      end
+
+      # Notes the element's id under its type, and whether the author numbers
+      # it in a way the profile cannot count on from.
+      def remember_sequence(element, node, annex)
+        type = node["type"]
+        if type == "subfigure" && marked_unnumbered?(element)
+          @counted_only << node["id"]
+        end
+        (@ids_by_type[type] ||= []) << node["id"]
+        return if positional?(type, annex)
+
+        @hand_numbered |= [type] if hand_numbered?(element, type)
+      end
+
+      # A branch-number is a section's whole number ("7.2.1.5"), a
+      # subsequence splits a number ("7a", "7b"), and a number that is not
+      # a whole one ("A.5") sets the pattern for those after it. Annexes
+      # take isodoc's letter anyway.
+      def hand_numbered?(element, type)
+        return false if type == "annex" || UNLABELED_TYPES.include?(type)
+        return hand_numbered_subfigure?(element) if type == "subfigure"
+        return true if attribute_value(element, :branch_number)
+
+        split_or_prefixed_number?(element)
+      end
+
+      def split_or_prefixed_number?(element)
+        return true if attribute_value(element, :subsequence)
+
+        number = attribute_value(element, :number)
+        !number.nil? && !number.match?(/\A(0|[1-9]\d*)\z/)
+      end
+
+      def hand_numbered_subfigure?(element)
+        return false if sourcecode_figure?(element)
+
+        attribute_value(element, :number) ||
+          attribute_value(element, :subsequence)
+      end
+
+      # The elements that keep the numbers isodoc gave them: all of a type
+      # the author numbers by hand, since one such number moves the rest.
+      # A document isodoc has not numbered keeps the profile's.
+      def isodoc_numbered_ids
+        return [] if @isodoc_autonum.empty?
+
+        @hand_numbered.flat_map { |type| SHARED_SEQUENCES.fetch(type, [type]) }
+          .uniq.flat_map { |type| @ids_by_type.fetch(type, []) }
+      end
+
       def remember_appendices(annex)
         return unless annex.class.attributes.key?(:appendix)
 
@@ -735,10 +895,14 @@ module Metanorma
       end
 
       def isodoc_autonum(element, label)
-        keys = %i[id anchor].filter_map { |name| attribute_value(element, name) }
+        keys = autonum_sources(element)
         return nil if keys.empty?
 
         autonum_text(label, keys)
+      end
+
+      def autonum_sources(element)
+        %i[id anchor].filter_map { |name| attribute_value(element, name) }
       end
 
       # The text of the autonum marker whose source is the element itself.
@@ -797,9 +961,15 @@ module Metanorma
       # A numbered block (a table, say) whose own notes and examples count
       # from 1 inside it: isodoc nested_examples numbers them per
       # container. The profile opts in with a LabelContext named after
-      # the block type ("table").
-      def block_context_for(type, kind)
+      # the block type ("table"). A block without a number of its own scopes
+      # them too (isodoc nested_notes).
+      def block_context_for(element, kind)
         return nil unless kind == :block
+
+        type = block_type(element)
+        # isodoc numbers provisions after tables and figures, replacing
+        # their note labels with the enclosing provision's sequence.
+        return nil if @in_provision && %w[table figure].include?(type)
 
         @preface_contexts[type]
       end
@@ -820,35 +990,87 @@ module Metanorma
         @in_preface = outer
       end
 
-      # isodoc numbers a figure inside another figure (for example through
-      # the figure's note) as its subfigure (xref_gen_seq.rb
-      # subfigure_increment), however deeply it is nested.
-      def within_figure(type)
-        outer = @in_figure
-        @in_figure = true if %w[figure subfigure].include?(type)
+      # isodoc numbers no section inside an unnumbered one (section_names1),
+      # and the sections after it do not count those either. UN does number
+      # them in the body (isodoc un/xref.rb section_names1); within_skipped
+      # covers its annexes.
+      def within_unnumbered(type)
+        outer = @in_unnumbered
+        @in_unnumbered = true if type == "unnumbered" && !@running_paragraphs
         yield
       ensure
-        @in_figure = outer
+        @in_unnumbered = outer
+      end
+
+      # isodoc numbers a figure inside another figure (for example through
+      # the figure's note) as its subfigure (xref_gen_seq.rb
+      # subfigure_increment), however deeply it is nested. Its number starts
+      # with the outer figure's, so the figures inside one the profile does
+      # not number keep isodoc's numbers.
+      def within_figure(element, type)
+        outer = @outer_figure
+        if figure?(element)
+          @outer_figure ||= type == "figure" ? element : :unnumbered
+          record_subfigure_caption(element) if type == "subfigure" && outer
+        end
+        yield
+      ensure
+        @outer_figure = outer
+      end
+
+      # In a hierarchical caption ("A.1-2") isodoc can give both the
+      # figure and subfigure markers the child's source. Redirect only
+      # the first of that pair, leaving the model and xrefs untouched.
+      def record_subfigure_caption(element)
+        keys = autonum_sources(element)
+        Array(element.fmt_name).each do |name|
+          name.span.each do |span|
+            marker = caption_parent_marker(span, keys)
+            @caption_sources[marker] = element_id(@outer_figure) if marker
+          end
+        end
+      end
+
+      def caption_parent_marker(span, keys)
+        return unless span.class_attr == "fmt-caption-label"
+
+        markers = span.semx.select do |marker|
+          marker.element_attr == "autonum" && keys.include?(marker.source)
+        end
+        markers.first if markers.size == 2
       end
 
       # The block is told by its class, not its projected type: a table
-      # marked unnumbered projects as an unnumbered section, and the
-      # figures inside it stay unnumbered all the same.
-      def within_labelled_block(element, _type)
+      # marked unnumbered projects as "other", and the figures inside it
+      # stay unnumbered all the same.
+      def within_labelled_block(element, type)
         outer = @in_labelled_block
+        outer_provision = @in_provision
         @in_labelled_block = true if labelled_block?(element)
+        @in_provision ||= provision_context?(type)
         yield
       ensure
         @in_labelled_block = outer
+        @in_provision = outer_provision
       end
 
       def labelled_block?(element)
-        BLOCK_KINDS.any? do |name, type|
-          next false unless LABELLED_BLOCKS.include?(type)
+        LABELLED_BLOCKS.include?(block_type(element))
+      end
 
+      # The LADL type of a numbered block, or nil for any other element.
+      def block_type(element)
+        return "figure" if sourcecode_figure?(element)
+
+        BLOCK_KINDS.each do |name, type|
           klass = self.class.model_class(name)
-          klass && element.is_a?(klass)
+          return type if klass && element.is_a?(klass)
         end
+        nil
+      end
+
+      def figure?(element)
+        %w[figure subfigure].include?(block_type(element))
       end
 
       def unnumbered_nested_figure?(type)
@@ -900,9 +1122,11 @@ module Metanorma
         section?(element) || term?(element)
       end
 
-      def within_example(type)
+      def within_example(element)
         outer = @in_example
-        @in_example = true if type == "example"
+        # FIGURE_NO_CLASS excludes source code inside <example> only.
+        # Listings inside <termexample> still take a figure number.
+        @in_example = true if maps_element?(element, %w[example])
         yield
       ensure
         @in_example = outer
@@ -939,7 +1163,11 @@ module Metanorma
       # Every tree node needs an id; elements without one get a private
       # id no document id can take.
       def node_id(element)
-        element_id(element) || "kaleidl-unnamed-#{@unnamed += 1}"
+        element_id(element) || unnamed_id
+      end
+
+      def unnamed_id
+        "kaleidl-unnamed-#{@unnamed += 1}"
       end
 
       def attribute_value(element, name)
@@ -954,16 +1182,9 @@ module Metanorma
         return [:root, "document"] if document_root?(element)
         return [:root, "document"] if kind_of_any?(element, SECTIONS_CONTAINER_NAMES)
         return [:preface, "preface"] if preface?(element)
-
-        # An annex nested in an annex is one of its clauses ("B.1").
-        if kind_of_any?(element, ANNEX_NAMES)
-          return [:section, "annex"] unless annex
-          return [:section, "unnumbered"] if skipped?(element)
-          if running_paragraph?(element, annex)
-            return [:section, "paragraph"]
-          end
-
-          return [:section, clause_type(depth)]
+        # Nested AnnexSections are clauses and follow the section rules below.
+        if !annex && kind_of_any?(element, ANNEX_NAMES)
+          return [:section, "annex"]
         end
         if @hoisted_id && element_id(element) == @hoisted_id
           return [:section, clause_type(depth)]
@@ -976,7 +1197,13 @@ module Metanorma
           return [:section, "unnumbered"]
         end
         return [:section, "paragraph"] if running_paragraph?(element, annex)
+
+        block = block_type(element)
+        return [:block, projected_block_type(element, block)] if block
         return [:section, "unnumbered"] if unnumbered?(element, depth)
+        if @in_unnumbered && (section?(element) || term?(element))
+          return [:section, "unnumbered"]
+        end
 
         if term?(element)
           type = @un_levels ? clause_type(depth) : "subclause"
@@ -987,20 +1214,6 @@ module Metanorma
         end
         return [:list, "list"] if kind_of_any?(element, LIST_NAMES)
         return [:block, box_type(element)] if box?(element)
-
-        BLOCK_KINDS.each do |block_name, type|
-          klass = self.class.model_class(block_name)
-          next unless klass && element.is_a?(klass)
-
-          return [:other, "other"] if unnumbered_block?(element, type)
-
-          return [:block, nested_figure_type(type)]
-        end
-        if sourcecode_figure?(element)
-          return [:other, "other"] if unnumbered_nested_figure?("figure")
-
-          return [:block, nested_figure_type("figure")]
-        end
 
         [:other, "other"]
       end
@@ -1048,21 +1261,29 @@ module Metanorma
         attribute_value(element, :unnumbered) == "true" ? "other" : "box"
       end
 
-      # An unnumbered clause of an annex, or one under it.
-      def skipped?(element)
-        @running_paragraphs &&
-          (@in_skipped || attribute_value(element, :unnumbered) == "true")
+      # A block without a number still scopes and holds blocks that have one.
+      # A subfigure marked unnumbered takes its place in the sequence all the
+      # same (xref_gen_seq.rb subfigure_increment).
+      def projected_block_type(element, type)
+        return "other" if unnumbered_block?(element, type)
+        unless @outer_figure && figure?(element)
+          return marked_unnumbered?(element) ? "other" : type
+        end
+
+        @outer_figure == :unnumbered ? "other" : "subfigure"
       end
 
       # A units note the flavor leaves unnumbered takes no number from the
-      # notes that follow it.
+      # notes that follow it. A figure with a class of its own ("Diagram 1")
+      # takes none from the figures (isodoc sequential_figure_class_names),
+      # and keeps isodoc's number.
       def unnumbered_block?(element, type)
         (!@units_notes && attribute_value(element, :type_attr) == "units") ||
-          unnumbered_nested_figure?(type)
+          unnumbered_nested_figure?(type) || classed_figure?(element)
       end
 
-      def nested_figure_type(type)
-        @in_figure && type == "figure" ? "subfigure" : type
+      def classed_figure?(element)
+        ![nil, "pseudocode"].include?(attribute_value(element, :figure_class))
       end
 
       def preface?(element)
@@ -1141,11 +1362,17 @@ module Metanorma
       # (top-level references not marked normative; a references section
       # inside a clause numbers as its subclause).
       def unnumbered?(element, depth)
-        return true if attribute_value(element, :unnumbered) == "true"
-        return true if attribute_value(element, :hidden) == "true"
+        return true if marked_unnumbered?(element)
         return false unless depth.zero? && kind_of_any?(element, REFERENCES_NAMES)
 
         attribute_value(element, :normative) != "true"
+      end
+
+      # Whether the document marks the element as unnumbered, or hides it.
+      def marked_unnumbered?(element)
+        %i[unnumbered hidden].any? do |name|
+          attribute_value(element, name) == "true"
+        end
       end
 
       def child_params_for(_kind, type, depth, annex)
@@ -1315,6 +1542,11 @@ module Metanorma
       def ordered_members(element)
         children = document_order(element).map(&:last)
         children = declared_children(element) if children.empty?
+        # Like StandardRenderer#render_term_definitions, use the formatted
+        # definition when present. Its blocks repeat the semantic ones.
+        if kind_of_any?(element, TERM_NAMES) && element.fmt_definition
+          children -= Array(element.definition)
+        end
         children.grep(Lutaml::Model::Serializable)
       end
 
@@ -1363,7 +1595,7 @@ module Metanorma
       def relevant?(element)
         return false unless element.is_a?(Lutaml::Model::Serializable)
 
-        @relevant_names ||= SECTION_NAMES + REFERENCES_NAMES + ANNEX_NAMES +
+        @relevant_names ||= SECTION_NAMES + REFERENCES_NAMES +
           TERM_NAMES + LIST_NAMES + BLOCK_KINDS.keys + [SOURCECODE_NAME]
         kind_of_any?(element, @relevant_names) || term?(element) ||
           box?(element) ||

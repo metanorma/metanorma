@@ -7,9 +7,11 @@ module Metanorma
     #
     # Profiles come from their owners: the flavor gem's
     # lib/metanorma/<flavor>/label_style.lml, or the taste's
-    # data/<taste>/<taste>_label_style.lml in metanorma-taste. ISO ships
-    # no profile in its gem yet, so this gem carries the ISO/IEC
-    # profile (from metanorma/ladl-profiles) until it does.
+    # data/<taste>/<taste>_label_style.lml in metanorma-taste. A flavor
+    # that ships in this gem (generic) keeps its profile in
+    # lib/metanorma/<flavor> here. ISO ships no profile in its gem yet,
+    # so this gem carries the ISO/IEC profile (from
+    # metanorma/ladl-profiles) until it does.
     #
     # A flavor prints kaleidl's numbers once the label parity run
     # (script/label_parity.rb) shows kaleidl agrees with isodoc on its
@@ -34,9 +36,15 @@ module Metanorma
       # bipm, iho and ietf need the profiles that number subfigures,
       # per-clause assets and formulas as isodoc does (metanorma-bipm,
       # metanorma-iho and metanorma-ietf releases after 2026-12-18).
+      # Measured 2026-12-30 the same way, with no differences: generic.
       KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc jis oiml
                            pdfa swf bsh iec itu un cc ribose cie jcgm
-                           bipm iho ietf ieee].freeze
+                           bipm iho ietf ieee generic].freeze
+
+      # Tastes that keep isodoc's numbers although their base flavor prints
+      # kaleidl's. The csa profile letters subfigures ("Figure 1 a)") where
+      # isodoc numbers them ("Figure 1-1").
+      ISODOC_NUMBERED_TASTES = %w[csa].freeze
 
       # Flavors whose isodoc numbers only <figure> as figures: OGC narrows
       # isodoc's FIGURE_NO_CLASS (isodoc/ogc/xref.rb), and so does CIE
@@ -97,6 +105,12 @@ module Metanorma
         KALEIDL_FLAVORS.include?(flavor.to_s)
       end
 
+      # Whether the taste is numbered by its own entry in the lists above,
+      # not by its base flavor's.
+      def own_numbering?(taste)
+        kaleidl?(taste) || ISODOC_NUMBERED_TASTES.include?(taste.to_s)
+      end
+
       # The path of the flavor's (or taste's) profile, or nil.
       def path_for(flavor)
         name = flavor.to_s
@@ -106,7 +120,8 @@ module Metanorma
         # lacks the paragraph and box labellers.
         return bundled_profile(name) if name == "un"
 
-        [gem_profile(name), taste_profile(name), bundled_profile(name)]
+        [gem_profile(name), taste_profile(name), own_profile(name),
+         bundled_profile(name)]
           .find { |path| path && File.file?(path) }
       end
 
@@ -118,6 +133,10 @@ module Metanorma
       def taste_profile(name)
         dir = gem_dir("metanorma-taste") or return nil
         File.join(dir, "data", name, "#{name.tr('-', '_')}_label_style.lml")
+      end
+
+      def own_profile(name)
+        File.expand_path("../#{name}/label_style.lml", __dir__)
       end
 
       def bundled_profile(name)
