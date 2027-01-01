@@ -84,15 +84,31 @@ module Metanorma
 
     def l10n_prep(text, options)
       xml = Moxml::DocumentFragment.parse(text)
-      wrap_tt_children_in_esc(xml)
-      t = xml.xpath(".//text()").reject { |node| node.text.empty? }
+      wrap_tt_children_in_esc(xml) if text.include?("tt")
+      t = []
+      esc_indices = Set.new
+      collect_l10n_text_nodes(xml.children, t, esc_indices, false)
       text_cache = build_text_cache(t, options[:prev], options[:foll])
 
-      # Find all text nodes within <esc> tags in one XPath query
-      # This is O(n) instead of O(n*m) where m is tree depth
-      esc_indices = build_esc_indices(xml, t)
-
       [t, text_cache, xml, options[:prev], options[:foll], esc_indices]
+    end
+
+    # Collect text nodes and mark those under <esc> in one tree walk.
+    # The XPath form ran three descendant queries per fragment, and one
+    # document localises thousands of small label fragments.
+    def collect_l10n_text_nodes(nodes, text_nodes, esc_indices, in_esc)
+      nodes.each do |node|
+        if node.text? || node.cdata?
+          next if node.text.empty?
+
+          esc_indices.add(text_nodes.size) if in_esc
+          text_nodes << node
+        elsif node.element?
+          child_esc = in_esc || node.name.split(":").last == "esc"
+          collect_l10n_text_nodes(node.children, text_nodes, esc_indices,
+                                  child_esc)
+        end
+      end
     end
 
     # <tt> is an inline code element whose content is by definition Latin /

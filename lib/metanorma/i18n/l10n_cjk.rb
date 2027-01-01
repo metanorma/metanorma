@@ -84,6 +84,10 @@ module Metanorma
 
     def l10n_zh(text, script, options)
       script ||= "Hans"
+      if text.is_a?(String) && !text.match?(/[<&\r\x00-\x08\x0B\x0C\x0E-\x1F]/)
+        return l10_zh1(text, options[:prev].to_s, options[:foll].to_s, script,
+                       options)
+      end
       t, text_cache, xml, prev, _foll, esc_indices = l10n_prep(text, options)
       t.each_with_index do |n, i|
         next if esc_indices.include?(i) # Skip escaped nodes
