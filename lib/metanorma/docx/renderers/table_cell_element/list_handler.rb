@@ -11,6 +11,7 @@ module Metanorma
         class ListHandler
           include Base
           include ModelUtils
+          include BulletlessList
 
           NESTED_BLOCKS = %w[ul ol dl table note example sourcecode figure
                              formula quote].freeze
@@ -22,6 +23,7 @@ module Metanorma
 
           def render(element, target)
             num_id = @resolver.numbering_id(@num_id_key)
+            num_id = nil if bulletless_list?(element)
             Array(element.listitem).each do |item|
               render_item(item, target, num_id)
             end

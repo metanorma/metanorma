@@ -15,8 +15,15 @@ module Metanorma
         include Base
         include ListAttachments
         include ListItemContent
+        include BulletlessList
 
         def render(list, doc)
+          if bulletless_list?(list)
+            render_bulletless_items(list, doc)
+            render_attached_notes(list, doc)
+            return
+          end
+
           style = @resolver.paragraph_style(:"list_number#{style_level}")
           num_id = @resolver.numbering_id(:decimal_list)
           Array(list.listitem).each do |item|
