@@ -216,7 +216,7 @@ module Metanorma
           clause["id"] = id unless id.to_s.empty?
           type = section_type(section)
           clause["type"] = type unless type.to_s.empty?
-          title = section.title || section.declared_title
+          title = section.title
           clause["title"] = { "content" => title.to_s } unless title.to_s.empty?
           paragraphs = []
           notes = []
@@ -250,10 +250,10 @@ module Metanorma
         end
 
         def section_id(section)
-          return section.id if section.respond_to?(:id) && section.id
-          return Array(section.anchors).first if section.respond_to?(:anchors)
+          id = section.id
+          return id if id && !id.to_s.empty?
 
-          nil
+          Array(section.anchors).first
         end
 
         def section_type(section)
@@ -266,13 +266,7 @@ module Metanorma
         end
 
         def paragraph_text(paragraph)
-          if paragraph.respond_to?(:lines) && paragraph.lines && !paragraph.lines.empty?
-            Array(paragraph.lines).join("\n").strip
-          elsif paragraph.respond_to?(:text)
-            paragraph.text.to_s.strip
-          else
-            ""
-          end
+          Array(paragraph.lines).join("\n").strip
         end
 
         def compact(value)
