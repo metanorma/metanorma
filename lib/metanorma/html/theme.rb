@@ -31,7 +31,7 @@ module Metanorma
       # --- Text & backgrounds ---
       attribute :text_color, :string, default: -> { "#1a1a2e" }
       attribute :text_light, :string, default: -> { "#4a4a6a" }
-      attribute :text_muted, :string, default: -> { "#8888a0" }
+      attribute :text_muted, :string, default: -> { "#6b6b84" }
       attribute :bg, :string, default: -> { "#fff" }
       attribute :bg_light, :string, default: -> { "#fafbff" }
       attribute :border, :string, default: -> { "#e0e2ee" }

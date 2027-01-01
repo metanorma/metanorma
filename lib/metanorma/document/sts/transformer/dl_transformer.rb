@@ -80,18 +80,21 @@ module Metanorma
 
             ::Sts::NisoSts::Paragraph.new(id: first_id) do |p|
               paragraphs.each do |para|
-                paragraph_transformer.entries_for(para, inline_std: true).each do |kind, value|
+                def_entries(para).each do |kind, value|
                   append_inline(p, kind, value)
                 end
               end
 
               Array(dd_element.ul).each { |ul| p.list list_transformer.transform(ul) }
               Array(dd_element.ol).each { |ol| p.list list_transformer.transform(ol) }
-              Array(dd_element.example).each do |ex|
+              # The dd's own notes and examples, and those nested in one
+              # of its paragraphs.
+              blocks = paragraphs + [dd_element]
+              blocks.flat_map { |b| Array(b.example) }.each do |ex|
                 example = note_transformer.transform(ex)
                 p.non_normative_example example if example
               end
-              Array(dd_element.note).each do |nt|
+              blocks.flat_map { |b| Array(b.note) }.each do |nt|
                 note = note_transformer.transform(nt)
                 p.non_normative_note note if note
               end
@@ -99,6 +102,12 @@ module Metanorma
                 pre = note_transformer.transform_preformat(sc)
                 p.preformat pre if pre
               end
+            end
+          end
+
+          def def_entries(para)
+            paragraph_transformer.with_blocks_emitted_by_caller(para) do
+              paragraph_transformer.entries_for(para, inline_std: true)
             end
           end
 

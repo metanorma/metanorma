@@ -121,6 +121,23 @@ RSpec.describe "HTML renderer theme token cascade" do
     end
   end
 
+  # Their text is white: unset, each falls back to its own gradient.
+  it "sets no header or cover background when the theme declares none" do
+    rules = root_token_rules(render_html(Metanorma::Html::Theme.load("standoc")))
+
+    expect(%w[--mn-header-bg --mn-cover-bg]
+      .map { |name| resolve(rules, name, "light") }).to eq([nil, nil])
+  end
+
+  it "keeps the curved cover edge within the padding below the title" do
+    css = render_html(Metanorma::Html::Theme.load("standoc"))
+    curve = css[/\.title-section::after \{[^}]*height: min\(60px, (\d+)vh\)/, 1]
+    paddings = css.scan(/\.title-section(?::not\S*)? \{[^}]*padding: ([^;]+);/)
+      .map { |(value)| value.split[2] || value.split[0] }.grep(/vh\z/)
+
+    expect(paddings.map(&:to_i).min).to be >= Integer(curve || 60)
+  end
+
   it "keeps the dark tokens when the theme also declares light --site-* vars" do
     theme = build_theme(extra_css: <<~CSS)
       :root {
