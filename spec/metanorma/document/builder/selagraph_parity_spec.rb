@@ -21,6 +21,13 @@ RSpec.describe "Selagraph and AsciiDoc semantic XML parity" do
         == Scope
 
         This document specifies *rice* footnote:[A footnote.] and let stem:[t_90] be the time.
+
+        * one
+        * two
+
+        |===
+        | A | B
+        |===
       ADOC
       File.write(sel, <<~SEL)
         meta {
@@ -35,6 +42,13 @@ RSpec.describe "Selagraph and AsciiDoc semantic XML parity" do
         type: iso-standard.section.scope
 
         This document specifies *rice*{ type: footnote | A footnote. } and let { type: math.formula, surface: asciimath | t_90 } be the time.
+
+        * one
+        * two
+
+        |===
+        | A | B
+        |===
       SEL
       from_adoc = Metanorma::Document::Builder.parse(
         File.read(adoc), format: :asciidoc, base_dir: dir
