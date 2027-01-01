@@ -78,6 +78,9 @@ module Metanorma
         attribute :pdf_debug, :string
         attribute :name, :string
         attribute :value, :string
+        attribute :gb_standard_class, :string
+        attribute :gb_issuer, :string
+        attribute :gb_supersedes_label, :string
 
         xml do
           element "presentation-metadata"
@@ -177,6 +180,9 @@ module Metanorma
                       to: :cie_preface_roman_case
           map_element "name", to: :name
           map_element "value", to: :value
+          map_element "gb-standard-class", to: :gb_standard_class
+          map_element "gb-issuer", to: :gb_issuer
+          map_element "gb-supersedes-label", to: :gb_supersedes_label
         end
       end
     end

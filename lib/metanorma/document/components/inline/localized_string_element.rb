@@ -13,6 +13,8 @@ module Metanorma
           attribute :span, SpanElement, collection: true
           attribute :comma, CommaElement, collection: true
           attribute :enum_comma, EnumCommaElement, collection: true
+          attribute :strong, StrongRawElement, collection: true
+          attribute :kbd, :string, collection: true
 
           xml do
             element "localized-string"
@@ -25,6 +27,8 @@ module Metanorma
             map_element "span", to: :span
             map_element "comma", to: :comma
             map_element "enum-comma", to: :enum_comma
+            map_element "strong", to: :strong
+            map_element "kbd", to: :kbd
           end
         end
       end
