@@ -317,7 +317,7 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
     end
 
     let(:entries) do
-      doi = "10.1515/9783110889406.257"
+      doi = "doi:10.1515/9783110889406.257"
       [
         core::BibliographyEntry.new(
           anchor_name: "ref_a", document_id: doi,
@@ -339,7 +339,7 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
       ::Relaton::Db.configuration.offline = true
       begin
         expect(bibliography.prefetch(entries)).to be(bibliography)
-        doi = "10.1515/9783110889406.257"
+        doi = "doi:10.1515/9783110889406.257"
         expect(db.async_refs).to eq([doi, doi])
         expect(db.fetch_refs).to eq([doi, doi])
 
@@ -349,8 +349,8 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
         expect(first.anchor).to eq("ref_a")
         expect(second.anchor).to eq("ref_b")
         title = "Gender and public space in a bilingual school"
-        expect(first.title.first.content).to include(title)
-        expect(second.title.first.content).to include(title)
+        expect(first.title.first.content).to eq(title)
+        expect(second.title.first.content).to eq(title)
         expect(db.fetch_refs).to eq([doi, doi])
       ensure
         ::Relaton::Db.configuration.offline = previous_offline
