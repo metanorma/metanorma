@@ -17,3 +17,19 @@ module Metanorma
     end
   end
 end
+
+# The formatted reference of a bibliography entry keeps the entry's inline
+# anchors as <bookmark> elements (legacy formattedref markup); relaton-bib's
+# sanitizer admits the basicdoc inline set without bookmark and unwraps it.
+begin
+  require "relaton/bib/sanitizer"
+rescue LoadError
+  # relaton-bib without the sanitizer has nothing to extend
+end
+
+if defined?(::Relaton::Bib::Sanitizer::ALLOWED) &&
+    !::Relaton::Bib::Sanitizer::ALLOWED.include?("bookmark")
+  allowed = (::Relaton::Bib::Sanitizer::ALLOWED + ["bookmark"]).freeze
+  ::Relaton::Bib::Sanitizer.send(:remove_const, :ALLOWED)
+  ::Relaton::Bib::Sanitizer.const_set(:ALLOWED, allowed)
+end

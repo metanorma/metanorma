@@ -67,6 +67,14 @@ RSpec.describe Metanorma::Document::Builder::Bibliography do
       .to include(%(<link target="#{url}"/>))
   end
 
+  it "keeps a bookmark in a formatted reference's markup" do
+    ref = Metanorma::Document::FormattedReference.new(
+      format: "application/x-isodoc+xml",
+      content: %(<bookmark id="_1" anchor="MINEXII"/>),
+    )
+    expect(ref.content).to include(%(<bookmark id="_1" anchor="MINEXII"/>))
+  end
+
   it "renders an inline anchor in an entry as a bookmark" do
     entry = core::BibliographyEntry.new(
       anchor_name: "anchored",
