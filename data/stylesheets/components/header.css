@@ -15,6 +15,7 @@
 .header-compact {
   height: 40px !important;
 }
+.doc-header:not(.header-hidden) { min-height: max-content; }
 .header-compact .brand-name { display: none; }
 .header-brand { display: flex; align-items: center; gap: 0.4em; min-width: 0; flex-shrink: 0; }
 .header-mn-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
@@ -53,25 +54,24 @@
    for-light-background logo file regardless of page theme. */
 .cover-logo-color-dark { display: none !important; }
 .cover-logo-color-light { display: inline-flex; }
+/* A long document number wraps instead of pushing the header buttons off a
+   narrow screen. */
 .header-doc-id {
-  font-family: var(--font-sans); font-size: 0.82em; opacity: 0.85;
-  font-weight: 600; letter-spacing: 0.02em;
-  white-space: nowrap; flex-shrink: 0;
+  font-family: var(--font-sans); font-size: 0.82em;
+  font-weight: 600; letter-spacing: 0.02em; line-height: 1.25;
+  white-space: normal; overflow-wrap: anywhere;
+  flex-shrink: 1; min-width: 0;
   margin-left: 0.6em;
 }
 
-/* Header doc title — visible always, fades in more when cover scrolls away */
+/* Header doc title — always at full opacity, to keep its contrast */
 .header-doc-title {
   font-family: var(--font-sans); font-size: 0.82em;
-  font-weight: 500; opacity: 0.55;
+  font-weight: 500;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   margin-left: 0.6em; flex: 1 1 0; min-width: 0;
   border-left: 1px solid rgba(255,255,255,0.2);
   padding-left: 0.6em;
-  transition: opacity 0.35s ease;
-}
-.header-doc-title.visible {
-  opacity: 0.9;
 }
 .header-compact .header-doc-title { font-size: 0.78em; }
 
@@ -126,9 +126,9 @@
 .theme-toggle.mode-dark .icon-dark,
 .theme-toggle.mode-oled .icon-oled { display: block; }
 
-/* Sepia header */
+/* Sepia header — every stop holds white text at 4.5:1 or more */
 [data-theme="sepia"] .doc-header {
-  background: linear-gradient(135deg, #8B6914 0%, #A67C20 50%, #C49530 100%);
+  background: linear-gradient(135deg, #6b4423 0%, #7a5520 50%, #8B6914 100%);
 }
 /* OLED header */
 [data-theme="oled"] .doc-header {
