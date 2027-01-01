@@ -12,6 +12,8 @@ module Metanorma
         private
 
         def block(parent, node, path)
+          return if comment?(node)
+
           case node
           when CORE::StemBlock
             formula_block(parent, node, path)
