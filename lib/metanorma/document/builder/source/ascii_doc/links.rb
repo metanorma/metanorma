@@ -162,7 +162,7 @@ module Metanorma
             # target (`https://...pdf[label]`, a URL carrying parentheses):
             # split the bracketed label off the target.
             BRACKETED_URL_LABEL =
-              /\A((?:https?|file|ftp|irc):\/\/[^\s\[\]]+)\[([^\[\]]*)\]\z/i
+              /\A((?:https?|file|ftp|irc):\/\/[^\s\[\]]+)\[([^\[\]]*)\]([.,;:!?)]*)\z/i
             private_constant :BRACKETED_URL_LABEL
 
             def split_bracketed_link_labels(core)
@@ -174,13 +174,16 @@ module Metanorma
 
               seen[node] = true
               if node.is_a?(Array)
-                node.each { |child| split_bracketed_links_in(child, seen) }
+                node.replace(node.flat_map do |child|
+                  split_bracketed_child(child, seen)
+                end)
                 return
               end
               return unless node.is_a?(::Lutaml::Model::Serializable)
 
               if node.is_a?(::Ceradoc::CoreModel::LinkElement)
                 split_bracketed_link(node)
+                return
               end
               node.class.attributes.each_key do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
@@ -192,23 +195,48 @@ module Metanorma
               end
             end
 
+            def split_bracketed_child(child, seen)
+              return [child] if child.nil? || seen[child]
+
+              seen[child] = true
+              if child.is_a?(::Ceradoc::CoreModel::LinkElement)
+                return split_bracketed_link(child)
+              end
+              if child.is_a?(::Lutaml::Model::Serializable)
+                child.class.attributes.each_key do |name|
+                  next if SKIP_ATTRIBUTES.include?(name)
+
+                  value = child.public_send(name)
+                  split_bracketed_links_in(value, seen) if
+                    value.is_a?(Array) ||
+                      value.is_a?(::Lutaml::Model::Serializable)
+                end
+              end
+              [child]
+            end
+
             def split_bracketed_link(link)
               target = link.target.to_s
               content = link.content.to_s
               match = BRACKETED_URL_LABEL.match(target)
-              return unless match
-              return unless content.empty? || content == target
+              return [link] unless match
+              return [link] unless content.empty? || content == target
 
               label = match[2]
               link.target = match[1]
               link.content = label
               children = Array(link.children)
-              return unless children.size == 1 &&
-                children.first.is_a?(::Ceradoc::CoreModel::TextContent) &&
-                children.first.text.to_s == target
+              if children.size == 1 &&
+                  children.first.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  children.first.text.to_s == target
+                children.first.text = label
+                link.children = children
+              end
+              return [link] if match[3].to_s.empty?
 
-              children.first.text = label
-              link.children = children
+              [link, ::Ceradoc::CoreModel::TextContent.new(
+                text: match[3], source_line: link.source_line,
+              )]
             end
 
             def strip_scheme_links(core)

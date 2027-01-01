@@ -455,7 +455,7 @@ module Metanorma
             # (`stem:[... \] ...]`): the AsciiDoc front end reads the escaped
             # bracket as the end of the macro and drops the rest into text.
             # Stand the bracket in with a marker until the macro's real end.
-            STEM_BRACKET_MARKER = "\uE003"
+            STEM_BRACKET_MARKER = "\uE010"
             private_constant :STEM_BRACKET_MARKER
 
             def protect_stem_escaped_brackets(line)
