@@ -99,8 +99,11 @@ module Metanorma
       end
 
       def org_logo(xml, logo)
-        logo and xml.logo do |l|
-          l.image src: logo, mimetype: image_mimetype(logo)
+        logo or return
+        attrs = document_attribute_image_attrs(logo)
+        attrs[:mimetype] = image_mimetype(attrs[:src]) if attrs[:src]
+        xml.logo do |l|
+          l.image **attrs
         end
       end
 
