@@ -61,10 +61,37 @@ module Metanorma
                 content, full, @root
               )
               content = inline_titled_includes(content, File.dirname(full))
+              content = prepend_pending_anchors(content)
+              content = take_trailing_anchors(content)
               @texts << content
               AsciiDoc.protect_footnote_role_spans(
                 AsciiDoc.normalize_source_text(content),
               )
+            end
+
+            ANCHOR_ONLY = /\A\[\[[^\[\]]+\]\](?:\[\[[^\[\]]+\]\])*\z/.freeze
+            private_constant :ANCHOR_ONLY
+
+            # A trailing block anchor at the end of an included file
+            # attaches to the first block of the next included file, as it
+            # does when AsciiDoc includes the files into one document.
+            def take_trailing_anchors(content)
+              lines = content.to_s.lines
+              index = lines.length - 1
+              index -= 1 while index >= 0 && lines[index].strip.empty?
+              return content if index.negative? ||
+                !ANCHOR_ONLY.match?(lines[index].strip)
+
+              (@pending_anchors ||= []) << lines.delete_at(index)
+              lines.join
+            end
+
+            def prepend_pending_anchors(content)
+              pending = @pending_anchors
+              return content if pending.nil? || pending.empty?
+
+              @pending_anchors = []
+              "#{pending.join}#{content}"
             end
 
             def ensure_newline(content)

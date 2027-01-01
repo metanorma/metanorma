@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require_relative "../../../spec_helper"
 require "fileutils"
 require "tmpdir"
@@ -404,6 +405,26 @@ RSpec.describe Metanorma::Document::Builder::Source do
       end.join
       expect(text).to include("The second, symbol")
       expect(text).to include("of time.")
+    end
+
+    it "carries a trailing anchor of an included file to the next include" do
+      Dir.mktmpdir("anchor-include") do |dir|
+        File.write(File.join(dir, "a.adoc"),
+                   "== First\n\nFirst text.\n\n[[cdm]]\n")
+        File.write(File.join(dir, "b.adoc"), "== Next\n\nBody.\n")
+        root = File.join(dir, "document.adoc")
+        File.write(root, "= Example\n\ninclude::a.adoc[]\n\ninclude::b.adoc[]\n")
+        document = described_class.parse(
+          File.read(root), format: :asciidoc, base_dir: dir,
+          resolve_includes: true, docfile: root,
+        )
+
+        text = nodes_of(document, core::TextContent).map(&:text).join
+        expect(text).not_to include("[cdm]]")
+        section = nodes_of(document, core::SectionElement)
+          .find { |s| s.title.to_s == "Next" }
+        expect(section&.id).to eq("cdm")
+      end
     end
 
     it "drops a standalone anchor line at the end of the file" do
