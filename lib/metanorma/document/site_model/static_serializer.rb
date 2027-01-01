@@ -1514,7 +1514,7 @@ module Metanorma
             route.file_path.to_s
           end
           seen = {}
-          Array(@model.redirects).filter_map do |redirect|
+          files = Array(@model.redirects).filter_map do |redirect|
             file_path = redirect_file_path(redirect.from.to_s)
             next if file_path.empty? || file_path == INDEX_PATH
             next unless FileWriter.safe?(file_path)
@@ -1532,6 +1532,49 @@ module Metanorma
             RenderHelpers.file(file_path, redirect_html(target, title),
                                "text/html")
           end
+          files.concat(locale_selector_files(route_files, seen))
+        end
+
+        # M4 symbolic selector routes (latest / latest-prerelease): a static
+        # redirect stub at the selector path targeting the concrete variant
+        # route. Existing route pages and redirects win.
+        def locale_selector_files(route_files, seen)
+          routing = @model.locale_variants&.routing
+          return [] if routing.nil?
+
+          Array(routing.selectors).filter_map do |selector|
+            from = locale_selector_path(selector.path)
+            target = locale_selector_path(selector.target_path)
+            next if from.empty? || target.empty?
+
+            file_path = redirect_file_path(from)
+            next if file_path.empty? || file_path == INDEX_PATH
+            next unless FileWriter.safe?(file_path)
+            next if route_files.include?(file_path) || seen[file_path]
+
+            seen[file_path] = true
+            route = (@model.routes || []).find do |item|
+              item.path.to_s == target
+            end
+            title = route&.title.to_s
+            title = "Redirect" if title.empty?
+            RenderHelpers.file(file_path, redirect_html(target, title),
+                               "text/html")
+          end
+        end
+
+        def locale_selector_path(value)
+          raw = value.to_s.strip
+          return "" if raw.empty?
+
+          base_path = @model.metadata&.base_path.to_s.sub(%r{/+\z}, "")
+          if raw.start_with?("/")
+            return raw if base_path.empty? || raw == base_path ||
+              raw.start_with?("#{base_path}/")
+
+            return "#{base_path}#{raw}"
+          end
+          base_path.empty? ? "/#{raw}" : "#{base_path}/#{raw}"
         end
 
         def redirect_file_path(from)
@@ -1781,7 +1824,9 @@ module Metanorma
           primary = entries.first
           meta = @model.metadata || Metadata.new
           title = primary&.title || route.title || route.path
-          language = route.locale.to_s.empty? ? meta.language : route.locale
+          language = route_language(route, meta)
+          direction = route_direction(route, meta)
+          writing_attr = route_writing_attributes(route)
           profile = RenderHelpers.theme_profile_name(@model)
           profile_attr = ""
           unless profile.empty?
@@ -1790,7 +1835,7 @@ module Metanorma
           lines = [
             "<!DOCTYPE html>",
             "<html lang=\"#{esc(language || 'en')}\" " \
-            "dir=\"#{esc(meta.direction || 'ltr')}\"#{profile_attr}>",
+            "dir=\"#{esc(direction)}\"#{profile_attr}#{writing_attr}>",
             render_head(route, primary, meta, title),
             "<body>",
             "  <a class=\"skip-link\" href=\"#main-content\">" \
@@ -1831,6 +1876,37 @@ module Metanorma
         def content_script_tag(meta)
           "    <script src=\"#{esc(meta.href_for(CONTENT_SCRIPT_PATH))}\" " \
             "defer></script>"
+        end
+
+        # The page language: the M4 locale-variant language when present,
+        # else the route locale, hreflang and site language.
+        def route_language(route, meta)
+          [route.language, route.locale, route.hreflang, meta.language, "en"]
+            .map { |value| value.to_s.strip }
+            .find { |value| !value.empty? }
+        end
+
+        # The page writing direction: the M4 derived html_dir when present,
+        # else the site direction.
+        def route_direction(route, meta)
+          dir = route.html_dir.to_s.strip
+          return dir unless dir.empty?
+
+          site_dir = meta.direction.to_s.strip
+          site_dir.empty? ? "ltr" : site_dir
+        end
+
+        # The M4 writing-mode render descriptor (vertical layout): the data
+        # attribute always, and the CSS writing-mode property for vertical
+        # writing modes.
+        def route_writing_attributes(route)
+          mode = route.writing_mode.to_s.strip
+          return "" if mode.empty?
+
+          attrs = " data-writing-mode=\"#{esc(mode)}\""
+          return attrs if mode == "horizontal-tb"
+
+          "#{attrs} style=\"writing-mode: #{esc(mode)};\""
         end
 
         def render_head(route, primary, meta, title)

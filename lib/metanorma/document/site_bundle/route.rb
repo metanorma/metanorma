@@ -16,6 +16,11 @@ module Metanorma
         attribute :data_chunk, :string
         attribute :canonical, :boolean, default: -> { false }
         attribute :aliases, :string, collection: true, default: -> { [] }
+        attribute :hreflang, :string
+        attribute :html_dir, :string
+        attribute :writing_mode, :string
+        attribute :alternates, Alternate, collection: true, default: -> { [] }
+        attribute :variant_route, LocaleRoute
 
         key_value do
           map "path", to: :path
@@ -28,6 +33,11 @@ module Metanorma
           map "data_chunk", to: :data_chunk, render_nil: false
           map "canonical", to: :canonical
           map "aliases", to: :aliases, render_empty: true
+          map "hreflang", to: :hreflang, render_nil: false
+          map "html_dir", to: :html_dir, render_nil: false
+          map "writing_mode", to: :writing_mode, render_nil: false
+          map "alternates", to: :alternates, render_empty: false
+          map "variant_route", to: :variant_route, render_nil: false
         end
       end
     end

@@ -74,6 +74,7 @@ module Metanorma
             end,
             navigation: @model.navigation || [],
             variants: @model.variants || [],
+            locale_variants: @model.locale_variants,
             search: @model.search,
             theme: @model.theme,
             theme_tokens: @model.theme_tokens,
@@ -112,6 +113,11 @@ module Metanorma
             data_chunk: route.data_chunk,
             canonical: route.canonical,
             aliases: route.aliases || [],
+            hreflang: route.hreflang,
+            html_dir: route.html_dir,
+            writing_mode: route.writing_mode,
+            alternates: bundle_alternates(route.alternates),
+            variant_route: route.variant_route,
           )
         end
 
@@ -126,7 +132,23 @@ module Metanorma
             edition: entry.edition,
             parent_id: entry.parent_id,
             ancestors: entry.ancestors || [],
+            hreflang: entry.hreflang,
+            html_dir: entry.html_dir,
+            writing_mode: entry.writing_mode,
+            alternates: bundle_alternates(entry.alternates),
+            variant_route: entry.variant_route,
           )
+        end
+
+        def bundle_alternates(alternates)
+          Array(alternates).map do |alternate|
+            SiteBundle::Alternate.new(
+              hreflang: alternate.hreflang,
+              path: alternate.path,
+              href: alternate.href,
+              locale: alternate.locale,
+            )
+          end
         end
 
         def bundle_assets
@@ -302,7 +324,38 @@ module Metanorma
           lines = host_fallback.rewrites.map do |rewrite|
             "#{rewrite.from} #{rewrite.to} #{rewrite.status}"
           end
+          lines.concat(locale_selector_redirects)
           "#{lines.join("\n")}\n"
+        end
+
+        # M4 symbolic selector routes (latest / latest-prerelease) emitted as
+        # static-host redirects to their concrete variant route.
+        def locale_selector_redirects
+          routing = @model.locale_variants&.routing
+          return [] if routing.nil?
+
+          meta = @model.metadata || Metadata.new
+          Array(routing.selectors).filter_map do |selector|
+            from = locale_variant_url(meta, selector.path)
+            target = locale_variant_url(meta, selector.target_path)
+            next if from.empty? || target.empty? || from == target
+
+            "#{from} #{target} 301"
+          end
+        end
+
+        def locale_variant_url(meta, value)
+          raw = value.to_s.strip
+          return "" if raw.empty?
+
+          base_path = meta.base_path.to_s.sub(%r{/+\z}, "")
+          if raw.start_with?("/")
+            return raw if base_path.empty? || raw == base_path ||
+              raw.start_with?("#{base_path}/")
+
+            return "#{base_path}#{raw}"
+          end
+          base_path.empty? ? "/#{raw}" : "#{base_path}/#{raw}"
         end
 
         def manifest_json

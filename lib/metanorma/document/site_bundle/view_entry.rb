@@ -15,6 +15,11 @@ module Metanorma
         attribute :edition, :string
         attribute :parent_id, :string
         attribute :ancestors, :string, collection: true, default: -> { [] }
+        attribute :hreflang, :string
+        attribute :html_dir, :string
+        attribute :writing_mode, :string
+        attribute :alternates, Alternate, collection: true, default: -> { [] }
+        attribute :variant_route, LocaleRoute
 
         key_value do
           map "id", to: :id
@@ -26,6 +31,11 @@ module Metanorma
           map "edition", to: :edition, render_nil: false
           map "parent_id", to: :parent_id, render_nil: false
           map "ancestors", to: :ancestors, render_empty: true
+          map "hreflang", to: :hreflang, render_nil: false
+          map "html_dir", to: :html_dir, render_nil: false
+          map "writing_mode", to: :writing_mode, render_nil: false
+          map "alternates", to: :alternates, render_empty: false
+          map "variant_route", to: :variant_route, render_nil: false
         end
       end
     end

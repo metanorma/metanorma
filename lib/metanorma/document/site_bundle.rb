@@ -10,6 +10,20 @@ module Metanorma
     # references, assets, redirects and site metadata. The runtime checks
     # its supported schema/contract versions before rendering.
     class SiteBundle < Lutaml::Model::Serializable
+      autoload :Alternate, "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleCapabilities,
+               "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleCapabilityCheck,
+               "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleParity, "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleParityGroup,
+               "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleRoute, "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleRouting, "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleRoutingPolicy,
+               "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleSelector, "#{__dir__}/site_bundle/locale_variants"
+      autoload :LocaleVariants, "#{__dir__}/site_bundle/locale_variants"
       autoload :AssetRef, "#{__dir__}/site_bundle/asset_ref"
       autoload :Compatibility, "#{__dir__}/site_bundle/compatibility"
       autoload :CompatibilityReport,
@@ -38,6 +52,7 @@ module Metanorma
       attribute :view_entries, ViewEntry, collection: true, default: -> { [] }
       attribute :navigation, NavigationTree, collection: true, default: -> { [] }
       attribute :variants, VariantIndex, collection: true, default: -> { [] }
+      attribute :locale_variants, LocaleVariants
       attribute :search, SearchIndex
       attribute :theme, ThemeProfileRef
       attribute :theme_tokens, ThemeTokens
@@ -54,6 +69,7 @@ module Metanorma
         map "view_entries", to: :view_entries, render_empty: true
         map "navigation", to: :navigation, render_empty: true
         map "variants", to: :variants, render_empty: true
+        map "locale_variants", to: :locale_variants, render_nil: false
         map "search", to: :search, render_nil: false
         map "theme", to: :theme, render_nil: false
         map "theme_tokens", to: :theme_tokens, render_nil: false

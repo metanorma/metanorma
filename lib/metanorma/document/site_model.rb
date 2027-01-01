@@ -73,6 +73,7 @@ module Metanorma
                                                          default: -> { [] }
       attribute :variants, SiteBundle::VariantIndex, collection: true,
                                                      default: -> { [] }
+      attribute :locale_variants, SiteBundle::LocaleVariants
       attribute :redirects, SiteBundle::Redirect, collection: true,
                                                   default: -> { [] }
       attribute :search, SiteBundle::SearchIndex
@@ -103,6 +104,7 @@ module Metanorma
         map "view_entries", to: :view_entries, render_empty: true
         map "navigation", to: :navigation, render_empty: true
         map "variants", to: :variants, render_empty: true
+        map "locale_variants", to: :locale_variants, render_nil: false
         map "redirects", to: :redirects, render_empty: true
         map "search", to: :search, render_nil: false
         map "assets", to: :assets, render_empty: true

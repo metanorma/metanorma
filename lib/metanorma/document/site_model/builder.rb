@@ -46,6 +46,9 @@ module Metanorma
           @slice_payloads = normalize_slice_payloads(options[:slice_payloads])
           @link_routes = normalize_link_routes(options[:link_routes])
           @validate_start_route = options[:validate_start_route] != false
+          @locale_variants_input =
+            normalize_locale_variants(options[:locale_variants])
+          @entry_derived = normalize_entry_derived(options[:entry_derived])
         end
 
         # Computes the route path for every entry of a view/layout pair
@@ -97,6 +100,7 @@ module Metanorma
           build_view_entries
           meta = build_metadata(base_path, policy, entries)
           assign_route_urls(meta)
+          apply_locale_variants(meta)
           attach_contents(meta)
           attach_headings
           redirects = build_redirects(base_path, policy)
@@ -117,6 +121,7 @@ module Metanorma
             view_entries: @view_entries,
             navigation: build_navigation(meta),
             variants: build_variants,
+            locale_variants: @locale_variants_model,
             redirects: redirects,
             search: build_search,
             assets: normalize_assets(profile_asset_refs(profile_assets)),
@@ -1528,6 +1533,393 @@ module Metanorma
           return if alternates.length < 2
 
           group.each { |route| route.alternates = alternates }
+        end
+
+        # -- locale variants (M4) ------------------------------------------
+
+        # Applies the locale-variant derive output to the model: the
+        # model-level locale_variants view (parity, capabilities, routing)
+        # and each entry's derived variant_route / hreflang / alternates /
+        # html_dir / writing_mode. Entry-derived data is keyed by node id or
+        # address; routes without entry-derived data are matched against the
+        # view's routing routes by shared identity and locale. The derived
+        # alternates (including x-default) replace the heuristic alternates,
+        # and their paths resolve to this model's routes when the same
+        # identity and locale is routed here.
+        def apply_locale_variants(meta)
+          view = normalize_locale_variants(@locale_variants_input)
+          return if view.nil? && @entry_derived.empty?
+
+          @locale_route_lookup = locale_route_lookup
+          view = resolve_locale_variant_view(view)
+          @locale_variants_view = view
+          @routes.each do |route|
+            entry = @entry_by_node_id[route.primary_entry_id.to_s]
+            variant_route, derived = locale_variant_for(route, entry, view)
+            variant_route = resolve_locale_variant_route(variant_route)
+            apply_locale_variant(route, entry, variant_route, derived, meta)
+          end
+          @locale_variants_model = view || synthesized_locale_variants
+        end
+
+        def normalize_locale_variants(value)
+          case value
+          when nil then nil
+          when SiteBundle::LocaleVariants then value
+          when Hash
+            return nil if value.empty?
+
+            SiteBundle::LocaleVariants.from_hash(stringify_keys(value))
+          else
+            raise ArgumentError,
+                  "locale_variants must be a SiteBundle::LocaleVariants or " \
+                  "a Hash, got #{value.class}"
+          end
+        end
+
+        def normalize_entry_derived(value)
+          return {} unless value.is_a?(Hash)
+
+          value.each_with_object({}) do |(key, item), map|
+            next unless item.is_a?(Hash)
+
+            map[key.to_s] = stringify_keys(item)
+          end
+        end
+
+        def stringify_keys(value)
+          case value
+          when Hash
+            value.each_with_object({}) do |(key, item), map|
+              map[key.to_s] = stringify_keys(item)
+            end
+          when Array
+            value.map { |item| stringify_keys(item) }
+          else
+            value
+          end
+        end
+
+        def locale_route_lookup
+          lookup = Hash.new { |hash, key| hash[key] = [] }
+          @routes.each do |route|
+            entry = @entry_by_node_id[route.primary_entry_id.to_s]
+            locale = route_locale(route, entry)
+            next if locale.empty?
+
+            identity_candidates(entry, route).each do |identity|
+              candidates = lookup[[identity, locale]]
+              candidates << route unless candidates.include?(route)
+            end
+          end
+          lookup
+        end
+
+        # Resolves a locale variant path against this model's routes: the
+        # route for the same identity and locale (and edition when given)
+        # wins; otherwise the path is normalized to the site base path.
+        def resolved_locale_route_path(identity, locale, edition, fallback)
+          lookup = @locale_route_lookup ||
+            (@locale_route_lookup = locale_route_lookup)
+          key = [identity.to_s, locale.to_s]
+          candidates = lookup.key?(key) ? lookup[key] : []
+          route = if !edition.to_s.empty?
+                    candidates.find do |item|
+                      item.edition.to_s == edition.to_s
+                    end || candidates.first
+                  else
+                    candidates.first
+                  end
+          return route.path if route
+
+          raw = fallback.to_s.strip
+          return fallback if raw.empty?
+
+          normalized = normalize_locale_variant_path(raw)
+          found = @routes.find { |item| item.path.to_s == normalized }
+          found ? found.path : normalized
+        end
+
+        # The model-level locale_variants view resolved onto this model's
+        # routes: route, alternate and selector paths point at the emitted
+        # site routes when the identity/locale is routed here.
+        def resolve_locale_variant_view(view)
+          return nil if view.nil?
+
+          normalized = SiteBundle::LocaleVariants.from_hash(view.to_hash)
+          routing = normalized.routing
+          return normalized if routing.nil?
+
+          routing.routes.each do |item|
+            item.path = resolved_locale_route_path(item.identity, item.locale,
+                                                   item.edition, item.path)
+            item.alternates.each do |alternate|
+              alternate.path = resolved_locale_route_path(
+                item.identity, alternate.locale, item.edition,
+                alternate.path
+              )
+            end
+          end
+          routing.selectors.each do |selector|
+            target = routing.routes.find do |item|
+              item.identity.to_s == selector.identity.to_s &&
+                item.locale.to_s == selector.locale.to_s &&
+                (selector.edition.to_s.empty? ||
+                  item.edition.to_s == selector.edition.to_s)
+            end
+            selector.path = normalize_locale_variant_path(selector.path)
+            selector.target_path = if target
+                                     target.path
+                                   else
+                                     normalize_locale_variant_path(
+                                       selector.target_path
+                                     )
+                                   end
+          end
+          normalized
+        end
+
+        def resolve_locale_variant_route(variant_route)
+          return nil if variant_route.nil?
+
+          copy = SiteBundle::LocaleRoute.from_hash(variant_route.to_hash)
+          copy.path = resolved_locale_route_path(copy.identity, copy.locale,
+                                                 copy.edition, copy.path)
+          copy.alternates.each do |alternate|
+            alternate.path = resolved_locale_route_path(
+              copy.identity, alternate.locale, copy.edition, alternate.path
+            )
+          end
+          copy
+        end
+
+        def identity_candidates(entry, route)
+          values = []
+          values << entry.canonical_identity if entry
+          values << entry.address if entry
+          values << entry.id if entry
+          values << route.primary_entry_id if route
+          values.map(&:to_s).reject(&:empty?).uniq
+        end
+
+        def route_locale(route, entry)
+          route.locale.to_s.strip.empty? ? entry&.locale.to_s : route.locale.to_s
+        end
+
+        def locale_variant_for(route, entry, view)
+          derived = entry_derived_for(route, entry)
+          variant_route = locale_route_from(derived)
+          if variant_route.nil? && view&.routing
+            variant_route = matched_locale_route(view, route, entry)
+          end
+          return [nil, nil] if variant_route.nil? && derived.nil?
+
+          [variant_route, derived || {}]
+        end
+
+        def entry_derived_for(route, entry)
+          keys = []
+          keys << entry.id if entry
+          keys << entry.address if entry
+          keys << entry.canonical_identity if entry
+          keys << route.primary_entry_id
+          keys.concat(Array(route.entry_ids))
+          keys.map(&:to_s).reject(&:empty?).uniq.each do |key|
+            derived = @entry_derived[key]
+            return derived if derived
+          end
+          nil
+        end
+
+        def locale_route_from(derived)
+          raw = derived && derived["variant_route"]
+          case raw
+          when SiteBundle::LocaleRoute then raw
+          when Hash then SiteBundle::LocaleRoute.from_hash(raw)
+          end
+        rescue Lutaml::Model::Error, ArgumentError
+          nil
+        end
+
+        def matched_locale_route(view, route, entry)
+          routes = Array(view.routing&.routes)
+          return nil if routes.empty?
+
+          identities = identity_candidates(entry, route)
+          locale = route_locale(route, entry)
+          candidates = routes.select do |item|
+            identities.include?(item.identity.to_s)
+          end
+          return nil if candidates.empty?
+
+          unless locale.empty?
+            narrowed = candidates.select { |item| item.locale.to_s == locale }
+            candidates = narrowed unless narrowed.empty?
+          end
+          edition = (route.edition || entry&.edition).to_s
+          unless edition.empty?
+            narrowed = candidates.select do |item|
+              item.edition.to_s == edition
+            end
+            candidates = narrowed unless narrowed.empty?
+          end
+          candidates.first
+        end
+
+        def apply_locale_variant(route, entry, variant_route, derived, meta)
+          capability = locale_capability_for(variant_route, route, entry)
+          direction_dir, direction_mode = direction_descriptor(variant_route)
+          hreflang = first_present(derived["hreflang"],
+                                   variant_route&.hreflang)
+          html_dir = first_present(derived["html_dir"],
+                                   capability&.html_dir, direction_dir)
+          writing_mode = first_present(derived["writing_mode"],
+                                       capability&.writing_mode,
+                                       direction_mode)
+          language = first_present(variant_route&.language)
+          alternates = locale_alternates_for(derived, variant_route, route,
+                                             entry, meta)
+          route.variant_route = variant_route if variant_route
+          route.hreflang = hreflang if hreflang
+          route.language = language if language
+          route.html_dir = html_dir if html_dir
+          route.writing_mode = writing_mode if writing_mode
+          unless variant_route.nil? || variant_route.canonical.nil?
+            route.canonical = variant_route.canonical
+          end
+          route.alternates = alternates unless alternates.empty?
+          return if entry.nil?
+
+          entry.variant_route = variant_route if variant_route
+          entry.hreflang = hreflang if hreflang
+          entry.html_dir = html_dir if html_dir
+          entry.writing_mode = writing_mode if writing_mode
+          entry.alternates = alternates unless alternates.empty?
+        end
+
+        def first_present(*values)
+          values.map { |value| value.to_s.strip }
+                .find { |value| !value.empty? }
+        end
+
+        RTL_SCRIPTS = %w[Adlm Arab Hebr Mand Mendo Nkoo Rohg Syrc Thaa Yezi].freeze
+
+        def direction_descriptor(variant_route)
+          return nil if variant_route.nil?
+
+          direction = variant_route.direction.to_s.strip.downcase
+          if direction.empty? && rtl_script?(variant_route.script)
+            direction = "rtl"
+          end
+          case direction
+          when "rtl" then ["rtl", "horizontal-tb"]
+          when "ttb" then ["ltr", "vertical-rl"]
+          when "btt" then ["ltr", "vertical-lr"]
+          when "ltr", "" then ["ltr", "horizontal-tb"]
+          end
+        end
+
+        def rtl_script?(script)
+          RTL_SCRIPTS.any? { |item| item.casecmp?(script.to_s) }
+        end
+
+        def locale_capability_for(variant_route, route, entry)
+          checks = Array(@locale_variants_view&.capabilities&.checks)
+          return nil if checks.empty?
+
+          identities = []
+          identities << variant_route.identity if variant_route
+          identities.concat(identity_candidates(entry, route))
+          identities = identities.map(&:to_s).reject(&:empty?).uniq
+          locale = first_present(variant_route&.locale,
+                                 route_locale(route, entry))
+          checks.find do |check|
+            identities.include?(check.identity.to_s) &&
+              (locale.nil? || check.locale.to_s == locale)
+          end
+        end
+
+        def locale_alternates_for(derived, variant_route, route, entry, meta)
+          raw = derived["alternates"]
+          raw = variant_route.alternates if raw.nil? && variant_route
+          list = Array(raw).filter_map do |item|
+            case item
+            when SiteBundle::Alternate then item
+            when Hash then SiteBundle::Alternate.from_hash(item)
+            end
+          end
+          return [] if list.empty?
+
+          identities = []
+          identities << variant_route.identity if variant_route
+          identities.concat(identity_candidates(entry, route))
+          identities = identities.map(&:to_s).reject(&:empty?).uniq
+          list.filter_map do |alternate|
+            hreflang = alternate.hreflang.to_s.strip
+            next if hreflang.empty?
+
+            locale = alternate_locale(alternate, hreflang)
+            path = resolve_locale_alternate_path(alternate, identities, locale)
+            next if path.to_s.empty?
+
+            Alternate.new(
+              hreflang: hreflang,
+              path: path,
+              href: absolute_url(meta.base_url, path,
+                                 base_path: meta.base_path),
+              locale: locale,
+            )
+          end
+        end
+
+        def alternate_locale(alternate, hreflang)
+          locale = alternate.locale.to_s.strip
+          return locale unless locale.empty?
+
+          hreflang.to_s.split("-").first.to_s
+        end
+
+        def resolve_locale_alternate_path(alternate, identities, locale)
+          identities.each do |identity|
+            path = resolved_locale_route_path(identity, locale, nil,
+                                              alternate.path)
+            return path unless path.to_s.empty?
+          end
+          raw = alternate.path.to_s.strip
+          return "" if raw.empty?
+
+          normalize_locale_variant_path(raw)
+        end
+
+        def normalize_locale_variant_path(value)
+          raw = value.to_s.strip
+          return "" if raw.empty?
+
+          base_path = normalize_base_path(@site&.base_path)
+          if raw.start_with?("/")
+            return raw if base_path.empty? || raw == base_path ||
+              raw.start_with?("#{base_path}/")
+
+            return "#{base_path}#{raw}"
+          end
+          base_path.empty? ? "/#{raw}" : "#{base_path}/#{raw}"
+        end
+
+        def synthesized_locale_variants
+          routes = @routes.filter_map(&:variant_route)
+          return nil if routes.empty?
+
+          SiteBundle::LocaleVariants.new(
+            routing: SiteBundle::LocaleRouting.new(
+              routes: routes.sort_by do |item|
+                [item.identity.to_s, item.locale.to_s, item.script.to_s,
+                 item.direction.to_s, item.edition.to_s,
+                 item.prerelease ? "1" : "0"]
+              end,
+              selectors: [],
+              valid: true,
+            ),
+          )
         end
 
         def build_redirects(base_path, policy)
