@@ -53,8 +53,14 @@ module Metanorma
         return unless dir
         return unless Process.respond_to?(:fork)
 
+        existing = begin
+          Dir.children(dir)
+        rescue SystemCallError
+          []
+        end
+        existing_set = existing.each_with_object({}) { |name, set| set[name] = true }
         missing = keys.uniq.reject do |key|
-          File.file?(File.join(dir, filename(key)))
+          existing_set[filename(key)]
         end
         return if missing.size < min_entries || jobs <= 1
 
@@ -108,8 +114,6 @@ module Metanorma
       end
 
       def read(path)
-        return unless File.file?(path)
-
         cached = File.binread(path)
         cached.empty? ? nil : cached.force_encoding(Encoding::UTF_8)
       rescue SystemCallError
