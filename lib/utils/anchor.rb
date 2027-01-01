@@ -147,8 +147,8 @@ module Metanorma
         # inserting their nodes. Callers that know the subtree cannot hold
         # a <fetched> element skip the per-element descendant scan.
         text = fetched ? descendant_text(elem) : elem.text
-        Digest::MD5.hexdigest("#{elem.path}////#{text}")
-          .sub(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "_\\1-\\2-\\3-\\4-\\5")
+        h = Digest::MD5.hexdigest("#{elem.path}////#{text}")
+        "_#{h[0, 8]}-#{h[8, 4]}-#{h[12, 4]}-#{h[16, 4]}-#{h[20, 12]}"
       end
 
       def descendant_text(elem)
