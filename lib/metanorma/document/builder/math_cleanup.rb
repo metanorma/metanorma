@@ -2,8 +2,6 @@
 
 require "csv"
 require "htmlentities"
-require "mml"
-require "mml/v3"
 require_relative "lutaml_complement_prefix_cache"
 
 module Metanorma
@@ -69,6 +67,8 @@ module Metanorma
           module_function
 
           def apply!
+            require "mml"
+            require "mml/v3"
             return if Mml::V3::Mrow.attributes.key?(:unitsml_units)
 
             patch_mrow
@@ -78,12 +78,18 @@ module Metanorma
           def patch_mrow
             Mml::V3::Mrow.class_eval do
               attribute :mathvariant, :string
-              attribute :unitsml_units, UNITSML::Unit, collection: true
-              attribute :unitsml_dimensions, UNITSML::Dimension,
+              attribute :unitsml_units,
+                        "Metanorma::Standoc::Document::Metadata::Unitsml::Unit",
                         collection: true
-              attribute :unitsml_quantities, UNITSML::Quantity,
+              attribute :unitsml_dimensions,
+                        "Metanorma::Standoc::Document::Metadata::Unitsml::Dimension",
                         collection: true
-              attribute :unitsml_prefixes, UNITSML::Prefix, collection: true
+              attribute :unitsml_quantities,
+                        "Metanorma::Standoc::Document::Metadata::Unitsml::Quantity",
+                        collection: true
+              attribute :unitsml_prefixes,
+                        "Metanorma::Standoc::Document::Metadata::Unitsml::Prefix",
+                        collection: true
               xml do
                 map_attribute "mathvariant", to: :mathvariant
                 map_element "Unit", to: :unitsml_units
@@ -105,11 +111,17 @@ module Metanorma
           end
         end
 
-        Mappings.apply!
-
         private
 
+        # Load the MathML model and apply the mapping extensions only when a
+        # document actually carries math: mml/v3's model tree is ~2s of cold
+        # load that a document without stems never needs.
+        def ensure_math_cleanup_ready!
+          Mappings.apply!
+        end
+
         def cleanup_math_model(model, number_format: nil)
+          ensure_math_cleanup_ready!
           return model unless model.is_a?(Mml::V3::Math)
 
           mathml_preserve_space(model)

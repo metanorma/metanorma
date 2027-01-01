@@ -29,7 +29,7 @@ module Metanorma
             def declare_text_attributes_on(base)
               base.attribute :text, :string, collection: true
               base.attribute :semx,
-                             Metanorma::Document::Components::Inline::SemxElement,
+                             "Metanorma::Document::Components::Inline::SemxElement",
                              collection: true
             end
 
@@ -95,7 +95,7 @@ module Metanorma
 
             def declare_structural_attributes_on(base)
               base.attribute :stem,
-                             Metanorma::Document::Components::Inline::StemInlineElement,
+                             "Metanorma::Document::Components::Inline::StemInlineElement",
                              collection: true
               base.attribute :concept,
                              Metanorma::Document::Components::Inline::ConceptElement,
@@ -150,7 +150,7 @@ module Metanorma
 
             def declare_rendered_display_attributes_on(base)
               base.attribute :fmt_stem,
-                             Metanorma::Document::Components::Inline::FmtStemElement,
+                             "Metanorma::Document::Components::Inline::FmtStemElement",
                              collection: true
               base.attribute :fmt_eref,
                              Metanorma::Document::Components::Inline::FmtErefElement,

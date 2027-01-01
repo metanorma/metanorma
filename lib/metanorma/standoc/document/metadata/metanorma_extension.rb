@@ -27,7 +27,8 @@ module Metanorma
         attribute :table,
                   Metanorma::Document::Components::Tables::TableBlock,
                   collection: true
-        attribute :unitsml, Unitsml::UnitsmlRoot
+        attribute :unitsml,
+                  "Metanorma::Standoc::Document::Metadata::Unitsml::UnitsmlRoot"
         attribute :source_highlighter_css, :string
         # <metanorma><source> carries the semantic vocabulary tree
         # (semantic__* elements).

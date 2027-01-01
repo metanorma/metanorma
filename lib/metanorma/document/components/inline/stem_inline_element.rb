@@ -17,7 +17,7 @@ module Metanorma
           attribute :stem_type, :string
           attribute :text, :string, collection: true
           attribute :asciimath, AsciimathElement, collection: true
-          attribute :math, SemanticMathElement, collection: true
+          attribute :math, "Metanorma::Document::Components::Inline::SemanticMathElement", collection: true
           attribute :latexmath, TextElements::LatexmathElement, collection: true
 
           xml do

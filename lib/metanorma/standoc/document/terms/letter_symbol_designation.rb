@@ -6,7 +6,7 @@ module Metanorma
       # A designation realised as a letter or symbol.
       class LetterSymbolDesignation < Lutaml::Model::Serializable
         attribute :text, :string, collection: true
-        attribute :stem, Metanorma::Document::Components::TextElements::StemElement
+        attribute :stem, "Metanorma::Document::Components::TextElements::StemElement"
         attribute :is_international, :boolean
 
         attribute :semx_id, :string

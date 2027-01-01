@@ -7,7 +7,7 @@ module Metanorma
         # Block containing a mathematical expression or other formulas.
         class FormulaBlock < Metanorma::Document::Components::Blocks::BasicBlockNoNotes
           # The content of the formula, as a mathematical expression.
-          attribute :stem, Metanorma::Document::Components::TextElements::StemElement
+          attribute :stem, "Metanorma::Document::Components::TextElements::StemElement"
 
           # The block should be excluded from any automatic numbering of blocks of this class in the document.
           attribute :unnumbered, :boolean
@@ -42,7 +42,7 @@ module Metanorma
                     collection: true
 
           # Presentation-specific elements
-          attribute :fmt_stem, Metanorma::Document::Components::Inline::FmtStemElement
+          attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement"
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
           attribute :fmt_xref_label,
                     Metanorma::Document::Components::Inline::FmtXrefLabelElement, collection: true

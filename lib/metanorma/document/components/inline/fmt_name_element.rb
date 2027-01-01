@@ -10,8 +10,8 @@ module Metanorma
           attribute :id, :string
           attribute :text, :string, collection: true
           attribute :span, SpanElement, collection: true
-          attribute :semx, SemxElement, collection: true
-          attribute :stem, StemInlineElement, collection: true
+          attribute :semx, "Metanorma::Document::Components::Inline::SemxElement", collection: true
+          attribute :stem, "Metanorma::Document::Components::Inline::StemInlineElement", collection: true
           attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement",
                     collection: true
 

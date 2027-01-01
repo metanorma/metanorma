@@ -39,9 +39,9 @@ module Metanorma
                     collection: true
           attribute :fn, Metanorma::Document::Components::Inline::FnElement,
                     collection: true
-          attribute :stem, Metanorma::Document::Components::Inline::StemInlineElement,
+          attribute :stem, "Metanorma::Document::Components::Inline::StemInlineElement",
                     collection: true
-          attribute :fmt_stem, Metanorma::Document::Components::Inline::FmtStemElement,
+          attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement",
                     collection: true
           attribute :eref, Metanorma::Document::Components::Inline::ErefElement,
                     collection: true

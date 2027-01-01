@@ -1845,6 +1845,7 @@ module Metanorma
       end
 
       def math_model(mathml)
+        ensure_math_cleanup_ready!
         # The cleaned MathML model depends only on the MathML string;
         # repeated formulas reuse it instead of parsing and cleaning the
         # same XML for every occurrence.

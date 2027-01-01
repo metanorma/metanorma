@@ -12,7 +12,7 @@ module Metanorma
 
           attribute :stem_type, :string
           attribute :text, :string, collection: true
-          attribute :semx, SemxElement, collection: true
+          attribute :semx, "Metanorma::Document::Components::Inline::SemxElement", collection: true
 
           xml do
             element "fmt-stem"

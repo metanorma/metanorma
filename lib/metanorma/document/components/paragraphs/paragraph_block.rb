@@ -57,7 +57,7 @@ module Metanorma
                     collection: true
           attribute :span, Metanorma::Document::Components::Inline::SpanElement,
                     collection: true
-          attribute :stem, Metanorma::Document::Components::Inline::StemInlineElement,
+          attribute :stem, "Metanorma::Document::Components::Inline::StemInlineElement",
                     collection: true
           attribute :concept, Metanorma::Document::Components::Inline::ConceptElement,
                     collection: true
@@ -76,11 +76,11 @@ module Metanorma
                     collection: true
           attribute :key, "Metanorma::Document::Components::AncillaryBlocks::KeyElement",
                     collection: true
-          attribute :semx, Metanorma::Document::Components::Inline::SemxElement,
+          attribute :semx, "Metanorma::Document::Components::Inline::SemxElement",
                     collection: true
           attribute :tab, Metanorma::Document::Components::Inline::TabElement,
                     collection: true
-          attribute :fmt_stem, Metanorma::Document::Components::Inline::FmtStemElement,
+          attribute :fmt_stem, "Metanorma::Document::Components::Inline::FmtStemElement",
                     collection: true
           attribute :fmt_fn_label,
                     Metanorma::Document::Components::Inline::FmtFnLabelElement, collection: true

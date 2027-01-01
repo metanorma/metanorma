@@ -28,7 +28,7 @@ module Metanorma
           attribute :fmt_concept, "Metanorma::Document::Components::Inline::FmtConceptElement",
                     collection: true
           attribute :asciimath, AsciimathElement, collection: true
-          attribute :math, RenderedMathElement, collection: true
+          attribute :math, "Metanorma::Document::Components::Inline::RenderedMathElement", collection: true
           attribute :p, "Metanorma::Document::Components::Paragraphs::ParagraphBlock",
                     collection: true
           attribute :semx, "Metanorma::Document::Components::Inline::SemxElement",
@@ -97,7 +97,7 @@ module Metanorma
           attribute :annotation_child, SemxChildElement, collection: true
 
           # Existing model classes reused inside semx
-          attribute :stem_child, StemInlineElement, collection: true
+          attribute :stem_child, "Metanorma::Document::Components::Inline::StemInlineElement", collection: true
           attribute :concept_child, ConceptElement, collection: true
           attribute :fn_child, FnElement, collection: true
           attribute :link_child, LinkElement, collection: true
