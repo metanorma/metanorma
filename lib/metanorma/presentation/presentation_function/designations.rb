@@ -52,7 +52,8 @@ module Metanorma
     end
 
     def deprecates(elem)
-      elem.xpath(ns(".//semx[@element = 'deprecates']")).each do |t|
+      descendant_elements(elem, "semx").each do |t|
+        t["element"] == "deprecates" or next
         t.previous = @i18n.l10n("#{@i18n.deprecated}: ")
       end
     end
@@ -195,7 +196,7 @@ module Metanorma
     end
 
     def designation_bookmarks(desgn, name)
-      desgn.xpath(ns(".//bookmark")).each { |b| name << b.remove }
+      descendant_elements(desgn, "bookmark").each { |b| name << b.remove }
     end
   end
 end

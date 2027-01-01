@@ -87,9 +87,32 @@ module Metanorma
 
       CHILD_SECTIONS = "./clause | ./appendix | ./terms | ./definitions | " \
                  "./references".freeze
+      CHILD_SECTION_NAMES = %w[clause appendix terms definitions references].freeze
+      SUB_CLAUSE_NAMES = %w[clause references term terms definitions].freeze
 
       def child_sections
         CHILD_SECTIONS
+      end
+
+      def ancestor_element(node, name)
+        current = node.parent
+        while current.is_a?(Moxml::Element)
+          return current if current.name == name
+
+          current = current.parent
+        end
+        nil
+      end
+
+      # Direct child element selection for the child-axis section queries:
+      # a child XPath pays the XPath dispatch on every clause walked, and
+      # the section naming runs over the document's full clause tree.
+      def child_section_elements(section)
+        section.elements.select { |c| CHILD_SECTION_NAMES.include?(c.name) }
+      end
+
+      def subclause_elements(clause)
+        clause.elements.select { |c| SUB_CLAUSE_NAMES.include?(c.name) }
       end
 
       # Visit +sections+ and their child sections in document order without
@@ -118,7 +141,7 @@ module Metanorma
         until stack.empty?
           section = stack.pop
           flattened << section
-          stack.concat(section.xpath(ns(child_sections)).to_a.reverse)
+          stack.concat(child_section_elements(section).reverse)
         end
         flattened
       end

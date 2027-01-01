@@ -252,8 +252,13 @@ module Metanorma
     end
 
     def ident_fn(bib)
-      ret = bib.at(ns("./docidentifier//fn")) or return ""
-      to_xml(ret.remove)
+      bib.elements.each do |d|
+        next unless d.name == "docidentifier"
+
+        fn = first_descendant_element(d, "fn") or next
+        return to_xml(fn.remove)
+      end
+      ""
     end
 
     # reference not to be rendered because it is deemed implicit
@@ -267,11 +272,15 @@ module Metanorma
       @type = 'DOI' or @type = 'doi' or @type = 'ISSN' or @type = 'issn' or @type = 'ISBN' or @type = 'isbn' or starts-with(@type, 'ISSN.') or starts-with(@type, 'ISBN.') or starts-with(@type, 'issn.') or starts-with(@type, 'isbn.')
     XPATH
 
+    SERIAL_DOCID_TYPES = %w[DOI doi ISSN issn ISBN isbn metanorma].freeze
+
     def standard?(bib)
       ret = false
       bib.xpath(ns("./docidentifier")).each do |id|
-        id["type"].nil? || id.at(".//self::*[#{SERIAL_NUM_DOCID} or "\
-          "@type = 'metanorma']") and next
+        type = id["type"]
+        type.nil? and next
+        SERIAL_DOCID_TYPES.include?(type) and next
+        type.start_with?("ISSN.", "ISBN.", "issn.", "isbn.") and next
         ret = true
       end
       ret

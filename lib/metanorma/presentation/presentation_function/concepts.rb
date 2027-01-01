@@ -24,7 +24,7 @@ module Metanorma
       opts, render, ref, ret = concept_render_init(node, defaults)
       # generator-emitted term-resolution failure reports
       # (metanorma-model-iso#144) render in boldface
-      ret&.xpath(ns(".//errormsg"))&.each { |e| e.name = "strong" }
+      ret && descendant_elements(ret, "errormsg").each { |e| e.name = "strong" }
       ret&.at(ns("./refterm"))&.remove
       ref && opts[:ref] != "false" and render&.next = " "
       concept1_linkmention(ref, render, opts)
@@ -35,8 +35,8 @@ module Metanorma
 
     def concept_dup(node, ret)
       concept_dup_cleanup_orig(node)
-      ret.xpath(ns(".//xref | .//eref | .//origin | .//link")).each(&:remove)
-      ret.xpath(ns(".//semx")).each do |s|
+      descendant_elements(ret, %w[xref eref origin link]).each(&:remove)
+      descendant_elements(ret, "semx").each do |s|
         s.children.empty? and s.remove
       end
       f = node.document.create_element("fmt-concept")
@@ -44,10 +44,15 @@ module Metanorma
       node.next = f
     end
 
+    CONCEPT_REF_ELEMENTS = %w[fmt-xref fmt-eref fmt-origin fmt-link].freeze
+
     def concept_dup_cleanup_orig(node)
-      node.xpath(".//xmlns:semx[xmlns:fmt-xref | xmlns:fmt-eref | " \
-                 "xmlns:fmt-origin | xmlns:fmt-link]").each(&:remove)
-      node.xpath(ns(".//xref | .//eref | .//origin | .//link")).each do |x|
+      descendant_elements(node, "semx").each do |s|
+        next unless s.elements.any? { |c| CONCEPT_REF_ELEMENTS.include?(c.name) }
+
+        s.remove
+      end
+      descendant_elements(node, %w[xref eref origin link]).each do |x|
         x["original-id"] or next
         x["id"] = x["original-id"]
         x.delete("original-id")
@@ -55,7 +60,7 @@ module Metanorma
     end
 
     def concept1_style(node, opts)
-      r = node.at(ns(".//renderterm")) or return
+      r = first_descendant_element(node, "renderterm") or return
       opts[:ital] == "true" and r.children = "<em>#{to_xml(r.children)}</em>"
       opts[:bold] == "true" and
         r.children = "<strong>#{to_xml(r.children)}</strong>"

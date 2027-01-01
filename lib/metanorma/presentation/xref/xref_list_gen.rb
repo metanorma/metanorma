@@ -96,10 +96,16 @@ refer_list)
       end
 
       def dt2xreflabel(dterm)
-        label = dterm.dup
-        label.xpath(ns(".//p")).each { |x| x.replace(x.children) }
-        label.xpath(ns(".//index")).each(&:remove)
-        Common::to_xml(label.children)
+        # Unwrap the term's paragraphs and drop index terms in a throwaway
+        # fragment: copying the term inside the document advances its
+        # mutation clock and makes the next descendant XPath query rebuild
+        # the native element index.
+        fragment = Moxml::DocumentFragment.parse(
+          Common::to_xml(dterm.children),
+        )
+        fragment.xpath(".//p").each { |x| x.replace(x.children) }
+        fragment.xpath(".//index").each(&:remove)
+        Common::to_xml(fragment.children)
       end
     end
   end

@@ -8,13 +8,13 @@ module Metanorma
       fmt_xref_label and ins.next = fmt_xref_label(label, number, ids)
       # autonum can be empty, e.g single note in clause: "NOTE []"
       number and node["autonum"] = number.gsub(/<[^>]+>/, "")
-      !node.at(ns("./fmt-#{elem}")) &&
+      !child_element(node, "fmt-#{elem}") &&
         (c = fmt_caption(label, elem, name, ids, delims)) and ins.next = c
       prefix_name_postprocess(node, elem)
     end
 
     def primary_caption_name(node, elem)
-      names = node.xpath(ns("./#{elem}"))
+      names = child_elements(node, elem)
       %w(figure table).include?(node.name) && names.size > 1 and
         return names.find { |n| n["language"] == @lang } || names.first
       names.first
@@ -33,7 +33,7 @@ module Metanorma
     end
 
     def translated_caption_names(node, caption)
-      names = node.xpath(ns("./name[@language]"))
+      names = child_elements(node, "name").select { |n| n["language"] }
       (names.size > 1 && caption) or return []
       primary = primary_caption_name(node, "name")
       caption["language"] = primary["language"]
@@ -74,7 +74,7 @@ module Metanorma
 
     def prefix_name_defaults(node, delims, label, elem)
       label&.empty? and label = nil
-      node["unnumbered"] == "true" && !node.at(ns("./#{elem}")) &&
+      node["unnumbered"] == "true" && !child_element(node, elem) &&
         node.name != "admonition" and label = nil
       # do not caption unnumbered uncaptioned blocks, other than admonitions
       delims.nil? and delims = {}
@@ -104,10 +104,10 @@ module Metanorma
     end
 
     def prefix_name_postprocess(node, elem)
-      node.at(ns("./sentinel"))&.remove
+      child_element(node, "sentinel")&.remove
       strip_duplicate_ids(node, primary_caption_name(node, elem),
-                          node.at(ns("./fmt-#{elem}")))
-      node.at(ns("./fmt-#{elem}"))
+                          child_element(node, "fmt-#{elem}"))
+      child_element(node, "fmt-#{elem}")
     end
 
     def transfer_id(old, new)
@@ -141,9 +141,25 @@ module Metanorma
     end
 
     def gather_all_ids(elem)
-      elem.xpath(".//*[@id]").each_with_object({}) do |i, m|
+      descendant_elements_with_id(elem).each_with_object({}) do |i, m|
         m[i["id"]] = true
       end
+    end
+
+    # Descendant traversal by hand rather than a descendant XPath query:
+    # the native XPath engine rebuilds its element index after every node
+    # creation, and these run for every captioned clause and every
+    # duplicate title (prefix_name, semx_fmt_dup).
+    def descendant_elements_with_id(elem)
+      out = []
+      each_descendant(elem) do |n|
+        out << n if n.element? && n["id"]
+      end
+      out
+    end
+
+    def descendant_elements_named(elem, name)
+      descendant_elements(elem, name)
     end
 
     # remove ids duplicated between sem_title and pres_title
@@ -157,7 +173,7 @@ module Metanorma
       (sem_title && pres_title) or return
       ids = markup ? markup_ids(markup) : gather_all_ids(pres_title)
       unless ids.empty?
-        sem_title.xpath(".//*[@id]").each do |x|
+        descendant_elements_with_id(sem_title).each do |x|
           ids.key?(x["id"]) or next
           x["original-id"] = x["id"]
           x.delete("id")
@@ -165,7 +181,7 @@ module Metanorma
       end
       return if markup && !MARKUP_INDEX_ELEMENT.match?(markup)
 
-      sem_title.xpath(ns(".//index")).each(&:remove)
+      descendant_elements_named(sem_title, "index").each(&:remove)
     end
 
     def markup_ids(markup)
@@ -188,7 +204,13 @@ module Metanorma
 
     def semx_orig(node, orig = nil)
       orig ||= node.parent.parent
-      orig.at(".//*[@id = '#{node['source']}']")
+      return nil unless orig
+
+      id = node["source"].to_s
+      orig.each_node do |n|
+        return n if n.element? && n["id"].to_s == id
+      end
+      nil
     end
 
     def labelled_autonum(label, id, num)
@@ -234,6 +256,11 @@ module Metanorma
       str.blank? and return true
       # verbatim text parses to itself: emptiness is just whitespace
       fragment_verbatim_text?(str) and return str.strip.empty?
+      # Tags carry no text; without an entity reference the remaining
+      # character data decides emptiness exactly as the parse would.
+      text = str.gsub(/<[^>]*>/, "")
+      return text.strip.empty? unless text.include?("&")
+
       Moxml::DocumentFragment.parse(str).to_str.strip.empty?
     end
 

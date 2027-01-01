@@ -38,9 +38,10 @@ module Metanorma
     # <locality type="section"><reference>3.1</reference></locality></origin>
 
     def unnest_linkend(node)
-      node.at(ns("./fmt-xref[@nested]")) or return
-      node.xpath(ns("./fmt-xref[@nested]")).each { |x| x.delete("nested") }
-      node.xpath(ns("./location | ./locationStack")).each(&:remove)
+      nested = child_elements(node, "fmt-xref").select { |x| x["nested"] }
+      nested.empty? and return
+      nested.each { |x| x.delete("nested") }
+      child_elements(node, %w[location locationStack]).each(&:remove)
       node.replace(node.children)
     end
 

@@ -88,7 +88,7 @@ module Metanorma
       lbl = @xrefs.anchor(elem["id"] || elem["original-id"], :label, false)
       lbl or return
       a = autonum(elem["id"] || elem["original-id"], lbl)
-      elem.at("./ancestor::xmlns:figure") and a += subfigure_delim
+      nearest_ancestor(elem, "figure") and a += subfigure_delim
       a
     end
 

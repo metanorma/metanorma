@@ -62,7 +62,7 @@ module Metanorma
       end
 
       def clause_title(clause, use_elem_name: false)
-        ret = clause.at(ns("./title"))&.text
+        ret = child_element(clause, "title")&.text
         if use_elem_name && ret.blank?
           @i18n.labels[clause.name]&.capitalize ||
             clause.name.capitalize
@@ -94,8 +94,8 @@ module Metanorma
         clause.nil? and return
         title = text_node_xml(clause_title(clause, use_elem_name: true))
         preface_name_anchors(clause, 1, title)
-        clause.xpath(ns(subclauses)).each_with_index do |c, i|
-          t = c.at(ns("./title"))
+        subclause_elements(clause).each_with_index do |c, i|
+          t = child_element(c, "title")
           tt = "#{semx(clause, title, clause.name)}" \
                "<span class='fmt-comma'>,</span> #{semx(c, i + 1)}"
           preface_names1(c, t ? semx(c, text_node_xml(t.text), c.name) : nil, tt, 2)
@@ -105,8 +105,8 @@ module Metanorma
       def preface_names1(clause, title, parent_title, level)
         label = title || parent_title
         preface_name_anchors(clause, level, title || parent_title)
-        clause.xpath(ns(subclauses)).each_with_index do |c, i|
-          t = c.at(ns("./title"))
+        subclause_elements(clause).each_with_index do |c, i|
+          t = child_element(c, "title")
           preface_names1(c, t ? semx(c, text_node_xml(t.text), c.name) : nil,
                          "#{label} #{semx(c, i + 1)}", level + 1)
         end
@@ -125,7 +125,7 @@ module Metanorma
         num.increment(clause)
         lbl = semx(clause, num.print)
         section_name_anchors(clause, lbl, lvl)
-        clause.xpath(ns(subclauses))
+        subclause_elements(clause)
           .each_with_object(clause_counter(0)) do |c, i|
           section_names1(c, lbl, i.increment(c).print, lvl + 1)
         end
@@ -147,7 +147,7 @@ module Metanorma
         lbl = clause_number_semx(parentnum, clause, num)
         section_name_anchors(clause, lbl, level)
         i = clause_counter(0)
-        clause.xpath(ns(subclauses)).each do |c|
+        subclause_elements(clause).each do |c|
           section_names1(c, lbl, i.increment(c).print, level + 1)
         end
       end
@@ -209,10 +209,12 @@ module Metanorma
 
       def annex_name_recurse(clause, label, num)
         if @klass.single_term_clause?(clause)
-          annex_names1(clause.at(ns("./references | ./terms | ./definitions")),
-                       nil, num.to_s, 1)
+          annex_names1(
+            first_child_element(clause, %w[references terms definitions]),
+            nil, num.to_s, 1,
+          )
         else
-          clause.xpath(ns(subclauses))
+          subclause_elements(clause)
             .each_with_object(clause_counter(0)) do |c, i|
             annex_names1(c, label, i.increment(c).print, 2)
           end
@@ -223,7 +225,7 @@ module Metanorma
         lbl = clause_number_semx(parentnum, clause, num)
         annex_name_anchors1(clause, lbl, level)
         i = clause_counter(0)
-        clause.xpath(ns(subclauses)).each do |c|
+        subclause_elements(clause).each do |c|
           annex_names1(c, lbl, i.increment(c).print, level + 1)
         end
       end

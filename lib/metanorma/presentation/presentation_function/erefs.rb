@@ -131,7 +131,7 @@ module Metanorma
         .each do |e|
         sem_xml_descendant?(e) and next
         href = eref_target(e) or next
-        e.xpath(ns("./locality | ./localityStack")).each(&:remove)
+        child_elements(e, %w[locality localityStack]).each(&:remove)
         if %w(short).include?(e["style"])
           eref2linkshort(e, href)
         elsif href[:type] == :anchor || %w(full).include?(e["style"])
@@ -158,8 +158,9 @@ module Metanorma
     end
 
     def eref2linkshort(node, _href)
-      node.at(ns("./span[@class = 'fmt-first-biblio-delim']")) or
-        return eref2xref(node)
+      child_elements(node, "span").any? do |s|
+        s["class"] == "fmt-first-biblio-delim"
+      end or return eref2xref(node)
       node.children = <<~XML
         <fmt-xref target='#{node['bibitemid']}'>#{to_xml(node.children).sub('<span class="fmt-first-biblio-delim"/>', '</fmt-xref>')}
       XML
@@ -174,7 +175,9 @@ module Metanorma
     def eref_target(node)
       u = eref_url(node["bibitemid"]) or return nil
       url = suffix_url(u[:link])
-      anchor = node.at(ns(".//locality[@type = 'anchor']"))
+      anchor = descendant_elements(node, "locality").find do |l|
+        l["type"] == "anchor"
+      end
       /^#/.match?(url) || !anchor and return { link: url, type: u[:type] }
       { link: "#{url}##{anchor.text.strip}", type: u[:type] }
     end

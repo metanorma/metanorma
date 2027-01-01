@@ -72,7 +72,7 @@ module Metanorma
           { unnumb: elem["unnumbered"] }
         )
         if elem["unnumbered"] != "true"
-          p = elem.at("./ancestor::xmlns:figure")
+          p = ancestor_element(elem, "figure")
           x = "#{subfigure_separator(markup: true)}#{semx(elem, sublabel)}"
           @anchors[elem["id"]][:label] = "#{label}#{x}"
           @anchors[elem["id"]][:xref] = @anchors[p["id"]][:xref] + x +

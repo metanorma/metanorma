@@ -31,9 +31,28 @@ module Metanorma
       end
     end
 
+    # Descendant math elements named +name+, by direct traversal: the
+    # descendant XPath form rebuilds the document's native element index
+    # after any node creation, and the formula conversion inserts its
+    # AsciiMath duplicate before these lookups (once per formula).
+    def mathml_descendants(node, name)
+      out = []
+      node.each_node do |n|
+        out << n if n.element? && n.name == name
+      end
+      out
+    end
+
+    def first_mathml_descendant(node, name)
+      node.each_node do |n|
+        return n if n.element? && n.name == name
+      end
+      nil
+    end
+
     # symbols is merged into the Plurimath formatter's locale symbols
     def localize_maths(node, locale)
-      node.xpath(".//m:mn", MATHML).each do |x|
+      mathml_descendants(node, "mn").each do |x|
         fmt = x["data-metanorma-numberformat"]
         x.delete("data-metanorma-numberformat")
         res = localized_mn(x, locale, fmt)
@@ -426,7 +445,7 @@ module Metanorma
     end
 
     def maths_just_numeral(node)
-      mn = node.at(".//m:mn", MATHML).children.text
+      mn = first_mathml_descendant(node, "mn").children.text
         .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
       if !mn.include?("<") && !mn.include?("&")
         node.replace(node.document.create_text(mn))
@@ -452,7 +471,7 @@ module Metanorma
     # convert any Ascii superscripts to correct(ish) MathML
     # Not bothering to match times, base of 1.0 x 10^-20, just ^-20
     def mn_to_msup(node)
-      node.xpath(".//m:mn", MATHML).each do |n|
+      mathml_descendants(node, "mn").each do |n|
         m = %r{^(.+)\^([0-9+-]+)$}.match(n.text) or next
         n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
       end
@@ -480,7 +499,7 @@ module Metanorma
     end
 
     def mathml_style_inherit(node)
-      node.at("./ancestor::xmlns:strong") or return
+      nearest_ancestor(node, "strong") or return
       node.children =
         "<mstyle mathvariant='bold'>#{node.children.to_xml}</mstyle>"
     end

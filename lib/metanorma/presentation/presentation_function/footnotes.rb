@@ -38,7 +38,7 @@ module Metanorma
     end
 
     def insert_fn_body_ref(fnote, body)
-      ins = body.at(ns(".//p")) ||
+      ins = first_descendant_element(body, "p") ||
         body.at(ns("./semx"))&.children&.first&.before("<p> </p>")&.previous
       # no footnote body content to attach the label to,
       # e.g. empty <fn/> element
@@ -68,9 +68,22 @@ module Metanorma
       FNOTE
     end
 
+    # Descendant fn elements of +elem+ outside its own name / fmt-name
+    # caption. Direct traversal: a descendant XPath after the caption an
+    # earlier table or figure inserted rebuilds the document's native
+    # element index every time this runs.
+    def footnotes_in(elem)
+      excluded = {}.compare_by_identity
+      elem.elements.each do |cap|
+        next unless %w[name fmt-name].include?(cap.name)
+
+        descendant_elements(cap, "fn").each { |f| excluded[f] = true }
+      end
+      descendant_elements(elem, "fn").reject { |f| excluded[f] }
+    end
+
     def table_fn(elem)
-      fnotes = elem.xpath(ns(".//fn")) - elem.xpath(ns("./name//fn")) -
-        elem.xpath(ns("./fmt-name//fn"))
+      fnotes = footnotes_in(elem)
       ret = footnote_collect(fnotes)
       f = footnote_container(fnotes, ret) and elem << f
     end
@@ -112,9 +125,10 @@ module Metanorma
     end
 
     def filter_document_footnotes(sects, excl)
+      excluded = {}.compare_by_identity
+      excl.each { |f| excluded[f] = true }
       sects.each_with_object([]) do |s, m|
-        docfns = s.xpath(ns(".//fn")) - excl
-        m << docfns
+        m << descendant_elements(s, "fn").reject { |f| excluded[f] }
       end
     end
 
@@ -145,8 +159,7 @@ module Metanorma
 
     # move footnotes into key
     def figure_fn(elem)
-      fn = elem.xpath(ns(".//fn")) - elem.xpath(ns("./name//fn")) -
-        elem.xpath(ns("./fmt-name//fn"))
+      fn = footnotes_in(elem)
       fn.empty? and return
       dl = figure_key_insert_pt(elem)
       footnote_collect(fn).each do |f|
@@ -156,15 +169,27 @@ module Metanorma
     end
 
     def figure_fn_to_dt_dd(fnote)
-      label = fnote.at(ns(".//fmt-fn-label"))
-      label.at(ns(".//span[@class = 'fmt-caption-delim']"))&.remove
+      label = first_descendant_element(fnote, "fmt-fn-label")
+      delim = nil
+      label.each_node do |n|
+        next unless n.element? && n.name == "span" &&
+          n["class"] == "fmt-caption-delim"
+
+        delim = n
+        break
+      end
+      delim&.remove
       label.remove
       [label, fnote]
     end
 
     def figure_key_insert_pt(elem)
-      elem.at(ns(".//dl/name"))&.next ||
-        elem.at(ns(".//dl"))&.children&.first ||
+      dls = descendant_elements(elem, "dl")
+      named = dls.find do |d|
+        d.elements.any? { |c| c.name == "name" }
+      end
+      ins = named&.elements&.find { |c| c.name == "name" }&.next
+      ins || dls.first&.children&.first ||
         elem.add_child("<key><dl> </dl></key>")
           .first.elements.first.children.first
     end

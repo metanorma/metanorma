@@ -90,9 +90,14 @@ module Metanorma
       # unrelated text).
       def asset_title(node)
         n = asset_caption_node(node) or return nil
-        c = n.dup
-        c.xpath(ns(".//fn | .//fmt-fn-label")).each(&:remove)
-        semx(node, c.children.to_xml, n.name)
+        # Serialize the caption in a throwaway fragment rather than a copy
+        # in the document: creating the copy's nodes advances the
+        # document's mutation clock, and the native XPath engine rebuilds
+        # its element index on the next descendant query (once per asset
+        # and again for every nested note lookup).
+        fragment = Moxml::DocumentFragment.parse(n.children.to_xml)
+        fragment.xpath(".//fn | .//fmt-fn-label").each(&:remove)
+        semx(node, fragment.children.to_xml, n.name)
       end
 
       # The asset's own caption child: its <name>, else its <title>. Asked

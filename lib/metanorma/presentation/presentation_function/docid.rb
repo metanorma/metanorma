@@ -66,9 +66,12 @@ module Metanorma
     end
 
     def xml_to_string_skip_fn(node)
-      node1 = node.dup
-      node1.xpath(ns(".//fn")).each(&:remove)
-      to_xml(node1.children)
+      # Serialize in a throwaway fragment rather than a copy inside the
+      # document: the copy advances the document's mutation clock and
+      # makes the descendant XPath rebuild the native element index.
+      fragment = Moxml::DocumentFragment.parse(to_xml(node.children))
+      fragment.xpath(".//fn").each(&:remove)
+      to_xml(fragment.children)
     end
 
     def bracket_if_num(num)

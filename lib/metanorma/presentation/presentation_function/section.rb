@@ -15,7 +15,7 @@ module Metanorma
     def unnumbered_clause?(elem)
       numbered_clause_invalid_context?(elem) ||
         @suppressheadingnumbers || elem["unnumbered"] ||
-        elem.at("./ancestor::*[@unnumbered = 'true']")
+        ancestor_with_attribute?(elem, "unnumbered", "true")
     end
 
     # context in which clause numbering is invalid:

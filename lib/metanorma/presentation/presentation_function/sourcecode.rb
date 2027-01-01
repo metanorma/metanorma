@@ -2,7 +2,7 @@ module Metanorma
   module Presentation
   class XMLConvert < ::Metanorma::Presentation::Convert
     def callouts(elem)
-      elem.xpath(ns(".//callout")).each do |c|
+      descendant_elements(elem, "callout").each do |c|
         @callouts[c["target"]] = to_xml(c.children)
       end
     end
@@ -18,7 +18,7 @@ module Metanorma
 
     def sourcecode1(elem)
       ret1 = semx_fmt_dup(elem)
-      if (b = ret1.at(ns(".//body")))
+      if (b = first_descendant_element(ret1, "body"))
         # Remove formatting whitespace *preceding* the body (e.g. the newlines
         # standoc emits around a <name> with inline markup). Once the body is
         # unwrapped and the name removed, such stray whitespace would be lexed

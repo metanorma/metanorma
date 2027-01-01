@@ -27,7 +27,7 @@ module Metanorma
     # same semx/fmt-link treatment as document links, or the HTML and DOC
     # renderers drop them along with the source element
     def fmt_ref_links(node)
-      node.xpath(ns(".//link")).each do |x|
+      descendant_elements(node, "link").each do |x|
         sem_xml_descendant?(x) and next
         fmt_ref_elem(x)
       end
@@ -58,7 +58,7 @@ module Metanorma
         return x.strip
       node["citeas"].nil? && node["bibitemid"] and
         return citeas_cleanup(@xrefs.anchor(node["bibitemid"], :xref)) || "???"
-      node.at(ns("./location")) and
+      child_element(node, "location") and
         return combine_xref_locations(node) || "???"
       node["target"] && node["droploc"] and
         return anchor_value(node["target"]) || "???"

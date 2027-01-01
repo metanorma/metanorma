@@ -136,8 +136,14 @@ module Metanorma
     # legitimately contain spaces.
     def admonition_icon(elem)
       type = elem["type"]&.tr(" ", "_")
-      icon = elem.document
-        .at(ns("//presentation-metadata/admonition-icon-#{type}"))&.text
+      icons = (@admonition_icons ||= {}.compare_by_identity)[elem.document] ||= {}
+      if icons.key?(type)
+        icon = icons[type]
+      else
+        icon = elem.document
+          .at(ns("//presentation-metadata/admonition-icon-#{type}"))&.text
+        icons[type] = icon
+      end
       icon ||= @i18n.labels.dig("admonition-icon", elem["type"])
       icon and return "<span class='fmt-admonition-icon'>#{icon}</span>"
     end
@@ -202,9 +208,11 @@ module Metanorma
       [lbl, { caption: table_delim }]
     end
 
+    TABLE_CSS_ELEMENTS = %w[tr th td table].freeze
+
     def table_css(elem)
       parser = Metanorma::Presentation::CssBorderParser::BorderParser.new
-      elem.xpath(ns(".//tr | .//th | .//td | .//table")).each do |n|
+      descendant_elements(elem, TABLE_CSS_ELEMENTS).each do |n|
         n["style"] or next
         parsed_properties = parser.parse_declaration(n["style"])
         new_style = parser.to_css_string(parsed_properties)

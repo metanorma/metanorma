@@ -51,6 +51,53 @@ module Metanorma
       # is refreshed like the noko template (metanorma/metanorma#748).
       TEXT_NODE_XML_CALLS = 256
 
+      # Descendant elements by name, looked up by direct traversal. The
+      # native XPath engine rebuilds its element index after any node
+      # creation or structural edit, and the presentation passes insert or
+      # duplicate nodes before these lookups run per element; traversal
+      # never touches the index.
+      def descendant_elements(node, names)
+        names = Array(names)
+        out = []
+        each_descendant(node) do |n|
+          out << n if n.element? && names.include?(n.name)
+        end
+        out
+      end
+
+      def first_descendant_element(node, name)
+        each_descendant(node) do |n|
+          return n if n.element? && n.name == name
+        end
+        nil
+      end
+
+      def each_descendant(node, &block)
+        case node
+        when Array, ::Moxml::NodeSet
+          node.each { |n| each_descendant(n, &block) }
+        else
+          node.each_node(&block)
+        end
+      end
+
+      # Direct child lookups by name. A one-step child XPath still pays the
+      # native XPath compile/context dispatch on every call, and the
+      # caption conversion runs these lookups several times per block.
+      def child_element(node, name)
+        node.elements.find { |c| c.name == name }
+      end
+
+      def child_elements(node, name)
+        names = Array(name)
+        node.elements.select { |c| names.include?(c.name) }
+      end
+
+      def first_child_element(node, name)
+        names = Array(name)
+        node.elements.find { |c| names.include?(c.name) }
+      end
+
       # Is +text+ character data that an XML fragment parse returns as one
       # text node holding +text+ unchanged? Only such text can skip the
       # parser: anything else comes out of it different from what went in.
@@ -68,13 +115,12 @@ module Metanorma
       # the document is per call, the context is renewed periodically,
       # and the nodes are dropped the moment they are serialised.
       def text_node_xml(text)
-        calls = @text_node_xml_calls = @text_node_xml_calls.to_i + 1
-        if @text_node_xml_context.nil? || calls > TEXT_NODE_XML_CALLS
-          @text_node_xml_context = Moxml.new
-          @text_node_xml_calls = 1
-        end
-        @text_node_xml_context.create_document.create_text(text)
-          .to_xml(encoding: "UTF-8", indent: 0)
+        text = text.to_s
+        return text if text.empty?
+
+        # A text node serialises with only &, < and > escaped; building a
+        # document and node per label was most of the section naming cost.
+        text.gsub(/[&<>]/, "&" => "&amp;", "<" => "&lt;", ">" => "&gt;")
       end
 
       # Entity-decode attribute values. Values without "&" cannot carry an
@@ -140,13 +186,36 @@ module Metanorma
         .//ancestor::*[local-name() = 'annex' or local-name() = 'foreword' or local-name() = 'appendix' or local-name() = 'introduction' or local-name() = 'terms' or local-name() = 'acknowledgements' or local-name() = 'executivesummary' or local-name() = 'term' or local-name() = 'clause' or local-name() = 'references' or local-name() = 'figure' or local-name() = 'formula' or local-name() = 'table' or local-name() = 'example' or local-name() = 'bibitem']/@id
       XPATH
 
-      # no recursion on references
+      NOTE_CONTAINER_NAMES = %w[annex foreword appendix introduction terms
+                                acknowledgements executivesummary term clause
+                                references figure formula table example
+                                bibitem].map(&:freeze).freeze
+
+      # The nearest container ancestor's id (the node itself qualifies when
+      # it has children). A parent walk: the ancestor-axis XPath is routed
+      # to the Ruby XPath engine and runs once per cross-reference.
       def get_note_container_id(node, type)
-        xpath = NOTE_CONTAINER_ANCESTOR.dup
-        %w(figure table example).include?(type) and
-          xpath.sub!(%r[ or local-name\(\) = '#{type}'], "")
-        container = node.xpath(xpath)
-        container&.last&.text || nil
+        names = NOTE_CONTAINER_NAMES
+        names -= [type] if %w[figure table example].include?(type)
+        current = node
+        while current.is_a?(Moxml::Element)
+          if names.include?(current.name) && current["id"] &&
+              (!current.equal?(node) || !current.children.empty?)
+            return current["id"]
+          end
+          current = current.parent
+        end
+        nil
+      end
+
+      def ancestor_with_attribute?(node, name, value)
+        current = node.parent
+        while current.is_a?(Moxml::Element)
+          return true if current[name] == value
+
+          current = current.parent
+        end
+        false
       end
 
       def sentence_join(array)

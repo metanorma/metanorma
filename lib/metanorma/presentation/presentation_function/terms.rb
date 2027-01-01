@@ -78,8 +78,8 @@ module Metanorma
       else singledef(elem, d, d1)
       end
       unwrap_definition(elem, d1)
-      s1 = d.xpath(ns(".//source"))
-      s2 = d1.xpath(ns(".//source"))
+      s1 = d.flat_map { |definition| descendant_elements(definition, "source") }
+      s2 = descendant_elements(d1, "source")
       s1.each_with_index do |s, i|
         modification_dup_align(s, s2[i])
       end
@@ -99,17 +99,18 @@ module Metanorma
     end
 
     def unwrap_definition(_elem, fmt_defn)
-      fmt_defn.xpath(ns(".//semx[@element = 'definition']")).each do |d|
+      descendant_elements(fmt_defn, "semx").each do |d|
+        d["element"] == "definition" or next
         %w(verbal-definition non-verbal-representation).each do |e|
-          v = d&.at(ns("./#{e}"))
+          v = d.elements.find { |c| c.name == e }
           v&.replace(v.children)
         end
       end
     end
 
     def termdomain(elem, fmt_defn)
-      d = elem.at(ns(".//domain")) or return
-      p = fmt_defn.at(ns(".//p")) or return
+      d = first_descendant_element(elem, "domain") or return
+      p = first_descendant_element(fmt_defn, "p") or return
       d1 = semx_fmt_dup(d)
       p.add_first_child "&lt;#{to_xml(d1)}&gt;  "
     end
