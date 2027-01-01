@@ -102,7 +102,11 @@ module Metanorma
       t = []
       esc_indices = Set.new
       if wrapper && text.is_a?(String) && !text.include?("&")
-        collect_l10n_text_nodes_fast(wrapper, t, esc_indices)
+        if text.include?("esc") || text.include?("tt")
+          collect_l10n_text_nodes_fast(wrapper, t, esc_indices)
+        else
+          collect_l10n_text_nodes_simple(wrapper, t)
+        end
       else
         collect_l10n_text_nodes(xml.children, t, esc_indices, false)
       end
@@ -163,6 +167,14 @@ module Metanorma
       end
     end
 
+    def collect_l10n_text_nodes_simple(root, text_nodes)
+      root.each_node do |node|
+        if node.text? || node.cdata?
+          text_nodes << node unless node.text.empty?
+        end
+      end
+    end
+
     # <tt> is an inline code element whose content is by definition Latin /
     # literal — it must not undergo punctuation localisation. Wrap its
     # children in <esc> so build_esc_indices skips them; the trailing
@@ -193,7 +205,7 @@ module Metanorma
     # Build text cache with optional prepended/appended context
     # Also, reduce multiple spaces to single, to avoid miscrecognition of space
     def build_text_cache(text_nodes, prev_context = nil, foll_context = nil)
-      text_cache = text_nodes.map(&:text).map { |x| x.gsub(/\s+/, " ") }
+      text_cache = text_nodes.map { |x| x.text.gsub(/\s+/, " ") }
       text_cache.unshift(prev_context) if prev_context
       text_cache.push(foll_context) if foll_context
       text_cache

@@ -105,9 +105,20 @@ module Metanorma
     # note: we can't differentiate comma from enumeration comma 、
     # def l10_zh1(text, _script)
     def l10_zh1(text, prev, foll, _script, options)
+      return text unless l10n_zh_change?(text)
+
       r = l10n_zh_punct(text, prev, foll, options)
       r = l10n_zh_remove_space(r, prev, foll)
       l10n_zh_dash(r, prev, foll)
+    end
+
+    def l10n_zh_change?(text)
+      @zh_change_regex ||= begin
+        @zh_punct_map ||= init_zh_punct_map
+        parts = @zh_punct_map.empty? ? [] : @zh_punct_map.map(&:first)
+        Regexp.union(*parts, /\s/, "–")
+      end
+      @zh_change_regex.match?(text)
     end
 
     def l10n_zh_punct(text, prev, foll, options)
