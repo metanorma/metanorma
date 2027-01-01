@@ -70,7 +70,7 @@ module Metanorma
 
             ValidationResult.new(
               valid: well_formed && valid, diagnostics: diagnostics,
-              content: include_content ? content : nil
+              content: include_content ? utf8_text(content) : nil
             )
           rescue StandardError => e
             diagnostic = build_diagnostic(
@@ -83,6 +83,18 @@ module Metanorma
           end
 
           private
+
+          # The repaired SVG is XML text, but Claricle's repair result
+          # carries it in a binary (ASCII-8BIT) string for some
+          # remediations (e.g. viewbox_generation). Normalize it to UTF-8
+          # at the validator boundary so every consumer (inline embedding,
+          # inline SVG replacement) gets text it can match and serialize.
+          def utf8_text(content)
+            return content if content.nil?
+
+            text = content.dup.force_encoding(Encoding::UTF_8)
+            text.valid_encoding? ? text : content
+          end
 
           # Claricle's well-formedness gate and deterministic repair.
           # Conformance-only issues (namespace/viewBox) are left to the

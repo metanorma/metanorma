@@ -336,7 +336,12 @@ module Metanorma
               lines.each do |line|
                 stripped = line.strip
                 if fence
-                  fence = nil if stripped == fence
+                  if stripped == fence
+                    fence = nil
+                  elsif verbatim_fence?(fence) &&
+                      LISTING_DELIMITER_LINE.match?(stripped)
+                    line = protect_listing_delimiter(line)
+                  end
                   out << line
                   next
                 end
@@ -602,6 +607,50 @@ module Metanorma
                   next unless node.text.to_s.include?(STEM_BRACKET_MARKER)
 
                   node.text = node.text.to_s.gsub(STEM_BRACKET_MARKER, "]")
+                end
+              end
+            end
+
+            # The Ceradoc native parser closes a listing/literal block on any
+            # line of four or more delimiter characters, whatever the opening
+            # fence length (an AsciiDoc listing whose source carries a
+            # separator line like `----------` — the geometric_model_schema
+            # remark in ISO 10303-42 — ends at that line instead of the
+            # closing fence, dropping the rest of the listing). Protect such
+            # inner delimiter lines with a plain-text marker while parsing
+            # and restore the original characters in the parsed verbatim
+            # blocks.
+            LISTING_DELIMITER_LINE = /\A([-.*+_\/=])\1{3,}\z/.freeze
+            LISTING_DELIMITER_MARKER = "MXGLISTINGDELIMITER"
+            LISTING_DELIMITER_PATTERN =
+              /MXGLISTINGDELIMITER(\d+)N(\d+)END/.freeze
+            private_constant :LISTING_DELIMITER_LINE, :LISTING_DELIMITER_MARKER,
+                             :LISTING_DELIMITER_PATTERN
+
+            def verbatim_fence?(fence)
+              fence.start_with?("-", ".")
+            end
+
+            def protect_listing_delimiter(line)
+              newline = line[/\r?\n\z/].to_s
+              indent = line[/\A[ \t]*/].to_s
+              stripped = line.strip
+              "#{indent}#{LISTING_DELIMITER_MARKER}#{stripped[0].ord}N" \
+                "#{stripped.length}END#{newline}"
+            end
+
+            def restore_listing_delimiter_markers(core)
+              collect_nodes(core, [::Ceradoc::CoreModel::SourceBlock,
+                                   ::Ceradoc::CoreModel::ListingBlock,
+                                   ::Ceradoc::CoreModel::LiteralBlock])
+                .each do |block|
+                content = block.content
+                next unless content.is_a?(String) &&
+                  content.include?(LISTING_DELIMITER_MARKER)
+
+                block.content = content.gsub(LISTING_DELIMITER_PATTERN) do
+                  Regexp.last_match(1).to_i.chr(Encoding::UTF_8) *
+                    Regexp.last_match(2).to_i
                 end
               end
             end
@@ -1843,6 +1892,7 @@ module Metanorma
               sourcecode_languages(core)
               escaped_backtick_links(core, texts)
               recover_sourcecode_angles(core, texts)
+              restore_listing_delimiter_markers(core)
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
               quote_adjacent_monospace(core)
@@ -5298,13 +5348,34 @@ module Metanorma
                   normalize.call(lines[start]) != first_unit
                 next if start >= lines.length
 
-                closing = ((start + 1)...lines.length).find do |index|
-                  lines[index].match?(/\A(?:-{2,}|\.{4,})\z/)
-                end
+                closing = sourcecode_closing_line(lines, start)
                 next unless closing
 
                 block.content = lines[start...closing].join("\n")
                 cursor = closing + 1
+              end
+            end
+
+            # The closing delimiter of the verbatim block whose content
+            # starts at +start+: the opening fence is the line before it,
+            # and a closing fence is that same character run at least as
+            # long as the opening (an interior shorter dash run — e.g. the
+            # `----------` separator in geometric_model_schema — is
+            # content). Falls back to any delimiter line when the block was
+            # not fenced.
+            def sourcecode_closing_line(lines, start)
+              opening = start.positive? ? lines[start - 1].to_s.strip : ""
+              if opening.match?(/\A(?:-{4,}|\.{4,})\z/)
+                char = Regexp.escape(opening[0])
+                length = opening.length
+                closing_match = /\A#{char}{#{length},}\z/
+                return ((start + 1)...lines.length).find do |index|
+                  lines[index].to_s.strip.match?(closing_match)
+                end
+              end
+
+              ((start + 1)...lines.length).find do |index|
+                lines[index].match?(/\A(?:-{2,}|\.{4,})\z/)
               end
             end
 
