@@ -185,6 +185,12 @@ module Metanorma
     # with delim[1] is permitted. If regex is nil, always allow the replacement
     def l10n_gsub(text, prev, foll, delim, regexes)
       delim[1] or return text
+      token = delim[0]
+      if token.is_a?(Regexp)
+        token.match?(text) or return text
+      elsif token
+        text.include?(token) or return text
+      end
       context = l10n_gsub_context(text, prev, foll, delim) or return text
       (1...(context.size - 1)).each do |i|
         l10_context_valid?(context, i, delim, regexes) and
