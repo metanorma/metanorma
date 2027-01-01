@@ -13,6 +13,8 @@ module Metanorma
         class Selagraph < Format
           format_names :selagraph, :sel
 
+          autoload :Regions, "#{__dir__}/selagraph/regions"
+
           # Selagraph model modules that name a Metanorma flavor when a
           # document imports its profile with `use <flavor> from "<path>.selm"`.
           FLAVOR_MODULES = {
@@ -30,7 +32,7 @@ module Metanorma
                       literal_note_recovery: true)
               core = ::Ceradoc.parse(source, format: :selagraph)
               core = resolve(core, base_dir) if resolve_includes && base_dir
-              normalize_core(core)
+              normalize_core(core, base_dir: base_dir, docfile: docfile)
             end
 
             private
@@ -41,13 +43,47 @@ module Metanorma
             # adapter is the Metanorma boundary, so it fills in the fallback
             # for metadata written before the Ceradoc transform added the
             # flat alias, and maps the Selagraph `locale` to `language`.
-            def normalize_core(core)
+            def normalize_core(core, base_dir: nil, docfile: nil)
               return core unless core.is_a?(::Ceradoc::CoreModel::DocumentElement)
 
+              imports = module_imports(core)
               normalize_document_frame(core)
-              normalize_nodes(core)
+              locale = document_locale(core)
+              regions = Regions.new(imports, base_dir: base_dir, docfile: docfile)
+              normalize_nodes(core, {}, regions, locale)
               normalize_bibliography_sections(core)
+              normalize_tables(core)
+              absorb_source_callouts(core)
               core
+            end
+
+            # The `use` imports of the document, with their optional
+            # `from "<path>.selm"` profile model paths.
+            def module_imports(core)
+              imports = {}
+              Array(core.element_attributes).each do |attribute|
+                name = attribute.name.to_s
+                if name == "use"
+                  imports[attribute.value.to_s] ||= {
+                    name: attribute.value.to_s, path: nil,
+                  }
+                elsif name.start_with?("use.from.")
+                  module_name = name.delete_prefix("use.from.")
+                  imports[module_name] = {
+                    name: module_name, path: attribute.value.to_s,
+                  }
+                end
+              end
+              imports.values
+            end
+
+            def document_locale(core)
+              attributes = core.attributes
+              entries = attributes ? Array(attributes.entries) : []
+              present = entries.to_h { |entry| [entry.key.to_s, entry.value] }
+              value = present["language"] || present["meta.language"] ||
+                present["locale"] || present["meta.locale"] || "en"
+              unquote(value).to_s
             end
 
             def normalize_document_frame(core)
@@ -104,10 +140,11 @@ module Metanorma
             # document-profile label (`scope`, `clause`, `annex`, …) is the
             # section `type`.
             def flavor_for_module(module_name)
-              name = module_name.to_s.strip
+              name = module_name.to_s.strip.split('@', 2).first
               return nil if name.empty?
 
               name = name.delete_prefix('metanorma-')
+              name = 'generic' if name == 'metanorma'
               FLAVOR_MODULES[name]
             end
 
@@ -141,11 +178,11 @@ module Metanorma
               attributes[key] ||= value
             end
 
-            def normalize_nodes(node, inline_cache = {})
+            def normalize_nodes(node, inline_cache = {}, regions = nil, locale = nil)
               return unless node.is_a?(::Ceradoc::CoreModel::Base)
 
               if node.is_a?(::Ceradoc::CoreModel::SectionElement)
-                normalize_section_attributes(node)
+                normalize_section_attributes(node, regions, locale)
               else
                 normalize_inline_attributes(node)
               end
@@ -155,7 +192,7 @@ module Metanorma
                 value = node.public_send(name)
                 case value
                 when ::Ceradoc::CoreModel::Base
-                  normalize_nodes(value, inline_cache)
+                  normalize_nodes(value, inline_cache, regions, locale)
                 when Array
                   changed = value.any? do |child|
                     child.is_a?(::Ceradoc::CoreModel::TypedBlock)
@@ -164,7 +201,7 @@ module Metanorma
                     if child.is_a?(::Ceradoc::CoreModel::TypedBlock)
                       typed_block_to_core(child, inline_cache)
                     else
-                      normalize_nodes(child, inline_cache)
+                      normalize_nodes(child, inline_cache, regions, locale)
                       [child]
                     end
                   end
@@ -246,13 +283,16 @@ module Metanorma
               result
             end
 
-            def normalize_section_attributes(node)
+            def normalize_section_attributes(node, regions = nil, locale = nil)
               attributes = metadata_of(node)
+              type_value = nil
+              title_from = nil
               Array(node.element_attributes).each do |attribute|
                 name = attribute.name.to_s
                 value = attribute.value.to_s
                 case name
                 when 'type'
+                  type_value = value
                   label = node.document_profile
                   label = value.split('.').last if label.nil? || label.empty?
                   attributes['type'] ||= label unless label.empty?
@@ -260,9 +300,33 @@ module Metanorma
                   attributes[name] = value
                 when 'unnumbered'
                   attributes[name] = value
+                when 'title-from'
+                  title_from = value
                 end
               end
+              apply_delegated_title(node, regions, locale, type_value, title_from)
               node.element_attributes = []
+            end
+
+            # A section with no literal title delegates to a model region:
+            # `title-from: <region>` (Core I), the `~~ { <region> }` heading
+            # spelling, or the class's own localized region when its type
+            # names a boilerplate class. A literal title is an override.
+            def apply_delegated_title(node, regions, locale, type_value, title_from)
+              return if regions.nil?
+
+              literal = node.title.to_s.strip
+              resolved = if (match = literal.match(/\A\{\s*([A-Za-z0-9_.-]+)\s*\}\z/))
+                           regions.resolve(match[1], locale)
+                         elsif !title_from.to_s.strip.empty? && literal.empty?
+                           regions.resolve(title_from, locale)
+                         elsif literal.empty? && !type_value.to_s.empty?
+                           regions.resolve(type_value.split('.').last, locale)
+                         end
+              return unless resolved
+
+              node.title = resolved
+              node.title_children = []
             end
 
             # The Selagraph spoke attaches its declarations and typed-node
@@ -670,6 +734,349 @@ module Metanorma
                 text[1...-1]
               else
                 text
+              end
+            end
+
+
+            # ---- table normalization -----------------------------------
+
+            # A Selagraph PSV table reaches the CoreModel with its spans and
+            # raw `selagraph.block_attribute` line. The Metanorma table model
+            # expects the AsciiDoc-adapter shape: named block attributes,
+            # header rows marked from `options="header"`, the cell grid
+            # rebuilt from colspans/rowspans, and column alignment applied
+            # to each cell.
+            def normalize_tables(core)
+              each_serializable_node(core) do |node|
+                normalize_table(node) if node.is_a?(::Ceradoc::CoreModel::Table)
+              end
+            end
+
+            def normalize_table(table)
+              raw_attributes = parse_block_attributes(table)
+              apply_table_column_specs(table, raw_attributes)
+              regrid_table_rows(table)
+              mark_table_header_rows(table, raw_attributes)
+              apply_column_alignment(table)
+            end
+
+            def parse_block_attributes(table)
+              attributes = Array(table.element_attributes)
+              raw = attributes.find do |attribute|
+                attribute.name.to_s == "selagraph.block_attribute"
+              end
+              result = {}
+              attributes.each do |attribute|
+                next if attribute.equal?(raw)
+                next if attribute.name.to_s == "selagraph.block_attribute"
+
+                result[attribute.name.to_s] = attribute.value.to_s
+              end
+              if raw
+                parse_attribute_text(raw.value.to_s).each do |key, value|
+                  if key == "options" && result["options"]
+                    result["options"] = "#{result['options']} #{value}"
+                  else
+                    result[key] = value
+                  end
+                end
+              end
+              table.element_attributes = result.map do |key, value|
+                ::Ceradoc::CoreModel::ElementAttribute.new(name: key, value: value)
+              end
+              result
+            end
+
+            def parse_attribute_text(text)
+              values = {}
+              tokens = []
+              text.to_s.scan(/([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/) do
+                match = Regexp.last_match
+                values[match[1]] = match[2] || match[3] || match[4]
+              end
+              text.to_s.scan(/(?:\A|[\s,])(%[\w-]+)/) do |match|
+                tokens << match[0].delete_prefix("%")
+              end
+              values["options"] = [values["options"], *tokens].compact.join(" ") unless tokens.empty?
+              values
+            end
+
+            def apply_table_column_specs(table, attributes)
+              cols = attributes["cols"]
+              return if cols.nil? || cols.empty?
+
+              table.cols = cols.split(",").map(&:strip)
+            end
+
+            def table_columns(table)
+              cols = Array(table.cols).map(&:to_s)
+              return 0 if cols.empty?
+
+              if cols.size == 1 && cols.first.match?(/\A\d+\z/)
+                cols.first.to_i
+              else
+                cols.size
+              end
+            end
+
+            def regrid_table_rows(table)
+              columns = table_columns(table)
+              return unless columns > 1
+
+              rows = Array(table.rows)
+              return unless rows.any? do |row|
+                Array(row.cells).any? do |cell|
+                  cell.colspan.to_i > 1 || cell.rowspan.to_i > 1
+                end
+              end
+
+              starts = place_table_cells(rows, columns)
+              header_count = rows.count(&:header)
+              table.rows = starts.each_with_index.map do |cells, index|
+                ::Ceradoc::CoreModel::TableRow.new(
+                  cells: cells,
+                  header: index < header_count,
+                )
+              end
+              drop_incomplete_trailing_row(table)
+            end
+
+            # Asciidoctor's PSV parser drops a trailing row whose cells do
+            # not fill the table's columns (cells left over after a span).
+            def drop_incomplete_trailing_row(table)
+              rows = Array(table.rows)
+              return if rows.size < 2
+
+              widths = table_row_widths(rows)
+              width = widths.max.to_i
+              return if width.zero? || widths.last == width
+
+              table.rows = rows[0...-1]
+            end
+
+            def table_row_widths(rows)
+              pending = []
+              rows.map do |row|
+                column = 0
+                Array(row.cells).each do |cell|
+                  column += 1 while pending[column].to_i.positive?
+                  span = [cell.colspan.to_i, 1].max
+                  rowspan = [cell.rowspan.to_i, 1].max
+                  if rowspan > 1
+                    span.times { |k| pending[column + k] = rowspan }
+                  end
+                  column += span
+                end
+                pending_width = pending.rindex { |n| n.to_i.positive? }.to_i + 1
+                width = [column, pending_width].max
+                pending = pending.map { |n| [n.to_i - 1, 0].max }
+                width
+              end
+            end
+
+            def place_table_cells(rows, columns)
+              starts = []
+              occupied = {}
+              row_index = 0
+              column = 0
+              rows.each do |row|
+                Array(row.cells).each do |cell|
+                  while occupied[[row_index, column]]
+                    column += 1
+                    if column >= columns
+                      column = 0
+                      row_index += 1
+                    end
+                  end
+                  colspan = [cell.colspan.to_i, 1].max
+                  rowspan = [cell.rowspan.to_i, 1].max
+                  (starts[row_index] ||= []) << cell
+                  rowspan.times do |dr|
+                    colspan.times do |dc|
+                      occupied[[row_index + dr, column + dc]] = true
+                    end
+                  end
+                  column += colspan
+                  if column >= columns
+                    column = 0
+                    row_index += 1
+                  end
+                end
+              end
+              starts
+            end
+
+            def mark_table_header_rows(table, attributes)
+              existing = Array(table.rows).count(&:header)
+              count = if attributes["headers"].to_s.match?(/\A\d+\z/)
+                        attributes["headers"].to_i
+                      elsif options_tokens(attributes).include?("header") ||
+                            options_tokens(attributes).include?("headers")
+                        1
+                      else
+                        existing
+                      end
+              return if count.zero?
+
+              Array(table.rows).each_with_index do |row, index|
+                row.header = index < count
+              end
+            end
+
+            def options_tokens(attributes)
+              [attributes["options"], attributes["style"]].compact
+                .flat_map { |value| value.split(/[,\s]+/) }
+                .reject(&:empty?)
+            end
+
+            def apply_column_alignment(table)
+              cols = Array(table.cols)
+              return if cols.empty?
+
+              alignments = cols.map { |spec| column_alignment(spec.to_s) }
+              verticals = cols.map { |spec| column_vertical_alignment(spec.to_s) }
+              Array(table.rows).each do |row|
+                column = 0
+                Array(row.cells).each do |cell|
+                  if cell.alignment.nil? && alignments[column]
+                    cell.alignment = alignments[column]
+                  end
+                  if cell.vertical_alignment.nil? && verticals[column]
+                    cell.vertical_alignment = verticals[column]
+                  end
+                  column += [cell.colspan.to_i, 1].max
+                end
+              end
+            end
+
+            def column_alignment(spec)
+              case spec
+              when /</ then "left"
+              when /\^/ then "center"
+              when />/ then "right"
+              end
+            end
+
+            def column_vertical_alignment(spec)
+              case spec
+              when /\.</ then "top"
+              when /\.\^/ then "middle"
+              when /\.>/ then "bottom"
+              end
+            end
+
+            # ---- source callouts ---------------------------------------
+
+            # The Selagraph parser leaves `<1>` listing markers in the source
+            # block text and reads the `<1> annotation` paragraphs that follow
+            # as ordinary paragraphs (the angle reference becomes `<<1>>`).
+            # Restore the CoreModel Callout records the Metanorma builder
+            # renders as callout references and annotations.
+            def absorb_source_callouts(core)
+              each_child_list(core) do |parent, attribute, children|
+                next unless children.any? do |child|
+                  child.is_a?(::Ceradoc::CoreModel::SourceBlock) &&
+                    Array(child.callouts).empty?
+                end
+
+                updated, changed = absorb_callouts(children)
+                parent.public_send("#{attribute}=", updated) if changed
+              end
+            end
+
+            def absorb_callouts(children)
+              updated = []
+              changed = false
+              index = 0
+              while index < children.size
+                child = children[index]
+                unless child.is_a?(::Ceradoc::CoreModel::SourceBlock) &&
+                    Array(child.callouts).empty?
+                  updated << child
+                  index += 1
+                  next
+                end
+
+                callouts, following = callouts_after(children, index)
+                if callouts.empty?
+                  updated << child
+                  index += 1
+                  next
+                end
+                child.callouts = callouts
+                updated << child
+                index = following
+                changed = true
+              end
+              [updated, changed]
+            end
+
+            def callouts_after(children, index)
+              callouts = []
+              position = index + 1
+              while position < children.size
+                node = children[position]
+                break unless node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+
+                match = node.content.to_s.match(/\A\s*<<?(\d+)>>?\s*(.*)\z/m)
+                break unless match
+
+                callouts << ::Ceradoc::CoreModel::Callout.new(
+                  index: match[1].to_i, content: match[2].strip,
+                )
+                position += 1
+              end
+              [callouts, position]
+            end
+
+            def each_child_list(node, seen = {}.compare_by_identity, &block)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each do |child|
+                  next unless child.is_a?(Array) ||
+                    child.is_a?(Lutaml::Model::Serializable)
+
+                  each_child_list(child, seen, &block)
+                end
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              node.class.attributes.each_key do |name|
+                next if %i[attributes element_attributes metadata_entries edges].include?(name)
+
+                value = node.public_send(name)
+                if value.is_a?(Array)
+                  yield(node, name, value)
+                  value.each { |child| each_child_list(child, seen, &block) }
+                elsif value.is_a?(Lutaml::Model::Serializable)
+                  each_child_list(value, seen, &block)
+                end
+              end
+            end
+
+            def each_serializable_node(node, seen = {}.compare_by_identity, &block)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| each_serializable_node(child, seen, &block) }
+                return
+              end
+              return unless node.is_a?(Lutaml::Model::Serializable)
+
+              yield(node)
+              node.class.attributes.each_key do |name|
+                next if %i[attributes element_attributes metadata_entries edges].include?(name)
+
+                value = node.public_send(name)
+                if value.is_a?(Array)
+                  value.each { |child| each_serializable_node(child, seen, &block) }
+                elsif value.is_a?(Lutaml::Model::Serializable)
+                  each_serializable_node(value, seen, &block)
+                end
               end
             end
 

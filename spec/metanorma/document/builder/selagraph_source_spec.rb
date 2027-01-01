@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../spec_helper"
+require "tmpdir"
 
 RSpec.describe Metanorma::Document::Builder::Source::Selagraph do
   let(:source) do
@@ -267,4 +268,120 @@ RSpec.describe Metanorma::Document::Builder::Source::Selagraph do
     expect(xml).to include("Note: A note about paddy.")
     expect(xml).to include("Vache Equipment, Fictitious, World, gehf@vacheequipment.fic")
   end
+  it "delegates boilerplate section titles to localized model regions" do
+    delegated = <<~SEL
+      use iso-standard@1.0.0
+
+      meta {
+        mn-document-class: generic
+        language: fr
+      }
+
+      = Rice
+
+      ~~
+      type: iso-standard.section.foreword
+      title-from: iso-standard.foreword
+
+      Le texte.
+
+      ~~ { iso-standard.normref }
+
+      Les références.
+
+      ~~
+      type: iso-standard.section.scope
+
+      Le domaine.
+    SEL
+    core = Metanorma::Document::Builder::Source::Selagraph.parse(delegated)
+    titles = core.children.grep(Ceradoc::CoreModel::SectionElement).map(&:title)
+    expect(titles).to eq(["Avant-propos", "Références normatives",
+                          "Domaine d’application"])
+
+    root = Metanorma::Document::Builder.parse(delegated, format: :selagraph)
+    xml = root.to_xml
+    expect(xml).to include("<title>Avant-propos</title>")
+    expect(xml).to include("<title>Références normatives</title>")
+  end
+
+  it "reads localized title regions and the flavor from an imported .selm profile" do
+    Dir.mktmpdir("selagraph-profile") do |dir|
+      File.write(File.join(dir, "model.selm"), <<~SELM)
+        lml "1.0"
+
+        models MetanormaIso version "1.0.0" {
+          namespace MetanormaIsoNs {
+            uri "https://www.selagraph.org/ns/metanorma-iso#"
+            prefix "metanorma_iso"
+          }
+
+          class Document {
+            attribute title, String
+          }
+        }
+
+        region metanorma-iso.foreword {
+          title: {
+            en: "Foreword"
+            fr: "Avant-propos"
+          }
+        }
+      SELM
+      imported = <<~SEL
+        use metanorma-iso from "model.selm"
+
+        meta {
+          language: fr
+        }
+
+        = Rice
+
+        ~~
+        type: metanorma-iso.foreword
+        title-from: metanorma-iso.foreword
+
+        Le texte.
+      SEL
+      core = Metanorma::Document::Builder::Source::Selagraph.parse(
+        imported, base_dir: dir
+      )
+      expect(core.attributes["mn-document-class"]).to eq("iso")
+      section = core.children.grep(Ceradoc::CoreModel::SectionElement).first
+      expect(section.title).to eq("Avant-propos")
+    end
+  end
+
+  it "resolves Selagraph include directives in the source adapter" do
+    skip "ceradoc Selagraph include model unavailable" unless
+      defined?(Ceradoc::Selagraph::Model::Include)
+
+    Dir.mktmpdir("selagraph-include-source") do |dir|
+      root = File.join(dir, "root.sel")
+      File.write(root, <<~SEL)
+        meta {
+          mn-document-class: generic
+          language: en
+        }
+
+        = Rice
+
+        include "section.sel"
+      SEL
+      File.write(File.join(dir, "section.sel"), <<~SEL)
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        This document specifies rice.
+      SEL
+      core = Metanorma::Document::Builder::Source::Selagraph.parse(
+        File.read(root), base_dir: dir, resolve_includes: true, docfile: root
+      )
+      section = core.children.grep(Ceradoc::CoreModel::SectionElement).first
+      expect(section).not_to be_nil
+      expect(section.title).to eq("Scope")
+      expect(section.children).to include(a_kind_of(Ceradoc::CoreModel::ParagraphBlock))
+    end
+  end
+
 end

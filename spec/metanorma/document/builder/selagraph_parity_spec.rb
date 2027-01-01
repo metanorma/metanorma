@@ -118,4 +118,98 @@ RSpec.describe "Selagraph and AsciiDoc semantic XML parity" do
       expect(normalized(from_sel)).to eq(normalized(from_adoc))
     end
   end
+  it "produces identical semantic XML for paired table headers, spans and column styles" do
+    Dir.mktmpdir("selagraph-parity-table") do |dir|
+      adoc = File.join(dir, "doc.adoc")
+      sel = File.join(dir, "doc.sel")
+      File.write(adoc, <<~ADOC)
+        = Rice
+        :docnumber: 17301
+        :language: en
+        :mn-document-class: generic
+
+        [type=scope]
+        == Scope
+
+        [cols="<,^",options="header"]
+        |===
+        | A | B
+        2+| Span | C
+        |===
+      ADOC
+      File.write(sel, <<~SEL)
+        meta {
+          mn-document-class: generic
+          docnumber: 17301
+          language: en
+        }
+
+        = Rice
+
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        [cols="<,^",options="header"]
+        |===
+        | A | B
+        2+| Span | C
+        |===
+      SEL
+      from_adoc = Metanorma::Document::Builder.parse(
+        File.read(adoc), format: :asciidoc, base_dir: dir
+      ).to_xml
+      from_sel = Metanorma::Document::Builder.parse(
+        File.read(sel), format: :selagraph, base_dir: dir
+      ).to_xml
+      expect(normalized(from_sel)).to eq(normalized(from_adoc))
+    end
+  end
+
+  it "produces identical semantic XML for paired source blocks with callouts" do
+    Dir.mktmpdir("selagraph-parity-callout") do |dir|
+      adoc = File.join(dir, "doc.adoc")
+      sel = File.join(dir, "doc.sel")
+      File.write(adoc, <<~ADOC)
+        = Rice
+        :docnumber: 17301
+        :language: en
+        :mn-document-class: generic
+
+        [type=scope]
+        == Scope
+
+        [source,ruby]
+        ----
+        puts "Hi" <1>
+        ----
+        <1> Print a greeting.
+      ADOC
+      File.write(sel, <<~SEL)
+        meta {
+          mn-document-class: generic
+          docnumber: 17301
+          language: en
+        }
+
+        = Rice
+
+        ~~ Scope
+        type: iso-standard.section.scope
+
+        [source,ruby]
+        ----
+        puts "Hi" <1>
+        ----
+        <1> Print a greeting.
+      SEL
+      from_adoc = Metanorma::Document::Builder.parse(
+        File.read(adoc), format: :asciidoc, base_dir: dir
+      ).to_xml
+      from_sel = Metanorma::Document::Builder.parse(
+        File.read(sel), format: :selagraph, base_dir: dir
+      ).to_xml
+      expect(normalized(from_sel)).to eq(normalized(from_adoc))
+    end
+  end
+
 end

@@ -37,6 +37,8 @@ module Metanorma
     # categories) through the gem's seams.
     autoload :MirrorSeed, "metanorma/document/mirror_seed"
     autoload :DataTypes, "metanorma/document/data_types"
+    autoload :Direct, "metanorma/document/direct"
+    autoload :TransferModel, "metanorma/document/transfer_model"
     autoload :Elements, "metanorma/document/elements"
     autoload :GrammarVocabulary, "metanorma/document/grammar_vocabulary"
     autoload :JsonSchema, "metanorma/document/json_schema"
