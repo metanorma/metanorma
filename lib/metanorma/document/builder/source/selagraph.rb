@@ -78,7 +78,7 @@ module Metanorma
             # metadata keys the builder consumes; the syntax-neutral
             # document-profile label (`scope`, `clause`, `annex`, …) is the
             # section `type`.
-            def normalize_nodes(node)
+            def normalize_nodes(node, inline_cache = {})
               return unless node.is_a?(::Ceradoc::CoreModel::Base)
 
               if node.is_a?(::Ceradoc::CoreModel::SectionElement)
@@ -92,9 +92,20 @@ module Metanorma
                 value = node.public_send(name)
                 case value
                 when ::Ceradoc::CoreModel::Base
-                  normalize_nodes(value)
+                  normalize_nodes(value, inline_cache)
                 when Array
-                  value.each { |child| normalize_nodes(child) }
+                  changed = value.any? do |child|
+                    child.is_a?(::Ceradoc::CoreModel::TypedBlock)
+                  end
+                  converted = value.flat_map do |child|
+                    if child.is_a?(::Ceradoc::CoreModel::TypedBlock)
+                      typed_block_to_core(child, inline_cache)
+                    else
+                      normalize_nodes(child, inline_cache)
+                      [child]
+                    end
+                  end
+                  node.public_send("#{name}=", converted) if changed
                 end
               end
             end
@@ -130,13 +141,12 @@ module Metanorma
               return if attributes.empty?
               return if builder_supports_element_attributes?(node, attributes)
 
-              attributes.each do |attribute|
-                next unless attribute.name.to_s == 'surface'
-                next unless node.respond_to?(:stem_type) &&
-                  node.respond_to?(:stem_type=)
-                next unless node.stem_type.to_s.empty?
-
-                node.stem_type = attribute.value.to_s
+              if node.is_a?(::Ceradoc::CoreModel::StemElement) &&
+                  node.stem_type.to_s.empty?
+                surface = attributes.find do |attribute|
+                  attribute.name.to_s == 'surface'
+                end
+                node.stem_type = surface.value.to_s if surface
               end
               node.element_attributes = []
             end
@@ -157,6 +167,247 @@ module Metanorma
                   attributes.all? { |attribute| attribute.name.to_s == 'link-autolink' }) ||
                 (node.is_a?(::Ceradoc::CoreModel::CrossReferenceElement) &&
                   attributes.all? { |attribute| attribute.name.to_s == 'explicit-display' })
+            end
+
+            # Lower the typed blocks of the Selagraph syntax v2 model fill-in
+            # to the syntax-neutral CoreModel block classes the Metanorma
+            # builder consumes. Only the forms with a CoreModel counterpart
+            # are lowered; an unrecognised typed block stays a TypedBlock.
+            def typed_block_to_core(block, inline_cache)
+              case block.type_name.to_s
+              when 'admonition'
+                [typed_admonition(block, inline_cache)]
+              when 'math.formula'
+                [typed_formula(block)]
+              when 'code'
+                [typed_source_code(block)]
+              when 'quote'
+                [typed_quote(block, inline_cache)]
+              when 'image'
+                [typed_image(block)]
+              when 'figure'
+                typed_figure(block, inline_cache)
+              when 'table'
+                typed_table(block, inline_cache)
+              when 'definition'
+                typed_definition(block, inline_cache)
+              else
+                [block]
+              end
+            end
+
+            def typed_admonition(block, inline_cache)
+              ::Ceradoc::CoreModel::AnnotationBlock.new(
+                annotation_type: unquote(typed_entry_value(block, 'kind')) || 'note',
+                id: unquote(typed_entry_value(block, 'id')),
+                title: unquote(typed_entry_value(block, 'title')),
+                source_line: block.source_line,
+                children: typed_block_body_blocks(block, inline_cache),
+              )
+            end
+
+            def typed_formula(block)
+              ::Ceradoc::CoreModel::StemBlock.new(
+                content: typed_block_body_text(block),
+                language: unquote(typed_entry_value(block, 'surface')) || 'asciimath',
+                id: unquote(typed_entry_value(block, 'id')),
+                title: unquote(typed_entry_value(block, 'title')),
+                source_line: block.source_line,
+              )
+            end
+
+            def typed_source_code(block)
+              ::Ceradoc::CoreModel::SourceBlock.new(
+                content: typed_block_body_text(block),
+                language: unquote(typed_entry_value(block, 'surface')),
+                id: unquote(typed_entry_value(block, 'id')),
+                title: unquote(typed_entry_value(block, 'title')),
+                source_line: block.source_line,
+              )
+            end
+
+            def typed_quote(block, inline_cache)
+              source = unquote(typed_entry_value(block, 'source')).to_s
+              source = source.delete_prefix('#')
+              locality = unquote(typed_entry_value(block, 'locality')).to_s
+              citation = [source, locality].reject(&:empty?).join(', ')
+              ::Ceradoc::CoreModel::QuoteBlock.new(
+                attribution: unquote(typed_entry_value(block, 'author')) ||
+                  unquote(typed_entry_value(block, 'attribution')),
+                language: citation.empty? ? nil : citation,
+                id: unquote(typed_entry_value(block, 'id')),
+                title: unquote(typed_entry_value(block, 'title')),
+                source_line: block.source_line,
+                children: typed_block_body_blocks(block, inline_cache),
+              )
+            end
+
+            def typed_image(block)
+              source = unquote(typed_entry_value(block, 'path')) ||
+                unquote(typed_entry_value(block, 'src')) ||
+                unquote(typed_entry_value(block, 'target'))
+              title = unquote(typed_entry_value(block, 'title')) ||
+                unquote(typed_entry_value(block, 'caption'))
+              ::Ceradoc::CoreModel::Image.new(
+                src: source,
+                alt: unquote(typed_entry_value(block, 'alt')),
+                caption: title,
+                id: unquote(typed_entry_value(block, 'id')),
+                title: title,
+                source_line: block.source_line,
+              )
+            end
+
+            def typed_figure(block, inline_cache)
+              nested = Array(block.body).grep(::Ceradoc::CoreModel::TypedBlock)
+              image = nested.find { |item| item.type_name.to_s == 'image' }
+              if image
+                title = unquote(typed_entry_value(block, 'title'))
+                source = unquote(typed_entry_value(image, 'path')) ||
+                  unquote(typed_entry_value(image, 'src')) ||
+                  unquote(typed_entry_value(image, 'target'))
+                return [::Ceradoc::CoreModel::Image.new(
+                  src: source,
+                  alt: unquote(typed_entry_value(image, 'alt')),
+                  caption: title,
+                  id: unquote(typed_entry_value(block, 'id')),
+                  title: title,
+                  source_line: block.source_line,
+                )]
+              end
+              [::Ceradoc::CoreModel::ExampleBlock.new(
+                id: unquote(typed_entry_value(block, 'id')),
+                title: unquote(typed_entry_value(block, 'title')),
+                source_line: block.source_line,
+                children: typed_block_body_blocks(block, inline_cache),
+              )]
+            end
+
+            def typed_table(block, inline_cache)
+              header_rows = typed_entry_value(block, 'header-rows').to_i
+              rows = []
+              Array(block.body).each do |item|
+                next unless item.is_a?(::Ceradoc::CoreModel::TypedLine)
+
+                line = item.text.to_s.strip
+                next unless line.start_with?('|')
+
+                cells = line.delete_prefix('|').delete_suffix('|').split('|', -1)
+                rows << ::Ceradoc::CoreModel::TableRow.new(
+                  header: rows.size < header_rows,
+                  cells: cells.map do |cell|
+                    text = cell.strip
+                    content, children = typed_inline(text, inline_cache)
+                    ::Ceradoc::CoreModel::TableCell.new(
+                      content: content,
+                      children: children,
+                    )
+                  end,
+                )
+              end
+              [::Ceradoc::CoreModel::Table.new(
+                id: unquote(typed_entry_value(block, 'id')),
+                title: unquote(typed_entry_value(block, 'title')),
+                source_line: block.source_line,
+                rows: rows,
+              )]
+            end
+
+            def typed_definition(block, inline_cache)
+              term = unquote(typed_entry_value(block, 'term')).to_s
+              definition = unquote(typed_entry_value(block, 'definition')).to_s
+              term_content, term_children = typed_inline(term, inline_cache)
+              def_content, def_children = typed_inline(definition, inline_cache)
+              item = ::Ceradoc::CoreModel::DefinitionItem.new(
+                term: term_content,
+                definitions: [def_content],
+                term_children: term_children,
+                definition_children: def_children,
+              )
+              [::Ceradoc::CoreModel::DefinitionList.new(items: [item])]
+            end
+
+            def typed_block_body_blocks(block, inline_cache)
+              blocks = []
+              lines = []
+              flush = lambda do
+                next if lines.empty?
+
+                blocks << typed_paragraph(lines.join("\n"), block, inline_cache)
+                lines = []
+              end
+              Array(block.body).each do |item|
+                case item
+                when ::Ceradoc::CoreModel::TypedLine
+                  if item.text.to_s.strip.empty?
+                    flush.call
+                  else
+                    lines << item.text.to_s
+                  end
+                when ::Ceradoc::CoreModel::TypedBlock
+                  flush.call
+                  blocks.concat(typed_block_to_core(item, inline_cache))
+                end
+              end
+              flush.call
+              blocks
+            end
+
+            def typed_paragraph(text, block, inline_cache)
+              content, children = typed_inline(text, inline_cache)
+              ::Ceradoc::CoreModel::ParagraphBlock.new(
+                content: content,
+                children: children,
+                source_line: block.source_line,
+              )
+            end
+
+            def typed_inline(text, cache)
+              return [text, []] if text.to_s.empty?
+
+              cache[text] ||= begin
+                synthetic = "~~ x\n\n#{text}\n"
+                core = ::Ceradoc.parse(synthetic, format: :selagraph)
+                section = Array(core.children).find do |child|
+                  child.is_a?(::Ceradoc::CoreModel::SectionElement)
+                end
+                paragraph = section && Array(section.children).find do |child|
+                  child.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
+                end
+                if paragraph
+                  [paragraph.content.to_s, Array(paragraph.children)]
+                else
+                  [text, [::Ceradoc::CoreModel::TextContent.new(text: text)]]
+                end
+              rescue StandardError
+                [text, [::Ceradoc::CoreModel::TextContent.new(text: text)]]
+              end
+            end
+
+            def typed_block_body_text(block)
+              lines = Array(block.body).filter_map do |item|
+                item.text.to_s if item.is_a?(::Ceradoc::CoreModel::TypedLine)
+              end
+              lines.shift while lines.first&.strip&.empty?
+              lines.pop while lines.last&.strip&.empty?
+              lines.join("\n")
+            end
+
+            def typed_entry_value(block, key)
+              entry = Array(block.entries).find { |item| item.key.to_s == key.to_s }
+              entry&.value
+            end
+
+            def unquote(value)
+              text = value.to_s
+              return text if text.length < 2
+
+              if (text.start_with?('"') && text.end_with?('"')) ||
+                  (text.start_with?("'") && text.end_with?("'"))
+                text[1...-1]
+              else
+                text
+              end
             end
 
             def metadata_of(node)

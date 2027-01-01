@@ -62,4 +62,88 @@ RSpec.describe Metanorma::Document::Builder::Source::Selagraph do
     expect(xml).to include("<stem ")
     expect(xml).to include("<asciimath>t_90</asciimath>")
   end
+
+  it "lowers Selagraph typed blocks to the builder block classes" do
+    typed = <<~SEL
+      meta {
+        mn-document-class: generic
+        language: en
+      }
+
+      = Rice
+
+      ~~ Scope
+      type: iso-standard.section.scope
+
+      {
+      type: admonition
+      kind: note
+
+      This note has *emphasis*.
+      }
+
+      {
+      type: math.formula
+      surface: asciimath
+
+      t_90 = (0.5 (x - mu)^2) / sigma
+      }
+
+      {
+      type: code
+      surface: ruby
+      title: Sample code
+
+      puts "Hello, world."
+      }
+
+      {
+      type: table
+      title: Measured values
+      header-rows: 1
+
+      | Sample | Moisture |
+      | A | 14.2 % |
+      }
+
+      {
+      type: definition
+      term: moisture
+      definition: mass fraction of water in the sample
+      }
+
+      {
+      type: quote
+      author: ISO
+      source: "#iso712"
+      locality: "section 1"
+
+      This International Standard gives the minimum specifications for rice.
+      }
+
+      {
+      type: figure
+      id: figure1
+      title: Sample image
+
+      {
+      type: image
+      path: "rice_images/rice_image1.png"
+      alt: A sample image
+      }
+      }
+    SEL
+    root = Metanorma::Document::Builder.parse(typed, format: :selagraph)
+    xml = root.to_xml
+    expect(xml).to include("<note ")
+    expect(xml).to include("This note has <strong>emphasis</strong>.")
+    expect(xml).to include("<formula ")
+    expect(xml).to include("<sourcecode ")
+    expect(xml).to include("<table ")
+    expect(xml).to include("<dl ")
+    expect(xml).to include("<quote ")
+    expect(xml).to include('bibitemid="iso712"')
+    expect(xml).to include("<figure ")
+    expect(xml).to include("rice_images/rice_image1.png")
+  end
 end
