@@ -127,8 +127,8 @@ module Metanorma
     def filter_document_footnotes(sects, excl)
       excluded = {}.compare_by_identity
       excl.each { |f| excluded[f] = true }
-      sects.each_with_object([]) do |s, m|
-        m << descendant_elements(s, "fn").reject { |f| excluded[f] }
+      sects.map do |s|
+        s.xpath(ns(".//fn")).reject { |f| excluded[f] }
       end
     end
 
