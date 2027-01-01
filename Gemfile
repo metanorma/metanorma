@@ -13,6 +13,10 @@ gem "claricle-qr", "~> 0.1"
 gem "debug"
 gem "guard", "~> 2.14"
 gem "guard-rspec", "~> 4.7"
+# Temporary, remove before merge: the WMO label profile's subfigure numbering is
+# not in a metanorma-taste release yet. The release that has it becomes the
+# gemspec's minimum version in place of this line.
+gem "metanorma-taste", github: "metanorma/metanorma-taste", branch: "ra/metanorma-taste-299-x1"
 gem "moxml", github: "lutaml/moxml", branch: "main"
 # Spec-only: the spec suite reads rendered HTML/DOCX output with Nokogiri and
 # runs the Nokogiri parity harness; not a runtime dependency.
