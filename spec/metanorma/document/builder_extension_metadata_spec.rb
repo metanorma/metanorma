@@ -108,4 +108,20 @@ RSpec.describe "Metanorma::Document::Builder extension metadata" do
         .to eq("https://pdfa.org")
     end
   end
+
+  it "parses the alt text of a cover-page image document attribute" do
+    root = build_source(<<~ADOC)
+      = Example
+      :coverpage-image: image:cover.png["Cover alt text"]
+
+      == Clause
+
+      Text.
+    ADOC
+    image = root.metanorma_extension.presentation_metadata
+      .coverpage_image.image.first
+
+    expect(image.src).to eq("cover.png")
+    expect(image.alt).to eq("Cover alt text")
+  end
 end

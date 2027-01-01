@@ -64,6 +64,7 @@ module Metanorma
           images = value.to_s.split(",").filter_map do |item|
             match = COVERPAGE_IMAGE_ATTR.match(item)
             src, alt = match ? [match[1], match[2]] : [item, nil]
+            alt = alt.sub(/\A(["'])(.*)\1\z/, "\\2") if alt
             next if src.empty?
 
             ::Metanorma::Standoc::Document::Metadata::CoverpageImage::Image.new(
