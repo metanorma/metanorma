@@ -171,8 +171,8 @@ module Metanorma
     # duplicate title (prefix_name, semx_fmt_dup).
     def descendant_elements_with_id(elem)
       out = []
-      each_descendant(elem) do |n|
-        out << n if n.element? && n["id"]
+      each_descendant_element(elem) do |n|
+        out << n if n["id"]
       end
       out
     end

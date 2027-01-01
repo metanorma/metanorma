@@ -44,11 +44,26 @@ module Metanorma
     end
 
     def first_mathml_descendant(node, name)
-      node.each_node do |n|
-        return n if n.element? && n.name == name
+      stack = []
+      push_children_reversed(stack, node)
+      until stack.empty?
+        x = stack.pop
+        return x if x.element? && x.name == name
+
+        push_children_reversed(stack, x) if x.element?
       end
       nil
     end
+
+    def push_children_reversed(stack, node)
+      children = node.children
+      i = children.size
+      while i.positive?
+        i -= 1
+        stack << children[i]
+      end
+    end
+    private :push_children_reversed
 
     # symbols is merged into the Plurimath formatter's locale symbols
     def localize_maths(node, locale, nodes = nil)
@@ -60,7 +75,7 @@ module Metanorma
 
     def localize_math_number(x, locale)
       fmt = x["data-metanorma-numberformat"]
-      x.delete("data-metanorma-numberformat")
+      x.delete("data-metanorma-numberformat") if fmt
       res = localized_mn(x, locale, fmt)
       if res.is_a?(String) && !res.include?("<") && !res.include?("&")
         x.content = res
@@ -158,13 +173,17 @@ module Metanorma
       nearest_ancestor(num, "formula") and return
       ## by default, no formatting in formulas
       text = num.text
+      cache = (@implicit_number_cache ||= {})
+      key = [locale, text]
+      return cache[key] if cache.key?(key)
+
       fmt = { significant: num_totaldigits(text, 10) }.compact
       fmt = number_authority_format(fmt)
       n = normalise_number(text)
       # a format of the authority that states its precision owns it; the
       # source's fraction width must not override the named budget
       precision = fmt.key?(:precision) || fmt.key?(:digit_count) ? nil : num_precision(text)
-      @numfmt.localized_number(n, locale:, format: fmt, precision: precision)
+      cache[key] = @numfmt.localized_number(n, locale:, format: fmt, precision: precision)
     end
 
     # number-authority-format names a format the number authority declares
@@ -530,14 +549,22 @@ module Metanorma
     NUMERIC_MATHML_SKIP = %w(mstyle mrow math text).freeze
 
     def numeric_mathml?(node)
-      count = 0
-      node.each_node do |x|
-        next if NUMERIC_MATHML_SKIP.include?(x.name)
-        return false unless x.name == "mn" && count.zero?
+      stack = []
+      push_children_reversed(stack, node)
+      seen_mn = false
+      until stack.empty?
+        x = stack.pop
+        if x.name == "mn"
+          return false if seen_mn
 
-        count = 1
+          seen_mn = true
+        elsif !NUMERIC_MATHML_SKIP.include?(x.name)
+          return false
+        elsif x.element?
+          push_children_reversed(stack, x)
+        end
       end
-      count == 1
+      seen_mn
     end
 
     def mathml_style_inherit(node)
