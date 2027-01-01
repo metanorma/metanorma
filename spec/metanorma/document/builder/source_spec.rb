@@ -108,6 +108,31 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(block.attr("role")).to eq("svgmap")
     end
 
+    it "restores the example style on a paragraph carrying a term macro" do
+      source = <<~ADOC
+        = Example
+
+        == Terms and definitions
+
+        === Document type
+
+        ==== document
+
+        ISO or IEC standardization draft or publication
+
+        [example]
+        term:[International Standards,International Standard].
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      example = nodes_of(document, core::ParagraphBlock).find do |paragraph|
+        Array(paragraph.children).any? do |child|
+          child.is_a?(core::TermElement)
+        end
+      end
+
+      expect(example.attr("style")).to eq("example")
+    end
+
     it "rebuilds a bibliography section's entries from its paragraph text" do
       source = <<~ADOC
         = Example

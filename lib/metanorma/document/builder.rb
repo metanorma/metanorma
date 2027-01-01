@@ -532,7 +532,7 @@ module Metanorma
           append(message, "tt", C::Inline::TtElement.new(text: [renderterm.to_s]))
         end
         append(message, "#text", " not resolved via ID ")
-        append(message, "tt", C::Inline::TtElement.new(text: [refterm.to_s]))
+        append(message, "tt", C::Inline::TtElement.new(text: [anchor_slug(refterm)]))
         message
       end
 

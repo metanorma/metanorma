@@ -36,12 +36,12 @@ module Metanorma
           map_content to: :text
           map_attribute "absent", to: :absent
           map_element "geographic-area", to: :geographic_area
-          map_element "sources", to: :sources
           map_element "expression", to: :expression
           map_element "letter-symbol", to: :letter_symbol
           map_element "graphical-symbol", to: :graphical_symbol
           map_element "field-of-application", to: :field_of_application
           map_element "usage-info", to: :usage_info
+          map_element "source", to: :sources
 
           map_attribute "semx-id", to: :semx_id
           map_attribute "original-id", to: :original_id

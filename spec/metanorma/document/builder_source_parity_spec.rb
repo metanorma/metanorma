@@ -354,6 +354,21 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xml).to include("Table note.")
   end
 
+  it "slugifies the unresolved term identifier in the concept error" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      term:[International Standards,International Standard].
+    ADOC
+
+    xml = root.to_xml
+    expect(xml).to include(
+      "not resolved via ID <tt>International-Standards</tt>",
+    )
+  end
+
   it "leaves a bare cross reference without display text" do
     root = build_source(<<~ADOC)
       = Example

@@ -167,6 +167,9 @@ module Metanorma
               if node.is_a?(::Ceradoc::AsciiDoc::Model::Inline::Macro)
                 return node.text.to_s
               end
+              if node.is_a?(::Ceradoc::AsciiDoc::Model::Term)
+                return node.term.to_s
+              end
               if node.is_a?(
                 ::Ceradoc::AsciiDoc::Model::Inline::CrossReference,
               )

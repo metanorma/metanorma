@@ -23,7 +23,7 @@ module Metanorma
           map_element "figure", to: :figure
           map_element "formula", to: :formula
           map_element "table", to: :table
-          map_element "sources", to: :sources
+          map_element "source", to: :sources
 
           map_attribute "semx-id", to: :semx_id
           map_attribute "original-id", to: :original_id
