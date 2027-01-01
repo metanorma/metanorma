@@ -23,7 +23,7 @@ module Metanorma
           # drops — the block attribute list on an image block — can be
           # recovered from the source. It also renders includes the legacy
           # safe-mode Asciidoctor build cannot resolve (missing targets and
-          # targets escaping the document base directory) as its
+          # targets escaping the include trust root) as its
           # "Unresolved directive" paragraph.
           class IncludeTextRecorder
             attr_reader :texts
@@ -223,6 +223,35 @@ module Metanorma
               prefix = base.end_with?(File::SEPARATOR) ? base : "#{base}#{File::SEPARATOR}"
               full == base || full.start_with?(prefix)
             end
+
+            # The include trust root. base_dir is normally the document's
+            # own directory, from which a document reaches project-shared
+            # includes (../../templates/...) that are still inside its
+            # project checkout. When base_dir lies inside a project root,
+            # that root is trusted so those includes read; anything outside
+            # the project root stays unresolved. An explicit base_dir wider
+            # than the document's project root (a collection directory
+            # spanning member projects) remains the trust root.
+            def include_trust_root(base_dir, source_path)
+              root = File.expand_path(base_dir)
+              project = project_root_for(File.dirname(File.expand_path(source_path)))
+              project && inside_root?(root, project) ? project : root
+            end
+
+            # The nearest ancestor of +dir+ holding a .git marker (the
+            # checkout root of a worktree or repository), or nil.
+            def project_root_for(dir)
+              current = File.expand_path(dir)
+              loop do
+                return current if File.exist?(File.join(current, ".git"))
+
+                parent = File.dirname(current)
+                return nil if parent == current
+
+                current = parent
+              end
+            end
+            private :include_trust_root, :project_root_for
 
             # A wrapped paragraph line that starts with `= ` (e.g. an inline
             # expression continued at the start of the next line) is not a
@@ -654,10 +683,12 @@ module Metanorma
                 source_path = docfile ? File.expand_path(docfile) :
                   File.join(root, "document.adoc")
                 # The document's own directory anchors its relative
-                # includes; base_dir is the include jail those targets
-                # must stay inside (the legacy compile prefixing rule).
+                # includes; the include trust root is its project root when
+                # base_dir sits inside one, else base_dir itself (the
+                # compile's include jail).
                 source_dir = File.dirname(source_path)
-                text = rewrite_unresolved_includes(text, source_path, root)
+                jail = include_trust_root(root, source_path)
+                text = rewrite_unresolved_includes(text, source_path, jail)
               end
               parse_text = normalize_source_text(text)
               parsed = parse_model(parse_text)
@@ -666,8 +697,8 @@ module Metanorma
               )
               texts = [text]
               if resolve_includes && base_dir
-                parsed = resolve_parsed(parsed, source_dir, root: root) if parsed
-                recorder = IncludeTextRecorder.new(root, docfile: docfile)
+                parsed = resolve_parsed(parsed, source_dir, root: jail) if parsed
+                recorder = IncludeTextRecorder.new(jail, docfile: docfile)
                 core = resolve(core, source_dir, resolver: recorder)
                 reflow_section_levels(core)
                 texts.concat(recorder.texts)
