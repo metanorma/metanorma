@@ -2123,20 +2123,23 @@ module Metanorma
               collect_source_blocks(parsed,
                                      [::Ceradoc::AsciiDoc::Model::Paragraph],
                                      source)
-              target = []
-              collect_core_blocks(core,
-                                  [::Ceradoc::CoreModel::ParagraphBlock],
-                                  target)
-              by_signature = Hash.new { |hash, key| hash[key] = [] }
-              target.each do |node|
-                by_signature[Pairing.target_signature(node)] << node
-              end
+              target = nil
+              by_signature = nil
               used = {}.compare_by_identity
               unmatched = []
               source.each do |original|
                 list = parsed_attribute_list(original)
                 next if empty_attribute_list?(list)
 
+                # The target paragraph index and its signatures are only
+                # needed once a source paragraph actually carries attributes.
+                unless by_signature
+                  target = []
+                  collect_core_blocks(core,
+                                      [::Ceradoc::CoreModel::ParagraphBlock],
+                                      target)
+                  by_signature = paragraph_signature_index(target)
+                end
                 candidates = by_signature[Pairing.source_signature(original)]
                   .reject { |node| used[node] }
                 if candidates.empty?
@@ -2155,6 +2158,12 @@ module Metanorma
 
                 used[node] = true
                 copy_attribute_list(list, node)
+              end
+            end
+
+            def paragraph_signature_index(target)
+              target.each_with_object(Hash.new { |h, k| h[k] = [] }) do |node, index|
+                index[Pairing.target_signature(node)] << node
               end
             end
 
@@ -3286,7 +3295,8 @@ module Metanorma
             # spaces were authored.
             CJK_GAP = /(#{::Metanorma::Utils::CJK})[ \t]+(?=(#{::Metanorma::Utils::CJK}))/.freeze
             CJK_CHAR = /\A(?:#{::Metanorma::Utils::CJK})\z/.freeze
-            private_constant :CJK_GAP, :CJK_CHAR
+            CJK_ANY = /(?:#{::Metanorma::Utils::CJK})/.freeze
+            private_constant :CJK_GAP, :CJK_CHAR, :CJK_ANY
 
             # Ceradoc's CoreModel collapses the paragraph's source line
             # breaks in its inline runs to spaces, while legacy keeps them
@@ -3631,6 +3641,8 @@ module Metanorma
               Array(texts).each do |text|
                 text.to_s.each_line do |raw_line|
                   line = raw_line.chomp
+                  next if line.ascii_only?
+
                   line.scan(CJK_GAP) do
                     match = Regexp.last_match
                     gap_start = match.begin(0) + match[1].length
@@ -3651,6 +3663,9 @@ module Metanorma
 
             def collapse_cjk_spaces(text, protected_spaces)
               return text if text.empty?
+              # The pass only collapses gaps between CJK characters; a run
+              # without one is returned as it is without building a char array.
+              return text if text.ascii_only? || !CJK_ANY.match?(text)
 
               chars = text.chars
               out = []
@@ -3694,6 +3709,7 @@ module Metanorma
 
                   text = child.text.to_s
                   next if text.empty?
+                  next if text.ascii_only? || !CJK_ANY.match?(text)
 
                   if text.end_with?(" ") &&
                       cjk_char?(text.rstrip[-1]) &&

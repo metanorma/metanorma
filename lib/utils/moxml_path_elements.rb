@@ -12,6 +12,21 @@ module Metanorma
     # element siblings. The segment text is unchanged: for an element node
     # the same-kind siblings are the element children with the same name.
     module MoxmlPathElements
+      # Moxml's #path walks every ancestor in Ruby, asking each parent for
+      # its element children (which materialises and wraps every child node
+      # of the parent, text runs included) just to count same-name
+      # siblings. The leptris native engine answers the identical XPath
+      # string in one C call; ask it first for element nodes and keep the
+      # Ruby walk as the fallback for other engines and unwrapped nodes.
+      def path
+        return super unless element?
+        return super unless native_xpath_path?
+
+        ::Leptris::XML::Native.fast_path(address) || super
+      rescue StandardError
+        super
+      end
+
       def path_segment_for(node)
         return super unless node.element?
 
@@ -26,6 +41,15 @@ module Metanorma
         return name if same_kind.size == 1
 
         "#{name}[#{same_kind.find_index(node) + 1}]"
+      end
+
+      private
+
+      def native_xpath_path?
+        defined?(::Leptris::XML::Native) &&
+          defined?(::Leptris::XML::NativeNode) &&
+          is_a?(::Leptris::XML::NativeNode) &&
+          ::Leptris::XML::Native.respond_to?(:fast_path)
       end
     end
   end

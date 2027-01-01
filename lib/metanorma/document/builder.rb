@@ -1974,8 +1974,18 @@ module Metanorma
         end
       end
 
+      # Legacy AsciiDoc reads a cell line of `**` + a run of `*` + `**` as
+      # unconstrained bold around those asterisks (`*****` is a bold `*`),
+      # as `**{{ value }}**` expands to when the value is an asterisk.
+      # Ceradoc's inline parser leaves the run as plain text and its block
+      # parser reads a leading four-asterisk run as a sidebar delimiter, so
+      # the inner run is written as numeric character references before the
+      # cell text is parsed; the inline parser resolves them to the same
+      # literal asterisks.
+      BOLD_ASTERISK_RUN = /\A(\*{2})(\*+)\1\z/.freeze
+
       def parse_table_cell_inline(text)
-        blocks = parse_table_cell_blocks(text)
+        blocks = parse_table_cell_blocks(table_cell_inline_source(text))
         result = []
         blocks.each do |block|
           unless block.is_a?(CORE::ParagraphBlock)
@@ -1992,6 +2002,13 @@ module Metanorma
           end
         end
         result
+      end
+
+      def table_cell_inline_source(text)
+        match = BOLD_ASTERISK_RUN.match(text.to_s)
+        return text unless match
+
+        "#{match[1]}#{'&#42;' * match[2].length}#{match[1]}"
       end
     end
   end

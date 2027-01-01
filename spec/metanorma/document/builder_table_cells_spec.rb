@@ -103,6 +103,29 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(td.p).not_to be_nil
   end
 
+  it "reads an inline cell of a bold asterisk run as bold asterisks" do
+    built = build_table(cell(children: [
+      core::TextContent.new(text: "*****"),
+    ]))
+    td = built.tbody.tr.first.td.first
+    expect(td.to_xml).to include("<strong>*</strong>")
+  end
+
+  it "builds a source table cell of a bold asterisk run" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      | A | ***** | **B**
+      |===
+    ADOC
+    xml = root.to_xml
+    expect(xml).to include("<strong>*</strong>")
+    expect(xml).not_to include("sidebar")
+  end
+
   it "does not emit an empty paragraph for whitespace between cell blocks" do
     root = build_source(<<~ADOC)
       = Example
