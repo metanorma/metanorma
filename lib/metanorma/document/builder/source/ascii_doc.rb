@@ -398,14 +398,15 @@ module Metanorma
                     !previous.match?(/\A=+[ \t]+\S/)
                   out << " #{line}"
                 elsif list_continuation_line?(line) &&
-                    !in_list && paragraph_line?(out.last)
+                    !in_list && !block_macro_line?(out.last) &&
+                    paragraph_line?(out.last)
                   # A line starting with a list marker inside a wrapped
                   # paragraph is a continuation line (AsciiDoc requires a
                   # blank line before a list); indenting keeps it in the
                   # paragraph instead of Ceradoc opening a list block. An
-                  # open list item (a list marker and its wrapped lines) is
-                  # not a paragraph: a new list marker there starts the next
-                  # item, not a continuation of the previous item's text.
+                  # open list item (a list marker and its wrapped lines), or
+                  # a block macro line such as `image::`, is not a wrapped
+                  # paragraph: a new list marker there starts the next item.
                   out << " #{line}"
                   folded = true
                 else
@@ -446,6 +447,16 @@ module Metanorma
               return false if text.end_with?(" +")
 
               true
+            end
+
+            BLOCK_MACRO_LINE =
+              /\A[A-Za-z][\w-]*::(?:[^\s]|\z)/.freeze
+            private_constant :BLOCK_MACRO_LINE
+
+            # A block macro line (`image::path[]`, `include::file[]`) is a
+            # block of its own, not a wrapped paragraph line.
+            def block_macro_line?(line)
+              BLOCK_MACRO_LINE.match?(line.to_s.lstrip)
             end
 
             TABLE_DELIMITER_LINE = /\A\|={3,}[ \t]*\r?\n?\z/.freeze

@@ -959,6 +959,42 @@ RSpec.describe Metanorma::Document::Builder::Source do
     expect(paragraphs.join(" ")).not_to include("image::")
   end
 
+  it "keeps a wrapped list item's next sibling as a list item" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      * First item
+      * Second item spans
+      two lines
+      * Third item
+    ADOC
+    lists = nodes_of(document, core::ListBlock)
+
+    expect(lists.size).to eq(1)
+    expect(lists.first.items.map(&:content))
+      .to eq(["First item", "Second item spans two lines", "Third item"])
+  end
+
+  it "keeps a block macro line from absorbing the next list item" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      The text wraps before a block macro
+      image::img01.png[One]
+      * Next item
+    ADOC
+    lists = nodes_of(document, core::ListBlock)
+
+    expect(lists.size).to eq(1)
+    expect(lists.first.items.map(&:content)).to eq(["Next item"])
+    texts = nodes_of(document, core::TextContent).map { |node| node.text.to_s }
+    expect(texts.join).not_to include("* Next item")
+  end
+
   it "restores a leading inline anchor at the start of its paragraph" do
     document = described_class.parse(
       "= Example\n\n== Clause\n\n[[REQ_r1]]The text. [[REQ_r2]]More text.\n",
