@@ -17,10 +17,11 @@ module Metanorma
       # as Pubid models, publishers taken from the Pubid identifier) when the
       # database has no record for it.
       class Bibliography
-        def initialize(converter, node, attachments: nil)
+        def initialize(converter, node, attachments: nil, stem_renderer: nil)
           @converter = converter
           @node = node
           @attachments = attachments
+          @stem_renderer = stem_renderer
         end
 
         # A bibliography entry's citation as the reference parser reads it:
@@ -389,7 +390,8 @@ module Metanorma
         def resolve(entry)
           ref = reference(entry)
           fetched = self.class.sanitize_record(fetch(ref))
-          markup = self.class.entry_markup(entry)
+          markup = self.class.entry_markup(entry,
+                                         stem_renderer: @stem_renderer)
           if markup.nil? && !entry.ref_text.to_s.strip.empty?
             markup = self.class.text_markup(entry.ref_text.to_s)
           end
@@ -665,12 +667,14 @@ module Metanorma
           "subscript" => "sub", "superscript" => "sup",
         }.freeze
 
-        def self.entry_markup(entry)
+        def self.entry_markup(entry, stem_renderer: nil)
           children = Array(entry.children)
           return nil if children.empty?
 
           state = +""
-          children.map { |child| entry_markup_node(child, state) }.join
+          children.map do |child|
+            entry_markup_node(child, state, stem_renderer: stem_renderer)
+          end.join
         end
 
         # The legacy footnote cleanup numbers the document's footnotes in
@@ -694,7 +698,7 @@ module Metanorma
           inner.gsub(/\s+id="[^"]*"/, "").strip
         end
 
-        def self.entry_markup_node(node, state = +"")
+        def self.entry_markup_node(node, state = +"", stem_renderer: nil)
           case node
           when ::Ceradoc::CoreModel::TextContent
             text = formatted_text_state(node.text.to_s, state)
@@ -705,8 +709,14 @@ module Metanorma
           when ::Ceradoc::CoreModel::InlineElement
             format = node.resolve_format_type
             return "" if format == "footnote" && state.strip.empty?
+            if format == "stem" && stem_renderer
+              piece = stem_renderer.call(node).to_s
+              state << piece unless piece.empty?
+              return piece
+            end
 
-            inner = entry_markup_inner(node, state)
+            inner = entry_markup_inner(node, state,
+                                       stem_renderer: stem_renderer)
             piece = if format == "link"
                       target = escape_markup(node.target.to_s)
                       link_text = node.target.to_s.sub(/\Amailto:/, "")
@@ -795,10 +805,14 @@ module Metanorma
           end
         end
 
-        def self.entry_markup_inner(node, state = +"")
+        def self.entry_markup_inner(node, state = +"", stem_renderer: nil)
           nested = Array(node.children)
           nested = Array(node.nested_elements) if nested.empty?
-          return nested.map { |child| entry_markup_node(child, state) }.join unless nested.empty?
+          unless nested.empty?
+            return nested.map do |child|
+              entry_markup_node(child, state, stem_renderer: stem_renderer)
+            end.join
+          end
 
           text = formatted_text_state(node.content.to_s, state)
           state << text

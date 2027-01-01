@@ -31,6 +31,36 @@ module Metanorma
               end
             end
 
+            # A rowspan cell specifier whose vertical alignment follows the
+            # rowspan directly (`.2+.^`, `.3+.<`, `.3+.^h`) is not read as
+            # a cell specifier by the AsciiDoc front end: its text stays at
+            # the end of the preceding cell and the cell it describes loses
+            # its rowspan, vertical alignment and style. Recover both before
+            # the table grid is rebuilt from the spans.
+            CELL_SPECIFIER_TAIL =
+              /[ \t]*\.(\d+)\+\.([<^>])([a-z]*)[ \t]*\z/.freeze
+            CELL_VERTICAL_ALIGNMENTS = {
+              "<" => "top", "^" => "middle", ">" => "bottom",
+            }.freeze
+
+            def self.recover_cell_specifiers(rows)
+              new.recover_cell_specifiers(rows)
+            end
+
+            def recover_cell_specifiers(rows)
+              cells = Array(rows).flat_map { |row| Array(row.cells) }
+              cells.each_with_index do |cell, index|
+                specifier = strip_trailing_cell_specifier(cell)
+                next unless specifier
+
+                following = cells[index + 1]
+                next unless following
+
+                apply_cell_specifier(following, specifier)
+              end
+              rows
+            end
+
             private
 
             def collect_nodes(node, klass, seen = {}.compare_by_identity,
@@ -58,6 +88,7 @@ module Metanorma
               unless cols.empty?
                 table.cols = cols.split(",").map(&:strip)
               end
+              recover_cell_specifiers(target_rows)
               columns = column_count(source_rows, table, original)
               if columns > 1 && !span_rows?(target_rows)
                 source_rows = trim_incomplete_rows(source_rows, columns) do |row|
@@ -76,8 +107,6 @@ module Metanorma
                 target_rows = target_rows.first(source_rows.size)
                 table.rows = target_rows
               end
-              return unless source_rows.size == target_rows.size
-
               headers = header_row_count(original)
               implicit = implicit_header_row?(source_rows)
               if headers.zero? && !noheader?(original) &&
@@ -89,23 +118,22 @@ module Metanorma
                 headers = 1
               end
               footers = footer_row_count(original)
-              source_rows.zip(target_rows).each_with_index do |(row, core), i|
-                core.header = i < headers
-                core.set_attr("footer", "true") if i >= source_rows.size - footers
-                restore_cells(row, core)
-              end
-              columns = column_count(source_rows, table, original)
               recover_colspans(original, source_rows, target_rows)
               if span_rows?(target_rows) && columns > 1
-                rows, positions = regrid_rows(target_rows, columns, headers,
-                                              footers)
+                rows, _positions = regrid_rows(target_rows, columns, headers,
+                                               footers)
                 table.rows = rows
-                apply_column_specs(table, rows, positions)
-                drop_incomplete_trailing_row(table, rows)
-              else
-                apply_column_specs(table, target_rows)
-                drop_incomplete_trailing_row(table, target_rows)
+                target_rows = rows
               end
+              return unless source_rows.size == target_rows.size
+
+              source_rows.zip(target_rows).each_with_index do |(_row, core), i|
+                core.header = i < headers
+                core.set_attr("footer", "true") if i >= source_rows.size - footers
+              end
+              restore_cells(source_rows, target_rows)
+              apply_column_specs(table, target_rows)
+              drop_incomplete_trailing_row(table, target_rows)
             end
 
             # Asciidoctor's PSV table parser reads cells into rows of the
@@ -169,10 +197,11 @@ module Metanorma
                          ::Metanorma::Document::Builder::TableColumns
                            .parse(cols).size
                        end
-              cells = Array(original.rows).map do |row|
+              return widths if widths.positive?
+
+              Array(original.rows).map do |row|
                 Array(row.columns).sum { |cell| [cell.colspan.to_i, 1].max }
               end.max.to_i
-              [widths, cells].max
             end
 
             # The parser drops the colspan of a combined `colspan.rowspan+`
@@ -183,25 +212,21 @@ module Metanorma
               target_cells = target_rows.flat_map { |row| Array(row.cells) }
               return unless source_cells.size == target_cells.size
 
-              tokens = table_span_tokens(original)
-              return if tokens.empty?
+              table_span_tokens(original).each do |index, colspan, rowspan|
+                source = source_cells[index]
+                target = target_cells[index]
+                next unless source && target
+                next unless source.rowspan.to_i == rowspan || rowspan <= 1
+                next unless source.colspan.to_i <= 1
 
-              used = {}
-              source_cells.zip(target_cells).each do |source, target|
-                next unless source.rowspan.to_i > 1
-                next if source.colspan.to_i > 1
-
-                index = tokens.each_index.find do |i|
-                  !used[i] && tokens[i][1] == source.rowspan.to_i
-                end
-                next unless index
-
-                used[index] = true
-                source.colspan = tokens[index][0]
-                target.colspan = tokens[index][0]
+                source.colspan = colspan
+                target.colspan = colspan
               end
             end
 
+            # The combined `colspan.rowspan+|` cell specifiers of the table
+            # source, each mapped to the cell it starts by counting the
+            # unescaped cell delimiters before it.
             def table_span_tokens(original)
               rows = Array(original.rows)
               lines = rows.flat_map do |row|
@@ -212,9 +237,30 @@ module Metanorma
               text = table_source_text(rows, lines)
               return [] unless text
 
-              text.scan(/(\d+)\.(\d+)\+\|/).map do |colspan, rowspan|
-                [colspan.to_i, rowspan.to_i]
+              text = text.sub(/\A[^\n]*\n/, "")
+              tokens = []
+              position = 0
+              while (match = /(\d+)\.(\d+)\+\|/.match(text, position))
+                cell_index = unescaped_pipe_count(text[0...match.begin(0)])
+                tokens << [cell_index, match[1].to_i, match[2].to_i]
+                position = match.end(0)
               end
+              tokens
+            end
+
+            def unescaped_pipe_count(text)
+              count = 0
+              escaped = false
+              text.each_char do |char|
+                if escaped
+                  escaped = false
+                elsif char == "\\"
+                  escaped = true
+                elsif char == "|"
+                  count += 1
+                end
+              end
+              count
             end
 
             def table_source_text(rows, lines)
@@ -501,9 +547,13 @@ module Metanorma
                 .include?("header")
             end
 
-            def restore_cells(source_row, core_row)
-              source_cells = Array(source_row.columns)
-              core_cells = Array(core_row.cells)
+            def restore_cells(source_rows, target_rows)
+              source_cells = Array(source_rows).flat_map do |row|
+                Array(row.columns)
+              end
+              core_cells = Array(target_rows).flat_map do |row|
+                Array(row.cells)
+              end
               return unless source_cells.size == core_cells.size
 
               source_cells.zip(core_cells).each do |source, core|
@@ -517,6 +567,45 @@ module Metanorma
                 text.start_with?('"') && text.end_with?('"')
 
               text
+            end
+
+            def strip_trailing_cell_specifier(cell)
+              leaf = trailing_text_leaf(cell.children)
+              text_match = leaf && CELL_SPECIFIER_TAIL.match(leaf[0].text.to_s)
+              content_match = CELL_SPECIFIER_TAIL.match(cell.content.to_s)
+              match = text_match || content_match
+              return nil unless match
+
+              leaf[0].text = text_match.pre_match if text_match
+              cell.content = content_match.pre_match if content_match
+              match
+            end
+
+            def trailing_text_leaf(children)
+              Array(children).reverse_each do |child|
+                if child.is_a?(::Ceradoc::CoreModel::TextContent)
+                  return [child, Array(children)] unless child.text.to_s.empty?
+                elsif child.is_a?(::Ceradoc::CoreModel::ParagraphBlock) ||
+                    child.is_a?(::Ceradoc::CoreModel::InlineElement)
+                  leaf = trailing_text_leaf(child.children)
+                  return leaf if leaf
+                end
+              end
+              nil
+            end
+
+            def apply_cell_specifier(cell, match)
+              rowspan = match[1].to_i
+              cell.rowspan = rowspan if cell.rowspan.to_i < rowspan
+              vertical = CELL_VERTICAL_ALIGNMENTS[match[2]]
+              if vertical && cell.vertical_alignment.to_s.empty?
+                cell.vertical_alignment = vertical
+              end
+              style = match[3].to_s
+              return if style.empty?
+
+              cell.style = style if cell.style.to_s.empty?
+              cell.header = true if style == "h"
             end
           end
         end

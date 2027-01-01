@@ -44,6 +44,7 @@ module Metanorma
             end
 
             def apply(parsed, core)
+              split_bracketed_link_labels(core)
               strip_scheme_links(core)
               repair_split_links(core)
               mark_autolinks(parsed, core) if parsed
@@ -157,6 +158,59 @@ module Metanorma
               visible.empty? || visible == node.target.to_s
             end
 
+            # A bare URL whose label the AsciiDoc front end left inside the
+            # target (`https://...pdf[label]`, a URL carrying parentheses):
+            # split the bracketed label off the target.
+            BRACKETED_URL_LABEL =
+              /\A((?:https?|file|ftp|irc):\/\/[^\s\[\]]+)\[([^\[\]]*)\]\z/i
+            private_constant :BRACKETED_URL_LABEL
+
+            def split_bracketed_link_labels(core)
+              split_bracketed_links_in(core)
+            end
+
+            def split_bracketed_links_in(node, seen = {}.compare_by_identity)
+              return if node.nil? || seen[node]
+
+              seen[node] = true
+              if node.is_a?(Array)
+                node.each { |child| split_bracketed_links_in(child, seen) }
+                return
+              end
+              return unless node.is_a?(::Lutaml::Model::Serializable)
+
+              if node.is_a?(::Ceradoc::CoreModel::LinkElement)
+                split_bracketed_link(node)
+              end
+              node.class.attributes.each_key do |name|
+                next if SKIP_ATTRIBUTES.include?(name)
+
+                value = node.public_send(name)
+                split_bracketed_links_in(value, seen) if
+                  value.is_a?(Array) ||
+                    value.is_a?(::Lutaml::Model::Serializable)
+              end
+            end
+
+            def split_bracketed_link(link)
+              target = link.target.to_s
+              content = link.content.to_s
+              match = BRACKETED_URL_LABEL.match(target)
+              return unless match
+              return unless content.empty? || content == target
+
+              label = match[2]
+              link.target = match[1]
+              link.content = label
+              children = Array(link.children)
+              return unless children.size == 1 &&
+                children.first.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                children.first.text.to_s == target
+
+              children.first.text = label
+              link.children = children
+            end
+
             def strip_scheme_links(core)
               each_children(core) do |parent, attribute, children|
                 updated = []
@@ -184,9 +238,8 @@ module Metanorma
             # node, leaving trailing sentence punctuation as text.
             def extend_autolink_target(target, text)
               head = URL_TAIL.match(text.to_s) or return nil
-              candidate = "#{target}#{head[0]}".sub(URL_PUNCTUATION, "")
-              added = candidate.delete_prefix(target.to_s)
-              added.empty? ? nil : [candidate, added]
+              added = head[0].sub(URL_PUNCTUATION, "")
+              added.empty? ? nil : ["#{target}#{added}", added]
             end
 
             def mark_autolinks(parsed, core)
@@ -313,7 +366,7 @@ module Metanorma
                 return
               end
               return unless node.is_a?(::Lutaml::Model::Serializable)
-              return if verbatim_email_parent?(node)
+              return if verbatim_mailto_parent?(node)
 
               node.class.attributes.each_key do |name|
                 next if SKIP_ATTRIBUTES.include?(name)
@@ -405,6 +458,16 @@ module Metanorma
             def verbatim_email_parent?(node)
               return true if VERBATIM_BLOCKS.any? { |klass| node.is_a?(klass) }
               return true if node.is_a?(::Ceradoc::CoreModel::TableCell)
+              return true if node.is_a?(::Ceradoc::CoreModel::LinkElement)
+              node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
+                VERBATIM_INLINE.include?(node.resolve_format_type)
+            end
+
+            # A table cell's bare e-mail addresses are not auto-linked, but
+            # an authored `mailto:` macro inside the cell still becomes a
+            # link.
+            def verbatim_mailto_parent?(node)
+              return true if VERBATIM_BLOCKS.any? { |klass| node.is_a?(klass) }
               return true if node.is_a?(::Ceradoc::CoreModel::LinkElement)
               node.is_a?(::Ceradoc::CoreModel::InlineElement) &&
                 VERBATIM_INLINE.include?(node.resolve_format_type)

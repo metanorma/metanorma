@@ -513,6 +513,61 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(next_section).not_to be_nil
     end
 
+    it "keeps trailing punctuation in the text after a link target" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        License (http://example.org/4.0/:[]), which permits use.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      link = nodes_of(document, core::LinkElement).first
+      text = nodes_of(document, core::TextContent).map(&:text).join
+
+      expect(link.target).to eq("http://example.org/4.0/:")
+      expect(text).to include("), which permits use.")
+    end
+
+    it "splits a bracketed link label from a URL carrying parentheses" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        See https://example.org/cc/CCRI(I)/03-40.pdf[CCRI(I)/03–40].
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      link = nodes_of(document, core::LinkElement).first
+
+      expect(link.target).to eq("https://example.org/cc/CCRI(I)/03-40.pdf")
+      expect(link.content).to eq("CCRI(I)/03–40")
+    end
+
+    it "keeps a combined span token on its own cell among rowspans" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        [cols="<,<,^,^,^,^"]
+        |===
+        .2+| Symbol .2+| Parameter 2.2+| Value 2+| Relative
+        ^| s | ^| u
+        | one | two | three | four | five | six
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      cells = nodes_of(document, core::TableCell)
+      symbol = cells.find { |cell| cell.content.to_s.include?("Symbol") }
+      value = cells.find { |cell| cell.content.to_s.include?("Value") }
+
+      expect(symbol.rowspan).to eq(2)
+      expect(symbol.colspan.to_i).to be <= 1
+      expect(value.rowspan).to eq(2)
+      expect(value.colspan).to eq(2)
+    end
+
     it "carries a trailing anchor of an included file to the next include" do
       Dir.mktmpdir("anchor-include") do |dir|
         File.write(File.join(dir, "a.adoc"),
