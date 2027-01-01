@@ -63,6 +63,21 @@ RSpec.describe "Metanorma::Document::Builder number macros" do
     expect(root.to_xml).to include("number:145[]")
   end
 
+  it "expands a number macro inside a table cell" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      |===
+      | Value | number:145[precision=4]
+      |===
+    ADOC
+    pairs = stems(root.to_xml).map { |stem| mn_props(stem) }
+
+    expect(pairs).to eq([["145", "precision='4'"]])
+  end
+
   it "resolves document number-presentation defaults and profiles" do
     root = build_source(<<~ADOC)
       = Document title
