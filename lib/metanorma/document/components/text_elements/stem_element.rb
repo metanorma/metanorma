@@ -1,14 +1,39 @@
 # frozen_string_literal: true
 
-require "mml"
-require "mml/v3"
-
 module Metanorma
   module Document
     module Components
       module TextElements
         # Mathematically formatted text.
         class StemElement < TextElement
+          # The MathML model (mml/v3) is loaded only when a stem is actually
+          # constructed or mapped: HTML renderers register the class at load
+          # time, and every document without stems should not pay for mml.
+          def self.ensure_mml_loaded
+            require "mml"
+            require "mml/v3"
+          end
+
+          def self.mappings_for(*args, **kwargs)
+            ensure_mml_loaded
+            super
+          end
+
+          def self.from_xml(*args, **kwargs)
+            ensure_mml_loaded
+            super
+          end
+
+          def self.from_hash(*args, **kwargs)
+            ensure_mml_loaded
+            super
+          end
+
+          def initialize(*args, **kwargs)
+            self.class.ensure_mml_loaded
+            super
+          end
+
           attribute :id, :string
           attribute :stem_type, :string
           attribute :block_attr, :string
