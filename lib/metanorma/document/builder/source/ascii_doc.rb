@@ -1987,8 +1987,6 @@ module Metanorma
               return unless core.is_a?(Lutaml::Model::Serializable)
 
               WalkableAttributes.names(core.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = core.public_send(name)
                 if value.is_a?(Array)
@@ -4253,8 +4251,6 @@ module Metanorma
                   found[node] = true
                 end
                 WalkableAttributes.names(node.class).each do |name|
-                  next if %i[element_order metadata_entries
-                             element_attributes edges].include?(name)
 
                   value = node.public_send(name)
                   if value.is_a?(Array) ||
@@ -4657,8 +4653,6 @@ module Metanorma
               end
 
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 if name == :children && value.is_a?(Array)
@@ -5657,8 +5651,6 @@ module Metanorma
                 node.set_attr("pseudocode", "true")
               end
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 mark_pseudocode_node(value, seen) if

@@ -273,13 +273,21 @@ module Metanorma
       def renumber_bibliography(root)
         sections = []
         citation_nodes = []
-        skip = ->(node) { node.class.name.to_s.start_with?("Mml::") }
+        mml_classes = {}
+        skip = ->(node) do
+          mml_classes.fetch(node.class) do
+            mml_classes[node.class] = node.class.name.to_s.start_with?("Mml::")
+          end
+        end
         SiteModel::ModelWalker.each_node(root, skip:) do |node|
           if node.is_a?(
             ::Metanorma::Standoc::Document::Sections::StandardReferencesSection,
           )
             sections << node
-          elsif BIBLIOGRAPHY_CITATION_CLASSES.any? { |klass| node.is_a?(klass) }
+          elsif node.is_a?(C::Inline::ErefElement) ||
+              node.is_a?(C::ReferenceElements::SourceOrigin) ||
+              node.is_a?(C::ReferenceElements::ReferenceToCitationElement) ||
+              node.is_a?(C::ReferenceElements::Citation)
             citation_nodes << node
           end
         end
@@ -2036,8 +2044,6 @@ module Metanorma
           out << target unless target.empty?
         end
         WalkableAttributes.names(node.class).each do |name|
-          next if %i[element_order metadata_entries element_attributes
-                     edges].include?(name)
 
           value = node.public_send(name)
           footnote_targets(value, out, seen) if
