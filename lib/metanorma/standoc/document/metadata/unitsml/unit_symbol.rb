@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require "mml"
-require "mml/v3"
-
 module Metanorma
   module Standoc::Document
     module Metadata
@@ -11,6 +8,35 @@ module Metanorma
         # (e.g. "nmol mol <sup>−1</sup>"), type="MathMl" symbols carry a
         # MathML <math> child, so this is a mixed-content model.
         class UnitSymbol < Lutaml::Model::Serializable
+          # mml/v3 is loaded only when a UnitSymbol is actually mapped or
+          # constructed; loading it from this file at require time pulled the
+          # full MathML model tree into every compile that references the
+          # UnitsML extension model.
+          def self.ensure_mml_loaded
+            require "mml"
+            require "mml/v3"
+          end
+
+          def self.mappings_for(*args, **kwargs)
+            ensure_mml_loaded
+            super
+          end
+
+          def self.from_xml(*args, **kwargs)
+            ensure_mml_loaded
+            super
+          end
+
+          def self.from_hash(*args, **kwargs)
+            ensure_mml_loaded
+            super
+          end
+
+          def initialize(*args, **kwargs)
+            self.class.ensure_mml_loaded
+            super
+          end
+
           attribute :type, :string
           attribute :text, :string, collection: true
           attribute :sup, Metanorma::Document::Components::Inline::SupElement,
