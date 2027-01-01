@@ -84,7 +84,7 @@ module Metanorma
 
     def l10n_prep(text, options)
       xml = Moxml::DocumentFragment.parse(text)
-      wrap_tt_children_in_esc(xml) if text.include?("tt")
+      wrap_tt_children_in_esc(xml) if text.is_a?(String) && text.include?("tt")
       t = []
       esc_indices = Set.new
       collect_l10n_text_nodes(xml.children, t, esc_indices, false)

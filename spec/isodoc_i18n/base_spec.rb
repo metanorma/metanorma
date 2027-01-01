@@ -231,6 +231,16 @@ RSpec.describe Metanorma::I18n do
       .to be_xml_equivalent_to "voir <tt>gml:id</tt> ici"
   end
 
+  it "localises a nil expression to empty text without raising" do
+    # Regression: l10n_prep tested text.include?("tt") unguarded, so a nil
+    # caption expression in a French (or CJK) figure crashed the
+    # presentation pass.
+    c_fr = Metanorma::I18n.new("fr", "Latn")
+    expect(c_fr.l10n(nil)).to eq("")
+    c = Metanorma::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
+    expect(c.l10n(nil)).to eq("")
+  end
+
   it "does CJK script mixing localisation" do
     c = Metanorma::I18n.new("ja", "Jpan", i18nyaml: "spec/isodoc_i18n/assets/zh-Hans.yaml")
     expect(c.l10n("计算机代码： Japan"))
