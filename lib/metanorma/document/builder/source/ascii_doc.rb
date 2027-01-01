@@ -196,6 +196,7 @@ module Metanorma
               lines = join_block_footnotes(text.to_s).lines
               out = []
               fence = nil
+              table = nil
               lines.each do |line|
                 stripped = line.strip
                 if fence
@@ -208,6 +209,11 @@ module Metanorma
                   out << line
                   next
                 end
+                if table
+                  table = nil if stripped.match?(/\A#{Regexp.escape(table)}={3,}\z/)
+                elsif (match = /\A([|!,:])={3,}\z/.match(stripped))
+                  table = match[1]
+                end
                 previous = out.last.to_s.strip
                 # A comment line between an element anchor and what follows
                 # makes Ceradoc's native parser drop the rest of the
@@ -216,6 +222,14 @@ module Metanorma
                 if line.strip.start_with?("//") &&
                     previous.match?(/\A\[\[[^\]]+\]\]\z/)
                   next
+                end
+                # AsciiDoc ends a paragraph at a block attribute list line
+                # even without a blank line between them (e.g. `&nbsp;`
+                # followed by `[align=center]`); the CoreModel parser would
+                # otherwise fold the attribute into the paragraph text.
+                if table.nil? && block_attribute_line?(line) &&
+                    paragraph_line?(out.last)
+                  out << "\n"
                 end
                 if line.lstrip.start_with?("[")
                   line = line.sub(/,([ \t]*\][ \t]*\r?\n?)\z/, '\1')
@@ -248,6 +262,24 @@ module Metanorma
                 end
               end
               out.join
+            end
+
+            BLOCK_ATTRIBUTE_LINE = /\A\[[A-Za-z][^\[\]]*\]\z/.freeze
+            private_constant :BLOCK_ATTRIBUTE_LINE
+
+            def block_attribute_line?(line)
+              BLOCK_ATTRIBUTE_LINE.match?(line.to_s.strip)
+            end
+
+            def paragraph_line?(line)
+              text = line.to_s.strip
+              return false if text.empty?
+              return false if text.match?(/\A[\[|:\/=<.]/) ||
+                text.start_with?("-", "+")
+              return false if text.match?(/\A(?:[-*+]\s|\d+[.)]\s|[a-zA-Z][.)]\s)/)
+              return false if text.end_with?(" +")
+
+              true
             end
 
             # A footnote macro wrapping a block marker line (a list item, a
@@ -3543,15 +3575,18 @@ module Metanorma
                   previous = updated.last
                   following = children[index + 1]
                   if smart_quote_monospace?(previous, child, following)
-                    text = child.content.to_s
-                    previous.text = previous.text.to_s.sub(/"\z/, "")
-                    updated.pop if previous.text.to_s.empty?
-                    node = ::Ceradoc::CoreModel::TextContent.new(
-                      text: "\"#{text}\"",
-                    )
-                    node.source_line = child.source_line if child.source_line
-                    updated << node
-                    following.text = following.text.to_s.sub(/\A"/, "")
+                    open_smart_quote(previous)
+                    spliced = Array(child.children)
+                    if spliced.empty?
+                      node = ::Ceradoc::CoreModel::TextContent.new(
+                        text: child.content.to_s,
+                      )
+                      node.source_line = child.source_line if child.source_line
+                      updated << node
+                    else
+                      updated.concat(spliced)
+                    end
+                    close_smart_quote(following)
                     updated << following unless following.text.to_s.empty?
                     changed = true
                     index += 2
@@ -3581,15 +3616,27 @@ module Metanorma
               end
             end
 
+            # The AsciiDoc smart quote markup `"`text`"`: the opening and
+            # closing quotes of the markup are curly quotes, whatever
+            # character precedes the markup (`(`, a table cell boundary, a
+            # word).
+            def open_smart_quote(text)
+              text.text = text.text.to_s.sub(/"\z/, "“")
+            end
+
+            def close_smart_quote(text)
+              text.text = text.text.to_s.sub(/\A"/, "”")
+            end
+
             # The AsciiDoc smart quote markup `"`text`"`: Ceradoc reads the
             # backticks as a monospace span between literal quotes, while
             # the legacy front end treats the backticks as the quote
-            # delimiters and renders the text without monospace.
+            # delimiters and renders the quoted content without monospace.
+            # The quoted content may carry inline markup (a stem macro).
             def smart_quote_monospace?(previous, child, following)
               previous.is_a?(::Ceradoc::CoreModel::TextContent) &&
                 previous.text.to_s.end_with?('"') &&
                 child.is_a?(::Ceradoc::CoreModel::MonospaceElement) &&
-                Array(child.children).empty? &&
                 following.is_a?(::Ceradoc::CoreModel::TextContent) &&
                 following.text.to_s.start_with?('"')
             end

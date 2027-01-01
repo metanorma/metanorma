@@ -369,6 +369,59 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xml).not_to include("<tt>")
   end
 
+  it "renders smart-quoted backticks as curly quotes after punctuation and in tables" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      A note ("`Note # to entry`") follows.
+
+      |===
+      | *Reynolds number* | "`Reynolds`" is a proper noun.
+      |===
+    ADOC
+
+    xml = root.to_xml
+    expect(xml).to include("(“Note # to entry”)")
+    expect(xml).to include("“Reynolds” is a proper noun.")
+    expect(xml).not_to include("<tt>")
+  end
+
+  it "renders smart-quoted backticks around inline markup without monospace" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      Write "`from stem:[63 %] to stem:[67 %]`" to express a range.
+    ADOC
+
+    xml = root.to_xml
+    expect(xml).to include("Write “from ")
+    expect(xml).to include("” to express a range.")
+    expect(xml).not_to include("<tt>")
+  end
+
+  it "splits an aligned paragraph from a preceding nbsp paragraph" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      ====
+      &nbsp;
+      [align=center]
+      *Annex A* +
+      (informative)
+      ====
+    ADOC
+
+    xml = root.to_xml
+    expect(xml).not_to include("[align=center]")
+    expect(xml).to include('align="center"')
+  end
+
   it "slugifies the unresolved term identifier in the concept error" do
     root = build_source(<<~ADOC)
       = Example
