@@ -40,7 +40,7 @@ RSpec.describe "Metanorma::Document::Builder literal blocks" do
     figure = first_clause(root).figures.first
     expect(figure).to be_a(Metanorma::Document::Components::AncillaryBlocks::FigureBlock)
     expect(figure.anchor).to eq("listing")
-    expect(Metanorma::Document::PlainText.call(figure.name)).to eq("Listing Title")
+    expect(Metanorma::Document::PlainText.call(Array(figure.name).first)).to eq("Listing Title")
     expect(figure.pre.content).to eq("literal text")
     expect(first_clause(root).literal_blocks).to be_nil
   end
@@ -80,7 +80,7 @@ RSpec.describe "Metanorma::Document::Builder literal blocks" do
     expect(Array(clause.examples)).to be_empty
     figure = clause.figures.first
     expect(figure.anchor).to eq("curveparam1")
-    expect(Metanorma::Document::PlainText.call(figure.name)).to eq("Curve Parameters Listing")
+    expect(Metanorma::Document::PlainText.call(Array(figure.name).first)).to eq("Curve Parameters Listing")
     expect(figure.pre.content).to eq("p = FFFFFFFE")
     expect(Array(figure.figure)).to be_empty
   end
@@ -126,7 +126,7 @@ RSpec.describe "Metanorma::Document::Builder literal blocks" do
 
     expect(Array(built.literal_blocks)).to be_empty
     figure = built.figure.first
-    expect(Metanorma::Document::PlainText.call(figure.name)).to eq("Cell listing")
+    expect(Metanorma::Document::PlainText.call(Array(figure.name).first)).to eq("Cell listing")
     expect(figure.pre.content).to eq("cell literal")
   end
 

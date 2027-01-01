@@ -136,7 +136,7 @@ RSpec.describe "Metanorma::Document::Builder block anchors" do
 
     figure = first_clause(root).figures.first
     expect(figure.unnumbered).to be(true)
-    expect(figure.name.text.join).to eq("Diagram title")
+    expect(Array(figure.name).first.text.join).to eq("Diagram title")
   end
 
   it "recovers an included image's [%unnumbered] block option" do

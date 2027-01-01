@@ -344,9 +344,9 @@ module Metanorma
 
           figure = block_identity(C::AncillaryBlocks::FigureBlock.new, node, path)
           unless title.nil? || title.empty?
-            figure.name = C::Inline::NameWithIdElement.new(
+            figure.name = [C::Inline::NameWithIdElement.new(
               id: "_#{Metanorma::Utils.random_uuid}", text: title,
-            )
+            )]
           end
           literal = C::AncillaryBlocks::LiteralBlock.new(
             id: block_id("#{path}/pre"), alt: node.attr("alt"),
@@ -424,9 +424,7 @@ module Metanorma
         end
 
         # Legacy single_subfigure_cleanup: a figure carrying a single
-        # subfigure is replaced by that subfigure's children. A subfigure
-        # with a caption cannot be unwrapped when the figure already has
-        # one (the figure has a single name slot), so it stays nested.
+        # subfigure is replaced by that subfigure's children.
         def single_subfigure_cleanup(figure)
           return figure unless figure.is_a?(C::AncillaryBlocks::FigureBlock)
 
@@ -434,7 +432,6 @@ module Metanorma
           return figure unless subfigures.size == 1
 
           inner = subfigures.first
-          return figure if figure.name && inner.name
 
           result = C::AncillaryBlocks::FigureBlock.new(
             id: figure.id, anchor: figure.anchor, semx_id: figure.semx_id,
@@ -837,7 +834,7 @@ module Metanorma
           figure.height = node.height unless node.height.to_s.empty?
           caption = substitute_attributes(node.caption || node.title)
           unless caption.empty?
-            figure.name = title_name_element(caption, "#{path}/name")
+            figure.name = [title_name_element(caption, "#{path}/name")]
           end
           append(parent, "figure", figure)
         end

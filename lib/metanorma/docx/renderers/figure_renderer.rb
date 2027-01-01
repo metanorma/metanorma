@@ -184,7 +184,7 @@ module Metanorma
         end
 
         def figure_name(figure)
-          figure.fmt_name || figure.name
+          figure.fmt_name || Array(figure.name).first
         end
       end
     end

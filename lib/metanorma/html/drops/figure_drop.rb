@@ -37,9 +37,9 @@ module Metanorma
           id = renderer.safe_attr(figure, :id)
           id = renderer.safe_attr(figure, :anchor) if id.to_s.empty?
           fig_name = renderer.safe_attr(figure,
-                                        :fmt_name) || renderer.safe_attr(
+                                        :fmt_name) || Array(renderer.safe_attr(
                                           figure, :name
-                                        )
+                                        )).first
           if id && fig_name
             renderer.register_figure_entry(id: id,
                                            text: renderer.extract_plain_text(fig_name))
@@ -55,9 +55,10 @@ module Metanorma
           image_html = [image_html, literal_html(figure, renderer),
                         body_html(figure, renderer)].compact.join
 
-          caption_html = if fig_name || renderer.safe_attr(figure, :name)
+          name_elements = Array(renderer.safe_attr(figure, :name))
+          caption_html = if fig_name || !name_elements.empty?
                            el = renderer.safe_attr(figure,
-                                                   :fmt_name) || figure.name
+                                                   :fmt_name) || name_elements.first
                            html = renderer.render_inline_element(el)
                            label = renderer.amend_figure_label(figure)
                            if label && !renderer.safe_attr(figure, :fmt_name)

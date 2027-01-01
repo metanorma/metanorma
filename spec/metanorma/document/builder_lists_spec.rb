@@ -151,7 +151,7 @@ RSpec.describe "Metanorma::Document::Builder lists" do
       ["first item", "paragraph"]
     )
     figure = first.figure.first
-    expect(Metanorma::Document::PlainText.call(figure.name))
+    expect(Metanorma::Document::PlainText.call(Array(figure.name).first))
       .to eq("Image caption")
     expect(list.listitem.last.paragraphs.first.text.join)
       .to eq("second item")

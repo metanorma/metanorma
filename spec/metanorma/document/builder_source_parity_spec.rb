@@ -830,7 +830,7 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     figure = first_clause(root).figures.first
     expect(figure.width).to eq("743")
     expect(figure.height).to eq("419")
-    expect(figure.name.text.join).to eq("Diagram")
+    expect(Array(figure.name).first.text.join).to eq("Diagram")
     expect(figure.image.alt).to eq("")
     expect(figure.image.width).to eq("743")
     expect(figure.image.height).to eq("419")
@@ -955,5 +955,32 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(xml).to match(
       %r{<smallcap>\s*<em>Boolean</em>\s*</smallcap>},
     )
+  end
+
+  it "flattens a single subfigure keeping both captions" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [[figure_8]]
+      .Example of a graphical symbol
+      ====
+      [[figure_8a]]
+      .IEC 60417-5012
+      image::fig8.jpg[]
+      ====
+    ADOC
+
+    figure = first_clause(root).figures.first
+    names = ["Example of a graphical symbol", "IEC 60417-5012"]
+    expect(figure.anchor).to eq("figure_8")
+    expect(Array(figure.name).map { |name| name.text.join }).to eq(names)
+    expect(Array(figure.figure)).to be_empty
+    expect(figure.image).not_to be_nil
+
+    reparsed = Metanorma::Document::Components::AncillaryBlocks::FigureBlock
+      .from_xml(figure.to_xml)
+    expect(Array(reparsed.name).map { |name| name.text.join }).to eq(names)
   end
 end

@@ -23,7 +23,8 @@ module Metanorma
           attribute :number, :string
 
           # The caption of the block.
-          attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
+          attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement,
+                    collection: true
 
           # The semantic category of the figure. This is to allow different classes of figure (e.g. _Plate_,
           # _Chart_, _Diagram_) to be auto-numbered and captioned differently.
