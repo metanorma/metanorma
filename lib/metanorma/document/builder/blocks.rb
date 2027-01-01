@@ -1052,7 +1052,7 @@ module Metanorma
           end
           source = image_source(node)
           media_type = image_type(source)
-          inline = SvgImages.inline_content(
+          inline = svg_inline_content(
             source, @node&.attr("docdir") || Dir.pwd,
           )
           alt = image_alt(node)
@@ -1192,13 +1192,25 @@ module Metanorma
         end
 
         def image_type(source)
-          MIME::Types.type_for(source).first.to_s
+          key = source.to_s
+          cache = (@image_type_cache ||= {})
+          return cache[key] if cache.key?(key)
+
+          cache[key] = MIME::Types.type_for(key).first.to_s
         end
 
         # The image source the semantic XML carries: the image is inlined as
         # a data URI unless `:data-uri-image:` is "false" (the legacy cleanup
         # default); SVG stays a path because its ids are deduplicated later.
         def image_uri(source, media_type)
+          key = [source.to_s, media_type.to_s]
+          cache = (@image_uri_cache ||= {})
+          return cache[key] if cache.key?(key)
+
+          cache[key] = image_uri_uncached(source, media_type)
+        end
+
+        def image_uri_uncached(source, media_type)
           return source if @node&.attr("data-uri-image") == "false"
           return source if media_type.to_s.include?("svg")
           return source if source.to_s.start_with?("data:")
@@ -1207,6 +1219,17 @@ module Metanorma
           return source unless File.file?(path)
 
           "data:#{media_type};base64,#{Base64.strict_encode64(File.binread(path))}"
+        end
+
+        # Inlining an SVG reads and validates the image file; the same
+        # source repeats in a document (part 41 repeats one marker image on
+        # every entity clause), so cache the result for one build.
+        def svg_inline_content(source, localdir)
+          key = [source.to_s, localdir.to_s]
+          cache = (@svg_inline_cache ||= {})
+          return cache[key] if cache.key?(key)
+
+          cache[key] = SvgImages.inline_content(source, localdir)
         end
 
         def sourcecode_block(parent, node, path, legacy_links: false)

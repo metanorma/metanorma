@@ -846,9 +846,15 @@ module Metanorma
       def legacy_index_only_paragraph?(para)
         return false unless para.is_a?(C::Paragraphs::ParagraphBlock)
 
-        items = para.each_mixed_content.to_a
+        # An index-only paragraph must hold an IndexElement; the mixed
+        # content walk materializes the paragraph's element map on every
+        # call, so skip paragraphs whose order has no index element first.
+        order = para.element_order
+        return false unless order.is_a?(Array) &&
+          order.any? { |el| el.element? && el.name == "index" }
+
         has_index = false
-        items.each do |item|
+        para.each_mixed_content do |item|
           if item.is_a?(String)
             return false unless item.strip.empty?
           elsif item.is_a?(C::EmptyElements::IndexElement)
@@ -1128,7 +1134,7 @@ module Metanorma
           end
           source = image_source(node)
           media_type = image_type(source)
-          inline = SvgImages.inline_content(
+          inline = svg_inline_content(
             source, @node&.attr("docdir") || Dir.pwd,
           )
           append(parent, "image",

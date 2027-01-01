@@ -5104,7 +5104,17 @@ module Metanorma
               INLINE_DISPLAY_MARKUP.match?(text)
             end
 
+            # A single word of letters, digits, underscore, dot and hyphen
+            # carries no AsciiDoc inline markup: the native parser returns
+            # one TextContent with the same text. Recognising it avoids a
+            # native parse per cross-reference display (part 41: ~1,750 of
+            # ~2,270 display parses are plain identifiers).
+            PLAIN_INLINE_DISPLAY = /\A[A-Za-z][A-Za-z0-9_.-]*\z/.freeze
+
             def parse_inline_content(text)
+              if PLAIN_INLINE_DISPLAY.match?(text)
+                return [::Ceradoc::CoreModel::TextContent.new(text: text)]
+              end
               core = ::Ceradoc::AsciiDoc.parse_to_core(text)
               paragraph = collect_nodes(
                 core, [::Ceradoc::CoreModel::ParagraphBlock],

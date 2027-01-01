@@ -201,22 +201,39 @@ module Metanorma
         entry[:ordinal] or next
 
         idx += 1
-        entry[:anchor].next =
-          "<docidentifier type='metanorma-ordinal'>[#{idx}]</docidentifier>"
+        entry[:anchor].add_next_sibling(
+          bibliography_ordinal_element(entry[:anchor], idx),
+        )
       end
+    end
+
+    # The ordinal identifier as a DOM element: creating it directly avoids a
+    # markup-fragment parse per numbered reference.
+    def bibliography_ordinal_element(owner, idx)
+      node = owner.document.create_element("docidentifier")
+      node["type"] = "metanorma-ordinal"
+      node.add_child(node.document.create_text("[#{idx}]"))
+      node
+    end
+
+    def bibliography_space_node(owner)
+      owner.document.create_text(" ")
     end
 
     def bibliography_bibitem_number_anchor(entry)
       type, node = entry[:anchor]
       case type
       when :empty
-        entry[:bibitem].add_child(" ")
-        first = entry[:bibitem].children.first
-        first.previous = " "
-        first.previous
+        bibitem = entry[:bibitem]
+        bibitem.add_child(bibliography_space_node(bibitem))
+        first = bibitem.children.first
+        space = bibliography_space_node(first)
+        first.add_previous_sibling(space)
+        space
       when :before
-        node.previous = " "
-        node.previous
+        space = bibliography_space_node(node)
+        node.add_previous_sibling(space)
+        space
       else
         node
       end
@@ -238,21 +255,24 @@ module Metanorma
       if !bibliography_bibitem_number_skip(bibitem) && (!normative || mn)
         # respect numeric ids in normative only if already inserted
         idx += 1
-        ins.next =
-          "<docidentifier type='metanorma-ordinal'>[#{idx}]</docidentifier>"
+        ins.add_next_sibling(bibliography_ordinal_element(ins, idx))
       end
       idx
     end
 
     def bibliography_bibitem_number_insert_pt(bibitem)
-      bibitem.children.empty? and bibitem.add_child(" ")
+      bibitem.children.empty? and
+        bibitem.add_child(bibliography_space_node(bibitem))
       unless d = bibitem.at(ns(".//docidentifier"))
         d = bibitem.children.first
-        d.previous = " " and return d.previous
+        space = bibliography_space_node(d)
+        d.add_previous_sibling(space)
+        return space
       end
       unless ins = d.previous_element
-        d.previous = " "
-        ins = d.previous
+        space = bibliography_space_node(d)
+        d.add_previous_sibling(space)
+        ins = space
       end
       ins
     end
