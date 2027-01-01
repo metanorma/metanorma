@@ -1924,6 +1924,8 @@ module Metanorma
       # the body would otherwise number its footnotes last). Footnotes
       # scoped to a table or figure keep their lettered references.
       def renumber_footnotes(root)
+        return root unless @footnote_seen
+
         numbers = {}
         counter = 0
         walk_serialized(root) do |node|
