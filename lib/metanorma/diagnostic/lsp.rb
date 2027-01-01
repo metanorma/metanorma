@@ -3,7 +3,7 @@
 require "json"
 require "lutaml/model"
 require_relative "../diagnostic"
-require_relative "ruby_lane"
+require_relative "artifact_uri"
 
 module Metanorma
   class Diagnostic < Lutaml::Model::Serializable
@@ -93,36 +93,50 @@ module Metanorma
           map "relatedInformation", to: :related_information
         end
 
-        def self.from_diagnostic(diag)
+        # +document+ is the artifact for a cause with no file of its own.
+        def self.from_diagnostic(diag, document: nil)
+          located, unlocated = split_causes(diag, document)
           new(range: Range.from_span(diag.source_span),
               severity: SEVERITIES[diag.policy], code: diag.rule_id,
-              source: SOURCE, message: diag.message.to_s,
-              related_information: related_of(diag))
+              source: SOURCE, message: message_of(diag, unlocated.map(&:first)),
+              related_information: located.map { |c, uri| related(c, uri) })
+        end
+
+        # [cause, uri] pairs, those with a file to name first.
+        def self.split_causes(diag, document)
+          Array(diag.causes).map { |c| [c, uri_of(c, diag, document)] }
+            .partition { |_, uri| uri }
         end
 
         # A cause is related information at its own span, falling back
-        # to the diagnostic's file when the cause names none.
-        def self.related_of(diag)
-          Array(diag.causes).map do |cause|
-            uri = cause.source_span&.file || diag.source_span&.file
-            RelatedInformation.new(
-              location: Location.new(uri: uri.to_s,
-                                     range: Range.from_span(cause.source_span)),
-              message: cause.message.to_s,
-            )
-          end
+        # to the diagnostic's file, then the document.
+        def self.uri_of(cause, diag, document)
+          path = [cause.source_span&.file, diag.source_span&.file, document]
+            .find { |f| f && !f.empty? }
+          ArtifactUri.for(path)
         end
-        private_class_method :related_of
+
+        def self.related(cause, uri)
+          location = Location.new(uri: uri,
+                                  range: Range.from_span(cause.source_span))
+          RelatedInformation.new(location: location,
+                                 message: cause.message.to_s)
+        end
+
+        # LSP requires a URI in relatedInformation, so a cause with no
+        # file to name stays in the message.
+        def self.message_of(diag, unlocated)
+          [diag.message, *unlocated.map(&:message)].map(&:to_s)
+            .reject(&:empty?).join(" -- ")
+        end
+        private_class_method :split_causes, :uri_of, :related, :message_of
       end
 
       # The LSP diagnostics for a list of model diagnostics, as a JSON
       # array (the shape of PublishDiagnosticsParams#diagnostics).
-      # Serialized on lutaml's Ruby lane: see RubyLane.
-      def self.to_json(diagnostics)
-        entries = RubyLane.call do
-          Array(diagnostics).map do |d|
-            ::JSON.parse(Entry.from_diagnostic(d).to_json)
-          end
+      def self.to_json(diagnostics, document: nil)
+        entries = Array(diagnostics).map do |d|
+          ::JSON.parse(Entry.from_diagnostic(d, document: document).to_json)
         end
         ::JSON.pretty_generate(entries)
       end

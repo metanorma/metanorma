@@ -2,7 +2,7 @@
 
 require "lutaml/model"
 require_relative "../diagnostic"
-require_relative "ruby_lane"
+require_relative "artifact_uri"
 
 module Metanorma
   class Diagnostic < Lutaml::Model::Serializable
@@ -136,14 +136,18 @@ module Metanorma
         # physical location (the logical locations still apply).
         def self.physical_of(span, document)
           span or return nil
-          uri = [span.file, document].find { |f| f && !f.empty? } or
-            return nil
-          region = if span.line
-                     Region.new(start_line: span.line,
-                                start_column: span.column)
-                   end
+          path = [span.file, document].find { |f| f && !f.empty? }
+          uri = ArtifactUri.for(path) or return nil
+          region = region_of(span)
           artifact = ArtifactLocation.new(uri: uri)
           PhysicalLocation.new(artifact_location: artifact, region: region)
+        end
+
+        # SARIF lines and columns start at 1: anything lower is unknown.
+        def self.region_of(span)
+          span.line&.positive? or return nil
+          Region.new(start_line: span.line,
+                     start_column: (span.column if span.column&.positive?))
         end
 
         # Each cause is a related location carrying the cause's message;
@@ -162,7 +166,8 @@ module Metanorma
           [Suppression.new(kind: "inSource")]
         end
         private_class_method :text_of, :locations_of, :location_of,
-                             :physical_of, :related_of, :suppressions_of
+                             :physical_of, :region_of, :related_of,
+                             :suppressions_of
       end
 
       class Driver < Lutaml::Model::Serializable
@@ -209,11 +214,6 @@ module Metanorma
           run = Run.new(tool: Tool.new(driver: Driver.new(name: TOOL_NAME)),
                         results: results)
           new(schema: SCHEMA_URI, version: VERSION, runs: [run])
-        end
-
-        # Serialized on lutaml's Ruby lane: see RubyLane.
-        def to_json(*args)
-          RubyLane.call { super }
         end
       end
     end

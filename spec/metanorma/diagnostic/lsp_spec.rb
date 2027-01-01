@@ -51,6 +51,13 @@ RSpec.describe Metanorma::Diagnostic::Lsp do
     expect(start).to eq("line" => 0, "character" => 0)
   end
 
+  # lutaml 0.12.36 wrote the integers of large models as strings.
+  it "writes numeric positions in a large report" do
+    entries = JSON.parse(described_class.to_json(diagnostics * 20))
+    lines = entries.map { |d| d["range"]["start"]["line"] }
+    expect(lines).to all(be_an(Integer))
+  end
+
   it "maps policies to severities 1-4" do
     expect(lsp.map { |d| d["severity"] }).to eq([1, 2, 3, 4])
   end
@@ -77,6 +84,29 @@ RSpec.describe Metanorma::Diagnostic::Lsp do
 
     it "falls back to the parent's file for a cause without a span" do
       expect(related[1]["location"]["uri"]).to eq("doc.adoc")
+    end
+  end
+
+  describe "a cause with no file to name" do
+    let(:diagnostic) do
+      Metanorma::Diagnostic.new(
+        policy: "error", message: "Bad xref",
+        causes: [Metanorma::Diagnostic.new(message: "Root cause")]
+      )
+    end
+
+    it "keeps the cause in the message, with no empty URI" do
+      entry = JSON.parse(described_class.to_json([diagnostic]))[0]
+      expect([entry["message"], entry["relatedInformation"]])
+        .to eq(["Bad xref -- Root cause", nil])
+    end
+
+    it "names the source file given to the report" do
+      report = Metanorma::Diagnostic::Report.new(document: "doc",
+                                                 diagnostics: [diagnostic])
+      entry = JSON.parse(report.render(:lsp, source: "my doc.adoc"))[0]
+      expect(entry["relatedInformation"][0]["location"]["uri"])
+        .to eq("my%20doc.adoc")
     end
   end
 

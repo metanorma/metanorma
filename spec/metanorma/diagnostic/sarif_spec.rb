@@ -96,13 +96,30 @@ RSpec.describe Metanorma::Diagnostic::Sarif do
     end
   end
 
-  it "leaves lutaml's native lane setting as it was" do
-    expect { described_class::Log.from_diagnostics(diagnostics).to_json }
-      .not_to change(Lutaml::Model::Config, :native_kv_lane)
+  # lutaml 0.12.36 wrote the integers of large models as strings.
+  it "validates a report large enough for lutaml's native emitter" do
+    log = described_class::Log.from_diagnostics(diagnostics * 20)
+    expect(schemer.validate(JSON.parse(log.to_json)).to_a).to be_empty
   end
 
   it "omits locations for a diagnostic with no position" do
     expect(sarif["runs"][0]["results"][1]).not_to have_key("locations")
+  end
+
+  it "writes paths as URI references" do
+    paths = ["dir/my doc#1.adoc", "/tmp/a b.adoc", "C:\\x\\y.adoc",
+             "file:///z.adoc", ""]
+    expect(paths.map { |p| Metanorma::Diagnostic::ArtifactUri.for(p) })
+      .to eq(["dir/my%20doc%231.adoc", "file:///tmp/a%20b.adoc",
+              "file:///C:/x/y.adoc", "file:///z.adoc", nil])
+  end
+
+  it "leaves out a line or column below 1" do
+    span = Metanorma::Diagnostic::SourceSpan.new(file: "a", line: 4, column: 0)
+    zero = Metanorma::Diagnostic.new(policy: "error", message: "m",
+                                     source_span: span)
+    log = JSON.parse(described_class::Log.from_diagnostics([zero]).to_json)
+    expect(schemer.validate(log).to_a).to be_empty
   end
 
   # Utils::Log entries record a line but never a file.
