@@ -1855,9 +1855,13 @@ module Metanorma
         ensure_math_cleanup_ready!
         # The cleaned MathML model depends only on the MathML string;
         # repeated formulas reuse it instead of parsing and cleaning the
-        # same XML for every occurrence.
+        # same XML for every occurrence. Mml::V3 declares the :mml_v3
+        # register; direct from_xml without it resolves types through the
+        # default register and is ~16x slower.
         (@math_models ||= {})[mathml] ||= begin
-          model = C::Inline::SemanticMathElement.from_xml(mathml)
+          model = C::Inline::SemanticMathElement.from_xml(
+            mathml, register: :mml_v3,
+          )
           model.display = nil
           cleanup_math_model(model)
         end
