@@ -62,29 +62,26 @@ module Metanorma
               label = ordered ? (item_label(source_item) || fallback_marker) : nil
               item.label ::Sts::NisoSts::Label.new(content: [label]) if label
               Array(source_item.paragraphs).each do |p|
-                item.p paragraph_transformer.transform(p)
-                # MN nests the trailing note INSIDE the item's <p>
-                # (<p>text<note>…</note></p>); the STS list-item carries
-                # it as an all-notes.class member.
-                Array(p.note).each do |n|
-                  note = note_transformer.transform(n)
-                  item.non_normative_note note if note
+                paragraph_transformer.with_blocks_emitted_by_caller(p) do
+                  item.p paragraph_transformer.transform(p)
                 end
+                # MN nests trailing notes and examples INSIDE the item's
+                # <p> (<p>text<note>…</note></p>).
+                append_item_blocks(p, item)
               end
               nested_lists.each { |l| item.list l }
-              append_item_siblings(source_item, item)
+              append_item_blocks(source_item, item)
             end
           end
 
-          # MN attaches trailing notes/examples to the list item as typed
-          # siblings; the STS list-item model carries them as
-          # all-notes.class members.
-          def append_item_siblings(source_item, item)
-            Array(source_item.note).each do |n|
+          # The notes and examples of a list item, or of one of its
+          # paragraphs, are all-notes.class members of the STS list-item.
+          def append_item_blocks(source, item)
+            Array(source.note).each do |n|
               note = note_transformer.transform(n)
               item.non_normative_note note if note
             end
-            Array(source_item.example).each do |ex|
+            Array(source.example).each do |ex|
               example = note_transformer.transform(ex)
               item.non_normative_example example if example
             end
