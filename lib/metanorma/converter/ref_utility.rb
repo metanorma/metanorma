@@ -47,7 +47,7 @@ module Metanorma
                         ["metanorma", mn_code(code)]
                       elsif docid_untyped?(code, codetype)
                         [nil, code]
-                      else @bibdb&.docid_type(code) || [nil, code]
+                      else bibdb&.docid_type(code) || [nil, code]
                       end
         code1.sub!(/^nofetch\((.+)\)$/, "\\1")
         add_noko_elem(bib, "docidentifier", code1, type: type)

@@ -164,14 +164,14 @@ module Metanorma
         code = supply_ref_prefix(code)
         if opts[:localfile]
           @local_bibdb.get(code, opts[:localfile])
-        else @bibdb&.fetch(code, year, opts)
+        else bibdb&.fetch(code, year, opts)
         end
       end
 
       def unfetchable_ref_code?(ref)
         ref[:code].nil? || ref[:code].empty? || ref[:no_year] ||
           /^\(.+\)$/.match?(ref[:code]) ||
-          (@bibdb.nil? && !ref[:localfile]) ||
+          (@no_isobib && !ref[:localfile]) ||
           unresolved_xref_code?(ref[:code])
       end
 
@@ -269,7 +269,7 @@ module Metanorma
       end
 
       def fetch_ref_async1(ref, idx, res)
-        @bibdb.fetch_async(ref[:code], ref[:year], ref) do |doc|
+        bibdb.fetch_async(ref[:code], ref[:year], ref) do |doc|
           res << [ref, idx, doc]
         end
         fetch_ref_async_dual(ref, idx, idx + 1, res)
@@ -278,7 +278,7 @@ module Metanorma
       def fetch_ref_async_dual(ref, orig, idx, res)
         JOINT_REFS.each do |m|
           ref.dig(:analyse_code, m)&.each_with_index do |code, i|
-            @bibdb.fetch_async(code, nil, ref.merge(ord: idx)) do |doc|
+            bibdb.fetch_async(code, nil, ref.merge(ord: idx)) do |doc|
               res << [ref.merge("#{m}_into": orig, merge_order: i, ord: idx),
                       idx, doc]
             end
@@ -318,17 +318,29 @@ module Metanorma
       end
 
       def init_bib_caches(node)
+        @bibdb = nil
+        @bibdb_options = nil
         @no_isobib and return
         global = !@no_isobib_cache && !node.attr("local-cache-only")
         local = local_cache_dir(node)
         local = nil if @no_isobib_cache
         flush_bib_caches_force(node) if node.attr("flush-caches") &&
           @no_isobib_cache
-        @bibdb = Relaton::Db.init_bib_caches(
+        @bibdb_options = {
           local_cache: local,
           flush_caches: node.attr("flush-caches"),
           global_cache: global,
-        )
+        }
+        @bibdb = Relaton::Db.init_bib_caches(**@bibdb_options) if
+          node.attr("flush-caches")
+      end
+
+      # The Relaton database is built on first use: creating it initializes
+      # Relaton's flavor registry, which a document with no bibliography
+      # never needs.
+      def bibdb
+        @bibdb ||= @bibdb_options &&
+          Relaton::Db.init_bib_caches(**@bibdb_options)
       end
 
       # The local bibliographic cache belongs to the document, not to

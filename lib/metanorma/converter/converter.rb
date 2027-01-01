@@ -51,7 +51,7 @@ module Metanorma
 
       $xreftext = {}
 
-      attr_reader :bibdb, :lang, :script, :locale, :relaton_log, :libdir, :backend,
+      attr_reader :lang, :script, :locale, :relaton_log, :libdir, :backend,
                   :novalid, :local_log, :output_dir, :filename, :files_to_delete,
                   :docstage_valid, :i18n
 
