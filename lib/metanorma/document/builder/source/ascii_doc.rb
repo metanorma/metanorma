@@ -1083,7 +1083,7 @@ module Metanorma
               IdentifierMacros.apply(core) if f[:identifier]
               TermMacros.apply(core) if f[:term]
               CodeSpans.apply(core) if f[:code]
-              BareLinks.apply(core) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               demote_bare_scheme_links(core) if f[:links]
               Autolinks.apply(core) if f[:links]
               Bibliographies.apply(core) if f[:bibliographies]
@@ -1099,8 +1099,8 @@ module Metanorma
               escaped_backtick_links(core, [text])
               typography(core, [text])
               quote_adjacent_monospace(core)
-              Links.apply(nil, core) if f[:links]
-              BareLinks.apply(core) if f[:links]
+              Links.apply(nil, core, features: f) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               Italics.wrap_links(core) if f[:links]
               truncate_malformed_role_spans(core)
               restore_novalid_markers(core, [text]) if f[:novalid]
@@ -1796,6 +1796,10 @@ module Metanorma
             INLINE_FEATURE_MARKERS = {
               links: %w[:// mailto: link: @ www. http:].freeze,
               urls: ["://"].freeze,
+              mailto: ["mailto:"].freeze,
+              email: ["@"].freeze,
+              bracketed_link: [/(?:https?|file|ftp|irc):\/\/[^\s\[\]]+\[/i].freeze,
+              truncated_url: [/(?:https?|file|ftp|irc):\/\/[^\s\[\]<>"`]*!/i].freeze,
               footnotes: ["footnote"].freeze,
               identifier: ["identifier:"].freeze,
               term: ["{{"].freeze,
@@ -1923,7 +1927,7 @@ module Metanorma
               IdentifierMacros.apply(core) if f[:identifier]
               TermMacros.apply(core) if f[:term]
               CodeSpans.apply(core) if f[:code]
-              BareLinks.apply(core) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               demote_bare_scheme_links(core) if f[:links]
               Autolinks.apply(core) if f[:links]
               Bibliographies.apply(core, parsed) if f[:bibliographies]
@@ -1946,8 +1950,8 @@ module Metanorma
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
               quote_adjacent_monospace(core)
-              Links.apply(parsed, core) if f[:links]
-              BareLinks.apply(core) if f[:links]
+              Links.apply(parsed, core, features: f) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               Links.restore_bracketless_link_macros(core, texts) if
                 f[:link_macro]
               Italics.wrap_links(core) if f[:links]
@@ -3065,7 +3069,7 @@ module Metanorma
 
               seen[node] = true
               WalkableAttributes.names(node.class).each do |name|
-                next if name == :parent || CHILD_LIST_SKIP.include?(name)
+                next if name == :parent
 
                 value = begin node.public_send(name) rescue nil end
                 next unless value.is_a?(Array)
@@ -3088,7 +3092,7 @@ module Metanorma
               seen[node] = true
               lines = [node.respond_to?(:source_line) ? node.source_line.to_i : 0]
               WalkableAttributes.names(node.class).each do |name|
-                next if name == :parent || CHILD_LIST_SKIP.include?(name)
+                next if name == :parent
 
                 value = begin node.public_send(name) rescue nil end
                 next unless value.is_a?(Array) ||
@@ -3650,8 +3654,6 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
-                  next if CHILD_LIST_SKIP.include?(name)
-
                   value = current.public_send(name)
                   if value.is_a?(Array)
                     value.reverse_each do |child|
@@ -4113,7 +4115,6 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
-                  next if CHILD_LIST_SKIP.include?(name)
                   next if skip_strings &&
                     (name == :attributes || name == :attrs)
 
@@ -4437,10 +4438,6 @@ module Metanorma
                 node.content.to_s.strip == target
             end
 
-            CHILD_LIST_SKIP = %i[element_order metadata_entries
-                                 element_attributes edges].freeze
-            private_constant :CHILD_LIST_SKIP
-
             def each_child_list(node, seen = {}.compare_by_identity,
                                 names_cache = {}, &blk)
               return if node.nil? || seen[node]
@@ -4460,8 +4457,6 @@ module Metanorma
               names = names_cache[node.class] ||=
                 WalkableAttributes.names(node.class)
               names.each do |name|
-                next if CHILD_LIST_SKIP.include?(name)
-
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   yield(node, name, value)
@@ -5012,8 +5007,6 @@ module Metanorma
               return unless node.is_a?(Lutaml::Model::Serializable)
 
               WalkableAttributes.names(node.class).each do |name|
-                next if CHILD_LIST_SKIP.include?(name)
-
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   next if value.empty?
@@ -5770,8 +5763,6 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
-                  next if CHILD_LIST_SKIP.include?(name)
-
                   value = current.public_send(name)
                   if value.is_a?(Array)
                     value.reverse_each { |c| stack << [c, child_cell] }
@@ -5971,8 +5962,6 @@ module Metanorma
                 names = names_cache[current.class] ||=
                   WalkableAttributes.names(current.class)
                 names.reverse_each do |name|
-                  next if CHILD_LIST_SKIP.include?(name)
-
                   value = current.public_send(name)
                   if value.is_a?(Array)
                     value.reverse_each do |child|

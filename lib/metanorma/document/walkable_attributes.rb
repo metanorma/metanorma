@@ -23,12 +23,18 @@ module Metanorma
       CACHE_KEY = :__metanorma_walkable_attributes__
       SCALAR_TYPES = %i[string integer float decimal boolean date datetime
                         date_time time symbol hash array].freeze
+      # Parse bookkeeping attributes carried on model nodes; no tree walk
+      # treats them as content children.
+      NON_CHILD_ATTRIBUTES = %i[element_order metadata_entries
+                                element_attributes edges].freeze
 
       module_function
 
       def names(klass)
         cache = Ractor.current[CACHE_KEY] ||= {}
         cache[klass] ||= klass.attributes.each_with_object([]) do |(name, definition), out|
+          next if NON_CHILD_ATTRIBUTES.include?(name)
+
           out << name if walkable?(definition)
         end.freeze
       end

@@ -124,8 +124,6 @@ module Metanorma
                 end
               when ::Ceradoc::CoreModel::Base
                 WalkableAttributes.names(node.class).each do |name|
-                  next if %i[element_order metadata_entries
-                             element_attributes edges].include?(name)
 
                   value = node.public_send(name)
                   collect_text(value, parts) if value.is_a?(Array) ||
@@ -147,8 +145,6 @@ module Metanorma
               end
               out << node if node.is_a?(::Ceradoc::CoreModel::ParagraphBlock)
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 collect_paragraphs(value, seen, out) if
@@ -249,8 +245,6 @@ module Metanorma
                 out << node
               end
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 collect_anchors(value, seen, out) if
@@ -275,8 +269,6 @@ module Metanorma
                 return nil
               end
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 next unless value.is_a?(Array) ||
