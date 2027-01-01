@@ -17,7 +17,6 @@ module Metanorma
               ::Ceradoc::CoreModel::MonospaceElement,
               ::Ceradoc::CoreModel::StemElement,
               ::Ceradoc::CoreModel::RawInlineElement,
-              ::Ceradoc::CoreModel::LinkElement,
               ::Ceradoc::CoreModel::TermElement,
               ::Ceradoc::CoreModel::SourceBlock,
               ::Ceradoc::CoreModel::ListingBlock,
@@ -102,6 +101,8 @@ module Metanorma
               return if skip
               return unless node.is_a?(::Ceradoc::CoreModel::InlineElement)
               return unless Array(node.children).empty?
+              return if node.is_a?(::Ceradoc::CoreModel::LinkElement) &&
+                !explicit_link_label?(node)
 
               content = node.content.to_s
               return unless content.include?("_")
@@ -114,6 +115,15 @@ module Metanorma
               node.children = updated
               node.content =
                 ::Ceradoc::CoreModel::InlineContent.text_of(updated)
+            end
+
+            # Only an explicit link label carries AsciiDoc markup; a bare
+            # URL's content is its target and is never emphasized.
+            def explicit_link_label?(node)
+              content = node.content.to_s
+              target = node.target.to_s
+              !content.empty? && content != target &&
+                content != target.sub(/\Amailto:/, "")
             end
 
             def split_text_children(children)

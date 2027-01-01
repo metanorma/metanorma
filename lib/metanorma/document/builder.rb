@@ -242,7 +242,9 @@ module Metanorma
 
       # Legacy biblio_renumber: the numeric metanorma docidentifiers in
       # non-normative, non-hidden references sections are renumbered
-      # consecutively across the document.
+      # consecutively across the document. A content citation that was
+      # resolved to the entry's identifier before renumbering carries the
+      # renumbered identifier afterwards (citeas).
       def renumber_bibliography(root)
         sections = []
         SiteModel::ModelWalker.each_node(root) do |node|
@@ -252,6 +254,7 @@ module Metanorma
             sections << node
           end
         end
+        citeas_updates = {}
         counter = 0
         sections.each do |section|
           next if section.hidden || section.normative
@@ -264,8 +267,39 @@ module Metanorma
               candidate.type.to_s == "metanorma" &&
                 candidate.content.to_s.match?(/\A\[\d+\]\z/)
             end
-            docid.content = "[#{counter}]" if docid
+            next unless docid
+
+            anchor = SiteModel::ModelWalker.reference_anchor(item).to_s
+            old_citeas = anchor.empty? ? nil : reference_citation(anchor)
+            docid.content = "[#{counter}]"
+            new_citeas = anchor.empty? ? nil : reference_citation(anchor)
+            next unless old_citeas && new_citeas && old_citeas != new_citeas
+
+            (citeas_updates[anchor] ||= {})[old_citeas] = new_citeas
           end
+        end
+        return if citeas_updates.empty?
+
+        update_bibliography_citeas(root, citeas_updates)
+      end
+
+      # The content citations whose identifier was renumbered: any reference
+      # element carrying a bibitemid and a citeas keeps the two in step.
+      def update_bibliography_citeas(root, updates)
+        element_classes = [
+          C::Inline::ErefElement,
+          C::ReferenceElements::SourceOrigin,
+          C::ReferenceElements::ReferenceToCitationElement,
+          C::ReferenceElements::Citation,
+        ]
+        SiteModel::ModelWalker.each_node(root) do |node|
+          next unless element_classes.any? { |klass| node.is_a?(klass) }
+
+          replacements = updates[node.bibitemid.to_s]
+          next unless replacements
+
+          replacement = replacements[node.citeas]
+          node.citeas = replacement if replacement
         end
       end
 

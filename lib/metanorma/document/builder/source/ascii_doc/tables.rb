@@ -337,20 +337,15 @@ module Metanorma
                   .split("%")
             end
 
-            def apply_column_specs(table, rows, positions = nil)
+            def apply_column_specs(table, rows, _positions = nil)
               columns = ::Metanorma::Document::Builder::TableColumns
                 .parse(table.cols)
               return if columns.empty?
 
               rows.each do |row|
-                column = 0
-                Array(row.cells).each do |cell|
-                  index = positions ? positions[cell] : nil
-                  spec = columns[index || column]
+                Array(row.cells).each_with_index do |cell, index|
+                  spec = columns[index]
                   apply_cell_column_spec(cell, spec, row) if spec
-                  base = index || column
-                  column = base +
-                    (cell.colspan.to_i.positive? ? cell.colspan.to_i : 1)
                 end
               end
             end

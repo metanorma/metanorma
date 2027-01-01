@@ -407,6 +407,94 @@ RSpec.describe Metanorma::Document::Builder::Source do
       expect(text).to include("of time.")
     end
 
+    it "parses emphasis inside an explicit link label" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        https://example.org/paper[_Metrologia_ *44* 294–302]
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      link = nodes_of(document, core::LinkElement).first
+      classes = Array(link.children).map { |c| c.class.name.split("::").last }
+
+      expect(link.target).to eq("https://example.org/paper")
+      expect(classes).to include("ItalicElement", "BoldElement")
+      expect(link.content.to_s).not_to include("_Metrologia_")
+      expect(link.content.to_s).to include("294–302")
+    end
+
+    it "applies column alignment by cell position after a colspan" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        [cols="<,<,^,^,^"]
+        |===
+        2+| Wide | 10 | 30 | 50
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      table = nodes_of(document, core::Table).first
+      cells = Array(table.rows.first.cells)
+
+      expect(cells[0].colspan).to eq(2)
+      expect(cells[1].alignment).to eq("left")
+      expect(cells[2].alignment).to eq("center")
+      expect(cells[3].alignment).to eq("center")
+    end
+
+    it "keeps the last column specifier of a stacked table header" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        [[table1]]
+        [cols=">,^,^"]
+        .Table title
+        [cols="<,<,<"]
+        |===
+        | A | B | C
+        |===
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      table = nodes_of(document, core::Table).first
+
+      expect(table.id).to eq("table1")
+      expect(table.title.to_s).to include("Table title")
+      expect(Array(table.cols)).to eq(%w[< < <])
+      text = nodes_of(document, core::TextContent).map(&:text).join
+      expect(text).not_to include("[table1]]")
+    end
+
+    it "keeps an escaped closing bracket inside an inline stem" do
+      source = <<~ADOC
+        = Example
+
+        == Clause
+
+        stem:[ii(bb Z) = [ii(bb B)^TT, ii(bb N)^TT, ii(bb R)^TT\\]^TT] gives estimates.
+
+        == Next
+
+        Next body.
+      ADOC
+      document = described_class.parse(source, format: :asciidoc)
+      stem = nodes_of(document, core::StemElement).first
+      expect(stem&.content.to_s).to eq(
+        "ii(bb Z) = [ii(bb B)^TT, ii(bb N)^TT, ii(bb R)^TT]^TT",
+      )
+      text = nodes_of(document, core::TextContent).map(&:text).join
+      expect(text).to include("gives estimates.")
+      expect(text).not_to include("\\]")
+      next_section = nodes_of(document, core::SectionElement)
+        .find { |section| section.title.to_s == "Next" }
+      expect(next_section).not_to be_nil
+    end
+
     it "carries a trailing anchor of an included file to the next include" do
       Dir.mktmpdir("anchor-include") do |dir|
         File.write(File.join(dir, "a.adoc"),

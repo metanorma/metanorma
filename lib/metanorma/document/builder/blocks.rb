@@ -287,6 +287,8 @@ module Metanorma
             C::AncillaryBlocks::FormulaBlock.new(stem: stem), node, path,
           )
           formula.unnumbered = true if node.attr("unnumbered").to_s == "true"
+          subsequence = node.attr("subsequence").to_s
+          formula.subsequence = subsequence unless subsequence.empty?
           append(parent, "formula", formula)
         end
 
@@ -309,6 +311,8 @@ module Metanorma
             node, path,
           )
           formula.unnumbered = true if node.attr("unnumbered").to_s == "true"
+          subsequence = node.attr("subsequence").to_s
+          formula.subsequence = subsequence unless subsequence.empty?
           append(parent, "formula", formula)
         end
 

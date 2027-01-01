@@ -263,6 +263,7 @@ module Metanorma
               lines = reattach_standalone_anchors(
                 join_block_footnotes(text.to_s),
               ).lines
+              lines = normalize_stacked_table_headers(lines)
               out = []
               fence = nil
               table = nil
@@ -322,6 +323,7 @@ module Metanorma
                   line = line.sub(/,([ \t]*\][ \t]*\r?\n?)\z/, '\1')
                   line = normalize_block_attribute_styles(line)
                 end
+                line = protect_stem_escaped_brackets(line)
                 # AsciiDoc's quoted monospace `"` + backtick span + `"`
                 # leaves the quotes literal around a monospace span in
                 # Asciidoctor; Ceradoc's parser reads it as a smart quote
@@ -368,6 +370,135 @@ module Metanorma
               return false if text.end_with?(" +")
 
               true
+            end
+
+            TABLE_DELIMITER_LINE = /\A\|={3,}[ \t]*\r?\n?\z/.freeze
+            TABLE_HEADER_ANCHOR =
+              /\A\[\[[^\[\]]+\]\](?:\[\[[^\[\]]+\]\])*\z/.freeze
+            TABLE_HEADER_ATTRIBUTE = /\A\[[^\[\]]*\]\z/.freeze
+            TABLE_HEADER_COLS = /\A\[[^\[\]]*\bcols\s*=/.freeze
+            TABLE_HEADER_TITLE = /\A\.[^.\s]/.freeze
+            private_constant :TABLE_DELIMITER_LINE, :TABLE_HEADER_ANCHOR,
+                             :TABLE_HEADER_ATTRIBUTE, :TABLE_HEADER_COLS,
+                             :TABLE_HEADER_TITLE
+
+            # A table block header carrying two `[cols]` attribute lists (with
+            # a title line between them) is read as paragraphs by the AsciiDoc
+            # front end: the anchor becomes `[id]]` text and the title line
+            # becomes part of a paragraph. Keep the last `cols` list (the one
+            # the legacy front end applies) ahead of the title so the header
+            # stays one block header.
+            def normalize_stacked_table_headers(lines)
+              return lines unless lines.any? do |line|
+                TABLE_DELIMITER_LINE.match?(line)
+              end
+
+              out = []
+              fence = nil
+              lines.each do |line|
+                stripped = line.strip
+                if fence
+                  fence = nil if stripped == fence
+                  out << line
+                  next
+                end
+                if %w[---- .... ++++ ////].include?(stripped)
+                  fence = stripped
+                  out << line
+                  next
+                end
+                if TABLE_DELIMITER_LINE.match?(line)
+                  start = out.length
+                  start -= 1 while start.positive? &&
+                    table_header_metadata_line?(out[start - 1].strip)
+                  header = out[start..] || []
+                  out[start..] = normalize_table_header_metadata(header)
+                end
+                out << line
+              end
+              out
+            end
+
+            def table_header_metadata_line?(text)
+              TABLE_HEADER_ANCHOR.match?(text) ||
+                TABLE_HEADER_ATTRIBUTE.match?(text) ||
+                TABLE_HEADER_TITLE.match?(text)
+            end
+
+            def normalize_table_header_metadata(header)
+              cols = header.select do |line|
+                TABLE_HEADER_COLS.match?(line.strip)
+              end
+              return header if cols.size < 2
+
+              anchors = []
+              titles = []
+              others = []
+              header.each do |line|
+                text = line.strip
+                if TABLE_HEADER_ANCHOR.match?(text)
+                  anchors << line
+                elsif TABLE_HEADER_TITLE.match?(text)
+                  titles << line
+                elsif !TABLE_HEADER_COLS.match?(text)
+                  others << line
+                end
+              end
+              anchors + others + [cols.last] + titles
+            end
+
+            # An inline stem macro carrying an escaped closing bracket
+            # (`stem:[... \] ...]`): the AsciiDoc front end reads the escaped
+            # bracket as the end of the macro and drops the rest into text.
+            # Stand the bracket in with a marker until the macro's real end.
+            STEM_BRACKET_MARKER = "\uE003"
+            private_constant :STEM_BRACKET_MARKER
+
+            def protect_stem_escaped_brackets(line)
+              return line unless line.include?("stem:[") && line.include?("\\]")
+
+              result = +""
+              index = 0
+              while (start = line.index("stem:[", index))
+                result << line[index...start]
+                cursor = start + "stem:[".length
+                closing = nil
+                while cursor < line.length
+                  if line[cursor] == "\\" && line[cursor + 1] == "]"
+                    cursor += 2
+                  elsif line[cursor] == "]"
+                    closing = cursor
+                    break
+                  else
+                    cursor += 1
+                  end
+                end
+                unless closing
+                  result << line[start..]
+                  return result
+                end
+                content = line[(start + "stem:[".length)...closing]
+                result << "stem:[" <<
+                  content.gsub("\\]", STEM_BRACKET_MARKER) << "]"
+                index = closing + 1
+              end
+              result << line[index..].to_s
+              result
+            end
+
+            def restore_stem_bracket_markers(core)
+              collect_nodes(core, [::Ceradoc::CoreModel::StemElement,
+                                   ::Ceradoc::CoreModel::TextContent]).each do |node|
+                if node.is_a?(::Ceradoc::CoreModel::StemElement)
+                  next unless node.content.to_s.include?(STEM_BRACKET_MARKER)
+
+                  node.content = node.content.to_s.gsub(STEM_BRACKET_MARKER, "]")
+                else
+                  next unless node.text.to_s.include?(STEM_BRACKET_MARKER)
+
+                  node.text = node.text.to_s.gsub(STEM_BRACKET_MARKER, "]")
+                end
+              end
             end
 
             ANCHOR_ONLY_LINE =
@@ -1337,6 +1468,7 @@ module Metanorma
               BareLinks.apply(core)
               Italics.wrap_links(core)
               truncate_malformed_role_spans(core)
+              restore_stem_bracket_markers(core)
               restore_novalid_markers(core, texts)
               recover_structured_bibitems(core, source_texts || texts)
               recover_appendix_bibliographies(core, source_texts || texts)
