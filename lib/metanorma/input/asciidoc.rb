@@ -362,8 +362,14 @@ module Metanorma
       private
 
       def rest_body(file, offset)
-        trailing = file.end_with?("\n") ? "\n" : ""
-        file[offset..].to_s.sub(/\n+\z/, "") + trailing
+        body = file[offset..].to_s
+        return "\n" if body.empty? && file.end_with?("\n")
+        return body unless body.end_with?("\n\n")
+
+        # Keep one trailing line feed, leaving other whitespace intact.
+        size = body.bytesize
+        size -= 1 while size.positive? && body.getbyte(size - 1) == "\n".ord
+        body.byteslice(0, size + 1)
       end
 
       # The lines of a source string, split off only as far as they are

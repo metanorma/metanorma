@@ -25,6 +25,20 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(rest).to eq("== Scope\nFirst paragraph.\n\nSecond paragraph.\n")
     end
 
+    it "collapses final newlines but keeps spaces and paragraph breaks" do
+      body = "== Scope\nFirst.\n\n\nCafé  \n"
+      expect(asciidoc.header("= T\n\n#{body}\n\n").last).to eq(body)
+    end
+
+    it "leaves an unterminated body without a final newline" do
+      body = "== Scope\nFirst.\n\nSecond."
+      expect(asciidoc.header("= T\n\n#{body}").last).to eq(body)
+    end
+
+    it "retains the final newline when only the header is present" do
+      expect(asciidoc.header("= T\n:novalid:\n\n").last).to eq("\n")
+    end
+
     it "keeps leading blank lines and the doctitle and attributes" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       input = "\n= Title\n:mn-document-class: iso\n\nBody paragraph.\n"
       hdr, rest = asciidoc.header(input)
