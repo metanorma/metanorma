@@ -2492,7 +2492,7 @@ module Metanorma
                   end
                 end
               else
-                [child]
+                [expand_cell_inline_child(child)]
               end
             end
             return normalize_cell_footnotes(result)
@@ -2537,10 +2537,52 @@ module Metanorma
                      else
                        parse_table_cell_inline(child.text.to_s)
                      end
+          elsif child.is_a?(CORE::InlineElement)
+            inline = [expand_cell_inline_child(child)]
           end
           prior = child
           inline && !inline.empty? ? inline : [child]
         end
+      end
+
+      # An inline element that arrived with its markup unparsed: ceradoc's
+      # multiline table-cell path keeps an emphasis run's content as raw
+      # text, and the whole-document inline passes skip table cells. Parse
+      # the content as inline content so nested emphasis and macros inside
+      # it become the elements the legacy front end parses.
+      CELL_INLINE_CONTENT_EXEMPT = [
+        CORE::MonospaceElement,
+        CORE::StemElement,
+        CORE::RawInlineElement,
+        CORE::TermElement,
+        CORE::LineBreakElement,
+        CORE::HardLineBreakElement,
+        CORE::FootnoteElement,
+      ].freeze
+      private_constant :CELL_INLINE_CONTENT_EXEMPT
+
+      def expand_cell_inline_child(child)
+        return child unless child.is_a?(CORE::InlineElement)
+        return child unless Array(child.children).empty?
+        return child if CELL_INLINE_CONTENT_EXEMPT.any? do |klass|
+          child.is_a?(klass)
+        end
+
+        content = child.content.to_s
+        if child.is_a?(CORE::LinkElement)
+          target = child.target.to_s
+          return child if content.empty? || content == target ||
+            content == target.sub(/\Amailto:/, "")
+        end
+        return child unless cell_markup_text?(content)
+
+        parsed = parse_table_cell_inline(content)
+        return child if parsed.empty? ||
+          parsed.any? { |node| !inline_child?(node) }
+
+        child.children = parsed
+        child.content = CORE::InlineContent.text_of(parsed)
+        child
       end
 
       # A text run that follows a hard line break inside a table cell
@@ -2576,7 +2618,9 @@ module Metanorma
           text.include?("<<") ||
           text.match?(/\[[^\]]+\]#/) ||
           text.match?(/\A\s*image::[^\[]+\[/) ||
-          text.match?(/\A\s*(?:NOTE|TIP|WARNING|CAUTION|IMPORTANT):/)
+          text.match?(/\A\s*(?:NOTE|TIP|WARNING|CAUTION|IMPORTANT):/) ||
+          text.match?(/\b(?:span|term|lang|index|index-range|cite|link|
+                          image|stem|latexmath|asciimath):/x)
       end
 
       def table_cell_text(cell, children)

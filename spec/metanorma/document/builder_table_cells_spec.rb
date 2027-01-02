@@ -459,4 +459,43 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(Array(td.ol)).to be_empty
     expect(td.text.join).to include("3. In the event of 4 digits")
   end
+
+  it "expands markup nested in an emphasis element of a cell" do
+    cell = core::TableCell.new(style: "asciidoc", children: [
+      core::TextContent.new(text: "("),
+      core::ItalicElement.new(
+        content: "Optional; meaningful only if *Cap* is " \
+                 "span:pdf-keyword[true]",
+      ),
+      core::TextContent.new(
+        text: ") values span:requirement[shall] be required.",
+      ),
+    ])
+    td = build_table(cell).tbody.tr.first.td.first
+    xml = td.to_xml
+    expect(xml).to include("<strong>Cap</strong>")
+    expect(xml).to include('<span class="pdf-keyword">true</span>')
+    expect(xml).to include('<span class="requirement">shall</span>')
+  end
+
+  it "parses nested markup in a multiline asciidoc cell" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="1a"]
+      |===
+      a| (_Optional; meaningful only if *Cap* is span:pdf-keyword[true]; PDF 1.7_) An array that span:requirement[shall] be used.
+
+      Default value: `[ 0.0 0.0 ]`.
+      |===
+    ADOC
+
+    td = root.sections.clause.first.tables.first.tbody.tr.first.td.first
+    xml = td.to_xml
+    expect(xml).to include("<strong>Cap</strong>")
+    expect(xml).to include('<span class="pdf-keyword">true</span>')
+    expect(xml).to include('<span class="requirement">shall</span>')
+  end
 end
