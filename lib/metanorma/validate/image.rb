@@ -1,6 +1,10 @@
 require "svg_conform"
 require "png_conform"
 require "yaml"
+require "crass"
+require "uri"
+require "tempfile"
+require "fontisan"
 require_relative "../standoc/conform_profiles"
 
 module Metanorma
@@ -8,6 +12,16 @@ module Metanorma
     class Validate
       module Image
         SVG_NS = "http://www.w3.org/2000/svg".freeze
+        SVG_TEXT_XPATH = ".//*[local-name() = 'text' or " \
+                         "local-name() = 'textArea'][normalize-space()]".freeze
+        SVG_FONT_XPATH = ".//m:font[m:font-face[normalize-space(@font-family)]]" \
+                         "/m:glyph[string-length(@unicode) > 0]" \
+                         "[normalize-space(@d) or m:*]".freeze
+        # first bytes of a WOFF, WOFF2, OpenType, TrueType or collection file
+        FONT_SIGNATURE_RE = /\A(?:wOFF|wOF2|OTTO|true|ttcf|\x00\x01\x00\x00)/n
+        # Only shorten complete URLs. Let Crass decode CSS escapes such as
+        # line continuations in quoted strings before checking the font.
+        LONG_DATA_URI_RE = %r{data:[^,"'()\s:]*,[\w+/=%-]{64,}(?=["']|\s*\))}i
 
         def image_validate(doc)
           image_exists(doc)
@@ -153,6 +167,7 @@ module Metanorma
         def svg_validate(doc)
           profile = svg_conform_profile
           profile.nil? and return
+          svg_fonts_validate(doc)
           validator = SvgConform::Validator.new(mode: :sax)
           engine = SvgConform::RemediationEngine.new(profile)
           @svg_remediation_cache = {}
@@ -182,6 +197,175 @@ module Metanorma
           svg_error("STANDOC_57", svg, result.warnings, display: false)
           svg_reference_violations(svg, result)
           result
+        end
+
+        # fonts="embedded" asks for the SVG's own fonts: warn when its text
+        # has none to use, as the document fonts will render it instead. An
+        # altmedia source can override the image's choice.
+        def svg_fonts_validate(doc)
+          images = "//image[@fonts='embedded' or altsource[@fonts='embedded']]"
+          doc.xpath(images).each do |i|
+            missing = [i, *i.xpath("./altsource")].any? do |source|
+              (source["fonts"] || i["fonts"]) == "embedded" &&
+                svg_lacks_fonts?(source)
+            end
+            @log.add("STANDOC_80", i.parent) if missing
+          end
+        end
+
+        def svg_lacks_fonts?(img)
+          svg = svg_document(img) or return false
+          svg.at_xpath(SVG_TEXT_XPATH) or return false
+          # Profiles allowing SVG fonts can supply glyphs as paths or
+          # child graphics without any CSS @font-face rule.
+          return false if svg.at_xpath(SVG_FONT_XPATH, "m" => SVG_NS)
+
+          svg.xpath(".//*[local-name() = 'style']")
+            .none? { |style| css_embeds_font?(style.text) }
+        end
+
+        # Keep large font payloads out of the CSS tokenizer, then inspect
+        # the original bytes only for URLs used by a font-face src.
+        def css_embeds_font?(css)
+          urls = {}
+          short_css = css.gsub(LONG_DATA_URI_RE) do |uri|
+            key = "data:,#{urls.size}"
+            urls[key] = uri
+            key
+          end
+          css_font_faces(short_css).any? do |rule|
+            descriptors = Crass.parse_properties(rule)
+              .select { |n| n[:node] == :property }
+              .to_h { |n| [n[:name].downcase, n] }
+            family = descriptors.dig("font-family", :children)
+            family&.any? { |n| font_family_name?(n) } or next
+            css_urls(descriptors["src"]).any? do |url|
+              font_data_uri?(urls.fetch(url, url))
+            end
+          end
+        end
+
+        def font_family_name?(token)
+          %i[ident string].include?(token[:node]) && !token[:value].strip.empty?
+        end
+
+        # the body of each @font-face, also of those inside @media and the like
+        def css_font_faces(css)
+          Crass.parse(css).select { |n| n[:node] == :at_rule && n[:block] }
+            .flat_map do |rule|
+            body = Crass::Parser.stringify(rule[:block])
+            rule[:name].casecmp?("font-face") ? [body] : css_font_faces(body)
+          end
+        end
+
+        # Crass has a node for url(x), and a function holding a string for
+        # url("x")
+        def css_urls(property)
+          (property ? property[:children] : []).filter_map do |n|
+            case n[:node]
+            when :url then n[:value]
+            when :function
+              n[:name].casecmp?("url") &&
+                n[:value].find { |v| v[:node] == :string }&.dig(:value)
+            end
+          end
+        end
+
+        def font_data_uri?(uri)
+          meta, data = uri.b.match(/\A\s*data:([^,]*),(.*)/mi)&.captures
+          data or return false
+          bytes = URI::DEFAULT_PARSER.unescape(data)
+          if /;\s*base64\s*\z/i.match?(meta)
+            payload = bytes.delete(" \t\r\n\f")
+            payload << ("=" * (-payload.size % 4)) unless payload.end_with?("=")
+            bytes = Base64.strict_decode64(payload)
+          end
+          FONT_SIGNATURE_RE.match?(bytes) && font_has_glyphs?(bytes)
+        rescue ArgumentError
+          false
+        end
+
+        def font_has_glyphs?(bytes)
+          return false unless valid_woff_lengths?(bytes)
+
+          Tempfile.create("svg-font", binmode: true) do |file|
+            file.write(bytes)
+            file.flush
+            readable_font?(file.path)
+          end
+        end
+
+        def valid_woff_lengths?(bytes)
+          return true unless bytes.start_with?("wOFF", "wOF2")
+          return false unless bytes.unpack1("@8N") == bytes.bytesize
+          return true unless bytes.start_with?("wOF2")
+
+          # Fontisan passes totalCompressedSize directly to IO#read. The
+          # compressed block must fit after the 48-byte WOFF2 header.
+          bytes.bytesize >= 48 &&
+            bytes.unpack1("@20N").between?(1, bytes.bytesize - 48)
+        end
+
+        # Malformed tables can surface as ordinary Ruby errors throughout
+        # font loading and glyph lookup. Treat a failed probe as unreadable.
+        def readable_font?(path)
+          font = Fontisan::FontLoader.load(path)
+          font.valid? && mapped_glyph?(font)
+        rescue StandardError
+          false
+        end
+
+        # A symbol or Macintosh font may have no Unicode subtable. Check each
+        # encoding for a readable glyph, without matching it to the SVG text.
+        def mapped_glyph?(font)
+          cmap = font.table("cmap") or return false
+          data = font.table_data("cmap")
+          glyphs = Fontisan::GlyphAccessor.new(font)
+          cmap.read_encoding_records(data).any? do |record|
+            table = cmap.extract_subtable_data(record, data) or next
+            cmap_glyph_ids(cmap, table).any? do |id|
+              id.positive? && glyphs.glyph_for_id(id)
+            end
+          end
+        end
+
+        def cmap_glyph_ids(cmap, table)
+          mappings = {}
+          case table.unpack1("n")
+          when 0 # byte encoding table
+            return table.byteslice(6, 256).bytes if table.bytesize >= 262
+          when 6 # trimmed array
+            table.bytesize >= 10 or return []
+            count = table.unpack1("@8n")
+            return table.unpack("@10n#{count}") if table.bytesize >= 10 + (count * 2)
+          when 4 then cmap.parse_format_4(table, mappings)
+          when 12 then cmap.parse_format_12(table, mappings)
+          end
+          mappings.values
+        end
+
+        def svg_document(img)
+          inline = img.at("./m:svg", "m" => SVG_NS)
+          return inline if inline
+
+          src = img["src"]
+          return if src.to_s.empty? || Vectory::Utils::url?(src)
+          return unless img["mimetype"] == "image/svg+xml"
+
+          svg = svg_source(src)
+          svg && !svg.include?("\0") and Moxml.parse(svg, strict: false)&.root
+        end
+
+        def svg_source(src)
+          if Vectory::Utils::datauri?(src)
+            meta, data = src.split(",", 2)
+            data or return
+            data = URI::DEFAULT_PARSER.unescape(data)
+            /;base64\z/i.match?(meta) ? Base64.decode64(data) : data
+          else
+            path = expand_path(src)
+            File.binread(path) if path && File.file?(path)
+          end
         end
 
         # we are ignoring external references as out of our scope to resolve;
