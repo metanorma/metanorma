@@ -40,7 +40,7 @@ module Metanorma
           @pass = false
           @delimln = nil
         elsif /^:[^ :]+:($| )/.match?(text) &&
-            (@prev_line.empty? || @middoc_docattr)
+            (@prev_line == "" || @middoc_docattr)
           @pass = true
           @middoc_docattr = true
         end

@@ -383,20 +383,21 @@ module Metanorma
     end
 
     def process_input_adoc_hdr(file, options)
-      hdr, rest = Metanorma::Input::Asciidoc.new.header(file)
+      input = Metanorma::Input::Asciidoc.new
+      hdr, rest = input.header(file, for_compile: true)
       attrs = hdr.split("\n")
       options[:asciimath] and attrs << ":mn-keep-asciimath:"
-      # The converter decides whether to validate from the document
-      # attribute, not from the compile options: carry the caller's
-      # no-valid request into the header so member compiles honour it.
-      no_valid?(options) and attrs << ":novalid:"
+      # Carry the no-valid request into an existing header. A document
+      # without one gets the attribute from Input::Asciidoc alone: a line
+      # added here would close the header before an included title.
+      no_valid?(options) && !attrs.empty? and attrs << ":novalid:"
       process_input_adoc_overrides(attrs, options)
       processed_adoc_header(attrs, rest)
     end
 
     def processed_adoc_header(attrs, rest)
       @adoc_header = "#{attrs.join("\n")}\n"
-      "#{@adoc_header}\n#{rest}"
+      "#{@adoc_header}#{rest}"
     end
 
     def process_input_adoc_overrides(attrs, options)
@@ -431,6 +432,8 @@ module Metanorma
       file = process_input_adoc_hdr(file, options)
       file = process_input_adoc_includes(file, filename, options[:base_dir])
       update_options_after_preprocessing(file, options, @adoc_header)
+      # Input::Asciidoc sets the document attribute before includes expand.
+      options[:novalid] = true if no_valid?(options)
       [file, input_to_isodoc_with_bibdata(file, filename, options)]
     end
 
@@ -487,7 +490,7 @@ module Metanorma
     def process_compile_dummy(flavor)
       file = Tempfile.new(%w(tmp .adoc))
       file.write <<~OUTPUT
-        Document Title
+        = Document Title
         :flavor: #{flavor}
         :mn-output-extensions: xml, presentation
 

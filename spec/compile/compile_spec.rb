@@ -19,6 +19,314 @@ RSpec.describe Metanorma::Compile do
     fail "Unexpected exit encountered"
   end
 
+  describe "compiling AsciiDoc headers" do
+    include DocxReader
+
+    let(:adoc) do
+      <<~ADOC
+        = T
+        :docnumber: 1
+        :docidentifier: X 1
+        :mn-document-class: standoc
+        :novalid:
+
+        == Scope
+        Body one.
+
+        == Second
+        Body two.
+
+        == Third
+        Body three.
+      ADOC
+    end
+
+    def compile_outputs(content, docx: false, **options)
+      Dir.mktmpdir do |dir|
+        input = File.join(dir, "t.adoc")
+        File.write(input, content)
+        yield dir if block_given?
+        formats = %i[xml presentation html]
+        formats << :docx if docx
+        described_class.new.compile(
+          input, extension_keys: formats, base_dir: dir,
+                 output_dir: dir, install_fonts: false, **options
+        )
+        read_outputs(dir, docx)
+      end
+    end
+
+    def read_outputs(dir, docx)
+      outputs = %w[xml presentation.xml html].map do |ext|
+        File.read(File.join(dir, "t.#{ext}"))
+      end
+      outputs << docx_body_text(File.join(dir, "t.docx")) if docx
+      outputs
+    end
+
+    ["\uFEFF", "////\nLicence\n////\n", "[[doc]]\n"].each do |prefix|
+      it "infers the type with #{prefix.inspect} before the title" do
+        outputs = compile_outputs("#{prefix}#{adoc}")
+        expect(outputs).to all(include("Body one."))
+      end
+    end
+
+    [1, 2].each do |count|
+      it "keeps novalid out of a body of #{count} includes",
+         :aggregate_failures do
+        outputs = compile_included_sections(count)
+        expect(outputs).to all(include("Body #{count}."))
+        expect(outputs.join).not_to include(":novalid:")
+      end
+    end
+
+    it "keeps an included paragraph together with its continuation" do
+      input = "= T\n\ninclude::start.adoc[]\ncontinued.\n"
+      outputs = compile_outputs(input, type: "standoc") do |dir|
+        File.write(File.join(dir, "start.adoc"), "== Scope\nParagraph\n")
+      end
+      expect(outputs).to all(match(/Paragraph\s+continued\./))
+    end
+
+    { header: {}, option: { novalid: true } }.each do |source, options|
+      it "keeps #{source} novalid before an include adjacent to the header",
+         :aggregate_failures do
+        header = adoc.split("\n\n").first
+        header = header.delete_suffix("\n:novalid:") if source == :option
+        outputs = compile_adjacent_include(header, options)
+        expect(outputs).to all(include("Included paragraph."))
+        expect(outputs.join).not_to include(":novalid:")
+      end
+    end
+
+    def compile_adjacent_include(header, options)
+      input = "#{header}\ninclude::body.adoc[]\n"
+      compile_outputs(input, docx: true, **options) do |dir|
+        body = "\n== Scope\nIncluded paragraph.\n"
+        File.write(File.join(dir, "body.adoc"), body)
+      end
+    end
+
+    context "when a directive ends the header" do
+      let(:header) { adoc.split("\n:novalid:").first }
+      let(:directive) { "include::attrs.adoc[]" }
+      let(:metadata) { %w[77 9 Inctitle] }
+
+      def compile_metadata(lines, **options)
+        input = "#{lines}\n\n== Scope\nBody one.\n"
+        xml = compile_outputs(input, type: "standoc", **options) do |dir|
+          attrs = ":docnumber: 77\n:edition: 9\n:title-main-en: Inctitle\n"
+          File.write(File.join(dir, "attrs.adoc"), attrs)
+        end.first
+        bib = Nokogiri::XML(xml).remove_namespaces!.at_xpath("/metanorma/bibdata")
+        %w[docnumber edition title[@type='main']].map do |path|
+          bib.at_xpath(path)&.text
+        end
+      end
+
+      it "reads metadata supplied by the last include" do
+        expect(compile_metadata("#{header}\n#{directive}")).to eq(metadata)
+      end
+
+      it "reads included metadata after a novalid attribute" do
+        input = "#{header}\n:novalid:\n#{directive}"
+        expect(compile_metadata(input)).to eq(metadata)
+      end
+
+      it "reads included metadata with the novalid option" do
+        input = "#{header}\n#{directive}"
+        expect(compile_metadata(input, novalid: true)).to eq(metadata)
+      end
+
+      it "reads an attributes include immediately after the title" do
+        expect(compile_metadata("= T\n#{directive}")).to eq(metadata)
+      end
+
+      it "reads metadata from a conditional include" do
+        input = "#{header}\nifndef::zz[]\n#{directive}\nendif::[]"
+        expect(compile_metadata(input, novalid: true)).to eq(metadata)
+      end
+
+      [false, true].each do |novalid|
+        it "applies a final inline conditional with novalid=#{novalid}" do
+          input = "#{header}\nifndef::zz[:edition: 9]"
+          expect(compile_metadata(input, novalid: novalid)).to eq(%w[1 9 T])
+        end
+      end
+
+      it "keeps a blank-separated body include out of the metadata" do
+        input = "#{header}\n\n#{directive}"
+        expect(compile_metadata(input)).to eq(["1", nil, "T"])
+      end
+    end
+
+    it "infers the type after a blank-separated author and revision" do
+      input = adoc.sub("= T\n", "= T\n\nAuthor Name\nv1.0, 2026-01-01\n\n")
+      expect(compile_outputs(input)).to all(include("Body one."))
+    end
+
+    it "infers the type when an attribute precedes the author",
+       :aggregate_failures do
+      input = adoc.sub(":docnumber: 1", ":docnumber: 1\nAuthor Name")
+      outputs = compile_outputs(input, docx: true)
+      expect(outputs).to all(include("Body one."))
+      expect(outputs.join).not_to match(/:mn-document-class:|:novalid:/)
+    end
+
+    ["ifndef::anon[]", "ifdef::pub[]"].each do |condition|
+      it "infers the document class after an author in #{condition}" do
+        input = "= T\n#{condition}\nJo Doe <a@b.c>\nendif::[]\n" \
+                ":docnumber: 1\n:mn-document-class: standoc\n\n" \
+                "== Scope\nBody one.\n"
+        expect(compile_outputs(input).first).to include("Body one.")
+      end
+    end
+
+    it "keeps attributes adjacent to a separated author out of the body",
+       :aggregate_failures do
+      input = adoc.sub("= T\n", "= T\n\nAuthor Name\n")
+      outputs = compile_outputs(input, docx: true)
+      expect(outputs).to all(include("Body one."))
+      expect(outputs.join).not_to match(/:mn-document-class:|:novalid:/)
+    end
+
+    def compile_included_sections(count)
+      header = adoc.split("\n\n").first
+      includes = (1..count).map { |i| "include::s#{i}.adoc[]" }
+      input = "#{header}\n\n#{includes.join("\n\n")}\n"
+      compile_outputs(input, type: "standoc") do |dir|
+        (1..count).each do |i|
+          path = File.join(dir, "s#{i}.adoc")
+          File.write(path, "== Clause #{i}\nBody #{i}.\n")
+        end
+      end
+    end
+
+    ["// lead", ":foo: 1"].each do |prefix|
+      it "infers the type after #{prefix} and a blank line" do
+        outputs = compile_outputs("#{prefix}\n\n#{adoc}")
+        expect(outputs).to all(include("Body one."))
+      end
+    end
+
+    it "infers the type from a conditional after a blank line" do
+      input = adoc.sub(":mn-document-class: standoc") do |entry|
+        "\nifndef::foo[]\n#{entry}\nendif::[]"
+      end
+      expect(compile_outputs(input)).to all(include("Body one."))
+    end
+
+    context "when the body starts with a false conditional" do
+      let(:header) { adoc.split("\n\n").first }
+      let(:body) { "== Scope\nBody one stem:[x^2].\n" }
+      let(:stem) { '<stem block="false" type="AsciiMath">x^2</stem>' }
+
+      it "keeps AsciiMath in the included section after the conditional" do
+        input = "#{header}\n\nifdef::draft[]\ninclude::note.adoc[]\n" \
+                "endif::[]\ninclude::body.adoc[]\n"
+        expect(compile_with_includes(input)).to include(stem)
+      end
+
+      it "keeps AsciiMath in the inline section after the conditional" do
+        input = "#{header}\n\nifdef::draft[]\nDraft note.\nendif::[]\n#{body}"
+        outputs = compile_outputs(input, type: "standoc", asciimath: true)
+        expect(outputs.first).to include(stem)
+      end
+
+      def compile_with_includes(input)
+        compile_outputs(input, type: "standoc", asciimath: true) do |dir|
+          File.write(File.join(dir, "note.adoc"), "Draft note.\n")
+          File.write(File.join(dir, "body.adoc"), body)
+        end.first
+      end
+    end
+
+    context "when a body attribute separates two includes" do
+      let(:header) { adoc.split("\n:novalid:").first }
+      let(:first_include) { "include::s1.adoc[]" }
+
+      def compile_stems(first, **options)
+        input = "#{header}\n\n#{first}\n\n:foo: bar\n\ninclude::s2.adoc[]\n"
+        xml = compile_outputs(input, asciimath: true, **options) do |dir|
+          File.write(File.join(dir, "s1.adoc"), "== Scope\nOne stem:[x^2].\n")
+          second = "== Second\nTwo stem:[y^2] {foo}.\n"
+          File.write(File.join(dir, "s2.adoc"), second)
+        end.first
+        Nokogiri::XML(xml).remove_namespaces!
+      end
+
+      [false, true].each do |novalid|
+        it "keeps both stems as AsciiMath with novalid=#{novalid}",
+           :aggregate_failures do
+          xml = compile_stems(first_include, novalid: novalid)
+          expect(xml.xpath("//stem[@type='AsciiMath']").map(&:text))
+            .to eq(%w[x^2 y^2])
+          expect(xml.at_xpath("//sections").text).to include("bar.")
+        end
+      end
+
+      it "keeps both stems as AsciiMath after a conditional include" do
+        xml = compile_stems("ifndef::zz[]\n#{first_include}\nendif::[]")
+        expect(xml.xpath("//stem[@type='AsciiMath']").map(&:text))
+          .to eq(%w[x^2 y^2])
+      end
+    end
+
+    it "infers the type after a block comment containing a blank line" do
+      comment = "////\nLicence text\n\nmore licence text\n////"
+      input = adoc.sub(":docidentifier: X 1", comment).sub(":novalid:\n", "")
+      expect(compile_outputs(input)).to all(include("Body one."))
+    end
+
+    context "with a backslash-continued description" do
+      let(:description) do
+        <<~'ADOC'
+          :description: foo \
+          barcont
+        ADOC
+      end
+      let(:before_title) do
+        "// c\n#{description}" + adoc.sub(":novalid:\n", "")
+      end
+
+      { inferred: {}, explicit: { type: "standoc" } }.each do |source, options|
+        it "keeps the header out of the body with an #{source} type",
+           :aggregate_failures do
+          outputs = compile_outputs(before_title, docx: true, **options)
+          expect(outputs).to all(include("Body one."))
+          expect(outputs.join).not_to match(/barcont\s+= T|:docnumber:/)
+        end
+      end
+
+      it "keeps novalid after a separated description out of the body",
+         :aggregate_failures do
+        input = adoc.sub(":mn-document-class: standoc\n", "")
+          .sub(":docidentifier:") { "\n#{description}:docidentifier:" }
+        outputs = compile_outputs(input, type: "standoc", docx: true)
+        expect(outputs).to all(include("Body two."))
+        expect(outputs.join).not_to match(/:docidentifier:|:novalid:/)
+      end
+    end
+
+    { header: {}, option: { novalid: true } }.each do |source, options|
+      it "keeps novalid out of the body when set by the #{source}",
+         :aggregate_failures do
+        adoc.sub!(":novalid:\n", "") if source == :option
+        outputs = compile_outputs(adoc, type: "standoc", docx: true, **options)
+        expect(outputs).to all(include("Body two."))
+        expect(outputs.join).not_to include(":novalid:")
+      end
+    end
+
+    it "keeps novalid out of a document starting with a section",
+       :aggregate_failures do
+      body = adoc[adoc.index("== Scope")..]
+      outputs = compile_outputs(body, type: "standoc", novalid: true)
+      expect(outputs).to all(include("Body one."))
+      expect(outputs.join).not_to include(":novalid:")
+    end
+  end
+
   it "passes asciidoc options onto isodoc" do
     log = Metanorma::Utils::Log.new
     mock_iso_processor_output(

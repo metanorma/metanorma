@@ -25,6 +25,20 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(rest).to eq("== Scope\nFirst paragraph.\n\nSecond paragraph.\n")
     end
 
+    it "collapses final newlines but keeps spaces and paragraph breaks" do
+      body = "== Scope\nFirst.\n\n\nCafé  \n"
+      expect(asciidoc.header("= T\n\n#{body}\n\n").last).to eq(body)
+    end
+
+    it "leaves an unterminated body without a final newline" do
+      body = "== Scope\nFirst.\n\nSecond."
+      expect(asciidoc.header("= T\n\n#{body}").last).to eq(body)
+    end
+
+    it "retains the final newline when only the header is present" do
+      expect(asciidoc.header("= T\n:novalid:\n\n").last).to eq("\n")
+    end
+
     it "keeps leading blank lines and the doctitle and attributes" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
       input = "\n= Title\n:mn-document-class: iso\n\nBody paragraph.\n"
       hdr, rest = asciidoc.header(input)
@@ -57,6 +71,67 @@ RSpec.describe Metanorma::Input::Asciidoc do
       expect(hdr).to include("Author Name", ":mn-document-class: iso",
                              ":mn-output-extensions: xml,html")
       expect(rest).to eq("Body paragraph.\n\nAnother paragraph.\n")
+    end
+
+    it "ends before a body include directly after the last attribute" do
+      header = "= Title\n:mn-document-class: standoc\n:novalid:\n"
+      body = "include::body.adoc[]\n"
+      expect(asciidoc.header(header + body)).to eq([header, body])
+    end
+
+    it "keeps attributes interleaved with author and revision lines" do
+      header = "= Title\n:docnumber: 1\nAuthor Name\n:lang: en\n" \
+               "v1.0, 2026-01-01\n:mn-document-class: standoc\n:novalid:\n"
+      body = "include::body.adoc[]\n"
+      expect(asciidoc.header(header + body)).to eq([header, body])
+    end
+
+    it "finds the flavor after a continued attribute and an author" do
+      input = "= Title\n:description: foo \\\nbar\n// note\nAuthor Name\n" \
+              "\n:flavor: standoc\n\n== Scope"
+      expect(asciidoc.extract_metanorma_options(input)).to eq(type: "standoc")
+    end
+
+    it "leaves paragraph-local attributes in the body" do
+      header = "= Title\n:docnumber: 1\n"
+      body = "First paragraph.\n\n:example: value\n\nSecond paragraph.\n"
+      expect(asciidoc.header("#{header}\n#{body}")).to eq([header, body])
+    end
+
+    it "keeps a conditional author with the following class attribute" do
+      header = "= T\nifndef::anon[]\nJo Doe <a@b.c>\nendif::[]\n" \
+               ":mn-document-class: standoc\n"
+      expect(asciidoc.header("#{header}\n== Scope")).to eq([header, "== Scope"])
+    end
+
+    it "ends before a body include even if a later block sets an attribute" do
+      header = "= T\n:mn-document-class: standoc\n"
+      body = "include::s1.adoc[]\n\n:foo: bar\n\ninclude::s2.adoc[]\n"
+      expect(asciidoc.header("#{header}\n#{body}")).to eq([header, body])
+    end
+
+    ["Author Name", "v1.0, 2026-01-01", "Author Name\nv1.0, 2026-01-01"]
+      .each do |details|
+        it "finds the flavor after a blank line and #{details.inspect}" do
+          input = "= Title\n\n#{details}\n\n:flavor: standoc\n\n== Scope"
+          expect(asciidoc.extract_metanorma_options(input))
+            .to eq(type: "standoc")
+        end
+      end
+
+    it "keeps an adjacent attribute after a separated author line" do
+      header = "= Title\n\nAuthor Name\n:mn-document-class: standoc\n"
+      expect(asciidoc.header("#{header}\nBody.\n")).to eq([header, "Body.\n"])
+    end
+
+    it "finds the flavor after a revision separated from the author" do
+      input = "= Title\nAuthor Name\n\nv1.0, 2026-01-01\n\n:flavor: standoc\n"
+      expect(asciidoc.extract_metanorma_options(input)).to eq(type: "standoc")
+    end
+
+    it "keeps the first paragraph in the body when no attributes follow" do
+      body = "First paragraph.\n\nSecond paragraph.\n"
+      expect(asciidoc.header("= Title\n\n#{body}")).to eq(["= Title\n", body])
     end
 
     it "keeps blank-separated attribute entries and comments" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations

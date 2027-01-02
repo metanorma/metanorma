@@ -408,6 +408,94 @@ RSpec.describe Metanorma::Input::Asciidoc do
     end
   end
   describe "header extraction" do
+    let(:commented_header) do
+      <<~ADOC
+        = T
+        :docnumber: 1
+        ////
+        Licence text
+
+        more licence text
+        ////
+        :mn-document-class: standoc
+        :novalid:
+      ADOC
+    end
+
+    it "keeps a multiline comment and the following attributes in the header",
+       :aggregate_failures do
+      body = "== Scope\nBody one.\n\n== Second\nBody two.\n"
+      input = "#{commented_header}\n#{body}"
+      expect(described_class.new.header(input)).to eq([commented_header, body])
+      expect(described_class.new.extract_metanorma_options(input))
+        .to eq(type: "standoc", novalid: true)
+    end
+
+    ["[%hardbreaks]\n= T", "# T", "Title\n====="].each do |title|
+      it "reads options after the title #{title.inspect}" do
+        input = "#{title}\n:mn-document-class: standoc\n:novalid:\n\n== Scope"
+        expect(described_class.new.extract_metanorma_options(input))
+          .to eq(type: "standoc", novalid: true)
+      end
+    end
+
+    ["// lead", ":foo: 1"].each do |prefix|
+      it "finds the document class after #{prefix} and a separated title" do
+        input = "#{prefix}\n\n= T\n:mn-document-class: standoc\n\n== Scope"
+        expect(described_class.new.extract_metanorma_options(input))
+          .to eq(type: "standoc")
+      end
+    end
+
+    ["ifdef::foo[]", "ifndef::foo[]", "include::a.adoc[]"].each do |directive|
+      it "reads attributes after a blank line and #{directive}" do
+        input = "= T\n:foo: 1\n\n#{directive}\n:mn-document-class: standoc\n"
+        input << "endif::[]\n" unless directive.start_with?("include")
+        input << "\n== Scope"
+        options = described_class.new.extract_metanorma_options(input)
+        expect(options).to eq(type: "standoc")
+      end
+    end
+
+    it "detects the document class after two blank lines" do
+      input = "= T\n\n\n:mn-document-class: standoc\n\n== Scope"
+      options = described_class.new.extract_metanorma_options(input)
+      expect(options[:type]).to eq("standoc")
+    end
+
+    it "keeps only includes preceding a title or attributes in the header" do
+      header = "include::setup.adoc[]\n= T\n\ninclude::attrs.adoc[]\n:foo: 1\n"
+      body = "include::a.adoc[]\ninclude::b.adoc[]\ncontinued.\n"
+      expect(described_class.new.header("#{header}\n#{body}"))
+        .to eq([header, body])
+    end
+
+    it "keeps a leading include with a titleless paragraph" do
+      body = "include::start.adoc[]\ncontinued.\n"
+      expect(described_class.new.header(body).last).to eq(body)
+    end
+
+    it "keeps a conditional include and its directives together in the body" do
+      body = "ifdef::draft[]\ninclude::note.adoc[]\nendif::[]\n== Scope"
+      expect(described_class.new.header("= T\n\n#{body}"))
+        .to eq(["= T\n", body])
+    end
+
+    it "keeps a closed header conditional with an attribute and include" do
+      input = "= T\n\nifndef::draft[]\n:mn-document-class: standoc\n" \
+              "include::attrs.adoc[]\nendif::[]\n\n== Scope"
+      expect(described_class.new.extract_metanorma_options(input))
+        .to eq(type: "standoc")
+    end
+
+    it "splits before the outer condition even after a nested attribute" do
+      header = "= T\n\nifndef::other[]\n:flavor: standoc\nendif::[]\n"
+      body = "ifdef::draft[]\nifndef::final[]\n:foo: 1\nendif::[]\n" \
+             "Draft note.\nendif::[]\n== Scope"
+      expect(described_class.new.header("#{header}\n#{body}"))
+        .to eq([header, body])
+    end
+
     it "spans blank lines between the doctitle and the attributes" do
       input = <<~INPUT
         = Document title
@@ -455,6 +543,12 @@ RSpec.describe Metanorma::Input::Asciidoc do
       hdr, rest = Metanorma::Input::Asciidoc.new.header(input)
       expect(hdr).to include("line two")
       expect(rest).to start_with("== Scope")
+    end
+
+    it "reads attributes after successive backslash continuations" do
+      input = "= T\n\n:description: foo \\\nbar \\\nbaz\n:novalid:\n\n== Scope"
+      expect(described_class.new.extract_metanorma_options(input))
+        .to eq(novalid: true)
     end
 
     it "handles an attribute entry ending the file without a newline" do

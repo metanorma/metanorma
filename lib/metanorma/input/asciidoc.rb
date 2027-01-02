@@ -82,65 +82,170 @@ module Metanorma
       # the remaining slice of +file+.
       #
       # @param file [String] raw Asciidoc source.
+      # @param for_compile [Boolean] attach separated author lines to the
+      #   title and retain the original separator in the remaining source.
       # @return [Array<(String, String), (nil, nil)>] +[header, body]+;
       #   +[nil, nil]+ if +file+ does not split.
-      # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity
-      # rubocop:disable Metrics/MethodLength, Metrics/PerceivedComplexity
-      def header(file)
+      def header(file, for_compile: false)
         file or return [nil, nil]
-        trailing = file.end_with?("\n") ? "\n" : ""
-        blank = ->(l) { l.match?(/\A\s*\z/) }
-        attr_like = ->(l) { l.match?(%r{\A//}) || l.match?(/\A:/) }
-        lines = []
-        offsets = []
-        pos = 0
-        read_line = lambda do
-          next if pos >= file.length
-
-          offsets << pos
-          nl = file.index("\n", pos)
-          if nl
-            lines << file[pos...nl]
-            pos = nl + 1
-          else
-            lines << file[pos..]
-            pos = file.length
-          end
-          next unless pos >= file.length
-
-          while !lines.empty? && lines.last == ""
-            lines.pop
-            offsets.pop
-          end
-        end
-        line_at = lambda do |i|
-          read_line.call while lines.length <= i && pos < file.length
-          lines[i]
-        end
-        first = 0
-        first += 1 while line_at.call(first) && blank.(line_at.call(first))
-        return ["\n", trailing] unless line_at.call(first)
-
-        # A document starting with blank lines and no doctitle or
-        # attribute entry has no header: the leading blanks are not a
-        # header boundary but must not swallow the body either.
-        if first.positive? && !attr_like.(line_at.call(first)) &&
-            !line_at.call(first).to_s.start_with?("= ")
-          return ["\n", rest_body(file, offsets[first], trailing)]
-        end
-
-        boundary = header_boundary(line_at, first, blank, attr_like)
-        hdr = lines[0...(boundary || lines.length)]
-        hdr.pop while !hdr.empty? && blank.(hdr[-1])
-        rest = if boundary
-                 rest_body(file, offsets[boundary], trailing)
-               else
-                 trailing
-               end
-        ["#{hdr.join("\n")}\n", rest]
+        file = file.delete_prefix("\uFEFF")
+        lines = HeaderLines.new(file)
+        idx, author_gap = header_end(lines)
+        hdr = lines.take(idx)
+        hdr.pop while hdr.last&.strip == ""
+        # An adjacent directive can supply header attributes or body text.
+        # Preserve its spacing until Asciidoctor expands it.
+        offset = lines.offset(for_compile ? hdr.length : idx)
+        [header_text(hdr, for_compile && author_gap), rest_body(file, offset)]
       end
-      # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity
-      # rubocop:enable Metrics/MethodLength, Metrics/PerceivedComplexity
+
+      def header_text(hdr, gap)
+        hdr[gap] = hdr[gap].reject { |line| line.strip.empty? } if gap
+        "#{hdr.join("\n")}\n"
+      end
+      private :header_text
+
+      # Comments, attributes and preprocessor directives may precede the
+      # title. Scan directives after it even when there is no blank line.
+      def header_end(lines)
+        idx, body_start = scan_header_entries(lines, 0)
+        idx += 1 while lines[idx]&.match?(/\A\[.*\]\s*\z/)
+        after_title = document_title_end(lines, idx) or return [body_start, nil]
+
+        after_title_block, gap = title_block_end(lines, after_title)
+        [scan_header_entries(lines, after_title_block).last, gap]
+      end
+      private :header_end
+
+      def document_title_end(lines, idx)
+        return idx + 1 if lines[idx]&.match?(/\A[=#]\s+/)
+
+        idx + 2 if lines[idx + 1]&.match?(/\A={2,}\s*\z/)
+      end
+      private :document_title_end
+
+      # A conditional author or revision is still part of the title block.
+      # If the conditional reaches an include or the body, let the entry
+      # scanner handle it from its opening directive.
+      def title_block_end(lines, idx)
+        seen_attribute = false
+        conditions = []
+        while title_line?(lines[idx])
+          track_header_condition(conditions, lines[idx], idx)
+          seen_attribute = true if lines[idx].start_with?(":")
+          idx = next_header_line(lines, idx)
+        end
+        return [conditions.first, nil] unless conditions.empty?
+        return [idx, nil] if seen_attribute
+
+        separated_author_end(lines, idx)
+      end
+      private :title_block_end
+
+      # Before the first attribute, a blank-separated author or revision
+      # block is distinguished from a paragraph by the attributes after it.
+      def separated_author_end(lines, start)
+        first = skip_header_spacing(lines, start)
+        idx = first
+        idx += 1 while author_line?(lines[idx])
+        return [start, nil] if idx == first
+
+        attrs = skip_header_spacing(lines, idx)
+        return [start, nil] unless lines[attrs].to_s.start_with?(":")
+
+        [idx, attrs == idx ? (start...first) : nil]
+      end
+      private :separated_author_end
+
+      def skip_header_spacing(lines, idx)
+        while lines[idx]&.match?(%r{\A(?:\s*\z|//)})
+          idx = next_header_line(lines, idx)
+        end
+        idx
+      end
+      private :skip_header_spacing
+
+      def author_line?(line)
+        line && !HEADER_ENTRY.match?(line) &&
+          !line.match?(/\A(?:[=#]{1,6}\s|\[.*\]\s*\z|[-=.+*_]{4,}\s*\z)/)
+      end
+      private :author_line?
+
+      TITLE_ENTRY = %r{\A(?::|//|(?:ifn?def|ifeval|endif)::)}
+      HEADER_ENTRY = Regexp.union(TITLE_ENTRY, /\A(?:\s*\z|include::)/)
+
+      def title_line?(line)
+        TITLE_ENTRY.match?(line) || author_line?(line)
+      end
+      private :title_line?
+
+      # A directive can introduce attributes within the same block. Once
+      # a body include stands on its own, later attributes belong to the body.
+      def scan_header_entries(lines, start)
+        idx = start
+        pending = nil
+        conditions = []
+        while HEADER_ENTRY.match?(lines[idx])
+          break if body_block_end?(pending, start, lines[idx], conditions)
+
+          pending = pending_directive(lines[idx], idx, pending, conditions)
+          track_header_condition(conditions, lines[idx], idx)
+          idx = next_header_line(lines, idx)
+        end
+        [idx, pending || conditions.fetch(0, idx)]
+      end
+      private :scan_header_entries
+
+      # The scan at zero can still lead to a title. After the title, a
+      # directive right at the scan start is attached to the title block
+      # and can supply shared header attributes.
+      def body_block_end?(pending, start, line, conditions)
+        start.positive? && pending && pending > start &&
+          conditions.empty? && line.strip.empty?
+      end
+      private :body_block_end?
+
+      def pending_directive(line, idx, first, conditions)
+        return nil if line.start_with?(":")
+        return first if first || !conditions.empty?
+
+        idx if line.start_with?("include::", "if")
+      end
+      private :pending_directive
+
+      def track_header_condition(conditions, line, idx)
+        case line
+        when /\Aifn?def::[^\[]*\[\]\s*\z/, /\Aifeval::/
+          conditions << idx
+        when /\Aendif::/
+          conditions.pop
+        end
+      end
+      private :track_header_condition
+
+      def next_header_line(lines, idx)
+        line = lines[idx].rstrip
+        return next_attribute_line(lines, idx) if line.start_with?(":")
+
+        idx += 1
+        return idx unless line.match?(%r{\A/{4,}\z})
+
+        idx += 1 while lines[idx] && lines[idx].rstrip != line
+        idx + 1
+      end
+      private :next_header_line
+
+      def next_attribute_line(lines, idx)
+        while lines[idx].rstrip.end_with?(" \\") &&
+            !lines[idx + 1].to_s.strip.empty?
+          idx += 1
+        end
+        idx += 1
+        # A standalone + continues the attribute onto the following line.
+        idx += 2 while lines[idx].to_s.match?(/\A\+\s*\z/)
+        idx
+      end
+      private :next_attribute_line
 
       # Read metanorma-specific attributes from an Asciidoc header.
       # Supports both bare (e.g. +:document-class:+) and +mn-+ prefixed
@@ -256,81 +361,54 @@ module Metanorma
 
       private
 
-      # The line index where the body starts, or nil when the header
-      # runs to the end of the file. Leading blanks, the doctitle/author
-      # block and blank-separated attribute/comment entries belong to
-      # the header; the first other block after the attribute region
-      # (or after the author block when no attributes follow) starts the
-      # body.
-      # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity
-      # rubocop:disable Metrics/MethodLength, Metrics/PerceivedComplexity
-      def header_boundary(line_at, first, blank, attr_like)
-        block_end = first
-        block_end += 1 while line_at.call(block_end) &&
-            !blank.(line_at.call(block_end))
-        seen_attr = (first...block_end).any? do |i|
-          attr_like.(line_at.call(i))
+      def rest_body(file, offset)
+        body = file[offset..].to_s
+        return "\n" if body.empty? && file.end_with?("\n")
+        return body unless body.end_with?("\n\n")
+
+        # Keep one trailing line feed, leaving other whitespace intact.
+        size = body.bytesize
+        size -= 1 while size.positive? && body.getbyte(size - 1) == "\n".ord
+        body.byteslice(0, size + 1)
+      end
+
+      # The lines of a source string, split off only as far as they are
+      # asked for, so that finding the header does not split the body.
+      class HeaderLines
+        def initialize(source)
+          @source = source
+          @lines = []
+          @offsets = [0]
         end
-        current = block_end
-        while line_at.call(current)
-          nxt = current + 1
-          nxt += 1 while line_at.call(nxt) && blank.(line_at.call(nxt))
-          break unless line_at.call(nxt)
 
-          blk_end = nxt
-          blk_end += 1 while line_at.call(blk_end) &&
-              !blank.(line_at.call(blk_end))
-          return nxt unless header_block?(
-            line_at, attr_like, seen_attr, nxt, blk_end
-          )
-
-          seen_attr ||= (nxt...blk_end).any? do |i|
-            attr_like.(line_at.call(i))
-          end
-          current = blk_end
+        # @return [String, nil] line +index+, or nil past the last line.
+        def [](index)
+          read_line while @lines.length <= index &&
+              @offsets.last < @source.length
+          @lines[index]
         end
-        nil
-      end
-      # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity
-      # rubocop:enable Metrics/MethodLength, Metrics/PerceivedComplexity
 
-      # Whether the block at +from...+to+ continues the header: an
-      # attribute/comment block, a block carrying attribute entries, or
-      # the author/revision block before the attribute region.
-      # rubocop:disable-next Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
-      def header_block?(line_at, attr_like, seen_attr, from, to)
-        return true if attr_like.(line_at.call(from))
-        return true if !seen_attr && (from...to).any? do |i|
-          attr_like.(line_at.call(i))
+        def take(count)
+          count.positive? and self[count - 1]
+          @lines.take(count)
         end
-        return true if !seen_attr && author_block?(line_at, from) &&
-          next_block_attr?(line_at, attr_like, to)
 
-        false
-      end
+        # Where line +index+ starts; the end of the source past the last.
+        def offset(index)
+          index.positive? and self[index - 1]
+          @offsets.fetch(index, @source.length)
+        end
 
-      # A non-heading, non-block-delimiter block before the attribute
-      # region (the doctitle's author and revision lines).
-      def author_block?(line_at, from)
-        line = line_at.call(from).to_s
-        !line.match?(/\A={1,6}\s/) &&
-          !line.match?(/\A\[.*\]\s*\z/) &&
-          !line.match?(/\A(-{4,}|={4,}|\.{4,}|\+{4,}|\*{4,}|_{4,})\s*\z/)
-      end
+        private
 
-      def next_block_attr?(line_at, attr_like, from)
-        idx = from
-        idx += 1 while line_at.call(idx) && blank?(line_at.call(idx))
-        !line_at.call(idx).nil? && attr_like.(line_at.call(idx))
+        def read_line
+          start = @offsets.last
+          stop = @source.index("\n", start) || @source.length
+          @lines << @source[start...stop]
+          @offsets << [stop + 1, @source.length].min
+        end
       end
-
-      def blank?(line)
-        line.match?(/\A\s*\z/)
-      end
-
-      def rest_body(file, offset, trailing)
-        file[offset..].to_s.sub(/\n+\z/, "") + trailing
-      end
+      private_constant :HeaderLines
     end
   end
 end
