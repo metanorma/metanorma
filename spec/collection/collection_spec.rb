@@ -1020,4 +1020,10 @@ RSpec.describe Metanorma::Collection do
     expect(editions.size).to eq(1)
     expect(editions.first.text).to eq("4")
   end
+
+  it "renders prefatory content from the semantic model DOM" do
+    mc = Metanorma::Collection.parse "#{INPATH}/collection1.yml"
+    out = mc.prefatory_parse("= Standard\n\n== Clause\nWelcome here\n")
+    expect(out).to include("Welcome here")
+  end
 end

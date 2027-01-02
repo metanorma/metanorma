@@ -120,10 +120,15 @@ module Metanorma
       end
 
       def hdr2bibitem(hdr)
-        xml = @conv.isolated_model_convert(hdr[:text],
-                                                 backend: hdr2bibitem_type(hdr),
-                                                 header_footer: true)
-        b = Moxml.parse(xml).at("//xmlns:bibdata")
+        converted = @conv.isolated_model_convert(
+          hdr[:text], backend: hdr2bibitem_type(hdr),
+          header_footer: true, as_document: true,
+        )
+        b = if converted.respond_to?(:at)
+              converted.at("//xmlns:bibdata")
+            else
+              Moxml.parse(converted).at("//xmlns:bibdata")
+            end
         b.name = "bibitem"
         b.delete("type")
         embed_recurse(b, hdr)

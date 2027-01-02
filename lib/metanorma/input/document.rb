@@ -59,6 +59,26 @@ module Metanorma
         [root, converter]
       end
 
+      # Build the document model and return its wrapped DOM without
+      # materializing the semantic XML text when the plan serializer is
+      # available. Falls back to serialize-and-parse otherwise.
+      def build_document(file, filename, type, options = {})
+        root, = build(file, filename, type, options)
+        model_document(root)
+      end
+
+      # Wrap the native DOM built from a model, preserving the XML
+      # declaration the serialized model carries.
+      def model_document(root)
+        doc = Metanorma::Document::XMLDocument.wrap(native_document_for(root))
+        adapter = doc.context.config.adapter
+        unless doc.has_xml_declaration ||
+            adapter.has_declaration?(doc.native, doc)
+          doc.add_child(doc.create_declaration("1.0", "UTF-8"))
+        end
+        doc
+      end
+
       # The model's text is character data: escape it on emission rather
       # than passing named entities (a literal `&nbsp;` in the source)
       # through as markup, which would emit a non-XML entity reference.
@@ -78,6 +98,32 @@ module Metanorma
       end
 
       private
+
+      def native_document_for(root)
+        plan_document_for(root) ||
+          Moxml.new(:leptris).parse(serialize(root), strict: false).native
+      end
+
+      def plan_document_for(root)
+        return nil unless plan_serializer_available?
+
+        register = Lutaml::Model::Config.default_register
+        plan = Lutaml::Xml::Leptris::PlanCompiler.compile(
+          root.class, register
+        )
+        return nil unless plan
+
+        Lutaml::Xml::Leptris::PlanSerializer.call_document(
+          root, plan, register, options: { escape_entities: true }
+        )
+      end
+
+      def plan_serializer_available?
+        defined?(::Leptris::XML::Document) &&
+          defined?(Lutaml::Xml::Leptris::PlanCompiler) &&
+          defined?(Lutaml::Xml::Leptris::PlanSerializer) &&
+          Lutaml::Xml::Leptris::PlanSerializer.respond_to?(:call_document)
+      end
 
       # The flavor's semantic-XML validation, as the legacy converter's
       # makexml runs it after cleanup: the content checks address the

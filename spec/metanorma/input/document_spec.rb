@@ -58,6 +58,11 @@ RSpec.describe Metanorma::Input::Document do
     expect(out).to include("<metanorma")
   end
 
+  def plan_serializer_available?
+    defined?(Lutaml::Xml::Leptris::PlanSerializer) &&
+      Lutaml::Xml::Leptris::PlanSerializer.respond_to?(:call_document)
+  end
+
   it "builds the model then validates a disposable DOM copy" do
     source = "= Example\n\n== Scope\n\nHello *world*.\n"
     document = described_class.new
@@ -72,6 +77,40 @@ RSpec.describe Metanorma::Input::Document do
     document.validate_native(converter, native)
 
     expect(native.to_xml(indent: 0)).to eq(before)
+  end
+
+  it "returns the model as a wrapped DOM document" do
+    source = "= Example\n\n== Scope\n\nHello *world*.\n"
+    dom = described_class.new.build_document(
+      source, "document.adoc", :standoc, type: :standoc
+    )
+
+    expect(dom.at("//xmlns:bibdata")).not_to be_nil
+    expect(dom.xpath("//xmlns:clause/xmlns:title").map(&:text))
+      .to include("Scope")
+    expect(dom.to_xml).to include("Hello <strong>world</strong>.")
+  end
+
+  it "wraps the plan serializer document without serializing the model" do
+    skip "LutaML plan serializer bridge is not available" unless
+      plan_serializer_available?
+
+    source = "= Example\n\n== Scope\n\nHello *world*.\n"
+    klass = Class.new(described_class) do
+      attr_accessor :serialized
+
+      def serialize(root)
+        self.serialized = true
+        super
+      end
+    end
+    document = klass.new
+    dom = document.build_document(
+      source, "document.adoc", :standoc, type: :standoc
+    )
+
+    expect(dom.at("//xmlns:bibdata")).not_to be_nil
+    expect(document.serialized).to be_nil
   end
 
   it "builds through the flavor converter without calling Asciidoctor" do

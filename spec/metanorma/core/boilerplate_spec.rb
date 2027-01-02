@@ -254,5 +254,17 @@ RSpec.describe Metanorma::Core::Boilerplate do
         expect(xml).not_to include("<sections")
       end
     end
+
+    it "returns a wrapped Moxml document for as_document: true" do
+      Dir.mktmpdir do |dir|
+        doc = described_class.isolated_model_convert(
+          "= X\n\nHello *world*\n",
+          backend: :standoc, localdir: dir, as_document: true,
+        )
+        expect(doc).to respond_to(:at)
+        expect(doc.at("//xmlns:sections")).not_to be_nil
+        expect(doc.to_xml).to include("Hello <strong>world</strong>")
+      end
+    end
   end
 end

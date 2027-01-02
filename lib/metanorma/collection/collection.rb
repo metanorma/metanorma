@@ -1,5 +1,6 @@
 require "relaton"
 require "relaton/bib"
+require "tmpdir"
 require_relative "../image"
 require_relative "../../metanorma/utils"
 require "moxml"
@@ -253,12 +254,14 @@ module Metanorma
     # @return [String] XML
     def prefatory_parse(cnt)
       x = prefatory_parse_semantic(cnt)
-      _, filepath = Util::xml_to_temp(x, "foo", ".presentation.xml")
-      c1 = Util::isodoc_create(Util::taste2flavor(@flavor), @manifest.lang,
-                               @manifest.script, x,
-                               presxml: true).convert(filepath, nil, true)
-      presxml = Moxml.parse(c1, strict: false).native
-      prefatory_extract_xml(presxml)
+      Dir.mktmpdir("mn-prefatory") do |dir|
+        filepath = File.join(dir, "foo.presentation.xml")
+        c1 = Util::isodoc_create(Util::taste2flavor(@flavor), @manifest.lang,
+                                 @manifest.script, x,
+                                 presxml: true).convert(filepath, x, true)
+        presxml = Moxml.parse(c1, strict: false).native
+        prefatory_extract_xml(presxml)
+      end
     end
 
     def prefatory_extract_xml(presxml)
@@ -272,11 +275,10 @@ module Metanorma
     def prefatory_parse_semantic(cnt)
       require_relative "../document"
       flavor_id = Util::taste2flavor(flavor).to_sym
-      c = Metanorma::Input::Document.new.process(
+      x = Metanorma::Input::Document.new.build_document(
         cnt, nil, flavor_id, type: flavor_id, novalid: true,
         log: Metanorma::Utils::Log.new,
       )
-      x = Moxml.parse(c, strict: false)
       x.xpath("//xmlns:clause").each { |n| n["unnumbered"] = true }
       b = x.at("//xmlns:bibdata")
       prefatory_parse_fix_bibdata(b)

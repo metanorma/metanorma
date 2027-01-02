@@ -189,9 +189,13 @@ module Metanorma
           #{text}
         ADOC
         c = isolated_model_convert(
-          doc, backend: flavour, localdir: localdir,
+          doc, backend: flavour, localdir: localdir, as_document: true,
         )
-        Moxml.parse(c).at("//xmlns:sections")
+        if c.respond_to?(:at)
+          c.at("//xmlns:sections")
+        else
+          Moxml.parse(c).at("//xmlns:sections")
+        end
       end
 
       # Convert a snippet to XML through the model front end in an
@@ -204,8 +208,10 @@ module Metanorma
       #   +:backend+ (flavor backend), +:localdir+ (inner +:base_dir+
       #   default, falling back to the includer's +@localdir+),
       #   +:doctype+ (+:inline+ returns the paragraph's inline XML for
-      #   a one-line snippet).
-      # @return [String] semantic XML (or inline XML fragment).
+      #   a one-line snippet), +:as_document+ (return the converted
+      #   Moxml document instead of serialized semantic XML).
+      # @return [String, Moxml::Document] semantic XML (or inline XML
+      #   fragment), or the converted document when +:as_document+ is set.
       def isolated_model_convert(content, options = {})
         @isolated_conversion_stack ||= []
         @isolated_conversion_stack << true
@@ -216,6 +222,8 @@ module Metanorma
             (defined?(@localdir) ? @localdir : nil)
           if options[:doctype].to_s == "inline"
             inline_model_convert(content, backend, localdir)
+          elsif options[:as_document]
+            model_document_convert(content, backend, localdir)
           else
             model_convert(content, backend, localdir)
           end
@@ -237,15 +245,28 @@ module Metanorma
         )
       end
 
+      # Build the snippet model and return its wrapped DOM without
+      # materializing semantic XML text on the plan serializer lane.
+      def model_document_convert(content, backend, localdir)
+        require_relative "../input/document"
+        require_relative "../document/builder"
+        Metanorma::Input::Document.new.build_document(
+          content.to_s, nil, backend,
+          type: backend, novalid: true,
+          base_dir: localdir || Dir.pwd,
+          log: Metanorma::Utils::Log.new,
+        )
+      end
+
       # Inline conversion: convert the snippet as a paragraph and return
       # its children as an inline XML fragment.
       def inline_model_convert(content, backend, localdir)
         text = content.to_s.sub(/\A\{blank\}\s*/, "")
-        xml = model_convert("= X\n\n#{text}\n", backend, localdir)
-        p = Moxml.parse(xml, strict: false).at("//xmlns:p")
+        doc = model_document_convert("= X\n\n#{text}\n", backend, localdir)
+        p = doc.at("//xmlns:p")
         p ? p.children.map(&:to_xml).join : text
       end
-      private :model_convert, :inline_model_convert
+      private :model_convert, :model_document_convert, :inline_model_convert
 
       # First +<p>+ in the serialised snippet +id+, or nil when +id+ is
       # not parseable XML. The snippet is serialised children of
