@@ -1,3 +1,4 @@
+require_relative "document_handoff"
 require_relative "presentation_function/block"
 require_relative "presentation_function/source"
 require_relative "presentation_function/list"
@@ -46,6 +47,14 @@ module Metanorma
       # 24 MB presentation XML once each.
       docxml.to_xml.gsub(/&lt;|&gt;/,
                          "&lt;" => "&#x3c;", "&gt;" => "&#x3e;")
+    end
+
+    # Hand the transformed DOM to same-compile consumers (HTML) when the
+    # compile driver asked for the handoff.
+    def document_converted(docxml, output_filename)
+      return unless @options[:store_presentation_document]
+
+      Metanorma::Presentation::DocumentHandoff.store(output_filename, docxml)
     end
 
     def counter_init

@@ -2,6 +2,7 @@
 
 require_relative "../../spec_helper"
 require "fileutils"
+require "leptris"
 require "tmpdir"
 
 RSpec.describe Metanorma::Input::Document do
@@ -55,6 +56,22 @@ RSpec.describe Metanorma::Input::Document do
     out = process(source)
 
     expect(out).to include("<metanorma")
+  end
+
+  it "builds the model then validates a disposable DOM copy" do
+    source = "= Example\n\n== Scope\n\nHello *world*.\n"
+    document = described_class.new
+    root, converter = document.build(source, "document.adoc", :standoc)
+
+    expect(root).to be_a(Metanorma::Standoc::Document::Root)
+    xml = document.serialize(root)
+    expect(xml).to include(">Scope</title>")
+
+    native = Leptris::XML.parse(xml)
+    before = native.to_xml(indent: 0)
+    document.validate_native(converter, native)
+
+    expect(native.to_xml(indent: 0)).to eq(before)
   end
 
   it "builds through the flavor converter without calling Asciidoctor" do
