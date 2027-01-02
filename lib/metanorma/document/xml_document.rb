@@ -17,6 +17,11 @@ module Metanorma
           if adapter.respond_to?(:register_mint_klasses!)
             adapter.register_mint_klasses!(native, hot: true)
           end
+          if adapter.respond_to?(:set_entity_markers)
+            adapter.set_entity_markers(native, false)
+          end
+          context.mark_namespaces_active! if
+            context.respond_to?(:mark_namespaces_active!)
           Moxml::Wrappers::Document.new(native, context)
         end
       end

@@ -45,4 +45,13 @@ RSpec.describe Metanorma::Compile::SemanticDocument do
       "<title>A &amp; B</title>",
     )
   end
+
+  it "releases the model after the presentation pass" do
+    expect(semantic.to_xml).to include("<title>A &amp; B</title>")
+
+    semantic.release_model!
+
+    expect(semantic.model).to be_nil
+    expect(semantic.to_xml).to include("<title>A &amp; B</title>")
+  end
 end

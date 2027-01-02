@@ -126,11 +126,36 @@ module Metanorma
         process_via_presentation_xml(ext, output_paths, options, isodoc_options)
       else
         # Format can be generated directly from semantic XML
-        @timer.time(ext) do
+        result = @timer.time(ext) do
           process_from_semantic_xml(
             ext, output_paths, semantic, isodoc_options, options
           )
         end
+        release_semantic_model_after(ext, semantic, options)
+        result
+      end
+    end
+
+    # Once the presentation leg has consumed the DOM, release the semantic
+    # model unless a later output still needs to materialise semantic XML.
+    def release_semantic_model_after(ext, semantic, options)
+      return unless ext == :presentation
+      return unless semantic.respond_to?(:release_model!)
+      return if later_semantic_xml_consumer?(options, semantic)
+
+      semantic.release_model!
+    end
+
+    def later_semantic_xml_consumer?(options, semantic)
+      return false if semantic.respond_to?(:to_xml_materialized?) &&
+        semantic.to_xml_materialized?
+
+      ordered = Util.sort_extensions_execution(Array(@extensions))
+      index = ordered.index(:presentation)
+      remaining = index ? ordered[(index + 1)..] : []
+      remaining.any? do |ext|
+        (ext == :html && options[:sectionsplit]) ||
+          (!uses_presentation_xml?(ext, options) && ext != :presentation)
       end
     end
 

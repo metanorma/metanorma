@@ -44,6 +44,7 @@ module Metanorma
                      parse_document(file ||
                        File.read(input_filename, encoding: "UTF-8"))
                    end
+        handoff = nil
         renderer = Flavors.renderer_for(
           document, format: :html, flavor: flavor,
                     **options.slice(*RESOLVER_OPTIONS)
