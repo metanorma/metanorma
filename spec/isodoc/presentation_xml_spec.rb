@@ -1462,6 +1462,54 @@ RSpec.describe IsoDoc do
       .to be_xml_equivalent_to presxml
   end
 
+  it "does not break up very long strings inside nowrap spans in tables" do
+    input = <<~INPUT
+      <standard-document xmlns="https://www.metanorma.org/ns/standoc" type="semantic">
+        <preface>
+          <foreword id="A">
+              <table id="tableD-1">
+                  <tbody>
+                  <tr>
+                    <td align="center"><span class="nowrap">BaseVersion</span></td>
+                    <td align="center"><span class="nowrap aaa">BaseVersion</span></td>
+                    <td align="center"><span class="nowrap">http://www.example.com/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</span></td>
+                    <td align="center"><span class="other">BaseVersion</span></td>
+                    <td align="center">BaseVersion</td>
+                  </tr>
+                  </tbody>
+              </table>
+       </foreword></preface></standard-document>
+    INPUT
+    presxml = <<~OUTPUT
+      <table id="tableD-1" autonum="1">
+         <fmt-name id="_">
+            <span class="fmt-caption-label">
+               <span class="fmt-element-name">Table</span>
+               <semx element="autonum" source="tableD-1">1</semx>
+            </span>
+         </fmt-name>
+         <fmt-xref-label>
+            <span class="fmt-element-name">Table</span>
+            <semx element="autonum" source="tableD-1">1</semx>
+         </fmt-xref-label>
+         <tbody>
+            <tr>
+               <td align="center"><span class="nowrap">BaseVersion</span></td>
+               <td align="center"><span class="nowrap aaa">BaseVersion</span></td>
+               <td align="center"><span class="nowrap">http://www.example.com/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</span></td>
+               <td align="center"><span class="other">Base&#xad;Version</span></td>
+               <td align="center">Base&#xad;Version</td>
+            </tr>
+         </tbody>
+      </table>
+    OUTPUT
+    expect(strip_guid(Nokogiri::XML(IsoDoc::PresentationXMLConvert
+      .new(presxml_options.merge(breakupurlsintables: "true"))
+      .convert("test", input, true))
+      .at("//xmlns:table").to_xml))
+      .to be_xml_equivalent_to presxml
+  end
+
   it "realises custom charsets" do
     input = <<~INPUT
       <standard-document xmlns="https://www.metanorma.org/ns/standoc" type="semantic">

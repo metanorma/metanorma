@@ -215,15 +215,32 @@ module IsoDoc
       i18n_delim("table", block_delim)
     end
 
+    NOWRAP_CLASS = "nowrap".freeze
+
     def table_long_strings_cleanup(docxml)
       @break_up_urls_in_tables or return
       docxml.xpath(ns("//td | //th")).each do |d|
         d.traverse do |n|
           n.text? or next
+          next if table_cell_nowrap?(n)
           ret = Metanorma::Utils::break_up_long_str(n.text)
           n.content = ret
         end
       end
+    end
+
+    # Text wrapped in the nowrap semantic role (AsciiDoc
+    # +span:nowrap[...]+) is atomic: do not insert break opportunities
+    # inside it.
+    def table_cell_nowrap?(node)
+      parent = node.parent
+      while parent
+        cls = parent["class"]
+        cls && cls.split.include?(NOWRAP_CLASS) and return true
+        break if parent.name == "td" || parent.name == "th"
+        parent = parent.parent
+      end
+      false
     end
 
     def amend(docxml)
