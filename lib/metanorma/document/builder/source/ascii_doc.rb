@@ -1076,14 +1076,14 @@ module Metanorma
               f = features || inline_markup_features([text])
               anchor_reftext_ids(core) if f[:anchors]
               QuoteIndexes.apply(core) if f[:index]
-              literal_notes(core)
+              literal_notes(core) if f[:literal_note]
               xref_display_children(core) if f[:xref]
               Footnotes.apply(core) if f[:footnotes]
               RoleSpans.apply(core) if f[:roles]
               IdentifierMacros.apply(core) if f[:identifier]
               TermMacros.apply(core) if f[:term]
               CodeSpans.apply(core) if f[:code]
-              BareLinks.apply(core) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               demote_bare_scheme_links(core) if f[:links]
               Autolinks.apply(core) if f[:links]
               Bibliographies.apply(core) if f[:bibliographies]
@@ -1093,14 +1093,14 @@ module Metanorma
               Italics.apply(core) if f[:italics]
               Bold.apply(core) if f[:bold]
               EmphasisSpans.apply(core) if f[:italics] || f[:bold]
-              bare_link_labels(core) if f[:links]
+              bare_link_labels(core) if f[:links] && f[:bare_link_label]
               repair_stem_continuations(core)
-              unescape_stem_content(core)
+              unescape_stem_content(core) if f[:escaped_plus]
               escaped_backtick_links(core, [text])
               typography(core, [text])
               quote_adjacent_monospace(core)
-              Links.apply(nil, core) if f[:links]
-              BareLinks.apply(core) if f[:links]
+              Links.apply(nil, core, features: f) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               Italics.wrap_links(core) if f[:links]
               truncate_malformed_role_spans(core)
               restore_novalid_markers(core, [text]) if f[:novalid]
@@ -1761,6 +1761,8 @@ module Metanorma
             REVIEWER_MARKUP = /^[ \t]*\[[^\]\n]*\breviewer\b/.freeze
             PAGE_BREAK_MARKUP = /<<<|\[[^\]\n]*\bpage[-_]?break\b/i.freeze
             STEM_ESCAPED_BRACKET_MARKUP = /stem:\[[^\n]*\\\]/.freeze
+            DROP_COMMENT_MARKUP = /(?:\A|\n)[ \t]*\/\/ |:novalid:/.freeze
+            COMMENT_LINE_MARKUP = /(?:\A|\n)[ \t]*\/\/(?!\/)/.freeze
             # Plugin source hooks expand directives into AsciiDoc markup the
             # raw source does not show; when any directive is present the
             # source-text feature scan cannot speak for the parsed tree, so
@@ -1774,6 +1776,7 @@ module Metanorma
             }x.freeze
             private_constant :REVIEWER_MARKUP, :PAGE_BREAK_MARKUP,
                              :STEM_ESCAPED_BRACKET_MARKUP,
+                             :DROP_COMMENT_MARKUP, :COMMENT_LINE_MARKUP,
                              :HOOK_EXPANDED_MARKUP
 
             def hook_expanded_source?(texts)
@@ -1793,6 +1796,10 @@ module Metanorma
             INLINE_FEATURE_MARKERS = {
               links: %w[:// mailto: link: @ www. http:].freeze,
               urls: ["://"].freeze,
+              mailto: ["mailto:"].freeze,
+              email: ["@"].freeze,
+              bracketed_link: [/(?:https?|file|ftp|irc):\/\/[^\s\[\]]+\[/i].freeze,
+              truncated_url: [/(?:https?|file|ftp|irc):\/\/[^\s\[\]<>"`]*!/i].freeze,
               footnotes: ["footnote"].freeze,
               identifier: ["identifier:"].freeze,
               term: ["{{"].freeze,
@@ -1813,6 +1820,11 @@ module Metanorma
               appendix_bib: ["[appendix]"].freeze,
               pseudocode: ["pseudocode"].freeze,
               definition_escape: ["\\^", "\\~"].freeze,
+              bare_link_label: ["[]"].freeze,
+              literal_note: ["NOTE:"].freeze,
+              image_block: ["image::"].freeze,
+              callouts: [/(?:\A|[ \t\r\n])<[1-9]\d*>(?=[ \t\r\n]|\z)/].freeze,
+              escaped_plus: ["\\+"].freeze,
             }.freeze
             ALL_INLINE_FEATURES = INLINE_FEATURE_MARKERS.keys
               .to_h { |key| [key, true] }.freeze
@@ -1834,7 +1846,10 @@ module Metanorma
 
               INLINE_FEATURE_MARKERS.transform_values do |needles|
                 strings.any? do |string|
-                  needles.any? { |needle| string.include?(needle) }
+                  needles.any? do |needle|
+                    needle.is_a?(Regexp) ? needle.match?(string) :
+                      string.include?(needle)
+                  end
                 end
               end
             end
@@ -1845,52 +1860,74 @@ module Metanorma
               reviewer = source_feature?(texts, REVIEWER_MARKUP)
               page_break = source_feature?(texts, PAGE_BREAK_MARKUP)
               f = inline_markup_features(texts)
+              comments = source_feature?(texts, COMMENT_LINE_MARKUP)
+              model_nodes = collect_nodes(core, [
+                ::Ceradoc::CoreModel::ListBlock,
+                ::Ceradoc::CoreModel::DefinitionList,
+                ::Ceradoc::CoreModel::StemBlock,
+                ::Ceradoc::CoreModel::PassBlock,
+                ::Ceradoc::CoreModel::ExampleBlock,
+              ])
+              lists = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::ListBlock)
+              end
+              definitions = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::DefinitionList)
+              end
+              stem_blocks = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::StemBlock) ||
+                  n.is_a?(::Ceradoc::CoreModel::PassBlock)
+              end
+              examples = model_nodes.any? do |n|
+                n.is_a?(::Ceradoc::CoreModel::ExampleBlock)
+              end
               if parsed
                 stem_notation(parsed, core)
                 reviewer_annotations(parsed, core) if reviewer
-                block_roles(parsed, core)
+                block_roles(parsed, core) if examples
                 block_attributes(parsed, core)
               end
               anchor_reftext_ids(core) if f[:anchors]
-              formula_keys(core)
-              source_callouts(core)
+              formula_keys(core) if stem_blocks
+              source_callouts(core) if f[:callouts]
               if parsed
-                paragraph_continuations(parsed, core)
-                list_item_breaks(parsed, core)
+                paragraph_continuations(parsed, core) if lists
+                list_item_breaks(parsed, core) if lists
               end
-              year_list_continuations(core)
-              table_cell_comments(core)
-              nested_lists(core)
-              attach_list_continuations(core)
-              merge_sibling_lists(core)
-              merge_definition_list_continuations(core)
-              flatten_list_continuations(core)
-              mixed_marker_lists(core)
-              recover_image_blocks(core)
+              year_list_continuations(core) if lists
+              table_cell_comments(core) if comments
+              nested_lists(core) if lists
+              attach_list_continuations(core) if lists
+              merge_sibling_lists(core) if lists
+              merge_definition_list_continuations(core) if definitions
+              flatten_list_continuations(core) if lists
+              mixed_marker_lists(core) if lists
+              recover_image_blocks(core) if f[:image_block]
               recover_table_attribute_paragraphs(core)
-              drop_comment_paragraphs(core)
+              drop_comment_paragraphs(core) if
+                source_feature?(texts, DROP_COMMENT_MARKUP)
               recover_page_break_roles(core) if page_break
-              DefinitionLists.apply(parsed, core) if parsed
+              DefinitionLists.apply(parsed, core) if parsed && definitions
               definition_inline_escapes(core) if f[:definition_escape]
               QuoteIndexes.apply(core) if f[:index]
               # After the block attributes are restored: a `[quote]` styled
               # paragraph is a change-clause boundary like a quote block.
               reviewer_bookmarks(core) if reviewer
-              literal_notes(core) if literal_note_recovery
+              literal_notes(core) if literal_note_recovery && f[:literal_note]
               if parsed
                 authored_ids(parsed, core)
-                bare_cross_references(parsed, core)
+                bare_cross_references(parsed, core) if f[:xref]
               end
               literal_cross_references(core) if f[:xref_literal]
               xref_display_children(core) if f[:xref]
               Tables.apply(parsed, core, source_texts: source_texts) if parsed
-              ListItems.apply(core) if f[:anchors]
+              ListItems.apply(core) if f[:anchors] && lists
               Footnotes.apply(core) if f[:footnotes]
               RoleSpans.apply(core) if f[:roles]
               IdentifierMacros.apply(core) if f[:identifier]
               TermMacros.apply(core) if f[:term]
               CodeSpans.apply(core) if f[:code]
-              BareLinks.apply(core) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               demote_bare_scheme_links(core) if f[:links]
               Autolinks.apply(core) if f[:links]
               Bibliographies.apply(core, parsed) if f[:bibliographies]
@@ -1900,11 +1937,11 @@ module Metanorma
               Italics.apply(core) if f[:italics]
               Bold.apply(core) if f[:bold]
               EmphasisSpans.apply(core) if f[:italics] || f[:bold]
-              bare_link_labels(core) if f[:links]
+              bare_link_labels(core) if f[:links] && f[:bare_link_label]
               TableStyles.apply(core) if f[:table_styles]
               restore_content_newlines(core, texts)
               repair_stem_continuations(core)
-              unescape_stem_content(core)
+              unescape_stem_content(core) if f[:escaped_plus]
               pseudocode_blocks(core) if f[:pseudocode]
               sourcecode_languages(core)
               escaped_backtick_links(core, texts)
@@ -1913,8 +1950,8 @@ module Metanorma
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
               quote_adjacent_monospace(core)
-              Links.apply(parsed, core) if f[:links]
-              BareLinks.apply(core) if f[:links]
+              Links.apply(parsed, core, features: f) if f[:links]
+              BareLinks.apply(core, features: f) if f[:urls]
               Links.restore_bracketless_link_macros(core, texts) if
                 f[:link_macro]
               Italics.wrap_links(core) if f[:links]
@@ -1950,8 +1987,6 @@ module Metanorma
               return unless core.is_a?(Lutaml::Model::Serializable)
 
               WalkableAttributes.names(core.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = core.public_send(name)
                 if value.is_a?(Array)
@@ -3159,6 +3194,7 @@ module Metanorma
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::List::Item,
               )
+              originals.empty? and return
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::ListItem)
 
@@ -3401,6 +3437,7 @@ module Metanorma
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::Block::Example,
               )
+              originals.empty? and return
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::ExampleBlock)
 
@@ -4085,7 +4122,10 @@ module Metanorma
                     nil
                   end
                   if value.is_a?(Array)
-                    value.reverse_each { |child| stack << child }
+                    value.reverse_each do |child|
+                      stack << child if child.is_a?(Array) ||
+                        child.is_a?(Lutaml::Model::Serializable)
+                    end
                   elsif value.is_a?(Lutaml::Model::Serializable)
                     stack << value
                   end
@@ -4211,8 +4251,6 @@ module Metanorma
                   found[node] = true
                 end
                 WalkableAttributes.names(node.class).each do |name|
-                  next if %i[element_order metadata_entries
-                             element_attributes edges].include?(name)
 
                   value = node.public_send(name)
                   if value.is_a?(Array) ||
@@ -4396,10 +4434,6 @@ module Metanorma
                 node.content.to_s.strip == target
             end
 
-            CHILD_LIST_SKIP = %i[element_order metadata_entries
-                                 element_attributes edges].freeze
-            private_constant :CHILD_LIST_SKIP
-
             def each_child_list(node, seen = {}.compare_by_identity,
                                 names_cache = {}, &blk)
               return if node.nil? || seen[node]
@@ -4419,8 +4453,6 @@ module Metanorma
               names = names_cache[node.class] ||=
                 WalkableAttributes.names(node.class)
               names.each do |name|
-                next if CHILD_LIST_SKIP.include?(name)
-
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   yield(node, name, value)
@@ -4621,8 +4653,6 @@ module Metanorma
               end
 
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 if name == :children && value.is_a?(Array)
@@ -4772,6 +4802,7 @@ module Metanorma
               originals = collect_nodes(
                 parsed, ::Ceradoc::AsciiDoc::Model::Block::Pass,
               )
+              originals.empty? and return
               converted = collect_nodes(
                 core,
                 [::Ceradoc::CoreModel::PassBlock,
@@ -4918,9 +4949,10 @@ module Metanorma
               originals = collect_nodes(
                 source, ::Ceradoc::AsciiDoc::Model::Inline::CrossReference,
               )
+              originals.empty? and return
               converted = collect_nodes(core,
                                         ::Ceradoc::CoreModel::CrossReferenceElement)
-              return if originals.empty? || converted.empty?
+              return if converted.empty?
 
               if originals.size == converted.size
                 originals.zip(converted).each do |original, node|
@@ -5619,8 +5651,6 @@ module Metanorma
                 node.set_attr("pseudocode", "true")
               end
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 mark_pseudocode_node(value, seen) if
@@ -5778,6 +5808,7 @@ module Metanorma
               # The pass only collapses gaps between CJK characters; a run
               # without one is returned as it is without building a char array.
               return text if text.ascii_only? || !CJK_ANY.match?(text)
+              return text unless text.include?(" ") || text.include?("\n")
 
               chars = text.chars
               out = []
@@ -5821,19 +5852,21 @@ module Metanorma
 
                   text = child.text.to_s
                   next if text.empty?
+                  next unless text.end_with?(" ") || text.start_with?(" ")
                   next if text.ascii_only? || !CJK_ANY.match?(text)
 
-                  if text.end_with?(" ") &&
-                      cjk_char?(text.rstrip[-1]) &&
+                  updated = text
+                  if updated.end_with?(" ") &&
+                      cjk_char?(updated.rstrip[-1]) &&
                       cjk_char?(sibling_first_char(children, index))
-                    text = text.rstrip
+                    updated = updated.rstrip
                   end
-                  if text.start_with?(" ") &&
-                      cjk_char?(text.lstrip[0]) &&
+                  if updated.start_with?(" ") &&
+                      cjk_char?(updated.lstrip[0]) &&
                       cjk_char?(sibling_last_char(children, index))
-                    text = text.lstrip
+                    updated = updated.lstrip
                   end
-                  child.text = text
+                  child.text = updated unless updated.equal?(text)
                 end
               end
             end
@@ -5910,7 +5943,11 @@ module Metanorma
                 next unless current.is_a?(Lutaml::Model::Serializable)
 
                 if klasses
-                  out << current if klasses.any? { |k| current.is_a?(k) }
+                  if klasses.length == 1
+                    out << current if current.is_a?(klasses[0])
+                  elsif klasses.any? { |k| current.is_a?(k) }
+                    out << current
+                  end
                 elsif current.is_a?(klass)
                   out << current
                 end

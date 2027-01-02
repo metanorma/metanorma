@@ -93,6 +93,45 @@ module Metanorma
           mapping&.root_element.to_s.start_with?("fmt-")
         end
 
+        # The node's children in document order, text runs included, with
+        # the class mapping's attribute lookup cached per mapping instead
+        # of rebuilt on every node as the generic Lutaml iterator does.
+        def each_mixed_content(node)
+          return unless node.is_a?(Lutaml::Model::Serializable)
+          return unless node.element_order && (node.mixed? || node.ordered?)
+
+          mapping = node.class.mappings_for(:xml, node.lutaml_register)
+          return unless mapping
+
+          attrs = element_to_attr_map(mapping)
+          indices = ::Hash.new(0)
+          content_is_mixed = node.mixed?
+          node.element_order.each do |el|
+            if el.text?
+              text = el.text_content
+              if text && !text.empty? &&
+                  (content_is_mixed || !text.strip.empty?)
+                yield text
+              end
+            elsif el.element?
+              attr = attrs[el.name] or next
+              value = node.public_send(attr)
+              obj = if value.is_a?(Array)
+                      value[(indices[attr] += 1) - 1]
+                    elsif value.is_a?(Lutaml::Model::Serializable)
+                      indices[attr] += 1
+                      indices[attr] == 1 ? value : nil
+                    else
+                      indices[attr] += 1
+                      value
+                    end
+              yield obj unless obj.nil? ||
+                (obj.is_a?(String) && obj.empty?)
+            end
+          end
+          self
+        end
+
         # Returns `{ xml_element_name => attr_name }` including both
         # symbol and string keys for each mapped element, so callers
         # can look up by either el.name form.

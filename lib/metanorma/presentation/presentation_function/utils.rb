@@ -51,6 +51,18 @@ module Metanorma
       # is refreshed like the noko template (metanorma/metanorma#748).
       TEXT_NODE_XML_CALLS = 256
 
+      # All <fetched> elements come from the parsed source document; the
+      # presentation passes do not add any. Check the document once, then
+      # let contenthash skip the per-element descendant scan when none exist.
+      def presentation_contenthash(elem)
+        doc = elem.document
+        unless @presentation_contenthash_doc.equal?(doc)
+          @presentation_contenthash_doc = doc
+          @presentation_has_fetched = !doc.at("//*[local-name()='fetched']").nil?
+        end
+        Metanorma::Utils.contenthash(elem, fetched: @presentation_has_fetched)
+      end
+
       # Descendant elements by name, looked up by direct traversal. The
       # native XPath engine rebuilds its element index after any node
       # creation or structural edit, and the presentation passes insert or
@@ -59,17 +71,41 @@ module Metanorma
       def descendant_elements(node, names)
         names = Array(names)
         out = []
-        each_descendant(node) do |n|
-          out << n if n.element? && names.include?(n.name)
+        each_descendant_element(node) do |n|
+          out << n if names.include?(n.name)
         end
         out
       end
 
       def first_descendant_element(node, name)
-        each_descendant(node) do |n|
-          return n if n.element? && n.name == name
+        each_descendant_element(node) do |n|
+          return n if n.name == name
         end
         nil
+      end
+
+      def each_descendant_element(node, &block)
+        case node
+        when Array, ::Moxml::NodeSet
+          node.each { |n| each_descendant_element(n, &block) }
+        else
+          stack = []
+          push_child_elements_reversed(stack, node)
+          until stack.empty?
+            n = stack.pop
+            yield n
+            push_child_elements_reversed(stack, n)
+          end
+        end
+      end
+
+      def push_child_elements_reversed(stack, node)
+        children = node.elements
+        i = children.size
+        while i.positive?
+          i -= 1
+          stack << children[i]
+        end
       end
 
       def each_descendant(node, &block)
@@ -114,13 +150,21 @@ module Metanorma
       # retains the nodes built against it (metanorma/metanorma#748), so
       # the document is per call, the context is renewed periodically,
       # and the nodes are dropped the moment they are serialised.
+      XML_TEXT_ESCAPES = {
+        "&" => "&amp;", "<" => "&lt;", ">" => "&gt;"
+      }.freeze
+      private_constant :XML_TEXT_ESCAPES
+
       def text_node_xml(text)
         text = text.to_s
         return text if text.empty?
+        unless text.include?("&") || text.include?("<") || text.include?(">")
+          return text
+        end
 
         # A text node serialises with only &, < and > escaped; building a
         # document and node per label was most of the section naming cost.
-        text.gsub(/[&<>]/, "&" => "&amp;", "<" => "&lt;", ">" => "&gt;")
+        text.gsub(/[&<>]/, XML_TEXT_ESCAPES)
       end
 
       # Entity-decode attribute values. Values without "&" cannot carry an
@@ -529,12 +573,28 @@ module Metanorma
         end
         root.attribute_nodes.each { |attr| new_root[attr.name] = attr.value }
         shell.root = new_root
-        root.children.each do |el|
+        # Build the header children directly in the shell document by
+        # parsing their serialized form into it. Adding another
+        # document's nodes (el.dup) makes the adapter adopt and absorb
+        # the full source document: its pool moves to the shell, and
+        # the cross-document pin attachments keep both native documents
+        # alive for as long as the strong native attachment registry
+        # holds their IDs (a process-long leak of the whole document).
+        ns_decls = root.namespace_definitions.map do |ns_def|
+          prefix = ns_def.prefix
+          key = prefix && !prefix.empty? ? "xmlns:#{prefix}" : "xmlns"
+          %( #{key}="#{Moxml::XmlEmitter.escape_attribute(ns_def.href.to_s)}")
+        end.join
+        header_xml = root.children.filter_map do |el|
           next unless el.element?
           next if INFO_EXCLUDED_SECTIONS.include?(el.name)
 
-          new_root.add_child(el.dup)
-        end
+          el.to_xml
+        end.join
+        fragment = isoxml.context.parse_fragment(
+          "<wrap#{ns_decls}>#{header_xml}</wrap>", host: shell.native
+        )
+        fragment.first&.children&.each { |el| new_root.add_child(el) }
         shell.root.default_namespace = root.namespace.href if root.namespace
         shell
       end

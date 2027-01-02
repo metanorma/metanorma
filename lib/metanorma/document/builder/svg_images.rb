@@ -56,9 +56,11 @@ module Metanorma
           node.validate!(repair: true, include_content: true)
         end
 
-        def cleanup!(root)
-          nodes = []
-          collect(root, nodes, {}.compare_by_identity)
+        def cleanup!(root, nodes = nil)
+          if nodes.nil?
+            nodes = []
+            collect(root, nodes, {}.compare_by_identity)
+          end
           return if nodes.empty?
 
           docs = nodes.map do |node|

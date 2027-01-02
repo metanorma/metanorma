@@ -23,7 +23,9 @@ module Metanorma
       def list_item_anchor_names(list, list_anchor, depth, prev_label,
 refer_list)
         c = list_counter(list["start"] ? list["start"].to_i - 1 : 0, {})
-        list.xpath(ns("./li")).each do |li|
+        list.elements.each do |li|
+          next unless li.name == "li"
+
           bare_label, label =
             list_item_value(li, c, depth,
                             { list_anchor:, prev_label:,
@@ -32,11 +34,25 @@ refer_list)
             { label: bare_label, bare_xref: "#{label})", type: "listitem",
               xref: %[#{label}#{delim_wrap(list_item_delim)}], refer_list:,
               container: list_anchor[:container] }
-          (li.xpath(ns(".//ol")) - li.xpath(ns(".//ol//ol"))).each do |ol|
+          nested_list_children(li).each do |ol|
             list_item_anchor_names(ol, list_anchor, depth + 1, label,
                                    refer_list)
           end
         end
+      end
+
+      def nested_list_children(li)
+        out = []
+        stack = li.elements.to_a.reverse
+        until stack.empty?
+          node = stack.pop
+          if node.name == "ol"
+            out << node
+          else
+            node.elements.to_a.reverse_each { |child| stack << child }
+          end
+        end
+        out
       end
 
       def list_item_value(entry, counter, depth, opts)
@@ -77,12 +93,16 @@ refer_list)
       end
 
       def deflist_term_anchor_names(list, list_anchor)
-        list.xpath(ns("./dt")).each do |li|
+        list.elements.each do |li|
+          next unless li.name == "dt"
+
           label = deflist_term_anchor_lbl(li, list_anchor)
           li["id"] and @anchors[li["id"]] =
                          { xref: label, type: "deflistitem",
                            container: list_anchor[:container] }
-          li.xpath(ns("./dl")).each do |dl|
+          li.elements.each do |dl|
+            next unless dl.name == "dl"
+
             deflist_term_anchor_names(dl, list_anchor)
           end
         end

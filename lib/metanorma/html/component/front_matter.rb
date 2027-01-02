@@ -84,20 +84,37 @@ module Metanorma
           result
         end
 
+        SKIP_VISIT_ATTRIBUTES = %i[bibdata boilerplate
+                                   metanorma_extension].freeze
+
         def visit(node, seen, result)
           return unless node.is_a?(Lutaml::Model::Serializable)
+          return if node.is_a?(Metanorma::Document::Components::Inline::MathElement)
           return if seen[node]
 
           seen[node] = true
           if @renderer.safe_attr(node, :coverpage)
             result << node
           elsif node.mixed?
-            node.each_mixed_content { |child| visit(child, seen, result) }
-          else
-            node.class.attributes.each_key do |name|
-              next if %i[bibdata boilerplate metanorma_extension].include?(name)
+            Renderers::ElementOrderTraversal.each_mixed_content(node) do |child|
+              next unless child.is_a?(Lutaml::Model::Serializable)
 
-              Array(node.public_send(name)).each { |child| visit(child, seen, result) }
+              visit(child, seen, result)
+            end
+          else
+            node.class.attributes.each do |name, attribute|
+              next if SKIP_VISIT_ATTRIBUTES.include?(name)
+
+              type = attribute.unresolved_type
+              next unless type.is_a?(Class) &&
+                type <= Lutaml::Model::Serializable
+
+              value = node.public_send(name)
+              if attribute.collection?
+                Array(value).each { |child| visit(child, seen, result) }
+              else
+                visit(value, seen, result)
+              end
             end
           end
         end
