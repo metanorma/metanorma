@@ -2,6 +2,7 @@
 
 require_relative "../../spec_helper"
 require "ceradoc"
+require "fileutils"
 require "tmpdir"
 
 RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
@@ -157,6 +158,99 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
       .to eq(%w(STD MAC WIN PDF))
   end
 
+  def expect_no_empty_table_rows(table)
+    rows = Array(table.thead&.tr) + Array(table.tbody&.tr) +
+      Array(table.tfoot&.tr)
+    expect(rows).not_to be_empty
+    rows.each do |row|
+      cells = Array(row.th) + Array(row.td)
+      expect(cells).not_to be_empty
+      expect(cells).to all(satisfy { |cell| !cell.to_xml.to_s.empty? })
+    end
+  end
+
+  # The row layout the structured-text preprocessors emit: the template's
+  # cell lines keep their line breaks, so each cell is a line of its own
+  # separated from the next row by blank lines (not the compact one-line
+  # row form in the source template).
+  def latin_table_expansion
+    <<~ADOC
+      // Origin: ISO 32000-2:2020 Table D.2 - Latin character set and encodings
+      [[tbl_Latin_Character_Set_And_Encodings]]
+      .Latin character set and encodings
+      [cols=6,options=header,headerrows=2]
+      |===
+      .2+h| CHAR .2+h| NAME 4+h| CHAR CODE (OCTAL)
+      h| STD h| MAC h| WIN h| PDF
+
+
+
+      | A
+      | **A**
+      | 101
+      | 101
+      | 101
+      | 101
+
+
+
+      | AE
+      | **&#x00c6;**
+      | 341
+      | 256
+      | 306
+      | 306
+
+
+
+      |===
+    ADOC
+  end
+
+  def latin_yaml2text_block
+    <<~ADOC
+      [yaml2text,yaml/table_d2.yaml,table]
+      ----
+      // Origin: ISO 32000-2:2020 Table D.2 - Latin character set and encodings
+      [[tbl_Latin_Character_Set_And_Encodings]]
+      .{{ table.title }}
+      [cols=6,options=header,headerrows=2]
+      |===
+      .2+h| CHAR .2+h| NAME 4+h| CHAR CODE (OCTAL)
+      h| STD h| MAC h| WIN h| PDF
+
+      {% for row in table.rows %}
+
+      | {{ row.name }}
+      | {% if row.entity %}**{{ row.entity }}**{% endif %}
+      | {{ row.code_std }}
+      | {{ row.code_mac }}
+      | {{ row.code_win }}
+      | {{ row.code_pdf }}
+
+      {% endfor %}
+
+      |===
+      ----
+    ADOC
+  end
+
+  def with_latin_yaml2text_hook
+    expansion = latin_table_expansion
+    hook_id = Ceradoc::Hooks.register(
+      :before_parse, priority: 0,
+      name: "spec-latin-yaml2text-table",
+    ) do |text, format:, **|
+      next text unless format.to_s == "asciidoc"
+      next text unless text.include?("[yaml2text,yaml/table_d2.yaml,table]")
+
+      text.sub(/^\[yaml2text,[^\n]*\n----\n.*?\n----[ \t]*\n/m, expansion)
+    end
+    yield
+  ensure
+    Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id
+  end
+
   it "keeps a multi-row header with spanned cells in thead" do
     root = build_source(<<~ADOC)
       = Example
@@ -241,6 +335,106 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     end
   ensure
     Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id
+  end
+
+  it "keeps the multi-row header of yaml2text tables directly and in includes" do
+    with_latin_yaml2text_hook do
+      section = <<~ADOC
+        == Character sets and encodings
+
+        [cols="1,1",options=header]
+        |===
+        | Name | Description
+        | a | b
+        |===
+
+        #{latin_yaml2text_block}
+      ADOC
+      direct = build_source("= Example\n\n#{section}")
+
+      Dir.mktmpdir do |dir|
+        sections = File.join(dir, "sections")
+        FileUtils.mkdir_p(sections)
+        File.write(File.join(sections, "Chars.adoc"), section)
+        main = File.join(dir, "main.adoc")
+        File.write(main, "= Example\n\ninclude::sections/Chars.adoc[]\n")
+        document = Metanorma::Document::Builder::Source.parse(
+          File.read(main), format: :asciidoc, base_dir: dir,
+          resolve_includes: true, docfile: main,
+        )
+        node = Metanorma::Document::Builder::Attributes.from_document(
+          document,
+        )
+        included = Metanorma::Document::Builder.build(document, node: node)
+
+        [direct, included].each do |root|
+          tables = root.sections.clause.flat_map { |c| Array(c.tables) }
+          expect(tables.size).to eq(2)
+          expect(tables.first.thead.tr.first.th.map { |th| th.text.join })
+            .to eq(%w(Name Description))
+          table = tables.last
+          expect_multi_row_header_table(table)
+          expect_no_empty_table_rows(table)
+          expect(table.tbody.tr.size).to eq(2)
+          expect(table.tbody.tr.map { |tr| tr.td.size }).to eq([6, 6])
+        end
+      end
+    end
+  end
+
+  it "keeps the PDF Reference Latin character set header shape" do
+    source_path = ENV["METANORMA_PDFA_REFERENCE_ADOC"].to_s
+    if source_path.empty?
+      source_path = File.expand_path(
+        "~/src/pdf-association/spec-pdf-core/sources/pdf-reference/" \
+        "pdf-reference.adoc",
+      )
+    end
+    skip "PDF Reference source not available: #{source_path}" unless
+      File.file?(source_path)
+
+    with_latin_yaml2text_hook do
+      document = Metanorma::Document::Builder::Source.parse(
+        File.read(source_path), format: :asciidoc,
+        base_dir: File.dirname(source_path),
+        resolve_includes: true, docfile: source_path,
+      )
+      tables = []
+      collect = lambda do |node, seen|
+        return if node.nil? || seen[node]
+
+        seen[node] = true
+        if node.is_a?(Array)
+          node.each { |child| collect.call(child, seen) }
+        elsif node.is_a?(Lutaml::Model::Serializable)
+          tables << node if node.is_a?(::Ceradoc::CoreModel::Table)
+          node.class.attributes.each_key do |name|
+            value = node.public_send(name)
+            collect.call(value, seen) if value.is_a?(Array) ||
+              value.is_a?(Lutaml::Model::Serializable)
+          end
+        end
+      end
+      collect.call(document, {}.compare_by_identity)
+      table = tables.find do |candidate|
+        candidate.id.to_s == "tbl_Latin_Character_Set_And_Encodings"
+      end
+      expect(table).not_to be_nil
+      rows = Array(table.rows)
+      expect(rows.size).to be > 2
+      expect(rows.first(2).map { |row| row.header == true })
+        .to eq([true, true])
+      expect(rows.drop(2).map { |row| row.header == true }).to all(eq(false))
+      head = rows.first(2).flat_map { |row| Array(row.cells) }
+      expect(head.map { |cell| cell.content.to_s }).to eq(
+        ["CHAR", "NAME", "CHAR CODE (OCTAL)",
+         "STD", "MAC", "WIN", "PDF"],
+      )
+      expect(head[0].rowspan).to eq(2)
+      expect(head[1].rowspan).to eq(2)
+      expect(head[2].colspan).to eq(4)
+      expect(rows).to all(satisfy { |row| !Array(row.cells).empty? })
+    end
   end
 
   it "preserves whitespace at the edges of mtext as non-breaking spaces" do
