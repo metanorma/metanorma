@@ -40,6 +40,10 @@ module Metanorma
       # select (`<<target,pagenumber%>>`); the flavor declares the names.
       XREF_FLAG_ATTRIBUTES = %w[pagenumber nosee nopage].freeze
 
+      # The legacy `lang:code[text]` macro target: a language and an
+      # optional script separated at the first hyphen (`zh-Hant`).
+      LANG_VARIANT_TARGET = /\A(?<lang>[^-]*)(?:-(?<script>.*))?\z/.freeze
+
       # A source construct the builder has no document-model counterpart for.
       class UnsupportedNode < ArgumentError; end
 
@@ -1102,6 +1106,10 @@ module Metanorma
         else
           children.each_with_index do |child, i|
             if child.is_a?(CORE::TextContent)
+              # The legacy variant_space_cleanup drops the whitespace
+              # between adjacent language variants.
+              next if lang_variant_spacing?(children, i)
+
               if (i.positive? && line_break_node?(children[i - 1])) ||
                   footnote_node?(children[i + 1])
                 text = child.text.to_s
@@ -1137,6 +1145,33 @@ module Metanorma
       def footnote_node?(node)
         node.is_a?(CORE::InlineElement) &&
           node.resolve_format_type == "footnote"
+      end
+
+      def lang_variant_node?(node)
+        node.is_a?(CORE::InlineElement) &&
+          node.resolve_format_type == "lang"
+      end
+
+      # The legacy variant_space_cleanup: whitespace between adjacent
+      # language variants is dropped (`lang:en[a] lang:fr[b]` renders the
+      # spans with no separator).
+      def lang_variant_spacing?(children, i)
+        return false unless i.positive? && i + 1 < children.length
+        return false unless lang_variant_node?(children[i - 1]) &&
+          lang_variant_node?(children[i + 1])
+
+        children[i].text.to_s.match?(/\A\s*\z/)
+      end
+
+      # The language and script the legacy LangVariantInlineMacro derives
+      # from a `lang:code[text]` target.
+      def lang_variant_attributes(target)
+        match = LANG_VARIANT_TARGET.match(target.to_s)
+        return {} unless match
+
+        attributes = { lang: match[:lang] }
+        attributes[:script] = match[:script] unless match[:script].nil?
+        attributes
       end
 
       def inline(parent, node, path)
@@ -1216,6 +1251,12 @@ module Metanorma
             append(parent, "span", element)
           elsif format == "span"
             span_element(parent, node, path)
+          elsif format == "lang"
+            element = C::Inline::SpanElement.new(
+              **lang_variant_attributes(node.target),
+            )
+            inline_content(element, node, path)
+            append(parent, "span", element)
           elsif format == "index"
             append(parent, "index-xref", index_xref_element(node))
           elsif format == "raw_inline"
@@ -2355,8 +2396,7 @@ module Metanorma
                              align: cell.alignment || "left",
                              valign: cell.vertical_alignment || "top",
                              style: (cell_style.empty? ? nil : cell_style))
-              table_cell_content(td, cell, "#{path}/#{i}/#{j}",
-                               header: header)
+              table_cell_content(td, cell, "#{path}/#{i}/#{j}")
               append(tr, header ? "th" : "td", td)
             end
             if row_header
@@ -2396,7 +2436,12 @@ module Metanorma
       # AsciiDoc cell) are attached as blocks. An AsciiDoc-style cell
       # (`a|`) wraps its inline content in a paragraph, as the legacy
       # parser does; other cell styles keep their inline runs direct.
-      def table_cell_content(cell_model, cell, path, header: false)
+      # The cell model class carries the header role, so a flavor builder
+      # overriding this hook with the three positional parameters (as the
+      # plateau builder does) keeps the same contract and can forward to
+      # +super+.
+      def table_cell_content(cell_model, cell, path, header: nil)
+        header = cell_model.is_a?(C::Tables::HeaderTableCell) if header.nil?
         children = split_trailing_cell_break(
           table_cell_children(cell, inline_only: header),
         )

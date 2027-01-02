@@ -11,17 +11,27 @@ module Metanorma
           # Ceradoc's include resolver reads, so the resolver returns it
           # instead of parsing the file again; the parse model fills the
           # model cache {ParsedIncludes} reads. An include the source
-          # preprocessors expand is parsed for the CoreModel only: its
-          # parse model is the unexpanded source's, as before.
+          # preprocessors expand is parsed to both layers from the expanded
+          # text, so its parse model carries the tables and named
+          # attributes the CoreModel was built with.
           class IncludeParseResolver
             def initialize(recorder, parse_cache:, model_cache:)
               @recorder = recorder
               @parse_cache = parse_cache
               @model_cache = model_cache
+              @source_texts = {}.compare_by_identity
             end
 
             def texts
               @recorder.texts
+            end
+
+            # The expanded source text an include's CoreModel and parse
+            # model were parsed from when a before_parse preprocessor
+            # rewrote the include; nil when the include's own text was
+            # parsed.
+            def source_text(included)
+              @source_texts[included]
             end
 
             def protect_markers
@@ -53,21 +63,33 @@ module Metanorma
               core = if source_unchanged?(content, hooked)
                 parsed_model_and_core(content)
               else
-                ::Ceradoc::AsciiDoc.parse_to_core(hooked)
+                expanded_model_and_core(hooked, content)
               end
               core = invoke_hook(:after_parse, core)
               @parse_cache[[:asciidoc, content]] = core
+            end
+
+            # The preprocessors rewrote the include's source: parse both
+            # layers from the expanded text, keyed by the unexpanded
+            # content the include resolver holds (the CoreModel parse
+            # cache and the parse model cache). The source text recorded
+            # for the include is the expanded text, so source-line lookups
+            # see the lines the parsed models carry.
+            def expanded_model_and_core(hooked, content)
+              @source_texts[@recorder.texts.last] =
+                AsciiDoc.restore_source_markers(hooked)
+              parsed_model_and_core(hooked, key: content)
             end
 
             # The combined parse returns the parse model and the CoreModel
             # of the included source from one native parse. When the parse
             # model cannot materialize, the CoreModel still parses, as the
             # separate include parse did.
-            def parsed_model_and_core(content)
+            def parsed_model_and_core(content, key: content)
               model, core = ::Ceradoc::AsciiDoc.parse_included_with_core(
                 content,
               )
-              @model_cache[content] = model
+              @model_cache[key] = model
               core
             rescue StandardError
               ::Ceradoc::AsciiDoc.parse_to_core(content)
@@ -75,10 +97,7 @@ module Metanorma
 
             # The source preprocessors normalize an included file's
             # trailing newlines on every parse; the parsed trees are those
-            # of the source itself. A preprocessor that rewrites the
-            # included source (expands a directive) is parsed for the
-            # CoreModel only, since the paired parse model takes the
-            # unexpanded source.
+            # of the source itself.
             TRAILING_NEWLINES = /\n+\z/.freeze
             private_constant :TRAILING_NEWLINES
 

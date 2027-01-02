@@ -24,6 +24,7 @@ module Metanorma
             "pre" => :literal_blocks,
             "formula" => :formula,
             "note" => :note,
+            "admonition" => :admonition,
             "example" => :example,
             "quote" => :quote,
             "sourcecode" => :sourcecode,
@@ -88,6 +89,10 @@ module Metanorma
           attribute :formula, "Metanorma::Document::Components::AncillaryBlocks::FormulaBlock",
                     collection: true
           attribute :note, "Metanorma::Document::Components::Blocks::NoteBlock",
+                    collection: true
+          # A TIP/CAUTION/IMPORTANT/WARNING admonition inside a cell.
+          attribute :admonition,
+                    "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
                     collection: true
           attribute :example, "Metanorma::Document::Components::AncillaryBlocks::ExampleBlock",
                     collection: true

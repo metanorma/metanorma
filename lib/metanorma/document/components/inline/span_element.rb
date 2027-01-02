@@ -14,6 +14,10 @@ module Metanorma
           attribute :style, :string
           attribute :custom_charset, :string
           attribute :anchor, :string
+          # Language and script of a `lang:code[text]` span (the legacy
+          # lang-variant macro reduced to a language-tagged span).
+          attribute :lang, :string
+          attribute :script, :string
 
           xml do
             element "span"
@@ -22,6 +26,8 @@ module Metanorma
             map_attribute "style", to: :style
             map_attribute "custom-charset", to: :custom_charset
             map_attribute "anchor", to: :anchor
+            map_attribute "lang", to: :lang
+            map_attribute "script", to: :script
             map_content to: :text
             Vocabulary::VocabularyXmlMapping.apply_inline_mappings(self)
           end

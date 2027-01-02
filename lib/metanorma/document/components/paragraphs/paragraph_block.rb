@@ -63,6 +63,12 @@ module Metanorma
                     collection: true
           attribute :fn, Metanorma::Document::Components::Inline::FnElement,
                     collection: true
+          # BlockSource: the standoc schema interleaves source citations
+          # into paragraphs (the plateau flavor attaches them to the
+          # preceding paragraph).
+          attribute :sources,
+                    Metanorma::Document::Components::ReferenceElements::SourceElement,
+                    collection: true
           attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
           # MN nests trailing examples inside the last <p>; string-typed
@@ -169,6 +175,7 @@ module Metanorma
             map_element "stem", to: :stem
             map_element "concept", to: :concept
             map_element "fn", to: :fn
+            map_element "source", to: :sources
             map_element "note", to: :note
             map_element "dl", to: :dl
             map_element "key", to: :key

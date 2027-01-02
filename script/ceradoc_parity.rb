@@ -242,7 +242,7 @@ module CeradocParity
   end
 
   def declared_flavor(file)
-    options = Metanorma::Input::Asciidoc.new.extract_metanorma_options(read(file))
+    options = Metanorma::Input::Header.extract_metanorma_options(read(file))
     options[:type]&.strip
   rescue SystemCallError, ArgumentError
     nil

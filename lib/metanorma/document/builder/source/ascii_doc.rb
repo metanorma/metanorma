@@ -76,6 +76,14 @@ module Metanorma
             ANCHOR_ONLY = /\A\[\[[^\[\]]+\]\](?:\[\[[^\[\]]+\]\])*\z/.freeze
             private_constant :ANCHOR_ONLY
 
+            # The source text an include's CoreModel and parse model were
+            # parsed from when a pre-parse preprocessor expanded it; nil
+            # for a plain include, whose own text is parsed
+            # ({IncludeParseResolver} tracks the expanded texts).
+            def source_text(_included)
+              nil
+            end
+
             # A trailing block anchor at the end of an included file
             # attaches to the first block of the next included file, as it
             # does when AsciiDoc includes the files into one document.
@@ -826,6 +834,14 @@ module Metanorma
               protect_quote_backticks(mutated)
             end
 
+            # Restore the protection markers in a source text: a
+            # pre-parse hook runs on the protected included text, so an
+            # expanded include's source carries the markers until restored
+            # to the bytes the source spelled.
+            def restore_source_markers(text)
+              restore_model_marker_string(text.to_s)
+            end
+
             def rewrite_footnote_roles(source)
               bytes = source.b
               replacements = []
@@ -1007,7 +1023,8 @@ module Metanorma
               end
               recover_header_attributes(core, texts.first)
               source_texts = [parse_text] + texts.drop(1).map do |included|
-                normalize_source_text(included)
+                recorder&.source_text(included) ||
+                  normalize_source_text(included)
               end
               normalize(parsed, core, texts,
                         source_texts: source_texts,
