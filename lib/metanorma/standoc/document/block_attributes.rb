@@ -394,6 +394,9 @@ module Metanorma
 
         BlockXmlMapping.apply_block_mappings(mapping)
 
+        mapping.map_element "requirement",          to: :requirement
+        mapping.map_element "recommendation",       to: :recommendation
+        mapping.map_element "permission",           to: :permission
         mapping.map_element "clause",               to: :subsection
         mapping.map_element "fmt-annotation-start", to: :fmt_annotation_start
         mapping.map_element "fmt-annotation-end",   to: :fmt_annotation_end

@@ -37,9 +37,11 @@ module Metanorma
       # per-clause assets and formulas as isodoc does (metanorma-bipm,
       # metanorma-iho and metanorma-ietf releases after 2026-12-18).
       # Measured 2026-12-30 the same way, with no differences: generic.
+      # nist needs the profile that numbers subfigures and the executive
+      # summary as isodoc does (metanorma-nist releases after 2027-01-01).
       KALEIDL_FLAVORS = %w[iso gb m3aawg ogc dsa elf enosema icc jis oiml
                            pdfa swf bsh iec itu un cc ribose cie jcgm
-                           bipm iho ietf ieee generic].freeze
+                           bipm iho ietf ieee generic nist].freeze
 
       # Tastes that keep isodoc's numbers although their base flavor prints
       # kaleidl's. The csa profile letters subfigures ("Figure 1 a)") where

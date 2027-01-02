@@ -25,6 +25,18 @@ module Metanorma
         attribute :title,
                   Metanorma::Document::Components::Inline::TitleWithAnnotationElement
 
+        # Requirements / recommendations / permissions (NIST numbers those of
+        # the executive summary apart: "Requirement ES-1")
+        attribute :requirement,
+                  Metanorma::Standoc::Document::Blocks::RequirementModel,
+                  collection: true
+        attribute :recommendation,
+                  Metanorma::Standoc::Document::Blocks::RecommendationModel,
+                  collection: true
+        attribute :permission,
+                  Metanorma::Standoc::Document::Blocks::PermissionModel,
+                  collection: true
+
         # Nested content subsections (recursive)
         attribute :subsection, ContentSection, collection: true
 

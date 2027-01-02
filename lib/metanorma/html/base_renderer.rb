@@ -376,6 +376,8 @@ module Metanorma
         return nil unless numbering
         return nil unless node.is_a?(Metanorma::Document::Components::Inline::SemxElement)
         return nil unless node.element_attr == "autonum"
+        # A marker around a whole number ("A-1") holds a marker per part.
+        return nil if node.semx&.any? { |part| part.element_attr == "autonum" }
 
         numbering.number_for_marker(node)
       end
