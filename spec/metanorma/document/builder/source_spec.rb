@@ -902,6 +902,46 @@ RSpec.describe Metanorma::Document::Builder::Source do
         expect(text).not_to include(" === Changes made in edition 2")
       end
     end
+
+    it "keeps a dash-only separator line inside a listing block as content" do
+      document = described_class.parse(<<~ADOC, format: :asciidoc)
+        = Example
+
+        == Schema
+
+        [source%unnumbered,subs="+macros"]
+        ------------
+        SCHEMA geometric_model_schema;
+        ----------
+        END_SCHEMA;
+        ------------
+      ADOC
+      blocks = nodes_of(document, core::SourceBlock)
+
+      expect(blocks.size).to eq(1)
+      expect(blocks.first.content).to include("----------")
+      expect(blocks.first.content).to include("END_SCHEMA;")
+      expect(nodes_of(document, core::ParagraphBlock)).to be_empty
+    end
+
+    it "keeps a shorter dot-only line inside a literal block as content" do
+      document = described_class.parse(<<~ADOC, format: :asciidoc)
+        = Example
+
+        == Literal
+
+        ......
+        first line
+        ....
+        END_LITERAL
+        ......
+      ADOC
+      blocks = nodes_of(document, core::LiteralBlock)
+
+      expect(blocks.size).to eq(1)
+      expect(blocks.first.content).to include("first line")
+      expect(blocks.first.content).to include("END_LITERAL")
+    end
   end
 
   it "keeps a wrapped paragraph line starting with a dash in the paragraph" do

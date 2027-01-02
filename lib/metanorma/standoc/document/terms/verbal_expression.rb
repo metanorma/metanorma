@@ -17,6 +17,9 @@ module Metanorma
         attribute :formula,
                   Metanorma::Document::Components::AncillaryBlocks::FormulaBlock,
                   collection: true
+        attribute :table,
+                  Metanorma::Document::Components::Tables::TableBlock,
+                  collection: true
         # Legacy verbal-definition carries the term source inside the
         # verbal-definition itself, after its defining blocks.
         attribute :source, Metanorma::Standoc::Document::Terms::TermSource,
@@ -35,6 +38,7 @@ module Metanorma
           map_element "ul", to: :ul
           map_element "dl", to: :dl
           map_element "formula", to: :formula
+          map_element "table", to: :table
           map_element "source", to: :source
 
           map_attribute "id", to: :id

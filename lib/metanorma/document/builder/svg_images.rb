@@ -44,7 +44,9 @@ module Metanorma
           content = result.content || (result.valid? ? File.read(path, encoding: "utf-8") : nil)
           return nil unless content
 
-          content.sub(SVG_PROLOG_RE, "")
+          # The repaired content is SVG XML text: normalize any binary
+          # (ASCII-8BIT) repair output before matching the UTF-8 prolog.
+          content.dup.force_encoding(Encoding::UTF_8).sub(SVG_PROLOG_RE, "")
         rescue StandardError
           nil
         end

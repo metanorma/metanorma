@@ -127,14 +127,125 @@ module Metanorma
     end
 
     def bibliography_bibitem_number(docxml)
-      i = 0
-      docxml.xpath(ns("//references")).each do |r|
-        r.xpath(ns("./bibitem")).each do |b|
-          i = bibliography_bibitem_number1(b, i, r["normative"] == "true")
+      if method(:bibliography_bibitem_number1)
+          .owner == Metanorma::Presentation::XMLConvert
+        # The default numbering walks the references in one XPath pass
+        # and applies every tree edit afterwards: editing the tree
+        # invalidates Moxml's XPath evaluation state, so interleaving a
+        # bibitem's edits with the next bibitem's queries paid the
+        # recompilation for every reference (SRL part 41: 659 bibitems,
+        # 595 space insertions).
+        entries = bibliography_bibitem_number_entries(docxml)
+        bibliography_bibitem_number_apply(entries)
+      else
+        # A flavor that overrides #bibliography_bibitem_number1 keeps
+        # its own per-bibitem numbering (e.g. IEEE's [B1] ordinals).
+        i = 0
+        docxml.xpath(ns("//references")).each do |r|
+          r.xpath(ns("./bibitem")).each do |b|
+            i = bibliography_bibitem_number1(b, i, r["normative"] == "true")
+          end
         end
       end
       reference_names docxml
       bibliography_bibitem_tag(docxml)
+    end
+
+    def bibliography_bibitem_number_entries(docxml)
+      entries = []
+      docxml.xpath(ns("//references")).each do |r|
+        normative = r["normative"] == "true"
+        r.xpath(ns("./bibitem")).each do |bibitem|
+          entries << bibliography_bibitem_number_entry(bibitem, normative)
+        end
+      end
+      entries
+    end
+
+    def bibliography_bibitem_number_entry(bibitem, normative)
+      docid = bibitem.at(ns(".//docidentifier"))
+      mn = bibitem.at(ns(".//docidentifier[@type = 'metanorma']"))
+      {
+        bibitem: bibitem,
+        normative: normative,
+        mn: mn,
+        remove: mn && /^\[?\d+\]?$/.match?(mn.text) ? mn : nil,
+        anchor: bibliography_bibitem_number_anchor_spec(bibitem, docid),
+      }
+    end
+
+    # What {#bibliography_bibitem_number_insert_pt} would do: the node
+    # the ordinal follows, or the node a separating space goes before.
+    def bibliography_bibitem_number_anchor_spec(bibitem, docid)
+      bibitem.children.empty? and return [:empty]
+      docid or return [:before, bibitem.children.first]
+
+      previous = docid.previous_element
+      previous ? [:after, previous] : [:before, docid]
+    end
+
+    def bibliography_bibitem_number_apply(entries)
+      entries.each do |entry|
+        entry[:anchor] = bibliography_bibitem_number_anchor(entry)
+        entry[:remove]&.remove
+      end
+      entries.each do |entry|
+        entry[:ordinal] = bibliography_bibitem_number_ordinal?(entry)
+      end
+      bibliography_bibitem_number_insert(entries)
+    end
+
+    def bibliography_bibitem_number_insert(entries)
+      idx = 0
+      entries.each do |entry|
+        entry[:ordinal] or next
+
+        idx += 1
+        entry[:anchor].add_next_sibling(
+          bibliography_ordinal_element(entry[:anchor], idx),
+        )
+      end
+    end
+
+    # The ordinal identifier as a DOM element: creating it directly avoids a
+    # markup-fragment parse per numbered reference.
+    def bibliography_ordinal_element(owner, idx)
+      node = owner.document.create_element("docidentifier")
+      node["type"] = "metanorma-ordinal"
+      node.add_child(node.document.create_text("[#{idx}]"))
+      node
+    end
+
+    def bibliography_space_node(owner)
+      owner.document.create_text(" ")
+    end
+
+    def bibliography_bibitem_number_anchor(entry)
+      type, node = entry[:anchor]
+      case type
+      when :empty
+        bibitem = entry[:bibitem]
+        bibitem.add_child(bibliography_space_node(bibitem))
+        first = bibitem.children.first
+        space = bibliography_space_node(first)
+        first.add_previous_sibling(space)
+        space
+      when :before
+        space = bibliography_space_node(node)
+        node.add_previous_sibling(space)
+        space
+      else
+        node
+      end
+    end
+
+    # The numbering decision of {#bibliography_bibitem_number1}, taken
+    # after stale numeric identifiers are removed. It reads the
+    # bibitem's own subtree, so every decision can be made before any
+    # ordinal is inserted.
+    def bibliography_bibitem_number_ordinal?(entry)
+      bibliography_bibitem_number_skip(entry[:bibitem]) and return false
+      !entry[:normative] || !entry[:mn].nil?
     end
 
     def bibliography_bibitem_number1(bibitem, idx, normative)
@@ -144,21 +255,24 @@ module Metanorma
       if !bibliography_bibitem_number_skip(bibitem) && (!normative || mn)
         # respect numeric ids in normative only if already inserted
         idx += 1
-        ins.next =
-          "<docidentifier type='metanorma-ordinal'>[#{idx}]</docidentifier>"
+        ins.add_next_sibling(bibliography_ordinal_element(ins, idx))
       end
       idx
     end
 
     def bibliography_bibitem_number_insert_pt(bibitem)
-      bibitem.children.empty? and bibitem.add_child(" ")
+      bibitem.children.empty? and
+        bibitem.add_child(bibliography_space_node(bibitem))
       unless d = bibitem.at(ns(".//docidentifier"))
         d = bibitem.children.first
-        d.previous = " " and return d.previous
+        space = bibliography_space_node(d)
+        d.add_previous_sibling(space)
+        return space
       end
       unless ins = d.previous_element
-        d.previous = " "
-        ins = d.previous
+        space = bibliography_space_node(d)
+        d.add_previous_sibling(space)
+        ins = space
       end
       ins
     end

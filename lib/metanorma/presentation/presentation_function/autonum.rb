@@ -133,17 +133,19 @@ module Metanorma
 
     def semx_fmt_dup(elem)
       add_id(elem)
-      # An element with no content (most cross references) duplicates into
-      # an empty semx wrapper: build it directly instead of serialising no
-      # children and parsing a wrapper fragment. Only when the element
-      # shares the document's default namespace (the wrapper would need no
-      # namespace declaration of its own).
+      # Duplicate through the document's own DOM when the element shares
+      # the document's default namespace: an empty element becomes an empty
+      # semx wrapper, and an element with content gets its children deep
+      # copied instead of serialised to markup and re-parsed as a fragment.
       ns = elem.namespace&.href
-      if ns && elem.children.empty? &&
-          ns == (@semx_default_ns ||= elem.document.root&.namespace&.href)
+      if ns && ns == (@semx_default_ns ||= elem.document.root&.namespace&.href)
         new = elem.document.create_element("semx")
         new["element"] = elem.name
         new["source"] = (elem["original-id"] || elem["id"]).to_s
+        return new if elem.children.empty?
+
+        elem.children.each { |c| new.add_child(c.dup) }
+        strip_duplicate_ids(nil, elem, new)
         return new
       end
       # Built inside the element's own document. Parsing a fresh document

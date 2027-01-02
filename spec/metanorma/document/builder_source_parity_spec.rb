@@ -2,6 +2,7 @@
 
 require_relative "../../spec_helper"
 require "ceradoc"
+require "tmpdir"
 
 RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
   def build_source(source)
@@ -197,6 +198,36 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(table.tbody.tr.size).to eq(2)
     expect(table.tbody.tr.first.th.first.text).to eq(["Name"])
     expect(table.tbody.tr.first.td.first.p.first.br.size).to eq(1)
+  end
+
+  it "keeps an implicit header row when another included file shares its line" do
+    Dir.mktmpdir do |dir|
+      main = File.join(dir, "main.adoc")
+      File.write(main, "= Example\n\ninclude::a.adoc[]\n\ninclude::b.adoc[]\n")
+      File.write(File.join(dir, "a.adoc"), [
+        "== Earlier", "", "", "",
+        "==== Symboles des grandeurs et unités", "", "Texte.",
+      ].join("\n"))
+      File.write(File.join(dir, "b.adoc"), [
+        "== Section", "",
+        '[cols="1,<,1,<",options="unnumbered"]',
+        "|===",
+        "| Unités | Symboles | Unités | Symboles",
+        "",
+        "| a | b | c | d",
+        "|===",
+      ].join("\n"))
+      document = Metanorma::Document::Builder::Source.parse(
+        File.read(main), format: :asciidoc, base_dir: dir,
+        resolve_includes: true, docfile: main
+      )
+      node = Metanorma::Document::Builder::Attributes.from_document(document)
+      root = Metanorma::Document::Builder.build(document, node: node)
+      table = root.sections.clause.flat_map { |c| Array(c.tables) }.first
+      expect(table.thead.tr.size).to eq(1)
+      expect(table.thead.tr.first.th.size).to eq(4)
+      expect(table.tbody.tr.size).to eq(1)
+    end
   end
 
   it "collapses a hard line break before CJK without a space" do

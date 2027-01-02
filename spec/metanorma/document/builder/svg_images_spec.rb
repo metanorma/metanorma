@@ -8,6 +8,7 @@ RSpec.describe "Metanorma::Document::Builder::SvgImages" do
   let(:attribute_svg) { File.join(fixtures, "invalid_svg_attribute.svg") }
   let(:text_svg) { File.join(fixtures, "invalid_svg_text.svg") }
   let(:aria_label_svg) { File.join(fixtures, "invalid_svg_aria_label.svg") }
+  let(:viewbox_svg) { File.join(fixtures, "invalid_svg_viewbox_nonascii.svg") }
   let(:malformed_svg) { File.join(fixtures, "malformed_svg_unclosed.svg") }
   let(:valid_svg) { File.expand_path("../../../assets/test.svg", __dir__) }
 
@@ -44,6 +45,22 @@ RSpec.describe "Metanorma::Document::Builder::SvgImages" do
     xml = build_xml(attribute_svg)
     expect(xml).to include("shapebody")
     expect(xml).not_to include("\u0001")
+    expect { Moxml.parse(xml) }.not_to raise_error
+  end
+
+  it "embeds a viewBox-repaired SVG whose repair output carries non-ASCII text" do
+    content = inline_content(viewbox_svg)
+    expect(content).not_to be_nil
+    expect(content).to include("Café")
+    expect(content).to include('viewBox="0 0 120 40"')
+    expect(content.encoding).to eq(Encoding::UTF_8)
+    expect { Moxml.parse(content) }.not_to raise_error
+  end
+
+  it "embeds the viewBox-repaired non-ASCII SVG when building the document model" do
+    xml = build_xml(viewbox_svg)
+    expect(xml).to include("Café")
+    expect(xml).to include('viewBox="0 0 120 40"')
     expect { Moxml.parse(xml) }.not_to raise_error
   end
 

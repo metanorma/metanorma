@@ -15,19 +15,23 @@ module Metanorma
               new(source, target).pair
             end
 
+            # The one-node signature queries carry no list to memoize, so
+            # they run without the identity caches: a fresh cache table per
+            # call dominated the paragraph attribute pass on large
+            # documents.
             def self.source_signature(node)
-              new([], []).source_signature(node)
+              new(nil, nil).source_signature(node)
             end
 
             def self.target_signature(node)
-              new([], []).target_signature(node)
+              new(nil, nil).target_signature(node)
             end
 
             def initialize(source, target)
-              @source = Array(source)
-              @target = Array(target)
-              @source_signatures = {}.compare_by_identity
-              @target_signatures = {}.compare_by_identity
+              @source = source.nil? ? [] : Array(source)
+              @target = target.nil? ? [] : Array(target)
+              @source_signatures = source.nil? ? nil : {}.compare_by_identity
+              @target_signatures = target.nil? ? nil : {}.compare_by_identity
             end
 
             def source_signature(node)
@@ -125,10 +129,12 @@ module Metanorma
 
             def signature(node, side)
               cache = side == :source ? @source_signatures : @target_signatures
-              cache[node] ||= begin
-                text = side == :source ? source_text(node) : core_text(node)
-                text.to_s.gsub(/[^\p{Alnum}]/, "")
-              end
+              return cache[node] if cache&.key?(node)
+
+              text = side == :source ? source_text(node) : core_text(node)
+              result = text.to_s.gsub(/[^\p{Alnum}]/, "")
+              cache[node] = result if cache
+              result
             end
 
             def source_text(node)
