@@ -1,3 +1,5 @@
+require_relative "../document/xml_document"
+
 module Metanorma
   class Compile
     # Formats whose output does not consult the fontist manifest.
@@ -22,14 +24,16 @@ module Metanorma
       NATIVE_OUTPUT_LIBRARIES.each { |lib| require lib }
     end
 
-    # Generate presentation XML from semantic XML
-    def generate_presentation_xml(source_file, xml, bibdata, output_paths, opt)
-      process_ext(:presentation, source_file, xml, bibdata, output_paths, opt)
+    # Generate presentation XML from the semantic document
+    def generate_presentation_xml(source_file, semantic, bibdata, output_paths,
+                                  opt)
+      process_ext(:presentation, source_file, semantic, bibdata, output_paths,
+                  opt)
     end
 
     # Generate multiple output formats with parallel processing
     def generate_outputs_parallel(
-      source_file, semantic_xml, bibdata, extensions, output_paths, options
+      source_file, semantic, bibdata, extensions, output_paths, options
     )
       preload_native_output_libraries
       @queue = ::Metanorma::Util::WorkersPool.new(
@@ -41,17 +45,17 @@ module Metanorma
       end
       # Process each extension in order
       process_extensions_in_order(
-        source_file, semantic_xml, bibdata, extensions, output_paths, options
+        source_file, semantic, bibdata, extensions, output_paths, options
       )
       @queue.shutdown
     end
 
     def process_extensions_in_order(
-      source_file, semantic_xml, bibdata, extensions, output_paths, options
+      source_file, semantic, bibdata, extensions, output_paths, options
     )
       Util.sort_extensions_execution(extensions).each do |ext|
         process_ext(
-          ext, source_file, semantic_xml, bibdata, output_paths, options
+          ext, source_file, semantic, bibdata, output_paths, options
         ) or break
       end
     end
@@ -101,18 +105,38 @@ module Metanorma
     end
 
     # Process a single extension (output format)
-    def process_ext(ext, source_file, semantic_xml, bibdata, output_paths,
+    def process_ext(ext, source_file, semantic, bibdata, output_paths,
                     options)
       output_paths[:ext] = effective_output_formats(options)[ext]
       output_paths[:out] = @output_filename.for_format(ext) ||
         output_paths[:xml].sub(/\.[^.]+$/, ".#{output_paths[:ext]}")
       isodoc_options = get_isodoc_options(source_file, options, ext)
+      if ext == :presentation && Array(@extensions).include?(:html)
+        isodoc_options[:store_presentation_document] = true
+      end
 
       # Handle special cases first
       return true if special_ext?(ext, options) && @timer.time(ext) do
         process_ext_special(
-          ext, semantic_xml, bibdata, output_paths, options, isodoc_options
+          ext, semantic, bibdata, output_paths, options, isodoc_options
         )
+      end
+
+      # Semantic XML does not feed the plan-lane presentation DOM; when
+      # another output leg needs presentation XML, serialize the semantic
+      # XML on the worker pool concurrently with the presentation/HTML
+      # transform.
+      if ext == :xml && @queue && semantic.respond_to?(:direct_dom_lane?) &&
+          semantic.direct_dom_lane? &&
+          @extensions.any? { |e| uses_presentation_xml?(e, options) }
+        semantic.mark_xml_consumer! if semantic.respond_to?(:mark_xml_consumer!)
+        @queue.schedule(ext, semantic, output_paths.dup, isodoc_options.dup,
+                        options.dup) do |a, sem, paths, iso, opts|
+          @timer.time(a) do
+            process_from_semantic_xml(a, paths, sem, iso, opts)
+          end
+        end
+        return true
       end
 
       # Otherwise, determine if it uses presentation XML
@@ -123,9 +147,34 @@ module Metanorma
         # Format can be generated directly from semantic XML
         @timer.time(ext) do
           process_from_semantic_xml(
-            ext, output_paths, semantic_xml, isodoc_options, options
+            ext, output_paths, semantic, isodoc_options, options
           )
         end
+      end
+    end
+
+    # Once the presentation leg has consumed the DOM, release the semantic
+    # model unless a later output still needs to materialise semantic XML.
+    def release_semantic_model_after(ext, semantic, options)
+      return unless ext == :presentation
+      return unless semantic.respond_to?(:release_model!)
+      return if later_semantic_xml_consumer?(options, semantic)
+
+      semantic.release_model!
+    end
+
+    def later_semantic_xml_consumer?(options, semantic)
+      return true if semantic.respond_to?(:xml_consumer_pending?) &&
+        semantic.xml_consumer_pending?
+      return false if semantic.respond_to?(:to_xml_materialized?) &&
+        semantic.to_xml_materialized?
+
+      ordered = Util.sort_extensions_execution(Array(@extensions))
+      index = ordered.index(:presentation)
+      remaining = index ? ordered[(index + 1)..] : []
+      remaining.any? do |ext|
+        (ext == :html && options[:sectionsplit]) ||
+          (!uses_presentation_xml?(ext, options) && ext != :presentation)
       end
     end
 
@@ -138,7 +187,7 @@ module Metanorma
 
     # Process special extensions with custom handling
     def process_ext_special(
-      ext, sem_xml, bibdata, output_paths, options, isodoc_options
+      ext, semantic, bibdata, output_paths, options, isodoc_options
     )
       if ext == :rxl
         # Special case: Relaton export
@@ -162,12 +211,13 @@ module Metanorma
         true
       elsif ext == :json
         # Harness format: Metanorma JSON, the serialized document model
-        export_json(sem_xml, output_paths)
+        export_json(semantic_xml(semantic), output_paths)
         true
       elsif ext == :html && options[:sectionsplit]
         # Special case: Split HTML into sections
         sectionsplit_convert(
-          output_paths[:xml], sem_xml, output_paths[:out], isodoc_options
+          output_paths[:xml], semantic_xml(semantic), output_paths[:out],
+          isodoc_options
         )
         true
       else
@@ -281,19 +331,28 @@ module Metanorma
                         output_paths[:out], ext, isodoc_options)
       wrap_html(options, output_paths[:ext], output_paths[:out])
       # Each extension converter leaves a full DOM of the presentation XML
-      # behind; collect it before the next extension stacks its own.
-      GC.start if Ractor.current == Ractor.main
+      # behind; collect it before the next extension stacks its own. After
+      # the final extension there is nothing left to protect.
+      GC.start if Ractor.current == Ractor.main && !last_output_ext?(ext)
     rescue StandardError => e
       output_error(e, options)
     end
 
     # Process format directly from semantic XML. A converter error is
     # handled by output_error.
-    def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options,
+    def process_from_semantic_xml(ext, output_paths, semantic, isodoc_options,
                                   options = {})
-      @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
+      input = if ext == :presentation && semantic.respond_to?(:document)
+                semantic.document.tap do
+                  release_semantic_model_after(ext, semantic, options)
+                end
+              else
+                semantic_xml(semantic)
+              end
+      @processor.output(input, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
-      GC.start if Ractor.current == Ractor.main
+      release_presentation_dom(input, ext, isodoc_options)
+      GC.start if Ractor.current == Ractor.main && !last_output_ext?(ext)
       true # Return as Thread equivalent
     rescue StandardError => e
       output_error(e, options)
@@ -318,7 +377,36 @@ module Metanorma
       ).build_collection
     end
 
+    # The semantic XML string, materialising a lazy semantic document only
+    # when an output format actually needs the text.
+    def semantic_xml(semantic)
+      semantic.respond_to?(:to_xml) ? semantic.to_xml : semantic
+    end
+
+    # When no later leg consumes the transformed presentation DOM (no
+    # in-memory handoff to HTML, or passthrough output), release the
+    # adapter caches that would otherwise pin it in Moxml's strong
+    # attachment registry.
+    def release_presentation_dom(input, ext, isodoc_options)
+      return unless ext == :presentation
+      return if isodoc_options[:store_presentation_document]
+      return unless input.respond_to?(:native) &&
+        defined?(Metanorma::Document::XMLDocument)
+
+      Metanorma::Document::XMLDocument.release(input)
+    end
+
     private
+
+    # Whether +ext+ is the final output extension of this compile. A full
+    # GC after the last converter only walks the heap the process is about
+    # to discard (or that the caller will collect naturally); keep it for
+    # every extension that has another output converter following it, where
+    # the previous converter's DOMs would otherwise stack on the next one.
+    def last_output_ext?(ext)
+      ordered = Util.sort_extensions_execution(Array(@extensions))
+      ordered.last == ext
+    end
 
     # An output converter error (any format) becomes an error-policy
     # :presentation Diagnostic the gate fails the build on, as in

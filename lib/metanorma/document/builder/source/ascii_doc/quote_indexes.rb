@@ -43,8 +43,6 @@ module Metanorma
               return unless node.is_a?(Lutaml::Model::Serializable)
 
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 if value.is_a?(Array)

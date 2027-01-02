@@ -24,6 +24,7 @@ module Metanorma
           attribute :callout_annotations,
                     CalloutAnnotation, collection: true
           attribute :fmt_sourcecode, Metanorma::Document::Components::Inline::FmtSourcecodeElement
+          attribute :fmt_xref_label, Metanorma::Document::Components::Inline::FmtXrefLabelElement
           attribute :semx_id, :string
           attribute :json_type, :string
 
@@ -60,6 +61,7 @@ module Metanorma
             map_element "callout-annotation", to: :callout_annotations
             map_attribute "semx-id", to: :semx_id
             map_element "fmt-sourcecode", to: :fmt_sourcecode
+            map_element "fmt-xref-label", to: :fmt_xref_label
           end
         end
       end

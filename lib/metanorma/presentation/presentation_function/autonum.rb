@@ -101,7 +101,7 @@ module Metanorma
     # that mint ordering is stable regardless of document shape
     def prefix_name_labels(node, elem, name)
       if name
-        id = minted_id(Metanorma::Utils.contenthash(name), shaped: true)
+        id = minted_id(presentation_contenthash(name), shaped: true)
       else
         id = minted_id("#{elem}\t#{node['id']}")
       end
@@ -173,8 +173,8 @@ module Metanorma
     # duplicate title (prefix_name, semx_fmt_dup).
     def descendant_elements_with_id(elem)
       out = []
-      each_descendant(elem) do |n|
-        out << n if n.element? && n["id"]
+      each_descendant_element(elem) do |n|
+        out << n if n["id"]
       end
       out
     end

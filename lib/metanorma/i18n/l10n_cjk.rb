@@ -94,8 +94,10 @@ module Metanorma
 
         # Adjust index if prev context prepended
         prev_ctx, foll_ctx = l10n_context_cached(text_cache, prev ? i + 1 : i)
-        text = cleanup_entities(n.text, is_xml: false)
-        n.content = l10_zh1(text, prev_ctx, foll_ctx, script, options)
+        original = n.text
+        text = cleanup_entities(original, is_xml: false)
+        localized = l10_zh1(text, prev_ctx, foll_ctx, script, options)
+        n.content = localized unless localized == original
       end
       to_xml(xml) #.gsub(/<\/?em>|<\/?strong>|<\/?i>|<\/?b>/, "")
     end
@@ -103,14 +105,31 @@ module Metanorma
     # note: we can't differentiate comma from enumeration comma 、
     # def l10_zh1(text, _script)
     def l10_zh1(text, prev, foll, _script, options)
+      return text unless l10n_zh_change?(text)
+
       r = l10n_zh_punct(text, prev, foll, options)
       r = l10n_zh_remove_space(r, prev, foll)
       l10n_zh_dash(r, prev, foll)
     end
 
+    def l10n_zh_change?(text)
+      @zh_change_regex ||= begin
+        @zh_punct_map ||= init_zh_punct_map
+        parts = @zh_punct_map.empty? ? [] : @zh_punct_map.map(&:first)
+        Regexp.union(*parts, /\s/, "–")
+      end
+      @zh_change_regex.match?(text)
+    end
+
     def l10n_zh_punct(text, prev, foll, options)
       # Use pre-defined mapping for better performance
       @zh_punct_map ||= init_zh_punct_map
+      if @zh_punct_map.empty?
+        return text
+      end
+      @zh_punct_regex ||= Regexp.union(@zh_punct_map.map(&:first))
+      return text unless @zh_punct_regex.match?(text)
+
       @zh_punct_map.each do |mapping|
         punct_from, punct_to, regexes = mapping
         options[:proportional_mixed_cjk] or regexes = nil
@@ -121,6 +140,8 @@ module Metanorma
     end
 
     def l10n_zh_dash(text, prev, foll)
+      return text unless text.include?("–")
+
       text = l10n_gsub(text, prev, foll, ["–", @labels.dig("punct", "en-dash")],
                        [[ZH1_DASH, ZH2_DASH]])
       l10n_gsub(text, prev, foll, ["–", @labels.dig("punct", "number-en-dash")],
@@ -128,6 +149,8 @@ module Metanorma
     end
 
     def l10n_zh_remove_space(text, prev, foll)
+      return text unless text.match?(/\s/)
+
       text = l10n_gsub(text, prev, foll, [/\s+/, ""],
                        [[/(#{ZH_CHAR})$/o, /^#{ZH_CHAR}/o]])
       if sep = @labels.dig("punct", "cjk-latin-separator")

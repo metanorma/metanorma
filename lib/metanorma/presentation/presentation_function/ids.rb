@@ -9,7 +9,7 @@ module Metanorma
 
     def add_id(elem)
       elem["id"] and return
-      hash = Metanorma::Utils.contenthash(elem)
+      hash = presentation_contenthash(elem)
       # an element whose id moved to its copy must not get the same id again
       elem["id"] = minted_id(hash, shaped: hash != elem["original-id"])
     end
@@ -125,7 +125,7 @@ module Metanorma
       %w(original-id id).each do |k|
         docxml.xpath("//*[@#{k}]").each do |x|
           ids.has_key?(x[k]) or next
-          new_id = Metanorma::Utils::contenthash(x) + suffix
+          new_id = presentation_contenthash(x) + suffix
           ids[x[k]] = new_id
           x[k] = new_id
         end

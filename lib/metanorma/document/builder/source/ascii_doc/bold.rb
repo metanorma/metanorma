@@ -48,8 +48,6 @@ module Metanorma
 
               skip ||= SKIP_NODES.any? { |klass| node.is_a?(klass) }
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 if !skip && value.is_a?(Array) &&
@@ -98,6 +96,11 @@ module Metanorma
             end
 
             def split_text_children(children)
+              return children unless children.any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  child.text.to_s.include?("*")
+              end
+
               updated = children.flat_map do |child|
                 if child.is_a?(::Ceradoc::CoreModel::TextContent)
                   split_text(child)
