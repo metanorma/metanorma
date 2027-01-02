@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "moxml"
+require_relative "../document/xml_document"
 
 module Metanorma
   module Input
@@ -13,6 +14,17 @@ module Metanorma
       # +type+ is the flavor's backend identifier; the model root comes
       # from +options[:type]+.
       def process(file, filename, type, options = {})
+        root, converter = build(file, filename, type, options)
+        xml = serialize(root)
+        validate(converter, xml)
+        xml
+      end
+
+      # Build the document model without serializing it to XML. Returns
+      # [root, converter] so a caller that keeps the model in memory can
+      # build its DOM directly (Metanorma::Compile's lazy semantic path)
+      # and validate a disposable copy of that DOM.
+      def build(file, filename, type, options = {})
         docfile = options[:docfile] || filename
         core = Metanorma::Document::Builder::Source.parse(
           file,
@@ -44,13 +56,25 @@ module Metanorma
         core = nil
         node = nil
         builder = nil
-        # The model's text is character data: escape it on emission rather
-        # than passing named entities (a literal `&nbsp;` in the source)
-        # through as markup, which would emit a non-XML entity reference.
-        xml = root.to_xml(declaration: true, encoding: "UTF-8",
-                          escape_entities: true, indent: 0)
-        validate(converter, xml)
-        xml
+        [root, converter]
+      end
+
+      # The model's text is character data: escape it on emission rather
+      # than passing named entities (a literal `&nbsp;` in the source)
+      # through as markup, which would emit a non-XML entity reference.
+      def serialize(root)
+        root.to_xml(declaration: true, encoding: "UTF-8",
+                    escape_entities: true, indent: 0)
+      end
+
+      # Validate a native Leptris document as a disposable copy, so the
+      # document the presentation pass transforms is never mutated by
+      # validation.
+      def validate_native(converter, document)
+        return if converter.novalid || converter.in_isolated_conversion?
+
+        copy = Metanorma::Document::XMLDocument.wrap(document.dup)
+        validate_document(converter, copy)
       end
 
       private
@@ -64,8 +88,13 @@ module Metanorma
       def validate(converter, xml)
         return if converter.novalid || converter.in_isolated_conversion?
 
+        validate_document(converter, Moxml.new(:leptris).parse(xml))
+      end
+
+      def validate_document(converter, doc)
+        return if converter.novalid || converter.in_isolated_conversion?
+
         validator = converter.validate_class.new(converter)
-        doc = Moxml.new(:leptris).parse(xml)
         doc.root&.delete("xmlns")
         validator.validate(doc)
       ensure

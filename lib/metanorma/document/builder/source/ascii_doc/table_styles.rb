@@ -11,10 +11,7 @@ module Metanorma
           # text; extract the styles and remove the markup.
           class TableStyles
             MARKER = /(tr-style|td-style):\[([^\]]*)\]/.freeze
-            SKIP_ATTRIBUTES = %i[
-              element_order metadata_entries element_attributes edges
-            ].freeze
-            private_constant :MARKER, :SKIP_ATTRIBUTES
+            private_constant :MARKER
 
             def self.apply(core)
               new.apply(core)
@@ -97,8 +94,6 @@ module Metanorma
 
               yield node if node.is_a?(::Ceradoc::CoreModel::TextContent)
               WalkableAttributes.names(node.class).each do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
-
                 value = node.public_send(name)
                 each_text_content(value, seen, &blk) if
                   value.is_a?(Array) ||

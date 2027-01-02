@@ -141,6 +141,7 @@ module Metanorma
         @ids = {}
         @sequence = Hash.new(0)
         @generated = {}
+        @inline_svg_images = []
         @definition_sections = []
         @internal_erefs = {}
         @citation_erefs = []
@@ -159,6 +160,7 @@ module Metanorma
           unsupported(document, "document",
                       "string document body; use typed children")
         end
+        prefetch_stem_math(document) if StemMathCache.cache_dir
         prepare_footnote_blocks(document)
         reserve_ids(document, "document")
         root = @root_class.new
@@ -183,7 +185,11 @@ module Metanorma
           root.boilerplate = boilerplate
         end
         apply_build_cleanups
-        SvgImages.cleanup!(root)
+        if @inline_svg_images.size <= 1
+          SvgImages.cleanup!(root, @inline_svg_images)
+        else
+          SvgImages.cleanup!(root)
+        end
         renumber_footnotes(root)
         root
       end
@@ -267,13 +273,21 @@ module Metanorma
       def renumber_bibliography(root)
         sections = []
         citation_nodes = []
-        skip = ->(node) { node.class.name.to_s.start_with?("Mml::") }
+        mml_classes = {}
+        skip = ->(node) do
+          mml_classes.fetch(node.class) do
+            mml_classes[node.class] = node.class.name.to_s.start_with?("Mml::")
+          end
+        end
         SiteModel::ModelWalker.each_node(root, skip:) do |node|
           if node.is_a?(
             ::Metanorma::Standoc::Document::Sections::StandardReferencesSection,
           )
             sections << node
-          elsif BIBLIOGRAPHY_CITATION_CLASSES.any? { |klass| node.is_a?(klass) }
+          elsif node.is_a?(C::Inline::ErefElement) ||
+              node.is_a?(C::ReferenceElements::SourceOrigin) ||
+              node.is_a?(C::ReferenceElements::ReferenceToCitationElement) ||
+              node.is_a?(C::ReferenceElements::Citation)
             citation_nodes << node
           end
         end
@@ -1172,15 +1186,16 @@ module Metanorma
           inline = svg_inline_content(
             source, @node&.attr("docdir") || Dir.pwd,
           )
-          append(parent, "image",
-                 C::IdElements::Image.new(source: image_uri(source, media_type),
-                                          type: media_type,
-                                          filename: source,
-                                          alt: image_alt(node),
-                                          title: image_title(node),
-                                          width: node.width || "auto",
-                                          height: node.height || "auto",
-                                          inline_svg: inline))
+          image = C::IdElements::Image.new(source: image_uri(source, media_type),
+                                           type: media_type,
+                                           filename: source,
+                                           alt: image_alt(node),
+                                           title: image_title(node),
+                                           width: node.width || "auto",
+                                           height: node.height || "auto",
+                                           inline_svg: inline)
+          @inline_svg_images << image if inline.is_a?(String) && !inline.empty?
+          append(parent, "image", image)
         when CORE::TextContent
           macro_text(parent, node.text)
         when CORE::TermElement
@@ -1815,6 +1830,75 @@ module Metanorma
       # A numeric AsciiMath expression is its own MathML number.
       NUMERIC_MATH = /\A((\+|-)?\d*\.?\d+)([eE](\+|-){1}\d+)?\z/
 
+      # The stem conversions a document will ask the cache for, gathered
+      # before the build so cold builds can fill the cache in parallel.
+      def prefetch_stem_math(document)
+        keys = stem_cache_keys(document)
+        return if keys.empty?
+
+        StemMathCache.prefetch(keys) do |key|
+          notation, block, text = key
+          parsed = begin
+            ::Plurimath::Math.parse(text, notation)
+          rescue ::Plurimath::Math::ParseError
+            next nil
+          end
+          mathml_fragment(parsed, block, notation, text)
+        end
+      end
+
+      def stem_cache_keys(document)
+        keys = []
+        seen = {}.compare_by_identity
+        stack = [document]
+        until stack.empty?
+          node = stack.pop
+          if node.is_a?(Array)
+            stack.concat(node)
+            next
+          end
+          next unless node.is_a?(Lutaml::Model::Serializable)
+          next if seen[node]
+
+          seen[node] = true
+          case node
+          when CORE::StemElement
+            add_stem_cache_key(keys, node.stem_type.to_s.downcase,
+                               node.content.to_s, "false")
+          when CORE::StemBlock
+            text = node.content.to_s
+            if text.empty? && !Array(node.lines).empty?
+              text = Array(node.lines).join("\n")
+            end
+            add_stem_cache_key(keys, node.language.to_s.downcase, text, "true")
+          when CORE::PassBlock
+            style = node.attr("stem").to_s
+            unless style.empty?
+              notation = %w[latex latexmath].include?(style) ? "latex" : "asciimath"
+              add_stem_cache_key(keys, notation, node.content.to_s, "true")
+            end
+          end
+          WalkableAttributes.names(node.class).each do |name|
+            value = node.public_send(name)
+            stack << value if value.is_a?(Array) ||
+              value.is_a?(Lutaml::Model::Serializable)
+          end
+        end
+        keys
+      end
+
+      def add_stem_cache_key(keys, label, text, block)
+        return if text.empty?
+        return if label == "mathml" || MARKUP_MATH.match?(text)
+
+        notation = MATH_NOTATIONS[label]&.last
+        return unless notation
+        return if notation == "asciimath" && keep_asciimath?
+        return if notation == "asciimath" && NUMERIC_MATH.match?(text)
+
+        keys << [notation, block, text]
+      end
+
       def stem_element(node, block, path)
         label = node.is_a?(CORE::StemElement) ? node.stem_type.to_s.downcase : node.language.to_s.downcase
         text = node.content.to_s
@@ -1838,17 +1922,24 @@ module Metanorma
         key = [notation, block, text]
         fragment = (@stem_mathml ||= {})[key]
         unless fragment
-          parsed = begin
-            ::Plurimath::Math.parse(text, notation)
-          rescue ::Plurimath::Math::ParseError
-            unsupported(node, path, "#{stem_type} math Plurimath cannot read")
-          end
           if notation == "asciimath" && keep_asciimath?
+            begin
+              ::Plurimath::Math.parse(text, notation)
+            rescue ::Plurimath::Math::ParseError
+              unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+            end
             return C::Inline::StemInlineElement.new(block: block,
                                                     stem_type: stem_type,
                                                     text: [text])
           end
-          fragment = mathml_fragment(parsed, block, notation, text)
+          fragment = StemMathCache.fetch(key) do
+            parsed = begin
+              ::Plurimath::Math.parse(text, notation)
+            rescue ::Plurimath::Math::ParseError
+              unsupported(node, path, "#{stem_type} math Plurimath cannot read")
+            end
+            mathml_fragment(parsed, block, notation, text)
+          end
           @stem_mathml[key] = fragment
         end
 
@@ -1953,8 +2044,6 @@ module Metanorma
           out << target unless target.empty?
         end
         WalkableAttributes.names(node.class).each do |name|
-          next if %i[element_order metadata_entries element_attributes
-                     edges].include?(name)
 
           value = node.public_send(name)
           footnote_targets(value, out, seen) if

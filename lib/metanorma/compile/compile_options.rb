@@ -130,6 +130,7 @@ module Metanorma
       def get_extensions(options)
         @output_formats = effective_output_formats(options)
         ext = extract_extensions(options)
+        @requested_extensions = ext.dup
         !ext.include?(:presentation) && ext.any? do |e|
           uses_presentation_xml?(e, options)
         end and ext << :presentation

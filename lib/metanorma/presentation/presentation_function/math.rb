@@ -44,26 +44,52 @@ module Metanorma
     end
 
     def first_mathml_descendant(node, name)
-      node.each_node do |n|
-        return n if n.element? && n.name == name
+      stack = []
+      push_children_reversed(stack, node)
+      until stack.empty?
+        x = stack.pop
+        return x if x.element? && x.name == name
+
+        push_children_reversed(stack, x) if x.element?
       end
       nil
     end
 
+    def push_children_reversed(stack, node)
+      children = node.children
+      i = children.size
+      while i.positive?
+        i -= 1
+        stack << children[i]
+      end
+    end
+    private :push_children_reversed
+
     # symbols is merged into the Plurimath formatter's locale symbols
-    def localize_maths(node, locale)
-      mathml_descendants(node, "mn").each do |x|
-        fmt = x["data-metanorma-numberformat"]
-        x.delete("data-metanorma-numberformat")
-        res = localized_mn(x, locale, fmt)
-        if res.is_a?(String) && !res.include?("<") && !res.include?("&")
-          x.content = res
-        else
-          x.children = res
-        end
-      rescue ArgumentError
-      rescue StandardError, RuntimeError => e
-        number_format_failure(x, e)
+    def localize_maths(node, locale, nodes = nil)
+      each_mathml_descendant(node, "mn") do |x|
+        localize_math_number(x, locale)
+        nodes << x if nodes
+      end
+    end
+
+    def localize_math_number(x, locale)
+      fmt = x["data-metanorma-numberformat"]
+      x.delete("data-metanorma-numberformat") if fmt
+      res = localized_mn(x, locale, fmt)
+      if res.is_a?(String) && !res.include?("<") && !res.include?("&")
+        x.content = res
+      else
+        x.children = res
+      end
+    rescue ArgumentError
+    rescue StandardError, RuntimeError => e
+      number_format_failure(x, e)
+    end
+
+    def each_mathml_descendant(node, name)
+      node.each_node do |n|
+        yield n if n.element? && n.name == name
       end
     end
 
@@ -147,13 +173,17 @@ module Metanorma
       nearest_ancestor(num, "formula") and return
       ## by default, no formatting in formulas
       text = num.text
+      cache = (@implicit_number_cache ||= {})
+      key = [locale, text]
+      return cache[key] if cache.key?(key)
+
       fmt = { significant: num_totaldigits(text, 10) }.compact
       fmt = number_authority_format(fmt)
       n = normalise_number(text)
       # a format of the authority that states its precision owns it; the
       # source's fraction width must not override the named budget
       precision = fmt.key?(:precision) || fmt.key?(:digit_count) ? nil : num_precision(text)
-      @numfmt.localized_number(n, locale:, format: fmt, precision: precision)
+      cache[key] = @numfmt.localized_number(n, locale:, format: fmt, precision: precision)
     end
 
     # number-authority-format names a format the number authority declares
@@ -444,8 +474,9 @@ module Metanorma
       @formula_number_formatter ||= Plurimath::Formatter::Standard.new
     end
 
-    def maths_just_numeral(node)
-      mn = first_mathml_descendant(node, "mn").children.text
+    def maths_just_numeral(node, mn_node = nil)
+      mn_node ||= first_mathml_descendant(node, "mn")
+      mn = mn_node.children.text
         .sub(/\^([0-9+-]+)$/, "<sup>\\1</sup>")
       if !mn.include?("<") && !mn.include?("&")
         node.replace(node.document.create_text(mn))
@@ -459,43 +490,112 @@ module Metanorma
       mathml_number(node, locale)
     end
 
+    # The fmt-stem wrapper and its semx duplicate are parsed as one
+    # fragment, so the stem attaches with a single namespace
+    # reconciliation pass instead of one per inserted element.
     def stem_dup(node)
       sem_xml_descendant?(node) and return
-      ret = semx_fmt_dup(node)
-      f = node.document.create_element("fmt-stem")
-      t = node["type"] and f["type"] = t
-      f << ret
+      add_id(node)
+      ns = node.namespace&.href
+      children = node.children
+      if ns && children.empty? &&
+          ns == (@semx_default_ns ||= node.document.root&.namespace&.href)
+        ret = semx_fmt_dup(node)
+        f = node.document.create_element("fmt-stem")
+        t = node["type"] and f["type"] = t
+        f << ret
+        node.next = f
+        return
+      end
+
+      markup = to_xml(children)
+      t = node["type"] and t = " type='#{t}'"
+      source = node["original-id"] || node["id"]
+      fragment = "<fmt-stem#{t}><semx xmlns='#{ns}' " \
+        "element='#{node.name}' source='#{source}'>#{markup}</semx></fmt-stem>"
+      f = node.parse_markup_fragment(fragment).first
+      strip_duplicate_ids(nil, node, f, markup: markup)
       node.next = f
     end
+
+    MN_SUPERSCRIPT = %r{^(.+)\^([0-9+-]+)$}.freeze
+    private_constant :MN_SUPERSCRIPT
 
     # convert any Ascii superscripts to correct(ish) MathML
     # Not bothering to match times, base of 1.0 x 10^-20, just ^-20
     def mn_to_msup(node)
-      mathml_descendants(node, "mn").each do |n|
-        m = %r{^(.+)\^([0-9+-]+)$}.match(n.text) or next
-        n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
+      each_mathml_descendant(node, "mn") do |n|
+        mn_to_msup_node(n)
       end
+    end
+
+    def mn_to_msup_node(n)
+      text = n.text
+      text.include?("^") or return
+      m = MN_SUPERSCRIPT.match(text) or return
+      n.replace("<msup><mn>#{m[1]}</mn><mn>#{m[2]}</mn></msup>")
     end
 
     def mathml_number(node, locale)
-      justnumeral = numeric_mathml?(node)
+      mns, justnumeral = scan_mathml(node)
       justnumeral or asciimath_dup(node)
-      localize_maths(node, locale)
+      mns.each { |x| localize_math_number(x, locale) }
       if justnumeral
-        maths_just_numeral(node)
+        maths_just_numeral(node, mns.first)
       else
-        mn_to_msup(node)
+        mns.each { |n| mn_to_msup_node(n) }
       end
     end
 
-    def numeric_mathml?(node)
-      m = {}
-      node.traverse do |x|
-        %w(mstyle mrow math text).include?(x.name) and next
-        m[x.name] ||= 0
-        m[x.name] += 1
+    # One descendant walk answers both questions: which <mn> nodes need
+    # number localisation, and whether the formula is a lone numeral.
+    def scan_mathml(node)
+      mns = []
+      justnumeral = true
+      stack = []
+      push_element_children_reversed(stack, node)
+      until stack.empty?
+        x = stack.pop
+        if x.name == "mn"
+          justnumeral = false unless mns.empty?
+          mns << x
+        elsif !NUMERIC_MATHML_SKIP.include?(x.name)
+          justnumeral = false
+        end
+        push_element_children_reversed(stack, x)
       end
-      m.keys.size == 1 && m["mn"] == 1
+      [mns, justnumeral && mns.size == 1]
+    end
+
+    def push_element_children_reversed(stack, node)
+      children = node.elements
+      i = children.size
+      while i.positive?
+        i -= 1
+        stack << children[i]
+      end
+    end
+    private :push_element_children_reversed
+
+    NUMERIC_MATHML_SKIP = %w(mstyle mrow math text).freeze
+
+    def numeric_mathml?(node)
+      stack = []
+      push_children_reversed(stack, node)
+      seen_mn = false
+      until stack.empty?
+        x = stack.pop
+        if x.name == "mn"
+          return false if seen_mn
+
+          seen_mn = true
+        elsif !NUMERIC_MATHML_SKIP.include?(x.name)
+          return false
+        elsif x.element?
+          push_children_reversed(stack, x)
+        end
+      end
+      seen_mn
     end
 
     def mathml_style_inherit(node)

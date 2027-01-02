@@ -1,3 +1,4 @@
+require_relative "document_handoff"
 require_relative "presentation_function/block"
 require_relative "presentation_function/source"
 require_relative "presentation_function/list"
@@ -42,10 +43,20 @@ module Metanorma
       conversions(docxml)
       cleanup(docxml.root)
       validate(docxml.root)
+      return "" if @options[:omit_presentation_xml_artifact]
+
       # One pass over the serialized document: the two gsubs copied the
       # 24 MB presentation XML once each.
       docxml.to_xml.gsub(/&lt;|&gt;/,
                          "&lt;" => "&#x3c;", "&gt;" => "&#x3e;")
+    end
+
+    # Hand the transformed DOM to same-compile consumers (HTML) when the
+    # compile driver asked for the handoff.
+    def document_converted(docxml, output_filename)
+      return unless @options[:store_presentation_document]
+
+      Metanorma::Presentation::DocumentHandoff.store(output_filename, docxml)
     end
 
     def counter_init
@@ -166,7 +177,9 @@ module Metanorma
     end
 
     def postprocess(result, filename, _dir)
-      to_xml_file(result, filename)
+      unless @options[:omit_presentation_xml_artifact]
+        to_xml_file(result, filename)
+      end
       @files_to_delete.each { |f| FileUtils.rm_rf f }
     end
 

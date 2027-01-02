@@ -81,10 +81,59 @@ module Metanorma
     end
 
     def ol_label(elem)
-      val = @xrefs.anchor(elem["id"] || elem["original-id"], :label, false)
-      semx = "<semx element='autonum' source='#{elem['id'] || elem["original-id"]}'>#{val}</semx>"
-      lbl = "<fmt-name>#{ol_label_format(semx, elem)}</fmt-name>"
+      id = elem["id"] || elem["original-id"]
+      val = @xrefs.anchor(id, :label, false)
+      template = ol_label_template(elem)[elem.parent["type"].to_sym]
+      node = list_label_node(elem, id, val, template)
+      node ? elem.add_first_child(node) : parse_list_label(elem, id, val, template)
+    end
+
+    def parse_list_label(elem, id, val, template)
+      semx = "<semx element='autonum' source='#{id}'>#{val}</semx>"
+      lbl = "<fmt-name>#{template ? template.sub("%", semx) : semx}</fmt-name>"
       elem.add_first_child(lbl)
+    end
+
+    # Build the label tree directly when the template is one of the standard
+    # shapes and the value needs no entity/markup parsing; avoids a fragment
+    # parse per list item. Custom templates and markup values fall back to
+    # parse_list_label.
+    def list_label_node(elem, id, val, template)
+      text = val.to_s
+      return nil if text.match?(/[<&]/)
+
+      boxed = %{<span class="fmt-label-boxed">%</span>}
+      delim = template && /\A%<span class="([^"]+)">([^<&]*)<\/span>\z/.match(template)
+      unless template.nil? || template == boxed || delim
+        return nil
+      end
+
+      doc = elem.document
+      name = doc.create_element("fmt-name")
+      semx = list_label_semx(doc, id, text)
+      if template == boxed
+        span = doc.create_element("span")
+        span["class"] = "fmt-label-boxed"
+        span.add_child(semx)
+        name.add_child(span)
+      else
+        name.add_child(semx)
+        if delim
+          span = doc.create_element("span")
+          span["class"] = delim[1]
+          span.add_child(doc.create_text(delim[2])) unless delim[2].empty?
+          name.add_child(span)
+        end
+      end
+      name
+    end
+
+    def list_label_semx(doc, id, text)
+      semx = doc.create_element("semx")
+      semx["element"] = "autonum"
+      semx["source"] = id.to_s
+      semx.add_child(doc.create_text(text)) unless text.empty?
+      semx
     end
 
     def ol_label_template(_elem)
@@ -123,10 +172,10 @@ module Metanorma
     end
 
     def ul_label(elem)
+      id = elem["id"] || elem["original-id"]
       val = bulletless_list?(elem.parent) ? "" : ul_label_value(elem)
-      semx = "<semx element='autonum' source='#{elem['id'] || elem["original-id"]}'>#{val}</semx>"
-      lbl = "<fmt-name>#{semx}</fmt-name>"
-      elem.add_first_child(lbl)
+      node = list_label_node(elem, id, val, nil)
+      node ? elem.add_first_child(node) : parse_list_label(elem, id, val, nil)
     end
 
     # Semantic list types that suppress list markers (metanorma-pdfa#103):
