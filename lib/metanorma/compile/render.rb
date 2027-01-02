@@ -154,7 +154,8 @@ module Metanorma
       index = ordered.index(:presentation)
       remaining = index ? ordered[(index + 1)..] : []
       remaining.any? do |ext|
-        (ext == :html && options[:sectionsplit]) ||
+        ext == :mko ||
+          (ext == :html && options[:sectionsplit]) ||
           (!uses_presentation_xml?(ext, options) && ext != :presentation)
       end
     end
@@ -188,7 +189,7 @@ module Metanorma
         true
       elsif ext == :mko
         # Harness format: export the MKO bundle from the typed model
-        export_mko_bundle(output_paths)
+        export_mko_bundle(semantic, output_paths)
         true
       elsif ext == :json
         # Harness format: Metanorma JSON, the serialized document model
@@ -206,21 +207,23 @@ module Metanorma
       end
     end
 
-    # Export the MKO machine serialization (metanorma-mko). The
-    # semantic and presentation XML are already on disk by the time this
-    # runs; Mko resolves the flavor model via the Core::Flavors registry.
-    def export_mko_bundle(output_paths)
+    # Export the MKO machine serialization (metanorma-mko). An in-memory
+    # semantic model is passed straight to Mko without serializing semantic
+    # XML or reading it back from disk; string XML inputs keep the file/XML
+    # path. Mko resolves flavors via the Core::Flavors registry.
+    def export_mko_bundle(semantic, output_paths)
       require_relative "../mko"
       # model side: the projection walk + export entry points
       require_relative "../mko/model"
-      # :xml is the freshly written semantic XML; orig_filename is the
-      # adoc SOURCE and is only right when an output_dir kept the
-      # semantic XML at the input location.
-      semantic_path = semantic_xml_path(output_paths)
+      source = if semantic.respond_to?(:model) && semantic.model
+                 semantic.model
+               else
+                 semantic
+               end
       presentation = if File.exist?(output_paths[:presentationxml])
                        File.read(output_paths[:presentationxml])
                      end
-      Metanorma::Mko.export(File.read(semantic_path),
+      Metanorma::Mko.export(source,
                             to: File.dirname(output_paths[:out]),
                             presentation_xml: presentation)
     rescue LoadError => e
@@ -306,14 +309,6 @@ module Metanorma
                                   severity: 0 })
       @log.add("JSON_OUTPUT", nil, params: [param])
       nil
-    end
-
-    # :xml is the freshly written semantic XML; orig_filename is the
-    # adoc SOURCE and is only right when an output_dir kept the
-    # semantic XML at the input location.
-    def semantic_xml_path(output_paths)
-      [output_paths[:xml], output_paths[:orig_filename]]
-        .find { |p1| p1 && File.exist?(p1) && File.extname(p1) != ".adoc" }
     end
 
     # Process format that requires presentation XML
