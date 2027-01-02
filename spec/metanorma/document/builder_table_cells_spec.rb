@@ -394,4 +394,28 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(cell.to_xml).to include('<admonition id="_')
     expect(cell.to_xml).to include('type="caution"')
   end
+
+  it "keeps the three-argument flavor table cell hook contract" do
+    builder_class = Class.new(Metanorma::Document::Builder) do
+      def table_cell_content(cell_model, cell, path)
+        super
+      end
+    end
+    cells = [true, false].map do |header|
+      core::TableCell.new(style: "asciidoc", header: header, children: [
+        core::TextContent.new(text: "One\n\nTwo"),
+      ])
+    end
+    table = core::Table.new(rows: [core::TableRow.new(cells: cells)])
+    document = core::DocumentElement.new(title: "Example",
+                                         children: [table])
+
+    root = builder_class.new(Metanorma::Standoc::Document::Root)
+      .build(document)
+    row = root.sections.clause.first.tables.first.tbody.tr.first
+    # A header cell's content stays inline; a body cell keeps its blocks.
+    expect(row.th.first.p).to be_nil
+    expect(row.th.first.text.join).to include("One")
+    expect(row.td.first.p).not_to be_empty
+  end
 end

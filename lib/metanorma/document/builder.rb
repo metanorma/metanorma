@@ -2307,8 +2307,7 @@ module Metanorma
                              align: cell.alignment || "left",
                              valign: cell.vertical_alignment || "top",
                              style: (cell_style.empty? ? nil : cell_style))
-              table_cell_content(td, cell, "#{path}/#{i}/#{j}",
-                               header: header)
+              table_cell_content(td, cell, "#{path}/#{i}/#{j}")
               append(tr, header ? "th" : "td", td)
             end
             if row_header
@@ -2348,7 +2347,12 @@ module Metanorma
       # AsciiDoc cell) are attached as blocks. An AsciiDoc-style cell
       # (`a|`) wraps its inline content in a paragraph, as the legacy
       # parser does; other cell styles keep their inline runs direct.
-      def table_cell_content(cell_model, cell, path, header: false)
+      # The cell model class carries the header role, so a flavor builder
+      # overriding this hook with the three positional parameters (as the
+      # plateau builder does) keeps the same contract and can forward to
+      # +super+.
+      def table_cell_content(cell_model, cell, path, header: nil)
+        header = cell_model.is_a?(C::Tables::HeaderTableCell) if header.nil?
         children = split_trailing_cell_break(
           table_cell_children(cell, inline_only: header),
         )
