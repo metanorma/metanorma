@@ -1014,4 +1014,34 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
       .from_xml(figure.to_xml)
     expect(Array(reparsed.name).map { |name| name.text.join }).to eq(names)
   end
+
+  it "attaches a source citation to the preceding paragraph" do
+    builder_class = Class.new(Metanorma::Document::Builder) do
+      def source_host(previous)
+        return previous if previous.is_a?(
+          Metanorma::Document::Components::Tables::TableBlock,
+        ) || previous.is_a?(
+          Metanorma::Document::Components::Paragraphs::ParagraphBlock,
+        )
+
+        nil
+      end
+    end
+    document = Metanorma::Document::Builder::Source.parse(<<~ADOC, format: :asciidoc, resolve_includes: false)
+      = Example
+
+      == Clause
+
+      Some text.
+
+      [.source]
+      <<ISO19107>>
+    ADOC
+
+    root = builder_class.new(Metanorma::Standoc::Document::Root)
+      .build(document)
+    paragraph = first_clause(root).paragraphs.first
+    expect(paragraph.sources.length).to eq(1)
+    expect(paragraph.to_xml).to match(%r{<p[^>]*>.*<source[^>]*>.*ISO19107}m)
+  end
 end

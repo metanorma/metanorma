@@ -31,4 +31,10 @@ RSpec.describe Metanorma::I18n do
     expect(i18n.l10n("Article: 3")).to eq expected
     expect(i18n.l10n("Article: 3")).to eq expected
   end
+
+  it "strips an esc wrapper that carries a namespace attribute" do
+    i18n = described_class.new("ja", "Jpan")
+    source = "<esc xmlns=\"https://www.metanorma.org/ns/standoc\">条</esc>"
+    expect(i18n.l10n(source)).to eq "条"
+  end
 end

@@ -15,8 +15,12 @@ module Metanorma
     def l10n(text, lang = @lang, script = @script, options = {})
       text = l10n_lane(text, lang, script, options)
       # Strip esc tags; the check avoids a regex scan on the common plain text.
-      if text.is_a?(String) && text.include?("esc>")
-        text.gsub!(/<esc>|<\/esc>/, "")
+      # The opening tag can carry attributes (a namespace declaration when the
+      # fragment is serialised from a namespaced document), so match any
+      # <esc ...> as well as the bare form.
+      if text.is_a?(String) &&
+          (text.include?("<esc") || text.include?("</esc>"))
+        text.gsub!(/<esc(?:\s[^>]*)?\/?>|<\/esc>/, "")
       end
       bidiwrap(text, lang, script)
     end
