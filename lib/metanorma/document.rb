@@ -44,6 +44,7 @@ module Metanorma
     autoload :NativeModels, "metanorma/document/native_models"
     autoload :OrderedChildren, "metanorma/document/ordered_children"
     autoload :WalkableAttributes, "metanorma/document/walkable_attributes"
+    autoload :XMLDocument, "metanorma/document/xml_document"
     autoload :PlainText, "metanorma/document/plain_text"
     autoload :FormattedReference, "metanorma/document/formatted_reference"
     autoload :ReferenceAnchor, "metanorma/document/reference_item"

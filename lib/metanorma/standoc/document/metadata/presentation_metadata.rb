@@ -75,6 +75,11 @@ module Metanorma
         attribute :custom_charset_font, :string, collection: true
         attribute :cie_preface_roman_case, :string
         attribute :render_document_annotations, :string
+        # GB cover-page strings the GB presentation metadata pass emits
+        # into presentation-metadata (metanorma-gb presentation/metadata).
+        attribute :gb_standard_class, :string
+        attribute :gb_issuer, :string
+        attribute :gb_supersedes_label, :string
         attribute :pdf_debug, :string
         attribute :name, :string
         attribute :value, :string
@@ -175,6 +180,9 @@ module Metanorma
           map_element "adopted-comment", to: :adopted_comment
           map_element "cie-preface-roman-case",
                       to: :cie_preface_roman_case
+          map_element "gb-standard-class", to: :gb_standard_class
+          map_element "gb-issuer", to: :gb_issuer
+          map_element "gb-supersedes-label", to: :gb_supersedes_label
           map_element "name", to: :name
           map_element "value", to: :value
         end
