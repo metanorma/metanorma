@@ -154,9 +154,9 @@ module Metanorma
         # has no parent-replace primitive across document owners, so copy
         # the rewritten root's attributes and children into the live node.
         def replace_svg_node(svg, rewritten)
-          svg.attributes.map(&:name).each { |name| svg.delete(name) }
+          svg.attributes.map(&:qualified_name).each { |name| svg.delete(name) }
           rewritten.attributes.each do |attribute|
-            svg[attribute.name] = attribute.value
+            svg[attribute.qualified_name] = attribute.value
           end
           svg.children.to_a.each(&:remove)
           rewritten.children.to_a.each { |child| svg << child }
