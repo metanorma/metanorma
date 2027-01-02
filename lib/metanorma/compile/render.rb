@@ -281,8 +281,9 @@ module Metanorma
                         output_paths[:out], ext, isodoc_options)
       wrap_html(options, output_paths[:ext], output_paths[:out])
       # Each extension converter leaves a full DOM of the presentation XML
-      # behind; collect it before the next extension stacks its own.
-      GC.start if Ractor.current == Ractor.main
+      # behind; collect it before the next extension stacks its own. After
+      # the final extension there is nothing left to protect.
+      GC.start if Ractor.current == Ractor.main && !last_output_ext?(ext)
     rescue StandardError => e
       output_error(e, options)
     end
@@ -293,7 +294,7 @@ module Metanorma
                                   options = {})
       @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
-      GC.start if Ractor.current == Ractor.main
+      GC.start if Ractor.current == Ractor.main && !last_output_ext?(ext)
       true # Return as Thread equivalent
     rescue StandardError => e
       output_error(e, options)
@@ -319,6 +320,16 @@ module Metanorma
     end
 
     private
+
+    # Whether +ext+ is the final output extension of this compile. A full
+    # GC after the last converter only walks the heap the process is about
+    # to discard (or that the caller will collect naturally); keep it for
+    # every extension that has another output converter following it, where
+    # the previous converter's DOMs would otherwise stack on the next one.
+    def last_output_ext?(ext)
+      ordered = Util.sort_extensions_execution(Array(@extensions))
+      ordered.last == ext
+    end
 
     # An output converter error (any format) becomes an error-policy
     # :presentation Diagnostic the gate fails the build on, as in
