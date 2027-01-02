@@ -12,6 +12,9 @@ module Metanorma
         attribute :note,
                   Metanorma::Document::Components::Blocks::NoteBlock,
                   collection: true
+        attribute :admonition,
+                  "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
+                  collection: true
         attribute :ol,
                   Metanorma::Document::Components::Lists::OrderedList,
                   collection: true
@@ -49,6 +52,7 @@ module Metanorma
         xml do
           map_element "p", to: :paragraphs
           map_element "note", to: :note
+          map_element "admonition", to: :admonition
           map_element "ol", to: :ol
           map_element "ul", to: :ul
           map_element "dl", to: :dl

@@ -60,6 +60,8 @@ module Metanorma
         # marker's own text. Renderers with kaleidl numbering override it.
         def kaleidl_autonum(_node) = nil
 
+        def numbered_text(_node, text) = text
+
         def extract_plain_text(node, strip: true)
           return node.to_s if node.is_a?(String)
           return extract_text_value(node).to_s unless node.is_a?(Lutaml::Model::Serializable)
@@ -118,7 +120,7 @@ module Metanorma
             if el.text?
               text = el.text_content.to_s
               unless Renderers::ElementOrderTraversal.layout_whitespace?(node, text)
-                parts << text
+                parts << numbered_text(node, text)
               end
             elsif el.name == "tab"
               parts << " "

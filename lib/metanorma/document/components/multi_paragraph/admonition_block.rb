@@ -39,6 +39,7 @@ module Metanorma
           attribute :unnumbered, :boolean
 
           # Paragraphs within the admonition.
+          attribute :admonition, AdmonitionBlock, collection: true
           attribute :ul,
                     "Metanorma::Document::Components::Lists::UnorderedList",
                     collection: true
@@ -74,6 +75,9 @@ module Metanorma
                     collection: true
 
           # Presentation-specific elements
+          attribute :fmt_xref_label,
+                    Metanorma::Document::Components::Inline::FmtXrefLabelElement,
+                    collection: true
           attribute :fmt_name, Metanorma::Document::Components::Inline::FmtNameElement
 
           attribute :json_type, :string
@@ -103,6 +107,7 @@ module Metanorma
             map_attribute "unnumbered", to: :unnumbered
             map_element "uri", to: :uri
             map_element "p", to: :paragraphs
+            map_element "admonition", to: :admonition
             map_element "ul", to: :ul
             map_element "ol", to: :ol
             map_element "dl", to: :dl
@@ -111,6 +116,7 @@ module Metanorma
             map_element "table", to: :table
             map_element "formula", to: :formula
             map_element "sourcecode", to: :sourcecode
+            map_element "fmt-xref-label", to: :fmt_xref_label
             map_element "fmt-name", to: :fmt_name
           end
         end

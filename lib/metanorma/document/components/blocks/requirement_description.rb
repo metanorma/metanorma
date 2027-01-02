@@ -24,6 +24,9 @@ module Metanorma
                     collection: true
           attribute :note, Metanorma::Document::Components::Blocks::NoteBlock,
                     collection: true
+          attribute :admonition,
+                    "Metanorma::Document::Components::MultiParagraph::AdmonitionBlock",
+                    collection: true
           attribute :figure,
                     Metanorma::Document::Components::AncillaryBlocks::FigureBlock,
                     collection: true
@@ -39,6 +42,7 @@ module Metanorma
             map_element "formula", to: :formula
             map_element "example", to: :example
             map_element "note", to: :note
+            map_element "admonition", to: :admonition
             map_element "figure", to: :figure
           end
         end
