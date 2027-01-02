@@ -61,8 +61,6 @@ module Metanorma
 
             def walk_attributes(node, skip, seen)
               node.class.attributes.each_key do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
 
                 value = node.public_send(name)
                 if value.is_a?(Array)
@@ -92,7 +90,8 @@ module Metanorma
 
             def pair_spans(children)
               return children unless children.any? do |child|
-                child.is_a?(::Ceradoc::CoreModel::TextContent)
+                child.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                  marker_text?(child.text.to_s)
               end
 
               result = []
@@ -122,6 +121,8 @@ module Metanorma
             # The first emphasis delimiter that opens a constrained span and
             # has no matching closer in the same text run: [marker, position].
             def unmatched_opener(text)
+              return nil unless marker_text?(text)
+
               candidates = MARKERS.each_key.filter_map do |marker|
                 position = 0
                 while (position = text.index(marker, position))
@@ -133,6 +134,10 @@ module Metanorma
                 end
               end
               candidates.min_by { |_, position| position }
+            end
+
+            def marker_text?(text)
+              text.include?("*") || text.include?("_")
             end
 
             def opener_at?(text, position, marker)

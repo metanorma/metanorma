@@ -27,6 +27,15 @@ module Metanorma
 
     CJK_LANGS = %w(zh ja ko).map(&:freeze).freeze
 
+    # Label tables drive the memoised lane results and the CJK punctuation
+    # maps; drop both when a caller edits the labels at runtime.
+    def reset_l10n_caches
+      @l10n_memo = nil
+      @zh_punct_map = nil
+      @zh_punct_regex = nil
+      @zh_change_regex = nil
+    end
+
     def l10n_lane(text, lang, script, options)
       return l10n_cjk(text, lang, script, options) if CJK_LANGS.include?(lang)
       return text unless lang == "fr"
@@ -87,14 +96,49 @@ module Metanorma
     end
 
     def l10n_prep(text, options)
-      xml = Moxml::DocumentFragment.parse(text)
+      context = l10n_moxml_context
+      host = Thread.current[:metanorma_l10n_moxml][:host] ||= context.parse("<host/>")
+      wrapper = context.parse_fragment(
+        "<#{Moxml::DocumentFragment::WRAPPER_TAG}>#{text}</#{Moxml::DocumentFragment::WRAPPER_TAG}>",
+        host: host,
+      ).first
+      xml = if wrapper
+              wrapper
+            else
+              Moxml::DocumentFragment.parse(text, context)
+            end
       wrap_tt_children_in_esc(xml) if text.is_a?(String) && text.include?("tt")
       t = []
       esc_indices = Set.new
-      collect_l10n_text_nodes(xml.children, t, esc_indices, false)
+      if wrapper && text.is_a?(String) && !text.include?("&")
+        if text.include?("esc") || text.include?("tt")
+          collect_l10n_text_nodes_fast(wrapper, t, esc_indices)
+        else
+          collect_l10n_text_nodes_simple(wrapper, t)
+        end
+      else
+        collect_l10n_text_nodes(xml.children, t, esc_indices, false)
+      end
       text_cache = build_text_cache(t, options[:prev], options[:foll])
 
       [t, text_cache, xml, options[:prev], options[:foll], esc_indices]
+    end
+
+    L10N_MOXML_CONTEXT_CALLS = 256
+
+    # A fresh Moxml context for every fragment parse made the CJK label
+    # path construct a parser/context thousands of times; reuse one
+    # context and retire it periodically so wrapper retention stays
+    # bounded.
+    def l10n_moxml_context
+      state = Thread.current[:metanorma_l10n_moxml] ||= { calls: 0 }
+      state[:calls] += 1
+      if state[:context].nil? || state[:calls] > L10N_MOXML_CONTEXT_CALLS
+        state[:context] = Moxml.new
+        state[:host] = nil
+        state[:calls] = 1
+      end
+      state[:context]
     end
 
     # Collect text nodes and mark those under <esc> in one tree walk.
@@ -111,6 +155,31 @@ module Metanorma
           child_esc = in_esc || node.name.split(":").last == "esc"
           collect_l10n_text_nodes(node.children, text_nodes, esc_indices,
                                   child_esc)
+        end
+      end
+    end
+
+    # Native descendant walk for fragments without entities; falls back
+    # to the recursive collector, which tracks <esc> context, when an
+    # escaped element is present.
+    def collect_l10n_text_nodes_fast(root, text_nodes, esc_indices)
+      root.each_node do |node|
+        if node.text? || node.cdata?
+          text_nodes << node unless node.text.empty?
+        elsif node.element? && node.name.split(":").last == "esc"
+          text_nodes.clear
+          esc_indices.clear
+          collect_l10n_text_nodes(root.children, text_nodes, esc_indices,
+                                  false)
+          return
+        end
+      end
+    end
+
+    def collect_l10n_text_nodes_simple(root, text_nodes)
+      root.each_node do |node|
+        if node.text? || node.cdata?
+          text_nodes << node unless node.text.empty?
         end
       end
     end
@@ -145,7 +214,7 @@ module Metanorma
     # Build text cache with optional prepended/appended context
     # Also, reduce multiple spaces to single, to avoid miscrecognition of space
     def build_text_cache(text_nodes, prev_context = nil, foll_context = nil)
-      text_cache = text_nodes.map(&:text).map { |x| x.gsub(/\s+/, " ") }
+      text_cache = text_nodes.map { |x| x.text.gsub(/\s+/, " ") }
       text_cache.unshift(prev_context) if prev_context
       text_cache.push(foll_context) if foll_context
       text_cache
@@ -174,8 +243,10 @@ module Metanorma
         next if esc_indices.include?(i) # Skip escaped nodes
 
         prev_ctx, foll_ctx = l10n_context_cached(text_cache, prev ? i + 1 : i)
-        text = cleanup_entities(n.text, is_xml: false)
-        n.content = l10n_fr1(text, prev_ctx, foll_ctx, locale)
+        original = n.text
+        text = cleanup_entities(original, is_xml: false)
+        localized = l10n_fr1(text, prev_ctx, foll_ctx, locale)
+        n.content = localized unless localized == original
       end
       to_xml(xml)
     end
@@ -196,20 +267,30 @@ module Metanorma
         text.include?(token) or return text
       end
       context = l10n_gsub_context(text, prev, foll, delim) or return text
-      (1...(context.size - 1)).each do |i|
+      i = 1
+      last = context.size - 1
+      while i < last
         l10_context_valid?(context, i, delim, regexes) and
           context[i] = delim[1].gsub("\\0", context[i]) # Full-width equivalent
+        i += 1
       end
-      context[1...(context.size - 1)].join
+      context[1...last].join
     end
 
     # split string being scanned, and its contextual tokens before and after,
     # into array of tokens determining whether to replace instances of delim[0]
     def l10n_gsub_context(text, prev, foll, delim)
-      d = delim[0].is_a?(Regexp) ? delim[0] : Regexp.quote(delim[0])
-      context = text.split(/(#{d})/) # delim to replace
-      context.size == 1 and return
-      [prev, context.reject(&:empty?), foll].flatten
+      token = delim[0]
+      split_re = (@l10n_split_regex ||= {})[token] ||= begin
+        d = token.is_a?(Regexp) ? token : Regexp.quote(token)
+        /(#{d})/
+      end
+      parts = text.split(split_re) # delim to replace
+      parts.size == 1 and return
+      context = [prev]
+      parts.each { |part| context << part unless part.empty? }
+      context << foll
+      context
     end
 
     def l10_context_valid?(context, idx, delim, regex)
@@ -254,7 +335,11 @@ module Metanorma
     def to_xml(node)
       return unless node
 
-      node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      if node.respond_to?(:inner_xml)
+        node.inner_xml
+      else
+        node.to_xml(encoding: "UTF-8", indent: 0, expand_empty: false)
+      end
     end
   end
 end
