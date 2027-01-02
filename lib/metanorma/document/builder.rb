@@ -2527,45 +2527,15 @@ module Metanorma
           inline = parse_table_cell_inline(text)
           return inline.empty? ? children : inline
         end
-        prior = nil
         children.flat_map do |child|
-          inline = nil
           if child.is_a?(CORE::TextContent) &&
               cell_markup_text?(child.text.to_s)
-            inline = if prior.is_a?(CORE::HardLineBreakElement)
-                       parse_table_cell_continuation(child.text.to_s)
-                     else
-                       parse_table_cell_inline(child.text.to_s)
-                     end
+            inline = parse_table_cell_inline(child.text.to_s)
+            inline.empty? ? [child] : inline
+          else
+            [child]
           end
-          prior = child
-          inline && !inline.empty? ? inline : [child]
         end
-      end
-
-      # A text run that follows a hard line break inside a table cell
-      # continues the same paragraph, so a line beginning with a list
-      # marker there is paragraph text, not a new list (Asciidoctor keeps
-      # the line after a ` +` break in the paragraph). Parse the run with
-      # a sentinel word in front so the block parser stays in paragraph
-      # context, then strip the sentinel from the first text run.
-      CELL_CONTINUATION_SENTINEL = "x ".freeze
-
-      def parse_table_cell_continuation(text)
-        inline = parse_table_cell_inline(CELL_CONTINUATION_SENTINEL + text)
-        return [] if inline.empty? ||
-          inline.any? { |child| !inline_child?(child) }
-
-        first = inline.first
-        return inline unless first.is_a?(CORE::TextContent)
-
-        text = first.text.to_s
-        stripped = text.delete_prefix(CELL_CONTINUATION_SENTINEL)
-        return inline if stripped == text
-
-        first.text = stripped
-        inline.shift if stripped.empty?
-        inline
       end
 
       def cell_markup_text?(text)

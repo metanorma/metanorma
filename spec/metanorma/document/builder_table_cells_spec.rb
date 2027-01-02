@@ -418,45 +418,4 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(row.th.first.text.join).to include("One")
     expect(row.td.first.p).not_to be_empty
   end
-
-  it "keeps a list-like line after a hard line break in the paragraph" do
-    cell = core::TableCell.new(children: [
-      core::TextContent.new(text: "NOTES: 1. First note."),
-      core::HardLineBreakElement.new,
-      core::TextContent.new(text: "2. Second note."),
-      core::HardLineBreakElement.new,
-      core::TextContent.new(
-        text: "3. In the event of 4 digits not providing sufficient " \
-              "numbers, a\n5th digit may be added at the end.",
-      ),
-    ])
-    td = build_table(cell).tbody.tr.first.td.first
-    expect(Array(td.ol)).to be_empty
-    expect(Array(td.ul)).to be_empty
-    expect(td.to_xml).to include("<br")
-    expect(td.text.join).to include(
-      "3. In the event of 4 digits not providing sufficient numbers",
-    )
-  end
-
-  it "keeps a list-like continuation line after a hard break in the source" do
-    root = build_source(<<~ADOC)
-      = Example
-
-      == Clause
-
-      [cols="1"]
-      |===
-      | NOTES: 1. \\* The scale bands may be varied to suit regional needs. +
-      2. The blocks of numbers listed above include numbers already in use. +
-      3. In the event of 4 digits not providing sufficient INT numbers for a region, a
-      5th digit may be added at the unit end of the existing allocated 4 digit numbers.
-      Alphabetical prefixes or suffixes should not be used.
-      |===
-    ADOC
-
-    td = root.sections.clause.first.tables.first.tbody.tr.first.td.first
-    expect(Array(td.ol)).to be_empty
-    expect(td.text.join).to include("3. In the event of 4 digits")
-  end
 end
