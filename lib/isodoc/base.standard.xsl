@@ -2917,6 +2917,12 @@
 		</fo:inline>
 	</xsl:template>
 
+	<xsl:template match="ns:span[contains(concat(' ', normalize-space(@class), ' '), ' nowrap ')]">
+		<fo:inline keep-together.within-line="always">
+			<xsl:apply-templates/>
+		</fo:inline>
+	</xsl:template>
+
 	<xsl:template match="ns:add">
 		<xsl:choose>
 			<xsl:when test="@amendment">
