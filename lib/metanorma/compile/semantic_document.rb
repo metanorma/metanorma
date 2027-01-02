@@ -46,7 +46,22 @@ module Metanorma
 
       # The semantic XML text, materialised on first request only.
       def to_xml
-        @to_xml ||= Metanorma::Input::Document.new.serialize(model)
+        @to_xml ||= Metanorma::Input::Document.new.serialize(model!)
+      end
+
+      def to_xml_materialized?
+        !@to_xml.nil?
+      end
+
+      # Drop the semantic model and DOM references once the presentation
+      # pass has consumed the DOM and no later output needs the semantic
+      # model. The handed-over DOM stays alive through its handoff entry
+      # until the HTML leg hydrates its presentation model.
+      def release_model!
+        @model = nil
+        @converter = nil
+        @native_document = nil
+        @document = nil
       end
 
       # Stable identity for the compile work root without looking at the
@@ -57,6 +72,10 @@ module Metanorma
       end
 
       private
+
+      def model!
+        @model || raise("semantic model was released before XML materialisation")
+      end
 
       def build_native_document
         doc = plan_document
@@ -70,12 +89,12 @@ module Metanorma
 
         register = Lutaml::Model::Config.default_register
         plan = Lutaml::Xml::Leptris::PlanCompiler.compile(
-          model.class, register
+          model!.class, register
         )
         return nil unless plan
 
         Lutaml::Xml::Leptris::PlanSerializer.call_document(
-          model, plan, register, options: { escape_entities: true }
+          model!, plan, register, options: { escape_entities: true }
         )
       end
 
