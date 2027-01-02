@@ -47,10 +47,29 @@ module Metanorma
       # The semantic XML text, materialised on first request only.
       def to_xml
         @to_xml ||= Metanorma::Input::Document.new.serialize(model!)
+        @xml_consumer_pending = false
+        @to_xml
       end
 
       def to_xml_materialized?
         !@to_xml.nil?
+      end
+
+      # Mark that an asynchronous output leg will read the semantic XML;
+      # the model must stay alive until that leg has materialised it.
+      def mark_xml_consumer!
+        @xml_consumer_pending = true
+      end
+
+      def xml_consumer_pending?
+        @xml_consumer_pending == true
+      end
+
+      # Whether the direct model->DOM plan lane is available for this
+      # process; on the fallback lane semantic XML feeds the DOM, so
+      # consumers that need XML must run before presentation.
+      def direct_dom_lane?
+        plan_serializer_available?
       end
 
       # Drop the semantic model and DOM references once the presentation

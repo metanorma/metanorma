@@ -122,6 +122,23 @@ module Metanorma
         )
       end
 
+      # Semantic XML does not feed the plan-lane presentation DOM; when
+      # another output leg needs presentation XML, serialize the semantic
+      # XML on the worker pool concurrently with the presentation/HTML
+      # transform.
+      if ext == :xml && @queue && semantic.respond_to?(:direct_dom_lane?) &&
+          semantic.direct_dom_lane? &&
+          @extensions.any? { |e| uses_presentation_xml?(e, options) }
+        semantic.mark_xml_consumer! if semantic.respond_to?(:mark_xml_consumer!)
+        @queue.schedule(ext, semantic, output_paths.dup, isodoc_options.dup,
+                        options.dup) do |a, sem, paths, iso, opts|
+          @timer.time(a) do
+            process_from_semantic_xml(a, paths, sem, iso, opts)
+          end
+        end
+        return true
+      end
+
       # Otherwise, determine if it uses presentation XML
       if uses_presentation_xml?(ext, options)
         # Format requires presentation XML first, then convert to final format
@@ -147,6 +164,8 @@ module Metanorma
     end
 
     def later_semantic_xml_consumer?(options, semantic)
+      return true if semantic.respond_to?(:xml_consumer_pending?) &&
+        semantic.xml_consumer_pending?
       return false if semantic.respond_to?(:to_xml_materialized?) &&
         semantic.to_xml_materialized?
 

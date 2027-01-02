@@ -46,6 +46,18 @@ RSpec.describe Metanorma::Compile::SemanticDocument do
     )
   end
 
+  it "tracks an asynchronous semantic XML consumer" do
+    expect(semantic.xml_consumer_pending?).to be(false)
+
+    semantic.mark_xml_consumer!
+    expect(semantic.xml_consumer_pending?).to be(true)
+
+    semantic.to_xml
+
+    expect(semantic.xml_consumer_pending?).to be(false)
+    expect(semantic.to_xml_materialized?).to be(true)
+  end
+
   it "releases the model after the presentation pass" do
     expect(semantic.to_xml).to include("<title>A &amp; B</title>")
 
