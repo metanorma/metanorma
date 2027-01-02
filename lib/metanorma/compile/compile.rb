@@ -38,9 +38,11 @@ require_relative "output_filename_config"
 require_relative "flavor"
 require_relative "relaton_drop"
 require_relative "render"
+require_relative "semantic_document"
 require_relative "phase_timer"
 require_relative "ractor_seal"
 require_relative "../validate/validation_abort"
+require_relative "../presentation/document_handoff"
 
 module Metanorma
   class Compile
@@ -87,6 +89,7 @@ module Metanorma
     def compile(filename, options = {})
       @retention_probe = ENV["METANORMA_RETENTION_PROBE"] == "1"
       @diagnostics_basename = nil
+      @presentation_handoff_path = nil
       process_options!(filename, options)
       @timer = PhaseTimer.new(PhaseTimer.mode(options),
                               File.basename(filename))
@@ -99,7 +102,7 @@ module Metanorma
           generate_semantic_xml(filename, options)
         end
       end or return nil
-      source_file, semantic_xml = semantic_result
+      source_file, semantic = semantic_result
       retention_probe("semantic-generated") if @retention_probe
       # All lutaml macros have expanded by the end of conversion; the
       # plugin's retained XMI graphs (LRU-bounded, gigabytes for large
@@ -108,25 +111,29 @@ module Metanorma
         Metanorma::Plugin::Lutaml::CacheRegistry.clear_all
       end
 
-      # Step 2: Prepare output paths. Parsing the semantic XML is part of
-      # the :parse stage: malformed XML input reaches its first parse
-      # here, not in generate_semantic_xml. The bibdata may be nil, so
-      # the guard answers it wrapped.
-      parsed = stage_guard(:parse, options) do
-        [semantic_bibdata(semantic_xml)]
-      end or return nil
-      bibdata = parsed.first
-      retention_probe("bibdata-rerooted") if @retention_probe
-      output_paths = prepare_output_paths(filename, bibdata, options)
-
-      # Step 3: Determine which output formats to generate
+      # Step 2: Determine which output formats to generate
       extensions = get_extensions(options)
       @extensions = extensions # Capture extensions for later access
       extensions or return nil
 
+      # Step 3: Read the document's bibdata only when an output or option
+      # consumes it. Parsing it is part of the :parse stage: malformed XML
+      # input reaches its first parse here, not in generate_semantic_xml.
+      # The bibdata may be nil, so the guard answers it wrapped.
+      bibdata = nil
+      if bibdata_required?(extensions, options)
+        parsed = stage_guard(:parse, options) do
+          [semantic_bibdata(semantic)]
+        end or return nil
+        bibdata = parsed.first
+      end
+      retention_probe("bibdata-rerooted") if @retention_probe
+      output_paths = prepare_output_paths(filename, bibdata, options)
+      @presentation_handoff_path = output_paths[:presentationxml]
+
       # Step 4: Extract information from Semantic XML if requested
       @timer.time("relaton/extract") do
-        extract_information(semantic_xml, bibdata, options)
+        extract_information(semantic, bibdata, options)
       end
 
       # Step 5: Generate output formats from Semantic XML. The output
@@ -135,10 +142,10 @@ module Metanorma
       # live set, not on the converter phase's high-water mark.
       GC.start if Ractor.current == Ractor.main
       retention_probe("pre-outputs") if @retention_probe
-      init_work_root(semantic_xml, options)
+      init_work_root(semantic, options)
       stage_guard(:presentation, options) do
         generate_outputs(
-          source_file, semantic_xml, bibdata, extensions, output_paths,
+          source_file, semantic, bibdata, extensions, output_paths,
           options
         )
         true
@@ -151,6 +158,10 @@ module Metanorma
       failed = true
       raise
     ensure
+      if @presentation_handoff_path
+        Metanorma::Presentation::DocumentHandoff
+          .delete(@presentation_handoff_path)
+      end
       teardown_work_root(options)
       @timer&.report
       clean_exit(options)
@@ -174,12 +185,13 @@ module Metanorma
     # reuse the identical root and parallel documents never collide; the
     # converters derive no work paths of their own. `work_dir` overrides
     # the derivation, `keep_workdir` skips the teardown for debugging.
-    def init_work_root(semantic_xml, options)
+    def init_work_root(semantic, options)
       @work_root = options[:work_dir]
       derived = @work_root.nil?
+      key = semantic.respond_to?(:digest) ? semantic.digest :
+        Digest::SHA256.hexdigest(semantic.to_s)
       @work_root ||= File.join(
-        Dir.tmpdir, "metanorma",
-        "work-#{Digest::SHA256.hexdigest(semantic_xml.to_s)}",
+        Dir.tmpdir, "metanorma", "work-#{key}",
       )
       FileUtils.mkdir_p @work_root
       # a derived root is shared /tmp real estate like the converters'
@@ -300,14 +312,23 @@ module Metanorma
       end
     end
 
+    # Whether any requested output or option reads the document's
+    # bibdata (filename templates, Relaton/RXL export).
+    def bibdata_required?(extensions, options)
+      options[:filename_template] || options[:relaton] ||
+        Array(extensions).include?(:rxl)
+    end
+
     # The document's bibdata, re-rooted out of the full parsed DOM.
     # bibdata is a Node of the full-document DOM: keeping it pins the
     # whole DOM (gigabytes for large documents) for the entire output
     # phase, and its live slots are what every GC marking pass walks
     # (#748). Re-rooting it into its own tiny document, with the full
     # DOM local to this method, leaves that DOM collectable on return.
-    def semantic_bibdata(semantic_xml)
-      reroot_bibdata(extract_relaton_metadata(Moxml.parse(semantic_xml)))
+    def semantic_bibdata(semantic)
+      doc = semantic.respond_to?(:document) ? semantic.document :
+        Moxml.parse(semantic)
+      reroot_bibdata(extract_relaton_metadata(doc))
     end
 
     # Step 2: Prepare output paths for generated files
@@ -338,14 +359,13 @@ module Metanorma
     # Step 4: Extract information from Semantic XML
     # @param semantic_xml [String] semantic XML content
     # @param options [Hash] compilation options
-    def extract_information(semantic_xml, bibdata, options)
+    def extract_information(semantic, bibdata, options)
       # Extract Relaton bibliographic data
       export_relaton_from_bibdata(bibdata, options) if options[:relaton]
       # Extract other components (sourcecode, images, requirements)
       if options[:extract]
-        Extract.extract(
-          semantic_xml, options[:extract], options[:extract_type]
-        )
+        xml = semantic.respond_to?(:to_xml) ? semantic.to_xml : semantic
+        Extract.extract(xml, options[:extract], options[:extract_type])
       end
     end
 
@@ -357,17 +377,17 @@ module Metanorma
     # @param output_paths [Hash] paths for output files
     # @param options [Hash] compilation options
     def generate_outputs(
-      source_file, semantic_xml, bibdata, extensions, output_paths, options
+      source_file, semantic, bibdata, extensions, output_paths, options
     )
       if extensions == %i(presentation)
         # Just generate presentation XML
         generate_presentation_xml(
-          source_file, semantic_xml, bibdata, output_paths, options
+          source_file, semantic, bibdata, output_paths, options
         )
       else
         # Generate multiple output formats with parallel processing
         generate_outputs_parallel(
-          source_file, semantic_xml, bibdata, extensions, output_paths, options
+          source_file, semantic, bibdata, extensions, output_paths, options
         )
       end
     end
@@ -404,9 +424,17 @@ module Metanorma
       source = model_input_source(file, options)
       header_source = process_input_adoc_hdr(file, options)
       update_options_after_preprocessing(header_source, options)
-      semantic = Metanorma::Input::Document.new.process(
+      document = Metanorma::Input::Document.new
+      model, converter = document.build(
         source, filename, @processor.converter_backend, options
       )
+      semantic = SemanticDocument.new(header_source, model, converter)
+      # Validate a disposable copy of the DOM in the parse stage. A
+      # novalid compile leaves the DOM to be built on first use (the
+      # presentation pass), so an XML-only output never builds one.
+      unless converter.novalid || converter.in_isolated_conversion?
+        document.validate_native(converter, semantic.native_document)
+      end
       [header_source, semantic]
     end
 

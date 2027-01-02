@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "pathname"
+require_relative "../presentation/document_handoff"
 
 module Metanorma
   module Core
@@ -33,8 +34,16 @@ module Metanorma
 
       def convert(input_filename, file = nil, debug = false,
                   output_filename = nil)
-        xml = file || File.read(input_filename, encoding: "UTF-8")
-        document = parse_document(xml)
+        handoff = if file.nil?
+                    Metanorma::Presentation::DocumentHandoff
+                      .take(input_filename)
+                  end
+        document = if handoff
+                     parse_handoff_document(handoff)
+                   else
+                     parse_document(file ||
+                       File.read(input_filename, encoding: "UTF-8"))
+                   end
         renderer = Flavors.renderer_for(
           document, format: :html, flavor: flavor,
                     **options.slice(*RESOLVER_OPTIONS)
@@ -111,17 +120,37 @@ module Metanorma
       end
 
       def parse_document(xml)
-        model = Flavors.model_root_class_for(flavor)
-        unless model && model.respond_to?(:from_xml)
-          raise ArgumentError,
-                "No XML document model registered for #{flavor}"
-        end
+        model = model_class!
         xml = xml.to_xml if xml.respond_to?(:to_xml)
         Metanorma::Document::HtmlMathHydrationCache.with_cache do
           document = model.from_xml(xml)
           Metanorma::Document::HtmlMathHydrationCache.prefetch_serialized_math
           document
         end
+      end
+
+      # Hydrate the presentation model directly from the transformed DOM
+      # handed over by the presentation converter, without serializing
+      # and re-parsing presentation XML. Falls back to text hydration when
+      # the plan walk cannot handle this document.
+      def parse_handoff_document(handoff)
+        model = model_class!
+        native = handoff.respond_to?(:native) ? handoff.native : handoff
+        if defined?(Lutaml::Xml::Leptris::PlanWalk) &&
+            Lutaml::Xml::Leptris::PlanWalk.respond_to?(:from_document)
+          hydrated = Lutaml::Xml::Leptris::PlanWalk.from_document(model, native)
+          return hydrated if hydrated
+        end
+        parse_document(handoff.respond_to?(:to_xml) ? handoff.to_xml : handoff)
+      end
+
+      def model_class!
+        model = Flavors.model_root_class_for(flavor)
+        unless model && model.respond_to?(:from_xml)
+          raise ArgumentError,
+                "No XML document model registered for #{flavor}"
+        end
+        model
       end
     end
   end

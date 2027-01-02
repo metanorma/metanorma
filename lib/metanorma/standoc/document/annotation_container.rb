@@ -36,14 +36,16 @@ module Metanorma
       end
 
       attribute :annotations, Annotation, collection: true
-      attribute :fmt_annotation_body,
+      # Presentation XML mirrors each annotation's rendered body as a
+      # sibling fmt-annotation-body (isodoc's document_footnotes).
+      attribute :fmt_annotation_bodies,
                 Metanorma::Document::Components::Inline::FmtAnnotationBodyElement,
                 collection: true
 
       xml do
         element "annotation-container"
         map_element "annotation", to: :annotations
-        map_element "fmt-annotation-body", to: :fmt_annotation_body
+        map_element "fmt-annotation-body", to: :fmt_annotation_bodies
       end
     end
   end

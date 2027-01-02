@@ -22,14 +22,16 @@ module Metanorma
       NATIVE_OUTPUT_LIBRARIES.each { |lib| require lib }
     end
 
-    # Generate presentation XML from semantic XML
-    def generate_presentation_xml(source_file, xml, bibdata, output_paths, opt)
-      process_ext(:presentation, source_file, xml, bibdata, output_paths, opt)
+    # Generate presentation XML from the semantic document
+    def generate_presentation_xml(source_file, semantic, bibdata, output_paths,
+                                  opt)
+      process_ext(:presentation, source_file, semantic, bibdata, output_paths,
+                  opt)
     end
 
     # Generate multiple output formats with parallel processing
     def generate_outputs_parallel(
-      source_file, semantic_xml, bibdata, extensions, output_paths, options
+      source_file, semantic, bibdata, extensions, output_paths, options
     )
       preload_native_output_libraries
       @queue = ::Metanorma::Util::WorkersPool.new(
@@ -41,17 +43,17 @@ module Metanorma
       end
       # Process each extension in order
       process_extensions_in_order(
-        source_file, semantic_xml, bibdata, extensions, output_paths, options
+        source_file, semantic, bibdata, extensions, output_paths, options
       )
       @queue.shutdown
     end
 
     def process_extensions_in_order(
-      source_file, semantic_xml, bibdata, extensions, output_paths, options
+      source_file, semantic, bibdata, extensions, output_paths, options
     )
       Util.sort_extensions_execution(extensions).each do |ext|
         process_ext(
-          ext, source_file, semantic_xml, bibdata, output_paths, options
+          ext, source_file, semantic, bibdata, output_paths, options
         ) or break
       end
     end
@@ -101,17 +103,20 @@ module Metanorma
     end
 
     # Process a single extension (output format)
-    def process_ext(ext, source_file, semantic_xml, bibdata, output_paths,
+    def process_ext(ext, source_file, semantic, bibdata, output_paths,
                     options)
       output_paths[:ext] = effective_output_formats(options)[ext]
       output_paths[:out] = @output_filename.for_format(ext) ||
         output_paths[:xml].sub(/\.[^.]+$/, ".#{output_paths[:ext]}")
       isodoc_options = get_isodoc_options(source_file, options, ext)
+      if ext == :presentation && Array(@extensions).include?(:html)
+        isodoc_options[:store_presentation_document] = true
+      end
 
       # Handle special cases first
       return true if special_ext?(ext, options) && @timer.time(ext) do
         process_ext_special(
-          ext, semantic_xml, bibdata, output_paths, options, isodoc_options
+          ext, semantic, bibdata, output_paths, options, isodoc_options
         )
       end
 
@@ -123,7 +128,7 @@ module Metanorma
         # Format can be generated directly from semantic XML
         @timer.time(ext) do
           process_from_semantic_xml(
-            ext, output_paths, semantic_xml, isodoc_options, options
+            ext, output_paths, semantic, isodoc_options, options
           )
         end
       end
@@ -138,7 +143,7 @@ module Metanorma
 
     # Process special extensions with custom handling
     def process_ext_special(
-      ext, sem_xml, bibdata, output_paths, options, isodoc_options
+      ext, semantic, bibdata, output_paths, options, isodoc_options
     )
       if ext == :rxl
         # Special case: Relaton export
@@ -162,12 +167,13 @@ module Metanorma
         true
       elsif ext == :json
         # Harness format: Metanorma JSON, the serialized document model
-        export_json(sem_xml, output_paths)
+        export_json(semantic_xml(semantic), output_paths)
         true
       elsif ext == :html && options[:sectionsplit]
         # Special case: Split HTML into sections
         sectionsplit_convert(
-          output_paths[:xml], sem_xml, output_paths[:out], isodoc_options
+          output_paths[:xml], semantic_xml(semantic), output_paths[:out],
+          isodoc_options
         )
         true
       else
@@ -290,9 +296,14 @@ module Metanorma
 
     # Process format directly from semantic XML. A converter error is
     # handled by output_error.
-    def process_from_semantic_xml(ext, output_paths, sem_xml, isodoc_options,
+    def process_from_semantic_xml(ext, output_paths, semantic, isodoc_options,
                                   options = {})
-      @processor.output(sem_xml, output_paths[:xml], output_paths[:out],
+      input = if ext == :presentation && semantic.respond_to?(:document)
+                semantic.document
+              else
+                semantic_xml(semantic)
+              end
+      @processor.output(input, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
       GC.start if Ractor.current == Ractor.main && !last_output_ext?(ext)
       true # Return as Thread equivalent
@@ -317,6 +328,12 @@ module Metanorma
         sectionsplit_filename: opts[:sectionsplit_filename],
         output: output_filename || filename, dir: dir, compile_opts: opts
       ).build_collection
+    end
+
+    # The semantic XML string, materialising a lazy semantic document only
+    # when an output format actually needs the text.
+    def semantic_xml(semantic)
+      semantic.respond_to?(:to_xml) ? semantic.to_xml : semantic
     end
 
     private

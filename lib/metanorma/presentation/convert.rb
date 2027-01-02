@@ -5,6 +5,7 @@ require "fileutils"
 require "tempfile"
 require "tmpdir"
 require_relative "../i18n"
+require_relative "../document/xml_document"
 require_relative "presentation_function/utils"
 require_relative "html_snippet"
 require_relative "init"
@@ -88,15 +89,48 @@ module Metanorma
     end
 
     def convert_init(file, input_filename, debug)
-      # Input documents may be malformed (Nokogiri recovered on
-      # parse); strict: false keeps that recovery contract.
-      docxml = Moxml.parse(file, strict: false)
+      docxml = parse_document_input(file)
+      @openmathdelim, @closemathdelim = if file.is_a?(String)
+                                         extract_delims(file)
+                                       else
+                                         extract_delims_from(docxml)
+                                       end
       filename, dir = init_file(input_filename, file, debug)
       docxml_var_init(docxml)
       convert_i18n_init(docxml)
       metadata_init(@lang, @script, @locale, @i18n)
       convert_xref_init
       [docxml, filename, dir]
+    end
+
+    # The presentation input is either XML text (the legacy path) or an
+    # already parsed DOM/document handed down by the compile driver, so
+    # the semantic stage's native document is transformed in place
+    # instead of being serialized, re-read and re-parsed.
+    def parse_document_input(file)
+      return Moxml.parse(file, strict: false) if file.is_a?(String)
+      return file if file.respond_to?(:root) && file.respond_to?(:xpath)
+      if defined?(::Leptris::XML::Document) &&
+          file.is_a?(::Leptris::XML::Document)
+        return Metanorma::Document::XMLDocument.wrap(file)
+      end
+
+      Moxml.parse(file.to_s, strict: false)
+    end
+
+    # Delimiter collision detection needs the document's text; a native
+    # DOM exposes it without serializing the whole tree.
+    def extract_delims_from(docxml)
+      native = docxml.respond_to?(:native) ? docxml.native : docxml
+      text = if native.respond_to?(:root) &&
+          native.root.respond_to?(:inner_text)
+               native.root.inner_text.to_s
+             elsif docxml.respond_to?(:to_xml)
+               docxml.to_xml
+             else
+               docxml.to_s
+             end
+      extract_delims(text)
     end
 
     def convert_xref_init
@@ -130,11 +164,11 @@ module Metanorma
     def convert(input_filename, file = nil, debug = false,
                 output_filename = nil)
       file = File.read(input_filename, encoding: "utf-8") if file.nil?
-      @openmathdelim, @closemathdelim = extract_delims(file)
       docxml, filename, dir = convert_init(file, input_filename, debug)
       result = convert1(docxml, filename, dir)
-      debug and return result
       output_filename ||= "#{filename}.#{@suffix}"
+      document_converted(docxml, output_filename)
+      debug and return result
       postprocess(result, output_filename, dir)
     ensure
       # The compile driver owns the work root when it supplies one; a
@@ -142,6 +176,10 @@ module Metanorma
       # conversion. Debug runs keep everything for inspection.
       teardown_workdir unless debug
     end
+
+    # Hook for converters that keep the converted DOM in memory for a
+    # later leg of the same compile. No-op by default.
+    def document_converted(_docxml, _output_filename); end
 
     # Remove the work root if and only if this converter created it, and
     # release the persisted tempfiles collected during conversion (e.g.
