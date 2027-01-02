@@ -142,7 +142,7 @@ module Metanorma
           # Dispatches one typed-collection item into +results+ together
           # with the sibling blocks MN attaches to it.
           def dispatch_block(attr, item, results)
-            result = public_send(typed_attr_dispatch.fetch(attr), item)
+            result = dispatch_carrier(attr, item)
             Array(result).each { |r| results << r } if result
             dispatch_paragraph_siblings(item, results)
           end
@@ -202,6 +202,17 @@ module Metanorma
                 result = public_send(handler, sibling)
                 Array(result).each { |r| results << r } if result
               end
+            end
+          end
+
+          # A paragraph's nested notes and examples follow it as blocks
+          # (#dispatch_paragraph_siblings).
+          def dispatch_carrier(attr, item)
+            handler = typed_attr_dispatch.fetch(attr)
+            return public_send(handler, item) unless paragraph_block?(item)
+
+            paragraph_transformer.with_blocks_emitted_by_caller(item) do
+              public_send(handler, item)
             end
           end
 

@@ -38,7 +38,17 @@ module Metanorma
             s.delete("anchor")
           end
           svgmap_moveattrs1(s, f)
+          svgmap_inline_font_source(f.at(".//image"))
         end
+      end
+
+      # Vectory replaces the first image with its mapped SVG. With an
+      # inline source it replaces only the SVG, keeping the font choice
+      # on the image even when it belongs to a nested figure.
+      def svgmap_inline_font_source(image)
+        return unless image && image["fonts"]
+
+        read_in_if_svg?(image, @localdir) and image["src"] = ""
       end
 
       def svgmap_moveattrs1(svgmap, figure)
@@ -107,7 +117,7 @@ module Metanorma
       end
 
       def image_attr_copy(src, dest)
-        %w(src mimetype filename alt).each do |k|
+        %w(src mimetype filename alt fonts).each do |k|
           src[k] and dest[k] = src[k]
         end
       end

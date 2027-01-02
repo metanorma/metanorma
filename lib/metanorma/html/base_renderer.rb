@@ -377,7 +377,7 @@ module Metanorma
         return nil unless node.is_a?(Metanorma::Document::Components::Inline::SemxElement)
         return nil unless node.element_attr == "autonum"
 
-        kaleidl_number(node.source)
+        numbering.number_for_marker(node)
       end
 
       # An element's own number: kaleidl's when numbering is on, else
@@ -496,22 +496,23 @@ module Metanorma
       # recently registered one for every document of that model. The
       # numbering profile follows the flavor the document declares, when
       # that flavor shares the resolved flavor's model. A taste document
-      # declares its base flavor, so the resolved taste keeps its own
-      # profile when it prints kaleidl's numbers.
+      # declares its base flavor, so the resolved taste is numbered by
+      # its own entry when LabelProfile lists it.
       def numbering_flavor
         return flavor_name unless defined?(@document) && @document.respond_to?(:flavor)
 
         declared = @document.flavor.to_s
         resolved = Metanorma::Core::Flavors.flavor_for(@document)
         return flavor_name if declared.empty? || resolved.nil? || declared == resolved.name.to_s
-        return resolved.name if kaleidl_taste_of?(resolved, declared)
+        return resolved.name if listed_taste_of?(resolved, declared)
 
         flavor = Metanorma::Core::Flavors.find(declared.to_sym)
         flavor && flavor.model_root_class == resolved.model_root_class ? flavor.name : flavor_name
       end
 
-      def kaleidl_taste_of?(entry, base)
-        entry.base_flavor.to_s == base && LabelProfile.kaleidl?(entry.name)
+      def listed_taste_of?(entry, base)
+        entry.base_flavor.to_s == base &&
+          LabelProfile.own_numbering?(entry.name)
       end
 
       # Pubid module for the current document's flavor, or nil if the

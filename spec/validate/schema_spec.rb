@@ -1,4 +1,6 @@
 require "spec_helper"
+require "open3"
+require "rbconfig"
 require_relative "../../script/benchmark_schema"
 
 RSpec.describe Metanorma::Standoc do
@@ -203,7 +205,7 @@ RSpec.describe Metanorma::Standoc do
       report = [{ line: 3, column: 16, message: message }]
       validator = double(schema_validate_errors: report)
       Tempfile.create(["recovery", ".xml"]) do |file|
-        File.write(file.path, xml)
+        File.binwrite(file.path, xml)
         row = { "path" => File.basename(file.path), "errors" => errors,
                 "sha256" => Digest::SHA256.hexdigest(xml), "seconds" => 0.1 }
         dir = File.dirname(file.path)
@@ -414,10 +416,7 @@ RSpec.describe Metanorma::Standoc do
       expect([d.severity, d.policy]).to eq [2, "warning"]
     end
 
-    # The schematron channel waits for #1381: this card ships the RNG
-    # channel only, so the Schema mixin defines no schematron methods
-    # and loads no schematron engine.
-    it "offers no schematron channel yet" do
+    it "keeps the Schematron channel separate from the RNG mixin" do
       mixin = Metanorma::Standoc::Validate::Schema
       schematron = %i(schematron_validate schematron_diagnostics
                       schematron_diagnostic claim_assert_id squash
@@ -428,8 +427,29 @@ RSpec.describe Metanorma::Standoc do
       end
 
       expect(defined).to be_empty
-      pending "moxml preloads Leptris Schematron during Standoc startup"
-      expect($LOADED_FEATURES.grep(%r{leptris/xml/schematron})).to be_empty
+    end
+
+    # The full converter boots Moxml, which preloads every Leptris XML
+    # autoload for Ractors. Load the RNG compiler with its cache context
+    # and Utils namespace in isolation.
+    it "loads and compiles the RNG schema without loading Schematron" do
+      lib = File.expand_path("../../lib", __dir__)
+      script = <<~RUBY
+        module Metanorma
+          module Standoc
+            module Utils; end
+          end
+        end
+        require "metanorma/context"
+        require "metanorma/validate/schema"
+        validator = Object.new.extend(Metanorma::Standoc::Validate::Schema)
+        validator.compiled_schema_rng(ARGV.fetch(0))
+        puts $LOADED_FEATURES.grep(%r{leptris/xml/schematron})
+      RUBY
+      output, errors, status = Open3.capture3(RbConfig.ruby, "-I", lib,
+                                              "-e", script, schema)
+      expect(status).to be_success, errors
+      expect(output).to be_empty
     end
 
     it "lists each emitted finding once in the err.html store, under " \
@@ -469,6 +489,432 @@ RSpec.describe Metanorma::Standoc do
         .not_to include("bogus")
       expect(validator.log.suppressed_messages.map { |m| m[:error_id] })
         .to eq ["STANDOC_7"]
+    end
+  end
+
+  describe "Schematron model rules" do
+    let(:converter) { Metanorma::Standoc::Converter.new(:standoc, {}) }
+    let(:model_validator) { Metanorma::Standoc::Validate.new(converter) }
+
+    it "uses the walker without preempting the SiteModel autoload" do
+      site = Metanorma::Document::SiteModel
+      expect(site::ModelWalker).to respond_to(:each_node)
+      expect(site).to be < Lutaml::Model::Serializable
+    end
+
+    context "with rules for different flavors sharing the metanorma tag" do
+      let(:converter) { Metanorma::Generic::Converter.new(:generic, {}) }
+      let(:model_validator) { Metanorma::Generic::Validate.new(converter) }
+      let(:root_rules) do
+        Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+          rules:
+            - id: standoc-sections
+              context: [Metanorma::Standoc::Document::Root]
+              required: sections
+              code: STANDOC_48
+              message: Standoc needs sections
+              severity: warning
+            - id: generic-container
+              context: [Metanorma::Generic::Document::Root]
+              required: misccontainer
+              code: STANDOC_48
+              message: Generic needs a misc-container
+              severity: warning
+        YAML
+      end
+
+      before do
+        converter.init_image(Asciidoctor.load(""))
+        rules = model_validator.schematron_rules + root_rules.interpreted_rules
+        allow(model_validator).to receive(:schematron_rules).and_return(rules)
+      end
+
+      def root_warnings(xml)
+        model_validator.content_validate(Moxml.new.parse(xml))
+        converter.log.diagnostics.map(&:message)
+      end
+
+      it "checks the Generic root and the shared title rules together" do
+        xml = <<~XML
+          <metanorma flavor="generic"><sections><clause><title>C</title>
+            <table><tbody><tr><td>x</td></tr></tbody></table>
+          </clause></sections></metanorma>
+        XML
+        expect(root_warnings(xml)).to contain_exactly(
+          a_string_including("Generic needs a misc-container"),
+          a_string_including("Table should have title"),
+        )
+      end
+
+      it "accepts a mapped misc-container on the Generic root" do
+        xml = '<metanorma flavor="generic"><misc-container/></metanorma>'
+        expect(root_warnings(xml)).to be_empty
+      end
+
+      it "uses the converter backend when the flavor attribute is absent" do
+        message = a_string_including("Generic needs a misc-container")
+        expect(root_warnings("<metanorma/>")).to contain_exactly(message)
+      end
+
+      it "prefers the explicit document flavor over the converter backend" do
+        expect(root_warnings('<metanorma flavor="standoc"/>'))
+          .to contain_exactly(a_string_including("Standoc needs sections"))
+      end
+
+      it "falls back to the validator when neither name has a model" do
+        allow(converter).to receive(:backend).and_return(:unregistered)
+        expect(model_validator.validation_flavor).to eq "generic"
+        message = a_string_including("Generic needs a misc-container")
+        expect(root_warnings('<metanorma flavor="unregistered"/>'))
+          .to contain_exactly(message)
+      end
+    end
+
+    it "runs the Schematron title rules on the semantic model" do
+      xml = <<~XML
+        <metanorma><sections><clause id="c"><title>Assets</title>
+          <figure id="f" anchor="fig"><image src="a"/></figure>
+          <table id="t"/>
+        </clause></sections></metanorma>
+      XML
+      doc = Moxml.new.parse(xml)
+      compiler = Leptris::XML::Schematron::Schema
+      allow(compiler).to receive(:parse).and_call_original
+      allow(compiler).to receive(:parse_file).and_call_original
+      model_validator.asset_title_style(doc.root)
+      expected = Metanorma::Utils::Log.new(converter.log_messages)
+      clause = doc.root.elements.first.elements.first
+      clause.elements.drop(1).each do |asset|
+        message = "#{asset.name.capitalize} should have title"
+        expected.add("standoc.style.#{asset.name}-title", asset,
+                     display: false, params: [message])
+      end
+
+      expect(compiler).not_to have_received(:parse)
+      expect(compiler).not_to have_received(:parse_file)
+      expect(converter.log.diagnostics.map(&:to_json))
+        .to eq(expected.diagnostics.map(&:to_json))
+      expect(converter.log.diagnostics.map(&:message_ref))
+        .to eq(%w[standoc.style.figure-title standoc.style.table-title])
+    end
+
+    it "reads the fields used by all rules for the same figure" do
+      extra = Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+        rules:
+          - id: image-anchor
+            context: [Metanorma::Document::Components::AncillaryBlocks::FigureBlock]
+            when_present: image
+            required: anchor
+            code: STANDOC_48
+            message: Image needs an anchor
+            severity: warning
+      YAML
+      rules = model_validator.schematron_rules + extra.interpreted_rules
+      allow(model_validator).to receive(:schematron_rules).and_return(rules)
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma><sections><clause>
+          <figure id="a" anchor="fig"><image src="a"/></figure>
+          <figure id="b"><name>Title</name><image src="b"/></figure>
+          <figure id="c"><video src="c"/></figure>
+        </clause></sections></metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+      expect(converter.log.diagnostics).to contain_exactly(
+        have_attributes(node_id: "a", message: /Figure should have title/),
+        have_attributes(node_id: "b", message: /Image needs an anchor/),
+      )
+    end
+
+    it "warns about untitled tables in term definitions, notes and examples" do
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma><sections><terms id="ts"><title>T</title>
+          <term id="tm"><preferred>x</preferred>
+            <definition>
+              <verbal-definition><p>d</p></verbal-definition>
+              <table id="t12"/>
+            </definition>
+            <termnote id="tn"><table id="t13"/></termnote>
+            <termexample id="te"><table id="t14"/></termexample>
+          </term>
+        </terms></sections></metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+
+      findings = converter.log.diagnostics
+      expect(findings.map(&:node_id)).to contain_exactly("t12", "t13", "t14")
+      message = a_string_including("Table should have title")
+      warning = have_attributes(rule_id: "standoc.style.table-title",
+                                policy: "warning", message: message)
+      expect(findings).to all(warning)
+    end
+
+    it "keeps the enclosing id and source context for each id-less asset" do
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma><sections><clause id="c"><title>C</title>
+          <figure><image src="a"/></figure>
+          <table/>
+          <table/>
+        </clause></sections></metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+
+      expected = Metanorma::Utils::Log.new(converter.log_messages)
+      clause = doc.root.elements.first.elements.first
+      clause.elements.drop(1).each do |asset|
+        message = "#{asset.name.capitalize} should have title"
+        expected.add("standoc.style.#{asset.name}-title", asset,
+                     display: false, params: [message])
+      end
+      entries = converter.log.messages
+      expect(entries.map { |e| e[:id] }).to eq(%w[c c c])
+      expect(entries.map { |e| e[:context] })
+        .to eq(clause.elements.drop(1).map(&:to_xml))
+      # Namespaced diagnostics aggregate per rule and anchor (#2079).
+      expect(converter.log.diagnostics.map(&:node_id)).to eq(%w[c c])
+      expect(converter.log.diagnostics.map(&:to_json))
+        .to eq(expected.diagnostics.map(&:to_json))
+    end
+
+    it "gates untitled images in term examples and bibliography references" do
+      config = Metanorma::Standoc::Validate::Suppression::Config
+      converter.log.suppression = config.from_yaml_string(<<~YAML)
+        rules:
+          STANDOC_48:
+            severity: escalate
+      YAML
+      doc = Moxml.new.parse(<<~XML)
+        <metanorma>
+          <sections><terms><term><termexample>
+            <figure id="example"><image src="a"/></figure>
+            <figure id="named"><name>Title</name><image src="b"/></figure>
+          </termexample></term></terms></sections>
+          <bibliography><references>
+            <figure id="ref"><image src="c"/></figure>
+            <figure id="other"><video src="d"/></figure>
+          </references></bibliography>
+        </metanorma>
+      XML
+      model_validator.asset_title_style(doc.root)
+
+      failures = converter.log.gate_failures
+      expect(failures.map(&:node_id)).to contain_exactly("example", "ref")
+      expect(failures).to all(
+        have_attributes(rule_id: "standoc.style.figure-title", policy: "error"),
+      )
+    end
+
+    it "logs a flavor finding on a model without an id accessor" do
+      rule_set = Metanorma::Standoc::Validate::Schematron::RuleSet
+      config = rule_set.from_yaml(<<~YAML)
+        rules:
+          - id: main-clause
+            context: [Metanorma::Standoc::Document::Sections::Sections]
+            required: clause
+            code: STANDOC_48
+            message: Main section needs a clause
+            severity: warning
+      YAML
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(config.interpreted_rules)
+      doc = Moxml.new.parse("<metanorma><sections/></metanorma>")
+      model_validator.schematron_validate(doc.root)
+
+      message = a_string_including("Main section needs a clause")
+      expect(converter.log.diagnostics).to contain_exactly(
+        have_attributes(rule_id: "STANDOC_48", node_id: nil,
+                        message: message),
+      )
+    end
+
+    it "interprets a flavor's YAML against a typed document" do
+      rule_set = Metanorma::Standoc::Validate::Schematron::RuleSet
+      config = rule_set.from_yaml(<<~YAML)
+        rules:
+          - id: clause-title
+            context: [Metanorma::Standoc::Document::Sections::ClauseSection]
+            except_under: [Metanorma::Standoc::Document::Sections::ClauseSection]
+            required: title
+            code: STANDOC_48
+            message: Clause should have title
+            severity: warning
+      YAML
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(config.interpreted_rules)
+      model = Metanorma::Standoc::Document::Root.from_xml(<<~XML)
+        <metanorma><sections>
+          <clause id="outer"><title>Title</title><clause id="nested"/></clause>
+          <clause id="missing"/>
+        </sections></metanorma>
+      XML
+
+      expect(model_validator.schematron_diagnostics(model)).to contain_exactly(
+        have_attributes(code: "STANDOC_48", location: "missing",
+                        message: "Clause should have title",
+                        severity: "warning"),
+      )
+    end
+
+    it "checks nested image figures and accepts named and non-image assets" do
+      model = Metanorma::Standoc::Document::Root.from_xml(<<~XML)
+        <metanorma><sections><clause id="c">
+          <figure id="outer">
+            <figure id="inner"><image src="a"/></figure>
+          </figure>
+          <figure id="named"><name>Title</name><image src="b"/></figure>
+          <figure id="other"><video src="c"/></figure>
+          <table id="table"><name>Title</name></table>
+        </clause></sections></metanorma>
+      XML
+
+      expect(model_validator.schematron_diagnostics(model).map(&:location))
+        .to eq(["inner"])
+    end
+
+    def status_rules(allowed, message: "'%s' is not a status")
+      Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+        rules:
+          - id: status
+            context: [Metanorma::Document::Relaton::DocumentStatus]
+            except_under: [Metanorma::Document::Relaton::DocumentRelation]
+            required: stage
+            allowed_values: #{allowed}
+            code: STANDOC_48
+            message: "#{message}"
+            severity: warning
+      YAML
+        .interpreted_rules
+    end
+
+    def status_document(status)
+      related = "<bibitem><status><stage>old</stage></status></bibitem>"
+      Moxml.new.parse(<<~XML).root
+        <metanorma><bibdata><status>#{status}</status>
+          <relation type="x">#{related}</relation>
+        </bibdata></metanorma>
+      XML
+    end
+
+    def status_findings(status, allowed: "[' draft ', published]")
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(status_rules(allowed))
+      model_validator.schematron_validate(status_document(status))
+      converter.log.diagnostics.map(&:message)
+    end
+
+    it "reports only the unlisted value, ignoring surrounding whitespace" do
+      stages = "<stage> published\n</stage><stage>draft</stage>" \
+               "<stage>final</stage>"
+      expect(status_findings(stages))
+        .to contain_exactly(a_string_including("'final' is not a status"))
+    end
+
+    ["<stage/>", ""].each do |status|
+      it "reports an empty value for the status #{status.inspect}" do
+        expect(status_findings(status))
+          .to contain_exactly(a_string_including("'' is not a status"))
+      end
+    end
+
+    it "reports a missing value even when the list holds an empty one" do
+      expect(status_findings("", allowed: "['']"))
+        .to contain_exactly(a_string_including("'' is not a status"))
+    end
+
+    it "names every unlisted value in one finding" do
+      stages = "<stage>a</stage><stage>b</stage><stage>a</stage>"
+      expect(status_findings(stages))
+        .to contain_exactly(a_string_including("'a, b' is not a status"))
+    end
+
+    def license_rules(allowed)
+      Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(<<~YAML)
+        rules:
+          - id: license
+            context: [Metanorma::Document::Components::BibData::BibliographicItem]
+            required: license
+            allowed_values: #{allowed}
+            code: STANDOC_48
+            message: "'%s' is not a license"
+            severity: warning
+          - id: number
+            context: [Metanorma::Document::Components::BibData::BibliographicItem]
+            required: docnumber
+            code: STANDOC_48
+            message: Needs a number
+            severity: warning
+      YAML
+        .interpreted_rules
+    end
+
+    def numbered_item(content)
+      Moxml.new.parse(<<~XML).root
+        <metanorma xmlns:o="urn:other"><bibdata>
+          #{content}<docnumber>1</docnumber>
+        </bibdata></metanorma>
+      XML
+    end
+
+    def license_findings(licenses, allowed: "[allowed]")
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(license_rules(allowed))
+      model_validator.schematron_validate(numbered_item(licenses))
+      converter.log.diagnostics.map(&:message)
+    end
+
+    it "reads a string field as the parser does, comments apart" do
+      expect(license_findings("<license>al<?p?>l<!-- c -->owed</license>"))
+        .to be_empty
+    end
+
+    it "reports all the text of a string field with markup" do
+      expect(license_findings("<license>all<em>x</em>owed</license>"))
+        .to contain_exactly(a_string_including("'allxowed' is not a license"))
+    end
+
+    it "leaves out an element of a namespace declared on the root" do
+      licenses = "<o:license>x</o:license><license>allowed</license>"
+      expect(license_findings(licenses)).to be_empty
+    end
+
+    it "reads the value of a document in the Metanorma namespace" do
+      allow(model_validator).to receive(:schematron_rules)
+        .and_return(license_rules("[allowed]"))
+      root = Moxml.new.parse(<<~XML).root
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" xmlns:o="urn:a&amp;b"><bibdata>
+          <license>x</license><o:license>y</o:license><docnumber>1</docnumber>
+        </bibdata></metanorma>
+      XML
+      model_validator.schematron_validate(root)
+      expect(converter.log.diagnostics.map(&:message))
+        .to contain_exactly(a_string_including("'x' is not a license"))
+    end
+
+    it "treats an empty string field as absent, whatever the list holds" do
+      expect(license_findings("<license/>", allowed: "['']"))
+        .to contain_exactly(a_string_including("'' is not a license"))
+    end
+
+    it "rejects a rule that cannot compare or report a value" do
+      ["[]", "[draft, ~]", "[{a: b}]", "[no]", "[007]"].each do |allowed|
+        expect { status_rules(allowed) }.to raise_error(ArgumentError)
+      end
+      expect { status_rules("[[draft]]") }
+        .to raise_error(Lutaml::Model::InvalidFormatError)
+      expect { status_rules("[draft]", message: "Bad status") }
+        .to raise_error(ArgumentError)
+    end
+
+    it "rejects a list on a field that is not one text, or with no field" do
+      item = "Metanorma::Document::Components::BibData::BibliographicItem"
+      text = "Metanorma::Document::Components::DataTypes::FormattedString"
+      [[item, "required: hidden, "], [item, "required: status, "], [item, ""],
+       [text, "required: value, "]].each do |context, field|
+        rules = Metanorma::Standoc::Validate::Schematron::RuleSet.from_yaml(
+          "rules: [{id: s, #{field}context: [#{context}], " \
+          "allowed_values: ['1'], message: '%s'}]",
+        )
+        expect { rules.interpreted_rules }.to raise_error(ArgumentError)
+      end
     end
   end
 

@@ -801,6 +801,7 @@ This is done if the footnote reference is already presented in some other form, 
       <a:documentation>Alternative file to use as media</a:documentation>
       <element name="altsource">
         <ref name="MediaAttributes"/>
+        <ref name="ImageFontSource"/>
         <optional>
           <attribute name="tag">
             <a:documentation>Comma-delimited tag to indicate when the alternate file is to be used, 
@@ -835,15 +836,7 @@ and `default` for the fallback. The presence of an altsource tagged `default` is
         </ref>
       </optional>
       <ref name="MediaAccessibilityAttributes"/>
-      <optional>
-        <attribute name="fonts">
-          <a:documentation>Source of fonts for rendering the text of an SVG image: `document` (default) renders the SVG text with the document font stack, `embedded` uses the fonts embedded in the SVG</a:documentation>
-          <choice>
-            <value>document</value>
-            <value>embedded</value>
-          </choice>
-        </attribute>
-      </optional>
+      <ref name="ImageFontSource"/>
       <optional>
         <attribute name="width">
           <a:documentation>Height of image</a:documentation>
@@ -859,6 +852,17 @@ and `default` for the fallback. The presence of an altsource tagged `default` is
     </define>
   </include>
   <!-- end overrides -->
+  <define name="ImageFontSource">
+    <optional>
+      <attribute name="fonts">
+        <a:documentation>Source of fonts for rendering the text of an SVG image: `document` (default) renders the SVG text with the document font stack, `embedded` uses the fonts embedded in the SVG. An altsource inherits the image setting unless overridden.</a:documentation>
+        <choice>
+          <value>document</value>
+          <value>embedded</value>
+        </choice>
+      </attribute>
+    </optional>
+  </define>
   <define name="ImageBody">
     <optional>
       <ref name="EmbeddedSvg"/>

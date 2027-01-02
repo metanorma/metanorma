@@ -897,6 +897,43 @@ RSpec.describe Metanorma::Standoc do
       .to be_xml_equivalent_to output
   end
 
+  it "preserves an ampersand in a document identifier when processing spans" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+
+      [bibliography]
+      == Normative References
+
+      * [[[kinematics, P&AS]]], span:title[Kinematics]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    expect(xml.xpath("//s:bibitem/s:docidentifier", ns).map(&:text))
+      .to eq(["P&AS"])
+  end
+
+  it "keeps formatted identifiers as plain text in references and citations" do
+    input = <<~INPUT
+      #{ASCIIDOC_BLANK_HDR}
+      == Section
+
+      See <<a>>.
+
+      [bibliography]
+      == Normative References
+
+      * [[[a, ISO _123_]]], span:title[T]
+    INPUT
+    xml = Moxml.new(:leptris).parse(Asciidoctor.convert(input, *OPTIONS))
+    ns = { "s" => "https://www.metanorma.org/ns/standoc" }
+    aggregate_failures do
+      expect(xml.at("//s:bibitem/s:docidentifier", ns).children.to_xml)
+        .to eq("ISO 123")
+      expect(xml.at("//s:eref[@bibitemid='a']", ns)["citeas"])
+        .to eq("ISO\u00A0123")
+    end
+  end
+
   it "processes microformatting of formatted references" do
     input = <<~INPUT
       #{ASCIIDOC_BLANK_HDR}
@@ -1384,6 +1421,22 @@ RSpec.describe Metanorma::Standoc do
     xml = xml.at("//xmlns:bibliography")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
+  end
+
+  it "keeps Relaton fixture versions intact during a cached lookup" do
+    versions = "spec/relatondb/cache/v2/rows/_v/_versions.json"
+    original = File.binread(versions)
+    expect(JSON.parse(original)).to include("iso", "bsi", "ietf")
+
+    xml = Asciidoctor.convert(<<~INPUT, *OPTIONS)
+      #{LOCAL_ONLY_CACHED_ISOBIB_BLANK_HDR}
+      [bibliography]
+      == Bibliography
+
+      * [[[ref1,doi:10.1515/9783110889406.257]]] _Standard_
+    INPUT
+    expect(xml).to include("Gender and public space in a bilingual school")
+    expect(File.binread(versions)).to eq(original)
   end
 
   it "emends citations through span notation" do

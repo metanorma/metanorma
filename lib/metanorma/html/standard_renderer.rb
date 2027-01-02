@@ -1246,29 +1246,21 @@ module Metanorma
         parts.join
       end
 
-      # Term note children beyond paragraphs and lists (isodoc grammar).
-      TERM_NOTE_BLOCKS = %i[table figure formula sourcecode quote admonition
-                            example].freeze
+      # Fallback order for term blocks built without XML element order.
+      TERM_BLOCKS = %i[p ul ol dl table figure formula sourcecode quote
+                       admonition example].freeze
 
       def render_term_note(note)
         attrs = element_attrs(id: safe_attr(note, :id), class: "note-block")
         label = extract_termnote_label(note)
         parts = []
-        note_content_parts = []
-        note.p&.each do |para|
-          note_content_parts << (render_mixed_inline(para) || "")
-        end
-        note_content = note_content_parts.join
+        lead, rest = term_block_children(note)
+        note_content = lead.map { |para| render_mixed_inline(para) }.join
         parts << render_liquid("_term_note.html.liquid", {
                                  "label" => escape_html(label),
                                  "content" => note_content,
                                })
-        note.ul&.each { |ul| parts << (render_unordered_list(ul) || "") }
-        note.ol&.each { |ol| parts << (render_ordered_list(ol) || "") }
-        note.dl&.then { |dl| parts << (render_definition_list(dl) || "") }
-        TERM_NOTE_BLOCKS.each do |attr|
-          Array(safe_attr(note, attr)).each { |blk| parts << (render(blk) || "") }
-        end
+        rest.each { |node| parts << (render(node) || "") }
         render_liquid("_element.html.liquid", {
                         "tag" => "div",
                         "extra_attrs" => attrs,
@@ -1279,7 +1271,7 @@ module Metanorma
       def render_term_example(example)
         attrs = element_attrs(id: safe_attr(example, :id), class: "example")
         label_html = block_label_html(example, "EXAMPLE")
-        lead, rest = term_example_children(example)
+        lead, rest = term_block_children(example)
         parts = []
         parts << render_liquid("_term_example.html.liquid", {
                                  "label" => label_html,
@@ -1293,16 +1285,24 @@ module Metanorma
                       })
       end
 
-      # The paragraphs that open a term example share the line of its label;
-      # formulas, lists and other blocks follow in document order.
-      def term_example_children(example)
-        blocks = collect_ordered_children(example).reject do |node|
-          node.is_a?(String) || node.class.name.match?(/(Name|FmtXrefLabel)\w*Element\z/)
-        end
+      # Leading paragraphs share the term note or example label's line.
+      # Subsequent blocks follow in the same order as their numbers.
+      def term_block_children(block)
+        blocks = ordered_term_blocks(block)
         lead = blocks.take_while do |node|
           node.is_a?(Metanorma::Document::Components::Paragraphs::ParagraphBlock)
         end
         [lead, blocks.drop(lead.size)]
+      end
+
+      def ordered_term_blocks(block)
+        blocks = collect_ordered_children(block).reject do |node|
+          node.is_a?(String) ||
+            node.class.name.match?(/(Name|FmtXrefLabel)\w*Element\z/)
+        end
+        return blocks unless blocks.empty?
+
+        TERM_BLOCKS.flat_map { |attr| Array(safe_attr(block, attr)) }
       end
 
       def render_term_source(source, **_opts)

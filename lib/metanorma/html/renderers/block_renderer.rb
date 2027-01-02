@@ -56,6 +56,7 @@ module Metanorma
           quote: :render_quote,
           table: :render_table,
           formula: :render_formula,
+          sourcecode: :render_sourcecode,
           figure: :render_figure,
         }.freeze
 
@@ -1018,7 +1019,9 @@ module Metanorma
           ol: %i[self render_ordered_list],
           dl: %i[self render_definition_list],
           table: %i[self render_table],
+          figure: %i[self render_figure],
           formula: %i[self render_formula],
+          sourcecode: %i[self render_sourcecode],
           note: %i[coordinator render_note],
           bookmark: %i[coordinator render_bookmark],
         }.freeze

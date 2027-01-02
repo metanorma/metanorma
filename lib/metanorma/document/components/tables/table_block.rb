@@ -11,6 +11,8 @@ module Metanorma
           attribute :name, Metanorma::Document::Components::Inline::NameWithIdElement
           attribute :unnumbered, :boolean
           attribute :subsequence, :string
+          # The number the author set by hand.
+          attribute :number, :string
           attribute :alt, :string
           attribute :summary, :string
           attribute :uri, :string
@@ -65,6 +67,7 @@ module Metanorma
             map_element "name", to: :name
             map_attribute "unnumbered", to: :unnumbered
             map_attribute "subsequence", to: :subsequence
+            map_attribute "number", to: :number
             map_attribute "alt", to: :alt
             map_attribute "summary", to: :summary
             map_attribute "uri", to: :uri

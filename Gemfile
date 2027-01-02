@@ -13,6 +13,7 @@ gem "claricle-qr", "~> 0.1"
 gem "debug"
 gem "guard", "~> 2.14"
 gem "guard-rspec", "~> 4.7"
+gem "json_schemer", "~> 2.0"
 gem "moxml", github: "lutaml/moxml", branch: "main"
 # Spec-only: the spec suite reads rendered HTML/DOCX output with Nokogiri and
 # runs the Nokogiri parity harness; not a runtime dependency.

@@ -253,6 +253,10 @@ module Metanorma
                       error: "Clause out of order: %s", severity: 2 },
         STANDOC_79: { category: "Composition",
                       error: "Clause %s requires attribute %s", severity: 2 },
+        STANDOC_80: { category: "Images",
+                      error: "SVG declared fonts=embedded has text but no " \
+                             "embedded fonts: the document fonts will be used",
+                      severity: 2 },
         RELATON_1: { category: "Relaton",
                      error: "(Error from Relaton) %s",
                      severity: 0 },
