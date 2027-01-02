@@ -46,6 +46,7 @@ module Metanorma
     autoload :WalkableAttributes, "metanorma/document/walkable_attributes"
     autoload :XMLDocument, "metanorma/document/xml_document"
     autoload :PlainText, "metanorma/document/plain_text"
+    autoload :PlanSupport, "metanorma/document/plan_support"
     autoload :FormattedReference, "metanorma/document/formatted_reference"
     autoload :ReferenceAnchor, "metanorma/document/reference_item"
     autoload :ReferenceItem, "metanorma/document/reference_item"
