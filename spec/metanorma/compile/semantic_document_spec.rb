@@ -46,6 +46,17 @@ RSpec.describe Metanorma::Compile::SemanticDocument do
     )
   end
 
+  it "builds the native DOM without serializing semantic XML when the plan bridge is available" do
+    skip "LutaML plan document bridge unavailable" unless
+      defined?(Lutaml::Xml::Leptris::PlanSerializer) &&
+        Lutaml::Xml::Leptris::PlanSerializer.respond_to?(:call_document)
+
+    native = semantic.native_document
+
+    expect(native).to be_a(Leptris::XML::Document)
+    expect(semantic.to_xml_materialized?).to be(false)
+  end
+
   it "tracks an asynchronous semantic XML consumer" do
     expect(semantic.xml_consumer_pending?).to be(false)
 
