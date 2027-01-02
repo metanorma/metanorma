@@ -430,12 +430,19 @@ module Metanorma
 
         # postMN parity: keep td/th content visually aligned by wrapping
         # all generated content in a paragraph, unless the renderer already
-        # emitted exactly one paragraph.
+        # emitted block content: one paragraph, several paragraphs, or a
+        # block such as a note or a list (wrapping those in a `<p>` nests
+        # paragraphs and is not valid HTML).
+        TABLE_CELL_BLOCK_START = /\A<(?:p|div|ul|ol|dl|table|figure|pre|section|
+          blockquote|aside|nav|h[1-6]|hr|details|fieldset|address|article|
+          header|footer|main)\b/xi.freeze
+        private_constant :TABLE_CELL_BLOCK_START
+
         def wrap_table_cell_content(content)
           html = content.to_s.strip
           return "" if html.empty?
           return html if single_paragraph_html?(html)
-          return html if html.match?(/\A<(?:div|ul|ol|dl|table|figure|pre|section)\b/i)
+          return html if TABLE_CELL_BLOCK_START.match?(html)
 
           "<p>#{html}</p>"
         end
