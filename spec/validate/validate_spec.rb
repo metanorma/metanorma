@@ -1556,6 +1556,329 @@ RSpec.describe Metanorma::Standoc, type: :validation do
     expect(File.exist?("test.xml")).to be true
   end
 
+  it "warns when a fonts=embedded SVG has text but no embedded fonts" do
+    font = "<style>@font-face { font-family: a; " \
+           "src: url('data:#{svg_font_src}'); }</style>"
+    text = "<text x='1' y='9'>a</text>"
+    svg = lambda do |body|
+      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'>" \
+        "#{body}</svg>"
+    end
+    File.write("nofont.svg", svg.call(text))
+    # in order: has its font, the same in capitals, no text to render, no
+    # font, font commented out, data that is not the font's src, a font
+    # without data, an image as the font, a font rule quoted in another rule,
+    # one shown as text and a six-byte WOFF2 prefix
+    area = "<textArea x='1' y='9'>a</textArea>"
+    capitals = font.sub("@font-face", "@FONT-FACE").sub("url", "URL")
+    not_src = font.sub("src: url", "src: local(a); --icon: url")
+    truncated = font.sub(svg_font_src, svg_font_src(svg_font_bytes[0, 6]))
+    data = [font + text, capitals + text, "<path d='M0 0'/>", area,
+            "<!-- #{font} -->#{text}", not_src + text,
+            font.sub(svg_font_src, "") + text,
+            font.sub(svg_font_src, "image/png;base64,iVBORw0K") + text,
+            "<style>text { content: \"#{font[/@.*\}/]}\" }</style>#{text}",
+            font.gsub("style>", "text>"), truncated + text].map do |body|
+      "data:image/svg+xml;base64,#{Base64.strict_encode64(svg.call(body))}"
+    end
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :no-pdf:
+      :no-isobib:
+
+      == Clause
+
+      image::nofont.svg[fonts=embedded]
+
+      image::nofont.svg[fonts=document]
+
+      image::spec/assets/rice_image1.png[fonts=embedded]
+
+      #{data.map { |d| "image::#{d}[fonts=embedded]" }.join("\n\n")}
+
+      [altmedia,fonts=embedded]
+      --
+      default:: image:nofont.svg[]
+      --
+    INPUT
+    errors = convert_and_capture_errors(input)
+    expect(errors.scan("has text but no embedded fonts").size).to eq 10
+    off = input.sub(":no-pdf:", ":svg-conform-profile: none\n:no-pdf:")
+    expect(convert_and_capture_errors(off))
+      .not_to include("has text but no embedded fonts")
+  ensure
+    FileUtils.rm_f "nofont.svg"
+  end
+
+  { "a mapped glyph" => "<glyph unicode='a' d='M0 0h5v5z'/>",
+    "only a missing glyph" => "" }.each do |description, glyph|
+    it "checks an inline SVG font with #{description} under svg:base" do
+      svg = <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+          <defs>
+            <font id="f" horiz-adv-x="9">
+              <font-face font-family="a" units-per-em="9"/>
+              <missing-glyph d="M0 0h5v5z"/>
+              #{glyph}
+            </font>
+          </defs>
+          <text x="1" y="9" font-family="a">a</text>
+        </svg>
+      SVG
+      input = <<~INPUT
+        #{VALIDATING_BLANK_HDR.rstrip}
+        :svg-conform-profile: svg:base
+
+        == Clause
+
+        image::data:image/svg+xml;base64,#{Base64.strict_encode64(svg)}[fonts=embedded]
+      INPUT
+      errors = convert_and_capture_errors(input)
+      expect(errors.scan(/^STANDOC_80 /).size).to eq(glyph.empty? ? 1 : 0)
+    end
+  end
+
+  it "accepts quoted SVG font data with CSS line continuations" do
+    data = Base64.strict_encode64(svg_font_bytes)
+    wrapped = data.scan(/.{1,76}/).join("\\\n")
+    File.write("wrapped.svg", svg_with_font(wrapped))
+    File.write("unwrapped.svg", svg_with_font(data))
+    input = <<~INPUT
+      #{VALIDATING_BLANK_HDR}
+      == Clause
+
+      image::wrapped.svg[fonts=embedded]
+
+      image::unwrapped.svg[fonts=embedded]
+    INPUT
+    expect(convert_and_capture_errors(input)).not_to include("STANDOC_80")
+  ensure
+    FileUtils.rm_f %w[wrapped.svg unwrapped.svg]
+  end
+
+  it "warns for percent-encoded SVG sources without rewriting their URI" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    svg = "<svg xmlns='http://www.w3.org/2000/svg'><text>a</text></svg>"
+    encoded = URI::DEFAULT_PARSER.escape(svg, /[^a-zA-Z0-9]/)
+    uri = "data:image/svg+xml,#{encoded}"
+    doc = Moxml.parse(<<~XML)
+      <figure>
+        <image fonts="embedded" mimetype="image/svg+xml" src="#{uri}"/>
+      </figure>
+    XML
+    expect(validator.svg_lacks_fonts?(doc.at("//image"))).to be true
+    expect(doc.at("//image")["src"]).to eq(uri)
+  end
+
+  it "keeps each altmedia SVG's font choice through validation and presentation" do
+    File.write("with-font.svg", svg_with_font)
+    File.write("no-font.svg", <<~SVG)
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+        <text x="1" y="9">a</text>
+      </svg>
+    SVG
+    input = <<~INPUT
+      #{VALIDATING_BLANK_HDR.sub(':nodoc:', ':no-pdf:')}
+      == Clause
+
+      [altmedia]
+      --
+      default:: image:no-font.svg[fonts=embedded]
+      pdf:: image:with-font.svg[fonts=embedded]
+      --
+
+      [altmedia,fonts=embedded]
+      --
+      default:: image:no-font.svg[fonts=document]
+      pdf:: image:with-font.svg[]
+      --
+    INPUT
+    errors = convert_and_capture_errors(input)
+    report = JSON.parse(File.read("test.diagnostics.json"))
+    warnings = report["diagnostics"].select { |d| d["rule_id"] == "STANDOC_80" }
+    semantic = Nokogiri::XML(File.read("test.xml"))
+    presentation = Nokogiri::XML(File.read("test.presentation.xml"))
+    aggregate_failures do
+      first = semantic.at("//xmlns:figure")
+      expect(warnings.map { |d| d["node_id"] }).to eq([first["id"]])
+      expect(errors).not_to include('attribute "fonts" not allowed')
+      [semantic, presentation].each do |doc|
+        sources = doc.xpath("//xmlns:altsource")
+        expect(sources.map { |s| [s["tag"], s["fonts"]] }).to eq(
+          [["default", "embedded"], ["pdf", "embedded"],
+           ["default", "document"], ["pdf", nil]],
+        )
+      end
+      wrappers = presentation.xpath("//xmlns:altsource/xmlns:image")
+      expect(wrappers.map { |i| i["fonts"] })
+        .to eq(%w[embedded embedded document embedded])
+    end
+  ensure
+    FileUtils.rm_f %w[with-font.svg no-font.svg]
+  end
+
+  it "requires a family and an embedded src in the same SVG font rule" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    src = "src: url('data:#{svg_font_src}')"
+    expect(validator.css_embeds_font?("@font-face { font-family: a; #{src} }"))
+      .to be true
+    expect(validator.css_embeds_font?("@font-face { #{src} }")).to be false
+    expect(validator.css_embeds_font?("@font-face { font-family: ''; #{src} }"))
+      .to be false
+    expect(validator.css_embeds_font?("@font-face { font-family: a; } " \
+                                      "@font-face { #{src} }")).to be false
+  end
+
+  it "rejects a truncated WOFF2 even when its declared length matches" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    partial = svg_font_bytes[0, svg_font_bytes.size / 2]
+    partial[8, 4] = [partial.bytesize].pack("N")
+    expect(validator.font_data_uri?("data:#{svg_font_src(partial)}")).to be false
+  end
+
+  it "warns and finishes conversion for a truncated embedded TrueType font" do
+    ttf = svg_font_with_cmap(3, 1, 6)
+    expect_missing_svg_font(ttf.byteslice(0, 100), "ttf")
+  end
+
+  it "warns and finishes conversion for an oversized WOFF2 compressed block" do
+    woff2 = svg_font_bytes
+    # The compressed block cannot occupy the entire file, including its header.
+    woff2[20, 4] = [woff2.bytesize].pack("N")
+    expect_missing_svg_font(woff2, "woff2")
+  end
+
+  it "treats EINVAL while reading an embedded WOFF2 as a missing font" do
+    # Reproduce the platform-specific read failure without a multi-GB read.
+    allow(Fontisan::FontLoader).to receive(:load).and_raise(Errno::EINVAL)
+    expect_missing_svg_font(svg_font_bytes, "woff2")
+  end
+
+  # These single-byte changes leave the WOFF2 header lengths intact but
+  # cause Fontisan to raise NoMethodError or TypeError while reading tables.
+  { 49 => 79, 69 => 2, 208 => 117, 210 => 121 }.each do |offset, value|
+    it "warns and finishes conversion for WOFF2 corruption at byte #{offset}" do
+      woff2 = svg_font_bytes
+      woff2.setbyte(offset, value)
+      expect_missing_svg_font(woff2, "woff2")
+    end
+  end
+
+  # Give the same glyph in TestBox a single cmap in each encoding.
+  [[3, 0, 4], [3, 1, 6], [1, 0, 6], [1, 0, 0]].each do |platform, encoding, format|
+    it "accepts an embedded font with just cmap #{platform}/#{encoding} format #{format}" do
+      converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+      validator = Metanorma::Standoc::Validate.new(converter)
+      bytes = svg_font_with_cmap(platform, encoding, format)
+      uri = "data:font/ttf;base64,#{Base64.strict_encode64(bytes)}"
+      expect(validator.font_data_uri?(uri)).to be true
+    end
+  end
+
+  it "accepts complete embedded WOFF2 data with or without base64 padding" do
+    converter = Metanorma::Standoc::Converter.new(:standoc, *OPTIONS)
+    validator = Metanorma::Standoc::Validate.new(converter)
+    uri = "data:#{svg_font_src}"
+    expect(validator.font_data_uri?(uri)).to be true
+    expect(validator.font_data_uri?(uri.delete_suffix("=="))).to be true
+    expect(validator.font_data_uri?(uri.delete_suffix("="))).to be false
+  end
+
+  { "document" => 1, "embedded" => 2 }.each do |second, warnings|
+    it "checks both nested SVGs when the second uses #{second} fonts" do
+      svg = <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+          <a href="http://foo"><text x="1" y="9">a</text></a>
+        </svg>
+      SVG
+      File.write("first-map.svg", svg)
+      File.write("second-map.svg", svg)
+      input = <<~INPUT
+        = Document title
+        Author
+        :docfile: test.adoc
+        :no-pdf:
+        :no-isobib:
+
+        == Clause
+
+        [[a]]
+        === A
+
+        [.svgmap]
+        ====
+        .F
+        =====
+        image::first-map.svg[fonts=embedded]
+
+        image::second-map.svg[fonts=#{second}]
+        =====
+
+        * <<a,x>>; http://foo
+        ====
+      INPUT
+      errors = convert_and_capture_errors(input)
+      expect(errors.scan(/^STANDOC_80 /).size).to eq warnings
+      files = %w[test.xml test.presentation.xml]
+      files.each do |file|
+        doc = Nokogiri::XML(File.read(file)).remove_namespaces!
+        images = doc.xpath("//figure/figure/image[svg]")
+        expect(images.map { |image| image["fonts"] }).to eq(["embedded", second])
+        expect(images.first.at("./svg/a")["href"]).to eq("#a")
+      end
+    ensure
+      FileUtils.rm_f %w[first-map.svg second-map.svg]
+    end
+  end
+
+  it "preserves explicit svgmap font sources and warns only for embedded" do
+    File.write("map-text.svg", <<~SVG)
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+        <text x="1" y="9">a</text>
+      </svg>
+    SVG
+    input = <<~INPUT
+      = Document title
+      Author
+      :docfile: test.adoc
+      :no-pdf:
+      :no-isobib:
+
+      == Clause
+
+      [[a]]
+      === A
+
+      [.svgmap]
+      ====
+      image::map-text.svg[fonts=embedded]
+
+      * <<a,x>>; http://foo
+      ====
+
+      [.svgmap]
+      ====
+      image::map-text.svg[fonts=document]
+
+      * <<a,x>>; http://foo
+      ====
+    INPUT
+    errors = convert_and_capture_errors(input)
+    expect(errors.scan(/^STANDOC_80 /).size).to eq 1
+    %w[test.xml test.presentation.xml].each do |file|
+      doc = Nokogiri::XML(File.read(file)).remove_namespaces!
+      images = doc.xpath("//figure/image[svg]")
+      expect(images.map { |i| i["fonts"] }).to eq(%w[embedded document])
+    end
+  ensure
+    FileUtils.rm_f "map-text.svg"
+  end
+
   it "validates SVG in svgmap context" do
     FileUtils.cp "spec/fixtures/action_schemaexpg1.svg",
                  "action_schemaexpg1.svg"
@@ -2463,6 +2786,69 @@ RSpec.describe Metanorma::Standoc, type: :validation do
   end
 
   private
+
+  # TestBox contains a single rectangular glyph mapped to "a".
+  def svg_font_bytes
+    File.binread("spec/fixtures/box.woff2")
+  end
+
+  def expect_missing_svg_font(bytes, format)
+    svg = svg_with_font(Base64.strict_encode64(bytes), format)
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        File.write("corrupt.svg", svg)
+        errors = convert_and_capture_errors(<<~INPUT)
+          #{VALIDATING_BLANK_HDR.sub(':nodoc:', ':no-pdf:')}
+          == Clause
+
+          image::corrupt.svg[fonts=embedded]
+        INPUT
+        expect_font_warning_and_outputs(errors)
+      end
+    end
+  end
+
+  def expect_font_warning_and_outputs(errors)
+    expect(errors.scan(/^STANDOC_80 /).size).to eq 1
+    expect(errors).not_to include("STANDOC_50")
+    %w[test.xml test.presentation.xml test.html test.docx].each do |file|
+      expect(File.size(file)).to be_positive
+    end
+  end
+
+  def svg_with_font(data = Base64.strict_encode64(svg_font_bytes),
+                    format = "woff2")
+    <<~SVG
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+        <style>@font-face { font-family: a; src: url("data:font/#{format};base64,#{data}"); }</style>
+        <text x="1" y="9" font-family="a">a</text>
+      </svg>
+    SVG
+  end
+
+  def svg_font_with_cmap(platform, encoding, format)
+    tables = Fontisan::FontLoader.load("spec/fixtures/box.woff2").table_data.dup
+    header = [0, 1, platform, encoding, 12].pack("n4N")
+    tables["cmap"] = header + single_glyph_subtable(format, tables["cmap"])
+    Fontisan::SfntBuilder.build(flavor: 0x10000, tables: tables.sort.to_h)
+  end
+
+  def single_glyph_subtable(format, cmap)
+    case format
+    when 0 then [0, 262, 0, 1].pack("n3x97Cx158") # 'a' => glyph 1
+    when 6 then [6, 12, 0, 97, 1, 1].pack("n*")
+    when 4
+      # Change TestBox's first segment from 'a' to the symbol at U+F04A.
+      table = cmap[12..]
+      table[14, 2] = table[20, 2] = [0xF04A].pack("n")
+      table[24, 2] = [1 - 0xF04A].pack("n")
+      table
+    end
+  end
+
+  def svg_font_src(bytes = svg_font_bytes)
+    "font/woff2;base64,#{Base64.strict_encode64(bytes)}"
+  end
 
   def mock_plurimath_error(times)
     expect(Plurimath::Math)
