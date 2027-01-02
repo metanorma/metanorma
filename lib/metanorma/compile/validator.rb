@@ -20,10 +20,13 @@ module Metanorma
         options[:type] = resolved if resolved
       end
 
+      SUPPORTED_FORMATS = %i[asciidoc selagraph].freeze
+
       def validate_format!(options)
-        options[:format] == :asciidoc or
-          Util.log("[metanorma] Error: Only source file format currently "\
-                   "supported is 'asciidoc'.", :fatal)
+        SUPPORTED_FORMATS.include?(options[:format].to_sym) or
+          Util.log("[metanorma] Error: Only source file formats currently "\
+                   "supported are #{SUPPORTED_FORMATS.join(', ')}.",
+                   :fatal)
       end
     end
   end

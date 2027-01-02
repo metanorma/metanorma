@@ -25,7 +25,34 @@ on each standards class.
 
 The following input formats are supported:
 
-* Metanorma AsciiDoc
+* Metanorma AsciiDoc (`.adoc`)
+* Selagraph (`.sel`), parsed through the Ceradoc Selagraph spoke and compiled
+  through the same document model front end. Selagraph sources declare their
+  flavor and document metadata in the metadata block:
+
+[source,sel]
+----
+meta {
+  mn-document-class: generic
+  docnumber: 17301
+  language: en
+}
+
+= Rice
+
+~~ Scope
+type: iso-standard.section.scope
+
+This document specifies rice.
+----
+
+Typed blocks (`admonition`, `formula`, `code`, `quote`, `image`/`figure`,
+`table`, `definition`, `annotation.change`, `relaton.bibliographic-item` and
+`glossarist.concept`) are lowered to the CoreModel blocks and bibliography
+nodes the document builder consumes. The Selagraph syntax and document
+profiles are specified in the https://www.selagraph.org[Selagraph
+specifications]; the canonical model library is
+https://github.com/selagraph/selagraph-models[selagraph-models].
 
 See the https://www.metanorma.org[Metanorma website] for more information.
 
@@ -96,8 +123,8 @@ result.timings                     # Array<Contract::Timing>
 
 A contract specifies:
 
-* `document` (a source path, `.adoc` or `.xml`) or `source` (inline source
-  text); for inline source, `filename` names the logical input file and
+* `document` (a source path, `.adoc`, `.sel` or `.xml`) or `source` (inline
+  source text); for inline source, `filename` names the logical input file and
   `base_dir` anchors relative includes and assets;
 * `flavor` (the standard type, e.g. `generic`, `iso`; `type` is accepted as
   an alias for `flavor` when constructing a contract, and `contract.type`

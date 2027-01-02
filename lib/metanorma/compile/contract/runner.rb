@@ -21,7 +21,7 @@ module Metanorma
       # the root is removed before the Result is returned.
       class Runner
         SUPPORTED_FRONTENDS = ["model"].freeze
-        SUPPORTED_SOURCE_EXTENSIONS = %w[.adoc .xml].freeze
+        SUPPORTED_SOURCE_EXTENSIONS = %w[.adoc .sel .xml].freeze
         TEMP_PREFIX = "metanorma-contract-"
 
         MEDIA_TYPES = {

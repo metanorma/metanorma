@@ -292,6 +292,7 @@ module Metanorma
     def generate_semantic_xml(filename, options)
       case extname = File.extname(filename)
       when ".adoc" then process_input_document(filename, options)
+      when ".sel" then process_input_selagraph(filename, options)
       when ".xml" then process_input_xml(filename, options)
       else
         Util.log("[metanorma] Error: file extension #{extname} " \
@@ -395,6 +396,19 @@ module Metanorma
       else
         @processor.process_input_adoc_overrides(attrs, options)
       end
+    end
+
+    # Selagraph source files go straight to the model front end: the
+    # CoreModel carries the document's attributes and metadata, so there is
+    # no AsciiDoc header to re-extract or rewrite.
+    def process_input_selagraph(filename, options)
+      Util.log("[metanorma] Processing: Selagraph document model input.", :info)
+      options = options.merge(format: :selagraph)
+      file = read_file(filename)
+      semantic = Metanorma::Input::Document.new.process(
+        file, filename, @processor.converter_backend, options
+      )
+      [file, semantic]
     end
 
     def process_input_document(filename, options)

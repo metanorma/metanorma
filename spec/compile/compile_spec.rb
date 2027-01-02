@@ -870,7 +870,7 @@ RSpec.describe Metanorma::Compile do
           agree_to_terms: true,
         )
       end
-    end.to output(/Only source file format currently supported is 'asciidoc'/)
+    end.to output(/Only source file formats currently supported are asciidoc, selagraph/)
       .to_stdout
   end
 

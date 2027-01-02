@@ -100,7 +100,8 @@ module Metanorma
         # [source path, source root, source relative path].
         def source_for(node)
           binding = Array(node.source_bindings).find do |item|
-            item.path.to_s.end_with?(".adoc")
+            path = item.path.to_s
+            path.end_with?(".adoc", ".sel")
           end
           return nil if binding.nil?
 
@@ -129,10 +130,13 @@ module Metanorma
           payload_ref = node.payload&.ref.to_s
           payload_ref = relative if payload_ref.empty?
           if node.payload.nil? || node.payload.ref.to_s.empty?
+            media_type = File.extname(source_path).downcase == ".sel" ?
+              "application/vnd.metanorma+selagraph" :
+              "application/vnd.metanorma+adoc"
             node.payload = PayloadReference.new(
               family: "metanorma-document",
               ref: payload_ref,
-              media_type: "application/vnd.metanorma+adoc",
+              media_type: media_type,
             )
           end
 
@@ -323,10 +327,29 @@ module Metanorma
         end
 
         def header_attributes(path)
+          return selagraph_header_attributes(path) if
+            File.extname(path).downcase == ".sel"
+
           attributes = {}
           File.readlines(path).each do |line|
             match = line.chomp.match(HEADER_ATTRIBUTE)
             attributes[match[1]] = match[2].strip if match
+          end
+          attributes
+        end
+
+        # A Selagraph source carries its document attributes in CoreModel
+        # metadata (the document attribute lines and the metadata block).
+        def selagraph_header_attributes(path)
+          require "metanorma/document/builder/source"
+          source = Metanorma::Document::Builder::Source::Selagraph
+          core = source.parse(File.read(path))
+          attributes = {}
+          Array(core.attributes&.entries).each do |entry|
+            key = entry.key.to_s
+            next if key.start_with?("meta.") || key.start_with?("selagraph.")
+
+            attributes[key] = entry.value.to_s
           end
           attributes
         end

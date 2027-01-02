@@ -1,0 +1,232 @@
+lml "1.0"
+
+// Metanorma document transfer model.
+// Generated from the executable Metanorma document model classes by
+// Metanorma::Document::TransferModel; do not edit by hand.
+// Experimental: the direct materialization path is gated against the
+// CoreModel/Builder front end before becoming the default.
+
+models MetanormaTransfer version "1.0.0" {
+  namespace MetanormaNs {
+    uri "https://www.metanorma.org/ns/standoc"
+    prefix "standoc"
+  }
+
+  class Document {
+    attribute type, String
+    attribute version, String
+    attribute schema_version, String
+    attribute flavor, String
+    attribute autonum, String
+    attribute fmt_xref_label, String
+    attribute bibdata, Bibdata
+    attribute sections, Sections
+  }
+
+  class Bibdata {
+    attribute type, String
+    attribute schema_version, String
+    attribute docnumber, String
+    attribute language {
+      type String
+      cardinality 0..n
+    }
+    attribute script {
+      type String
+      cardinality 0..n
+    }
+    attribute title {
+      type Title
+      cardinality 0..n
+    }
+    attribute docidentifier {
+      type Docidentifier
+      cardinality 0..n
+    }
+    attribute edition, Edition
+  }
+
+  class Title {
+    attribute language, String
+    attribute locale, String
+    attribute script, String
+    attribute type, String
+    attribute format, String
+    attribute content, String
+  }
+
+  class Docidentifier {
+    attribute language, String
+    attribute locale, String
+    attribute script, String
+    attribute type, String
+    attribute scope, String
+    attribute primary, Boolean
+    attribute content, String
+  }
+
+  class Edition {
+    attribute number, String
+    attribute content, String
+  }
+
+  class Sections {
+    attribute clause {
+      type Clause
+      cardinality 0..n
+    }
+    attribute p {
+      type Paragraph
+      cardinality 0..n
+    }
+  }
+
+  class Clause {
+    attribute id, String
+    attribute anchor, String
+    attribute type, String
+    attribute number, String
+    attribute obligation, String
+    attribute inline_header, Boolean
+    attribute unnumbered, Boolean
+    attribute toc, String
+    attribute class_attr, String
+    attribute title, Title
+    attribute p {
+      type Paragraph
+      cardinality 0..n
+    }
+    attribute note {
+      type Note
+      cardinality 0..n
+    }
+    attribute clause {
+      type Clause
+      cardinality 0..n
+    }
+  }
+
+  class Note {
+    attribute id, String
+    attribute type_attr, String
+    attribute anchor, String
+    attribute autonum, String
+    attribute number, String
+    attribute p {
+      type Paragraph
+      cardinality 0..n
+    }
+  }
+
+  class Paragraph {
+    attribute id, String
+    attribute anchor, String
+    attribute alignment, String
+    attribute class_attr, String
+    attribute type_attr, String
+    attribute text, String
+  }
+}
+
+mapping xml Document {
+  element "metanorma"
+  namespace MetanormaNs
+  map_attribute "type" type
+  map_attribute "version" version
+  map_attribute "schema-version" schema_version
+  map_attribute "flavor" flavor
+  map_attribute "autonum" autonum
+  map_attribute "fmt-xref-label" fmt_xref_label
+  map_element "bibdata" bibdata
+  map_element "sections" sections
+}
+
+mapping xml Bibdata {
+  element "bibdata"
+  namespace MetanormaNs
+  map_attribute "type" type
+  map_attribute "schema-version" schema_version
+  map_element "title" title
+  map_element "docidentifier" docidentifier
+  map_element "docnumber" docnumber
+  map_element "edition" edition
+  map_element "language" language
+  map_element "script" script
+}
+
+mapping xml Title {
+  element "title"
+  namespace MetanormaNs
+  map_attribute "language" language
+  map_attribute "locale" locale
+  map_attribute "script" script
+  map_attribute "type" type
+  map_attribute "format" format
+  map_content content
+}
+
+mapping xml Docidentifier {
+  element "docidentifier"
+  namespace MetanormaNs
+  map_attribute "language" language
+  map_attribute "locale" locale
+  map_attribute "script" script
+  map_attribute "type" type
+  map_attribute "scope" scope
+  map_attribute "primary" primary
+  map_content content
+}
+
+mapping xml Edition {
+  element "edition"
+  namespace MetanormaNs
+  map_attribute "number" number
+  map_content content
+}
+
+mapping xml Sections {
+  element "sections"
+  namespace MetanormaNs
+  map_element "clause" clause
+  map_element "p" p
+}
+
+mapping xml Clause {
+  element "clause"
+  namespace MetanormaNs
+  map_attribute "id" id
+  map_attribute "anchor" anchor
+  map_attribute "type" type
+  map_attribute "number" number
+  map_attribute "obligation" obligation
+  map_attribute "inline-header" inline_header
+  map_attribute "unnumbered" unnumbered
+  map_attribute "toc" toc
+  map_attribute "class" class_attr
+  map_element "title" title
+  map_element "p" p
+  map_element "note" note
+  map_element "clause" clause
+}
+
+mapping xml Note {
+  element "note"
+  namespace MetanormaNs
+  map_attribute "id" id
+  map_attribute "type" type_attr
+  map_attribute "autonum" autonum
+  map_attribute "number" number
+  map_attribute "anchor" anchor
+  map_element "p" p
+}
+
+mapping xml Paragraph {
+  element "p"
+  namespace MetanormaNs
+  map_attribute "id" id
+  map_attribute "anchor" anchor
+  map_attribute "align" alignment
+  map_attribute "class" class_attr
+  map_attribute "type" type_attr
+  map_content text
+}

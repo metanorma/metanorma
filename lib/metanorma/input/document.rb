@@ -16,6 +16,7 @@ module Metanorma
         docfile = options[:docfile] || filename
         core = Metanorma::Document::Builder::Source.parse(
           file,
+          format: format_for(filename, options),
           base_dir: options[:base_dir] ||
             File.dirname(File.expand_path(filename || ".")),
           resolve_includes: options.fetch(:resolve_includes, true),
@@ -54,6 +55,18 @@ module Metanorma
       end
 
       private
+
+      # The source syntax: the compile contract's +format+ when supplied,
+      # else the filename extension. Existing callers without either keep
+      # the historical AsciiDoc default.
+      def format_for(filename, options)
+        return options[:format].to_sym if options[:format]
+
+        case File.extname(filename.to_s).downcase
+        when ".sel" then :selagraph
+        else :asciidoc
+        end
+      end
 
       # The flavor's semantic-XML validation, as the legacy converter's
       # makexml runs it after cleanup: the content checks address the
