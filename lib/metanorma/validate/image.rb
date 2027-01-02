@@ -1,4 +1,4 @@
-require "png_conform"
+require "eikopixel-png"
 require "yaml"
 require_relative "../standoc/conform_profiles"
 require_relative "../image"
@@ -51,10 +51,8 @@ module Metanorma
         end
 
         # The PNG mirror: returns :disabled (validation skipped), or a
-        # descriptor passed to the engine through the service options.
-        # png_conform 0.1.5 does not yet read profile selection from
-        # options (claricle/png_conform#34); the descriptor is inert
-        # until it does.
+        # descriptor passed to Eikopixel's validation service. The descriptor
+        # is an owned YAML profile definition or an engine profile name.
         def png_conform_profile
           kind, value = conform_profile_resolution(:png)
           case kind
@@ -97,8 +95,8 @@ module Metanorma
             uri = Metanorma::Image.datauri?(i["src"])
             path = uri ? save_dataimage(i["src"]) : expand_path(i["src"])
             path or next
-            PngConform::Readers::StreamingReader.open(path) do |reader|
-              v = PngConform::Services::ValidationService.new(
+            Eikopixel::Png::Readers::StreamingReader.open(path) do |reader|
+              v = Eikopixel::Png::Services::ValidationService.new(
                 reader, path, { profile: profile }
               )
               png_validate1(i, path, v)
@@ -106,11 +104,9 @@ module Metanorma
           end
         end
 
-        # png_conform 0.1.6 takes a definition Hash, a built-in/YAML
-        # profile name, or nil/"none" (claricle/png_conform#34). Our
-        # descriptor is {profile_file:} (an owned YAML file, loaded as an
-        # inline definition — the gem reads no consumer directories) or
-        # {engine_profile:} (a gem-profile name, resolved loudly there).
+        # Eikopixel takes a definition Hash (our owned YAML profile, loaded as
+        # an inline definition), a built-in/YAML profile name, or nil/"none".
+        # Our descriptor is {profile_file:} or {engine_profile:}.
         def png_conform_engine_profile(descriptor)
           case descriptor
           when Hash
@@ -127,10 +123,10 @@ module Metanorma
         def png_validate1(img, _path, validator)
           ret = validator.validate
           ret.error_messages.each do |e|
-            @log.add("STANDOC_45", img.parent, params: [e])
+            @log.add("STANDOC_45", img.parent, params: [e.message])
           end
           ret.validation_result.warning_messages.each do |e|
-            @log.add("STANDOC_63", img.parent, params: [e])
+            @log.add("STANDOC_63", img.parent, params: [e.message])
           end
         end
 

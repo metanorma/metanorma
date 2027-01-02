@@ -53,9 +53,9 @@ RSpec.describe Metanorma::Standoc::Validate do
   end
 
   describe "png descriptor translation" do
-    # png_conform 0.1.6 (claricle/png_conform#34) takes a definition
-    # Hash, a gem profile name, or nil/"none": it reads no consumer
-    # profile directories, so owned files load as inline definitions.
+    # eikopixel-png's ValidationService takes a definition Hash, a gem
+    # profile name, or nil/"none": it reads no consumer profile directories,
+    # so owned files load as inline definitions.
     it "loads a profile_file descriptor as an inline definition" do
       Dir.mktmpdir("png_profiles") do |dir|
         file = File.join(dir, "metanorma.yml")
@@ -111,7 +111,7 @@ RSpec.describe Metanorma::Standoc::Validate do
         # The flavor profile drives the engine, and its ForbiddenContent
         # verdict surfaces through svg_validate's own logging (STANDOC_55):
         # requirement violations carry their real violation_type since
-        # svg_conform 0.2.8 stopped defaulting them to :reference_violation.
+        # eikogram-svg conformance stopped defaulting them to :reference_violation.
         v.svg_validate(doc)
         logged = v.instance_variable_get(:@log).messages
           .map { |m| m[:error] }.join("\n")
@@ -131,6 +131,38 @@ RSpec.describe Metanorma::Standoc::Validate do
         expect { v.svg_validate(doc) }
           .to raise_error(Metanorma::Standoc::ConformProfiles::NotFound,
                           /flavor-strict/)
+      end
+    end
+  end
+
+  describe "png validation through eikopixel-png" do
+    it "accepts a valid PNG and reports a corrupted PNG through STANDOC_45" do
+      Dir.mktmpdir("png_validate") do |dir|
+        File.binwrite(File.join(dir, "correct.png"),
+                      File.binread(File.expand_path("../assets/correct.png", __dir__)))
+        File.binwrite(File.join(dir, "corrupt.png"),
+                      File.binread(File.expand_path("../assets/corrupt.png", __dir__)))
+        v = build_validator
+        v.instance_variable_set(:@localdir, dir)
+
+        valid_doc = moxml_tree(<<~XML)
+          <metanorma>
+            <sections><image src="correct.png" mimetype="image/png"/></sections>
+          </metanorma>
+        XML
+        v.png_validate(valid_doc)
+        expect(v.instance_variable_get(:@log).messages).to be_empty
+
+        corrupt_doc = moxml_tree(<<~XML)
+          <metanorma>
+            <sections><image src="corrupt.png" mimetype="image/png"/></sections>
+          </metanorma>
+        XML
+        v.png_validate(corrupt_doc)
+        logged = v.instance_variable_get(:@log).messages
+          .map { |m| m[:error] }.join("\n")
+        expect(logged).to include("Corrupt PNG image detected")
+        expect(logged).to match(/CRC error/i)
       end
     end
   end

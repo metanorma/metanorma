@@ -306,10 +306,28 @@ module Metanorma
               out.join
             end
 
+            # Ceradoc's parser reads a `[%landscape]` / `[%portrait]`
+            # block attribute line before `<<<` as an attribute list that
+            # corrupts the enclosing table and drops the rest of the
+            # document. Leaving the role text as a plain paragraph
+            # (`%landscape]`) keeps the page break recoverable:
+            # recover_page_break_roles reads it as the break's orientation.
+            def strip_page_break_role_brackets(lines)
+              lines.each_with_index.map do |line, index|
+                next line unless line.strip.match?(/\A\[%[A-Za-z0-9_%.-]+\]\z/)
+
+                following = lines[(index + 1)..].find { |l| !l.strip.empty? }
+                next line unless following&.strip&.start_with?("<<<")
+
+                line.sub(/\A([ \t]*)\[/, '\1').sub(/\](\s*\r?\n?\z)/, '\1')
+              end
+            end
+
             def normalize_source_text(text)
               lines = reattach_standalone_anchors(
                 join_block_footnotes(text.to_s),
               ).lines
+              lines = strip_page_break_role_brackets(lines)
               lines = normalize_stacked_table_headers(lines)
               out = []
               fence = nil
@@ -318,7 +336,12 @@ module Metanorma
               lines.each do |line|
                 stripped = line.strip
                 if fence
-                  fence = nil if stripped == fence
+                  if stripped == fence
+                    fence = nil
+                  elsif verbatim_fence?(fence) &&
+                      LISTING_DELIMITER_LINE.match?(stripped)
+                    line = protect_listing_delimiter(line)
+                  end
                   out << line
                   next
                 end
@@ -398,14 +421,15 @@ module Metanorma
                     !previous.match?(/\A=+[ \t]+\S/)
                   out << " #{line}"
                 elsif list_continuation_line?(line) &&
-                    !in_list && paragraph_line?(out.last)
+                    !in_list && !block_macro_line?(out.last) &&
+                    paragraph_line?(out.last)
                   # A line starting with a list marker inside a wrapped
                   # paragraph is a continuation line (AsciiDoc requires a
                   # blank line before a list); indenting keeps it in the
                   # paragraph instead of Ceradoc opening a list block. An
-                  # open list item (a list marker and its wrapped lines) is
-                  # not a paragraph: a new list marker there starts the next
-                  # item, not a continuation of the previous item's text.
+                  # open list item (a list marker and its wrapped lines), or
+                  # a block macro line such as `image::`, is not a wrapped
+                  # paragraph: a new list marker there starts the next item.
                   out << " #{line}"
                   folded = true
                 else
@@ -446,6 +470,16 @@ module Metanorma
               return false if text.end_with?(" +")
 
               true
+            end
+
+            BLOCK_MACRO_LINE =
+              /\A[A-Za-z][\w-]*::(?:[^\s]|\z)/.freeze
+            private_constant :BLOCK_MACRO_LINE
+
+            # A block macro line (`image::path[]`, `include::file[]`) is a
+            # block of its own, not a wrapped paragraph line.
+            def block_macro_line?(line)
+              BLOCK_MACRO_LINE.match?(line.to_s.lstrip)
             end
 
             TABLE_DELIMITER_LINE = /\A\|={3,}[ \t]*\r?\n?\z/.freeze
@@ -573,6 +607,50 @@ module Metanorma
                   next unless node.text.to_s.include?(STEM_BRACKET_MARKER)
 
                   node.text = node.text.to_s.gsub(STEM_BRACKET_MARKER, "]")
+                end
+              end
+            end
+
+            # The Ceradoc native parser closes a listing/literal block on any
+            # line of four or more delimiter characters, whatever the opening
+            # fence length (an AsciiDoc listing whose source carries a
+            # separator line like `----------` — the geometric_model_schema
+            # remark in ISO 10303-42 — ends at that line instead of the
+            # closing fence, dropping the rest of the listing). Protect such
+            # inner delimiter lines with a plain-text marker while parsing
+            # and restore the original characters in the parsed verbatim
+            # blocks.
+            LISTING_DELIMITER_LINE = /\A([-.*+_\/=])\1{3,}\z/.freeze
+            LISTING_DELIMITER_MARKER = "MXGLISTINGDELIMITER"
+            LISTING_DELIMITER_PATTERN =
+              /MXGLISTINGDELIMITER(\d+)N(\d+)END/.freeze
+            private_constant :LISTING_DELIMITER_LINE, :LISTING_DELIMITER_MARKER,
+                             :LISTING_DELIMITER_PATTERN
+
+            def verbatim_fence?(fence)
+              fence.start_with?("-", ".")
+            end
+
+            def protect_listing_delimiter(line)
+              newline = line[/\r?\n\z/].to_s
+              indent = line[/\A[ \t]*/].to_s
+              stripped = line.strip
+              "#{indent}#{LISTING_DELIMITER_MARKER}#{stripped[0].ord}N" \
+                "#{stripped.length}END#{newline}"
+            end
+
+            def restore_listing_delimiter_markers(core)
+              collect_nodes(core, [::Ceradoc::CoreModel::SourceBlock,
+                                   ::Ceradoc::CoreModel::ListingBlock,
+                                   ::Ceradoc::CoreModel::LiteralBlock])
+                .each do |block|
+                content = block.content
+                next unless content.is_a?(String) &&
+                  content.include?(LISTING_DELIMITER_MARKER)
+
+                block.content = content.gsub(LISTING_DELIMITER_PATTERN) do
+                  Regexp.last_match(1).to_i.chr(Encoding::UTF_8) *
+                    Regexp.last_match(2).to_i
                 end
               end
             end
@@ -1068,18 +1146,23 @@ module Metanorma
             end
 
             # The parse model and the CoreModel of the source text.
-            # Ceradoc's combined parse produces both from one native parse
-            # when the protected text is the source text; protected
-            # markers alter the source, so the text is parsed for each
-            # layer on its own.
+            # Ceradoc's combined parse produces both from one native parse;
+            # the protection markers (footnote roles, quoted backticks)
+            # only rewrite inline bytes and never change block structure,
+            # so the protected text is parsed once and the parse model's
+            # text is restored to the source bytes afterwards (see
+            # {#restore_model_protected_markers}). Only a Ceradoc without
+            # the combined parse falls back to parsing each layer alone.
             def parse_layers(parse_text, protected_text, protect_markers)
-              if !protect_markers &&
-                  ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
-                model_and_core(parse_text)
-              else
-                [parse_model(parse_text),
-                 ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
+              if ::Ceradoc::AsciiDoc.respond_to?(:parse_with_core)
+                if protect_markers
+                  model, core = model_and_core(protected_text)
+                  return [model && restore_model_protected_markers(model), core]
+                end
+                return model_and_core(parse_text)
               end
+              [parse_model(parse_text),
+               ::Ceradoc::AsciiDoc.parse_to_core(protected_text)]
             end
 
             def model_and_core(text)
@@ -1320,6 +1403,65 @@ module Metanorma
                     restore_protected_markers(value, seen)
                   end
                 end
+              end
+            end
+
+            # The source byte each protection marker replaced. The parse
+            # model is paired against the source, so its text is restored
+            # to the source bytes (where the CoreModel renders an escaped
+            # bracket as literal text, the source spelled a backslash).
+            MODEL_MARKER_SOURCE = {
+              FOOTNOTE_ROLE_OPEN => "[",
+              FOOTNOTE_ROLE_CLOSE => "]",
+              FOOTNOTE_QUOTE => "`",
+              FOOTNOTE_INNER_OPEN => "[",
+              FOOTNOTE_INNER_CLOSE => "]",
+              FOOTNOTE_ESCAPE => "\\",
+            }.freeze
+            private_constant :MODEL_MARKER_SOURCE
+
+            # Restore the protection markers in the paired AsciiDoc parse
+            # model: when the model is parsed from the protected text
+            # (one native parse for both layers), every text value maps
+            # back to the bytes the source spelled.
+            def restore_model_protected_markers(node,
+                                                seen = {}.compare_by_identity)
+              case node
+              when nil then return node
+              when String then return restore_model_marker_string(node)
+              end
+              seen[node] and return node
+
+              seen[node] = true
+              case node
+              when Array
+                changed = false
+                restored = node.map do |child|
+                  updated = restore_model_protected_markers(child, seen)
+                  changed ||= !updated.equal?(child)
+                  updated
+                end
+                changed ? restored : node
+              when ::Lutaml::Model::Serializable
+                restore_marker_names(node.class).each do |name|
+                  value = node.public_send(name)
+                  updated = restore_model_protected_markers(value, seen)
+                  unless updated.equal?(value)
+                    node.public_send(:"#{name}=", updated)
+                  end
+                end
+                node
+              else
+                node
+              end
+            end
+
+            def restore_model_marker_string(value)
+              return value if value.ascii_only? ||
+                !value.match?(PROTECTED_MARKER)
+
+              value.gsub(PROTECTED_MARKER) do |marker|
+                MODEL_MARKER_SOURCE.fetch(marker, marker)
               end
             end
 
@@ -1750,6 +1892,7 @@ module Metanorma
               sourcecode_languages(core)
               escaped_backtick_links(core, texts)
               recover_sourcecode_angles(core, texts)
+              restore_listing_delimiter_markers(core)
               collapse_consecutive_line_breaks(core)
               typography(core, texts)
               quote_adjacent_monospace(core)
@@ -3737,6 +3880,7 @@ module Metanorma
             # parsers' paragraph sequences differ around nested blocks.
             def copy_paragraph_attributes(source, target)
               by_signature = nil
+              target_signatures = nil
               used = {}.compare_by_identity
               unmatched = []
               source.each do |original|
@@ -3746,7 +3890,10 @@ module Metanorma
                 # The target paragraph index and its signatures are only
                 # needed once a source paragraph actually carries attributes.
                 unless by_signature
-                  by_signature = paragraph_signature_index(target)
+                  target_signatures = {}.compare_by_identity
+                  by_signature = paragraph_signature_index(
+                    target, target_signatures,
+                  )
                 end
                 candidates = by_signature[Pairing.source_signature(original)]
                   .reject { |node| used[node] }
@@ -3760,7 +3907,7 @@ module Metanorma
               end
               unmatched.each do |original, list|
                 node = closest_paragraph(
-                  original, target.reject { |candidate| used[candidate] },
+                  original, target, used, target_signatures,
                 )
                 next unless node
 
@@ -3769,9 +3916,11 @@ module Metanorma
               end
             end
 
-            def paragraph_signature_index(target)
+            def paragraph_signature_index(target,
+                                          signatures = {}.compare_by_identity)
               target.each_with_object(Hash.new { |h, k| h[k] = [] }) do |node, index|
-                index[Pairing.target_signature(node)] << node
+                signatures[node] ||= Pairing.target_signature(node)
+                index[signatures[node]] << node
               end
             end
 
@@ -3789,14 +3938,25 @@ module Metanorma
             # An attributed paragraph whose inline markup renders differently
             # in the two models (e.g. quoted monospace around a stem macro):
             # match on the common prefix and suffix of their text signatures.
-            def closest_paragraph(original, targets)
+            # +signatures+ memoizes the target signatures across the
+            # unmatched paragraphs: each candidate is scored against every
+            # unmatched paragraph, so recomputing its signature per scan
+            # dominated the pass on large documents.
+            def closest_paragraph(original, targets, used = nil,
+                                  signatures = nil)
               signature = Pairing.source_signature(original)
               best = nil
               best_score = 0.0
               targets.each do |node|
-                score = signature_similarity(
-                  signature, Pairing.target_signature(node),
-                )
+                used && used[node] and next
+
+                target_signature = if signatures
+                                     signatures[node] ||=
+                                       Pairing.target_signature(node)
+                                   else
+                                     Pairing.target_signature(node)
+                                   end
+                score = signature_similarity(signature, target_signature)
                 line_match = original.source_line &&
                   node.source_line == original.source_line
                 next if score < (line_match ? 0.08 : 0.5)
@@ -4944,7 +5104,17 @@ module Metanorma
               INLINE_DISPLAY_MARKUP.match?(text)
             end
 
+            # A single word of letters, digits, underscore, dot and hyphen
+            # carries no AsciiDoc inline markup: the native parser returns
+            # one TextContent with the same text. Recognising it avoids a
+            # native parse per cross-reference display (part 41: ~1,750 of
+            # ~2,270 display parses are plain identifiers).
+            PLAIN_INLINE_DISPLAY = /\A[A-Za-z][A-Za-z0-9_.-]*\z/.freeze
+
             def parse_inline_content(text)
+              if PLAIN_INLINE_DISPLAY.match?(text)
+                return [::Ceradoc::CoreModel::TextContent.new(text: text)]
+              end
               core = ::Ceradoc::AsciiDoc.parse_to_core(text)
               paragraph = collect_nodes(
                 core, [::Ceradoc::CoreModel::ParagraphBlock],
@@ -5188,13 +5358,34 @@ module Metanorma
                   normalize.call(lines[start]) != first_unit
                 next if start >= lines.length
 
-                closing = ((start + 1)...lines.length).find do |index|
-                  lines[index].match?(/\A(?:-{2,}|\.{4,})\z/)
-                end
+                closing = sourcecode_closing_line(lines, start)
                 next unless closing
 
                 block.content = lines[start...closing].join("\n")
                 cursor = closing + 1
+              end
+            end
+
+            # The closing delimiter of the verbatim block whose content
+            # starts at +start+: the opening fence is the line before it,
+            # and a closing fence is that same character run at least as
+            # long as the opening (an interior shorter dash run — e.g. the
+            # `----------` separator in geometric_model_schema — is
+            # content). Falls back to any delimiter line when the block was
+            # not fenced.
+            def sourcecode_closing_line(lines, start)
+              opening = start.positive? ? lines[start - 1].to_s.strip : ""
+              if opening.match?(/\A(?:-{4,}|\.{4,})\z/)
+                char = Regexp.escape(opening[0])
+                length = opening.length
+                closing_match = /\A#{char}{#{length},}\z/
+                return ((start + 1)...lines.length).find do |index|
+                  lines[index].to_s.strip.match?(closing_match)
+                end
+              end
+
+              ((start + 1)...lines.length).find do |index|
+                lines[index].match?(/\A(?:-{2,}|\.{4,})\z/)
               end
             end
 

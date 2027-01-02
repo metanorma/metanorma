@@ -4,6 +4,7 @@ module Metanorma
     def references(docxml)
       @authored_display_tags = authored_display_tags(docxml)
       @ref_renderings = references_render(docxml)
+      prefetch_pubid_annotations(docxml)
       docxml.xpath(ns("//references/bibitem")).each do |x|
         bibitem(x, @ref_renderings)
         reference_name(x)
@@ -11,6 +12,22 @@ module Metanorma
       bibliography_bibitem_number(docxml)
       hidden_items(docxml)
       move_norm_ref_to_sections(docxml)
+    end
+
+    # Warm the pubid annotation memo for every reference identifier before
+    # the per-bibitem walk: the walk asks the same registry of pubid
+    # flavors for each identifier, and passing the identifiers in one
+    # flavor-major batch loads each flavor's grammar once instead of once
+    # per identifier. The computed memo entries are exactly what the
+    # per-identifier lookup would have produced.
+    def prefetch_pubid_annotations(docxml)
+      sdos = docxml.xpath(ns("//references/bibitem")).filter_map do |bib|
+        code = bibitem_ref_code(bib)
+        code && code[1] ? unbracket(code[1]) : nil
+      rescue StandardError
+        nil
+      end
+      std_docid_semantic_prefetch(sdos)
     end
 
     def authored_display_tags(docxml)

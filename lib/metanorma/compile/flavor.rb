@@ -12,9 +12,6 @@ module Metanorma
       end
 
       def taste2flavor(stdtype)
-        entry = Metanorma::Core::Flavors.find(stdtype)
-        return entry.base_flavor if entry&.taste?
-
         Metanorma::Core::FlavorLoader.taste2flavor(stdtype)
       end
 

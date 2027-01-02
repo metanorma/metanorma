@@ -902,6 +902,46 @@ RSpec.describe Metanorma::Document::Builder::Source do
         expect(text).not_to include(" === Changes made in edition 2")
       end
     end
+
+    it "keeps a dash-only separator line inside a listing block as content" do
+      document = described_class.parse(<<~ADOC, format: :asciidoc)
+        = Example
+
+        == Schema
+
+        [source%unnumbered,subs="+macros"]
+        ------------
+        SCHEMA geometric_model_schema;
+        ----------
+        END_SCHEMA;
+        ------------
+      ADOC
+      blocks = nodes_of(document, core::SourceBlock)
+
+      expect(blocks.size).to eq(1)
+      expect(blocks.first.content).to include("----------")
+      expect(blocks.first.content).to include("END_SCHEMA;")
+      expect(nodes_of(document, core::ParagraphBlock)).to be_empty
+    end
+
+    it "keeps a shorter dot-only line inside a literal block as content" do
+      document = described_class.parse(<<~ADOC, format: :asciidoc)
+        = Example
+
+        == Literal
+
+        ......
+        first line
+        ....
+        END_LITERAL
+        ......
+      ADOC
+      blocks = nodes_of(document, core::LiteralBlock)
+
+      expect(blocks.size).to eq(1)
+      expect(blocks.first.content).to include("first line")
+      expect(blocks.first.content).to include("END_LITERAL")
+    end
   end
 
   it "keeps a wrapped paragraph line starting with a dash in the paragraph" do
@@ -957,6 +997,42 @@ RSpec.describe Metanorma::Document::Builder::Source do
     expect(lists.first.items.size).to eq(2)
     paragraphs = nodes_of(document, core::ParagraphBlock).map(&:content)
     expect(paragraphs.join(" ")).not_to include("image::")
+  end
+
+  it "keeps a wrapped list item's next sibling as a list item" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      * First item
+      * Second item spans
+      two lines
+      * Third item
+    ADOC
+    lists = nodes_of(document, core::ListBlock)
+
+    expect(lists.size).to eq(1)
+    expect(lists.first.items.map(&:content))
+      .to eq(["First item", "Second item spans two lines", "Third item"])
+  end
+
+  it "keeps a block macro line from absorbing the next list item" do
+    document = described_class.parse(<<~ADOC, format: :asciidoc)
+      = Example
+
+      == Clause
+
+      The text wraps before a block macro
+      image::img01.png[One]
+      * Next item
+    ADOC
+    lists = nodes_of(document, core::ListBlock)
+
+    expect(lists.size).to eq(1)
+    expect(lists.first.items.map(&:content)).to eq(["Next item"])
+    texts = nodes_of(document, core::TextContent).map { |node| node.text.to_s }
+    expect(texts.join).not_to include("* Next item")
   end
 
   it "restores a leading inline anchor at the start of its paragraph" do

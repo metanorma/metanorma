@@ -270,10 +270,8 @@ module Metanorma
               Array(@source_lines).each do |source_lines|
                 next if source_lines.length < min_line
 
-                row_line = source_lines[min_line - 1].to_s
-                next unless row_line.include?("|")
-                next unless markers.empty? ||
-                  markers.any? { |marker| row_line.include?(marker) }
+                row_line = source_lines[min_line - 1]
+                next unless table_row_source_line?(row_line, markers)
 
                 start = opening_delimiter_line(source_lines, min_line)
                 finish = closing_delimiter_line(source_lines, max_line)
@@ -460,15 +458,23 @@ module Metanorma
               markers = row_markers(row)
               @source_lines.each do |lines|
                 row_line = lines[line - 1]
-                next unless row_line
-                next unless markers.empty? || markers.any? do |marker|
-                  row_line.include?(marker)
-                end
+                next unless table_row_source_line?(row_line, markers)
 
                 previous = lines[line - 2]
                 return previous.nil? || previous.strip.empty?
               end
               false
+            end
+
+            # A candidate source line for a table row carrying +markers+.
+            # Rows carry cell delimiters; a line in another included file at
+            # the same line number that only happens to contain a cell word
+            # (a heading, say) is not the owning row.
+            def table_row_source_line?(row_line, markers)
+              row_line = row_line.to_s
+              row_line.include?("|") &&
+                (markers.empty? ||
+                  markers.any? { |marker| row_line.include?(marker) })
             end
 
             # Whether the source line after the row's first line still holds
@@ -483,9 +489,7 @@ module Metanorma
 
               @source_lines.each do |lines|
                 row_line = lines[line - 1]
-                next unless row_line && markers.any? do |marker|
-                  row_line.include?(marker)
-                end
+                next unless table_row_source_line?(row_line, markers)
 
                 following = lines[line]
                 return !following.nil? && !following.strip.empty?

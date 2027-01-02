@@ -124,8 +124,18 @@ module Metanorma
       # Check runtime aliases first
       return @custom_aliases[flavour_sym] if @custom_aliases.key?(flavour_sym)
 
-      # Then check taste aliases
+      # Then check taste aliases; a directly installed flavor gem of the
+      # same name takes precedence over a legacy taste alias, as in
+      # FlavorLoader.taste2flavor.
       taste_aliases = @tastes.aliases
+      if taste_aliases.key?(flavour_sym) &&
+          defined?(Metanorma::Core::FlavorLoader) &&
+          Metanorma::Core::FlavorLoader.gem_installed?(
+            Metanorma::Core::FlavorLoader.stdtype2flavor_gem(flavour_sym),
+          )
+        return flavour_sym
+      end
+
       taste_aliases[flavour_sym]
     end
 
