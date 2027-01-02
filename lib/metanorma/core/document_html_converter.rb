@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "pathname"
+require_relative "../document/xml_document"
 require_relative "../presentation/document_handoff"
 
 module Metanorma
@@ -34,17 +35,11 @@ module Metanorma
 
       def convert(input_filename, file = nil, debug = false,
                   output_filename = nil)
-        handoff = if file.nil?
-                    Metanorma::Presentation::DocumentHandoff
-                      .take(input_filename)
-                  end
-        document = if handoff
-                     parse_handoff_document(handoff)
-                   else
-                     parse_document(file ||
-                       File.read(input_filename, encoding: "UTF-8"))
+        document = if file.nil?
+                     document_from_handoff(input_filename)
                    end
-        handoff = nil
+        document ||= parse_document(file ||
+          File.read(input_filename, encoding: "UTF-8"))
         renderer = Flavors.renderer_for(
           document, format: :html, flavor: flavor,
                     **options.slice(*RESOLVER_OPTIONS)
@@ -130,6 +125,17 @@ module Metanorma
         end
       end
 
+      # Take the handed-over DOM in its own frame so the wrapper and its
+      # caches are not left in the caller's frame while the presentation
+      # model renders.
+      def document_from_handoff(input_filename)
+        handoff = Metanorma::Presentation::DocumentHandoff
+          .take(input_filename)
+        return unless handoff
+
+        parse_handoff_document(handoff)
+      end
+
       # Hydrate the presentation model directly from the transformed DOM
       # handed over by the presentation converter, without serializing
       # and re-parsing presentation XML. Falls back to text hydration when
@@ -140,9 +146,15 @@ module Metanorma
         if defined?(Lutaml::Xml::Leptris::PlanWalk) &&
             Lutaml::Xml::Leptris::PlanWalk.respond_to?(:from_document)
           hydrated = Lutaml::Xml::Leptris::PlanWalk.from_document(model, native)
-          return hydrated if hydrated
+          if hydrated
+            Metanorma::Document::XMLDocument.release(handoff)
+            return hydrated
+          end
         end
-        parse_document(handoff.respond_to?(:to_xml) ? handoff.to_xml : handoff)
+        xml = handoff.respond_to?(:to_xml) ? handoff.to_xml : handoff
+        document = parse_document(xml)
+        Metanorma::Document::XMLDocument.release(handoff)
+        document
       end
 
       def model_class!

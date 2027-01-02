@@ -573,12 +573,28 @@ module Metanorma
         end
         root.attribute_nodes.each { |attr| new_root[attr.name] = attr.value }
         shell.root = new_root
-        root.children.each do |el|
+        # Build the header children directly in the shell document by
+        # parsing their serialized form into it. Adding another
+        # document's nodes (el.dup) makes the adapter adopt and absorb
+        # the full source document: its pool moves to the shell, and
+        # the cross-document pin attachments keep both native documents
+        # alive for as long as the strong native attachment registry
+        # holds their IDs (a process-long leak of the whole document).
+        ns_decls = root.namespace_definitions.map do |ns_def|
+          prefix = ns_def.prefix
+          key = prefix && !prefix.empty? ? "xmlns:#{prefix}" : "xmlns"
+          %( #{key}="#{Moxml::XmlEmitter.escape_attribute(ns_def.href.to_s)}")
+        end.join
+        header_xml = root.children.filter_map do |el|
           next unless el.element?
           next if INFO_EXCLUDED_SECTIONS.include?(el.name)
 
-          new_root.add_child(el.dup)
-        end
+          el.to_xml
+        end.join
+        fragment = isoxml.context.parse_fragment(
+          "<wrap#{ns_decls}>#{header_xml}</wrap>", host: shell.native
+        )
+        fragment.first&.children&.each { |el| new_root.add_child(el) }
         shell.root.default_namespace = root.namespace.href if root.namespace
         shell
       end
