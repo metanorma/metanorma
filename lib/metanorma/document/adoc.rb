@@ -10,6 +10,8 @@ module Metanorma
     # does not load it.
     module Adoc
       autoload :Bibliography, "metanorma/document/adoc/bibliography"
+      autoload :BibliographySerializerCompat,
+               "metanorma/document/adoc/bibliography_serializer_compat"
       autoload :Blocks, "metanorma/document/adoc/blocks"
       autoload :Fields, "metanorma/document/adoc/fields"
       autoload :Header, "metanorma/document/adoc/header"

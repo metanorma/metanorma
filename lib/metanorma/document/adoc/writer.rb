@@ -35,6 +35,7 @@ module Metanorma
           # rather than only being autoloaded by Ceradoc itself. Load it
           # explicitly so serialization never sees an unregistered format.
           require "ceradoc/asciidoc" unless defined?(Ceradoc::AsciiDoc)
+          BibliographySerializerCompat.install!
           Ceradoc.serialize(document, to: :asciidoc)
         end
 
