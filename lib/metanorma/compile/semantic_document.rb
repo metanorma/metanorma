@@ -78,6 +78,11 @@ module Metanorma
       end
 
       def build_native_document
+        # The source CoreModel and builder are dropped once the model is
+        # built; on the direct DOM lane nothing allocates enough Ruby
+        # heap to trigger the collection that reclaims them, so do it
+        # before the DOM is allocated.
+        GC.start if Ractor.current == Ractor.main
         doc = plan_document
         return doc if doc
 
