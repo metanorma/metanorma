@@ -1,3 +1,5 @@
+require_relative "../document/xml_document"
+
 module Metanorma
   class Compile
     # Formats whose output does not consult the fontist manifest.
@@ -126,13 +128,11 @@ module Metanorma
         process_via_presentation_xml(ext, output_paths, options, isodoc_options)
       else
         # Format can be generated directly from semantic XML
-        result = @timer.time(ext) do
+        @timer.time(ext) do
           process_from_semantic_xml(
             ext, output_paths, semantic, isodoc_options, options
           )
         end
-        release_semantic_model_after(ext, semantic, options)
-        result
       end
     end
 
@@ -323,12 +323,15 @@ module Metanorma
     def process_from_semantic_xml(ext, output_paths, semantic, isodoc_options,
                                   options = {})
       input = if ext == :presentation && semantic.respond_to?(:document)
-                semantic.document
+                semantic.document.tap do
+                  release_semantic_model_after(ext, semantic, options)
+                end
               else
                 semantic_xml(semantic)
               end
       @processor.output(input, output_paths[:xml], output_paths[:out],
                         ext, isodoc_options)
+      release_presentation_dom(input, ext, isodoc_options)
       GC.start if Ractor.current == Ractor.main
       true # Return as Thread equivalent
     rescue StandardError => e
@@ -358,6 +361,19 @@ module Metanorma
     # when an output format actually needs the text.
     def semantic_xml(semantic)
       semantic.respond_to?(:to_xml) ? semantic.to_xml : semantic
+    end
+
+    # When no later leg consumes the transformed presentation DOM (no
+    # in-memory handoff to HTML, or passthrough output), release the
+    # adapter caches that would otherwise pin it in Moxml's strong
+    # attachment registry.
+    def release_presentation_dom(input, ext, isodoc_options)
+      return unless ext == :presentation
+      return if isodoc_options[:store_presentation_document]
+      return unless input.respond_to?(:native) &&
+        defined?(Metanorma::Document::XMLDocument)
+
+      Metanorma::Document::XMLDocument.release(input)
     end
 
     private

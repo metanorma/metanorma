@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../document/xml_document"
+
 module Metanorma
   module Presentation
     # Process-local handoff for the transformed presentation DOM.
@@ -27,10 +29,17 @@ module Metanorma
 
         def delete(path)
           key = normalize(path)
-          @mutex.synchronize { @documents.delete(key) }
+          document = @mutex.synchronize { @documents.delete(key) }
+          release(document)
         end
 
         private
+
+        def release(document)
+          return unless document && defined?(Metanorma::Document::XMLDocument)
+
+          Metanorma::Document::XMLDocument.release(document)
+        end
 
         def normalize(path)
           File.expand_path(path.to_s)
