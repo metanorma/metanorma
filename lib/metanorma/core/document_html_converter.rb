@@ -145,7 +145,7 @@ module Metanorma
         native = handoff.respond_to?(:native) ? handoff.native : handoff
         if defined?(Lutaml::Xml::Leptris::PlanWalk) &&
             Lutaml::Xml::Leptris::PlanWalk.respond_to?(:from_document)
-          hydrated = Lutaml::Xml::Leptris::PlanWalk.from_document(model, native)
+          hydrated = hydrate_handoff_with_math_cache(model, native)
           if hydrated
             Metanorma::Document::XMLDocument.release(handoff)
             return hydrated
@@ -155,6 +155,21 @@ module Metanorma
         document = parse_document(xml)
         Metanorma::Document::XMLDocument.release(handoff)
         document
+      end
+
+      # Keep the HTML math hydration cache and parallel stem serialization
+      # prefetch active on the direct DOM hydration lane too; the text
+      # lane wraps them around model.from_xml.
+      def hydrate_handoff_with_math_cache(model, native)
+        unless defined?(Metanorma::Document::HtmlMathHydrationCache)
+          return Lutaml::Xml::Leptris::PlanWalk.from_document(model, native)
+        end
+
+        Metanorma::Document::HtmlMathHydrationCache.with_cache do
+          document = Lutaml::Xml::Leptris::PlanWalk.from_document(model, native)
+          Metanorma::Document::HtmlMathHydrationCache.prefetch_serialized_math
+          document
+        end
       end
 
       def model_class!
