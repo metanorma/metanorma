@@ -364,4 +364,34 @@ RSpec.describe "Metanorma::Document::Builder table cell content" do
     expect(cell.to_xml).to include("<em>U</em>")
     expect(cell.to_xml).not_to include("fmt-title")
   end
+
+  it "builds admonitions inside an asciidoc table cell" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols="~,~,a",options="header,autowidth"]
+      |===
+      h| Key h| Type h| Description
+
+      | *PrintArea*
+      | name
+      a| Description.
+
+      TIP: Helpful tip.
+
+      CAUTION: Take care.
+      |===
+    ADOC
+
+    cell = root.sections.clause.first.tables.first.tbody.tr.first.td.last
+    expect(cell.note).to be_nil
+    expect(cell.admonition.length).to eq(2)
+    expect(cell.admonition.map(&:type)).to eq(%w(tip caution))
+    expect(cell.admonition.first.paragraphs.first.text.join)
+      .to eq("Helpful tip.")
+    expect(cell.to_xml).to include('<admonition id="_')
+    expect(cell.to_xml).to include('type="caution"')
+  end
 end
