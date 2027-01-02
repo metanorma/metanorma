@@ -144,6 +144,105 @@ RSpec.describe "Metanorma::Document::Builder AsciiDoc source parity" do
     expect(body_row.td.map(&:align)).to eq(%w[left center])
   end
 
+  def expect_multi_row_header_table(table)
+    expect(table.thead.tr.size).to eq(2)
+    first = table.thead.tr.first
+    expect(first.th.map { |th| th.text.join }).to eq(
+      ["CHAR", "NAME", "CHAR CODE (OCTAL)"],
+    )
+    expect(first.th[0].rowspan).to eq(2)
+    expect(first.th[1].rowspan).to eq(2)
+    expect(first.th[2].colspan).to eq(4)
+    expect(table.thead.tr[1].th.map { |th| th.text.join })
+      .to eq(%w(STD MAC WIN PDF))
+  end
+
+  it "keeps a multi-row header with spanned cells in thead" do
+    root = build_source(<<~ADOC)
+      = Example
+
+      == Clause
+
+      [cols=6,options=header,headerrows=2]
+      |===
+      .2+h| CHAR .2+h| NAME 4+h| CHAR CODE (OCTAL)
+      h| STD h| MAC h| WIN h| PDF
+
+      | A | **A** | 101 | 101 | 101 | 101
+      |===
+    ADOC
+
+    table = first_clause(root).tables.first
+    expect_multi_row_header_table(table)
+    expect(table.tbody.tr.size).to eq(1)
+    expect(table.tbody.tr.first.td.size).to eq(6)
+  end
+
+  it "keeps a multi-row header of a preprocessor-expanded included table" do
+    expansion = <<~ADOC
+      [[tbl_Latin_Character_Set_And_Encodings]]
+      .Latin character set and encodings
+      [cols=6,options=header,headerrows=2]
+      |===
+      .2+h| CHAR .2+h| NAME 4+h| CHAR CODE (OCTAL)
+      h| STD h| MAC h| WIN h| PDF
+
+      | A | **A** | 101 | 101 | 101 | 101
+      | AE | **AE** | 341 | 256 | 306 | 306
+      |===
+    ADOC
+    hook_id = Ceradoc::Hooks.register(
+      :before_parse, priority: 0, name: "spec-included-structured-table",
+    ) do |text, format:, **|
+      next text unless format.to_s == "asciidoc"
+      next text unless text.include?("[yaml2text,yaml/table_d2.yaml,table]")
+
+      text.sub(/^\[yaml2text,[^\n]*\n----\n.*?\n----[ \t]*\n/m, expansion)
+    end
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "chars.adoc"), <<~ADOC)
+        == Character sets and encodings
+
+        [cols="1,1",options=header]
+        |===
+        | Name | Description
+        | a | b
+        |===
+
+        [yaml2text,yaml/table_d2.yaml,table]
+        ----
+        [cols=6,options=header,headerrows=2]
+        |===
+        .2+h| CHAR .2+h| NAME 4+h| CHAR CODE (OCTAL)
+        h| STD h| MAC h| WIN h| PDF
+
+        {% for row in table.rows %}
+        | {{ row.name }} | {{ row.entity }} | {{ row.code_std }} | {{ row.code_mac }} | {{ row.code_win }} | {{ row.code_pdf }}
+        {% endfor %}
+        |===
+        ----
+      ADOC
+      main = File.join(dir, "main.adoc")
+      File.write(main, "= Example\n\ninclude::chars.adoc[]\n")
+      document = Metanorma::Document::Builder::Source.parse(
+        File.read(main), format: :asciidoc, base_dir: dir,
+        resolve_includes: true, docfile: main,
+      )
+      node = Metanorma::Document::Builder::Attributes.from_document(document)
+      root = Metanorma::Document::Builder.build(document, node: node)
+      tables = root.sections.clause.flat_map { |c| Array(c.tables) }
+      expect(tables.size).to eq(2)
+      expect(tables.first.thead.tr.first.th.map { |th| th.text.join })
+        .to eq(%w(Name Description))
+      table = tables.last
+      expect_multi_row_header_table(table)
+      expect(table.tbody.tr.size).to eq(2)
+      expect(table.tbody.tr.map { |tr| tr.td.size }).to eq([6, 6])
+    end
+  ensure
+    Ceradoc::Hooks.remove(:before_parse, hook_id) if hook_id
+  end
+
   it "preserves whitespace at the edges of mtext as non-breaking spaces" do
     root = build_source(<<~ADOC)
       = Example
