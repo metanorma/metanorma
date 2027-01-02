@@ -192,7 +192,7 @@ module Metanorma
         true
       elsif ext == :json
         # Harness format: Metanorma JSON, the serialized document model
-        export_json(semantic_xml(semantic), output_paths)
+        export_json(semantic, output_paths)
         true
       elsif ext == :html && options[:sectionsplit]
         # Special case: Split HTML into sections
@@ -232,38 +232,33 @@ module Metanorma
       nil
     end
 
-    # Export Metanorma JSON: the semantic XML parsed into the flavor's
-    # metanorma-document model and serialized through the Mirror model
-    # (metanorma-mirror, a dependency of metanorma-document), never a
-    # hand-built hash. The flavor comes from the processor. The semantic
-    # XML is not necessarily on disk (only when :xml is requested), so it
-    # is taken from memory.
-    def export_json(sem_xml, output_paths)
+    # Export Metanorma JSON: the document model serialized through the
+    # Mirror model (metanorma-mirror, a dependency of metanorma-document),
+    # never a hand-built hash. The flavor comes from the processor. On the
+    # lazy semantic path the in-memory model is handed to Mirror directly;
+    # a caller passing XML text (or an older Mirror pipeline) falls back to
+    # the XML-input pipeline.
+    def export_json(semantic, output_paths)
       # A JSON left by an earlier run would misrepresent this input if
       # serialization fails below.
       FileUtils.rm_f(output_paths[:out])
       require "tempfile"
       require_relative "../document"
       require_relative "../mirror"
-      Tempfile.create(%w(mn-json .xml)) do |f|
-        f.write(sem_xml.to_s)
-        f.close
-        # A processor's short is a symbol, or a list of aliases whose last
-        # entry is the flavor gem's name (cc: %i[csd cc]).
-        flavor = Array(@processor.short).last.to_s
-        guide = Metanorma::Mirror::Output::Pipeline
-          .new(xml_path: f.path, flavor: flavor).process
-        # Mirror yields no content for a model it cannot transform: say so
-        # rather than write a "null" document.
-        guide.content or
-          return json_output_error("metanorma-mirror cannot serialize the " \
-                                   "%s document model", flavor)
-        # The parser already bounds the input depth, so JSON's default
-        # nesting limit of 100 only rejects documents the model can hold.
-        File.write(output_paths[:out],
-                   JSON.pretty_generate(guide.content.to_hash,
-                                        max_nesting: false))
-      end
+      # A processor's short is a symbol, or a list of aliases whose last
+      # entry is the flavor gem's name (cc: %i[csd cc]).
+      flavor = Array(@processor.short).last.to_s
+      guide = export_json_guide(semantic, output_paths, flavor)
+      # Mirror yields no content for a model it cannot transform: say so
+      # rather than write a "null" document.
+      guide.content or
+        return json_output_error("metanorma-mirror cannot serialize the " \
+                                 "%s document model", flavor)
+      # The parser already bounds the input depth, so JSON's default
+      # nesting limit of 100 only rejects documents the model can hold.
+      File.write(output_paths[:out],
+                 JSON.pretty_generate(guide.content.to_hash,
+                                      max_nesting: false))
     rescue LoadError => e
       json_output_error("the json output format requires the " \
                         "metanorma-document gem: %s", e.message)
@@ -275,6 +270,32 @@ module Metanorma
       FileUtils.rm_f(output_paths[:out])
       json_output_error("the json output failed: %s",
                         "#{e.class}: #{e.message}")
+    end
+
+    def export_json_guide(semantic, output_paths, flavor)
+      model = semantic.model if semantic.respond_to?(:model)
+      if model && mirror_accepts_document?
+        return Metanorma::Mirror::Output::Pipeline.new(
+          document: model,
+          xml_path: output_paths[:out],
+          flavor: flavor,
+          title: File.basename(output_paths[:out].to_s, ".*"),
+        ).process
+      end
+
+      xml = semantic.respond_to?(:to_xml) ? semantic.to_xml : semantic
+      Tempfile.create(%w(mn-json .xml)) do |f|
+        f.write(xml.to_s)
+        f.close
+        Metanorma::Mirror::Output::Pipeline.new(
+          xml_path: f.path, flavor: flavor
+        ).process
+      end
+    end
+
+    def mirror_accepts_document?
+      Metanorma::Mirror::Output::Pipeline.instance_method(:initialize)
+        .parameters.any? { |_, name| name == :document }
     end
 
     # No JSON was written, so the failure joins @errors like any missing

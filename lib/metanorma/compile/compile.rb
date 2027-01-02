@@ -364,8 +364,14 @@ module Metanorma
       export_relaton_from_bibdata(bibdata, options) if options[:relaton]
       # Extract other components (sourcecode, images, requirements)
       if options[:extract]
-        xml = semantic.respond_to?(:to_xml) ? semantic.to_xml : semantic
-        Extract.extract(xml, options[:extract], options[:extract_type])
+        source = if semantic.respond_to?(:document)
+                   semantic.document
+                 elsif semantic.respond_to?(:to_xml)
+                   semantic.to_xml
+                 else
+                   semantic
+                 end
+        Extract.extract(source, options[:extract], options[:extract_type])
       end
     end
 

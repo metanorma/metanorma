@@ -16,7 +16,11 @@ module Metanorma
           extract_types = %i[sourcecode image requirement]
         FileUtils.rm_rf dirname
         FileUtils.mkdir_p dirname
-        xml = Moxml.parse(isodoc)
+        xml = if isodoc.respond_to?(:xpath) && isodoc.respond_to?(:at)
+                isodoc
+              else
+                Moxml.parse(isodoc)
+              end
         extract_types.each do |type|
           case type
           when :sourcecode

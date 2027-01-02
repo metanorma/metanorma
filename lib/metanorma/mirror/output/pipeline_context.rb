@@ -7,12 +7,13 @@ module Metanorma
         attr_reader :xml_path, :flavor, :title, :id_strategy
         attr_accessor :parsed, :content, :meta
 
-        def initialize(xml_path:, flavor: nil, title: nil, id_strategy: nil)
+        def initialize(xml_path: nil, document: nil, flavor: nil, title: nil,
+                       id_strategy: nil)
           @xml_path = xml_path
           @flavor = flavor
           @title = title
           @id_strategy = id_strategy
-          @parsed = nil
+          @parsed = document
           @content = nil
           @meta = {}
         end
