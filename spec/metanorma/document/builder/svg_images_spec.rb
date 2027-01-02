@@ -64,6 +64,22 @@ RSpec.describe "Metanorma::Document::Builder::SvgImages" do
     expect { Moxml.parse(xml) }.not_to raise_error
   end
 
+  it "preserves namespaced SVG root attributes when rewriting ids" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "inkscape.svg")
+      File.write(path, <<~SVG)
+        <?xml version="1.0" encoding="UTF-8"?>
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" version="1.1" inkscape:version="1.3 (0e150ed6c4, 2023-07-21)" sodipodi:docname="fig.svg" width="10" height="10" viewBox="0 0 10 10"><rect id="r1" width="5" height="5"/></svg>
+      SVG
+      xml = build_xml(path)
+      expect(xml).to include('inkscape:version="1.3')
+      expect(xml).to include('version="1.1"')
+      expect(xml).to include('sodipodi:docname="fig.svg"')
+      expect(xml).not_to include('version="1.3"')
+      expect { Moxml.parse(xml) }.not_to raise_error
+    end
+  end
+
   it "leaves a valid SVG embedded as authored" do
     content = inline_content(valid_svg)
     expect(content).to include("<svg")

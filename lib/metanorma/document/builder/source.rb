@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../builder"
+require_relative "source/parse_handoff"
 
 module Metanorma
   module Document
@@ -49,9 +50,17 @@ module Metanorma
           # :latex, ...); includes resolve against +base_dir+ when asked.
           def parse(source, format: :asciidoc, base_dir: nil,
                     resolve_includes: false, docfile: nil,
-                    literal_note_recovery: true)
+                    literal_note_recovery: true, handoff: false)
             adapter = adapter_for(format)
-            with_document_context(base_dir: base_dir, docfile: docfile) do
+            handoff_options = {
+              source: source, format: format, base_dir: base_dir,
+              resolve_includes: resolve_includes, docfile: docfile,
+              literal_note_recovery: literal_note_recovery,
+            }
+            cached = ParseHandoff.fetch(**handoff_options)
+            return cached if cached
+
+            core = with_document_context(base_dir: base_dir, docfile: docfile) do
               source = preprocess_source(adapter, source)
               core = adapter.parse(
                 source, format: format, base_dir: base_dir,
@@ -60,6 +69,9 @@ module Metanorma
               )
               postprocess_source(adapter, core)
             end
+            return core unless handoff
+
+            ParseHandoff.register(**handoff_options, model: core)
           end
 
           # Parse a single inline text run (an inline table cell body or a
