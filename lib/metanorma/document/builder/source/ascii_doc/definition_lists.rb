@@ -8,20 +8,24 @@ module Metanorma
     class Builder
       class Source
         class AsciiDoc
-          # Index terms inside a definition item's definition: the CoreModel
-          # drops every index macro from `definition_children` (the visible
-          # term loses its text too), while the paired AsciiDoc parse model
-          # keeps them as Inline::Macro nodes. Rebuild an affected item's
-          # definition children from the parse model's serialized definition,
-          # spelling the paren index macros back in the syntax the CoreModel
-          # paragraph parser converts to typed index elements.
+          # Index terms and language variants inside a definition item's
+          # definition: the CoreModel drops them from `definition_children`
+          # (the visible term loses its text too), while the paired AsciiDoc
+          # parse model keeps them as Inline::Macro nodes. Rebuild an
+          # affected item's definition children from the parse model's
+          # serialized definition, spelling the paren index macros back in
+          # the syntax the CoreModel paragraph parser converts to typed
+          # index elements.
           class DefinitionLists
             INDEX_MARKERS = {
               "index-visible" => ["((", "))"],
               "index-concealed" => ["(((", ")))"],
             }.freeze
             INDEX_MACRO = /(index-(?:visible|concealed)):\[/.freeze
-            private_constant :INDEX_MARKERS, :INDEX_MACRO
+            # Inline macros the CoreModel definition parser drops along with
+            # their content.
+            DROPPED_MACROS = %w[lang].freeze
+            private_constant :INDEX_MARKERS, :INDEX_MACRO, :DROPPED_MACROS
 
             def self.apply(parsed, core)
               ensure_macro_serializer
@@ -90,17 +94,20 @@ module Metanorma
               return if contents.empty?
 
               breaks = parsed_breaks(contents)
-              return unless index_macros?(contents) || !breaks.empty?
+              return unless restorable_macros?(contents) || !breaks.empty?
 
               source = definition_source(contents, breaks)
               children = definition_children(source)
               item.definition_children = children unless children.empty?
             end
 
-            def index_macros?(contents)
+            def restorable_macros?(contents)
               collect_nodes(contents,
                             ::Ceradoc::AsciiDoc::Model::Inline::Macro)
-                .any? { |macro| macro.name.to_s.start_with?("index") }
+                .any? do |macro|
+                  name = macro.name.to_s
+                  name.start_with?("index") || DROPPED_MACROS.include?(name)
+                end
             end
 
             def parsed_breaks(contents)

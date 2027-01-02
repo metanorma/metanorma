@@ -1284,6 +1284,16 @@ within forms (metanorma-model-iso#145)</a:documentation>
 is used in particular to capture mutually agreed definitions of codepoints in Unicode Private Use Area</a:documentation>
         </attribute>
       </optional>
+      <optional>
+        <attribute name="lang">
+          <a:documentation>Language of the contained text, as a language tag</a:documentation>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute name="script">
+          <a:documentation>Script of the contained text, as an ISO 15924 code</a:documentation>
+        </attribute>
+      </optional>
       <ref name="OptionalId"/>
       <oneOrMore>
         <ref name="TextElement">
