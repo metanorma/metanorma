@@ -25,6 +25,10 @@ module Metanorma
         module ParseHandoff
           VERSION = "1"
           STORAGE_KEY = :metanorma_document_builder_source_parse_handoff
+          INCLUDE_DIRECTIVE = /^include::([^\[]+)\[[^\]]*\]/.freeze
+          TEXT_INCLUDE_EXTENSIONS = %w[
+            .adoc .ad .asciidoc .txt .md .markdown .xml .json .yaml .yml
+          ].freeze
           DIRECTORY_KEY = :metanorma_document_builder_source_parse_handoff_dir
           MARKER_IVAR = :@metanorma_document_builder_source_parse_handoff
 
@@ -52,6 +56,12 @@ module Metanorma
               ]
               fields.each do |field|
                 digest << field.to_s << "\0"
+              end
+              if resolve_includes == true
+                digest << "includes\0"
+                digest << include_digest(source, base_dir: base_dir,
+                                                 docfile: docfile)
+                digest << "\0"
               end
               digest << source.to_s
               digest.hexdigest
@@ -256,6 +266,92 @@ module Metanorma
             def expanded(path)
               text = path.to_s
               text.empty? ? "" : File.expand_path(text)
+            end
+
+            # The digest of the include tree reachable from +source+ under
+            # +base_dir+/+docfile+: the parse result depends on the bytes of
+            # every included file, not only the root source, so a changed
+            # include must never reuse a handed-off CoreModel of the old
+            # include contents.
+            def include_digest(source, base_dir:, docfile:)
+              digest = Digest::SHA256.new
+              base = expanded(base_dir)
+              doc = expanded(docfile)
+              start = doc.empty? ? base : File.dirname(doc)
+              dirs = [start, base].reject(&:empty?).uniq
+              visited = {}
+              walk_include_digest(source.to_s, dirs, base, digest, visited)
+              digest.hexdigest
+            end
+
+            def walk_include_digest(text, dirs, base, digest, visited)
+              text.each_line do |line|
+                match = line.match(INCLUDE_DIRECTIVE)
+                next unless match
+
+                target = match[1].strip
+                next if target.empty?
+
+                paths = include_paths(target, dirs)
+                if paths.empty?
+                  digest << "unresolved\0#{target}\0"
+                  fallback_include_digest(base, digest, visited)
+                  next
+                end
+                paths.sort.each do |path|
+                  digest_include_file(path, base, digest, visited)
+                end
+              end
+            end
+
+            def digest_include_file(path, base, digest, visited)
+              return if visited[path]
+              visited[path] = true
+              return unless File.file?(path)
+
+              content = File.binread(path)
+              digest << "include\0#{path}\0#{Digest::SHA256.hexdigest(content)}\0"
+              nested = content.dup.force_encoding(Encoding::UTF_8)
+              return unless nested.valid_encoding?
+
+              dirs = [File.dirname(path), base].reject(&:empty?).uniq
+              walk_include_digest(nested, dirs, base, digest, visited)
+            rescue SystemCallError, IOError
+              nil
+            end
+
+            def include_paths(target, dirs)
+              paths = []
+              glob = target.match?(/[*?\[\]{}]/)
+              dirs.each do |dir|
+                candidate = File.expand_path(target, dir)
+                if glob
+                  paths.concat(Dir.glob(candidate).select { |path| File.file?(path) })
+                elsif File.file?(candidate)
+                  paths << candidate
+                end
+              end
+              paths.uniq
+            rescue StandardError
+              []
+            end
+
+            # An include target with an unresolved attribute/glob reference
+            # cannot be resolved statically; hash the textual include sources
+            # under the base directory so any change still invalidates the
+            # handoff key (a cache miss is always safe).
+            def fallback_include_digest(base, digest, visited)
+              return if base.empty? || !Dir.exist?(base)
+
+              Dir.glob(File.join(base, "**", "*")).sort.each do |path|
+                next if visited[path]
+                next unless File.file?(path)
+                next unless TEXT_INCLUDE_EXTENSIONS.include?(File.extname(path).downcase)
+
+                digest_include_file(path, base, digest, visited)
+              end
+            rescue StandardError
+              nil
             end
 
             # Reconstruct the original source bytes from a compile model

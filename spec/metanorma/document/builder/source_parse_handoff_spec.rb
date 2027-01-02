@@ -138,4 +138,34 @@ RSpec.describe Metanorma::Document::Builder::Source::ParseHandoff do
     expect(described_class.fetch(source: "#{source}different\n", **options))
       .to be_nil
   end
+
+  it "keys the handoff by included file contents so an include change re-parses" do
+    Dir.mktmpdir("parse-handoff-includes") do |dir|
+      docfile = File.join(dir, "document.adoc")
+      section = File.join(dir, "section.adoc")
+      File.write(docfile, "= Example\n\ninclude::section.adoc[]\n")
+      File.write(section, "== Section\n\nFirst text.\n")
+      source_text = File.read(docfile)
+      include_options = options.merge(base_dir: dir, docfile: docfile)
+
+      parsed = Metanorma::Document::Builder::Source.parse(
+        source_text, handoff: true, **include_options,
+      )
+      expect(described_class.fetch(source: source_text, **include_options))
+        .to equal(parsed)
+      expect(described_class.fetch(
+               source: compile_novalid_source(source_text), **include_options,
+             )).to equal(parsed)
+
+      File.write(section, "== Section\n\nChanged text.\n")
+      expect(described_class.fetch(source: source_text, **include_options))
+        .to be_nil
+
+      changed = Metanorma::Document::Builder::Source.parse(
+        source_text, **include_options,
+      )
+      expect(changed.to_yaml).to include("Changed text.")
+      expect(changed.to_yaml).not_to include("First text.")
+    end
+  end
 end
