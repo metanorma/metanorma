@@ -43,6 +43,8 @@ module Metanorma
       conversions(docxml)
       cleanup(docxml.root)
       validate(docxml.root)
+      return "" if @options[:omit_presentation_xml_artifact]
+
       # One pass over the serialized document: the two gsubs copied the
       # 24 MB presentation XML once each.
       docxml.to_xml.gsub(/&lt;|&gt;/,
@@ -175,7 +177,9 @@ module Metanorma
     end
 
     def postprocess(result, filename, _dir)
-      to_xml_file(result, filename)
+      unless @options[:omit_presentation_xml_artifact]
+        to_xml_file(result, filename)
+      end
       @files_to_delete.each { |f| FileUtils.rm_rf f }
     end
 

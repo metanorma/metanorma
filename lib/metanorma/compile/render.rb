@@ -113,6 +113,9 @@ module Metanorma
       isodoc_options = get_isodoc_options(source_file, options, ext)
       if ext == :presentation && Array(@extensions).include?(:html)
         isodoc_options[:store_presentation_document] = true
+        if html_only_compile?(options)
+          isodoc_options[:omit_presentation_xml_artifact] = true
+        end
       end
 
       # Handle special cases first
@@ -134,6 +137,16 @@ module Metanorma
           )
         end
       end
+    end
+
+    # A compile that requests HTML alone does not need the presentation
+    # XML artifact: the HTML converter hydrates from the in-memory DOM
+    # handoff. Other outputs, passthrough, sectionsplit and site builds
+    # still write the artifact.
+    def html_only_compile?(options)
+      @requested_extensions == [:html] &&
+        !options[:site_generate] && !options[:sectionsplit] &&
+        !options[:passthrough_presentation_xml]
     end
 
     # Once the presentation leg has consumed the DOM, release the semantic
