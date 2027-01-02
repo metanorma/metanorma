@@ -18,14 +18,10 @@ module Metanorma
             # reattachment stops before it.
             URL_TAIL = /\A[^\s\[\]<>"`*]+/.freeze
             URL_PUNCTUATION = /[.,;:!?)\]]+\z/.freeze
-            SKIP_ATTRIBUTES = %i[
-              element_order metadata_entries element_attributes edges
-            ].freeze
-            private_constant :BOUNDARY, :URL_TAIL, :URL_PUNCTUATION,
-                             :SKIP_ATTRIBUTES
+            private_constant :BOUNDARY, :URL_TAIL, :URL_PUNCTUATION
 
-            def self.apply(parsed, core)
-              new.apply(parsed, core)
+            def self.apply(parsed, core, **features)
+              new.apply(parsed, core, **features)
               core
             end
 
@@ -43,14 +39,16 @@ module Metanorma
               core
             end
 
-            def apply(parsed, core)
-              split_bracketed_link_labels(core)
+            def apply(parsed, core, features: nil)
+              if !features || features[:bracketed_link]
+                split_bracketed_link_labels(core)
+              end
               strip_scheme_links(core)
               repair_split_links(core)
               mark_autolinks(parsed, core) if parsed
               unwrap_unbound_autolinks(core)
-              split_mailto_macros(core)
-              split_bare_emails(core)
+              split_mailto_macros(core) if !features || features[:mailto]
+              split_bare_emails(core) if !features || features[:email]
             end
 
             def repair_split_links(core)
@@ -185,9 +183,7 @@ module Metanorma
                 split_bracketed_link(node)
                 return
               end
-              node.class.attributes.each_key do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
-
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 split_bracketed_links_in(value, seen) if
                   value.is_a?(Array) ||
@@ -203,9 +199,7 @@ module Metanorma
                 return split_bracketed_link(child)
               end
               if child.is_a?(::Lutaml::Model::Serializable)
-                child.class.attributes.each_key do |name|
-                  next if SKIP_ATTRIBUTES.include?(name)
-
+                WalkableAttributes.names(child.class).each do |name|
                   value = child.public_send(name)
                   split_bracketed_links_in(value, seen) if
                     value.is_a?(Array) ||
@@ -396,9 +390,7 @@ module Metanorma
               return unless node.is_a?(::Lutaml::Model::Serializable)
               return if verbatim_mailto_parent?(node)
 
-              node.class.attributes.each_key do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
-
+              WalkableAttributes.names(node.class).each do |name|
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   updated, changed = mailto_children(value)
@@ -470,8 +462,6 @@ module Metanorma
               return if verbatim_email_parent?(node)
 
               WalkableAttributes.names(node.class).each do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
-
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   updated, changed = split_email_children(value)
@@ -522,6 +512,8 @@ module Metanorma
             # continuation bytes are never ASCII, so scanning bytes is exact
             # and avoids the quadratic character index of a multibyte run.
             def email_pieces(text)
+              return nil unless text.include?("@")
+
               bytes = text.b
               size = bytes.bytesize
               pieces = []
@@ -589,8 +581,6 @@ module Metanorma
               return unless node.is_a?(::Lutaml::Model::Serializable)
 
               WalkableAttributes.names(node.class).each do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
-
                 value = node.public_send(name)
                 if value.is_a?(Array)
                   yield(node, name, value)
@@ -613,8 +603,6 @@ module Metanorma
 
               out << node if node.is_a?(klass)
               WalkableAttributes.names(node.class).each do |name|
-                next if SKIP_ATTRIBUTES.include?(name)
-
                 value = node.public_send(name)
                 collect(value, klass, seen, out) if
                   value.is_a?(Array) ||

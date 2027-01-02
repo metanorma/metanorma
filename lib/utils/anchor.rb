@@ -138,19 +138,24 @@ module Metanorma
           .match?(id)
       end
 
-      def contenthash(elem)
+      def contenthash(elem, fetched: true)
         # Bibliography retrieval dates change on cache refresh, not content edits.
         # The descendant text is collected by a direct walk: a descendant
         # XPath query makes the native engine rebuild its element index
         # whenever a node was created since the previous query, and the
         # presentation passes hash captions and duplicates right after
-        # inserting their nodes.
-        text = descendant_text(elem)
-        Digest::MD5.hexdigest("#{elem.path}////#{text}")
-          .sub(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "_\\1-\\2-\\3-\\4-\\5")
+        # inserting their nodes. Callers that know the subtree cannot hold
+        # a <fetched> element skip the per-element descendant scan.
+        text = fetched ? descendant_text(elem) : elem.text
+        h = Digest::MD5.hexdigest("#{elem.path}////#{text}")
+        "_#{h[0, 8]}-#{h[8, 4]}-#{h[12, 4]}-#{h[16, 4]}-#{h[20, 12]}"
       end
 
       def descendant_text(elem)
+        if elem.element? && !fetched_descendant?(elem)
+          return elem.text
+        end
+
         out = +""
         elem.each_node do |node|
           next unless node.text? || node.cdata?
@@ -158,6 +163,13 @@ module Metanorma
           out << node.text.to_s unless fetched_text?(node)
         end
         out
+      end
+
+      def fetched_descendant?(elem)
+        elem.each_node do |node|
+          return true if node.element? && node.name == "fetched"
+        end
+        false
       end
 
       def fetched_text?(node)

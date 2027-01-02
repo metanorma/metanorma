@@ -56,8 +56,6 @@ module Metanorma
           id = core_node_id(node)
           @footnote_block_targets[id] ||= node unless id.empty?
           WalkableAttributes.names(node.class).each do |name|
-            next if %i[element_order metadata_entries element_attributes
-                       edges].include?(name)
 
             value = node.public_send(name)
             if node.is_a?(CORE::AnnotationBlock) && name == :children
@@ -91,8 +89,6 @@ module Metanorma
 
           yield node
           WalkableAttributes.names(node.class).each do |name|
-            next if %i[element_order metadata_entries element_attributes
-                       edges].include?(name)
 
             value = node.public_send(name)
             if value.is_a?(Array) || value.is_a?(Lutaml::Model::Serializable)
@@ -115,8 +111,6 @@ module Metanorma
           return node unless node.is_a?(Lutaml::Model::Serializable)
 
           WalkableAttributes.names(node.class).each do |name|
-            next if %i[element_order metadata_entries element_attributes
-                       edges].include?(name)
 
             value = node.public_send(name)
             next unless value.is_a?(Array) ||

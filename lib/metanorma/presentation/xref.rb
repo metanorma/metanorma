@@ -79,12 +79,15 @@ module Metanorma
       @parse_settings = {}
     end
 
+    ANCHOR_LOCALISED_FIELDS = %i(label value xref xref_bare modspec).freeze
+    private_constant :ANCHOR_LOCALISED_FIELDS
+
     def localise_anchors(type = nil)
       @anchors_previous ||= {}
       @anchors.each do |id, v|
         type && v[:type] != type and next
         previous = @anchors_previous[id]
-        %i(label value xref xref_bare modspec).each do |t|
+        ANCHOR_LOCALISED_FIELDS.each do |t|
           val = v[t]
           val && !val.empty? or next
           previous && previous[t] == val and next
@@ -95,17 +98,13 @@ module Metanorma
     end
 
     # A label repeated across parse passes (and across the document) has
-    # one localised form per converter; parsing its markup again dominated
-    # the re-parses, and the per-anchor snapshot recorded after localising
-    # skips values that were not rebuilt since the previous pass.
-    def localised_anchor_value(id, field, value)
+    # one localised form per converter; keying on the label itself lets
+    # equal labels on different anchors and lists share the result.
+    def localised_anchor_value(_id, _field, value)
       cache = (@anchor_l10n_cache ||= {})
-      entry = cache.dig(id, field)
-      return entry[1] if entry && entry[0] == value
+      return cache[value] if cache.key?(value)
 
-      localized = @i18n.l10n(value)
-      (cache[id] ||= {})[field] = [value, localized]
-      localized
+      cache[value] = @i18n.l10n(value)
     end
 
     def ns(xpath)

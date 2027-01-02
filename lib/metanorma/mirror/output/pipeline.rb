@@ -6,13 +6,14 @@ module Metanorma
       class Pipeline
         attr_reader :steps, :context
 
-        def initialize(xml_path:, steps: nil, flavor: nil, title: nil,
-id_strategy: nil)
+        def initialize(xml_path: nil, document: nil, steps: nil, flavor: nil,
+                       title: nil, id_strategy: nil)
           @steps = steps || [Steps::ParseXml, Steps::TransformMirror, Steps::AttachMetadata]
           @context = PipelineContext.new(
             xml_path: xml_path,
+            document: document,
             flavor: flavor,
-            title: title || File.basename(xml_path, ".*"),
+            title: title || (xml_path && File.basename(xml_path, ".*")),
             id_strategy: id_strategy,
           )
         end
@@ -30,6 +31,8 @@ id_strategy: nil)
         module Steps
           class ParseXml
             def call(context)
+              return unless context.parsed.nil?
+
               flavor = context.flavor || infer_flavor(context.xml_path)
               doc_class = flavor_class(flavor)
               xml_content = File.read(context.xml_path)

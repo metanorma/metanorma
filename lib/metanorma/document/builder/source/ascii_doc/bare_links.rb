@@ -27,13 +27,15 @@ module Metanorma
             ].freeze
             private_constant :SKIP_NODES
 
-            def self.apply(core)
-              new.apply(core)
+            def self.apply(core, **features)
+              new.apply(core, **features)
               core
             end
 
-            def apply(core)
-              repair_truncated_links(core)
+            def apply(core, features: nil)
+              if !features || features[:truncated_url]
+                repair_truncated_links(core)
+              end
               unwrap_invalid_links(core)
               walk(core, false)
             end
@@ -98,6 +100,9 @@ module Metanorma
             end
 
             def repair_link_children(children)
+              children.any? do |child|
+                child.is_a?(::Ceradoc::CoreModel::LinkElement)
+              end or return
               index = 0
               while index < children.length
                 link = children[index]
@@ -145,12 +150,12 @@ module Metanorma
 
               skip ||= SKIP_NODES.any? { |klass| node.is_a?(klass) }
               WalkableAttributes.names(node.class).each do |name|
-                next if %i[element_order metadata_entries element_attributes
-                           edges].include?(name)
-
                 value = node.public_send(name)
                 if !skip && value.is_a?(Array) &&
-                    value.any? { |item| item.is_a?(::Ceradoc::CoreModel::TextContent) }
+                    value.any? do |item|
+                      item.is_a?(::Ceradoc::CoreModel::TextContent) &&
+                        item.text.to_s.include?("://")
+                    end
                   updated = split_text_children(value)
                   node.public_send(:"#{name}=", updated) unless updated == value
                   walk(updated, skip, seen)
